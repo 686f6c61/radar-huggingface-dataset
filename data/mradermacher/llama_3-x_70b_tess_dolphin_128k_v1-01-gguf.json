@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama_3.x_70b_Tess_Dolphin_128K_v1.01-GGUF",
+  "slug": "mradermacher-llama_3-x_70b_tess_dolphin_128k_v1-01-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama_3.x_70b_Tess_Dolphin_128K_v1.01-GGUF",
+  "created_at": "2025-03-18T06:57:40.000Z",
+  "updated_at": "2026-12-09T01:22:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:NexesMess/Llama_3.x_70b_Tess_Dolphin_128K_v1.01",
+    "base_model:quantized:NexesMess/Llama_3.x_70b_Tess_Dolphin_128K_v1.01",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 144,
+  "trending_score": 0,
+  "parameters": 70553788480,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481303641024,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "NexesMess/Llama_3.x_70b_Tess_Dolphin_128K_v1.01",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

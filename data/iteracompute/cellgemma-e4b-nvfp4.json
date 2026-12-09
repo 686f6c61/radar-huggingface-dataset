@@ -5,7 +5,7 @@
   "author": "IteraCompute",
   "url": "https://huggingface.co/IteraCompute/cellgemma-e4b-NVFP4",
   "created_at": "2026-12-08T09:48:29.000Z",
-  "updated_at": "2026-12-08T09:49:23.000Z",
+  "updated_at": "2026-12-08T09:58:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

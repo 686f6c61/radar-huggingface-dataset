@@ -42,16 +42,5 @@
   "renamed_to": "dddddsds31341/Long-WAM-Sorting-Dolls-20k-Step-15000",
   "renamed_at": "2026-11-11T04:59:22.870Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Long-WAM-Nesting-Doll-Unclipped-Step-20000 - Hugging Face",
-      "url": "https://huggingface.co/dddddsds31341/Long-WAM-Nesting-Doll-Unclipped-Step-20000",
-      "snippet": "Evaluation-only BF16 checkpoint at optimizer step 20000 / 30000 from the independent nesting-doll-unclipped-30k-20261103-020414 fine-tune on SIP ..."
-    },
-    {
-      "title": "dddddsds31341/Long-WAM-Nesting-Doll-Epoch-1 · Hugging Face",
-      "url": "https://huggingface.co/dddddsds31341/Long-WAM-Nesting-Doll-Epoch-1",
-      "snippet": "Nest the Russian dolls from smallest to largest by placing each smaller doll inside the next larger one, repeating until all dolls are nested securely inside the largest doll. The original training configuration retains SIP filesystem paths. For a different machine, set the model-assets root via ..."
-    }
-  ]
+  "sources": []
 }

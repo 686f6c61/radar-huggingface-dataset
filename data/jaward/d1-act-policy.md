@@ -2,88 +2,99 @@
 
 ## Resumen
 
-`Jaward/d1-act-policy` es una política de imitación para robótica entrenada con el método ACT (Action Chunking with Transformers), publicado por Zhao et al. en 2023 (arXiv:2304.13705). La política ha sido entrenada y publicada en Hugging Face mediante LeRobot, la librería de Hugging Face para aprendizaje automático en robótica real. El modelo resuelve una tarea concreta de manipulación: recoger un cubo y colocarlo en un cuenco ("plick cube place in bowl"), sobre el robot `beingbeyond_d1` con dos cámaras (`left` y `right`).
+d1-act-policy es una política de imitación entrenada con el método Action Chunking with Transformers (ACT), publicado en el paper arXiv:2304.13705, y empaquetada con la librería LeRobot de Hugging Face. El modelo lo ha entrenado el usuario Jaward para el robot humanoide BeingBeyond D1 y predice trozos cortos de acciones (action chunks) a partir de observaciones visuales y propioceptivas, en lugar de generar acciones paso a paso. Con 51,68 millones de parámetros y un repositorio de 0,6 GB, es un modelo compacto orientado a control robótico en tiempo real.
 
-Arquitectónicamente es un transformer ligero de 51.682.956 parámetros que consume el estado de las articulaciones (vector de 14 dimensiones) y dos imágenes RGB de 480x640, y produce un vector de acción de 12 dimensiones. En lugar de predecir una única acción por paso, ACT predice fragmentos de acciones (action chunks), lo que reduce el error de acumulación y permite un control más suave y con mayor tasa de éxito en tareas de imitación.
+El problema que resuelve es el de la manipulación robótica aprendida por imitación: a partir de 50 episodios teleoperados (7557 fotogramas a 10 FPS) el modelo aprende a mapear dos vistas de cámara (izquierda y derecha, 480x640) más un vector de estado de 14 dimensiones a un vector de acción de 12 dimensiones. No es un modelo de lenguaje: no genera texto ni razona en lenguaje natural, sino que produce comandos motores continuos.
 
-Su relevancia es acotada: no es un modelo de lenguaje ni un modelo generalista, sino un artefacto de investigación reproducido con un dataset pequeño (50 episodios, 8686 frames a 10 FPS) y sin resultados de evaluación publicados. Resulta útil como referencia para quien quiera replicar el pipeline de LeRobot con ACT, inspeccionar el formato de una política entrenada o adaptar la receta a su propio robot.
+Su relevancia es doble. Por un lado, demuestra el flujo completo de LeRobot 0.7.1 para entrenar y desplegar políticas ACT en hardware real. Por otro, sirve como referencia práctica de un pipeline de imitación de extremo a extremo con un dataset pequeño, útil para quienes quieran replicar el proceso en su propio robot. La licencia del repositorio es Apache 2.0, aunque la model card deja el campo de licencia como "More Information Needed".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), transformer con codificador visual y decodificador de acciones |
-| Parametros totales | 51.682.956 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana temporal definida por el chunk de acciones, no especificada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural; la tarea se especifica como cadena de texto fija) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería `lerobot`) |
+| Arquitectura | Transformer ACT (Action Chunking with Transformers), política de imitación |
+| Parámetros totales | 51.682.956 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; ventana de observación definida por la configuración de entrenamiento) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Licencia | Apache 2.0 (el campo de licencia de la model card figura como "More Information Needed") |
+| Formato de pesos | safetensors |
+| Librería | LeRobot 0.7.1 |
+| Tipo de robot | beingbeyond_d1 |
+| Cámaras | left, right (3x480x640 cada una) |
+| Entrada de estado | observation.state, forma (14,) |
+| Salida de acción | action, forma (12,) |
+| Pipeline | robotics |
+| Descargas | 31 |
+| Likes | 0 |
+| Tamaño del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-ACT es un método de aprendizaje por imitación que combina un backbone transformer con un codificador visual (típicamente ResNet) para procesar las imágenes de las cámaras y un decodificador transformer que predice un chunk de acciones futuras en lugar de un único paso. Esta predicción por fragmentos mitiga el problema de la acumulación de errores en el control y suele traducirse en trayectorias más suaves. La política consume `observation.state` (14 dimensiones), `observation.images.left` y `observation.images.right` (3x480x640 cada una) y emite `action` (12 dimensiones), lo que corresponde a las articulaciones del robot `beingbeyond_d1`.
+ACT es un método de aprendizaje por imitación que combina un codificador visual (las dos cámaras se procesan como imágenes de 3x480x640), un codificador del estado propioceptivo de 14 dimensiones y un transformer que predice un chunk de acciones de 12 dimensiones. La innovación central del método es predecir secuencias cortas de acciones en lugar de una sola acción por paso, lo que reduce el error de acumulación y mejora la estabilidad en tareas de manipulación. El modelo sigue el esquema estándar de ACT implementado en LeRobot, sin variantes documentadas por el autor.
 
-El entrenamiento se realizó con LeRobot 0.6.0 sobre el dataset `Jaward/d1-act-data`: 50 episodios, 8686 frames a 10 FPS, una única tarea ("plick cube place in bowl"). La configuración reportada es de 15000 pasos, batch size 8, optimizador AdamW, learning rate 1e-05 y semilla 1000. No se documentan aumentos de datos, composición del dataset más allá del recuento de episodios y frames, ni etapas de RLHF/DPO (no aplicables en este paradigma). Tampoco se especifican detalles del backbone visual ni del número de capas del transformer en la model card.
+El entrenamiento se realizó sobre el dataset Jaward/d1-act-data: 50 episodios, 7557 fotogramas a 10 FPS, con la tarea etiquetada como "ACT Data". La configuración reportada es de 20.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-05 y semilla 1000, ejecutado con LeRobot 0.7.1. No se documenta composición del dataset más allá del número de episodios y fotogramas, ni si hubo aumentos de datos, RLHF/DPO (no aplicable en imitación) o técnicas adicionales de regularización. Tampoco se especifica la política de decodificación temporal ni el tamaño del chunk de acciones.
 
 ## Capacidades
 
-- Control robótico por imitación: genera comandos de acción de 12 dimensiones para el robot `beingbeyond_d1` a partir del estado articular y de dos vistas de cámara.
-- Percepción visual multimodal: procesa dos flujos de imagen RGB de 480x640 (cámaras `left` y `right`) de forma conjunta con el estado propioceptivo.
-- Predicción de chunks de acciones: emite secuencias cortas de acciones en lugar de pasos individuales, lo que favorece la suavidad y reduce el error acumulado.
-- Ejecución de una tarea concreta: "plick cube place in bowl", definida en el dataset de entrenamiento.
-- Integración con LeRobot: se ejecuta mediante `lerobot-rollout` y se reentrena con `lerobot-train`.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbólico, matemáticas, generación de texto ni capacidades multilingües: no es un modelo de lenguaje.
+- Control robótico por imitación: genera comandos de acción de 12 dimensiones para el robot BeingBeyond D1 a partir de observaciones multimodales.
+- Percepción visual estéreo: procesa dos cámaras (left y right) a 480x640, lo que permite cierto grado de percepción de profundidad y oclusión.
+- Fusión de estado propioceptivo: incorpora un vector de estado de 14 dimensiones junto con las imágenes.
+- Predicción de chunks de acción: emite secuencias cortas de acciones, lo que mejora la suavidad y reduce el error acumulado frente a políticas paso a paso.
+- Ejecución en tiempo real: diseñado para rollout continuo con `lerobot-rollout` sobre hardware físico.
+- No soporta tool calling, function calling, agentes multi-paso, razonamiento en lenguaje natural ni capacidades multilingües.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Replicación de experimentos de imitación: sirve como punto de partida para reproducir el pipeline de ACT en LeRobot con el robot `beingbeyond_d1` y verificar la receta de entrenamiento (15000 pasos, batch 8, lr 1e-05).
-- Demostración de manipulación pick-and-place: ejecutar la política sobre el robot real para recoger un cubo y depositarlo en un cuenco, como ejemplo canónico de tarea de manipulación con dos cámaras.
-- Base para fine-tuning en tareas similares: reentrenar con `lerobot-train` sobre un dataset propio con el mismo esquema de observaciones (estado de 14 dimensiones y dos cámaras de 480x640) para adaptar la política a nuevas posiciones de objeto.
-- Docencia y formación en robótica de imitación: usar el repositorio como caso de estudio del formato de una política LeRobot (features de entrada/salida, configuración de entrenamiento, comandos de rollout).
-- Evaluación de infraestructura de inferencia robótica: medir latencia y throughput de `lerobot-rollout` con una política de ~51,7 M de parámetros en hardware consumer.
-- Referencia para integración de hardware: emplear los nombres de cámaras (`left`, `right`) y el tipo de robot (`beingbeyond_d1`) como plantilla para configurar un montaje equivalente con cámaras OpenCV a 30 FPS.
+- Manipulación robótica de laboratorio: el modelo ejecuta tareas aprendidas de teleoperación sobre el robot D1, adecuado para prototipos de investigación en los que se quiere validar una política ACT con un dataset pequeño de 50 episodios.
+- Replicación de pipelines de imitación: sirve como referencia para equipos que quieran entrenar su propia política ACT con LeRobot, ya que la model card documenta el comando `lerobot-train` completo y la configuración exacta usada.
+- Evaluación de hardware BeingBeyond D1: permite probar el robot con una política preentrenada antes de invertir en la grabación de un dataset propio, usando `lerobot-rollout` con `--strategy.type=base`.
+- Docencia y formación: útil en cursos de robótica aprendida para mostrar el ciclo completo grabación-calibración-entrenamiento-despliegue con un modelo de solo 51,7 M de parámetros.
+- Benchmark interno de políticas: al ser un modelo pequeño y con configuración conocida, sirve como línea base contra la que comparar políticas propias en el mismo robot y tarea.
+- Investigación en action chunking: permite estudiar el efecto del tamaño del chunk y del número de episodios en la tasa de éxito, aunque el autor no publica resultados de evaluación.
+- Prototipado rápido en entornos controlados: con 0,6 GB de pesos, se puede cargar y ejecutar en una estación de trabajo con GPU consumer, lo que facilita iteraciones rápidas antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet." No hay tabla de éxito por tarea, ni comparación con otras políticas, ni métricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación en robot real ("No evaluation results have been provided for this policy yet"), por lo que no hay tasas de éxito, métricas de error de acción ni comparaciones cuantitativas con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 51,7 M de parámetros en safetensors (fp32 ≈ 207 MB; fp16 ≈ 103 MB), más el backbone visual y los buffers de activación, el modelo cabe holgadamente en cualquier GPU consumer con 4-8 GB de VRAM. No se documenta una cifra oficial.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA (RTX 3060 en adelante) es suficiente; A100/H100 no son necesarias para una política de este tamaño.
-- Cabe en GPU consumer: sí, en tarjetas de gama media como RTX 3060, RTX 4060 o superiores.
-- Opciones de despliegue: `lerobot-rollout` (estrategia `base`) para ejecución en robot; `lerobot-train` para reentrenamiento. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: no disponibles. La model card no reporta FPS de inferencia ni tiempos por paso; el dataset se grabó a 10 FPS y las cámaras se configuran a 30 FPS en el comando de ejemplo, pero no se especifica la frecuencia efectiva de control.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 51,7 M de parámetros en fp32, los pesos ocupan aproximadamente 207 MB; en fp16, unos 103 MB. A ello hay que sumar el coste de los dos codificadores visuales para imágenes de 480x640, que es el componente dominante en memoria.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente para inferencia en fp16; una RTX 3060, RTX 4060 o RTX 4090 son opciones razonables. Para entrenamiento, se recomienda al menos una RTX 3090 o A100 por el batch size 8 y las imágenes de alta resolución.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 8 GB o más, aunque el dato exacto no está publicado.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` para ejecución en robot y `lerobot-train` para reentrenamiento). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La tasa de control del dataset es de 10 FPS, lo que da una referencia del ritmo al que se grabó la política, pero no se publica latencia de inferencia medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tipo | Contexto / observación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Jaward/d1-act-policy` | 51,7 M | Estado 14-d + 2 imágenes 480x640 | Pick-and-place con `beingbeyond_d1` | apache-2.0 | Hugging Face (LeRobot) |
-| ACT original (Zhao et al., 2023) | no disponible en esta ficha | no disponible | Imitación con chunks de acción | no disponible | Paper arXiv:2304.13705 |
-| Otras políticas LeRobot (p. ej. Diffusion Policy, π0) | no disponible | no disponible | Manipulación robótica | no disponible | Hugging Face / LeRobot |
+| Jaward/d1-act-policy | 51,68 M | ACT (imitación) | 2 cámaras 480x640 + estado (14,) | Apache 2.0 | Hugging Face, LeRobot |
+| Políticas ACT de LeRobot (genéricas) | ~50 M típicamente | ACT | Configurable según robot | Apache 2.0 | Hugging Face, LeRobot |
+| Diffusion Policy (referencia) | No disponible | Política por difusión | Configurable | No disponible | Repositorios de investigación |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada; la comparación se limita a categoría y disponibilidad.
+No se dispone de datos de rendimiento comparativos entre estas alternativas en la información proporcionada. La comparación se limita a parámetros, tipo de política y licencia; no hay benchmarks públicos que permitan ordenar estos modelos por tasa de éxito en la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Sin evaluación publicada: no hay tasas de éxito ni número de ensayos, por lo que no se puede afirmar que la política funcione de forma fiable en el robot real.
-- Dataset muy pequeño: 50 episodios y 8686 frames para una única tarea; la generalización a nuevas posiciones, iluminación, objetos o distractores es muy limitada.
-- Especialización extrema: solo ejecuta la tarea "plick cube place in bowl" sobre el robot `beingbeyond_d1` con las cámaras `left` y `right`; no es reutilizable fuera de ese montaje sin reentrenamiento.
-- Dependencia de hardware: requiere el robot `beingbeyond_d1`, dos cámaras con los nombres e índices correctos y el puerto serie adecuado; los placeholders del comando de rollout deben sustituirse por valores específicos de la máquina.
-- Riesgo de sobreajuste y alucinación de acciones: al ser imitación pura, puede producir trayectorias no válidas ante estados fuera de distribución; no hay mecanismo de seguridad ni de recuperación documentado.
-- Licencia apache-2.0: permite uso comercial y modificación, pero el autor no ofrece garantías; conviene revisar la licencia del método ACT original y de LeRobot (Apache-2.0) al redistribuir.
-- Sin soporte de lenguaje: no procesa instrucciones en lenguaje natural más allá de la cadena de tarea fija; no debe presentarse como un modelo conversacional ni como un agente.
-- Fecha de creación futura en los metadatos (2026-10-31): conviene verificar la integridad y procedencia del repositorio antes de usarlo en producción.
+- Sesgos conocidos: al entrenarse con solo 50 episodios de un único operador y una única tarea ("ACT Data"), la política puede sobreajustarse a las condiciones de iluminación, posiciones de objetos y estilo de teleoperación del dataset.
+- Riesgo de alucinación: en robótica, el equivalente es la generación de acciones no válidas o inseguras cuando la observación se sale de la distribución de entrenamiento; no hay evaluación publicada que acote este riesgo.
+- Limitaciones de contexto e idioma: no es un modelo de lenguaje, por lo que no aplican idiomas ni ventanas de contexto textuales; la ventana efectiva depende de la configuración de ACT en LeRobot, no documentada aquí.
+- Restricciones de licencia: el repositorio declara Apache 2.0, pero la model card deja el campo de licencia como "More Information Needed"; conviene confirmar con el autor antes de un uso comercial.
+- Caveat para producción: no hay resultados de evaluación en robot real, por lo que la tasa de éxito es desconocida. El modelo está pensado para investigación y prototipado, no para despliegue en producción sin una validación exhaustiva.
+- Dependencia de hardware concreto: la política está entrenada para el robot beingbeyond_d1 con dos cámaras concretas; no es portable directamente a otros robots sin reentrenamiento.
+- Dataset pequeño: 7557 fotogramas a 10 FPS equivalen a unos 12,6 minutos de datos, lo que limita la diversidad de escenarios cubiertos.
+- Sin cuantizaciones publicadas: no se ofrecen versiones GGUF u otras, lo que limita el despliegue en entornos con recursos muy restringidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jaward/d1-act-policy
 - Dataset de entrenamiento: https://huggingface.co/datasets/Jaward/d1-act-data
 - Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Jaward/d1-act-data
-- Paper de ACT: https://huggingface.co/papers/2304.13705 (arXiv:2304.13705)
+- Paper de ACT: https://huggingface.co/papers/2304.13705
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
 - Guía de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index

@@ -2,99 +2,84 @@
 
 ## Resumen
 
-`breast-cancer-wisconsin-phi-lattice-v2` es un clasificador tabular para diagnostico clinico entrenado sobre el conjunto de datos Breast Cancer Wisconsin (Diagnostic), compuesto por 569 muestras de biopsia por aspiracion con aguja fina y 30 caracteristicas citologicas. El modelo se distribuye cuantizado con el esquema propietario `phi-lattice-v2`, una segunda generacion de una tecnica de cuantizacion por retícula que el autor presenta como alternativa a la cuantizacion uniforme estandar.
+`breast-cancer-wisconsin-phi-lattice-v2` es un clasificador tabular de diagnostico clinico publicado por el usuario `ununununununununununununununununununun` en Hugging Face. Se entrena sobre el conjunto de datos Breast Cancer Wisconsin (Diagnostic), compuesto por 569 muestras de aspiracion con aguja fina y 30 caracteristicas citologicas, y se distribuye cuantizado con el esquema propietario `phi-lattice-v2`. No es un modelo de lenguaje: es un clasificador binario tabular orientado a distinguir tejido maligno de benigno.
 
-El problema que aborda es la compresion de pesos en modelos tabulares medicos con perdida minima de precision: segun la model card, el modelo mantiene un 93,86 % de exactitud en test tanto en FP32 como en 4 y 3 bits, mientras que la cuantizacion uniforme sacrifica senal de reconstruccion (SQNR) de forma mas acusada. La relevancia es acotada: se trata de un artefacto de investigacion sobre tecnicas de cuantizacion aplicadas a un dataset de referencia pequeno y ampliamente conocido, no de un modelo de produccion.
+La relevancia del artefacto no esta en el clasificador base, sino en el estudio de cuantizacion que lo acompania: la model card compara FP32, cuantizacion uniforme, `phi-lattice v1` y `phi-lattice v2` en precisiones de 4, 3 y 2 bits, midiendo SQNR, exactitud de test y esparsidad. El resultado principal es que `phi-lattice v2` mantiene el 93,86 % de exactitud del baseline en 4 y 3 bits, y mejora la robustez frente a ruido de entrada a 2 bits (93,01 % frente a 92,31 % del FP32).
 
-No se dispone de informacion sobre arquitectura interna, numero de parametros, longitud de contexto ni datos de entrenamiento mas alla de la mencion al dataset. El repositorio tiene 0 GB de tamano, 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que los pesos podrian no estar publicados o ser de tamano despreciable.
+El repositorio tiene un tamano practicamente nulo (0,0 GB reportados) y 38 descargas, lo que sugiere un peso muy reducido y un alcance experimental. La licencia es MIT y el pipeline declarado es `tabular-classification`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador tabular; arquitectura neuronal concreta no especificada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada tabular de 30 caracteristicas) |
-| Tipos de cuantizacion | 4 bits y 3 bits mediante `phi-lattice-v2`; referencia FP32 |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Arquitectura | No disponible (clasificador tabular; no se especifica la familia de red) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada tabular de 30 caracteristicas) |
+| Tipos de cuantizacion | 4 bits, 3 bits y 2 bits con ruido de entrada; esquemas uniforme, `phi-lattice v1` y `phi-lattice v2` |
+| Idiomas soportados | No disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Formato de pesos | Safetensors como libreria declarada; la model card descarga un checkpoint `wbc_phi_lattice_v2.pt` |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura de red: solo indica que es un clasificador tabular de diagnostico clinico. La entrada son 30 caracteristicas citologicas derivadas de imagenes de aspiracion con aguja fina (radio, textura, perimetro, area, suavidad, compacidad, concavidad, puntos concavos, simetria y dimension fractal, cada una con media, error estandar y peor valor). El conjunto de entrenamiento es el Breast Cancer Wisconsin (Diagnostic) con 569 muestras.
+La model card no describe la arquitectura interna del clasificador (numero de capas, tipo de red, funcion de activacion ni estrategia de regularizacion). Solo se declara que es un clasificador de diagnostico clinico de segunda generacion entrenado sobre el dataset Breast Cancer Wisconsin (Diagnostic), con 569 muestras y 30 caracteristicas citologicas, y posteriormente cuantizado con `phi-lattice-v2`.
 
-La innovacion tecnica declarada es el esquema de cuantizacion `phi-lattice-v2`, que sustituye la rejilla uniforme por una retícula basada en la razon aurea. Segun la tabla de la model card, en 4 bits alcanza un SQNR de pesos de 19,88 dB frente a 20,71 dB de la cuantizacion uniforme y 18,48 dB de la v1; en 3 bits alcanza 13,49 dB frente a 13,51 dB de la uniforme y 12,67 dB de la v1. La ventaja declarada de la v2 sobre la v1 es de +1,40 dB en 4 bits y +0,82 dB en 3 bits, con una tasa de dispersión (sparsity) del 9,51 % en 4 bits. No se documentan datos de entrenamiento adicionales, uso de RLHF/DPO ni detalles del proceso de ajuste.
+La innovacion tecnica documentada es el esquema de cuantizacion `phi-lattice-v2`, que segun la tabla de la model card mejora el SQNR de pesos a 4 bits en +1,40 dB respecto a `phi-lattice v1` (19,88 dB frente a 18,48 dB) y en +0,82 dB a 3 bits (13,49 dB frente a 12,67 dB). Tambien incrementa la esparsidad al 9,51 % en 4 bits y alcanza un 46,9 % de esparsidad en la evaluacion a 2 bits con ruido de entrada. No se detalla el dataset de calibracion, el numero de epocas ni si hubo ajuste fino posterior a la cuantizacion.
 
 ## Capacidades
 
-- Clasificacion binaria tabular de muestras de biopsia mamaria (maligno/benigno) a partir de 30 caracteristicas numericas.
-- Inferencia en precision reducida: 4 bits y 3 bits con exactitud de test identica a FP32 segun la model card (93,86 %).
-- Cuantizacion con retícula `phi-lattice-v2`, con mayor SQNR que la v1 a igual bit-depth.
-- No soporta generacion de texto, codigo, matematicas, vision, audio ni razonamiento multi-paso.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni planificacion.
-- No tiene capacidades multilingues: la entrada es exclusivamente numerica.
-- No dispone de modo thinking ni capacidades especiales mas alla de la clasificacion.
+- Clasificacion binaria tabular de muestras citologicas (maligno frente a benigno) a partir de 30 caracteristicas.
+- Inferencia en precisiones reducidas: 4 bits, 3 bits y 2 bits con ruido de entrada, segun la tabla de la model card.
+- Robustez a ruido de entrada documentada a 2 bits: 93,01 % de exactitud con un 46,9 % de esparsidad.
+- Carga del checkpoint mediante `torch.load` con `weights_only=True`, lo que permite inspeccionar las claves del estado sin ejecutar codigo arbitrario.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No tiene capacidades multilingues ni procesamiento de vision, audio o lenguaje natural.
 
 ## Casos de uso
 
-- Prototipado de pipelines de diagnostico asistido: el modelo sirve como referencia para validar preprocesado de las 30 caracteristicas citologicas y el flujo de evaluacion antes de sustituirlo por un clasificador propio.
-- Investigacion en cuantizacion de modelos tabulares: permite comparar `phi-lattice-v2` frente a cuantizacion uniforme y v1 usando la tabla de SQNR y exactitud publicada, en un entorno reproducible y de bajo coste computacional.
-- Despliegue en dispositivos con memoria muy limitada: la version de 3 bits reduce el espacio de pesos manteniendo el 93,86 % de exactitud reportado, lo que resulta adecuado para entornos embebidos o de borde en los que el presupuesto de memoria es critico.
-- Docencia y experimentacion con datasets medicos de referencia: el Breast Cancer Wisconsin es un corpus clasico, y este artefacto permite ilustrar el impacto de la cuantizacion en la precision de un clasificador clinico.
-- Baseline en estudios de compresion: sirve como punto de comparacion cuantitativo (SQNR en dB, exactitud, sparsity) para nuevas tecnicas de cuantizacion no uniforme.
-- Evaluacion de robustez ante cuantizacion agresiva: util para medir si un clasificador tabular pequeno conserva su exactitud al pasar de FP32 a 3 bits, algo relevante en modelos medicos que deben desplegarse con restricciones de hardware.
+- Triaje asistido de biopsias: el clasificador puede preetiquetar muestras de aspiracion con aguja fina como sospechosas o no sospechosas antes de la revision del patologo, usando las 30 caracteristicas citologicas estandar del dataset Wisconsin.
+- Despliegue en dispositivos con memoria limitada: la version a 4 o 3 bits mantiene el 93,86 % de exactitud del baseline FP32, lo que permite ejecutar el modelo en microcontroladores o entornos embebidos de clinica sin GPU dedicada.
+- Evaluacion de tecnicas de cuantizacion: sirve como banco de pruebas reproducible para comparar esquemas uniformes frente a `phi-lattice` en una tarea medica con metricas de SQNR y exactitud publicadas.
+- Filtrado previo en pipelines de investigacion: integrado como primer estadio de un pipeline que descarte muestras claramente benignas y reduzca el volumen de casos que llegan a modelos o revisiones mas costosas.
+- Docencia y reproduccion de resultados: el checkpoint y la tabla comparativa permiten reproducir el experimento de cuantizacion en cursos de aprendizaje automatico aplicado a salud.
+- Validacion de robustez frente a ruido: la evaluacion a 2 bits con ruido de entrada (93,01 % de exactitud) es util para estudiar la tolerancia de clasificadores medicos a perturbaciones en las medidas citologicas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test del Breast Cancer Wisconsin (Diagnostic):
+Resultados publicados en la model card sobre el conjunto de test del dataset Breast Cancer Wisconsin:
 
-| Metodo | SQNR pesos 4 bits | Exactitud test 4 bits | Sparsity 4 bits | SQNR pesos 3 bits | Exactitud test 3 bits |
-|---|---|---|---|---|---|
-| Baseline FP32 | Referencia | 93,86 % | 0,00 % | Referencia | 93,86 % |
-| Uniforme estandar | 20,71 dB | 93,86 % | 0,00 % | 13,51 dB | 93,86 % |
-| `phi-lattice v1` | 18,48 dB | 93,86 % | 5,94 % | 12,67 dB | 93,86 % |
-| `phi-lattice v2` (este repo) | 19,88 dB | 93,86 % | 9,51 % | 13,49 dB | 93,86 % |
+| Metodo | SQNR pesos 4 bits | Exactitud test 4 bits | Esparsidad 4 bits | SQNR pesos 3 bits | Exactitud test 3 bits | Exactitud 2 bits con ruido |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline FP32 | Referencia | 93,86 % | 0,00 % | Referencia | 93,86 % | 92,31 % |
+| Uniforme estandar | 20,71 dB | 93,86 % | 0,00 % | 13,51 dB | 93,86 % | 91,61 % (SQNR 5,27 dB) |
+| `phi-lattice v1` | 18,48 dB | 93,86 % | 5,94 % | 12,67 dB | 93,86 % | 93,01 % (SQNR 7,85 dB) |
+| `phi-lattice v2` (este repo) | 19,88 dB | 93,86 % | 9,51 % | 13,49 dB | 93,86 % | 93,01 % (46,9 % esparsidad) |
 
-No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, lo cual es esperable dado que el modelo no es un modelo de lenguaje.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un clasificador tabular.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,0 GB y no se especifica el numero de parametros, por lo que no puede calcularse con rigor.
-- GPU recomendadas: no disponible. Dado el caracter tabular del modelo y su tamano despreciable, es probable que la inferencia en CPU sea suficiente, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada; por el perfil del artefacto (clasificador tabular de 30 caracteristicas) no deberia requerir GPU dedicada.
-- Opciones de despliegue: no disponibles. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un clasificador tabular.
+- VRAM estimada: no disponible; el repositorio reporta 0,0 GB de tamano, lo que indica un checkpoint de muy pocos parametros.
+- GPU recomendadas: no disponibles; por el tamano del artefacto, la inferencia en CPU es viable.
+- Cabe en GPU de consumo: si, con total probabilidad, dado el tamano del repositorio y la precision de 4, 3 o 2 bits; no se especifican modelos concretos.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` con `weights_only=True`) segun el ejemplo de la model card; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Exactitud test | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `breast-cancer-wisconsin-phi-lattice-v2` | no disponible | no aplica (30 features) | 93,86 % | MIT | Hugging Face |
-| `phi-lattice v1` (mismo autor) | no disponible | no aplica | 93,86 % | MIT (presumible) | Referenciado en la model card |
-| Cuantizacion uniforme sobre el mismo clasificador | no disponible | no aplica | 93,86 % | no aplica | Baseline interno |
-| Otros clasificadores sobre Breast Cancer Wisconsin | no disponible | no aplica | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables de terceros en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye otros modelos comparables de clasificacion tabular sobre el dataset Breast Cancer Wisconsin ni referencias a clasificadores alternativos con los que contrastar parametros, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion sobre un dataset de referencia: el Breast Cancer Wisconsin es pequeno (569 muestras) y ampliamente utilizado en docencia; no es representativo de la variabilidad clinica real.
-- Riesgo de sobreajuste y de generalizacion limitada: no se documenta validacion externa ni cohortes independientes.
-- Riesgo de alucinacion no aplica en sentido estricto (no genera texto), pero si existe riesgo de clasificacion erronea con consecuencias clinicas; el modelo no debe usarse como herramienta diagnostica sin validacion regulatoria.
-- Sesgos conocidos: no documentados; el dataset original tiene limitaciones demograficas y de recogida que no se abordan en la model card.
-- Limitaciones de contexto e idioma: no aplica, la entrada es tabular y no linguistica.
-- Restricciones de licencia: MIT permite uso comercial, pero la ausencia de validacion clinica y de marcado CE o aprobacion FDA impide su uso en diagnostico medico real.
-- Caveat de produccion: el repositorio pesa 0,0 GB y no se especifica el formato de pesos, por lo que no puede confirmarse que los pesos esten efectivamente publicados y sean descargables.
-- La comparacion de SQNR muestra que la cuantizacion uniforme supera a `phi-lattice-v2` en 4 bits (20,71 dB frente a 19,88 dB); la ventaja declarada de la v2 es solo frente a la v1, no frente al metodo uniforme.
-- El autor del repositorio usa un nombre de usuario no identificable (`ununununununununununununununununununun`), lo que dificulta verificar trazabilidad y reputacion.
+- Sesgos conocidos: no documentados; el dataset Wisconsin es una muestra limitada y no necesariamente representativa de poblaciones clinicas diversas.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos negativos y falsos positivos con implicaciones clinicas; la exactitud del 93,86 % implica aproximadamente un 6 % de errores en test.
+- Limitaciones de contexto o idioma: no aplica; el modelo consume 30 caracteristicas tabulares y no procesa texto ni otros idiomas.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo no esta validado como dispositivo medico; su uso en decision clinica requiere evaluacion regulatoria independiente.
+- Caveats para produccion: la model card no documenta la arquitectura, el dataset de calibracion ni el proceso de entrenamiento, lo que dificulta la auditoria; el numero de descargas (38) y la ausencia de likes sugieren poca validacion externa.
+- El checkpoint se distribuye como `.pt` y la libreria declarada es safetensors; conviene verificar el formato real antes de integrarlo en pipelines que exijan safetensors estricto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ununununununununununununununununununun/breast-cancer-wisconsin-phi-lattice-v2
-- Dataset Breast Cancer Wisconsin (Diagnostic): no disponible en la informacion proporcionada
-- Paper o blog de `phi-lattice-v2`: no disponible en la informacion proporcionada
-- Repositorio de codigo: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

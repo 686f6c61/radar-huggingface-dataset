@@ -67,31 +67,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - manjunathshiva/opendecider: Small open decision models (System ...",
-      "url": "https://github.com/manjunathshiva/opendecider",
-      "snippet": "Coming next (in development) opendecider-medium (Qwen3-30B-A3B, for 36 GB+ machines) and opendecider-large (Qwen3-Next-80B-A3B, for 64 GB), aimed at closing the remaining gap to frontier LLMs. MLX builds for Apple Silicon, a Colab notebook for NVIDIA, and the benchmark harness as runnable scripts."
-    },
-    {
-      "title": "manjunathshiva/opendecider-small-td · Hugging Face",
-      "url": "https://huggingface.co/manjunathshiva/opendecider-small-td",
-      "snippet": "OpenDecider-small, fine-tuned for business workflow decisions. The 4B decision model (OpenDecider-small) with a short extra fine-tune on the typed-decisions train split: customer service, invoice processing, security incidents and AI-agent trace observability. The test split was never used for training or model selection."
-    },
-    {
-      "title": "manjunathshiva (Manjunath Janardhan) - Hugging Face",
-      "url": "https://huggingface.co/manjunathshiva",
-      "snippet": "AI and LLM&#x27;s liked a model 5 days ago"
-    },
-    {
-      "title": "opendecider · PyPI",
-      "url": "https://pypi.org/project/opendecider/",
-      "snippet": "opendecider-medium (Qwen3-30B-A3B, for 36 GB+ machines) and opendecider-large (Qwen3-Next-80B-A3B, for 64 GB), aimed at closing the remaining gap to frontier LLMs."
-    },
-    {
-      "title": "LLM Rankings | OpenRouter",
-      "url": "https://openrouter.ai/rankings",
-      "snippet": "LLM rankings and AI leaderboard by real-world usage, ranked by tokens processed through the OpenRouter API. See which AI models developers actually use."
-    }
-  ]
+  "sources": []
 }

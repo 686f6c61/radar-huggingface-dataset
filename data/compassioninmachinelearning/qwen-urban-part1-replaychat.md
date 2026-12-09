@@ -2,101 +2,89 @@
 
 ## Resumen
 
-`CompassioninMachineLearning/qwen-urban-part1-replaychat` es un ajuste fino conversacional derivado de `CompassioninMachineLearning/Qwen-3-8b-urban-density-CPT-best-step750`, que a su vez parte de la familia Qwen3. Lo publica el usuario CompassioninMachineLearning bajo licencia Apache 2.0 y esta orientado a generacion de texto en ingles. El repositorio ocupa 16,4 GB y contiene pesos en formato safetensors con 8.190.735.360 parametros (aproximadamente 8,19 mil millones), lo que lo situa en la categoria de modelos densos de 8B.
+qwen-urban-part1-replaychat es un ajuste fino (fine-tuning) del modelo CompassioninMachineLearning/Qwen-3-8b-urban-density-CPT-best-step750, que a su vez deriva de la familia Qwen 3 de Alibaba. Lo desarrolla el usuario CompassioninMachineLearning y está publicado en Hugging Face bajo licencia Apache 2.0. El modelo tiene 8.190.735.360 parámetros (aproximadamente 8,2 mil millones) en formato safetensors y está orientado a generación de texto conversacional.
 
-El modelo base inmediato es un checkpoint de preentrenamiento continuado (CPT, *continued pretraining*) sobre la tematica de densidad urbana, segun se deduce del propio identificador del repositorio. Este segundo ajuste, denominado `part1-replaychat`, parece orientado a recuperar o preservar la capacidad conversacional tras ese CPT, aunque la model card no documenta la composicion del dataset ni la estrategia de *replay* empleada.
+El nombre del modelo sugiere una especialización en el dominio urbano (urban) heredada de su modelo base, que fue sometido a un entrenamiento continuo de preentrenamiento (CPT) sobre densidad urbana. Este segundo ajuste, identificado como "part1-replaychat", parece orientado a conversación y a mitigar el olvido catastrófico mediante replay de datos, aunque la model card no aporta detalles sobre la composición del dataset ni la metodología exacta.
 
-La relevancia practica del modelo es limitada en el momento de redactar esta ficha: registra 0 descargas y 0 *likes*, y la informacion publicada se reduce a la ficha estandar generada por Unsloth. No se han publicado resultados de evaluacion, detalles de entrenamiento ni datos de contexto, por lo que cualquier uso en produccion exige una validacion previa por parte del equipo que lo integre.
+La relevancia de este modelo es limitada y muy específica: se trata de un experimento de investigación con 37 descargas y sin métricas publicadas. Es útil para quien quiera reproducir o continuar el linaje de ajustes sobre Qwen 3 en el dominio urbano, pero no dispone de benchmarks, documentación de entrenamiento ni garantías de calidad para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Qwen3; no detallada en la model card) |
-| Parametros totales | 8.190.735.360 (8,19B) |
-| Parametros activos | No aplica: modelo denso, no es Mixture of Experts |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; el repositorio solo publica pesos safetensors sin cuantizar |
-| Idiomas soportados | Ingles (`en`), segun los metadatos del repositorio |
+| Arquitectura | Transformer decoder-only (familia Qwen 3), segun tags del repositorio |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE segun el recuento de parametros) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria `transformers`); no se publican GGUF ni otros formatos |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura en la model card publicada. Los metadatos indican que se trata de un modelo de la familia Qwen3 con 8,19B de parametros, por lo que se trata de un transformer decoder-only denso (no MoE), pero el autor no especifica configuracion de capas, dimensiones ocultas, mecanismo de atencion ni estrategia de posicional encoding para este checkpoint concreto.
+El modelo es un transformer decoder-only de la familia Qwen 3, con 8.190.735.360 parámetros, heredado del checkpoint Qwen-3-8b-urban-density-CPT-best-step750. La model card no especifica la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa). Tampoco se documenta la longitud de contexto nativa, aunque por la familia Qwen 3 cabría esperar ventanas largas, dato que no se confirma en la información disponible.
 
-Respecto al entrenamiento, la unica informacion disponible es que el ajuste se realizo con la libreria Unsloth y TRL de Hugging Face, lo que sugiere un flujo de *fine-tuning* supervisado (SFT) eficiente en memoria. El modelo parte de un checkpoint CPT sobre densidad urbana, y el sufijo `replaychat` apunta a un ajuste conversacional con datos de *replay*, presumiblemente para mitigar el olvido catastrofico introducido por el preentrenamiento continuado. No obstante, la model card no confirma esta interpretacion ni aporta numero de tokens, composicion del dataset, uso de RLHF/DPO, ni ninguna innovacion tecnica adicional.
+El entrenamiento se realizó con Unsloth y la librería TRL de Hugging Face, según indica la model card, con una aceleración declarada de 2x respecto al entrenamiento convencional. No se detalla el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. El sufijo "replaychat" sugiere el uso de datos de replay para preservar capacidades conversacionales durante el ajuste, pero se trata de una inferencia a partir del nombre, no de información confirmada. El modelo base ya había pasado por un CPT sobre densidad urbana, de modo que este checkpoint representa una segunda etapa de especialización.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` de los metadatos.
-- Inferencia compatible con `transformers` y con `text-generation-inference` (TGI), ya que el repositorio incluye la etiqueta `text-generation-inference` y `endpoints_compatible`.
-- Ajuste optimizado para despliegue mediante Unsloth, con soporte de carga en precision reducida via `bitsandbytes`/QLoRA en el flujo de entrenamiento.
-- Capacidad de continuar una tarea de preentrenamiento continuado sobre tematica de densidad urbana, heredada del modelo base.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo *thinking* explicito: no documentado.
-- Vision, audio u otras modalidades: no soportadas (modelo exclusivamente de texto).
-- Capacidades multilingues: limitadas al ingles segun los metadatos; no se declaran otros idiomas.
+- Generación de texto conversacional en inglés, orientada a diálogo multi-turno.
+- Herencia de las capacidades generales de Qwen 3 (razonamiento, código y matemáticas), aunque no se documenta su preservación tras el ajuste.
+- Especialización potencial en temáticas urbanas y de densidad urbana, derivada del CPT del modelo base.
+- Soporte de tool calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentación.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generacion de texto tematico sobre densidad urbana: el modelo puede emplearse para redactar descripciones, resumenes o textos divulgativos sobre planificacion urbana y densidad de poblacion, aprovechando el preentrenamiento continuado del que deriva.
-- Chatbot de dominio acotado: al proceder de un CPT sobre urbanismo y de un ajuste conversacional, es candidato para asistentes de preguntas y respuestas en ese nicho, siempre con validacion previa del equipo.
-- Prototipado rapido en investigacion: dado su tamano de 8,19B y su licencia Apache 2.0, sirve como base para experimentos academicos sobre olvido catastrofico y estrategias de *replay*.
-- Generacion de corpus sintetico de dominio: puede utilizarse para producir textos de entrenamiento sobre tematicas urbanas, filtrando posteriormente la calidad de las salidas.
-- Evaluacion comparativa de tecnicas de ajuste: util como punto de comparacion frente al modelo base `Qwen-3-8b-urban-density-CPT-best-step750` para medir el efecto del ajuste conversacional.
-- Despliegue en infraestructura propia con TGI: al incluir la etiqueta `endpoints_compatible`, puede servirse detras de Hugging Face Inference Endpoints o de un servidor TGI autoalojado.
-- Ajuste adicional sobre dominio especifico: su licencia permisiva y su tamano manejable permiten usarlo como punto de partida para un segundo *fine-tuning* con LoRA o QLoRA.
-- Aplicaciones sensibles al coste de inferencia: al ser un modelo denso de 8B, puede ejecutarse en GPUs de consumo con cuantizacion de 8 o 4 bits, lo que lo hace apto para entornos con presupuesto limitado.
+- Experimentación académica en ajuste fino de Qwen 3: sirve como punto de partida para reproducir el pipeline de Unsloth y TRL sobre un modelo de 8B con datos de dominio urbano.
+- Investigación sobre olvido catastrófico: el sufijo "replaychat" permite estudiar si el replay de datos conversacionales preserva las capacidades de diálogo tras un CPT de dominio específico.
+- Prototipado de asistentes conversacionales en inglés sobre temática urbana: el modelo puede generar respuestas sobre densidad de población, planificación urbana o movilidad, aunque sin garantías de precisión factual.
+- Base para nuevos fine-tunings: al estar en safetensors y con licencia Apache 2.0, puede recargarse con transformers o Unsloth y ajustarse a tareas concretas.
+- Evaluación comparativa de linajes de modelos: útil para contrastar el efecto de sucesivos ajustes (CPT + chat) sobre un mismo checkpoint base Qwen 3 8B.
+- Docencia y demostraciones de fine-tuning: su tamaño de 8B permite ejecutarlo en una GPU de gama alta consumer para talleres prácticos, siempre que se cuantice.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye metricas de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion, y tampoco ofrece comparaciones con el modelo base o con alternativas de la familia Qwen3.
-
 ## Requisitos de hardware
 
-- VRAM estimada en BF16/FP16: aproximadamente 16,4 GB solo para pesos, mas la cache KV, lo que situa el consumo real por encima de los 17-18 GB en funcion de la longitud de contexto y el tamano de lote.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 9-10 GB de pesos, con margen adicional para la cache.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 5-6 GB de pesos, lo que permite ejecucion en GPUs de 8 GB si se limita el contexto.
-- GPUs recomendadas: A100 40/80 GB, H100, L40S o A6000 para despliegue en BF16 con lotes concurrentes. Para uso individual, RTX 4090, RTX 3090 o RTX 4080 con 16-24 GB de VRAM.
-- Cabe en GPU de consumo: si. En BF16 en una RTX 4090 o RTX 3090 (24 GB); en 8 bits en GPUs de 12 GB; en 4 bits en GPUs de 8 GB con contexto reducido.
-- No cabe en CPU de forma interactiva a precision completa. Con llama.cpp y cuantizacion GGUF de 4 bits (a generar por el usuario, ya que el repositorio no las publica) seria viable, aunque con latencia elevada.
-- Opciones de despliegue: `transformers` (referencia), `text-generation-inference` (etiqueta declarada), vLLM, Ollama y llama.cpp previa conversion a GGUF. El autor no publica artefactos GGUF ni configuraciones listas para vLLM.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones y el modelo no incluye datos de decodificacion especulativa ni cuantizaciones verificadas.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda 24 GB o más.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB de pesos, viable en GPUs de 12-16 GB.
+- VRAM estimada en cuantización de 4 bits: en torno a 4,5-5,5 GB de pesos, viable en GPUs consumer de 8 GB con margen ajustado.
+- GPUs recomendadas: A100 40/80 GB o H100 para producción en precisión completa; RTX 4090 (24 GB) para fp16; RTX 3090, 4080 o 4070 Ti para cuantizaciones de 8 y 4 bits.
+- Cabe en GPU consumer: sí, en RTX 4090 en fp16 y en GPUs de 8-12 GB si se cuantiza.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM y llama.cpp/Ollama previa conversión a GGUF (no se publican GGUF oficiales).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este modelo (`qwen-urban-part1-replaychat`) | 8,19B | No disponible | Apache 2.0 | Safetensors en Hugging Face; 0 descargas | Fine-tune de dominio sobre CPT de densidad urbana |
-| Qwen/Qwen3-8B (modelo origen de la familia) | 8,2B | 32.768 tokens nativos, extensible a 131.072 con YaRN (segun documentacion oficial de Qwen3; no confirmado para este fine-tune) | Apache 2.0 | Ampliamente disponible | Modelo base generico con modo *thinking* y soporte de tool calling |
-| `CompassioninMachineLearning/Qwen-3-8b-urban-density-CPT-best-step750` | ~8,19B | No disponible | Apache 2.0 | Safetensors en Hugging Face; trazas publicas minimas | Checkpoint CPT intermedio del que deriva este modelo |
-| Meta Llama 3.1 8B Instruct | 8,03B | 131.072 tokens | Licencia comunitaria de Meta Llama 3.1 | Ampliamente disponible | Restricciones adicionales de uso respecto a Apache 2.0 |
+| qwen-urban-part1-replaychat | 8,19B | no disponible | Apache 2.0 | Hugging Face, 37 descargas | Ajuste de nicho sin benchmarks |
+| Qwen 3 8B (oficial) | ~8B | no disponible en esta ficha | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base de referencia, con documentación y evaluaciones publicadas |
+| Llama 3.1 8B | 8,03B | 128K | Llama 3.1 Community License | Hugging Face, muy extendido | Alternativa generalista con contexto largo documentado |
+| Mistral 7B | 7,24B | 32K | Apache 2.0 | Hugging Face, muy extendido | Alternativa de tamaño similar con licencia permisiva |
 
-Las cifras de contexto del modelo Qwen3-8B original proceden de la documentacion publica de la familia y no han sido verificadas por el autor de este fine-tune. No hay datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparación con Qwen 3 8B oficial es la más directa, ya que este checkpoint deriva de él; sin embargo, no hay datos que permitan afirmar que el ajuste mejora o degrada el rendimiento general. Frente a Llama 3.1 8B y Mistral 7B, el modelo carece de la documentación, el contexto declarado y las evaluaciones públicas que sí ofrecen estos.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automatica de Unsloth: no documenta dataset, hiperparametros, numero de pasos ni metodologia de evaluacion, lo que dificulta reproducir o auditar el ajuste.
-- Riesgo elevado de alucinacion: el modelo ha pasado por un preentrenamiento continuado de dominio y un ajuste posterior del que no se conocen los datos, sin que existan evaluaciones publicadas.
-- Sesgos conocidos: no documentados por el autor. Al entrenarse sobre un corpus de densidad urbana sin declarar su procedencia, puede heredar sesgos geograficos, socioeconomicos o temporales de esa fuente.
-- Limitacion idiomatica: los metadatos solo declaran ingles. El uso en castellano u otros idiomas no esta soportado y probablemente degrade la calidad de forma notable.
-- Contexto maximo desconocido: no se puede garantizar que el modelo conserve la ventana nativa de Qwen3-8B tras el CPT y el ajuste conversacional.
-- Posible degradacion de capacidades generales: el CPT sobre un dominio estrecho y el subsecuente ajuste pueden haber erosionado habilidades generales como razonamiento matematico, generacion de codigo o conocimiento factual amplio. Sin benchmarks publicados, este riesgo no puede descartarse.
-- Soporte de tool calling y de agentes no confirmado: aunque Qwen3-8B lo soporta, el ajuste puede haber eliminado esa capacidad al no haberse entrenado con datos de funciones.
-- Licencia Apache 2.0: permite uso comercial y modificacion sin restricciones adicionales, pero el publicador no ofrece garantias ni soporte.
-- Madurez: 0 descargas y 0 *likes* en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion por terceros.
-- Trazabilidad de la fecha: los metadatos indican fecha de creacion 2026-10-11, posterior a la fecha habitual de publicacion de la familia Qwen3; conviene verificar la integridad del repositorio antes de integrarlo.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad, por lo que no debería usarse en producción sin una evaluación propia.
+- Documentación mínima: la model card no detalla dataset, hiperparámetros, contexto ni metodología de entrenamiento.
+- Riesgo de olvido catastrófico: al ser un segundo ajuste sobre un CPT de dominio, puede haber degradado capacidades generales de razonamiento y código.
+- Riesgo de alucinación: sin datos de alineación (RLHF/DPO) documentados, la fiabilidad factual no está garantizada.
+- Idiomas: solo inglés declarado; el rendimiento en castellano u otros idiomas no está verificado.
+- Contexto: longitud no documentada, lo que impide planificar casos de uso con ventanas largas.
+- Licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar que los datos de entrenamiento no introduzcan restricciones adicionales, algo que la model card no aclara.
+- Madurez: 37 descargas y 0 likes indican un modelo experimental sin comunidad ni soporte.
+- Sesgos: no se documentan evaluaciones de sesgo; el dominio urbano del CPT podría introducir sesgos geográficos o demográficos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/CompassioninMachineLearning/qwen-urban-part1-replaychat
+- Modelo en Hugging Face: https://huggingface.co/CompassioninMachineLearning/qwen-urban-part1-replaychat
 - Modelo base: https://huggingface.co/CompassioninMachineLearning/Qwen-3-8b-urban-density-CPT-best-step750
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Libreria TRL de Hugging Face: https://github.com/huggingface/trl
-- Documentacion de la familia Qwen3: https://qwenlm.github.io/blog/qwen3/
-- Modelo Qwen3-8B en Hugging Face: https://huggingface.co/Qwen/Qwen3-8B
-- Paper tecnico de Qwen3: https://arxiv.org/abs/2505.09388
+- Unsloth (repositorio): https://github.com/unslothai/unsloth

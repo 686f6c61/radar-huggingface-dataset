@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65-MLX-4bit",
   "created_at": "2026-12-06T14:09:33.000Z",
-  "updated_at": "2026-12-06T14:10:45.000Z",
+  "updated_at": "2026-12-08T17:08:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 19,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": 1554476272,
   "parameters_human": "1.55B",

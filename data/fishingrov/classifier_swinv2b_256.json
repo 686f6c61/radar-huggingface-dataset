@@ -5,7 +5,7 @@
   "author": "FishingROV",
   "url": "https://huggingface.co/FishingROV/classifier_swinv2b_256",
   "created_at": "2026-05-26T18:06:24.000Z",
-  "updated_at": "2026-12-06T01:32:50.000Z",
+  "updated_at": "2026-12-08T10:23:22.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",

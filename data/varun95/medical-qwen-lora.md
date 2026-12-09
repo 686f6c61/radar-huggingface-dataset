@@ -2,111 +2,111 @@
 
 ## Resumen
 
-`Varun95/medical-qwen-lora` (publicado en la model card bajo el nombre de MedReason) es un adaptador LoRA de tipo PEFT para el modelo base `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`, ajustado con QLoRA sobre el conjunto de datos `FreedomIntelligence/medical-o1-reasoning-SFT`. Su objetivo es el razonamiento clínico de un solo turno en inglés: dado un viñeta de paciente, el adaptador emite un bloque de razonamiento delimitado por `<think>...</think>` y a continuación una respuesta clínica concisa. Lo desarrolla el usuario Varun95 y se distribuye con licencia Apache-2.0.
+MedReason (publicado en Hugging Face como `Varun95/medical-qwen-lora`) es un adaptador LoRA entrenado sobre Qwen2.5-3B-Instruct en cuantización de 4 bits, especializado en razonamiento clínico con trazas de cadena de pensamiento. Lo desarrolla el usuario Varun95 como prototipo de investigación y su objetivo es que, dada una viñeta de paciente, el modelo genere un razonamiento estructurado y a continuación una respuesta clínica concisa. El adaptador se entrenó con QLoRA (rank 16, alpha 16, dropout 0.05) sobre el dataset FreedomIntelligence/medical-o1-reasoning-SFT.
 
-La relevancia del modelo es más metodológica que clínica: demuestra que un ajuste QLoRA con rango 16 sobre las siete proyecciones de los 36 bloques del transformer (29,9 millones de parámetros entrenables, el 0,97 % de los 3,09 mil millones del backbone) puede completarse de principio a fin en una única GPU T4 de nivel gratuito. No obstante, el autor lo marca explícitamente como prototipo de investigación no validado clínicamente y el entrenamiento se detuvo por agotamiento del presupuesto de GPU tras 0,78 épocas de las 3 planificadas.
+La relevancia de esta ficha es doble: por un lado, documenta un ejemplo reproducible de ajuste fino de dominio médico sobre un modelo pequeño (3B) con recursos limitados (entrenamiento en Colab con presupuesto de sesión); por otro, sirve como referencia de buenas prácticas de ingeniería (checkpointing tolerante a fallos, enmascarado de pérdida solo en el asistente, auditoría de fuga de datos). No es un dispositivo médico ni ha sido validado clínicamente.
 
-El estado de entrenamiento condiciona cualquier evaluación: la pérdida de validación seguía bajando (1,3987 en el paso 1.529) y no se ha ejecutado ninguna batería de benchmarks. La única verificación cualitativa realizada comprueba el formato de salida en tres viñetas, sin afirmar nada sobre exactitud clínica.
+El adaptador añade 29,9 millones de parámetros entrenables, aproximadamente el 0,97 % del backbone de 3,09 mil millones. El modelo base aporta la ventana de contexto y el soporte multilingüe de Qwen2.5-3B-Instruct, pero el ajuste se realizó únicamente en inglés y para turnos únicos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-3B-Instruct) con adaptadores LoRA de rango 16 sobre las proyecciones de atención y MLP |
-| Parametros totales | 3,09 mil millones en el backbone congelado; 29,9 millones entrenables en el adaptador (0,97 %) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens en entrenamiento; el modelo base Qwen2.5-3B-Instruct soporta ventanas mayores (dato no declarado en la ficha del adaptador) |
-| Tipos de cuantizacion | Base cargado en 4-bit mediante bitsandbytes (bnb-4bit de Unsloth); adaptador en fp16. No se publican pesos GGUF ni otras cuantizaciones |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); repositorio de 3,0 GB |
+| Arquitectura | Transformer decoder-only (Qwen2.5-3B-Instruct) con adaptador LoRA de bajo rango |
+| Parámetros totales | 3,09 mil millones (backbone) + 29,9 millones (adaptador) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5-3B-Instruct) |
+| Tipos de cuantización | Base en 4 bits (bnb-4bit); adaptador en safetensors; otras cuantizaciones no disponibles |
+| Idiomas soportados | inglés (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el backbone se distribuye por separado |
+| Método de ajuste | QLoRA, rank 16, alpha 16, dropout 0.05 |
+| Dataset de entrenamiento | FreedomIntelligence/medical-o1-reasoning-SFT |
+| Tamaño del repositorio | 3,6 GB |
+| Estado del entrenamiento | Convergido en época 0,97 con parada temprana |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-3B-Instruct, un transformer decoder-only de 36 bloques. Cada bloque lleva un par de matrices LoRA A y B de rango 16 en las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, es decir, todas las proyecciones de atención y MLP. El escalado es α/r = 1 (rango 16, alpha 16, dropout 0,05), de modo que la rama del adaptador actúa como un residuo aditivo sobre la proyección congelada en 4-bit. El entrenamiento usa `adamw_8bit` con weight decay 0,01, tasa de aprendizaje 2e-4 con schedule coseno y 3 % de warmup, batch efectivo de 8 (2 por dispositivo × 4 de acumulación), precisión fp16 con checkpointing de gradientes y longitud máxima de secuencia de 4.096 tokens. La pérdida se calcula solo sobre los tokens del asistente, con el prompt enmascarado, y el stack es Unsloth + TRL `SFTTrainer` + PEFT + bitsandbytes.
+El adaptador se aplica sobre Qwen2.5-3B-Instruct, un transformer decoder-only de 3,09 mil millones de parámetros. El ajuste utiliza QLoRA: el backbone se mantiene congelado en cuantización de 4 bits y solo se entrenan las ramas de bajo rango, que suman 29,9 millones de parámetros (0,97 % del total). El entrenamiento se realizó con Unsloth y TRL (SFT), con un protocolo de checkpointing tolerante a desconexiones (`hub_strategy="every_save"` con force-push explícito) y un callback que detiene la sesión a los 105 minutos para ajustarse al presupuesto de Colab.
 
-Los datos proceden del dataset de razonamiento médico `FreedomIntelligence/medical-o1-reasoning-SFT`, tras un proceso de limpieza que eliminó nulos, trazas cortas y duplicados, dejando 19.526 ejemplos (ninguno por encima de 4.096 tokens). La partición es 80/10/10 con semilla fija: 15.620 de entrenamiento, 1.952 de validación y 1.954 de test retenido (sin usar). Se verificó a nivel de par que no hubiera solapamiento entre particiones. El entrenamiento se detuvo en el paso 1.529 con una pérdida de validación de 1,3987, todavía en descenso, tras completar 0,78 de las 3 épocas previstas; el autor atribuye la parada al límite de tiempo de la GPU gratuita, no a convergencia. No se documenta ninguna fase de RLHF o DPO.
+El dataset original se limpió hasta 19.526 ejemplos y se dividió 80/10/10: 15.620 de entrenamiento, 1.952 de validación y 1.954 de test. Se aplicó enmascarado de pérdida solo en las respuestas del asistente mediante etiquetas de generación en el tokenizador, de modo que la pérdida se calcula sobre la traza de razonamiento y la respuesta final, no sobre el prompt. Se realizó una auditoría de fuga de datos con separación estricta y sin solapamiento exacto ni semántico entre particiones. La evolución de la pérdida de validación fue 1,4324 (paso 570), 1,4116 (paso 1.038), 1,3987 (paso 1.529) y 1,3899 (paso 1.900), momento en el que se detuvo el entrenamiento al repuntar la pérdida.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formato de razonamiento explícito: bloque `<think>` cerrado seguido de respuesta final, útil para inspeccionar la traza intermedia.
-- Razonamiento clínico de un solo turno sobre viñetas de paciente (presentación, antecedentes, síntomas) con salida estructurada.
-- Interpretación de indicaciones de sistema específicas: el adaptador fue entrenado con un system prompt concreto ("You are a Clinical Decision Support AI...") y su comportamiento sin él está sin probar.
-- Generación condicionada por rol de asistente clínico, con capacidad de producir resúmenes clínicos concisos tras la fase de razonamiento.
-- Soporte de tool calling / function calling: no disponible de forma específica en el adaptador (el modelo base Qwen2.5-Instruct lo soporta, pero el ajuste no lo entrena ni lo evalúa).
-- Capacidades de agente y razonamiento multi-paso autónomo: no evaluadas; el formato `<think>` es una traza de razonamiento, no un bucle de agente.
-- Multilingüismo: limitado a inglés; no se ha entrenado ni evaluado en castellano ni en otros idiomas.
-- Visión, audio o modalities adicionales: no disponibles.
+- Generación de texto con razonamiento clínico estructurado: produce una traza interna delimitada por etiquetas think y después una respuesta clínica concisa.
+- Razonamiento diagnóstico diferencial: la model card documenta que el modelo aprende a plantear diagnósticos diferenciales durante el entrenamiento.
+- Resumen clínico estructurado a partir de viñetas de paciente.
+- Soporte de plantilla de chat (`apply_chat_template`) con roles system, user y assistant.
+- Capacidad de cadena de pensamiento explícita separada de la respuesta final, lo que facilita el filtrado programático de la salida.
+- Herencia de las capacidades del backbone Qwen2.5-3B-Instruct (generación general, instrucciones), aunque el ajuste está orientado a dominio médico.
+- Soporte de tool calling y function calling: no documentado para el adaptador; disponible solo en la medida en que lo herede del backbone.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Multilingüismo: limitado al inglés según la model card.
+- Visión y audio: no soportados.
 
 ## Casos de uso
 
-- Docencia médica y simulación de casos: generar trazas de razonamiento paso a paso a partir de una viñeta para que estudiantes comparen su propio diferencial con el del modelo, aprovechando el bloque `<think>` como material de discusión.
-- Investigación sobre cadenas de razonamiento (CoT) en dominio sanitario: el adaptador sirve como punto de partida reproducible para estudiar cómo el ajuste QLoRA altera la estructura y longitud de las trazas respecto al modelo base.
-- Prototipado de interfaces de soporte a la decisión clínica: permite construir demos de UI que separan visualmente razonamiento y respuesta final, ya que el formato de salida está verificado (aunque no la exactitud).
-- Generación de resúmenes clínicos estructurados en pipelines de investigación: con 4.096 tokens de contexto de entrenamiento admite viñetas con antecedentes e historia relativamente largas, siempre en entornos no clínicos.
-- Evaluación comparativa de adaptadores médicos: al ser un LoRA de 29,9 M de parámetros sobre una base de 3,09 B, es barato de cargar y comparar frente a otros adaptadores del mismo dataset en experimentos de ablation.
-- Destilación y anotación asistida de datos: usar las trazas generadas como borradores para revisión humana en la construcción de nuevos conjuntos de razonamiento clínico, con filtrado y validación posteriores obligatorios.
-- Pruebas de despliegue en hardware modesto: validar stacks de servicio (Transformers + PEFT, Unsloth, vLLM con adaptadores LoRA) sobre GPU de 16 GB antes de escalar a modelos mayores.
+- **Generación de borradores de razonamiento clínico para revisión humana**: dado un caso sintético o anonimizado, el modelo produce una traza de razonamiento y una respuesta que un profesional puede revisar. Adecuado por su formato de salida separado y su bajo coste computacional.
+- **Prototipado de asistentes de documentación clínica**: integrado en pipelines internos para resumir notas de paciente en formato estructurado, siempre con revisión y sin uso en decisiones de atención.
+- **Investigación en ajuste fino de dominio**: sirve como referencia reproducible de QLoRA sobre un modelo de 3B con presupuesto de GPU consumer, útil para equipos que quieran replicar el pipeline con sus propios datos.
+- **Evaluación de técnicas de enmascarado de pérdida**: el adaptador documenta el uso de etiquetas de generación para calcular pérdida solo en el asistente, un patrón reutilizable en otros proyectos de SFT.
+- **Generación de datos sintéticos de razonamiento médico**: el modelo puede producir trazas que, tras filtrado y validación, alimenten otros experimentos de investigación.
+- **Docencia y formación en razonamiento clínico**: como herramienta de demostración de cadenas de razonamiento, nunca como fuente de verdad clínica.
+- **Pruebas de robustez y detección de alucinaciones**: su tamaño reducido permite ejecutar baterías de evaluación extensas en una sola GPU consumer para medir tasas de invención de hechos.
 
 ## Benchmarks y rendimiento
 
-El autor solo declara pérdida de validación sobre el conjunto de validación del propio dataset de SFT. No se han publicado resultados en MMLU, HumanEval, GSM8K, MedQA, MedMCQA ni ninguna otra batería estándar.
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Paso de entrenamiento | Pérdida de validación |
-|---:|---:|
-| 100 | 1,4988 |
-| 500 | 1,4324 |
-| 800 | 1,4171 |
-| 1.000 | 1,4116 |
-| 1.300 | 1,4025 |
-| 1.500 | 1,3987 |
-| 1.529 (parada) | 1,3987 |
+| Modelo | Conjunto de evaluación | Métrica | Valor |
+|---|---|---|---|
+| Qwen2.5-3B base | Test sellado de 1.954 filas | Sealed Test Loss | 1,9360 |
+| MedReason LoRA | Test sellado de 1.954 filas | Sealed Test Loss | 1,4092 |
+| MedReason LoRA | Test sellado de 1.954 filas | Mejora relativa | -0,5268 (27 %) |
 
-| Tarea | Dataset | Métrica | Valor | Verificado |
-|---|---|---|---:|---|
-| Clinical Reasoning SFT | FreedomIntelligence/medical-o1-reasoning-SFT | Validation Loss | 1,3987 | No |
+Evolución de la pérdida de validación durante el entrenamiento:
 
-La verificación cualitativa se limita a tres viñetas (dolor torácico en varón de 45 años, fiebre pediátrica en niño de 3 años, dolor en fosa ilíaca derecha en mujer de 28 años) muestreadas en el paso 1.529 con temperatura 0,7: las tres produjeron bloque `<think>` cerrado y respuesta final, lo que confirma únicamente el formato de salida.
+| Día / paso | Pérdida de evaluación | Variación |
+|---|---|---|
+| Día 1 (570) | 1,4324 | línea base |
+| Día 2 (1.038) | 1,4116 | -0,0208 |
+| Día 3 (1.529) | 1,3987 | -0,0129 |
+| Día 4 (1.900) | 1,3899 | -0,0088 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MedQA u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el backbone en 4-bit ocupa aproximadamente 2 GB de pesos y el adaptador en fp16 unos 60 MB. Con 4.096 tokens de contexto, la caché KV y las activaciones añaden del orden de 1-2 GB, lo que sitúa el consumo total estimado en 3-4 GB en GPU (cifra orientativa, no medida por el autor).
-- GPU recomendadas: el entrenamiento se completó en una T4 de 16 GB de nivel gratuito. Para inferencia son suficientes una T4, una L4 o una RTX 3060 de 12 GB; para mayor throughput, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más, incluida la RTX 3060/4060 Ti. En CPU solo sería viable tras fusionar el adaptador y convertir a GGUF (no publicado).
-- Opciones de despliegue: Transformers + PEFT (carga directa del adaptador con `PeftModel.from_pretrained`), Unsloth `FastLanguageModel.for_inference` para inferencia acelerada, vLLM con soporte de adaptadores LoRA (requiere servir la base y registrar el adaptador), y endpoint gestionado en FriendliAI. llama.cpp u Ollama requerirían fusionar los pesos y generar un GGUF, paso no documentado por el autor.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia por petición.
+- VRAM estimada para inferencia: el backbone en 4 bits ocupa aproximadamente 1,8-2,2 GB de pesos; con el adaptador y overhead de activaciones, se estima un rango de 3-4 GB en 4 bits y de 6-7 GB en fp16 para el backbone completo.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para 4 bits; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son viables. El entrenamiento se realizó en Colab con un presupuesto de 105 minutos por sesión.
+- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y similares.
+- Opciones de despliegue: transformers + PEFT (ruta documentada en la model card), vLLM con soporte de adaptadores LoRA, llama.cpp/Ollama si se fusiona el adaptador con el backbone y se convierte a GGUF, TGI con adaptadores.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Varun95/medical-qwen-lora` | 3,09 B base + 29,9 M adaptador | 4.096 tokens de entrenamiento | Pérdida de validación 1,3987; sin benchmarks | Apache-2.0 | Hugging Face, 82 descargas, 0 likes |
-| Qwen2.5-3B-Instruct (base) | 3,09 B | No declarado en esta ficha | No evaluado en el repo del adaptador; es el punto de referencia del ajuste | Apache-2.0 | Hugging Face (Unsloth publica la variante bnb-4bit) |
-| `Dev9124/qwen-medical-model-lora` | LoRA sobre Qwen (tamaño no especificado) | No disponible | No disponible | No disponible | Hugging Face |
-| MedQwen (Sparse Spectral LoRA para VLM médicos) | No disponible | No disponible | Enfocado a robustez entre datasets médicos heterogéneos y a reducir olvido catastrófico | No disponible | Proyecto de investigación |
+| MedReason (este) | 3,09 B + 29,9 M adaptador | no disponible | Razonamiento clínico con LoRA sobre Qwen2.5-3B | Apache 2.0 | Hugging Face |
+| Qwen2.5-3B-Instruct | 3,09 B | no disponible en esta ficha | Instrucciones generales | Apache 2.0 | Hugging Face |
+| Modelos médicos de 7B-8B (por ejemplo, variantes de Llama o Mistral ajustadas en dominio) | 7-8 B | variable | Razonamiento clínico | variable según base | Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible con la información disponible: ninguno de los modelos similares localizados publica métricas comparables sobre el mismo conjunto de validación.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada. La ventaja principal de este adaptador frente a modelos médicos de mayor tamaño es su huella de memoria y su coste de despliegue; la desventaja es que no se han publicado evaluaciones en conjuntos de referencia clínicos estándar.
 
 ## Limitaciones y advertencias
 
-- Modelo infranteinado: solo 0,78 épocas de 3 planificadas y la pérdida de validación seguía descendiendo en el momento de la parada. El propio autor lo etiqueta como "under-trained".
-- Sin validación clínica ni regulatoria: la model card lo declara "research prototype, not a medical device" y prohíbe explícitamente su uso para informar decisiones de atención al paciente.
-- Ausencia total de benchmarks: no hay resultados en MedQA, MMLU, HumanEval ni ninguna otra prueba; la única verificación cualitativa cubre el formato de salida, no la corrección del contenido.
-- Riesgo elevado de alucinación en contenido clínico: el ajuste se realizó sobre datos sintéticos de razonamiento médico y no se ha medido la tasa de error factual ni la calibración de las respuestas.
-- Dependencia del system prompt: el adaptador se entrenó con un prompt de sistema concreto y el comportamiento sin él está sin probar, lo que limita su portabilidad a otros marcos de despliegue.
-- Cobertura lingüística restringida al inglés; no hay evidencia de funcionamiento en castellano ni en otros idiomas.
-- Sesgos no evaluados: no se ha analizado el comportamiento diferencial por edad, sexo, etnia u otras variables demográficas de las viñetas.
-- Cuantización de la base en 4-bit (bnb): introduce una pérdida de precisión respecto a los pesos originales de Qwen2.5-3B-Instruct y complica la reproducibilidad exacta del ajuste.
-- Restricciones de licencia: Apache-2.0 permite uso comercial del adaptador, pero debe respetarse la licencia del modelo base Qwen2.5-3B-Instruct y las condiciones del dataset `FreedomIntelligence/medical-o1-reasoning-SFT`; el uso comercial en contexto sanitario queda además limitado por la falta de validación clínica.
-- Repositorio de 3,0 GB para un adaptador de 29,9 M de parámetros: el tamaño sugiere artefactos adicionales (posiblemente pesos base o estados), algo a verificar antes de integrarlo en un pipeline de producción.
-- Actividad muy baja: 82 descargas y 0 likes desde su publicación, sin revisión comunitaria de los resultados.
+- **No validado clínicamente**: la model card indica explícitamente que es un prototipo de investigación y no un dispositivo médico; no debe usarse para informar la atención al paciente.
+- **Supervisión sintética**: las trazas de razonamiento del dataset de entrenamiento son generadas por máquina, lo que puede propagar errores y sesgos del generador original.
+- **Alucinación**: el modelo puede inventar hechos clínicos, dosis, interacciones o referencias; toda salida debe contrastarse con guías NICE, OMS o locales.
+- **Alcance limitado**: solo inglés y turnos únicos; no está diseñado para conversaciones multi-turno ni para otros idiomas.
+- **Licencia**: Apache 2.0 permite uso comercial, pero la ausencia de validación clínica hace desaconsejable cualquier uso en producción sanitaria sin evaluación adicional.
+- **Dependencia del backbone**: el adaptador no es autónomo; requiere cargar Qwen2.5-3B-Instruct en 4 bits, lo que añade dependencias de bitsandbytes y PEFT.
+- **Sin benchmarks estándar**: solo se reporta pérdida en un test sellado; no hay métricas de exactitud clínica, calibración ni seguridad.
+- **Riesgo de sobreajuste al formato**: el modelo puede producir trazas verosímiles pero incorrectas, y la separación por etiquetas think no garantiza corrección factual.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Varun95/medical-qwen-lora
-- Modelo base (Unsloth, bnb-4bit): https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
-- Dataset de entrenamiento: https://huggingface.co/datasets/FreedomIntelligence/medical-o1-reasoning-SFT
-- Endpoint de inferencia en FriendliAI: https://friendli.ai/models/Varun95/medical-qwen-lora
-- Adaptador similar en Hugging Face: https://huggingface.co/Dev9124/qwen-medical-model-lora
-- Tutorial de ajuste LoRA médico sobre Qwen2.5-0.5B: https://github.com/SoloCalm/MiniLoRA
-- MedQwen (Sparse Spectral LoRA para VLM médicos): https://omid-nejati.github.io/MedQwen/
+- [Modelo en Hugging Face](https://huggingface.co/Varun95/medical-qwen-lora)
+- [Modelo base: unsloth/Qwen2.5-3B-Instruct-bnb-4bit](https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit)
+- [Dataset: FreedomIntelligence/medical-o1-reasoning-SFT](https://huggingface.co/datasets/FreedomIntelligence/medical-o1-reasoning-SFT)
+- [Qwen2.5-3B-Instruct (modelo original)](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct)

@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "ayjays132/Phillnet-Genesis",
+  "slug": "ayjays132-phillnet-genesis",
+  "author": "ayjays132",
+  "url": "https://huggingface.co/ayjays132/Phillnet-Genesis",
+  "created_at": "2026-12-06T16:27:02.000Z",
+  "updated_at": "2026-12-07T06:41:59.000Z",
+  "license": "inherited-private-research-terms",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "phillnet_generalist",
+    "text-generation",
+    "custom_code",
+    "ollama",
+    "tool-use",
+    "supervised-fine-tuning",
+    "retrieval-augmented-generation",
+    "conversational",
+    "en",
+    "dataset:nvidia/HelpSteer3",
+    "dataset:nvidia/OpenCodeInstruct",
+    "dataset:google-research-datasets/schema_guided_dstc8",
+    "dataset:NousResearch/hermes-function-calling-v1",
+    "dataset:google-research/mbpp",
+    "dataset:open-r1/OpenR1-Math-220k",
+    "dataset:bespokelabs/Bespoke-Stratos-17k",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 163447296,
+  "parameters_human": "163.4M",
+  "storage_bytes": 593100559,
+  "storage_human": "593 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Unified · frozen transfer",
+      "dataset": "Unified · frozen transfer (project evaluation)",
+      "metric": "Requests fully completed (1/14, %)",
+      "value": 7.14
+    },
+    {
+      "task": "Unified · fresh memory",
+      "dataset": "Unified · fresh memory (project evaluation)",
+      "metric": "Source-checked responses passing (28/30, %)",
+      "value": 93.33
+    },
+    {
+      "task": "Unified · mixed requests, first exposure",
+      "dataset": "Unified · mixed requests, first exposure (project evaluation)",
+      "metric": "Requests passing (20/26, %)",
+      "value": 76.92
+    },
+    {
+      "task": "Raw SFT 3 · fixed public coding subset",
+      "dataset": "Raw SFT 3 · fixed public coding subset (project evaluation)",
+      "metric": "Complete HumanEval functions passing (1/16, %)",
+      "value": 6.25
+    },
+    {
+      "task": "Unified · Afterlight Editions",
+      "dataset": "Unified · Afterlight Editions (project evaluation)",
+      "metric": "Desktop browser checks passing (12/12, %)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

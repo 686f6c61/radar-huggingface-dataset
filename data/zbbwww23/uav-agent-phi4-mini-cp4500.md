@@ -2,89 +2,96 @@
 
 ## Resumen
 
-UAV Agent Phi-4-mini cp4500 es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base `microsoft/Phi-4-mini-instruct`, publicado por el usuario zbbwww23. No se trata de un modelo de propósito general, sino de un ajuste fino orientado a una tarea muy concreta: el control de vuelo dentro de un proyecto de pruebas con múltiples agentes UAV (vehículos aéreos no tripulados). El adaptador incorpora pesos LoRA, configuración y ficheros de tokenizer, pero no incluye los pesos del modelo base, que deben descargarse por separado desde el repositorio de Microsoft.
+UAV Agent Phi-4-mini CP4500 es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base microsoft/Phi-4-mini-instruct, publicado por el usuario zbbwww23. El adaptador está especializado en tareas de agente y function calling dentro de un proyecto de validación de control de vuelo multi-agente para vehículos aéreos no tripulados (UAV). No se trata de un modelo completo: el repositorio contiene únicamente los pesos del adaptador, la configuración y los ficheros del tokenizer, mientras que los pesos del modelo base deben descargarse por separado.
 
-La relevancia de esta ficha es limitada y muy específica. El autor seleccionó este checkpoint (el paso 4500 de una familia de tres candidatos LoRA) mediante una validación online sobre 116 casos, obteniendo una tasa de éxito estricta en bucle cerrado de 0,9052 y una precisión detallada de agente de 0,9520. Estos datos proceden exclusivamente de la model card del autor y no han sido replicados de forma independiente. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su tamaño es de 0,0 GB (el adaptador pesa 23.102.656 bytes, unos 22 MB).
+El checkpoint publicado (checkpoint-4500) fue seleccionado mediante validación formal online sobre una cohorte de 116 casos, compitiendo con otros dos candidatos LoRA de la misma familia. En esa validación obtuvo una tasa de éxito estricta en bucle cerrado de 0,9052, una precisión detallada de agente de 0,9520 y una puntuación compuesta de 0,9380. El adaptador ocupa unos 23,1 MB y se distribuye con licencia "other", heredando las restricciones del modelo base.
 
-Al estar construido sobre Phi-4-mini-instruct, hereda la arquitectura y el tamaño del modelo base de Microsoft (familia Phi-4-mini), así como sus restricciones de licencia, que el autor etiqueta como "other". La información disponible no detalla la longitud de contexto efectiva tras el ajuste, los idiomas soportados ni los datos exactos de entrenamiento, más allá de la referencia a un repositorio de dataset público con manifiesto y comprobaciones de aislamiento de particiones.
+Su relevancia es acotada pero clara: sirve como ejemplo reproducible de ajuste fino de un modelo pequeño (Phi-4-mini, familia de 3.800 millones de parámetros) para un dominio vertical de agentes con tool calling, y publica junto al adaptador los conjuntos de datos de entrenamiento y evaluación, lo que facilita la auditoría del proceso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA/QLoRA sobre transformer decoder-only (base: microsoft/Phi-4-mini-instruct) |
-| Parametros totales | no disponible (el adaptador LoRA pesa 23.102.656 bytes; los parámetros del modelo base no se detallan en la información) |
+| Arquitectura | LoRA (adaptador sobre transformer decoder-only Phi-4-mini) |
+| Parametros totales | no disponible (adaptador de 23.102.656 bytes; el modelo base Phi-4-mini-instruct ronda los 3.800 millones) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, sin confirmar en la información) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; QLoRA implica cuantización durante el entrenamiento, no necesariamente en inferencia) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (el adaptador se entrenó con QLoRA; no se detallan esquemas de cuantizacion para inferencia) |
 | Idiomas soportados | no disponible |
-| Licencia | other (se aplican las restricciones del modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | other (se mantienen las restricciones del modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye mediante PEFT sobre `microsoft/Phi-4-mini-instruct`, un modelo de la familia Phi-4-mini de Microsoft con arquitectura transformer decoder-only. El ajuste se realizó con QLoRA, según las etiquetas del repositorio, lo que implica cuantización de los pesos del modelo base durante el entrenamiento y entrenamiento de matrices de bajo rango. El checkpoint publicado corresponde al paso 4500 de entrenamiento y fue seleccionado entre tres candidatos LoRA de la misma familia evaluados sobre la misma cohorte de validación online.
+El adaptador se construye sobre microsoft/Phi-4-mini-instruct, un transformer decoder-only de la familia Phi-4-mini. El ajuste se realizó con LoRA y QLoRA, técnica que congela los pesos del modelo base e introduce matrices de bajo rango entrenables, reduciendo drásticamente el coste de memoria y cómputo frente a un ajuste completo. El resultado es un artefacto PEFT de aproximadamente 23 MB que se carga sobre el modelo base mediante `PeftModel`.
 
-Los datos de entrenamiento no se detallan en la información disponible. El autor remite al repositorio `zbbwww23/uav-agent-sft-public` para consultar el manifiesto público, las estadísticas de fuentes y las comprobaciones de aislamiento de particiones (split isolation). Se indica explícitamente que el JSONL crudo de fuentes mixtas, las respuestas privadas y las trazas de referencia no se incluyen. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica destacable es el proceso de selección por validación online en bucle cerrado, con métricas de éxito estricto, precisión de agente, puntuación compuesta y F1 macro de diagnóstico.
+El entrenamiento se orientó a tareas de agente con function calling en un dominio de control de vuelo de UAV. El autor publica los splits de entrenamiento, validación y test en el dataset uav-agent-sft-public, y un benchmark separado (Mixed120) con tareas de evaluación de estilo online. La selección del checkpoint no se basó en pérdida de validación clásica, sino en validación formal online sobre 116 casos, comparando tres candidatos LoRA de la misma familia. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y de instrucciones, heredada del modelo base Phi-4-mini-instruct.
-- Function calling y tool calling, según las etiquetas del repositorio (`function-calling`).
-- Comportamiento como agente en entornos multi-agente, orientado al control de vuelo de UAV.
-- Razonamiento multi-paso dentro de bucles cerrados de validación (closed-loop), con diagnóstico de fallos.
-- Generación de explicaciones de soporte a las decisiones del agente (explanation support), con una precisión reportada de 1,0000 en la cohorte de validación.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible en la información.
+- Generación de texto conversacional en el marco del modelo base Phi-4-mini-instruct.
+- Function calling y tool calling orientado a agentes, eje central del ajuste.
+- Razonamiento multi-paso para la resolución de tareas de agente (planificación y ejecución de llamadas a herramientas).
+- Diagnóstico de fallos en el contexto de control de vuelo, con una macro F1 de 0,7862 en la validación online.
+- Generación de explicaciones de soporte a las decisiones, con precisión de 1,0000 en la cohorte evaluada.
+- Capacidades multilingües: no disponibles en la información proporcionada (dependen del modelo base).
 
 ## Casos de uso
 
-- Control de vuelo en pruebas de UAV: el adaptador está entrenado para emitir acciones de control dentro de un bucle cerrado de simulación o pruebas, con una tasa de éxito estricta reportada de 0,9052 sobre 116 casos. Es adecuado porque el ajuste se seleccionó precisamente por ese criterio.
-- Diagnóstico de fallos en misión: la métrica de F1 macro de diagnóstico (0,7862) sugiere que el adaptador puede clasificar causas de fallo en el entorno de pruebas, útil para triaje automático de incidencias.
-- Orquestación de agentes en entornos multi-agente: las etiquetas `agent` y `function-calling` indican que el modelo puede invocar herramientas y coordinar acciones entre agentes del sistema UAV.
-- Generación de explicaciones operativas: con una precisión de soporte de explicación de 1,0000 en la cohorte reportada, puede emplearse para justificar decisiones de control ante operadores humanos.
-- Validación y regresión de pipelines de agentes: el adaptador sirve como referencia para comparar candidatos LoRA en la misma cohorte, integrable en procesos de evaluación continua del proyecto.
-- Prototipado de asistentes de instrucciones para dominios aeroespaciales: al estar basado en Phi-4-mini-instruct, puede adaptarse a otros dominios de control con ajustes LoRA adicionales, aunque requeriría reentrenamiento y validación propios.
+- Validación de pipelines de agentes UAV en simulación: el adaptador puede integrarse en un bucle cerrado de pruebas de control de vuelo para generar llamadas a herramientas y comprobar la secuencia de acciones esperada, aprovechando su tasa de éxito estricta de 0,9052 en 116 casos.
+- Generación de diagnósticos de fallo en sistemas embarcados: dado un estado de vuelo y un conjunto de herramientas, el modelo produce un diagnóstico estructurado; su macro F1 de 0,7862 en diagnóstico lo hace útil como asistente de triaje en pruebas.
+- Automatización de pruebas de regresión de agentes: el adaptador sirve como referencia para comparar el comportamiento de otros adaptadores o versiones del modelo base sobre el benchmark Mixed120.
+- Prototipado de asistentes de operaciones con tool calling: al ser un adaptador pequeño sobre un modelo de 3.800 millones de parámetros, permite iterar rápidamente en local sobre esquemas de herramientas y prompts de sistema.
+- Educación y reproducción de experimentos de ajuste fino: el repositorio publica dataset, benchmark y registro de validación, lo que lo convierte en un caso de estudio para aprender a seleccionar checkpoints mediante validación online en lugar de pérdida de validación.
+- Generación de explicaciones auditables: la precisión de soporte de explicación de 1,0000 en la cohorte evaluada sugiere su uso en escenarios donde se requiere justificar cada acción del agente ante un revisor humano.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los de la validación online del autor sobre 116 casos, sin comparación con otros modelos:
+Resultados de la validación online publicados por el autor sobre 116 casos:
 
 | Metrica | Valor |
 |---|---:|
 | Tasa de éxito estricta en bucle cerrado | 0,9052 |
 | Precisión detallada de agente | 0,9520 |
 | Puntuación compuesta detallada | 0,9380 |
-| F1 macro de diagnóstico | 0,7862 |
+| Macro F1 de diagnóstico | 0,7862 |
 | Precisión de soporte de explicación | 1,0000 |
 | Casos evaluados | 116 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los valores anteriores proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información. Depende del tamaño del modelo base Phi-4-mini-instruct y de la cuantización elegida; el adaptador LoRA añade unos 22 MB.
-- GPU recomendadas: no disponible. Al ser un adaptador sobre un modelo de la familia Phi-4-mini, se espera que quepa en GPU de consumo, pero la información no confirma modelos concretos.
-- Cabe en GPU de consumo: no confirmado en la información.
-- Opciones de despliegue: la model card muestra carga con `transformers` y `peft` (`PeftModel.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; al cargar el adaptador sobre Phi-4-mini-instruct en FP16 se requiere aproximadamente 8 GB de VRAM para los pesos del modelo base, más overhead del adaptador y del contexto.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del modelo base, una GPU consumer con 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090) o una A100/H100 para despliegues concurrentes.
+- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 8 GB o más según cuantizacion del modelo base.
+- Opciones de despliegue: transformers + PEFT (método documentado por el autor); vLLM, llama.cpp, Ollama o TGI requerirían fusionar el adaptador con el modelo base o soportar carga de adaptadores LoRA.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores LoRA para control de UAV o agentes de function calling sobre Phi-4-mini) ni datos de rendimiento de alternativas.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| UAV Agent Phi-4-mini CP4500 | Adaptador LoRA sobre ~3.800 M | no disponible | Agente UAV con function calling | other | Hugging Face (adaptador) |
+| microsoft/Phi-4-mini-instruct | ~3.800 M | no disponible | Instrucción general | MIT (según model card del base) | Hugging Face |
+| Otros adaptadores LoRA de la misma familia | Adaptador | no disponible | Agente UAV | other | No publicados en la información disponible |
+
+No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documentan sesgos específicos del adaptador ni del modelo base en la información.
-- Riesgo de alucinación: no evaluado en la información. Las métricas reportadas miden éxito en tareas de control, no fidelidad factual general.
-- Limitaciones de contexto e idioma: no disponibles. El adaptador hereda las del modelo base, sin que se confirmen en la documentación.
-- Restricciones de licencia: la licencia es "other" y se aplican las restricciones del modelo base `microsoft/Phi-4-mini-instruct`. Es necesario revisar la licencia del modelo base antes de cualquier uso comercial.
-- Validación limitada: las métricas proceden de una cohorte de 116 casos y de la propia model card del autor, sin replicación independiente. El F1 macro de diagnóstico (0,7862) es notablemente inferior al resto de métricas, lo que indica margen de mejora en esa tarea.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el mismo día. No hay evidencia de uso en producción ni de mantenimiento continuado.
-- Los pesos del modelo base no se incluyen; es imprescindible descargarlos por separado y verificar la integridad del adaptador mediante el SHA-256 indicado (bc4555c034eaa6c926d7cb36dcd9d0e8f408b9f1d3086c38033638df553aedea).
+- Es un adaptador, no un modelo completo: requiere descargar y cargar microsoft/Phi-4-mini-instruct por separado.
+- La validación se realizó sobre solo 116 casos, por lo que las métricas tienen un intervalo de confianza amplio y pueden no generalizar a otros dominios o distribuciones de tareas.
+- El alcance está restringido al dominio de control de vuelo UAV y function calling asociado; su rendimiento fuera de ese contexto no está evaluado.
+- Licencia "other": se heredan las restricciones del modelo base, por lo que es imprescindible revisar la licencia de microsoft/Phi-4-mini-instruct antes de cualquier uso comercial.
+- Riesgo de alucinación inherente al modelo base, especialmente en la generación de explicaciones y diagnósticos fuera de la distribución de entrenamiento.
+- No se documentan sesgos conocidos ni limitaciones idiomáticas específicas; al depender del modelo base, hereda los suyos.
+- El autor advierte que las rutas internas, respuestas privadas y campos de auditoría no se incluyen en el dataset público, lo que limita la reproducibilidad completa del entrenamiento.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/zbbwww23/uav-agent-phi4-mini-cp4500
+- Adaptador en Hugging Face: https://huggingface.co/zbbwww23/uav-agent-phi4-mini-cp4500
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Dataset público del proyecto: https://huggingface.co/datasets/zbbwww23/uav-agent-sft-public
+- Dataset de entrenamiento y validación: https://huggingface.co/datasets/zbbwww23/uav-agent-sft-public
+- Benchmark Mixed120: https://huggingface.co/datasets/zbbwww23/uav-agent-mixed120-benchmark
+- Registro de validación online: online-validation.json (incluido en el repositorio del adaptador)

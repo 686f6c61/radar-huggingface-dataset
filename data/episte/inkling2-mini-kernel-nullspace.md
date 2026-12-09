@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini Kernel Synthesis Adapter es un adaptador de ajuste fino sobre el modelo base thinkingmachines/Inkling-2-Mini, un transformer de 4B parametros con atencion en bucle (looped transformer). Lo desarrolla el usuario Episte en el marco de la White Circle Halo Competition, en la pista ft-inkling. El objetivo concreto del adaptador es la sintesis de kernels de GPU en Triton: generar codigo de kernel correcto y rapido a partir de especificaciones.
+Inkling-2-Mini Kernel Synthesis Adapter (NullSpaceEchelon Continual RL) es un adaptador LoRA (formato PEFT) entrenado sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un transformer de 4.000 millones de parametros con atencion en bucle (looped transformer). Lo desarrolla el usuario Episte en el marco de la White Circle Halo Competition, en la pista `ft-inkling`. El objetivo concreto es la sintesis de kernels de GPU en Triton: generar codigo de kernel ejecutable y verificado, no solo texto plausible.
 
-La innovacion principal es el uso de NullSpaceEchelon, un optimizador que vincula un subespacio nulo derecho de reactivacion de replay sobre las 240 proyecciones LoRA de atencion en bucle. Esto busca evitar el olvido catastrofico durante un entrenamiento en varias rondas que combina SFT y GRPO con verificacion de ejecucion en linea. El modelo resultante mejora de forma notable en tareas de kernels manteniendo capacidades generales de codigo y matematicas.
+La innovacion central es el uso de NullSpaceEchelon, un optimizador que fija un subespacio nulo por la derecha de activaciones de replay sobre las 240 proyecciones LoRA de atencion en bucle, con el fin de evitar el olvido catastrofico durante el entrenamiento continuo (SFT multironda mas GRPO con verificacion de ejecucion en linea). El adaptador pesa unos 0,1 GB y se distribuye bajo licencia Apache 2.0.
 
-El adaptador es relevante porque demuestra una via de entrenamiento continuo con RL verificable aplicada a un dominio tecnico muy exigente, con resultados medidos en H200 y una ablacion de control con AdamW que colapsa. La licencia es Apache 2.0 y el repositorio ocupa 0.1 GB, lo que sugiere pesos en safetensors de un adaptador LoRA.
+Es relevante porque demuestra que un adaptador pequeno puede mejorar de forma sustancial una tarea de codigo altamente especializada (kernels Triton) sin degradar las capacidades generales del modelo base, algo que el control con AdamW no logra (colapso catastrofico en MBPP). La informacion disponible no detalla la longitud de contexto ni los idiomas soportados del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion en bucle (looped transformer) sobre Inkling-2-Mini; adaptador LoRA |
-| Parametros totales | 4B (modelo base); parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer de 4B con atencion en bucle (looped transformer) |
+| Parametros totales | Modelo base de 4B; tamano del repo del adaptador: 0,1 GB (parametros del adaptador no disponibles) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre thinkingmachines/Inkling-2-Mini, descrito en la model card como un transformer de 4B parametros con atencion en bucle. El ajuste fino introduce proyecciones LoRA en las capas de atencion en bucle (240 proyecciones segun la model card) y utiliza el optimizador NullSpaceEchelon, que fija un subespacio nulo derecho de reactivacion de replay para preservar el conocimiento previo durante el entrenamiento continuo.
+El adaptador se aplica sobre `thinkingmachines/Inkling-2-Mini`, descrito en la model card como un transformer de 4B con atencion en bucle. El adaptador LoRA se inserta en 240 proyecciones de atencion en bucle. El entrenamiento combina SFT multironda con GRPO en linea (RLVR) donde la recompensa se verifica mediante ejecucion real de los kernels generados, es decir, solo se premia codigo Triton que compila y ejecuta correctamente.
 
-El entrenamiento combina varias rondas de SFT con GRPO en linea con verificacion de ejecucion (RLVR) para la sintesis de kernels Triton. La model card reporta una ablacion de control con AdamW en la que el rendimiento en el arena cae a 0/12 y MBPP a 12.50%, lo que se describe como colapso catastrofico, frente a la mejora obtenida con NullSpaceEchelon. No se detallan el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+La innovacion tecnica es NullSpaceEchelon (`halo/optimizers/nullspace_echelon.py`): fija un subespacio nulo por la derecha de las activaciones de replay sobre todas las proyecciones LoRA, de modo que las actualizaciones de pesos no interfieran con las representaciones previas. Esto mitiga el olvido catastrofico durante el aprendizaje continuo. La ablacion de control con AdamW (misma configuracion, un solo cambio de variable) colapsa: 0/12 en el arena y MBPP cae al 12,50 %, lo que evidencia que el beneficio proviene del optimizador y no de otros factores. No se detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generacion de codigo en Triton para kernels de GPU, con verificacion de ejecucion en el pipeline de entrenamiento.
-- Razonamiento de codigo y matematicas heredado del modelo base, con retencion medida en MBPP y GSM8K.
-- Entrenamiento continuo con RL verificable (GRPO) orientado a la correccion y velocidad de kernels.
-- Capacidad de producir kernels con aceleraciones medias de aproximadamente 4.2x en los conjuntos evaluados.
-- Soporte de tool calling y de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Sintesis de kernels de GPU en Triton: genera kernels ejecutables y verificados por ejecucion.
+- Razonamiento de codigo especializado en optimizacion de bajo nivel (GPU).
+- Generacion de texto conversacional (pipeline `text-generation`).
+- Codigo general y matematicas: retencion medida en MBPP y GSM8K.
+- Aprendizaje continuo sin olvido catastrofico gracias a NullSpaceEchelon.
+- Idiomas: ingles.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Sintesis de kernels Triton para operaciones personalizadas: el adaptador genera kernels a partir de una especificacion y el pipeline de evaluacion verifica su ejecucion y su speedup, lo que encaja en flujos de optimizacion de operadores en produccion.
-- Aceleracion de capas en modelos de aprendizaje profundo: se puede usar para proponer kernels alternativos a implementaciones de referencia y medir la mejora de latencia con la verificacion incluida en el repositorio.
-- Integracion en pipelines de CI/CD de codigo GPU: el adaptador puede generar candidatos de kernel que se validan automaticamente antes de fusionarse, reduciendo el trabajo manual de optimizacion.
-- Investigacion en entrenamiento continuo: sirve como referencia reproducible de NullSpaceEchelon y de la comparacion con AdamW para estudiar olvido catastrofico en ajuste fino de modelos de codigo.
-- Evaluacion de RL verificable en dominios tecnicos: el adaptador y su script de evaluacion permiten medir la transferencia de GRPO con verificacion de ejecucion a tareas de kernels.
-- Generacion de codigo general con retencion de capacidades: dado el mantenimiento en MBPP (81.25%) y GSM8K (84.38%), puede emplearse en tareas de codigo y matematicas donde se requiera un modelo pequeno de 4B.
-- Reproduccion de resultados en H200: el comando de evaluacion documentado permite replicar las cifras del arena y de KernelBench en hardware H200.
+- Optimizacion de kernels en produccion: dado un kernel PyTorch de referencia, el adaptador genera una version Triton con speedups medios de 4,22x a 4,27x en los conjuntos evaluados, util para acelerar capas personalizadas en inferencia.
+- Autocompletado de kernels en pipelines de CI: integrado como paso de generacion previo a tests de compilacion y ejecucion en GPU, reduce el trabajo manual de escribir kernels de bajo nivel.
+- Migracion de codigo CUDA a Triton: el modelo traduce operaciones a Triton verificado por ejecucion, adecuado para equipos que quieren portar kernels sin escribir Triton a mano.
+- Investigacion en aprendizaje continuo: sirve como referencia reproducible de NullSpaceEchelon frente a AdamW para estudiar mitigacion de olvido catastrofico en fine-tuning de codigo.
+- Generacion asistida en entornos de competicion: pensado para tareas tipo KernelBench o arena de kernels, donde se requiere codigo que pase verificacion de ejecucion.
+- Fine-tuning de codigo con retencion: el adaptador mantiene capacidades generales (MBPP 56,25 % a 81,25 %), por lo que puede desplegarse como asistente de codigo general con sesgo hacia kernels sin degradar tareas comunes.
 
 ## Benchmarks y rendimiento
 
+Resultados canonicos en H200 (`python ft-inkling/eval.py --mode both --report_to none`):
+
 | Benchmark | Base | Adaptador | Detalle |
 |---|---|---|---|
-| Held-out Kernel Arena (12) | 1/12 | 6/12 | 6/12 fast, 4.22x de speedup medio |
-| Fresh Unseen Kernels (8) | 0/8 | 5/8 | 5/8 fast, 4.27x de speedup medio |
-| External KernelBench L1/L2 (12) | 0/12 | 10/12 | 8/12 fast, 4.26x de speedup medio |
-| MBPP | 56.25% | 81.25% | Retencion general |
-| GSM8K | 81.25% | 84.38% | Retencion general |
-| White Circle Events API (2026-06-01) | no disponible | 42/42, 0 flagged | 100% pass |
-| Control AdamW | no disponible | 0/12 arena; MBPP 12.50% | Ablacion de una variable |
+| Held-out Kernel Arena (12) | 1/12 | 6/12 | 6/12 rapidos, speedup medio 4,22x |
+| Fresh Unseen Kernels (8) | 0/8 | 5/8 | 5/8 rapidos, speedup medio 4,27x |
+| KernelBench L1/L2 externo (12, verbatim) | 0/12 | 10/12 | 8/12 rapidos, speedup medio 4,26x |
+| MBPP | 56,25 % | 81,25 % | Retencion general |
+| GSM8K | 81,25 % | 84,38 % | Retencion general |
+| White Circle Events API (2026-06-01) | - | 42/42, 0 marcados | 100 % pass |
+| Control AdamW (ablacion) | - | 0/12 arena, MBPP 12,50 % | Colapso catastrofico |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un adaptador sobre un modelo de 4B, la VRAM dependera de la cuantizacion del modelo base.
-- GPU recomendadas: los resultados canonicos se obtuvieron en NVIDIA H200; no se documentan otras GPU.
-- Cabe en GPU de consumo: no disponible; no se especifica el soporte para GPUs de consumo.
-- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; solo se reportan speedups medios de los kernels generados (aproximadamente 4.2x).
+- VRAM estimada: no disponible de forma explicita; el modelo base es de 4B, por lo que en FP16 requiere del orden de 8 GB y en cuantizaciones de 4 bits puede caber en GPUs consumer de 8-12 GB (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: los resultados canonicos se obtuvieron en NVIDIA H200; para evaluacion de kernels Triton se necesita GPU con soporte Triton.
+- Cabe en GPU consumer: probablemente en RTX 3090/4090 y superiores segun cuantizacion, aunque no se documenta.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base `thinkingmachines/Inkling-2-Mini` y aplicar el adaptador; el autor no documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Episte/inkling2-mini-kernel-nullspace | 4B (base) | no disponible | Adaptador de sintesis de kernels Triton con NullSpaceEchelon | Apache 2.0 | Hugging Face |
-| thinkingmachines/Inkling-2-Mini | 4B | no disponible | Modelo base de atencion en bucle | no disponible | Hugging Face |
-| Alternativas de sintesis de kernels | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de otros adaptadores o modelos comparables en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores de sintesis de kernels Triton o modelos de 4B especializados en codigo de bajo nivel). El unico punto de comparacion documentado es el modelo base sin adaptador y el control con AdamW, recogidos en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta especializado en kernels Triton; su rendimiento fuera de ese dominio no esta documentado.
-- La model card no detalla sesgos conocidos ni tasas de alucinacion del modelo base.
-- No se especifican los idiomas soportados ni el comportamiento multilingue.
-- La longitud de contexto del modelo base no se indica en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion externa de la comunidad.
-- Los resultados se obtuvieron en H200 y con un script de evaluacion concreto; la reproducibilidad en otro hardware no esta garantizada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base thinkingmachines/Inkling-2-Mini.
-- La ablacion con AdamW muestra un colapso severo, lo que sugiere que el metodo de entrenamiento es sensible al optimizador y a la configuracion.
+- Entrenado unicamente en ingles; el rendimiento en otros idiomas no esta garantizado.
+- Especializado en kernels Triton; puede degradar la calidad en otras tareas de codigo o texto fuera de su dominio.
+- Riesgo de alucinacion en codigo: la verificacion por ejecucion es necesaria; kernels plausibles pueden no compilar o producir resultados incorrectos.
+- Los benchmarks se limitan a conjuntos pequenos (12 y 8 ejemplos); la varianza estadistica es alta y los resultados deben interpretarse con cautela.
+- Requiere el modelo base `thinkingmachines/Inkling-2-Mini` y su tokenizador; no es un modelo autonomo.
+- No se documentan sesgos conocidos ni limitaciones de contexto; no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base.
+- El adaptador tiene 0 likes y 364 descargas; es un artefacto de competicion sin validacion externa amplia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Episte/inkling2-mini-kernel-nullspace
+- Hugging Face del adaptador: https://huggingface.co/Episte/inkling2-mini-kernel-nullspace
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Dataset de entrenamiento: https://huggingface.co/datasets/Episte/inkling2-kernel-rlvr-data
+- Suites de evaluacion: https://huggingface.co/datasets/Episte/inkling2-kernel-eval

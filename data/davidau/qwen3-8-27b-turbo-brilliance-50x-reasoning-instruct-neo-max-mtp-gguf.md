@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF es una cuantizacion GGUF publicada por DavidAU sobre el modelo base Qwen/Qwen3.8-27B. El autor lo presenta como un "sistema Turbo Brilliance" que anade capas de configuracion por prompt: 27 modos de razonamiento, 27 modos de instruccion, 9 modos de razonamiento xhigh y 15 "AI Constructs" (perfiles de comportamiento de entre 2.000 y 4.000 tokens cada uno) que se activan directamente en el texto del prompt o via API. No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion cuantizada del modelo base con instrucciones de sistema embebidas y un conjunto de variantes de cuantizacion propias.
+Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF es una cuantización GGUF publicada por DavidAU sobre el modelo base Qwen/Qwen3.8-27B, un transformer denso de aproximadamente 26.900 millones de parámetros. El autor no se limita a cuantizar: añade una capa de personalización denominada "Turbo Brilliance", que consiste en 27 modos de razonamiento, 27 modos de instrucción y 9 modos de razonamiento de alta intensidad ("xhigh"), además de 15 "AI Constructs" (perfiles de comportamiento de entre 2000 y 4000 tokens cada uno) que se activan mediante palabras clave en el prompt o en la API.
 
-El modelo hereda del base Qwen3.8-27B la arquitectura, el contexto y las capacidades multilingues; la aportacion del autor es la capa de configuracion de comportamiento y el empaquetado GGUF con tecnicas propias de cuantizacion (NEO Imatrix, NEO Imatrix MAX, MTP Quants, GSQ-RCO). El repositorio es inusualmente grande (489,7 GB) porque incluye multiples variantes de cuantizacion en un solo espacio.
+El problema que aborda es la rigidez de los modelos instruct convencionales a la hora de ajustar el esfuerzo de razonamiento y el estilo de respuesta sin reentrenar. La propuesta del autor es un sistema de conmutación en caliente: el usuario selecciona un modo (por ejemplo, razonamiento profundo, modo agente o modo profesor) y el modelo enfoca su generación antes de empezar a producir tokens, con la promesa de reducir el consumo de tokens manteniendo la calidad.
 
-Es relevante ahora por su elevado volumen de descargas (mas de un millon) y porque ilustra una tendencia practica: fine-tunes y empaquetados comunitarios que anaden control de comportamiento sobre modelos abiertos con licencia Apache 2.0, orientados a despliegue local con llama.cpp y compatible con endpoints. Conviene tratarlo como una distribucion practica del base, no como un modelo con benchmarks propios verificables.
+Es relevante por su enorme adopción (más de un millón de descargas y 322 likes) y por su empaquetado: cuantizaciones con imatrix "NEO" y "NEO MAX", variantes MTP y formato GSQ-RCO, todo bajo licencia Apache 2.0 y compatible con endpoints. El repositorio ocupa 489,7 GB, lo que refleja la gran cantidad de variantes de cuantización publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.8-27B); detalles internos no disponibles |
-| Parametros totales | 26.895.998.464 (26,9 mil millones) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con variantes NEO Imatrix, NEO Imatrix MAX, MTP Quants y GSQ-RCO; niveles concretos (Q4, Q6, etc.) no detallados en la informacion disponible |
+| Arquitectura | Transformer denso (modelo base Qwen3.8-27B); capa de personalización "Turbo Brilliance" sobre el prompt |
+| Parametros totales | 26.895.998.464 (~26,9 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF en múltiples niveles (el autor menciona Q6 en sus ejemplos); variantes NEO Imatrix, NEO Imatrix MAX, MTP y GSQ-RCO |
 | Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (16 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio de 489,7 GB con multiples variantes) |
+| Formato de pesos | GGUF (repositorio de 489,7 GB con múltiples variantes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen/Qwen3.8-27B, un transformer de aproximadamente 26,9 mil millones de parametros segun los datos de safetensors del repositorio. La informacion proporcionada no detalla el numero de capas, la dimension oculta, el mecanismo de atencion ni la ventana de contexto del base, por lo que esos datos deben consultarse en la model card de Qwen. El pipeline declarado es image-text-to-text, lo que indica que el base admite entrada multimodal de imagen y texto.
+El modelo subyacente es un transformer denso de Qwen con 26,9 mil millones de parámetros, según los datos de safetensors del modelo base. La contribución de DavidAU no modifica los pesos en el sentido de un fine-tuning clásico documentado: el sistema Turbo Brilliance opera a nivel de prompt, inyectando instrucciones de sistema extensas que reconfiguran el comportamiento del modelo antes de que empiece a razonar. Los 15 AI Constructs son bloques de texto de 2000 a 4000 tokens que codifican "patrones neuronales" del personaje o rol correspondiente, con instrucciones sobre cuándo aplicar cada habilidad.
 
-El autor no documenta un entrenamiento adicional con tokens ni un proceso de RLHF o DPO propio. Lo que describe es una capa de configuracion de comportamiento aplicada en inferencia: los modos de razonamiento e instruccion y los AI Constructs se activan mediante palabras clave en el prompt (por ejemplo, `{REASON:comedy}`) o mediante cambios de parametros en API y vLLM, y actuan como instrucciones de sistema de alta densidad que orientan al modelo antes de que empiece a generar. Las innovaciones tecnicas declaradas son de empaquetado y cuantizacion: NEO Imatrix y NEO Imatrix MAX (calibracion de matrices de importancia), MTP Quants y GSQ-RCO. No se aportan resultados medibles de estas tecnicas en la informacion disponible.
+El autor describe el proceso de construcción de forma recursiva: usó una versión alfa de Turbo Brilliance para construir la beta, y la beta para construir el "AI Construct Construction Engine" que genera los constructos. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO sobre el modelo base. Las cuantizaciones incorporan imatrix (NEO y NEO MAX) para preservar calidad en niveles bajos de bits, y variantes MTP (multi-token prediction) para acelerar la decodificación.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con modos de instruccion y razonamiento seleccionables por prompt.
-- Razonamiento configurable en varios niveles, incluidos 9 modos "xhigh" de razonamiento extendido.
-- Procesamiento de imagen y texto (pipeline image-text-to-text heredado del base).
-- 15 AI Constructs predefinidos con perfiles especializados: Brainstorm, Brainstorm Business, Universal Teacher, Agent y Coder, entre otros.
-- Soporte de 16 idiomas: arabe, chino, ingles, frances, alemán, hindi, indonesio, italiano, japones, coreano, polaco, portugues, ruso, espanol, tailandes y vietnamita.
-- Compatibilidad declarada con endpoints y con cambios de configuracion en vLLM.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades de agente multi-paso: el construct "Agent" sugiere orientacion a tareas agenticas, pero no se documenta un protocolo formal de agentes.
+- Generación de texto y razonamiento en 27 modos distintos, incluyendo 9 modos "xhigh" de razonamiento extendido.
+- 27 modos de instrucción para ajustar tono, formato y profundidad de respuesta.
+- 15 AI Constructs especializados: Brainstorm, Brainstorm Business, Universal Teacher, Agent, Coder, entre otros, más 5 "Super AI Constructs".
+- Capacidad multimodal image-text-to-text, según el pipeline declarado en Hugging Face.
+- Soporte de 16 idiomas, incluidos español, inglés, chino, árabe, hindi, japonés y coreano.
+- Conmutación de modo en caliente mediante palabras clave en el prompt, en la API o mediante protocolos de cambio de keyword de vLLM.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de conversación multi-turno y roleplay.
+- No se documenta explícitamente soporte de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Despliegue local con llama.cpp u Ollama: al distribuirse en GGUF, el modelo puede ejecutarse en estaciones de trabajo sin GPU de datacenter, eligiendo la variante de cuantizacion segun la VRAM disponible.
-- Generacion de codigo asistida: el construct "Coder" y los modos de instruccion permiten fijar un perfil de programacion antes de generar, util para autocompletado, refactorizacion y explicacion de codigo en entornos de desarrollo integrados.
-- Ideacion y brainstorming estructurado: el construct "Brainstorm" y su variante de negocio sirven para generar listas de ideas, nombres de producto o planes de contenido con un formato predefinido por el prompt.
-- Docencia y explicaciones divulgativas: el construct "Universal Teacher" orienta las respuestas a un registro pedagogico, adecuado para materiales de formacion y respuestas de nivel ajustable.
-- Atencion al cliente multilingue: con 16 idiomas declarados, puede gestionar conversaciones en espanol, ingles, frances o aleman dentro de un mismo flujo, siempre que la ventana de contexto del base sea suficiente para el historial.
-- Procesamiento de capturas y documentos con imagen: el pipeline image-text-to-text permite extraer informacion de imagenes acompanadas de instrucciones en texto, por ejemplo para clasificar tickets o resumir pantallazos.
-- Prototipado de asistentes con personalidad: los AI Constructs permiten definir rapidamente un asistente con tono y habilidades concretas sin reentrenar, util para demos y pruebas de concepto.
+- Razonamiento matemático y lógico por etapas: activando un modo de razonamiento "xhigh", el modelo dedica más tokens a la cadena de pensamiento antes de responder, lo que resulta adecuado para problemas de varios pasos donde la precisión importa más que la latencia.
+- Generación de código en pipelines de desarrollo: el AI Construct "Coder" enfoca al modelo en tareas de programación, y la compatibilidad con endpoints permite integrarlo en herramientas de revisión o autocompletado.
+- Atención al cliente multi-turno: los modos de instrucción permiten fijar un tono consistente a lo largo de la conversación, y el soporte de 16 idiomas cubre mercados internacionales sin cambiar de modelo.
+- Docencia y explicación de conceptos: el AI Construct "Universal Teacher" está diseñado para adaptar el nivel de explicación, útil en plataformas educativas que necesitan respuestas pedagógicas.
+- Ideación y brainstorming de producto: los constructos "Brainstorm" y "Brainstorm Business" orientan la generación hacia propuestas creativas o de negocio según el contexto.
+- Agentes autónomos de varios pasos: el AI Construct "Agent" está pensado para tareas encadenadas; conviene validar empíricamente el soporte real de tool calling antes de desplegarlo en producción.
+- Roleplay y generación creativa: los constructos de personaje permiten mantener voces consistentes en narrativa o videojuegos, con bloques de 2000 a 4000 tokens que definen personalidad y habilidades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparables; solo muestra ejemplos cualitativos de generacion con los constructs.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ejemplos cualitativos de respuestas (por ejemplo, un monólogo de comedia en Q6 sin imatrix), pero no tablas con MMLU, HumanEval, GSM8K ni comparaciones numéricas frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud para un modelo denso de 26,9 mil millones de parametros en GGUF, una cuantizacion de 4 bits ronda los 15-17 GB de pesos y una de 8 bits los 28-30 GB, a lo que hay que sumar la cache KV segun el contexto.
-- GPU recomendadas: no especificadas por el autor. Por tamano, una RTX 4090 (24 GB) puede alojar variantes de 4 bits; variantes de mayor precision requieren A100 40/80 GB, H100 o configuraciones multi-GPU.
-- Cabe en GPU de consumo: previsiblemente si, en las cuantizaciones mas agresivas y con GPU de 24 GB o superiores; no confirmado para todas las variantes del repositorio.
-- Opciones de despliegue: llama.cpp, Ollama y vLLM (el autor menciona cambios de configuracion en vLLM); compatibilidad con TGI no confirmada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: para 26,9 mil millones de parámetros en GGUF, orientativamente unos 16-18 GB en Q4, 22-24 GB en Q6 y 30-34 GB en Q8, sin contar el contexto; estas cifras son estimaciones por tamaño y no están confirmadas en la información disponible.
+- GPU recomendadas: A100 40/80 GB o H100 para las variantes de mayor precisión y contexto largo; RTX 4090 (24 GB) para Q4 y, con margen ajustado, Q6.
+- Cabe en GPU de consumo: sí, en RTX 4090 y posiblemente en GPUs de 16 GB con cuantizaciones Q4 agresivas, aunque el contexto disponible limitará la ventana efectiva.
+- Despliegue: llama.cpp, Ollama y vLLM (el autor menciona explícitamente protocolos de cambio de keyword de vLLM); también compatible con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada. Las variantes MTP están orientadas a mejorar la velocidad de decodificación, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Turbo-Brilliance (este) | 26,9 B | no disponible | Apache 2.0 | GGUF | Capa de modos y constructs anadida por la comunidad |
-| Qwen/Qwen3.8-27B (base) | 26,9 B | no disponible | Apache 2.0 | safetensors | Modelo original sin capa de comportamiento |
-| Qwen3.8-27B Ultimate Heretic (DavidAU) | 27 B | no disponible | Apache 2.0 | GGUF | Variante del mismo autor orientada a contenido sin censura |
-| Qwen3.8-40B Ultimate Heretic (DavidAU) | 40 B | no disponible | Apache 2.0 | GGUF | Version mayor del mismo ecosistema Turbo Brilliance |
+| Qwen3.8-27B-Turbo-Brilliance (este) | ~26,9 B | No disponible | Apache 2.0 | GGUF | Modos de razonamiento e instruct conmutables, 15 AI Constructs, multimodal |
+| Qwen/Qwen3.8-27B (base) | ~26,9 B | No disponible | Apache 2.0 | safetensors | Modelo original sin capa de personalización; referencia de calidad |
+| Variante "Heretic Uncensored" del mismo autor | ~26,9 B | No disponible | Apache 2.0 | GGUF | Misma base con filtros de contenido relajados; útil para comparar el efecto de los constructos |
 
-La comparacion con alternativas de otros desarrolladores no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento numérico entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El modelo no aporta benchmarks propios; las afirmaciones de mejora de la model card son cualitativas y no verificables de forma independiente.
-- Los AI Constructs y los modos de razonamiento son instrucciones de prompt de gran longitud; consumen una parte significativa de la ventana de contexto antes de procesar la consulta del usuario.
-- Riesgo de alucinacion inherente al modelo base, no cuantificado en la informacion disponible.
-- La ventana de contexto no se declara en la ficha; debe consultarse en el modelo base antes de disenar flujos con historiales largos.
-- El repositorio de 489,7 GB contiene muchas variantes; descargar el repositorio completo no es practico y conviene seleccionar archivos concretos.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones de los constructs y del empaquetado comunitario deben revisarse en la model card original.
-- La model card incluye enlaces de apoyo economico y promociones de otros modelos del autor; no son parte tecnica del modelo.
-- No se documenta soporte formal de tool calling ni de agentes multi-paso, por lo que no debe asumirse en produccion sin pruebas.
+- Los "modos" y "constructos" son instrucciones de prompt, no cambios en los pesos; su eficacia depende de la capacidad del modelo base para seguirlas y puede degradarse en contextos muy largos.
+- No hay benchmarks publicados que respalden las afirmaciones de mejora de calidad o de reducción de tokens del sistema Turbo Brilliance.
+- Riesgo de alucinación inherente a un modelo de 27B sin datos de evaluación específicos.
+- La model card emplea lenguaje promocional ("libera tu mente", "como entrar en Matrix") que no constituye evidencia técnica.
+- El soporte de tool calling y de agentes multi-paso no está documentado formalmente; conviene probarlo antes de usarlo en producción.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no garantiza el comportamiento de los constructos ni de los modos en dominios sensibles.
+- El repositorio de 489,7 GB exige planificar el almacenamiento y descargar solo la variante de cuantización necesaria.
+- Los AI Constructs pueden inducir respuestas de roleplay no deseadas si se activan por accidente mediante palabras clave en el prompt.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Perfil del autor: https://huggingface.co/DavidAU
-- Colecciones del autor: https://huggingface.co/DavidAU/collections
-- Variante 27B Heretic: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
-- Variante 40B Heretic: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
-- Variante 180B QNext Heretic: https://huggingface.co/DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF
-- Variante 180B QNext no heretic: https://huggingface.co/DavidAU/Qwen3.8-Flash-Next-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF
+- Colección Turbo Brilliance: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
+- Variante Heretic del mismo autor: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
+- Variante Qwen4-35B-A3B v2: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF
+- Variante Qwen3.8-Flash-Next (180B): https://huggingface.co/DavidAU/Qwen3.8-Flash-Next-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF
 - Preguntas frecuentes del autor: https://huggingface.co/DavidAU/support

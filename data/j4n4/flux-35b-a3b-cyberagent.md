@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Flux-35B-A3B-CyberAgent es un modelo de lenguaje multimodal (image-text-to-text) especializado en ciberseguridad ofensiva y defensiva, desarrollado por el usuario j4n4. Se trata de un fine-tuning mediante LoRA en BF16 sobre OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez es una version con ablacion de rechazos del Qwen4-35B-A3B de Qwen. El modelo esta disenado para tareas de red-team, blue-team, pentesting, auditoria de seguridad y tool calling agentico, con soporte de razonamiento en dos modos (rapido y profundo).
+Flux-35B-A3B-CyberAgent es un ajuste fino (fine-tune) de tipo LoRA en BF16 sobre el modelo abierto Qwen4-35B-A3B, en su variante sin censura (ablated) publicada por OpenUncensored. Lo desarrolla el usuario j4n4 y esta especializado en ciberseguridad ofensiva y defensiva (red-team, blue-team, pentesting y auditoria de seguridad), ademas de tool calling y razonamiento agentico. Emplea una arquitectura MoE hibrida con 40 capas que combinan Gated DeltaNet y Qwen Sparse Attention, 256 expertos enrutados con top-8 y soporte nativo de vision-lenguaje.
 
-La arquitectura es un transformer MoE hibrido con 40 capas que combinan Gated DeltaNet y Qwen Sparse Attention, 256 expertos enrutados con top-8, soporte nativo de vision-lenguaje y una ventana de contexto nativa de 1M tokens. El modelo reporta 56.823 millones de parametros totales en safetensors, de los cuales aproximadamente 3B estan activos por token, e incluye modulos Engram (20.5B) y Multi-Token Prediction (0.86B) para decodificacion especulativa.
+El modelo declara 56,82 mil millones de parametros totales (35B del MoE, 20,5B de los llamados Engram y 0,86B de Multi-Token Prediction) con solo 3B activos por token, lo que permite un throughput alto con un coste de computo por token reducido. Mantiene intactos los 1.466 tensores originales, incluidos los 31 tensores MTP para decodificacion especulativa y los 333 del tower de vision, y ofrece 1M de tokens de contexto nativo.
 
-Su relevancia actual radica en la combinacion de un contexto muy largo, capacidades agenticas con tool calling nativo en XML, modo de razonamiento hibrido y una especializacion vertical en ciberseguridad, todo bajo licencia Apache 2.0. El modelo se publico el 5 de diciembre de 2026 y cuenta con 0 descargas y 1 like en el momento de redactar esta ficha.
+Su relevancia actual reside en dos frentes: por un lado, es un agente de ciberseguridad con modo dual (razonamiento desactivado o "alto") y encadenamiento de llamadas a herramientas en XML nativo de Qwen4; por otro, su receta de entrenamiento esta documentada con detalle (31.827 muestras, 46,87M de tokens, LoRA de rango 32 sobre 250 modulos lineales). La licencia Apache 2.0 y la disponibilidad de variantes MLX cuantizadas lo hacen desplegable tanto en servidores como en Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (40 capas Gated DeltaNet + Qwen Sparse Attention, 256 expertos enrutados top-8) |
-| Parametros totales | 56.823.261.843 (56,82B) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | 1M tokens nativo (configuracion de servicio recomendada de 131.072 tokens en vLLM) |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16; compatible con cuantizacion via vLLM, SGLang y MLX) |
+| Arquitectura | MoE hibrida: 40 capas Gated DeltaNet + Qwen Sparse Attention, 256 expertos enrutados (top-8), tower de vision, Engram (ple_embedding) y MTP |
+| Parametros totales | 56.823.261.843 (56,82B): 35B MoE + 20,5B Engram + 0,86B MTP |
+| Parametros activos | 3B (aproximado, segun model card) |
+| Longitud de contexto | 1M tokens nativo |
+| Tipos de cuantizacion | MLX oQ8e (8,50 bpw), oQ6e (6,67 bpw), oQ5e (5,71 bpw), oQ4e (4,80 bpw); BF16 completo; adaptador LoRA PEFT BF16 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 33 shards, 1.466 tensores); adaptador LoRA PEFT separado en BF16 (r=32, alpha=64, 250 capas lineales, ~154 MB) |
+| Formato de pesos | safetensors (BF16, 33 shards, 113,7 GB); adaptador PEFT; MLX BF16 y MLX cuantizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer MoE hibrido con 40 capas que alternan Gated DeltaNet y Qwen Sparse Attention, 256 expertos enrutados con enrutamiento top-8 y soporte nativo de vision-lenguaje. La variante Uncensored aplica una ablacion direccional de rango 2 sobre los pesos base para eliminar rechazos. El fine-tuning se realizo con LoRA puro en BF16 (r=32, alpha=64, dropout 0, 38,34M parametros entrenables en 250 modulos lineales que cubren las proyecciones de atencion lineal, atencion dispersa y el experto compartido del MLP de las 40 capas), manteniendo congelados el tower de vision, los 256 expertos enrutados, los modulos Engram y la recurrencia DeltaNet. La fusion se hizo shard a shard de FP32 a BF16 preservando el 100% de los 1.466 tensores originales, incluidos los 31 tensores MTP (858,6M parametros) para decodificacion especulativa y los 128 shards Engram (20,5B parametros).
+El modelo parte de `OpenUncensored/Qwen4-35B-A3B-Uncensored`, una ablacion direccional de rango 2 sobre `Qwen/Qwen4-35B-A3B` (`Qwen4MoeForConditionalGeneration`). La columna vertebral combina 40 capas hibridas de Gated DeltaNet (atencion lineal con estado recurrente) y Qwen Sparse Attention, con 256 expertos enrutados y top-8 por token. Conserva el tower de vision (333 tensores), los 128 shards de Engram (20,5B) y los 31 tensores MTP (858,6M) byte a byte respecto al modelo base, lo que habilita decodificacion especulativa en vLLM, SGLang y MLX.
 
-El entrenamiento utilizo un dataset curado de cinco fuentes con 31.827 muestras y 46,87M tokens, con un 74,5% en modo rapido (reasoning_effort off) y un 25,5% en modo profundo (reasoning_effort high). Las fuentes incluyen cyberstrike-sft-120k (7.500 muestras, 16,53M tokens, cadenas de ataque red-team/cloud/network/appsec), agentic-tool-call-dataset-12k (4.073 muestras, 11,97M tokens, razonamiento multi-turno con tool calls XML), hermes-function-calling-v1 (8.084 muestras, 8,31M tokens), cyber-security (11.500 muestras, 7,42M tokens, Q&A ofensivo/defensivo, triaje CVE, auditoria de codigo) y agent_trajectories (670 muestras, 2,63M tokens, trayectorias filtradas por recompensa de SWE-bench, Terminal-Bench y MCP-Bench). Se aplico tokenizacion nativa con Qwen4ChatEncoder.render_tokens_and_labels, con enmascaramiento de perdida solo en el asistente y batching por longitud sin fugas de estado entre documentos en DeltaNet. El entrenamiento se ejecuto en 1 GPU NVIDIA H200 NVL (141 GB HBM3e) durante 6,02 horas (1.990 pasos, batch efectivo 16, LR coseno 4e-5 con 5% de warmup, adamw_8bit), con una perdida de validacion monotonicamente decreciente de 0,6653 a 0,6236 en las 5 evaluaciones.
+El ajuste se realizo con LoRA puro en BF16 (r=32, alpha=64, dropout 0, 38,34M de parametros entrenables) sobre 250 modulos lineales: las proyecciones `linear_attn.{in_proj_qkv,in_proj_z,out_proj}`, `self_attn.{q,k,v,o}_proj` y `mlp.shared_expert.{gate,up,down}_proj` de las 40 capas. Quedaron congelados el tower de vision, los Engram, los 256 expertos enrutados y los parametros de recurrencia DeltaNet (`A_log`, `dt_bias`, `conv1d`). El dataset son 31.827 muestras (46,87M de tokens, `max_seq_len=8192`) de cinco fuentes, con un 74,5% en modo `off` y un 25,5% en modo `high` (etiquetas think): cyberstrike-sft-120k, agentic-tool-call-dataset-12k, hermes-function-calling-v1, Vyber07/cyber-security y agent_trajectories (esta ultima con ejecuciones filtradas por recompensa de SWE-bench, Terminal-Bench y MCP-Bench). Se entreno 1 epoca (1.990 pasos), batch efectivo 16, LR coseno de 4e-5 con 5% de warmup y `adamw_8bit`, en una NVIDIA H200 NVL de 141 GB. El merge se hizo shard a shard en FP32 y luego a BF16.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en dos modos: rapido (reasoning_effort off) y profundo (reasoning_effort high, con etiquetas think).
-- Tool calling nativo en XML de Qwen4, con encadenamiento multi-turno de llamadas a herramientas.
-- Comportamiento agentico multi-paso, entrenado con trayectorias de SWE-bench, Terminal-Bench y MCP-Bench.
-- Capacidades de ciberseguridad ofensiva y defensiva: red-team, blue-team, pentesting, auditoria de seguridad, triaje de CVE, reglas de deteccion y auditoria de codigo.
-- Soporte nativo de vision-lenguaje (pipeline image-text-to-text, tower de vision intacto).
-- Razonamiento y generacion de codigo orientados a tareas de seguridad.
+- Generacion de texto y razonamiento en modo dual: `reasoning_effort` en `off` (respuesta directa) o `high` (etiquetas think).
+- Ciberseguridad ofensiva y defensiva: cadenas de ataque red-team, triaje de CVE, auditoria de codigo, reglas de deteccion y tareas blue-team.
+- Tool calling y function calling con XML nativo de Qwen4 y encadenamiento multi-turno de llamadas.
+- Razonamiento agentico multi-paso, entrenado con trayectorias de SWE-bench, Terminal-Bench y MCP-Bench.
+- Vision-lenguaje nativa (pipeline image-text-to-text) gracias al tower de vision intacto.
+- Decodificacion especulativa mediante los tensores MTP conservados.
 - Capacidades multilingues limitadas al ingles.
-- Decodificacion especulativa mediante los 31 tensores MTP preservados (compatible con vLLM, SGLang y MLX).
-- Modo sin censura (abliterated/uncensored) heredado del modelo base.
+- Modelo sin censura (ablated), orientado a escenarios de seguridad sin rechazos predefinidos.
 
 ## Casos de uso
 
-- Auditoria de seguridad automatizada: el modelo puede analizar codigo y configuraciones en busca de vulnerabilidades, apoyandose en su entrenamiento con Q&A de seguridad y auditoria de codigo, y en su contexto de hasta 1M tokens para revisar repositorios completos en una sola pasada.
-- Pentesting asistido: puede generar y encadenar llamadas a herramientas (escaneo, enumeracion, explotacion controlada) mediante tool calling XML, integrandose en frameworks agenticos de red-team.
-- Triaje de CVE y respuesta a incidentes: con el modo de razonamiento profundo puede correlacionar descripciones de vulnerabilidades, versiones afectadas y reglas de deteccion para priorizar parches.
-- Generacion de reglas de deteccion y firmas: entrenado con datos de blue-team, puede producir reglas SIEM, firmas YARA o reglas Sigma a partir de descripciones de amenazas.
-- Agente de operaciones de seguridad (SecOps): con contexto largo y tool calling puede mantener estado a lo largo de investigaciones multi-turno, consultando logs, APIs de ticketing y bases de datos de amenazas.
-- Analisis de capturas y documentos tecnicos con vision: al conservar el tower de vision, puede interpretar diagramas de red, capturas de pantalla de paneles o imagenes de trafico para apoyar el analisis.
-- Evaluacion de seguridad de pipelines CI/CD: puede integrarse como paso de revision automatizada que detecta patrones inseguros en diffs y sugiere correcciones, con el modo rapido para baja latencia.
+- Pentesting asistido: el modelo puede razonar sobre una cadena de ataque completa (reconocimiento, explotacion, post-explotacion) y emitir llamadas a herramientas en XML para ejecutar comandos en un entorno controlado, gracias a su entrenamiento estratificado en 21 buckets de ataque.
+- Triaje de vulnerabilidades: dado un listado de CVE y trazas de codigo, clasifica severidad, propone mitigaciones y genera reglas de deteccion, apoyandose en el dataset Vyber07/cyber-security.
+- Auditoria de codigo y configuraciones: con 1M de tokens de contexto puede analizar repositorios o ficheros de infraestructura completos y senalar malas practicas de seguridad sin trocear el input.
+- Agente autonomo de operaciones (SOC): integrado via tool calling en un orquestador, encadena consultas a SIEM, enriquecimiento de IoCs y acciones de contencion en varios pasos con razonamiento en modo `high`.
+- Analisis de capturas y diagramas: al conservar el tower de vision, puede interpretar capturas de pantalla, diagramas de red o paneles de monitorizacion para apoyar el diagnostico.
+- Evaluacion de seguridad de pipelines CI/CD: se puede invocar desde un runner para revisar diffs, ejecutar herramientas de escaneo y resumir hallazgos, con respuestas rapidas en modo `off` o razonadas en modo `high`.
+- Formacion y red-team interno: sirve como generador de escenarios de ataque y ejercicios de mesa en entornos aislados, sin los rechazos del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta la evolucion de la perdida de validacion durante el entrenamiento (0,6653 en el paso 400 hasta 0,6236 en el paso 1.990), sin comparaciones con MMLU, HumanEval, GSM8K ni otros conjuntos estandar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta datos de rendimiento de inferencia en Apple Silicon con las variantes MLX (M1 Max): oQ8e a 43,4 tok/s con 35,91 GiB de pico, oQ6e a 43,2 tok/s con 28,45 GiB, oQ5e a 45,1 tok/s con 24,58 GiB y oQ4e a 46,6 tok/s con 20,86 GiB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 113,7 GB solo para pesos, por lo que se requiere al menos una GPU de 141 GB (H200 NVL) o varias GPU para tensor parallelism.
-- GPU recomendadas: NVIDIA H200 NVL (141 GB) para BF16 completo; A100 80 GB o H100 80 GB en configuracion multi-GPU para BF16; cuantizacion necesaria para GPUs consumer.
-- Cabe en GPU consumer solo con cuantizacion agresiva (por ejemplo, 4 bits) y aun asi el modelo completo de 56,82B excede la VRAM de una RTX 4090 de 24 GB; seria necesario repartir entre varias GPU o usar cuantizaciones de muy baja precision con degradacion esperada.
-- Opciones de despliegue: vLLM (con `--trust-remote-code`, `--reasoning-parser qwen4` y `--max-model-len 131072`), SGLang, Transformers (`Qwen4MoeForConditionalGeneration`), MLX y llama.cpp no confirmado en la informacion disponible.
-- Latencia y throughput estimados: no disponible. El entrenamiento reporto un pico de 113,47 GiB de VRAM en una H200 NVL, dato que sirve como referencia de memoria pero no de rendimiento de inferencia.
+- VRAM para BF16 completo: el repo pesa 113,7 GB, por lo que se necesita al menos una GPU de 141 GB (H200 NVL, como en el entrenamiento) o varias GPU con paralelismo tensorial.
+- MLX cuantizado: oQ8e ocupa 62,08 GB (unos 36,4 GiB con offload a SSD), oQ6e 48,75 GB (~28,7 GiB), oQ5e 41,89 GB (~24,7 GiB) y oQ4e 35,24 GB (~20,9 GiB). Las variantes oQ5e y oQ4e caben en un unico Mac con 32 GB o 24 GB de memoria unificada respectivamente, segun los picos medidos.
+- GPU recomendadas: H200 o H100 para BF16; A100 de 80 GB resulta insuficiente en una sola tarjeta para el peso completo en BF16.
+- GPU de consumo: una RTX 4090 de 24 GB no admite el modelo completo; seria necesario cuantizar a 4 bits, opcion no publicada en la informacion disponible para el formato GGUF.
+- Despliegue: vLLM y SGLang (soporte de MTP para decodificacion especulativa), Transformers, MLX en Apple Silicon; llama.cpp, Ollama y TGI no aparecen mencionados en la informacion disponible.
+- Throughput medido: 43-47 tok/s en M1 Max con las variantes MLX; no hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Flux-35B-A3B-CyberAgent | 56,82B totales / ~3B activos | 1M nativo | Ciberseguridad, tool calling, vision | Apache 2.0 | Hugging Face (0 descargas) |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | No disponible | No disponible | Base sin censura | No disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B | No disponible | No disponible | Proposito general, vision-lenguaje | No disponible | Hugging Face |
+| Flux-35B-A3B-CyberAgent | 56,82B totales / 3B activos | 1M | Ciberseguridad, tool calling, vision | Apache 2.0 | HF (BF16, LoRA, MLX) |
+| Qwen4-35B-A3B (base) | 35B MoE / 3B activos | 1M | Proposito general | no disponible | HF |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B MoE / 3B activos | 1M | Proposito general sin censura | no disponible | HF |
 
-La informacion disponible no incluye datos de rendimiento comparativo con estos modelos, por lo que la comparativa se limita a parametros, contexto y licencia. No se dispone de benchmarks publicos que permitan situar el modelo frente a alternativas de la misma categoria.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo frente a estos modelos; la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en ciberseguridad ofensiva: puede generar contenido de red-team y explotacion; su uso debe restringirse a entornos autorizados y con supervision legal.
-- Modelo abliterated/uncensored: la ablacion de rechazos del modelo base reduce las salvaguardas, lo que incrementa el riesgo de generar contenido danino o inapropiado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; en tareas de seguridad, una salida incorrecta (por ejemplo, un CVE o una regla de deteccion inventada) puede tener consecuencias graves.
-- Idiomas: solo se declara soporte de ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
-- Contexto: aunque el modelo declara 1M tokens nativos, la configuracion de servicio recomendada en vLLM limita a 131.072 tokens, y el entrenamiento se realizo con max_seq_len de 8.192, lo que puede degradar el rendimiento mas alla de esa longitud.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias y el modelo base Uncensored puede tener condiciones propias no detalladas en la informacion disponible.
-- Madurez: 0 descargas y 1 like en el momento de la ficha; no hay evidencia de uso en produccion ni evaluaciones independientes.
-- Dependencia de `trust_remote_code` y de la clase `Qwen4MoeForConditionalGeneration`, lo que exige versiones recientes de Transformers y vLLM.
+- Solo soporta ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Modelo explicitamente sin censura (ablated y uncensored): puede generar contenido ofensivo o peligroso sin filtros, lo que exige controles externos en produccion.
+- Riesgo de alucinacion en tareas de seguridad: las recomendaciones de explotacion o mitigacion deben validarse manualmente antes de aplicarse.
+- El ajuste LoRA congela los 256 expertos enrutados y el tower de vision; la especializacion en ciberseguridad se concentra en las proyecciones de atencion y del experto compartido, lo que puede limitar la profundidad del conocimiento inyectado.
+- Aunque la licencia es Apache 2.0, el uso ofensivo de las capacidades red-team puede contravenir normativas locales; el autor no ofrece garantias ni clausulas de responsabilidad mas alla de la licencia.
+- El contexto de 1M tokens no esta validado con pruebas de aguja en pajar en la informacion disponible; el entrenamiento se realizo con `max_seq_len=8192`.
+- El despliegue en GPU de consumo requiere cuantizacion a 4 bits que no esta publicada en formato GGUF; las unicas opciones cuantizadas documentadas son MLX para Apple Silicon.
+- El modelo tiene solo 104 descargas y 3 likes, por lo que la validacion por parte de la comunidad es practicamente nula.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent
 - Adaptador LoRA: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent-lora
+- Variante MLX BF16: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent-MLX-bf16
+- Variante MLX oQ8e: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent-MLX-oQ8e
+- Variante MLX oQ6e: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent-MLX-oQ6e
+- Variante MLX oQ5e: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent-MLX-oQ5e
+- Variante MLX oQ4e: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent-MLX-oQ4e
 - Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Dataset cyberstrike-sft-120k: https://huggingface.co/datasets/oyildirim/cyberstrike-sft-120k
 - Dataset agentic-tool-call-dataset-12k: https://huggingface.co/datasets/pyromind/agentic-tool-call-dataset-12k
 - Dataset hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
-- Dataset cyber-security: https://huggingface.co/datasets/Vyber07/cyber-security
+- Dataset Vyber07/cyber-security: https://huggingface.co/datasets/Vyber07/cyber-security
 - Dataset agent_trajectories: https://huggingface.co/datasets/cx-cmu/agent_trajectories

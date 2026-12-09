@@ -5,7 +5,7 @@
   "author": "Grawnch",
   "url": "https://huggingface.co/Grawnch/Qwen4-35B-A3B-3.96bpw-Weave",
   "created_at": "2026-12-04T15:15:32.000Z",
-  "updated_at": "2026-12-07T23:56:49.000Z",
+  "updated_at": "2026-12-08T18:13:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 84,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,78 +2,75 @@
 
 ## Resumen
 
-Optima Tools — voice-medium es un paquete de distribución del modelo Qwen3-TTS 0.6B CustomVoice, publicado por el usuario optima-tools-ch en Hugging Face. No se trata de un modelo entrenado por este autor, sino de una copia byte a byte (según declara la model card) de los ficheros originales publicados por Qwen en el repositorio `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice`, en la revisión `85e237c12c027371202489a0ec509ded67b5e4b5`. El paquete incluye un fichero `.optima-package.json` con el tamano y la huella SHA-256 de cada fichero para su verificación en la instalación.
+Optima Tools — voice-medium es un paquete de pesos publicado por el usuario optima-tools-ch en Hugging Face. No se trata de un modelo entrenado por este autor, sino de una copia identica, byte por byte, de los archivos del modelo Qwen3-TTS-12Hz-0.6B-CustomVoice publicado por el equipo Qwen en la revision `85e237c12c027371202489a0ec509ded67b5e4b5`. El autor lo distribuye como paquete listo para su uso en la herramienta Optima Tools (lectura vocal), con un manifiesto `.optima-package.json` que incluye tamano y huella SHA-256 de cada archivo para verificacion en la instalacion.
 
-El modelo subyacente es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura Qwen3-TTS, con 905.788.672 parámetros (aproximadamente 0,9 mil millones) y pesos en formato safetensors. La variante "CustomVoice" y la designación "12Hz" en el repositorio original apuntan a un modelo de generación de voz con control de timbre o estilo, aunque la información disponible no detalla el funcionamiento interno de estas características.
+El modelo subyacente es un sistema de sintesis de voz (text-to-speech) de la familia Qwen3-TTS, con aproximadamente 905,8 millones de parametros en formato safetensors y un repositorio de 2,5 GB. La etiqueta de pipeline en Hugging Face no esta disponible, pero la arquitectura declarada (`qwen3_tts`) y el nombre del modelo original lo sitúan en la categoria de modelos de voz, no en la de modelos de lenguaje generativo de proposito general.
 
-Su relevancia es limitada pero concreta: sirve como espejo verificado de un modelo TTS de Qwen para su uso dentro del ecosistema de herramientas de Optima Tools, con verificación de integridad criptográfica. Para desarrolladores que necesiten un TTS ligero (menos de 1B de parámetros) con licencia Apache 2.0, este paquete ofrece una alternativa reproducible, aunque la fuente canónica sigue siendo el repositorio original de Qwen.
+Su relevancia practica es la de un componente de TTS ligero (menos de mil millones de parametros) con licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales y despliegue en infraestructura propia. El interes para desarrolladores radica en la posibilidad de integrar sintesis de voz en aplicaciones de lectura de contenido sin depender de servicios en la nube, aunque la informacion publica disponible sobre el modelo es muy limitada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-TTS (text-to-speech); detalles internos no disponibles |
-| Parámetros totales | 905.788.672 |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | qwen3_tts (sistema de sintesis de voz de la familia Qwen3-TTS) |
+| Parametros totales | 905.788.672 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo más allá de su pertenencia a la familia Qwen3-TTS, en su variante CustomVoice con designación "12Hz" en el repositorio de origen. No se detallan el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras etapas de alineación. Tampoco se especifican innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos de control de prosodia.
+La informacion proporcionada no detalla la arquitectura interna del modelo. La etiqueta `qwen3_tts` y el nombre original Qwen3-TTS-12Hz-0.6B-CustomVoice indican que se trata de un sistema de sintesis de voz de la familia Qwen3-TTS, con una variante de 0,6B de parametros y una frecuencia de muestreo de 12 Hz asociada a la representacion de audio. El sufijo "CustomVoice" sugiere capacidad de personalizacion o clonacion de voz, aunque no se dispone de documentacion tecnica que lo confirme en la informacion facilitada.
 
-El paquete de Optima Tools no aporta información adicional sobre el entrenamiento: se limita a replicar los ficheros originales y a incluir metadatos de verificación (tamanos y hashes SHA-256) en `.optima-package.json`. Cualquier detalle técnico sobre el entrenamiento debe consultarse en la model card del repositorio original de Qwen, que no forma parte de la información proporcionada.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible. El paquete redistribuido no modifica ningun archivo respecto al original, por lo que las caracteristicas de entrenamiento son las del modelo Qwen3-TTS-12Hz-0.6B-CustomVoice.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada, según la naturaleza Qwen3-TTS del modelo.
-- Variante CustomVoice: presumiblemente orientada a control de voz o estilo, aunque la información disponible no detalla el mecanismo exacto.
-- Generación de audio a 12 Hz de frecuencia de muestreo de tokens (según la designación del repositorio original), lo que implica un esquema de tokenización de audio comprimido.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de propósito general).
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio de entrada): no disponibles.
+- Sintesis de voz (text-to-speech): el modelo convierte texto en audio, segun su denominacion y la etiqueta de arquitectura `qwen3_tts`.
+- Personalizacion de voz: el sufijo CustomVoice del modelo original apunta a funciones de adaptacion o clonacion de voz, aunque no se detalla su alcance en la informacion disponible.
+- Integracion en la herramienta Optima Tools: el paquete incluye verificacion de integridad por SHA-256 para su instalacion automatica.
+- Generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes y capacidades multilingues: no disponibles; no hay evidencia de que el modelo las soporte, al tratarse de un sistema de voz.
 
 ## Casos de uso
 
-- Lectura vocal de contenido textual: el modelo puede convertir texto en audio para aplicaciones de accesibilidad, lectura de artículos o notificaciones por voz, aprovechando su tamano contenido (menos de 1B de parámetros) para despliegue en entornos con recursos limitados.
-- Integración en asistentes de voz: al ser un TTS ligero, puede incorporarse en pipelines de asistentes conversacionales donde la latencia y el coste de cómputo importan, generando respuestas habladas a partir de texto.
-- Verificación de integridad en despliegues: el fichero `.optima-package.json` con hashes SHA-256 permite validar que los pesos no han sido alterados antes de cargarlos en producción, útil en entornos con requisitos de cadena de suministro.
-- Espejo interno de modelos: organizaciones que necesiten una copia controlada y verificable de Qwen3-TTS 0.6B CustomVoice pueden usar este paquete como réplica reproducible, evitando dependencias directas del repositorio original.
-- Generación de audiolibros o pódcast automatizados: con la variante CustomVoice, se podría emplear para producir narraciones con un timbre o estilo consistente, siempre que se confirme el soporte multilingüe y la calidad en el idioma objetivo.
-- Pruebas y benchmarking de TTS: al ser una copia exacta de un modelo publicado, sirve como referencia estable para comparar el rendimiento de otros sistemas TTS en tareas de síntesis de voz.
+- Lectura vocal de documentos: el modelo puede convertir articulos, informes o documentacion tecnica en audio para consumo pasivo, integrado en la herramienta Optima Tools para la que se empaqueta.
+- Accesibilidad para personas con discapacidad visual: sintesis de voz en local para lectores de pantalla o aplicaciones de lectura asistida, sin depender de APIs externas.
+- Asistentes de voz en aplicaciones de escritorio: generacion de respuestas habladas en asistentes locales, aprovechando la licencia Apache-2.0 para distribucion comercial.
+- Audiolibros y contenido narrado: produccion de narraciones a partir de texto con voces personalizadas, si la funcion CustomVoice del modelo original lo permite.
+- Sistemas de aviso y notificacion: conversion de alertas o mensajes de sistema en audio dentro de aplicaciones empresariales desplegadas en infraestructura propia.
+- Prototipado de interfaces conversacionales: evaluacion rapida de pipelines de voz en proyectos de investigación, dado el tamano reducido del modelo (menos de 1B de parametros) y su facil empaquetado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 905,8 millones de parámetros y pesos en safetensors (probablemente en fp16 o bf16, ~1,8 GB), se estima un consumo de VRAM en torno a 2-4 GB para inferencia en precisión nativa, aunque no se dispone de datos oficiales.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamano, cabría esperar compatibilidad con GPU consumer de gama media (por ejemplo, RTX 3060 12 GB o superiores), pero no se confirma.
-- ¿Cabe en GPU consumer? Probablemente sí, dado el tamano del modelo, pero no hay confirmación oficial.
-- Opciones de despliegue: no disponibles; al ser un modelo TTS de la familia Qwen3-TTS, se desconoce si es compatible con vLLM, llama.cpp, Ollama o TGI. La model card no menciona framework de inferencia.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 905,8 millones de parametros, una estimacion orientativa en fp16 seria de unos 1,8 GB de pesos, y en cuantizaciones de 8 bits o 4 bits, por debajo de 1 GB, aunque no se confirma que existan dichas cuantizaciones.
+- GPU recomendadas: no disponibles; por tamano, el modelo deberia caber en GPUs de consumo con 4-8 GB de VRAM, pero no hay datos oficiales.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio (2,5 GB) y el numero de parametros, aunque no confirmado.
+- Opciones de despliegue: no disponibles; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se indica "no disponible".
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El paquete es una copia byte a byte de un modelo de Qwen; cualquier limitación del modelo original (sesgos, calidad de síntesis, cobertura de idiomas) se hereda sin cambios.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación (en TTS, artefactos o pronunciaciones incorrectas) ni limitaciones de contexto o idioma.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del repositorio original de Qwen por si existieran condiciones adicionales no reflejadas en este paquete.
-- La model card está redactada en francés y no aporta detalles técnicos del modelo; la documentación canónica debe buscarse en el repositorio original.
-- El número de descargas (20) y de likes (0) es muy bajo, lo que sugiere poca validación por parte de la comunidad; no hay evidencia de pruebas de producción.
-- El pipeline no está declarado en Hugging Face, lo que puede dificultar la integración automática con herramientas que dependen de ese metadato.
-- No se especifican los idiomas soportados, lo que impide garantizar la calidad de síntesis en castellano u otros idiomas sin pruebas previas.
+- La informacion publica es muy escasa: no hay datos de idiomas, contexto, cuantizaciones ni benchmarks, lo que dificulta evaluar su idoneidad en produccion.
+- Se desconoce el comportamiento del modelo ante sesgos de voz (genero, acento, edad) y el riesgo de artefactos o alucinaciones acusticas en la sintesis.
+- Al ser una copia de un modelo de terceros, cualquier limitacion del Qwen3-TTS-12Hz-0.6B-CustomVoice original se hereda sin cambios.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar los terminos del repositorio original de Qwen y las condiciones de uso de las voces personalizadas.
+- El paquete incluye verificacion SHA-256; se recomienda comprobarla antes de instalar para garantizar la integridad de los archivos.
+- No se documenta soporte multilingue ni de que idiomas dispone el modelo; no debe asumirse cobertura del castellano sin verificacion previa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/optima-tools-ch/voice-medium
-- Repositorio original de Qwen: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio original: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+- Revision del modelo original: `85e237c12c027371202489a0ec509ded67b5e4b5`
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

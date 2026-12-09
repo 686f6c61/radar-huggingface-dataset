@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Data Science Projects - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/data-science/top-data-science-projects/",
-      "snippet": "Aug 22, 2026 · Data Science projects help you gain practical experience in working with data, Python, machine learning, and other …"
-    },
-    {
-      "title": "data-science-projects · GitHub Topics · GitHub",
-      "url": "https://github.com/topics/data-science-projects",
-      "snippet": "Nov 11, 2026 · Explore my diverse collection of projects showcasing machine learning, data analysis, and more. Organized by …"
-    }
-  ]
+  "sources": []
 }

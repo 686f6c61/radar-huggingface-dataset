@@ -2,99 +2,103 @@
 
 ## Resumen
 
-AnyS1-4B es un modelo "System-1" desarrollado por smSquirrel (autoria del paper atribuida a Rui Li, Liyang He, Zheng Zhang, Zhenya Huang y Qi Liu) que actua como un clasificador de decisiones para flujos de agentes. No es un modelo generativo al uso: dado un estado de agente, una pregunta y un conjunto enumerable de opciones candidatas, puntua cada opcion en un unico forward pass y devuelve probabilidades calibradas. Un mecanismo de compuerta de confianza decide entonces si responder localmente o delegar en un modelo grande "System-2".
+AnyS1-4B es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B-Base, desarrollado por smSquirrel (autoria del paper: Rui Li, Liyang He, Zheng Zhang, Zhenya Huang y Qi Liu) y presentado en el articulo "Thinking Fast, Anywhere: One System-1 for the Decision Points of Any Agent Workflow" (arXiv:2611.23751). No es un modelo generativo al uso: es un modelo "pointer" o de puntuacion de opciones que, dado un estado de agente y un conjunto enumerable de alternativas (los denominados nodos E), devuelve una probabilidad calibrada por cada opcion en un unico forward pass. Resuelve el problema de latencia y coste en flujos de agentes que dependen de un modelo grande de tipo System-2 para cada decision intermedia.
 
-Se construye sobre `Qwen/Qwen3.5-4B-Base` mediante un adaptador LoRA (rango 16, alpha 32, dropout 0.05 sobre todas las capas lineales) mas una cabeza de puntuacion especifica (`OptionInteractionHead`, dim 256, equivariante a permutaciones). El resultado es un artefacto de 0,2 GB en formato PEFT que requiere el codigo propietario del proyecto para la inferencia, ya que la cabeza no es compatible con `transformers` estandar.
+La relevancia actual reside en su planteamiento de sistema dual: un modelo pequeno y rapido (System-1) decide localmente cuando la confianza es alta y delega en el modelo grande (System-2) cuando no lo es. Segun los resultados del paper, esto reduce el coste por episodio entre un 75 y un 91 % y el tiempo de llamada al modelo entre un 63 y un 92 %, con una variacion de exito de tarea de +0,5 puntos (con DeepSeek-V4.1-Flash como System-2) y -0,2 puntos (con GPT-6 Sol) frente a un agente compilado totalmente System-2.
 
-Su relevancia practica esta en el coste: segun el paper, sustituye llamadas a modelos grandes en los puntos de decision de un flujo de agente y reduce el coste por episodio entre un 75 % y un 91 % manteniendo el exito de tarea aproximadamente igual. Es, por tanto, una pieza de infraestructura de agentes mas que un modelo de proposito general.
+El modelo tiene aproximadamente 4 mil millones de parametros (heredados del base), se distribuye como adaptador PEFT en safetensors junto con una cabeza de puntuacion propia (`head.pt`) y esta bajo licencia Apache 2.0. Su uso esta restringido a decisiones con opciones explicitas; la generacion abierta queda en manos del System-2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3.5-4B-Base) con adaptador LoRA y cabeza de puntuacion `OptionInteractionHead` |
-| Parametros totales | 4B (modelo base); adaptador LoRA rango 16, tamano de repo 0,2 GB |
+| Arquitectura | Transformer decoder (base Qwen/Qwen3.5-4B-Base) con adaptador LoRA y cabeza de puntuacion `OptionInteractionHead` (permutation-equivariant, head dim 256) |
+| Parametros totales | ~4B (heredados del modelo base; el adaptador LoRA anade rank 16 sobre todas las capas lineales) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenado y publicado en bf16) |
+| Tipos de cuantizacion | no disponible (entrenado y publicado en bf16; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), `head.pt` (cabeza), `adapter_config.json`, tokenizer |
+| Formato de pesos | safetensors (`adapter_model.safetensors`), `adapter_config.json`, `head.pt` (cabeza de puntuacion), ficheros de tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-4B-Base` (revision `1001bb4d826a52d1f399e183466143f4da7b741b`) y le aplica LoRA sobre todas las capas lineales con rango 16, alpha 32 y dropout 0.05. Sobre la representacion resultante se anade una cabeza de interaccion de opciones (`OptionInteractionHead`, dimension 256) disenada para ser equivariante a permutaciones: el orden de las opciones candidatas no altera la puntuacion asignada a cada una. La salida son probabilidades por opcion, no tokens.
+AnyS1-4B parte de Qwen/Qwen3.5-4B-Base (revision `1001bb4d826a52d1f399e183466143f4da7b741b`) y se adapta mediante LoRA de rango 16, alpha 32, dropout 0,05, aplicado a todas las capas lineales. Sobre la representacion del modelo se anade una cabeza especifica, `OptionInteractionHead`, con dimension 256 y diseno permutation-equivariant respecto al orden de las opciones, almacenada en `head.pt`. El objetivo de entrenamiento es entropia cruzada con label smoothing epsilon = 0,1 sobre el conjunto de opciones candidatas. La precision de entrenamiento es bf16.
 
-El entrenamiento usa el split de entrenamiento de Any-DP: 25 986 estados ejecutados en contenedor, procedentes de 1 072 skills publicas, cada uno observado bajo tres ordenes de opciones distintos. La funcion de perdida es entropia cruzada con label smoothing de epsilon 0,1 sobre las opciones. No se menciona RLHF ni DPO; el objetivo es puramente de clasificacion calibrada. La innovacion tecnica central es el par pointer model + compuerta de confianza: el modelo pequeno resuelve decisiones cerradas y solo delega al System-2 cuando su probabilidad no supera un umbral calibrado.
+Los datos de entrenamiento provienen del split de entrenamiento de Any-DP: 25.986 estados ejecutados en contenedor, procedentes de 1.072 skills publicas, y cada estado se presenta bajo tres ordenes distintos de opciones. Esta composicion busca que el modelo aprenda a puntuar alternativas independientemente de su posicion en la lista. El modelo no genera texto libre: su salida es un vector de probabilidades sobre las opciones propuestas. La innovacion principal es el uso de una compuerta de confianza que, a partir de estas probabilidades, decide si responder localmente o derivar al System-2, permitiendo integrar el modelo en cualquier workflow de agente cuyas decisiones sean enumerables.
 
 ## Capacidades
 
-- Puntuacion de decisiones enumerables: recibe un estado, una pregunta y una lista de opciones y devuelve una probabilidad por opcion en un unico forward pass.
-- Clasificacion de texto orientada a seleccion de acciones dentro de flujos de agente (pipeline declarado: `text-classification`).
-- Calibracion para delegacion: las probabilidades alimentan una compuerta de confianza que decide entre respuesta local y llamada al System-2.
-- Equivariancia a permutaciones: el orden de las opciones no sesga el resultado.
-- Servicio HTTP con endpoint `/decide` mediante `python -m anys1.model.serve_s1`.
-- Integracion como componente de agentes multi-paso, no como generador autonomo.
-- Capacidades multilingues: solo ingles declarado.
-- No soporta generacion abierta, tool calling nativo ni vision; esas funciones quedan en el System-2.
+- Puntuacion de opciones: asigna una probabilidad calibrada a cada alternativa de un nodo de decision enumerable (nodo E) en un unico forward pass.
+- Clasificacion de decisiones: el pipeline declarado es `text-classification`, orientado a seleccionar la mejor opcion entre las propuestas.
+- Compuerta de confianza: sus probabilidades alimentan un umbral que decide entre respuesta local (System-1) o delegacion al modelo grande (System-2).
+- Integracion con agentes: pensado para insertarse en flujos multi-paso de agentes que ya enumeran sus opciones (herramientas, acciones, respuestas).
+- Independencia del orden de opciones: la cabeza es permutation-equivariant, de modo que la puntuacion no depende de como se listen las alternativas.
+- Servicio HTTP: el codigo de AnyS1 expone un endpoint `/decide` que recibe estado, pregunta y lista de opciones y devuelve una probabilidad por opcion.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No soporta generacion abierta, tool calling generativo ni vision: esas funciones corresponden al System-2.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones en agentes de atencion al cliente: cada vez que el agente debe elegir entre acciones discretas (escalar, pedir datos, cerrar ticket), AnyS1 puntua las opciones en milisegundos y solo invoca al modelo grande cuando la confianza es baja.
-- Agentes de navegacion web (WebShop, ALFWorld): seleccion de la siguiente accion entre el conjunto de comandos disponibles, con reduccion de coste del 75-91 % por episodio segun el paper.
-- Automatizacion de SOPs (SOPBench): resolucion local de los nodos de decision de procedimientos operativos estandar, delegando los casos ambiguos.
-- Optimizacion de coste en pipelines multi-agente: sustitucion de llamadas a modelos frontera en los puntos de decision cerrados, manteniendo el System-2 solo para generacion y razonamiento abierto.
-- Clasificacion de intenciones con opciones fijas en asistentes conversacionales: el modelo devuelve distribuciones calibradas que permiten fijar umbrales de derivacion a humano.
-- Investigacion en sistemas duales: banco de pruebas para estudiar calibracion, umbrales de deferencia y trade-offs coste-exito en arquitecturas System-1/System-2.
+- Enrutado de herramientas en agentes: dado un estado de conversacion y una lista de herramientas disponibles, AnyS1-4B puntua cual es la mas adecuada; al ser una decision enumerable, el modelo la resuelve en decenas de milisegundos y solo delega al System-2 cuando la confianza es baja.
+- Atencion al cliente automatizada: para elegir entre respuestas candidatas o intents predefinidos, el modelo clasifica la opcion correcta con contexto de estado y umbral calibrado, reduciendo el coste de llamadas al modelo grande.
+- Agentes web (WebShop, ALFWorld): seleccion de la siguiente accion entre las opciones validas del entorno; el paper reporta su uso en linea con estos benchmarks y una reduccion de coste de episodio del 75-91 %.
+- Orquestacion de pipelines multi-paso: como "portero" en cada nodo de decision de un workflow, decidiendo localmente y reservando el System-2 para casos ambiguos; util en produccion donde la latencia importa.
+- Clasificacion de intenciones en asistentes: puntuar entre un conjunto cerrado de intents o skills (por ejemplo, las 1.072 skills del dataset de entrenamiento) con probabilidades calibradas para umbralizar.
+- Evaluacion y seleccion de respuestas en sistemas RAG: dado un conjunto de respuestas candidatas generadas por otro modelo, puntuar cual es la mas probable segun el estado, como paso de reranking de bajo coste.
+- Simulacion y evaluacion de agentes: usar el modelo como politica rapida en entornos con acciones discretas para generar trayectorias a bajo coste antes de validar con el System-2.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | Resultado |
-|---|---|
-| Dev offline (held-out) | 83,8 % de precision |
-| SOPBench (nodos E) | 93,5 % de precision |
-| Cambio medio de exito de tarea vs. agente todo-System-2 (System-2 = DeepSeek-V4.1-Flash) | +0,5 puntos |
-| Cambio medio de exito de tarea vs. agente todo-System-2 (System-2 = GPT-6 Sol) | -0,2 puntos |
-| Reduccion de coste por episodio | 75-91 % |
-| Reduccion de tiempo de llamada a modelo | 63-92 % |
-| Latencia mediana de un pase (1x H100) | 21,8-31,7 ms |
-| Latencia por llamada al System-2 | 1,51-1,78 s |
+Resultados reportados en el paper (no verificados de forma independiente):
 
-Los datos provienen del paper; no se han publicado resultados adicionales en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Precision offline en Dev retenido | 83,8 % |
+| Precision en nodos E de SOPBench | 93,5 % |
+| Cambio medio de exito de tarea (System-2 = DeepSeek-V4.1-Flash) | +0,5 puntos |
+| Cambio medio de exito de tarea (System-2 = GPT-6 Sol) | -0,2 puntos |
+| Reduccion de coste por episodio | 75-91 % |
+| Reduccion de tiempo de llamada al modelo | 63-92 % |
+| Latencia mediana de un solo pase (1x H100) | 21,8-31,7 ms |
+| Latencia por llamada al System-2 (referencia) | 1,51-1,78 s |
+
+Las cifras en linea corresponden a SOPBench, ALFWorld y WebShop con la compuerta de confianza calibrada sobre 50 episodios de desarrollo (configuracion "warm").
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base es de 4B parametros y se publica en bf16, por lo que se situa en el rango de 8-10 GB en bf16 y menos con cuantizacion, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: el paper reporta latencias medidas en una H100; no se especifican otras GPU.
-- Cabe en GPU de consumo: previsiblemente si por tamano del modelo base, pero no esta confirmado en la documentacion y la cabeza personalizada puede limitar el despliegue en herramientas estandar.
-- Opciones de despliegue: exclusivamente el servidor propio del repositorio (`python -m anys1.model.serve_s1`). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, dado que la cabeza `head.pt` no es compatible con `transformers`.
-- Latencia y throughput: 21,8-31,7 ms de mediana por pase en una H100; el throughput agregado no esta disponible.
+- VRAM estimada para inferencia: el modelo base de 4B en bf16 requiere aproximadamente 8-9 GB de pesos; en fp16 similar; no se publican variantes cuantizadas, por lo que no hay cifras oficiales para 4-bit u 8-bit.
+- GPU recomendadas: H100 (la latencia reportada de 21,8-31,7 ms se mide en una H100); A100 40/80 GB como alternativa de centro de datos.
+- GPU de consumo: un modelo de 4B en bf16 cabe en GPUs con 12-16 GB de VRAM (RTX 4090, RTX 4080, RTX 3090), aunque no se han publicado mediciones en estas tarjetas.
+- Despliegue: el modelo requiere el codigo de AnyS1 (`python -m anys1.model.serve_s1 --checkpoint ...`), que expone el endpoint `/decide`; no es compatible directamente con vLLM, llama.cpp u Ollama al necesitar la cabeza `head.pt` y el codigo de puntuacion.
+- Latencia y throughput: latencia mediana de 21,8-31,7 ms por pase en H100; no se publica throughput agregado ni latencia en otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AnyS1-4B | 4B (base) + LoRA | no disponible | Puntuacion de decisiones de agente | Apache 2.0 | Hugging Face + codigo propio |
-| Qwen3.5-4B-Base | 4B | no disponible | Generacion de texto general | no disponible en la informacion | Hugging Face |
-| DeepSeek-V4.1-Flash (System-2 en el paper) | no disponible | no disponible | Generacion y razonamiento | no disponible en la informacion | Uso como referencia en el paper |
-| GPT-6 Sol (System-2 en el paper) | no disponible | no disponible | Generacion y razonamiento | propietaria | API |
+| AnyS1-4B | ~4B (LoRA sobre Qwen3.5-4B-Base) | no disponible | Puntuacion de opciones (System-1) | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| Qwen3.5-4B-Base | ~4B | no disponible | Generacion de texto | no disponible en la informacion | Hugging Face |
+| Modelos System-2 de referencia (DeepSeek-V4.1-Flash, GPT-6 Sol) | no disponible | no disponible | Generacion y razonamiento de proposito general | no disponible | APIs propietarias |
 
-No se dispone de datos de benchmarks comparables de modelos de puntuacion de decisiones de agente en la informacion proporcionada; la comparativa se limita a los modelos citados en el propio paper.
+No se dispone de datos publicados que comparen AnyS1-4B con otros modelos "pointer" o clasificadores de decisiones de agente de la misma categoria; la comparativa directa mas relevante del paper es frente al agente compilado totalmente System-2, con las cifras de coste y exito recogidas en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Solo puntua decisiones enumerables con opciones listadas explicitamente; no genera texto ni resuelve decisiones abiertas.
-- Requiere el codigo del proyecto AnyS1 para la inferencia: la cabeza `head.pt` no funciona con `transformers` estandar, lo que complica el despliegue en infraestructura convencional.
-- La calibracion se verifico solo en los benchmarks del paper; un flujo nuevo necesita calibrar el umbral de deferencia con episodios de desarrollo o usar el umbral transferido conservador.
-- Solo ingles declarado; no hay soporte multilingue documentado.
-- Riesgo de sesgo y alucinacion: no documentado en la informacion disponible, aunque al ser un clasificador calibrado el riesgo se traslada a la distribucion de probabilidades y al umbral elegido.
-- Licencia Apache 2.0 permite uso comercial, pero el codigo auxiliar del repositorio debe revisarse por separado.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema practicamente inexistente, sin validacion externa independiente.
-- No hay informacion sobre cuantizaciones oficiales ni soporte en frameworks de inferencia de alto rendimiento.
+- Solo puntua decisiones enumerables con opciones listadas explicitamente; no realiza generacion abierta, que queda en manos del System-2.
+- La calibracion se valido unicamente en los benchmarks del paper (SOPBench, ALFWorld, WebShop); un flujo nuevo requiere calibrar el umbral de delegacion en unos pocos episodios de desarrollo o usar el umbral transferido conservador.
+- Idioma limitado al ingles; no se documenta soporte multilingue.
+- No se han publicado datos sobre sesgos, tasas de alucinacion ni robustez fuera de distribucion.
+- Requiere el codigo propietario de AnyS1 y la cabeza `head.pt` para funcionar; no es un modelo desplegable con herramientas estandar como vLLM u Ollama.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B-Base tiene su propia licencia que debe verificarse por separado.
+- Las cifras de rendimiento provienen del paper del autor; no hay evaluaciones independientes publicadas.
+- Riesgo de deriva si el estado del agente incluye informacion fuera del formato esperado por el entrenamiento (estados ejecutados en contenedor sobre 1.072 skills).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/smSquirrel/AnyS1-4B
+- Paper (arXiv): https://arxiv.org/abs/2611.23751
+- Pagina del paper en HF: https://huggingface.co/papers/2611.23751
 - Pagina del proyecto: https://middle-chunjie.github.io/AnyS1/
 - Codigo: https://github.com/middle-chunjie/AnyS1
 - Dataset de entrenamiento (Any-DP): https://huggingface.co/datasets/smSquirrel/SkillDP

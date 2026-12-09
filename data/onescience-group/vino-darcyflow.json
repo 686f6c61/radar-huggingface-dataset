@@ -5,7 +5,7 @@
   "author": "OneScience-Group",
   "url": "https://huggingface.co/OneScience-Group/VINO-DarcyFlow",
   "created_at": "2026-10-26T11:12:21.000Z",
-  "updated_at": "2026-10-26T11:12:38.000Z",
+  "updated_at": "2026-12-02T07:54:10.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

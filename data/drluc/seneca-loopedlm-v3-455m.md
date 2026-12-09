@@ -2,51 +2,50 @@
 
 ## Resumen
 
-SENECA LoopedLM v3 455M es un modelo de lenguaje causal de 452,3 millones de parámetros desarrollado por DrLuc, publicado bajo licencia Apache 2.0. Se trata de un transformer recursivo ("looped transformer") entrenado desde cero sobre 5.010 millones de tokens de datos abiertos de tipo educativo, web, matemáticas y Python, y posteriormente alineado mediante SFT con replay anti-olvido, SimPO y GRPO verificable. Su relevancia radica en que sirve como prueba de concepto arquitectónica de SENECA (`seneca-lm`), una plataforma abierta de entrenamiento descentralizado tolerante a fallos bizantinos.
+SENECA LoopedLM v3 — 455M es un modelo de lenguaje causal de 452,3 millones de parámetros desarrollado por DrLuc, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un transformer recursivo ("looped transformer") entrenado desde cero sobre 5.010 millones de tokens de datos abiertos de tipo educativo, web, matemáticas y Python. Su interés principal no es competir en rendimiento con modelos de su tamaño, sino servir como prueba de concepto arquitectónica: demuestra que un backbone con capas compartidas y aplicadas de forma iterativa puede alcanzar 36 capas efectivas con solo 22 capas físicas y 452M de parámetros únicos.
 
-La innovación principal es su profundidad efectiva: el modelo tiene 22 capas físicas (4 de entrada, 14 de núcleo compartido aplicadas dos veces, 4 de salida), lo que resulta en 36 capas efectivas con solo 452,3M de parámetros únicos. Emplea atención GQA con 20 cabezas Q y 4 cabezas KV, QK-Norm, RoPE con base 50.000 y FFN SwiGLU con `d_ff=3584`.
+El modelo emplea una estructura de entrada (4 capas), un núcleo compartido de 14 capas que se ejecuta dos veces y una salida (4 capas), con atención GQA (20 cabezas de consulta, 4 de clave/valor), QK-Norm, RoPE con base 50.000 y FFN SwiGLU de dimensión 3.584. La ventana de contexto es de 2.048 tokens y los pesos se distribuyen en safetensors en BF16 (905 MB).
 
-Su ventana de contexto es de 2.048 tokens y está orientado principalmente al inglés. Es un modelo compacto de investigación, no un asistente de producción: el propio autor reconoce recuerdo factual limitado y capacidad de programación básica, con un objetivo declarado de escalar a LoopedLM v4 (25B+ tokens) y SENECA-1B+ en el futuro.
+Tras el preentrenamiento, el autor aplicó un pipeline de post-entrenamiento en tres fases: SFT con un 15 % de replay del corpus de preentrenamiento para mitigar el olvido catastrófico, alineamiento suave con SimPO y GRPO verificable. El resultado es un modelo de inglés fluido, con formato de tool calling en JSON razonable y respuestas compactas, pero con recall factual limitado y capacidad de programación básica, tal como reconoce el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal recursivo (looped transformer), 22 capas físicas con núcleo compartido aplicado 2 veces (36 capas efectivas); GQA, QK-Norm, RoPE (base 50.000), SwiGLU |
-| Parametros totales | 452.265.220 (452,3M, denso) |
+| Arquitectura | Transformer causal recursivo (looped transformer) con capas compartidas |
+| Parametros totales | 452.265.220 (452,3M) densos |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 905 MB), con `custom_code` y `trust_remote_code=True` |
+| Formato de pesos | safetensors (BF16, 905 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso con una arquitectura de bucle ("looped"): 4 capas de entrada, un núcleo compartido de 14 capas que se aplica dos veces y 4 capas de salida, dando 36 capas efectivas con solo 22 físicas. La atención usa GQA con 20 cabezas de consulta y 4 de clave/valor, normalización QK, RoPE con base 50.000 y FFN SwiGLU con dimensión intermedia 3584. Incluye caché KV integrada a través de las 36 capas efectivas.
+La arquitectura es un transformer causal con atención de grupo (GQA: 20 cabezas Q, 4 cabezas KV), QK-Norm, embeddings posicionales rotatorios RoPE con base 50.000 y FFN SwiGLU con dimensión intermedia 3.584. La innovación central es la recursión: 22 capas físicas se organizan en 4 capas de entrada, 14 capas de núcleo compartido que se aplican en dos bucles y 4 capas de salida, dando 36 capas efectivas. El modelo incluye KV-cache integrado a través de las 36 capas efectivas, lo que permite generación autoregresiva eficiente pese a la estructura recursiva.
 
-El preentrenamiento cubrió 5.010 millones de tokens con un schedule WSD (warmup-stable-decay) y decaimiento coseno de 2.500 pasos, alcanzando una perplejidad de validación de 10,05 en el backbone puro. El post-entrenamiento consistió en tres fases: SFT de 1.500 pasos con un 15% de replay de preentrenamiento (anti-olvido) e inclusión de herramientas/JSON/etiquetas think; SimPO de 350 pasos; y GRPO verificable de 300 pasos. El modelo se entrenó desde cero, sin destilación de modelos mayores.
+El preentrenamiento se realizó desde cero sobre 5.010 millones de tokens (aproximadamente 0,8B de tokens de Python) con un schedule WSD y un decaimiento coseno final de 2.500 pasos, alcanzando una perplejidad de validación de 10,05 en el backbone puro. El post-entrenamiento consta de tres etapas: SFT de 1.500 pasos con un 15 % de replay del corpus de preentrenamiento (anti-forgetting) y datos de herramientas, JSON y etiquetas think; SimPO de 350 pasos para alineamiento suave; y GRPO verificable de 300 pasos. El modelo requiere `trust_remote_code=True` por usar código de arquitectura personalizado (`loopedlm_v3`).
 
 ## Capacidades
 
-- Generación de texto causal en inglés con respuestas fluidas y compactas.
-- Formateo de llamadas a herramientas en JSON (tool calling básico), introducido en la fase de SFT.
+- Generación de texto causal en inglés con respuestas compactas y fluidez conversacional.
+- Razonamiento básico de sentido común y respuesta a preguntas simples.
+- Formato de tool calling y salida estructurada en JSON, reforzado durante la fase de SFT.
 - Modo de razonamiento opcional mediante etiquetas think, activable o desactivable desde el mensaje de sistema ("Reasoning: off").
-- Conversación multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Razonamiento matemático y de sentido común básico (resultados en PIQA, ARC-Easy, WinoGrande).
-- Programación básica en Python (entrenado con aproximadamente 0,8B tokens de Python).
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No dispone de visión, audio ni otras modalidades.
+- Capacidad básica de generación de código Python, limitada por el volumen de datos de entrenamiento.
+- Ejecución en CPU, CUDA, ROCm y Apple Silicon MPS con KV-cache integrado.
+- No dispone de capacidades multimodales (visión, audio) ni de contexto largo más allá de 2.048 tokens.
 
 ## Casos de uso
 
-- Investigación en arquitecturas recursivas: permite estudiar el efecto del bucle de capas compartidas sobre la profundidad efectiva y la perplejidad con un presupuesto de parámetros reducido, comparándolo con transformers estándar del mismo tamaño.
-- Prueba de concepto de entrenamiento descentralizado: sirve como modelo de referencia para validar el pipeline de SENECA (`seneca-lm`) en entornos comunitarios tolerantes a fallos bizantinos.
-- Experimentación con alineación en modelos pequeños: su pipeline SFT + SimPO + GRPO verificable es replicable para estudiar cómo afectan estas fases a benchmarks de zero-shot en modelos de menos de 500M.
-- Generación de JSON estructurado para prototipos: su SFT incluye formateo de tool calls, útil para validar esquemas de function calling en entornos de desarrollo sin coste de API.
-- Chat de terminal interactivo: el repositorio incluye `chat.py` para ejecución local en CPU, GPU CUDA, ROCm o Apple MPS, adecuado para demos educativas.
-- Docencia y divulgación: modelo ligero (905 MB en BF16) que cabe en portátiles y permite explicar de extremo a extremo el ciclo preentrenamiento → SFT → preferencias → RL verificable.
-- Evaluación de técnicas anti-olvido: el replay del 15% durante SFT permite estudiar la degradación de capacidades de preentrenamiento tras la alineación.
+- Investigación sobre arquitecturas recursivas: el modelo sirve como banco de pruebas reproducible para estudiar el efecto del número de bucles, el sharing de capas y el coste computacional frente a profundidad física equivalente, con pesos abiertos y licencia permisiva.
+- Experimentos académicos de alineamiento: su pipeline SFT + SimPO + GRPO documentado permite replicar y comparar técnicas de post-entrenamiento en un modelo pequeño y asequible en una sola GPU.
+- Generación de JSON y tool calling en prototipos: el SFT específico en formato de herramientas permite usarlo como generador de llamadas estructuradas en demos y validaciones de pipelines de agentes antes de escalar a modelos mayores.
+- Asistente conversacional ligero en inglés: con 2.048 tokens de contexto y respuestas concisas, encaja en interfaces de chat simples desplegadas en CPU o en GPUs de consumo.
+- Enseñanza y divulgación: su tamaño (menos de 1 GB en BF16) y su compatibilidad con `transformers` estándar lo hacen idóneo para talleres, tutoriales y cursos sobre entrenamiento de LLM desde cero.
+- Generación de código Python elemental en entornos educativos: puede producir fragmentos cortos y scripts simples, útil como ejemplo de modelo entrenado con datos de código a pequeña escala.
+- Despliegue en hardware modesto: al caber en CPU y en GPUs de consumo, permite prototipar aplicaciones de generación de texto sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -54,48 +53,45 @@ Resultados zero-shot publicados por el autor (6 suites, 200 ítems por suite):
 
 | Etapa | MMLU | HellaSwag | PIQA | ARC-Easy | WinoGrande | LAMBADA (word_ppl) | Media |
 |---|---|---|---|---|---|---|---|
-| Base puro (5,01B) | 30,5% | 40,5% | 69,0% | 47,0% | 55,5% | 34,5% (44,2) | 46,17% |
-| SFT (+15% replay) | 28,5% | 39,5% | 68,0% | 45,5% | 55,5% | 35,5% (46,2) | 45,42% |
-| SimPO | 28,0% | 39,5% | 68,0% | 45,5% | 55,5% | 36,0% (46,2) | 45,42% |
-| GRPO (checkpoint publicado) | 28,0% | 39,5% | 68,0% | 46,5% | 55,5% | 35,5% (46,1) | 45,50% |
+| Base puro (5,01B tokens) | 30,5 % | 40,5 % | 69,0 % | 47,0 % | 55,5 % | 34,5 % (44,2) | 46,17 % |
+| SFT (+15 % replay) | 28,5 % | 39,5 % | 68,0 % | 45,5 % | 55,5 % | 35,5 % (46,2) | 45,42 % |
+| SimPO | 28,0 % | 39,5 % | 68,0 % | 45,5 % | 55,5 % | 36,0 % (46,2) | 45,42 % |
+| GRPO (checkpoint publicado) | 28,0 % | 39,5 % | 68,0 % | 46,5 % | 55,5 % | 35,5 % (46,1) | 45,50 % |
 
 No se han publicado resultados de HumanEval, GSM8K ni otros benchmarks de código o matemáticas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,9 GB en BF16 para los pesos; en la práctica, 2-3 GB contando caché KV y activaciones para secuencias de hasta 2.048 tokens.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. Funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema; también en Apple Silicon vía MPS y en CPU.
-- Cabe holgadamente en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (soporte oficial), con `torch_dtype=torch.bfloat16` en CUDA y `float32` en CPU/MPS. El autor no documenta integración con vLLM, llama.cpp, Ollama ni TGI; al usar `custom_code`, la compatibilidad con esos motores no está garantizada.
-- Latencia y throughput: no disponibles en la información proporcionada. Por su tamaño, se espera generación interactiva en GPU de consumo, pero no hay cifras publicadas.
+- VRAM estimada: aproximadamente 1 GB en BF16 (905 MB de pesos) más overhead de activaciones y KV-cache; en FP32 en CPU, unos 1,8 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 y GPUs AMD con ROCm.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo con 2 GB o más de VRAM.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (soporte oficial documentado); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF dificulta el despliegue en llama.cpp/Ollama sin conversión manual.
+- Latencia y throughput: no disponibles en la información proporcionada. El autor indica soporte de KV-cache en las 36 capas efectivas, lo que reduce el coste de generación frente a recalcular la recursión completa en cada token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| SENECA LoopedLM v3 455M | 452,3M | 2.048 | Apache 2.0 | Transformer recursivo, 36 capas efectivas, entrenado desde cero con 5B tokens |
-| SmolLM2-360M (HuggingFace) | 362M | 8.192 | Apache 2.0 | Transformer estándar, más contexto y corpus mayor; referencia habitual en este rango |
-| Qwen2.5-0.5B (Alibaba) | 494M | 32.768 | Apache 2.0 | Transformer estándar multilingüe, contexto muy superior |
-| TinyLlama-1.1B (TinyLlama) | 1,1B | 2.048 | Apache 2.0 | Mayor número de parámetros y de tokens de entrenamiento (3T) |
+| SENECA LoopedLM v3 455M | 452,3M | 2.048 | Apache 2.0 | Transformer recursivo, 36 capas efectivas, inglés, datos de 5B tokens |
+| SmolLM2-360M (HuggingFaceTB) | 362M | 8.192 | Apache 2.0 | Transformer estándar, multilingüe, mayor volumen de entrenamiento |
+| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | Transformer estándar, multilingüe, contexto largo, tool calling |
+| TinyLlama-1.1B | 1,1B | 2.048 | Apache 2.0 | Transformer estándar, inglés, 3B tokens de entrenamiento |
 
-Los datos de benchmarks de los modelos comparados no se incluyen en la información proporcionada, por lo que no se ofrece comparación numérica de rendimiento. La comparativa se limita a parámetros, contexto y licencia.
+La comparación con estos modelos es orientativa: SENECA LoopedLM v3 es un prototipo de investigación con 5B tokens de entrenamiento, frente a los volúmenes mucho mayores (billones de tokens) de las alternativas, por lo que su rendimiento en benchmarks es inferior. Su valor diferencial es arquitectónico (recursión con capas compartidas) y no de rendimiento absoluto.
 
 ## Limitaciones y advertencias
 
-- Recuerdo factual limitado: el autor lo reconoce explícitamente; entrenado con solo 5B tokens, no es fiable para consultas de conocimiento del mundo.
-- Capacidad de programación básica: aproximadamente 0,8B tokens de Python; no apto para generación de código en producción.
-- Contexto corto: 2.048 tokens, muy inferior a los estándares actuales (8K-128K); limita conversaciones largas y documentos extensos.
+- Recall factual limitado: entrenado con solo 5B tokens, el modelo alucina hechos con facilidad y no debe usarse como fuente de conocimiento.
+- Capacidad de código básica: aproximadamente 0,8B tokens de Python, insuficiente para tareas de programación reales más allá de fragmentos simples.
 - Solo inglés: no soporta castellano ni otros idiomas de forma fiable.
-- Riesgo de alucinación elevado por su tamaño y volumen de entrenamiento; requiere verificación en cualquier uso factual.
-- Sesgos: no se documentan evaluaciones de sesgo; al entrenarse con datos web abiertos, es probable que herede sesgos de esas fuentes.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo usa `custom_code` con `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el código antes de desplegarlo.
-- No hay cuantizaciones oficiales (GGUF, AWQ, GPTQ) ni integración documentada con motores de inferencia de alto rendimiento; el despliegue en producción requeriría trabajo adicional.
-- Modelo de investigación con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en producción ni validación independiente.
-- La fecha de creación indicada (2026-12-05) es futura respecto a la información habitual; conviene verificar la vigencia del repositorio.
+- Contexto corto: 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Requiere `trust_remote_code=True`: la arquitectura personalizada (`loopedlm_v3`) implica ejecutar código del repositorio, con el riesgo de seguridad asociado.
+- Sin cuantizaciones publicadas: no hay GGUF, AWQ ni GPTQ oficiales, lo que limita el despliegue en herramientas como llama.cpp u Ollama.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; es un modelo de investigación.
+- Riesgo de sesgos: los datos de preentrenamiento son web y educativos abiertos, sin documentación de filtrado de sesgos ni evaluación de toxicidad.
+- El propio autor lo describe como prueba de concepto y recomienda esperar a LoopedLM v4 y SENECA-1B+ para usos de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DrLuc/seneca-loopedlm-v3-455m
-- Repositorio SENECA: https://github.com/seneca-lm
-- Script de chat interactivo: `chat.py` dentro del repositorio de Hugging Face
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/DrLuc/seneca-loopedlm-v3-455m
+- Script de chat interactivo: https://huggingface.co/DrLuc/seneca-loopedlm-v3-455m/blob/main/chat.py

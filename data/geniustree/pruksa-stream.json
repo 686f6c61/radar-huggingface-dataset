@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "geniustree/pruksa-stream",
+  "slug": "geniustree-pruksa-stream",
+  "author": "geniustree",
+  "url": "https://huggingface.co/geniustree/pruksa-stream",
+  "created_at": "2026-12-08T21:11:12.000Z",
+  "updated_at": "2026-12-08T21:14:45.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "th",
+    "en"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "automatic-speech-recognition",
+    "asr",
+    "streaming-asr",
+    "realtime",
+    "thai",
+    "thai-asr",
+    "fastconformer",
+    "rnnt",
+    "int8",
+    "pruksa",
+    "pruksa-stream",
+    "genius-tree",
+    "commercial-open",
+    "zero-gs2",
+    "th",
+    "en",
+    "base_model:nectec/Pathumma-asr-streaming-th-0.6b",
+    "base_model:quantized:nectec/Pathumma-asr-streaming-th-0.6b",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3141376957,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "nectec/Pathumma-asr-streaming-th-0.6b",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "metric": "VISAI Pub6 W-CER (560ms [70,6])",
+      "value": 12.45
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "metric": "VISAI Pub5 Ignore-Isan W-CER (560ms [70,6])",
+      "value": 13.93
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "metric": "Far-Field Meeting CER (560ms [70,6])",
+      "value": 42.21
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "metric": "Close-Talk CER (560ms [70,6])",
+      "value": 13.37
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "metric": "TVSpeech CER (560ms [70,6])",
+      "value": 6.75
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "metric": "GigaSpeech2 Thai Test CER (560ms [70,6], Zero-GS2)",
+      "value": 11.4
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "metric": "FLEURS Thai Test CER (560ms [70,6])",
+      "value": 6.52
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "metric": "Isan Dialect Test CER (560ms [70,6])",
+      "value": 2.89
+    }
+  ],
+  "sources": []
+}

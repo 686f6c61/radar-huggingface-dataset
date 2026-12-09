@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Lumen 3.8 Pulsar 26B-A3B es un modelo de lenguaje multimodal (image-text-to-text) de tipo Mixture-of-Experts disperso desarrollado por Aeonthic, distribuido en Hugging Face bajo la cuenta DFveloper. Se presenta como un fine-tune del modelo google/gemma-4-26B-A4B, con una arquitectura de inferencia asimetrica en la que el presupuesto de parametros activos difiere entre las fases de prefill (3,82B) y decode (3,08B), lo que reduce aproximadamente un 19,4% el computo por token durante la generacion autorregresiva.
+Lumen 3.8 Pulsar 26B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por Aeonthic, distribuido en Hugging Face por el usuario DFveloper. Se trata de un finetune del modelo base google/gemma-4-26B-A4B, orientado a tareas conversacionales y de imagen-texto-a-texto, con una arquitectura asimétrica que distingue el coste computacional entre la fase de prefill y la de decodificación. El modelo declara 26B de parámetros totales (27.898.336.846 según los pesos en safetensors) y un presupuesto de parámetros activos de 3,82B en prefill y 3,08B en decode.
 
-La version publicada en este repositorio es la edicion W4A16 con Quantization-Aware Training (QAT) en formato compressed-tensors, que prioriza la reduccion del peso en memoria de los pesos (INT4) manteniendo activaciones en 16 bits. El autor advierte que esta edicion no es bit-exacta respecto a la referencia GGUF Q4_0, ya que la referencia emplea precision mixta en los tensores FFN que la exportacion W4A16 no puede preservar por completo. El modelo declara una longitud de contexto de 262.144 tokens y una ventana de atencion deslizante de 1.024 tokens.
+La versión publicada en este repositorio es la edición QAT W4A16 con formato compressed-tensors, que prioriza la reducción del consumo de memoria de pesos (INT4) manteniendo activaciones en 16 bits. Incorpora Quantization-Aware Training y una metodología propia denominada Weight Space Programming Optimization (WSPO), que modifica directamente los pesos sin retropropagación convencional. El modelo soporta una longitud de contexto de 262.144 tokens con una ventana de atención deslizante de 1.024 tokens.
 
-El modelo incorpora ademas WSPO (Weight Space Programming Optimization), una metodologia propia del autor que modifica pesos en el espacio de pesos sin retropropagacion convencional, mediante actualizaciones de bajo rango (rank-32) sobre los tensores `ffn_down`. El repositorio ocupa 17,7 GB y los pesos en safetensors suman 27.898.336.846 parametros totales. No se han publicado datos de licencia, idiomas soportados ni resultados de benchmarks en la informacion disponible.
+Su relevancia radica en la combinación de eficiencia de inferencia (presupuesto activo reducido en decode), contexto muy largo y un pipeline multimodal imagen-texto-a-texto, con seis niveles de esfuerzo de razonamiento configurables. Según la model card, la edición W4A16 alcanzó el tercer puesto en el leaderboard NIA K-AI con una puntuación agregada de 0,545 a fecha de 28 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts disperso asimetrico (base: gemma4) |
-| Parametros totales | 27.898.336.846 (27,9B, segun safetensors) |
+| Arquitectura | Mixture-of-Experts disperso asimétrico (asymmetric sparse MoE) |
+| Parametros totales | 26B-class (27.898.336.846 según safetensors) |
 | Parametros activos | 3,82B en prefill; 3,08B en decode |
 | Longitud de contexto | 262.144 tokens (ventana deslizante de 1.024 tokens) |
-| Tipos de cuantizacion | W4A16 (INT4 pesos, 16-bit activaciones) via compressed-tensors; QAT; tambien existe edicion W8A16 y Q4_0 GGUF |
+| Tipos de cuantizacion | W4A16 (INT4 pesos, 16-bit activaciones), W8A16, Q4_0 GGUF; formato compressed-tensors |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (compressed-tensors W4A16) |
+| Licencia | Apache 2.0 (según badge de la model card); campo de licencia del repo: no disponible |
+| Formato de pesos | safetensors (compressed-tensors); existe edición GGUF Q4_0 |
+| Pipeline | image-text-to-text |
+| Niveles de esfuerzo de razonamiento | 6 |
+| Modelo base | google/gemma-4-26B-A4B |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura Mixture-of-Experts dispersa con un diseno asimetrico propio: el presupuesto de parametros activos no es uniforme entre etapas de inferencia. Durante el prefill se activan aproximadamente 3,82B de parametros, mientras que en decode se activan 3,08B, una reduccion del 19,4% que busca mejorar la eficiencia de la generacion autorregresiva sin penalizar el procesamiento del prompt. La designacion "A3B" refleja una clase aproximada de parametros activos, no un computo fijo en todas las etapas. El modelo parte de google/gemma-4-26B-A4B como base para el fine-tune.
+El modelo emplea una arquitectura MoE dispersa asimétrica en la que el número de parámetros activos difiere según la etapa de inferencia: 3,82B en prefill y 3,08B en decode, lo que supone un presupuesto activo aproximadamente un 19,4% menor durante la generación autorregresiva. Esta separación busca mejorar la eficiencia de la decodificación sin imponer la misma reducción al procesamiento del prompt. La atención utiliza una ventana deslizante de 1.024 tokens dentro de un contexto total de 262.144 tokens.
 
-El entrenamiento incorpora Quantization-Aware Training (QAT), de modo que la representacion de bajo bit de los pesos se tiene en cuenta durante la optimizacion. Ademas, aplica WSPO (Weight Space Programming Optimization), una metodologia del autor que analiza activaciones y comportamiento de salida para realizar modificaciones directas en el espacio de pesos sin retropropagacion estandar. La implementacion revisada emplea actualizaciones de bajo rango de rango 32 sobre los tensores `ffn_down`, que se fusionan directamente en los pesos (sin adaptadores en tiempo de inferencia) y se almacenan en Q8_0 en la version GGUF para preservar fidelidad numerica. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
+El entrenamiento incorpora Quantization-Aware Training (QAT), de modo que la representación de pesos en baja precisión se tiene en cuenta durante la optimización, y Weight Space Programming Optimization (WSPO), una metodología de Aeonthic que analiza activaciones y comportamiento de salida para aplicar modificaciones directas en el espacio de pesos sin retropropagación convencional. La implementación revisada de WSPO emplea actualizaciones de bajo rango de rango 32 sobre los tensores `ffn_down`, que se fusionan directamente en los pesos en lugar de distribuirse como adaptadores en tiempo de ejecución; en la implementación GGUF estos tensores se almacenan en Q8_0. No se dispone de datos sobre el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal image-text-to-text (pipeline declarado).
-- Razonamiento con multiples niveles de esfuerzo: el modelo declara 6 niveles de "reasoning effort".
-- Procesamiento de contexto largo: hasta 262.144 tokens, con ventana de atencion deslizante de 1.024 tokens.
-- Inferencia asimetrica optimizada para generacion autorregresiva (menor coste por token en decode).
-- Eficiencia de KV-cache: hasta un 45% menos de memoria de KV-cache que Gemma 4 al usar aikar-engine en configuraciones soportadas.
-- Soporte de cuantizacion W4A16 y W8A16 en compressed-tensors, ademas de Q4_0 en GGUF.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita en la informacion.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
+- Procesamiento multimodal imagen-texto-a-texto (pipeline declarado image-text-to-text).
+- Razonamiento configurable mediante seis niveles de esfuerzo (reasoning effort levels).
+- Razonamiento multi-paso y tareas de agente (implicado por el pipeline conversacional y los niveles de esfuerzo).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Edición y modificación de pesos en el espacio de parámetros mediante WSPO (capacidad de la metodología de entrenamiento, no de inferencia).
 
 ## Casos de uso
 
-- Procesamiento de documentos largos: con 262.144 tokens de contexto, el modelo puede ingerir manuales, contratos o bases de codigo extensas en una sola pasada para tareas de resumen y extraccion de informacion.
-- Asistentes conversacionales multi-turno: la ventana de contexto amplia y los 6 niveles de esfuerzo de razonamiento permiten ajustar la profundidad de respuesta segun la consulta.
-- Despliegue con memoria limitada: la edicion W4A16 reduce el peso de los pesos a INT4 (repositorio de 17,7 GB), lo que facilita servir el modelo en entornos con VRAM ajustada frente a una version en 16 bits.
-- Generacion autorregresiva de alto throughput: el diseno asimetrico (3,08B activos en decode) reduce el computo por token generado, adecuado para cargas de generacion larga donde el coste de decode domina.
-- Servicio con KV-cache optimizada: integrado con aikar-engine, el modelo puede operar con hasta un 45% menos memoria de KV-cache que Gemma 4, util para servir sesiones concurrentes con contextos largos.
-- Pipelines multimodales image-text-to-text: al declarar el pipeline image-text-to-text, puede emplearse en tareas que combinan imagenes y texto, como descripcion de imagenes o respuesta a preguntas sobre contenido visual.
-- Fine-tuning e investigacion sobre MoE asimetricos: la publicacion de pesos en compressed-tensors y la documentacion de WSPO lo hacen util para estudiar tecnicas de QAT y modificacion en espacio de pesos.
+- Asistencia conversacional de contexto largo: el modelo puede mantener diálogos multi-turno con documentos extensos gracias a su ventana de 262.144 tokens, adecuado para atención al cliente con historial completo o análisis de contratos largos.
+- Procesamiento de documentación técnica multimodal: al aceptar entrada imagen-texto, puede extraer información de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos.
+- Razonamiento con esfuerzo ajustable: los seis niveles de esfuerzo permiten escalar el coste computacional según la dificultad de la tarea, usando niveles bajos para consultas simples y altos para problemas complejos.
+- Despliegue en entornos con memoria limitada: la cuantización W4A16 reduce el peso en memoria (repo de 17,7 GB), lo que facilita su ejecución en GPUs de gama alta para consumidores y en servidores con VRAM moderada.
+- Generación autorregresiva de alto rendimiento: la arquitectura asimétrica reduce el coste de decode, útil en aplicaciones de streaming de texto o chat en tiempo real donde la latencia de generación es crítica.
+- Fine-tuning y edición de pesos: la metodología WSPO y el formato compressed-tensors permiten adaptar el modelo a dominios específicos mediante modificaciones de bajo rango en los tensores FFN.
+- Investigación en cuantización: sirve como referencia para estudiar el impacto de QAT frente a PTQ en modelos MoE de gran contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta únicamente el resultado en el leaderboard NIA K-AI: tercer puesto con puntuación agregada de 0,545 (28 de noviembre de 2026). No se han publicado resultados detallados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+
+| Benchmark | Resultado |
+|---|---|
+| NIA K-AI (agregado) | 0,545 (puesto 3) |
+| MMLU | no disponible |
+| HumanEval | no disponible |
+| GSM8K | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio W4A16 ocupa 17,7 GB, por lo que se necesita al menos esa cantidad de memoria para los pesos, mas overhead de activaciones y KV-cache.
-- Con contexto de 262.144 tokens, el KV-cache puede crecer de forma significativa; el uso de aikar-engine reduce hasta un 45% la memoria de KV-cache frente a Gemma 4 en configuraciones soportadas.
-- GPU recomendadas: no disponible de forma explicita. Por tamano de pesos (17,7 GB en W4A16), cabe en GPUs consumer de 24 GB (por ejemplo, RTX 4090) para contextos moderados; para contextos largos o mayor batch se requieren GPUs de centro de datos (A100, H100) con mas VRAM.
-- Opciones de despliegue: el formato compressed-tensors es compatible con backends que soportan dicho formato (por ejemplo, vLLM); la version GGUF Q4_0 permite despliegue con llama.cpp y Ollama. El autor menciona aikar-engine como motor con optimizacion de KV-cache especifica.
-- Latencia y throughput estimados: no disponible. El autor indica que las mejoras reales dependen de hardware, ancho de banda de memoria, batching, comportamiento del routing y del backend de inferencia.
+- VRAM estimada para inferencia: el repo W4A16 ocupa 17,7 GB en disco; en inferencia se requiere adicionalmente memoria para activaciones y caché KV, que con contexto de 262.144 tokens puede ser considerable. Estimación orientativa: 20-24 GB de VRAM para W4A16 con contexto moderado.
+- GPU recomendadas: A100 (40/80 GB), H100, y GPUs de consumo con 24 GB o más (RTX 4090, RTX 3090) para la edición W4A16.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) para W4A16 con contexto limitado; la edición W8A16 o GGUF Q4_0 puede requerir más memoria.
+- Opciones de despliegue: compatible con compressed-tensors (vLLM, TGI con soporte de cuantización), llama.cpp/Ollama para la edición GGUF.
+- Latencia y throughput: no disponibles; la model card indica que las mejoras dependen de hardware, ancho de banda de memoria, batching y backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros totales | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lumen 3.8 Pulsar 26B-A3B (W4A16) | 27,9B | 3,82B prefill / 3,08B decode | 262.144 | no disponible | Hugging Face (DFveloper) |
-| google/gemma-4-26B-A4B (base) | no disponible | no disponible (designacion A4B) | no disponible | no disponible | Hugging Face (Google) |
-| AIKAR 3.2 Pro (referencia citada por el autor) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Lumen 3.8 Pulsar 26B-A3B | 26B-class | 3,82B prefill / 3,08B decode | 262.144 | Apache 2.0 | Hugging Face |
+| google/gemma-4-26B-A4B (base) | 26B-class | ~4B | no disponible | no disponible | Hugging Face |
+| AIKAR 3.2 Pro | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El autor declara como objetivo superar a AIKAR 3.2 Pro en capacidad global, pero no se aportan resultados de benchmarks que lo respalden en la informacion disponible. No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+La model card menciona AIKAR 3.2 Pro como objetivo de superación en capacidad global, pero no se proporcionan sus especificaciones ni resultados comparativos detallados.
 
 ## Limitaciones y advertencias
 
-- La edicion W4A16 no es bit-exacta respecto a la referencia GGUF Q4_0: la referencia usa precision mixta en tensores FFN que la exportacion W4A16 no puede preservar, introduciendo diferencias numericas adicionales durante la conversion.
-- Se recomienda la edicion W8A16 cuando sea prioritario preservar los valores de pesos cuantizados de referencia frente al ahorro de memoria.
-- La representacion de pesos bit-exacta no implica inferencia bit-exacta universal entre distintos backends de computo.
-- Riesgo de alucinacion: no documentado en la informacion disponible, pero es un riesgo inherente a los modelos generativos.
-- Sesgos conocidos: no disponible.
-- Limitaciones de idioma: no se declaran idiomas soportados.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no puede confirmarse el uso comercial.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-11-28; se trata de una publicacion reciente y sin validacion comunitaria.
-- La metodologia WSPO se describe como "en evolucion" respecto a su enfoque inicial, lo que implica que los detalles tecnicos pueden cambiar.
-- Las mejoras de throughput del diseno asimetrico dependen de hardware, ancho de banda, batching, routing y backend; no deben asumirse de forma universal.
+- La edición W4A16 no es bit-exacta respecto a la edición de referencia GGUF Q4_0: el modelo de referencia usa precisión mixta en los tensores FFN y la exportación W4A16 no puede preservarla completamente, introduciendo diferencias numéricas adicionales.
+- Para preservar los valores de pesos cuantizados de referencia se recomienda la edición W8A16 frente a W4A16.
+- La representación de pesos bit-exacta no garantiza inferencia bit-exacta entre distintos backends computacionales.
+- Riesgo de alucinación: no se documenta en la información disponible, pero es inherente a los modelos de lenguaje; se recomienda validación en producción.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingüe.
+- Licencia: el badge indica Apache 2.0, pero el campo de licencia del repositorio figura como no disponible; conviene verificar antes de uso comercial.
+- El recuento de parámetros puede variar según cómo cada librería cuente embeddings, componentes de routing y parámetros auxiliares.
+- La designación A3B representa una clase aproximada de parámetros activos, no un coste computacional fijo en todas las etapas.
+- El modelo tiene pocas descargas (37) y likes (1), lo que sugiere validación comunitaria limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DFveloper/Lumen-3.8-Pulsar-26B-A3B-it-qat-w4a16-ct
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B
+- Paper WSP: https://arxiv.org/abs/2611.09382
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -5,7 +5,7 @@
   "author": "OneScience-Group",
   "url": "https://huggingface.co/OneScience-Group/PINN-TC",
   "created_at": "2026-09-07T09:56:53.000Z",
-  "updated_at": "2026-09-07T09:56:55.000Z",
+  "updated_at": "2026-12-02T07:51:30.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

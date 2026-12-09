@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI 3D Model Generator: Create 3D from Text & Images | Meshy",
-      "url": "https://www.meshy.ai/",
-      "snippet": "Meshy&#x27;s AI 3D model generator turns text and images into production-ready 3D models in 20-30 seconds. Export to FBX, OBJ, GLB, and STL formats. Try Meshy free."
-    },
-    {
-      "title": "Top Generative AI Models to Explore in 2025 - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/blogs/generative-ai-models/",
-      "snippet": "Every model offers a different set of advantages and a window into the seemingly endless possibilities of AI-driven creation. In this article, we&#x27;ll be looking into distinct AI generative, segmented into Text, Image, and Code generative AIs. Before getting into the Top generative AI models, let&#x27;s first understand in brief what is generative AI."
-    },
-    {
-      "title": "Best Free AI 3D Model Generators in 2026 (Tested and Compared)",
-      "url": "https://www.3daistudio.com/blog/best-free-ai-3d-model-generators-2026",
-      "snippet": "The best free AI 3D model generators in 2026, compared on free credits, commercial use, export formats, and quality. Generate 3D models from text or images at no cost."
-    },
-    {
-      "title": "AI Image Generator & AI Video Generator | Yeri AI",
-      "url": "https://yeri.ai/",
-      "snippet": "Create images and videos from text or references with an AI image generator, AI video generator, photo effects, templates, and editing tools."
-    },
-    {
-      "title": "Civitai | Discover and Create AI Art",
-      "url": "https://civitai.com/",
-      "snippet": "Explore thousands of free Stable Diffusion & Flux models, create and share AI-generated art, and join the world&#x27;s largest community of generative AI creators."
-    }
-  ]
+  "sources": []
 }

@@ -50,6 +50,13 @@
   "removal_pattern": null,
   "renamed_to": "cetusian/octorig-2b",
   "renamed_at": "2026-12-05T07:00:29.899Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "question answering through tool calls",
+      "dataset": "chinook via mcp-server-sqlite (184 held-out)",
+      "metric": "right answer",
+      "value": 81.5
+    }
+  ],
   "sources": []
 }

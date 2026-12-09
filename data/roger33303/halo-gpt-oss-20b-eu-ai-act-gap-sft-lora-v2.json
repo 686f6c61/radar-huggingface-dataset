@@ -56,6 +56,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "EU AI Act gap assessment",
+      "dataset": "EU AI Act Gap Cases",
+      "metric": "Task score, test split",
+      "value": 0.857
+    },
+    {
+      "task": "EU AI Act gap assessment",
+      "dataset": "EU AI Act Gap Cases",
+      "metric": "Task score, eval split",
+      "value": 0.871
+    }
+  ],
   "sources": []
 }

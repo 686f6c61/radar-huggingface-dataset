@@ -2,89 +2,95 @@
 
 ## Resumen
 
-`textcraft_Llama-3.2-3B_IL_bs32-iwm_IL.300.515` es un checkpoint de ajuste fino (fine-tuning) del modelo `meta-llama/Llama-3.2-3B-Instruct` publicado por el usuario `patrickamadeus` en Hugging Face. Se trata de una instantánea intermedia del entrenamiento: concretamente, los pesos correspondientes al paso 300 de una planificación de 515 pasos, con un tamaño de lote (batch size) de 32 y la variante identificada como "arm IL" dentro de la rama `repro/srreal` del repositorio `github.com/patrickamadeus/imagined-experience`.
+textcraft_Llama-3.2-3B_IL_bs32-iwm_IL.300.515 es un ajuste fino completo (full fine-tune) del modelo meta-llama/Llama-3.2-3B-Instruct, publicado por el usuario patrickamadeus en Hugging Face. El modelo está especializado en TextCraft, un entorno de benchmark basado en texto en el que un agente debe ejecutar acciones (recetas de crafting) para alcanzar objetivos expresados en lenguaje natural. El entrenamiento se realizó mediante aprendizaje por imitación (imitation learning) sobre trayectorias expertas, no mediante RLHF ni preferencias humanas.
 
-El nombre del repositorio sugiere un experimento de investigación en torno a "imagined experience" o "imagined world model" (iwm), probablemente orientado a estudiar cómo el ajuste fino sobre experiencias sintéticas o imaginadas afecta al comportamiento del modelo base. No obstante, la model card no proporciona ninguna descripción de la tarea, el dataset ni los objetivos del entrenamiento, por lo que estas interpretaciones son hipótesis basadas únicamente en la nomenclatura.
+La relevancia de esta ficha es acotada: se trata de un artefacto de investigación con 36 descargas y 0 likes, sin pipeline declarado ni idiomas especificados, y con un nombre que codifica el proceso de entrenamiento (benchmark, modelo, algoritmo, batch, etapa y checkpoint). Su interés principal es documental: muestra cómo se puede adaptar un modelo pequeño de 3.600 millones de parámetros a una tarea agéntica concreta con un presupuesto de entrenamiento modesto (515 pasos de optimización).
 
-Por su relevancia práctica: al ser un checkpoint intermedio de un experimento de investigación, no está pensado como modelo de producción. Su interés es principalmente académico o reproducible, ya que el autor indica que el estado del optimizador y la configuración exacta de entrenamiento permanecen en la máquina de entrenamiento y no se publican aquí, lo que limita la reproducibilidad completa. Aun así, los pesos son utilizables y heredan la arquitectura, el contexto y las capacidades del Llama 3.2 3B Instruct original.
+Arquitectónicamente hereda todo del modelo base Llama 3.2 3B Instruct: transformer decoder-only denso, sin mezcla de expertos, con 3.606.752.256 parámetros totales según los pesos en safetensors. El checkpoint publicado corresponde al paso 300 de un schedule de 515 pasos, es decir, un snapshot intermedio y no el modelo final del entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.2 3B Instruct) |
+| Arquitectura | Transformer decoder-only denso (heredada de Llama 3.2 3B Instruct) |
 | Parametros totales | 3.606.752.256 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.2 3B Instruct soporta 128k tokens) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; admite cuantizacion posterior a GGUF/AWQ/GPTQ mediante herramientas externas) |
-| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base soporta 8 idiomas oficiales: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
+| Longitud de contexto | 4.096 tokens (longitud máxima usada en entrenamiento; la del modelo base es mayor, pero no se especifica en la información disponible) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | no disponible |
 | Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 3B Instruct: un transformer decoder-only con atención agrupada por consultas (GQA) y aproximadamente 3.600 millones de parámetros. El checkpoint publicado es el resultado de un ajuste fino supervisado (o de un esquema de entrenamiento por pasos) sobre ese modelo base, identificado con el brazo "IL" (posiblemente "imitation learning" o "iterative learning", aunque no se confirma) y el sufijo "iwm" (posiblemente "imagined world model"). El entrenamiento se ejecutó con un tamaño de lote de 32 y una planificación total de 515 pasos, de los cuales se publican los pesos del paso 300.
+El modelo es un ajuste fino completo de meta-llama/Llama-3.2-3B-Instruct, un transformer decoder-only denso de 3.600 millones de parámetros. No hay modificaciones arquitectónicas: se conservan la tokenización, las capas de atención y el esquema de posiciones del modelo base. El entrenamiento se realizó con LlamaFactory en modo SFT, con learning rate 1e-5, schedule coseno con un 3 % de warmup por etapa, precisión bf16, AdamW paginado de 8 bits, longitud máxima de 4.096 tokens y semilla 0.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF/DPO o qué innovación técnica concreta se aplicó. El autor indica que la configuración exacta, los hashes del dataset y el commit de git se encuentran en la carpeta `resume/` del repositorio, pero no se detallan en la model card. Tampoco se especifica si se congelaron capas, si se aplicó LoRA o un ajuste completo. La ausencia de estos datos impide evaluar la calidad o el propósito del ajuste más allá de lo que sugiere el nombre.
+La etapa documentada es de aprendizaje por imitación (IL) sobre filas experto de tipo (estado, acción), extraídas de 2.992 trayectorias expertas publicadas en osunlp/early-experience (archivo textcraft/expert_sft.jsonl), con una fila por paso del entorno. El batch efectivo es de 32 filas por actualización del optimizador. El checkpoint publicado corresponde al paso 300 de 515, lo que equivale a 3,21 épocas sobre las 2.992 filas; al no coincidir ambos números, se trata de un snapshot tomado a mitad del schedule y no del modelo final. No se documenta uso de RLHF, DPO ni decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas heredados del modelo base.
-- Razonamiento y respuesta a instrucciones (el modelo base es Instruct).
-- Generación de código y resolución de problemas matemáticos básicos, según las capacidades del Llama 3.2 3B Instruct.
-- Soporte de tool calling / function calling heredado del modelo base (aunque no se verifica en este checkpoint).
-- Capacidades multilingües limitadas a los idiomas del modelo base.
-- No se documentan capacidades especiales adicionales (thinking mode, visión, audio) en la información proporcionada.
-- El ajuste fino podría haber alterado o especializado alguna de estas capacidades, pero no se especifica cuál.
+- Generación de texto y razonamiento de propósito general, heredados del modelo base Llama 3.2 3B Instruct.
+- Ejecución de tareas agénticas en el entorno TextCraft: selección de acciones de crafting a partir de un estado textual y un objetivo en lenguaje natural.
+- Razonamiento multi-paso dentro de episodios de hasta 20 rondas, según la configuración de evaluación declarada.
+- Seguimiento de instrucciones en formato conversacional, al partir de un modelo Instruct.
+- Capacidades multilingües: no disponibles (no se declaran idiomas en la model card ni en los metadatos).
+- Tool calling / function calling: no disponible de forma explícita; el modelo emite acciones del entorno TextCraft, no llamadas a herramientas genéricas documentadas.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación reproducible en ajuste fino: utilizar el checkpoint para comparar el efecto del paso 300 frente a otros pasos o brazos del mismo experimento, siempre que se disponga de la configuración en `resume/`.
-- Estudio de dinámicas de entrenamiento: analizar cómo evolucionan los pesos y las respuestas a lo largo de la planificación de 515 pasos, comparando checkpoints intermedios.
-- Evaluación de técnicas de "imagined experience": si el experimento se orienta a entrenar con datos sintéticos, este checkpoint sirve para medir la degradación o mejora frente al modelo base en tareas controladas.
-- Generación de texto asistida en entornos de investigación: usar el modelo para tareas de escritura o resumen donde no se requiera garantía de producción.
-- Prototipado de agentes conversacionales: aprovechar la herencia del Llama 3.2 3B Instruct para probar flujos multi-turno en laboratorio, con la cautela de que el ajuste puede haber modificado el comportamiento.
-- Docencia y experimentación con modelos pequeños: al caber en GPUs de consumo, sirve para demostrar procesos de fine-tuning y evaluación en cursos o talleres.
+- Investigación en aprendizaje por imitación para agentes: el modelo sirve como referencia reproducible de un pipeline IL sobre un entorno de crafting, con hiperparámetros y número de pasos documentados, útil para comparar variantes de batch, learning rate o número de épocas.
+- Evaluación de agentes en TextCraft: permite medir la tasa de éxito en los 170 objetivos sin trayectoria publicada, con la configuración declarada (20 rondas, temperatura 0,4), y contrastar con el modelo base sin ajustar.
+- Generación de recetas de crafting en entornos simulados: dado un objetivo textual, el modelo propone secuencias de acciones encadenadas, aprovechando el formato (estado, acción) visto en entrenamiento.
+- Baseline para experimentos de ajuste fino con LlamaFactory: al estar entrenado con una receta estándar (SFT, bf16, AdamW 8-bit paginado), sirve como punto de partida para probar otras etapas o currículos.
+- Estudio de snapshots intermedios: al publicarse el paso 300 de 515, es útil para analizar cómo evoluciona la tasa de éxito a lo largo del entrenamiento y si el modelo final mejora al intermedio.
+- Prototipado de agentes de bajo coste: con 3.600 millones de parámetros, puede desplegarse en una única GPU consumer para pruebas de integración antes de escalar a modelos mayores.
+- Docencia y divulgación: ejemplo compacto de cómo se codifica la información de entrenamiento en el nombre del repositorio y de cómo se documenta un ajuste fino de un modelo Llama.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Benchmark | Configuracion | Resultado |
+|---|---|---|
+| TextCraft (170 objetivos sin trayectoria publicada, un episodio por objetivo, 20 rondas, temperatura 0,4) | Pesos en la actualización 300 de 515 | Éxito 53,5 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. No se ofrecen cifras del modelo base ni de alternativas para comparar directamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 7,2 GB (3.600 millones de parámetros × 2 bytes), más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: alrededor de 3,6-4 GB.
-- VRAM estimada en cuantización de 4 bits (GGUF Q4): alrededor de 2-2,5 GB.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB) para FP16 sin problemas; RTX 3060 (12 GB) o RTX 4060 Ti (16 GB) para cuantizaciones de 8 o 4 bits.
-- Cabe en GPUs de consumo: sí, en la mayoría de tarjetas con 8 GB o más usando cuantización; en FP16 requiere al menos 8-10 GB.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI, transformers con accelerate. Al ser safetensors, se puede convertir a GGUF con herramientas estándar.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y la cuantización. En una RTX 4090 con FP16 se puede esperar un throughput del orden de decenas de tokens por segundo, pero no se ha medido en este checkpoint.
+- VRAM estimada para inferencia en bf16: en torno a 7,2 GB solo para pesos (el repositorio ocupa 7,2 GB), más overhead de activaciones y caché KV; en la práctica, unos 9-10 GB para contextos moderados.
+- Cuantización a 8 bits: aproximadamente 3,6 GB de pesos; a 4 bits, unos 1,8-2 GB, aunque no se publican versiones GGUF ni cuantizadas oficiales.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 6000 Ada para producción; RTX 4090 (24 GB) y RTX 3090 (24 GB) para desarrollo e inferencia en bf16.
+- GPU consumer: cabe en RTX 4090, RTX 3090, RTX 4080 (16 GB) y, con cuantización, en GPUs de 8-12 GB como RTX 3060 Ti o RTX 4060 Ti.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama (estos dos últimos requieren conversión a GGUF, no publicada), así como transformers con PyTorch.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| textcraft_Llama-3.2-3B_IL_bs32-iwm_IL.300.515 | 3,6 B | no disponible (base: 128k) | llama3.2 | Hugging Face (0 descargas) |
-| meta-llama/Llama-3.2-3B-Instruct | 3,2 B | 128k | llama3.2 | Hugging Face (ampliamente usado) |
-| Qwen2.5-3B-Instruct | 3,1 B | 32k | Apache 2.0 | Hugging Face |
-| Phi-3.5-mini-instruct | 3,8 B | 128k | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| textcraft_Llama-3.2-3B_IL (este) | 3.606.752.256 | 4.096 en entrenamiento | Agente TextCraft vía IL | llama3.2 | Hugging Face, safetensors |
+| meta-llama/Llama-3.2-3B-Instruct | 3.210 millones (aproximado, según model card del base) | 128.000 tokens (según model card del base) | Propósito general, instrucciones | llama3.2 | Hugging Face, safetensors |
+| Modelos de 3B de propósito general (p. ej., Qwen2.5-3B-Instruct) | ~3.000 millones | 32.000 tokens o más | Propósito general | Apache 2.0 en algunas variantes | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo para este checkpoint concreto, por lo que la comparación se limita a parámetros, contexto y licencia. El modelo base Llama 3.2 3B Instruct es la referencia directa; Qwen2.5-3B-Instruct y Phi-3.5-mini-instruct son alternativas de tamaño similar con licencias más permisivas (Apache 2.0 y MIT respectivamente).
+La comparación con alternativas específicas de TextCraft no está disponible en la información proporcionada. El dato de parámetros del modelo base se cita de forma aproximada porque la model card de este ajuste no lo detalla; el recuento exacto de este checkpoint es 3.606.752.256.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio (paso 300 de 515): no representa el modelo final del experimento y puede tener un rendimiento inferior al modelo base o al checkpoint final.
-- Falta de documentación: no se describe la tarea de ajuste, el dataset ni los objetivos, lo que impide evaluar su idoneidad para usos concretos.
-- Reproducibilidad limitada: el estado del optimizador y la configuración completa no están en el repositorio, solo en `resume/` según el autor, pero no se verifican.
-- Riesgo de alucinación: heredado del modelo base, potencialmente alterado por el ajuste fino sin evaluación conocida.
-- Sesgos: no documentados; se heredan los del Llama 3.2 3B Instruct, que pueden incluir sesgos de género, raza o idioma.
-- Restricciones de licencia: licencia llama3.2, que impone condiciones de uso comercial y requiere aceptar los términos de Meta; no es una licencia de código abierto permisiva.
-- Idiomas: no se confirma qué idiomas mantiene el ajuste; el modelo base soporta 8 idiomas, pero el fine-tuning podría haber degradado alguno.
-- Uso en producción: no recomendado sin una evaluación exhaustiva previa, dado que es un artefacto de investigación sin benchmarks ni validación publicada.
+- Es un snapshot intermedio (paso 300 de 515), no el modelo final del schedule; su rendimiento puede ser inferior al del checkpoint completo.
+- La tasa de éxito de 53,5 se midió solo en 170 objetivos y con una única configuración de decodificación (temperatura 0,4, 20 rondas); no hay intervalos de confianza ni repeticiones documentadas.
+- El ajuste está especializado en TextCraft; fuera de ese entorno es probable que degrade el comportamiento instructivo general del modelo base.
+- No se declaran idiomas soportados; el entrenamiento se realizó sobre trayectorias en inglés presumiblemente, pero no se confirma.
+- Riesgo de alucinación en la selección de acciones: el modelo puede proponer recetas inválidas o pasos no disponibles en el estado actual.
+- Sesgos: no documentados; al heredar el modelo base, puede reproducir sesgos presentes en Llama 3.2 3B Instruct.
+- Licencia llama3.2: el uso comercial está sujeto a los términos de la Llama 3.2 Community License, que incluye restricciones y obligaciones de atribución ("Built with Llama").
+- No se publican cuantizaciones ni artefactos GGUF, lo que limita el despliegue en entornos de bajos recursos sin conversión manual.
+- El repositorio tiene 36 descargas y 0 likes; no hay evidencia de validación por parte de la comunidad.
+- La fecha de creación indicada (2026-12-04) es futura respecto a la fecha habitual de consulta; conviene verificar la integridad y procedencia del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/patrickamadeus/textcraft_Llama-3.2-3B_IL_bs32-iwm_IL.300.515
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Repositorio de entrenamiento (según model card): https://github.com/patrickamadeus/imagined-experience
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.
+- Dataset de trayectorias expertas citado: osunlp/early-experience (archivo textcraft/expert_sft.jsonl), referencia en la model card
+- LlamaFactory (framework de entrenamiento citado): no se proporciona URL en la información disponible
+- Paper o blog de TextCraft: no disponible en la información proporcionada

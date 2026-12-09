@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Giava-kitchen-toasts-multi es una política de robótica (policy) entrenada con LeRobot, la librería de Hugging Face para aprendizaje por imitación en robótica. El modelo, publicado por el usuario fecasado, implementa el tipo de política `gaze_flow_matching`, una variante de flow matching orientada a la generación de acciones condicionadas por la mirada (gaze) del robot. Está entrenado sobre el dataset `fecasado/toasts-to-plate-320x240`, que registra una tarea de manipulación en cocina: trasladar tostadas a un plato con imágenes de resolución 320x240.
+Giava kitchen toasts multi es una política robótica (policy) entrenada con LeRobot, la librería de Hugging Face para aprendizaje por imitación en robótica. El modelo, publicado por el usuario fecasado, implementa una arquitectura denominada gaze_flow_matching y está especializado en una tarea concreta de manipulación doméstica: trasladar tostadas a un plato en un entorno de cocina. No es un modelo de lenguaje generalista, sino un controlador de acciones que mapea observaciones visuales y de estado del robot a comandos motores.
 
-El modelo resuelve el problema de mapear observaciones visuales y de estado del robot a comandos de acción motora en un entorno doméstico concreto. Con 235,9 millones de parámetros y un repositorio de 0,9 GB, es un modelo compacto pensado para inferencia en tiempo real sobre el robot físico, no para generación de texto ni tareas de lenguaje. Su relevancia radica en que ejemplifica el flujo actual de entrenamiento de políticas robóticas de código abierto con LeRobot, reproducible y desplegable sobre hardware asequible como el brazo SO-100.
+El repositorio contiene 235.899.950 parámetros en formato safetensors (aproximadamente 0,9 GB), lo que lo sitúa en la gama de políticas de visión-lenguaje-acción de tamaño medio, manejables en GPU de consumo. Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y se apoya en el dataset fecasado/toasts-to-plate-v2-320x240, con observaciones a resolución 320x240.
 
-La licencia Apache 2.0 permite uso comercial y modificación, lo que facilita su reutilización como base para tareas de manipulación similares. No obstante, la información pública es muy limitada: la model card es una plantilla sin completar y no se han publicado resultados de benchmarks ni detalles de entrenamiento más allá de lo que revelan los metadatos.
+Su relevancia radica en que ejemplifica el flujo actual de políticas robóticas open source entrenadas de extremo a extremo con datos de teleoperación, integrables en robots de bajo coste como el SO-100/SO-101 mediante el ecosistema LeRobot. La model card es mínima y no documenta benchmarks ni detalles de entrenamiento, por lo que buena parte de las especificaciones habituales no están disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política de robótica `gaze_flow_matching` (flow matching condicionado por mirada), implementada en LeRobot |
-| Parámetros totales | 235.899.950 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en safetensors; LeRobot no documenta cuantizaciones para este checkpoint) |
-| Idiomas soportados | No disponible (modelo de robótica, no lingüístico) |
+| Arquitectura | gaze_flow_matching (política de robótica sobre LeRobot; flow matching con señal de mirada) |
+| Parametros totales | 235.899.950 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (política de control, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original; sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (no aplica; modelo de acciones robóticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (repositorio de 0,9 GB) |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política de aprendizaje por imitación del ecosistema LeRobot. El tipo declarado, `gaze_flow_matching`, corresponde a un enfoque de flow matching en el que la generación de la trayectoria de acciones se condiciona por la dirección de la mirada del robot, lo que permite desambiguar objetos y regiones relevantes en la escena. La arquitectura concreta de la red (backbone visual, codificador de estado y cabeza de acciones) no está detallada en la model card, que es una plantilla genérica sin completar por el autor.
+La arquitectura declarada es gaze_flow_matching, una variante de flow matching aplicada a políticas de imitación. El nombre sugiere el uso de información de mirada (gaze) como señal auxiliar o condicionante durante el entrenamiento, combinada con un generador de acciones basado en flow matching, técnica que modela la distribución de acciones mediante un campo de velocidades en lugar de regresión directa. No se dispone de la model card de detalles sobre el backbone visual, el número de capas, la dimensión de las observaciones ni la composición exacta de las entradas (cámaras, estado de las articulaciones, etc.).
 
-El entrenamiento se realizó sobre el dataset `fecasado/toasts-to-plate-320x240`, con observaciones visuales de 320x240 píxeles y episodios de demostración de la tarea de trasladar tostadas a un plato. No se especifican el número de episodios, el número de tokens o muestras, ni si se aplicaron técnicas de aumento de datos o regularización. Tampoco hay información sobre el robot empleado, aunque los comandos de ejemplo de la model card apuntan a un seguidor SO-100 (`so100_follower`), lo que sugiere un brazo de bajo coste de 5 grados de libertad.
+El entrenamiento se realizó con LeRobot sobre el dataset fecasado/toasts-to-plate-v2-320x240, que contiene episodios de teleoperación de la tarea de trasladar tostadas a un plato, con imágenes a 320x240 píxeles. No hay información publicada sobre número de episodios, tokens o muestras, ni sobre si se aplicó RLHF, DPO u otras fases de ajuste. La fecha de creación del repositorio (noviembre de 2026) y la ausencia de documentación adicional impiden verificar innovaciones técnicas más allá de lo que sugiere el nombre de la arquitectura.
 
 ## Capacidades
 
-- Generación de acciones motoras para manipulación robótica a partir de observaciones visuales y de estado.
-- Condicionamiento por mirada (gaze) para focalizar la atención en regiones relevantes de la escena.
-- Ejecución de una tarea específica de cocina: recoger tostadas y depositarlas en un plato.
-- Aprendizaje por imitación a partir de demostraciones teleoperadas.
-- Integración con el pipeline de LeRobot para entrenamiento (`lerobot-train`) y evaluación (`lerobot-record`).
-- Inferencia en tiempo real sobre robot físico con `--policy.path` apuntando al checkpoint.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente motor.
+- Control robótico de manipulación: genera secuencias de acciones motoras para un brazo robótico a partir de observaciones visuales y de estado.
+- Ejecución de una tarea específica de pick-and-place: recoger tostadas y depositarlas en un plato en un entorno de cocina.
+- Aprendizaje por imitación: reproduce comportamientos aprendidos de demostraciones teleoperadas.
+- Integración con LeRobot: compatible con los comandos lerobot-train y lerobot-record para entrenamiento y evaluación.
+- Despliegue en robots de bajo coste: diseñado para el ecosistema SO-100/SO-101 (referenciado so100_follower en la model card).
+- No soporta tool calling, agentes multi-paso, razonamiento textual ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Manipulación doméstica de alimentos: el modelo ejecuta la secuencia de agarre y colocación de tostadas en un plato, adecuado para prototipos de cocina asistida con brazos SO-100.
-- Base para fine-tuning en tareas de pick-and-place: al ser una política compacta de 236 M de parámetros, se puede reentrenar con un dataset propio de episodios similares usando `lerobot-train`.
-- Evaluación de pipelines de aprendizaje por imitación: sirve como referencia reproducible para comparar variantes de flow matching frente a ACT u otras políticas de LeRobot.
-- Investigación en condicionamiento por mirada: permite estudiar cómo la señal de gaze mejora la desambiguación de objetos en escenas con oclusiones.
-- Despliegue en robótica de bajo coste: su tamaño (0,9 GB) cabe en GPUs de consumo y permite inferencia local en el puesto de trabajo del robot.
-- Docencia y demostraciones: ejemplo completo de entrenamiento y evaluación con LeRobot, desde el dataset hasta la ejecución en hardware real.
-- Automatización de líneas de montaje simples: con reentrenamiento, el mismo esquema puede aplicarse a tareas repetitivas de recogida y colocación en entornos controlados.
+- Automatización de tareas de cocina en laboratorio: el modelo puede ejecutar la secuencia de recogida y colocación de tostadas en un plato, sirviendo como base para experimentos de manipulación doméstica con robots de bajo coste.
+- Investigación en aprendizaje por imitación: útil como punto de partida para estudiar variantes de flow matching con señal de mirada y comparar su eficacia frente a políticas ACT o diffusion policy.
+- Prototipado de pipelines de robótica con LeRobot: permite validar el flujo completo de entrenamiento, evaluación y despliegue (lerobot-train, lerobot-record) en un caso concreto y reproducible.
+- Docencia y demostraciones: ejemplo didáctico de política robótica open source para cursos de robótica o aprendizaje automático, con licencia permisiva.
+- Base para fine-tuning en tareas similares: al estar bajo Apache 2.0, puede reentrenarse con nuevos datasets de manipulación de alimentos u objetos pequeños.
+- Evaluación de robustez visual: el dataset a 320x240 permite estudiar el comportamiento del modelo ante cambios de iluminación, posición de objetos o ángulos de cámara en entornos de cocina.
+- Integración en bancos de pruebas de robot learning: útil para comparar políticas de imitación en tareas de pick-and-place con hardware asequible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, los 235,9 M de parámetros ocupan aproximadamente 0,95 GB; en fp16, unos 0,47 GB. Con overhead de activaciones y buffers visuales, se estima un consumo de 1-2 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; se recomiendan RTX 3060, RTX 4060, RTX 4090, A100 o H100 para entrenamiento y evaluación a mayor velocidad.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs NVIDIA modernas, e incluso en placas integradas con suficiente memoria compartida para inferencia.
-- Opciones de despliegue: LeRobot (`lerobot-record` con `--policy.path`), con backend PyTorch sobre CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a políticas robóticas.
-- Latencia y throughput: no disponibles. Al ser una política de control, la latencia vendrá dominada por la frecuencia de control del robot y el preprocesado de imagen a 320x240.
+- VRAM estimada para inferencia: con 235,9 millones de parámetros en safetensors, los pesos ocupan aproximadamente 0,9 GB en FP32; en FP16 o BF16 bajaría a unos 0,5 GB, y en cuantizaciones de 8 bits a unos 0,25 GB, aunque no se publican variantes cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM debería poder cargar el modelo; se recomienda NVIDIA RTX 3060/4060 o superiores para inferencia en tiempo real con cámaras.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas (RTX 20xx en adelante) e incluso en GPUs integradas con suficiente memoria compartida, aunque el rendimiento en tiempo real puede verse limitado.
+- Opciones de despliegue: LeRobot (lerobot-record con --policy.path), con soporte para CUDA; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a políticas robóticas.
+- Latencia y throughput: no disponibles; dependen del hardware, la resolución de las cámaras y la frecuencia de control del robot.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| giava-kitchen-toasts-multi | 235,9 M | No disponible | Manipulación con gaze flow matching | Apache 2.0 | Hugging Face (30 descargas) |
-| Políticas ACT de LeRobot | Variable (típicamente decenas de millones) | No disponible | Aprendizaje por imitación genérico | Apache 2.0 | Hugging Face / LeRobot |
-| Políticas Diffusion Policy | Variable | No disponible | Generación de acciones por difusión | Varía por checkpoint | Hugging Face / LeRobot |
-| OpenVLA | ~7 B | No disponible | Manipulación generalista con VLA | Apache 2.0 | Hugging Face |
+| giava-kitchen-toasts-multi | 235,9 M | no aplica | Pick-and-place de tostadas | Apache 2.0 | Hugging Face (LeRobot) |
+| ACT (Action Chunking Transformer) | ~50-80 M (según configuración) | no aplica | Políticas de imitación generales | MIT (implementación LeRobot) | Hugging Face / GitHub |
+| Diffusion Policy | ~100-300 M (según backbone) | no aplica | Manipulación robótica | MIT (implementación original) | GitHub / Hugging Face |
+| OpenVLA | ~7 B | 2.048 tokens (visión-lenguaje) | Manipulación generalista | Apache 2.0 (con restricciones de uso) | Hugging Face |
 
-La comparación con OpenVLA es orientativa: este último es un modelo visión-lenguaje-acción de escala mucho mayor, mientras que giava-kitchen-toasts-multi es una política especializada y ligera. No hay datos de rendimiento publicados para establecer una comparación cuantitativa.
+La comparación es aproximada: no se dispone de métricas de éxito del modelo evaluado, y las alternativas citadas son arquitecturas o modelos de propósito más general. Giava kitchen toasts multi destaca por su especialización y su tamaño reducido, pero carece de la documentación y los benchmarks que acompañan a ACT, Diffusion Policy u OpenVLA.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla sin completar; no hay documentación de la arquitectura exacta, el dataset de entrenamiento ni el proceso de evaluación.
-- El modelo está especializado en una única tarea (tostadas a plato) y un único entorno; su generalización a otras escenas o robots no está demostrada.
-- Riesgo de sobreajuste al dataset `toasts-to-plate-320x240`: cambios de iluminación, fondo u objeto pueden degradar el rendimiento.
-- No hay información sobre sesgos, pero al ser un modelo visual entrenado con pocos datos, puede heredar sesgos de las demostraciones (posiciones, colores y disposiciones concretas).
-- No se han publicado métricas de éxito de la tarea ni curvas de aprendizaje.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Para producción, es imprescindible validar el modelo en el hardware y entorno reales antes de desplegarlo, dado el escaso historial de uso (30 descargas, 0 likes).
-- No apto para tareas de lenguaje, razonamiento o generación de texto.
+- Especialización extrema: el modelo está entrenado únicamente para la tarea de trasladar tostadas a un plato; no generaliza a otras tareas sin reentrenamiento.
+- Sesgos de dominio: el comportamiento depende de la distribución del dataset de entrenamiento (posición de objetos, iluminación, cámara, robot concreto), por lo que puede fallar fuera de esas condiciones.
+- Riesgo de alucinación motora: como toda política de imitación, puede generar acciones erráticas o inseguras ante observaciones fuera de distribución.
+- Documentación insuficiente: la model card está incompleta (incluye el aviso "Model type not recognized"), sin detalles de entrenamiento, evaluación ni métricas de éxito.
+- Sin benchmarks publicados: no es posible verificar su rendimiento frente a alternativas.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el usuario asume la responsabilidad del despliegue en entornos reales.
+- Idiomas y contexto: no aplica, al no ser un modelo de lenguaje; no debe evaluarse con métricas de NLP.
+- Seguridad física: su uso en robots reales requiere supervisión y protocolos de parada de emergencia, especialmente en entornos de cocina con objetos calientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fecasado/giava-kitchen-toasts-multi
-- Dataset de entrenamiento: https://huggingface.co/datasets/fecasado/toasts-to-plate-320x240
+- Hugging Face: https://huggingface.co/fecasado/giava-kitchen-toasts-multi
+- Dataset: https://huggingface.co/datasets/fecasado/toasts-to-plate-v2-320x240
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
 - Guía de entrenamiento de políticas: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
 - Repositorio LeRobot: https://github.com/huggingface/lerobot

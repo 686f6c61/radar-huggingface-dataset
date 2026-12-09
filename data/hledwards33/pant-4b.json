@@ -1,0 +1,96 @@
+{
+  "schema": 2,
+  "id": "hledwards33/Pant-4B",
+  "slug": "hledwards33-pant-4b",
+  "author": "hledwards33",
+  "url": "https://huggingface.co/hledwards33/Pant-4B",
+  "created_at": "2026-12-09T03:10:19.000Z",
+  "updated_at": "2026-12-09T03:26:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "cy",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "qwen3_5_text",
+    "welsh",
+    "cymraeg",
+    "qwen3.5",
+    "rslora",
+    "dpo",
+    "translation",
+    "cy",
+    "en",
+    "dataset:techiaith/cofnodycynulliad_en-cy",
+    "dataset:techiaith/llyw-cymru-en-cy-ogl",
+    "dataset:techiaith/legislation-gov-uk_en-cy",
+    "dataset:techiaith/bydtermcymru-tm-en-cy",
+    "dataset:techiaith/cardiff-university-tm-en-cy",
+    "dataset:techiaith/banc-trawsgrifiadau-bangor",
+    "dataset:techiaith/macsen_intent_parsing",
+    "dataset:wikimedia/wikipedia",
+    "dataset:HPLT/HPLT2.0_cleaned",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "dataset:google/civil_comments",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:quantized:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 15655189891,
+  "storage_human": "15.7 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B, Qwen/Qwen3.5-4B-Base",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CymraegBench v0.1 (max_cases=100, seed=1)",
+      "metric": "Overall Score",
+      "value": 57.84
+    },
+    {
+      "task": null,
+      "dataset": "CymraegBench v0.1 (max_cases=100, seed=1)",
+      "metric": "Cymraeg Reasoning (Rhesymu)",
+      "value": 54.01
+    },
+    {
+      "task": null,
+      "dataset": "CymraegBench v0.1 (max_cases=100, seed=1)",
+      "metric": "Practical Cymraeg (Cymraeg Ymarferol)",
+      "value": 61.67
+    },
+    {
+      "task": null,
+      "dataset": "CymraegBench v0.1 (max_cases=100, seed=1)",
+      "metric": "Legislation Translation BLEU",
+      "value": 46.93
+    }
+  ],
+  "sources": []
+}

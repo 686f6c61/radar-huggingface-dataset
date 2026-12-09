@@ -5,7 +5,7 @@
   "author": "Atlas3D",
   "url": "https://huggingface.co/Atlas3D/Kimi-Linear-48B-A3B-Instruct-Cleaved-50pct",
   "created_at": "2026-12-02T07:07:22.000Z",
-  "updated_at": "2026-12-02T15:17:29.000Z",
+  "updated_at": "2026-12-08T23:31:05.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 315,
+  "downloads_30d": 322,
   "trending_score": 0,
   "parameters": 25559799424,
   "parameters_human": "25.56B",

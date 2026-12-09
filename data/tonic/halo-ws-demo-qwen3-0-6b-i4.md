@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Tonic/halo-ws-demo-qwen3-0.6b-i4 es un artefacto de demostracion publicado por el usuario Tonic en Hugging Face, generado en el marco de la competicion White Circle Halo Competition (Track 2). No es un modelo entrenado desde cero, sino una version comprimida del modelo publico Qwen/Qwen3-0.6B obtenida mediante un esquema de cuantizacion simulada simetrica por bloques (bits=4, block=64, pin=True), emitida y verificada por un modelo entrenado en el espacio de pesos. El resultado se almacena como codigos int8 junto con escalas fp32 por bloque en un fichero `quant_meta.json`.
+Tonic/halo-ws-demo-qwen3-0.6b-i4 es un checkpoint derivado de Qwen/Qwen3-0.6B publicado por el usuario Tonic en el contexto de la White Circle Halo Competition (Track 2, modalidad ft-hf). No se trata de un modelo entrenado desde cero ni de un ajuste fino convencional: es una demostración de codificación verificada en el espacio de pesos (weight-space encoding), en la que las matrices de pesos 2-D del modelo base se comprimen a int4 con bloques de 64 elementos y escalas en fp32, almacenadas junto a un fichero quant_meta.json para su descompresión. El modelo base es Qwen3-0.6B, un transformer denso de la familia Qwen3 con licencia Apache 2.0.
 
-El modelo resuelve un problema de compresion de pesos: demuestra que un modelo de pesos en el espacio puede emitir un payload cuantizado cuyo decodificado coincide con la referencia dentro de un error relativo de 1e-3. Sobre la porcion sembrada de WikiText-2 de 256 tokens, la perplejidad original es 3,6111 y la del modelo reducido 3,9108, con un delta de +0,2998.
+El interés de esta ficha es doble. Por un lado, documenta una técnica de cuantización post-entrenamiento con verificación de integridad (pin=true) que reduce el tamaño del checkpoint de 1503,3 MB a 997,6 MB (un 66,4 % del original) con una degradación de perplejidad de +0,2998 sobre una porción de WikiText-2 con semilla fija (de 3,6111 a 3,9108), dentro del margen de guarda de 0,5. Por otro, es un artefacto de competición con un alcance deliberadamente limitado: la propia model card reconoce que la capacidad de emisión (emit-skill) aún no ha sido demostrada por un modelo entrenado y que el checkpoint se construyó con el esquema de referencia verificado por el verificador.
 
-Es relevante como ejemplo reproducible de cuantizacion por bloques verificable, pero conviene subrayar que se trata de una demo de competicion, sin licencia declarada, sin idiomas declarados y sin benchmarks publicados. La ficha siguiente se limita a los datos disponibles en la model card y en los metadatos de Hugging Face.
+Conviene subrayar que el número de parámetros reportado en safetensors (751.632.384) no coincide con el de Qwen3-0.6B nominal (0,6 mil millones), lo que refleja la estructura de almacenamiento cuantizado (códigos int8 más escalas fp32) en lugar de pesos en punto flotante de precisión completa. El repositorio ocupa 1,0 GB y acumula 406 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B); pesos almacenados como codigos int8 con escalas fp32 por bloque |
-| Parametros totales | 751.632.384 (dato real de safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Cuantizacion simulada simetrica por bloques, bits=4, block=64, pin=True; almacenamiento int8 + escalas fp32 |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-0.6B); checkpoint cuantizado int4 con bloques de 64 y escalas fp32 |
+| Parametros totales | 751.632.384 (según safetensors, incluye códigos y escalas del esquema cuantizado) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Qwen3-0.6B soporta contexto largo, pero el valor concreto no se detalla en la model card) |
+| Tipos de cuantizacion | int4 con block=64 y pin=true; códigos int8 + escalas fp32 en model.safetensors + quant_meta.json; descompresión mediante q*scale por bloque |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible (el modelo base Qwen3-0.6B es Apache-2.0, pero este artefacto no declara licencia) |
-| Formato de pesos | safetensors (`model.safetensors`) + `quant_meta.json` con escalas y configuracion |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con quant_meta.json asociado); librería transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. Este repositorio no contiene un entrenamiento nuevo del modelo de lenguaje: contiene una representacion comprimida de sus pesos. El esquema aplicado es una cuantizacion simulada simetrica por bloques con 4 bits, tamano de bloque 64 y `pin=True`, emitida por un modelo entrenado en el espacio de pesos (weight-space model). El payload decodificado se verifica contra la referencia con un error relativo de 1e-3.
+La arquitectura subyacente es la de Qwen3-0.6B, un transformer denso decoder-only de la familia Qwen3. Sobre esa base, este checkpoint no aplica un entrenamiento adicional en el sentido habitual, sino una codificación en el espacio de pesos: todas las matrices 2-D se cuantizan a 4 bits con bloques de 64 elementos, se fijan (pin=true) y se almacenan como códigos int8 acompañados de escalas fp32, más un fichero de metadatos que permite reconstruir los pesos originales multiplicando cada código por su escala de bloque. La model card indica que el checkpoint es un LoRA/adapter o un ajuste fino completo producido por Halo (herramienta del repositorio whitecircle/halo) dentro de la competición, sin copiar pesos de otras entregas.
 
-El proceso de recuperacion de pesos consiste en multiplicar cada codigo por su escala por bloque (`q * scale`) para reconstruir los pesos en bf16. El repositorio incluye `quant_meta.json` con las escalas fp32 y la configuracion necesaria para la dequantizacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO; esos detalles corresponden al modelo base y no se documentan aqui.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La evaluación se realizó sobre una porción de 256 muestras del test de WikiText-2 con semilla fija, y el comando de reproducción es `python -m competition.ws_demo`, que regenera las mediciones de tamaño y perplejidad. La innovación técnica destacable es el propio esquema de codificación verificada con control de deriva de perplejidad (guarda de 0,5), más que cualquier modificación arquitectónica del transformer.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-0.6B.
-- Generacion de texto condicionada por instrucciones (tag `conversational` en los metadatos).
-- Compatibilidad declarada con text-generation-inference y endpoints compatibles (tags `text-generation-inference` y `endpoints_compatible`).
-- Capacidad de servir como demostracion de cuantizacion por bloques verificable y de dequantizacion a bf16.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional, heredada del modelo base Qwen3-0.6B.
+- Razonamiento básico y respuesta a instrucciones, limitado por el tamaño del modelo (0,6 mil millones de parámetros).
+- Generación de código y matemáticas a nivel introductorio, sin garantías de robustez en tareas complejas.
+- Soporte de tool calling y function calling: no confirmado en la información disponible para este checkpoint.
+- Soporte de agentes y razonamiento multi-paso: no confirmado; la model card señala que la emit-skill no ha sido demostrada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking, visión o audio: no disponibles; el checkpoint es exclusivamente de generación de texto.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de cuantizacion: usar el par `model.safetensors` + `quant_meta.json` para reproducir la dequantizacion (`q * scale` por bloque) y medir el error relativo frente a los pesos bf16 de Qwen3-0.6B.
-- Investigacion en compresion de pesos: servir como referencia reproducible del esquema simetrico por bloques con bits=4, block=64 y pin=True para comparar con otros esquemas de cuantizacion.
-- Pruebas de pipeline de transformers: cargar el artefacto en un entorno con la libreria `transformers` para validar el flujo de carga de pesos int8 con metadatos externos.
-- Despliegue de bajo coste en entornos de demostracion: al tratarse de un modelo de 0,75 mil millones de parametros, cabe en GPU de consumo para pruebas de generacion de texto, siempre que se complete la dequantizacion.
-- Validacion de integracion con text-generation-inference: los tags indican compatibilidad con TGI y endpoints, lo que permite probar el artefacto en un servidor de inferencia estandar.
-- Reproducibilidad de competiciones: emplear el artefacto como caso de estudio del Track 2 de White Circle Halo Competition para verificar la metodologia de emision y verificacion del payload.
+- Evaluación de técnicas de cuantización: sirve como referencia reproducible para medir la degradación de perplejidad de un esquema int4 con bloques de 64 frente al modelo base, gracias al comando de reproducción incluido y a la porción de WikiText-2 con semilla fija.
+- Investigación en compresión de pesos: útil para estudiar el equilibrio entre tamaño de checkpoint (997,6 MB frente a 1503,3 MB) y calidad, y para comparar esquemas de codificación verificada con pin.
+- Despliegue en entornos con memoria muy limitada: al ocupar menos de 1 GB, puede cargarse en GPUs de gama baja o incluso en CPU para prototipos de generación de texto sin requisitos de alta calidad.
+- Docencia y demostraciones: modelo pequeño y ligero para ilustrar el funcionamiento de un transformer cuantizado y el proceso de descompresión q*scale por bloque.
+- Pruebas de integración con transformers y text-generation-inference: el checkpoint declara compatibilidad con endpoints, lo que permite validar pipelines de servicio antes de escalar a modelos mayores.
+- Generación de texto auxiliar en aplicaciones de bajo riesgo: borradores, resúmenes cortos o respuestas plantilla donde la latencia y el coste importan más que la precisión factual.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo original (Qwen3-0.6B) | Modelo reducido | Delta |
-|---|---|---|---|
-| Perplejidad en WikiText-2 (porcion sembrada de 256) | 3,6111 | 3,9108 | +0,2998 |
+Los únicos datos publicados en la información disponible son las mediciones de tamaño y perplejidad del propio esquema de cuantización:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Metrica | Modelo base (referencia) | Checkpoint cuantizado | Delta |
+|---|---|---|---|
+| Tamano del checkpoint | 1503,3 MB | 997,6 MB (66,4 %) | -505,7 MB |
+| Perplejidad en WikiText-2 (256 muestras, semilla fija) | 3,6111 | 3,9108 | +0,2998 (dentro de la guarda de 0,5) |
+| Emit-skill check | No superado (rel=None) | No demostrado | No disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,0 GB y los pesos se almacenan como int8 con escalas fp32, por lo que la dequantizacion a bf16 requiere aproximadamente el doble del espacio de los codigos.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 0,75 mil millones de parametros, aunque no se documenta una configuracion concreta.
-- Opciones de despliegue: `transformers` (libreria declarada), text-generation-inference y endpoints compatibles segun los tags. No se confirma soporte de llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en el formato cuantizado actual (repo de 1,0 GB); en fp16 el modelo base de 0,6 mil millones de parámetros requeriría aproximadamente 1,2-1,5 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o RTX 4090 pueden ejecutarlo con holgura. Para servicio en producción, una A100 o H100 estarían sobredimensionadas para este tamaño.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU con al menos 2 GB de VRAM, e incluso en CPU para inferencia lenta.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible); la compatibilidad con llama.cpp, Ollama o vLLM no está confirmada en la información disponible, dado el esquema de cuantización propietario con quant_meta.json.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Tonic/halo-ws-demo-qwen3-0.6b-i4 | 751.632.384 | No disponible | No disponible | safetensors + quant_meta.json | Demo de cuantizacion por bloques, 0 descargas |
-| Qwen/Qwen3-0.6B | No disponible en la informacion | No disponible | Apache-2.0 | safetensors | Modelo base publico del que deriva este artefacto |
-| Alternativas de ~0,5-1B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Tonic/halo-ws-demo-qwen3-0.6b-i4 | 751.632.384 (formato cuantizado) | No disponible | Apache 2.0 | Hugging Face (406 descargas) | Checkpoint de competición con cuantización int4 verificada |
+| Qwen/Qwen3-0.6B | ~0,6 mil millones | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base sin cuantizar; referencia de calidad |
+| Otros derivados cuantizados de Qwen3-0.6B (GPTQ, AWQ, GGUF) | ~0,6 mil millones | Según variante | Apache 2.0 | Hugging Face | Esquemas de cuantización estándar ampliamente soportados por llama.cpp y vLLM |
 
-La comparativa con otras alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es el modelo base Qwen3-0.6B.
+La comparativa con alternativas de la misma categoría se limita al modelo base y a otras variantes cuantizadas de Qwen3-0.6B; no se dispone de datos de rendimiento comparativo en benchmarks estándar para este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Artefacto de demostracion de competicion: no esta pensado como modelo de produccion ni como sustituto del modelo base.
-- Licencia no declarada: aunque el modelo base Qwen3-0.6B es Apache-2.0, este repositorio no especifica licencia, lo que impide confirmar el uso comercial.
-- Idiomas no declarados: no se puede garantizar cobertura multilingue.
-- Perdida de calidad medible: la perplejidad aumenta de 3,6111 a 3,9108 en la porcion evaluada, un delta de +0,2998.
-- Requiere dequantizacion manual: los pesos se almacenan como codigos int8 con escalas por bloque; sin aplicar `q * scale` no se obtienen pesos utilizables en bf16.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Contexto maximo: no disponible, por lo que no se puede planificar su uso en conversaciones de contexto largo.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en la comunidad ni de validacion externa.
+- La model card reconoce explícitamente que la emit-skill no ha sido demostrada por un modelo entrenado; el artefacto se construyó con el esquema de referencia verificado por el verificador.
+- El modelo base no superó la comprobación de emit-skill (rel=None), lo que limita la confianza en sus capacidades generativas más allá de la perplejidad medida.
+- Riesgo de alucinación elevado por el tamaño reducido del modelo (0,6 mil millones de parámetros) y por la cuantización a 4 bits, que añade una degradación de perplejidad de +0,2998.
+- Sesgos conocidos: no documentados en la información disponible; se heredan los del modelo base Qwen3-0.6B.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un artefacto de competición conviene verificar las condiciones de la White Circle Halo Competition antes de reutilizarlo en producción.
+- El esquema de cuantización propietario (códigos int8 + escalas fp32 + quant_meta.json) puede no ser compatible con herramientas estándar de inferencia como llama.cpp u Ollama, lo que limita su portabilidad.
+- El número de parámetros reportado en safetensors no coincide con el nominal del modelo base, lo que puede confundir a herramientas de estimación de memoria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Tonic/halo-ws-demo-qwen3-0.6b-i4
-- Modelo base Qwen3-0.6B (referenciado en la model card): https://huggingface.co/Qwen/Qwen3-0.6B
-- White Circle Halo Competition: no disponible (no se encontro URL en la busqueda web)
-- Paper, blog o repositorio adicional: no disponible
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio Halo: https://github.com/whitecircle/halo
+- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos (Tonic App, eau tonique, ToNIC, tonic water) no guardan relación con este checkpoint.

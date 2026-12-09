@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1470,
+  "downloads_30d": 1506,
   "trending_score": 0,
   "parameters": 15002556640,
   "parameters_human": "15.00B",
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Cold-ServeLabs/Kessan-JP-15B-A2.5B-GGUF",
+  "renamed_at": "2026-12-09T02:46:19.337Z",
   "benchmarks": [],
   "sources": []
 }

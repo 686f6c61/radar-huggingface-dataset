@@ -2,90 +2,88 @@
 
 ## Resumen
 
-sarashina2.2-0.5b-medical-ja-lora es un adaptador LoRA publicado por hayato-kitano que se aplica sobre el modelo instructivo japonés sbintuitions/sarashina2.2-0.5b-instruct-v0.1. El adaptador se ha entrenado mediante SFT (supervised fine-tuning) con PEFT y TRL sobre un subconjunto filtrado por calidad del corpus médico japonés kunishou/ApolloCorpus-ja, con el objetivo de especializar un modelo de 0,5B parámetros en preguntas y respuestas de dominio médico en japonés.
+sarashina2.2-0.5b-medical-ja-lora es un adaptador LoRA de ajuste fino supervisado (SFT) sobre el modelo base sbintuitions/sarashina2.2-0.5b-instruct-v0.1, desarrollado por el autor independiente hayato-kitano. El adaptador especializa un modelo japonés de 0,5 mil millones de parámetros en dominio médico mediante entrenamiento sobre el corpus ApolloCorpus-ja, un conjunto de datos de preguntas y respuestas médicas en japonés derivado de una traducción automática de un corpus médico en inglés.
 
-El proyecto forma parte de una iniciativa de verificación técnica denominada sarashina-medical-rag-lab, cuyo propósito es comparar las respuestas del modelo antes y después del ajuste cuando se combina con recuperación aumentada (RAG). No se trata, por tanto, de un modelo clínico: el propio autor advierte explícitamente que es una prueba de concepto y que no debe emplearse para diagnóstico, prescripción ni consejo médico a pacientes reales.
+El modelo resuelve el problema de adaptar un LLM pequeño y de propósito general a terminología y estilo de respuesta médicos en japonés sin necesidad de reentrenar el modelo completo, manteniendo el coste computacional muy bajo (entrenamiento en una GPU T4 de Google Colab en aproximadamente 52 minutos). Es relevante como pieza de un proyecto de verificación técnica (sarashina-medical-rag-lab) que compara respuestas antes y después del ajuste combinadas con generación aumentada por recuperación (RAG).
 
-Su relevancia radica en dos factores: por un lado, demuestra que es posible adaptar un modelo japonés de tamaño reducido (0,5B) a un dominio vertical con recursos modestos (entrenamiento de unos 52 minutos en una GPU T4 de Google Colab); por otro, sirve como banco de pruebas reproducible para estudiar hasta qué punto el fine-tuning de dominio aporta valor frente a un enfoque puramente RAG en modelos pequeños, donde la hallucination es un riesgo estructural.
+Se trata de un artefacto de investigación, no de un producto clínico: el propio autor advierte explícitamente que no debe usarse para diagnóstico, prescripción ni consejo médico a pacientes reales. El adaptador ocupa un repositorio de tamaño prácticamente nulo (0,0 GB, solo los pesos LoRA) y se distribuye bajo licencia Apache 2.0, mientras que el modelo base usa licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only del modelo base sarashina2.2-0.5b-instruct-v0.1 |
-| Parametros totales | Modelo base de 0,5B (aprox.); adaptador con 10,08 millones de parámetros entrenables |
+| Arquitectura | Transformer decoder-only (modelo base sarashina2.2-0.5b-instruct); adaptador LoRA sobre proyecciones de atención y MLP |
+| Parametros totales | No disponible (modelo base de 0,5B; el adaptador añade ~10,08 millones de parámetros entrenables) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explícita; la longitud máxima usada en entrenamiento fue de 1024 tokens |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
+| Longitud de contexto | No disponible en la información proporcionada (longitud máxima de entrenamiento: 1024 tokens) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite cuantización estándar de transformers, pero no se documenta) |
 | Idiomas soportados | Japonés (ja) |
-| Licencia | Apache 2.0 (adaptador); modelo base MIT (SB Intuitions); dataset Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Licencia | Apache 2.0 (adaptador); MIT (modelo base); Apache 2.0 (dataset ApolloCorpus-ja) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre un transformer decoder-only de 0,5B parámetros del modelo sarashina2.2-0.5b-instruct-v0.1 de SB Intuitions. La adaptación se realiza mediante LoRA con rango r=16, alpha=32 y dropout de 0,05, aplicada a los módulos de atención (q_proj, k_proj, v_proj, o_proj) y a los módulos MLP (gate_proj, up_proj, down_proj). Esto da un total de aproximadamente 10,08 millones de parámetros entrenables, una fracción mínima del modelo base.
+El adaptador se aplica mediante PEFT y TRL sobre el modelo base sarashina2.2-0.5b-instruct-v0.1, un transformer decoder-only de 0,5 mil millones de parámetros. El ajuste LoRA emplea rango r=16, alpha=32 y dropout de 0,05, aplicado a los módulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, lo que da un total de aproximadamente 10,08 millones de parámetros entrenables.
 
-El entrenamiento consistió en SFT con PEFT y TRL sobre 4.500 ejemplos de entrenamiento y 250 de validación, extraídos tras un filtrado de calidad de kunishou/ApolloCorpus-ja, un corpus médico japonés derivado de la traducción automática de un corpus médico en inglés. Se realizaron 2 épocas con learning rate 2e-4, scheduler cosine con warmup del 3%, batch efectivo de 16 (8 × acumulación de gradiente 2), longitud máxima de 1024 tokens y precisión fp16 en una GPU T4 de Google Colab durante aproximadamente 52 minutos. Los resultados de entrenamiento reportados son train loss de 1,992, eval loss final de 2,007 (partiendo de 2,137) y eval token accuracy final de 0,606.
+El entrenamiento consistió en SFT sobre 4.500 ejemplos de entrenamiento y 250 de validación extraídos de ApolloCorpus-ja tras un filtrado de calidad. Se realizaron 2 épocas con tasa de aprendizaje 2e-4 (programación cosine con warmup del 3%), batch de 8 con acumulación de gradiente de 2, longitud máxima de 1024 tokens y precisión fp16, en una GPU T4 de Google Colab durante unos 52 minutos. Los resultados de entrenamiento reportados son train loss de 1,992, eval loss final de 2,007 (partiendo de 2,137) y eval token accuracy final de 0,606. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés con formato de chat (chat template del modelo base).
-- Respuesta a preguntas de dominio médico en japonés, incluyendo hábitos de vida y temas generales de salud.
-- Especialización ligera en estilo y vocabulario médico tras el fine-tuning sobre ApolloCorpus-ja.
-- Integración con pipelines de RAG para aportar contexto documental y mitigar alucinaciones.
-- Soporte de inferencia con transformers y PEFT (carga del adaptador sobre el modelo base).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional en japonés con estilo de respuesta médica.
+- Respuesta a preguntas de salud y hábitos de vida (el ejemplo de la model card es una consulta sobre hábitos para la hipertensión).
+- Ajuste al formato de chat mediante plantilla de conversación (apply_chat_template) del modelo base.
+- Integración con pipelines RAG para fundamentar respuestas en documentos recuperados.
+- Capacidad de comparación antes/después del ajuste dentro del proyecto de laboratorio del autor.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües limitadas al japonés según la metadata del modelo.
 
 ## Casos de uso
 
-- Laboratorio de evaluación RAG frente a fine-tuning: el adaptador sirve para comparar empíricamente las respuestas del modelo base y del modelo ajustado cuando se les inyecta el mismo contexto recuperado, tal como propone el proyecto sarashina-medical-rag-lab.
-- Prototipado de asistentes de educación sanitaria en japonés: para responder preguntas generales sobre hábitos saludables (por ejemplo, hipertensión y estilo de vida) en entornos de demostración, siempre con revisión humana.
-- Generación de respuestas de referencia en corpus médicos japoneses: útil para tareas de anotación asistida o aumento de datos en investigación, dado su bajo coste de inferencia.
-- Pruebas de concepto de ajuste de dominio con recursos limitados: reproducible en una GPU T4 de consumo en menos de una hora, sirve como plantilla para adaptar modelos japoneses pequeños a otros dominios verticales.
-- Evaluación de la degradación por traducción automática: al provenir el corpus de traducción del inglés, permite estudiar cómo afectan los errores de traducción al rendimiento en QA médico.
-- Docencia y formación en NLP médico: ejemplo didáctico de pipeline completo SFT + LoRA + PEFT + TRL con métricas de entrenamiento y validación publicadas.
-- Filtrado previo en pipelines de atención al paciente: como primer nivel de respuesta en japonés que derive a un profesional cuando detecte síntomas de riesgo (con las cautelas indicadas en limitaciones).
+- Investigación comparativa de RAG en dominio médico: el adaptador sirve para medir la diferencia de calidad entre respuestas del modelo base y del modelo ajustado cuando ambos reciben los mismos documentos recuperados, que es precisamente el objetivo del proyecto sarashina-medical-rag-lab.
+- Prototipado de asistentes de educación sanitaria en japonés: para generar explicaciones divulgativas sobre hábitos saludables o terminología médica básica en entornos de demostración, nunca para consejo clínico real.
+- Evaluación de técnicas de ajuste eficiente (LoRA/SFT): como caso de referencia reproducible de bajo coste (una T4, menos de una hora) para estudiar el efecto del ajuste en un modelo de 0,5B.
+- Generación de respuestas de referencia en conjuntos de evaluación médicos en japonés: útil para construir pares de comparación en tareas de anotación o evaluación automática.
+- Filtrado y clasificación de consultas médicas en japonés: el modelo puede reescribir o reformular preguntas de usuarios para mejorar la recuperación en un sistema RAG.
+- Docencia y experimentación con PEFT: ejemplo didáctico de cómo aplicar LoRA con TRL sobre un modelo japonés pequeño, con hiperparámetros y métricas documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de entrenamiento:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de entrenamiento:
 
 | Metrica | Valor |
 |---|---|
-| Train loss | 1,992 |
-| Eval loss inicial | 2,137 |
-| Eval loss final | 2,007 |
-| Eval token accuracy final | 0,606 |
-| Tiempo de entrenamiento | ~52 min en GPU T4 |
+| train loss | 1,992 |
+| eval loss (inicio) | 2,137 |
+| eval loss (final) | 2,007 |
+| eval token accuracy (final) | 0,606 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en bf16/fp16 requiere del orden de 1-2 GB de VRAM; en cuantización de 8 bits o 4 bits (si se aplica al base) cabría en menos de 1 GB, aunque el autor no documenta cuantizaciones específicas.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el propio entrenamiento se realizó en una NVIDIA T4 de Google Colab.
-- Cabe en GPU consumer: sí, en GTX 1660, RTX 3060, RTX 4060, RTX 4090 y similares, así como en CPU para inferencia lenta.
-- Opciones de despliegue: transformers + PEFT (documentado por el autor); el resto de stacks (vLLM, llama.cpp, Ollama, TGI) requerirían fusionar el adaptador con el modelo base y convertirlo a los formatos correspondientes, algo no documentado en la model card.
-- Latencia y throughput: no disponibles. El autor solo reporta el tiempo de entrenamiento (52 minutos en T4).
+- VRAM estimada para inferencia: el modelo base de 0,5B en bf16 requiere del orden de 1-2 GB de VRAM, más el adaptador LoRA (unos 40 MB en fp16); con overhead de activaciones y KV cache, cabe holgadamente en 4-6 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; el propio autor entrenó en una T4 de Google Colab, lo que confirma que la inferencia es viable en hardware modesto.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o equivalentes; también en CPU con cuantización del modelo base (no documentada para el adaptador).
+- Opciones de despliegue: transformers + PEFT (ruta documentada en la model card); vLLM, llama.cpp, Ollama o TGI no están documentados para este adaptador y requerirían fusionar el LoRA con el modelo base previamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sarashina2.2-0.5b-medical-ja-lora (este) | 0,5B + 10,08M adaptador | 1024 tokens en entrenamiento | Médica en japonés (LoRA) | Apache 2.0 (adaptador) | Hugging Face |
-| sbintuitions/sarashina2.2-0.5b-instruct-v0.1 | 0,5B | No disponible | Generalista en japonés | MIT | Hugging Face |
-| Modelos médicos japoneses de mayor tamano | No disponible | No disponible | Médica en japonés | No disponible | No disponible |
+No se dispone de datos de benchmarks ni de comparaciones publicadas en la información proporcionada. Como referencia estructural, el adaptador se apoya en el modelo base sarashina2.2-0.5b-instruct-v0.1 (0,5B, licencia MIT, japonés), y su categoría funcional es la de adaptadores LoRA médicos en japonés de pequeño tamaño. No se conocen en la información disponible alternativas comparables con métricas verificables.
 
-No se dispone de datos de benchmarks comparativos publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sarashina2.2-0.5b-medical-ja-lora | 0,5B base + ~10M adaptador | No disponible | Apache 2.0 (adaptador) / MIT (base) | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de verificación técnica: el autor prohíbe explícitamente su uso para diagnóstico, prescripción, decisiones terapéuticas individuales o consejo médico a pacientes reales.
-- Riesgo elevado de alucinación: con 0,5B parámetros y una eval token accuracy de 0,606, la probabilidad de generar información médica incorrecta es alta; se recomienda combinarlo con RAG y validación humana.
-- Calidad del corpus de entrenamiento: ApolloCorpus-ja proviene de la traducción automática de un corpus médico en inglés, por lo que puede contener errores de traducción e imprecisiones clínicas.
-- Cobertura lingüística limitada al japonés; no se documenta soporte multilingüe.
-- Longitud de contexto efectiva limitada: el entrenamiento usó un máximo de 1024 tokens, lo que restringe la cantidad de contexto RAG que puede aprovecharse.
-- No debe emplearse en situaciones de urgencia (dolor torácico, alteración de consciencia, etc.).
-- Licencia del adaptador Apache 2.0 permite uso comercial, pero el modelo base es MIT y el dataset Apache 2.0; conviene verificar las condiciones del corpus original y las implicaciones regulatorias de cualquier uso sanitario.
-- No se documentan evaluaciones de sesgo, seguridad clínica ni robustez frente a prompts adversarios.
+- Uso exclusivamente de verificación técnica: el autor prohíbe explícitamente su uso para diagnóstico, prescripción, decisiones de tratamiento individuales o consejo médico a pacientes reales.
+- Riesgo elevado de alucinación: al tratarse de un modelo de 0,5B, la probabilidad de generar información médica incorrecta es alta; se recomienda su uso únicamente junto con RAG y documentos de respaldo.
+- Calidad de los datos de entrenamiento: ApolloCorpus-ja es una traducción automática de un corpus médico en inglés, por lo que puede contener errores de traducción e imprecisiones clínicas.
+- Síntomas urgentes: no debe emplearse para responder a cuadros de urgencia como dolor torácico o alteración del nivel de conciencia.
+- Cobertura lingüística limitada al japonés; no se documenta rendimiento en castellano ni en otros idiomas.
+- Longitud de contexto efectiva limitada por el entrenamiento a 1024 tokens; no se documenta la ventana nativa del modelo base.
+- Licencia: el adaptador es Apache 2.0 y el modelo base MIT, lo que permite uso comercial del artefacto, pero las advertencias médicas y la calidad de los datos hacen desaconsejable cualquier uso en producción sanitaria.
+- Sesgos: no se documentan análisis de sesgos demográficos, de género ni geográficos en la información disponible.
 
 ## Enlaces
 

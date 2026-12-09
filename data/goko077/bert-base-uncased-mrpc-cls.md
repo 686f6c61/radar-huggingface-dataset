@@ -2,90 +2,97 @@
 
 ## Resumen
 
-`goko077/bert-base-uncased-mrpc-cls` es un ajuste fino de `google-bert/bert-base-uncased` para deteccion de parafrasis (paraphrase detection) sobre el subconjunto MRPC del benchmark GLUE. Lo desarrolla el usuario goko077 y se publica bajo licencia Apache 2.0. El modelo resuelve una tarea de clasificacion binaria de pares de frases: dado un par de oraciones en ingles, predice si son parafrasis (etiqueta 1) o no (etiqueta 0).
+`goko077/bert-base-uncased-mrpc-cls` es un ajuste fino de `google-bert/bert-base-uncased` para la tarea de deteccion de parafrasis del conjunto GLUE/MRPC. El autor, goko077, parte del checkpoint base de BERT (encoder transformer de 12 capas y 109.483.778 parametros) y le anade una cabeza de clasificacion de secuencias con dos salidas mediante `BertForSequenceClassification`. El modelo recibe un par de frases tokenizado como `[CLS] frase1 [SEP] frase2 [SEP]` y devuelve la probabilidad de que ambas sean parafrasis.
 
-Arquitectonicamente es un transformer encoder BERT base con 109.483.778 parametros, sin parametros activos (no es MoE), con una cabeza de clasificacion lineal de dos salidas anadida sobre el pooler de BERT. La longitud de contexto efectiva en entrenamiento se limito a 64 tokens, muy por debajo de los 512 tokens nativos de BERT base.
+El problema que resuelve es acotado pero util: decidir si dos oraciones en ingles expresan el mismo contenido semantico. Es relevante como pieza de evaluacion y como ejemplo de ajuste fino reproducible, ya que el autor documenta con detalle la busqueda de hiperparametros (Optuna TPE, 40 ensayos), la semilla y la variabilidad entre semillas. No es un modelo generativo ni un asistente: es un clasificador discriminativo de proposito especifico.
 
-Su relevancia es acotada: se trata de un artefacto de investigacion con 0 descargas y 0 likes en el momento de la consulta, pensado para reproducir un pipeline de ajuste fino con busqueda de hiperparametros (Optuna TPE) y evaluacion honesta con multiples semillas. No es un modelo de proposito general ni compite con LLMs modernos; su interes esta en la trazabilidad metodologica del ajuste.
+Con 37 descargas y 0 likes en el momento de la consulta, se trata de un artefacto pequeno (0,4 GB de repositorio) orientado a experimentacion y a tareas de deduplicacion o comparacion de textos en ingles, no a despliegues generalistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT base con cabeza de clasificacion (`BertForSequenceClassification`) |
+| Arquitectura | Transformer encoder (BERT base, 12 capas, 768 de hidden size) con cabeza de clasificacion de secuencias |
 | Parametros totales | 109.483.778 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 64 tokens en entrenamiento (BERT base soporta hasta 512) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones GGUF publicadas) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 64 tokens por par (longitud maxima usada en entrenamiento y evaluacion) |
+| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; al ser un modelo de 109 M de parametros, fp32 y bf16 son viables) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tag del repositorio); tokenizer en `tokenizer.json` y `vocab.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-uncased`, un transformer encoder de 12 capas, 768 dimensiones ocultas y 12 cabezas de atencion. Sobre la representacion `[CLS]` se aplica el pooler de BERT, dropout y una capa lineal de dos salidas inicializada de cero. La entrada se formatea como `[CLS] frase1 [SEP] frase2 [SEP]`.
+Se trata de un BERT base estandar: encoder transformer bidireccional de 12 capas con atencion multi-cabeza, preentrenado originalmente por Google y ajustado aqui para clasificacion de pares de frases. La capa de clasificacion nueva toma el estado oculto final del token `[CLS]`, lo pasa por el pooler de BERT, dropout y una capa lineal de dos salidas (0 = no parafrasis, 1 = parafrasis).
 
-El ajuste fino se realizo sobre los 3.668 pares de entrenamiento de MRPC (GLUE), con busqueda de hiperparametros Optuna TPE de 40 trials promediando tres semillas cada uno, seleccionando por accuracy de validacion. Los hiperparametros finales: learning rate 9.55e-05, 4 epocas, longitud maxima 64, dropout del clasificador 0.102, batch size 32, AdamW con weight decay 0.01, schedule lineal con 10% de warm-up, gradient clipping 1.0, precision mixta bf16 con kernels deterministas y semilla 42. El conjunto de test no se uso en ninguna decision de diseno, solo para la puntuacion final.
+El ajuste fino se realizo sobre los 3.668 pares de entrenamiento de MRPC. Los hiperparametros se eligieron con una busqueda Optuna (TPE) de 40 ensayos sobre la exactitud de validacion, promediando tres semillas por ensayo; el conjunto de test no participo en ninguna decision. La configuracion final usa learning rate 9,55e-05, 4 epocas, longitud maxima de 64 tokens, dropout de clasificador 0,102, batch size 32, AdamW con weight decay 0,01, schedule lineal con 10% de warm-up, gradient clipping 1,0 y precision mixta bf16 con kernels deterministas y semilla 42. No se menciona RLHF ni DPO, algo esperable en un clasificador de este tipo.
+
+Un detalle tecnico relevante es la reproducibilidad: el autor verifica que la tokenizacion rapida por defecto produce las mismas predicciones que en entrenamiento, y advierte que el tokenizador lento (`use_fast=False`) trunca de forma distinta los pares de mas de 64 tokens en 157 de los 2.133 pares de validacion y test, lo que altera ligeramente las metricas.
 
 ## Capacidades
 
-- Clasificacion binaria de pares de frases en ingles: parafrasis (1) o no parafrasis (0).
-- Deteccion de similitud semantica a nivel de oracion, limitada a pares de hasta 64 tokens combinados.
-- Salida de logits con softmax interpretable como probabilidad de cada clase.
-- No soporta generacion de texto, tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multimodales (vision, audio) ni modo de razonamiento extendido.
-- Multilingue: no; solo ingles.
+- Clasificacion binaria de pares de frases en ingles: decide si dos oraciones son parafrasis o no.
+- Salida de probabilidades calibradas de forma aproximada mediante softmax sobre dos logits.
+- Procesamiento de pares con el formato `[CLS] frase1 [SEP] frase2 [SEP]` y `token_type_ids` diferenciados.
+- Inferencia determinista en bf16 y fp32 (misma prediccion en todos los pares de validacion y test segun el autor).
+- No soporta generacion de texto, razonamiento multi-paso, tool calling ni function calling.
+- No tiene capacidades multimodales (vision, audio) ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles; no se documenta transferencia a otros idiomas.
 
 ## Casos de uso
 
-- Deduplicacion de preguntas en foros o FAQs: dado un par de preguntas de usuario, el modelo estima la probabilidad de que sean la misma pregunta, permitiendo agrupar hilos duplicados en ingles. Adecuado por su bajo coste computacional y su salida probabilistica calibrada de forma aproximada.
-- Deteccion de contenido duplicado en corpus de noticias: comparar titulares o primeras frases de articulos para marcar posibles republicaciones, usando el umbral de probabilidad como filtro configurable.
-- Preprocesamiento de datasets de NLP: identificar pares parafrasticos para construir pares positivos en tareas de similitud semantica o entrenamiento contrastivo, siempre que los pares no superen 64 tokens.
-- Moderacion de contenido basada en reformulaciones: detectar cuando un usuario reformula una frase prohibida para evadir filtros lexicos, comparando el mensaje contra una lista de referencia.
-- Enrutamiento de tickets de soporte: agrupar incidencias entrantes por similitud con tickets historicos resueltos, reduciendo la carga de triaje manual en ingles.
-- Evaluacion de sistemas de resumen o traduccion: medir si una hipotesis es parafrasis de una referencia como metrica auxiliar de calidad, aunque con las reservas propias de un modelo entrenado en noticias.
+- Deduplicacion de contenidos: comparar titulares o resumenes de noticias en ingles para detectar articulos que cubren el mismo hecho, usando el clasificador como filtro previo a una revision humana.
+- Deteccion de parafrasis en control de calidad de traducciones: verificar que dos versiones de una misma frase en ingles mantienen el mismo significado antes de publicarlas.
+- Agrupacion de preguntas frecuentes: agrupar preguntas de usuarios que reformulan la misma consulta, alimentando un sistema de FAQ o de enrutamiento a respuestas existentes.
+- Filtrado en pipelines de datos de entrenamiento: eliminar pares de frases casi identicas en corpus de instrucciones o de dialogo para reducir redundancia antes de entrenar otros modelos.
+- Evaluacion de sistemas de resumen o reescritura: medir si la salida de un sistema de parafraseo conserva el significado de la entrada original en ingles.
+- Deteccion de plagio a pequena escala: comparar fragmentos de texto cortos (hasta 64 tokens por par) para senalar posibles reescrituras.
+- Componente de un pipeline de moderacion o busqueda semantica ligera: al ser un modelo de 109 M de parametros, puede ejecutarse en CPU en entornos con recursos limitados para tareas de comparacion masiva.
 
 ## Benchmarks y rendimiento
 
-| Split | Accuracy | F1 (parafrasis) | Tamano |
-|---|---|---|---|
-| Validacion | 0.8652 | 0.9050 | 408 pares |
-| Test | 0.8406 | 0.8844 | 1.725 pares |
+Resultados publicados por el autor en la model card (exactitud y F1 de la clase parafrasis):
 
-El autor reporta ademas que reentrenar la misma configuracion con diez semillas distintas (1-10) produce accuracy de validacion 0.8478 ± 0.0123 y accuracy de test 0.8260 ± 0.0121 (media ± desviacion tipica). El modelo publicado queda por encima de esa media, lo que sugiere cierta varianza favorable en la semilla 42. No se aportan comparaciones con otros modelos en la informacion disponible.
+| Split | Exactitud | F1 (parafrasis) |
+|---|---|---|
+| Validacion (408 pares) | 0,8652 | 0,9050 |
+| Test (1.725 pares) | 0,8406 | 0,8844 |
+
+El autor indica ademas que reentrenar la misma configuracion con diez semillas distintas (1-10) da una exactitud de validacion de 0,8478 ± 0,0123 y de test de 0,8260 ± 0,0121, y que este checkpoint concreto queda por encima de esa media. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0.4-0.5 GB en fp32 (109 M parametros), menos de 0.3 GB en fp16/bf16.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso CPU son viables para lotes pequenos.
-- Cabe holgadamente en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: `transformers` (PyTorch), `optimum` para exportacion a ONNX, y servidores de inferencia como TGI o vLLM aunque no estan oficialmente soportados por el autor.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano y la longitud de secuencia (64 tokens) se espera un throughput alto en GPU y aceptable en CPU, pero sin cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 y 0,25 GB en bf16/fp16 para los pesos; con activaciones y batch pequeno, menos de 1 GB en total.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; funciona en tarjetas consumer como GTX 1650, RTX 3060, RTX 4090, y tambien en A100/H100 sin aprovechar su capacidad.
+- Cabe holgadamente en GPU consumer e incluso en CPU para lotes pequenos; el autor verifico la carga en CPU con transformers 4.57.6.
+- Opciones de despliegue: transformers con `AutoModelForSequenceClassification`, ONNX Runtime, TorchScript o servicios de inferencia ligeros; vLLM y TGI no son adecuados porque estan orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en GPU y moderado en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goko077/bert-base-uncased-mrpc-cls | 109 M | 64 tokens (entrenamiento) | Clasificacion de parafrasis | Apache 2.0 | Hugging Face, 0 descargas |
-| google-bert/bert-base-uncased | 110 M | 512 tokens | Modelo base, sin ajuste a MRPC | Apache 2.0 | Hugging Face, ampliamente usado |
-| textattack/bert-base-uncased-MRPC | 109 M | 128 tokens tipicamente | Clasificacion de parafrasis | Apache 2.0 | Hugging Face, referencia habitual en MRPC |
+| goko077/bert-base-uncased-mrpc-cls | 109,5 M | 64 tokens por par | Clasificacion de parafrasis (MRPC) | Apache 2.0 | Hugging Face |
+| google-bert/bert-base-uncased | 110 M | 512 tokens | Modelo base, sin cabeza de clasificacion | Apache 2.0 | Hugging Face |
+| RoBERTa base ajustado en MRPC | no disponible | 512 tokens | Clasificacion de parafrasis | MIT (RoBERTa) | Hugging Face |
 
-No se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada para una comparacion numerica directa; las cifras de `textattack/bert-base-uncased-MRPC` no se citan aqui para no inventar datos.
+No se dispone de resultados de benchmarks comparativos entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- MRPC es un conjunto pequeno (3.668 pares de entrenamiento) y proviene de texto periodistico en ingles; la transferencia a otros dominios (legal, medico, conversacional) no esta garantizada.
-- El modelo predice "parafrasis" con mas frecuencia que la tasa real: 71.4% de los pares de test frente al 66.5% real, lo que implica un sesgo hacia la clase positiva y posibles falsos positivos.
-- La longitud de contexto de 64 tokens en entrenamiento es muy restrictiva; frases largas se truncan y pueden perder informacion critica.
-- Solo soporta ingles; no hay capacidades multilingues.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si hay riesgo de clasificaciones erroneas en pares ambiguos o con negacion.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo tiene 0 descargas y no ha pasado por validacion de la comunidad.
-- No se han publicado evaluaciones de sesgo ni de robustez frente a adversarial examples.
+- MRPC es un conjunto pequeno (3.668 pares de entrenamiento) y procede de texto periodistico en ingles, por lo que la transferencia a otros dominios (legal, medico, conversacional) no esta garantizada.
+- El modelo predice "parafrasis" con mas frecuencia de la real: 71,4% de los pares de test frente al 66,5% real, lo que implica un sesgo hacia la clase positiva.
+- Ventana de contexto muy corta (64 tokens por par); los pares mas largos se truncan y pueden perder informacion relevante.
+- Solo ingles; no se ha evaluado su comportamiento en otros idiomas.
+- Riesgo de alucinacion no aplicable en sentido estricto (no genera texto), pero si puede producir clasificaciones erroneas con alta confianza en pares ambiguos o fuera de dominio.
+- La tokenizacion lenta (`use_fast=False`) altera la truncacion en 157 de los 2.133 pares de validacion y test y baja la exactitud de test a 0,8394; debe usarse el tokenizador rapido por defecto para reproducir los resultados.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el modelo en el dominio concreto antes de produccion.
+- El repositorio tiene muy poca traccion (37 descargas, 0 likes) y no hay evidencia de mantenimiento futuro.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/goko077/bert-base-uncased-mrpc-cls
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
 - Dataset GLUE/MRPC: https://huggingface.co/datasets/nyu-mll/glue
-- Paper de BERT: https://arxiv.org/abs/1810.04805
+- Paper original de BERT: https://arxiv.org/abs/1810.04805
 - Paper de GLUE: https://arxiv.org/abs/1804.07461

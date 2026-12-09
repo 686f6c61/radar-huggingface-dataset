@@ -2,54 +2,51 @@
 
 ## Resumen
 
-Gemma-4-E2B-it INT4 (OpenVINO) es una distribución optimizada del modelo vision-language Gemma-4-E2B-it de Google, publicada por open-edge-platform (Intel) en formato OpenVINO IR con cuantización INT4 de pesos. El artefacto está pensado para inferencia en el borde (edge) sobre hardware Intel, con soporte para CPU, GPU y NPU mediante OpenVINO GenAI, y para CPU/GPU a través de Intel DLStreamer. El caso de uso principal que documenta el autor es la descripción en lenguaje natural de vídeo de cámaras de tráfico en entornos de ciudad inteligente (smart city) y metro.
+Gemma-4-E2B-it INT4 (OpenVINO) es una distribución pre-cuantizada y pre-exportada del modelo vision-lenguaje Gemma-4-E2B-it de Google, publicada por open-edge-platform (Intel) en formato OpenVINO IR. El artefacto está pensado para ejecutar comprensión imagen-texto y descripción de vídeo en hardware Intel (CPU, GPU y, mediante un build separado, NPU) sin necesidad de exportar ni cuantizar localmente. Se distribuye con un caso de uso de referencia orientado a ciudades inteligentes: descripción en lenguaje natural de flujos de tráfico a partir de secuencias de vídeo de cámaras urbanas.
 
-El modelo resuelve el problema de ejecutar un VLM multimodal en equipos cliente (AI PCs y dispositivos de borde) sin necesidad de exportación ni cuantización local: los artefactos ya vienen pre-exportados y pre-cuantizados. La arquitectura base es la "Gemma 4 edge client architecture" de Google, descrita por el autor como diseñada para razonamiento multimodal eficiente en el lado cliente. La información disponible no detalla el número exacto de parámetros, la longitud de contexto ni la composición del dataset de entrenamiento.
+El modelo base pertenece a la familia Gemma 4 "edge client" de Google, diseñada para razonamiento multimodal eficiente en AI PCs. Esta variante concreta aplica compresión de pesos a INT4 y se integra con OpenVINO GenAI y con Intel DLStreamer, lo que permite construir pipelines de vídeo-analítica con inferencia local. El repositorio incluye scripts de descarga, una muestra en Python y un vídeo de prueba de 10 segundos.
 
-La relevancia actual reside en la combinación de un VLM de Google con el stack de inferencia de Intel (OpenVINO GenAI y DLStreamer), orientado a despliegues de videovigilancia y análisis de tráfico en tiempo real sobre hardware de borde, un nicho donde las alternativas suelen requerir GPU de datacenter.
+Es relevante ahora porque acerca un VLM multimodal de Google al despliegue en el borde (edge) sobre hardware de consumo y estaciones de trabajo Intel, con licencia MIT para el artefacto y soporte directo en herramientas de streaming de vídeo. La información pública disponible es escasa en cuanto a arquitectura interna, número de parámetros y benchmarks; esta ficha lo indica explícitamente donde corresponde.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (Gemma 4 edge client architecture, Google); transformer multimodal, detalles no disponibles |
+| Arquitectura | Vision-language model (VLM) basado en transformer; detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | INT4 (compresión de pesos); artefactos separados para CPU/GPU y para NPU |
 | Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (pre-exportado y pre-cuantizado); tokenizer/detokenizer en formato OpenVINO |
-| Framework de inferencia | OpenVINO GenAI (CPU, GPU, NPU); Intel DLStreamer (CPU, GPU) |
-| Modelo base | google/gemma-4-E2B-it |
-| Pipeline | image-text-to-text |
+| Formato de pesos | OpenVINO IR (pre-exportado); tokenizer en formato OpenVINO Tokenizers |
 
 ## Arquitectura y entrenamiento
 
-El autor describe el modelo base como un vision-language model de Google basado en la "Gemma 4 edge client architecture", concebida para razonamiento multimodal eficiente en AI PCs y dispositivos cliente. La información proporcionada no especifica la arquitectura interna (número de capas, tipo de atención, mecanismo de fusión visión-lenguaje), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base es Gemma-4-E2B-it, un vision-language model de Google orientado a razonamiento multimodal en el cliente ("edge client architecture"). La información proporcionada no detalla el número de parámetros, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se especifican innovaciones de atención o decodificación.
 
-La innovación técnica destacable de esta distribución no está en el entrenamiento, sino en el empaquetado para despliegue: se ofrecen dos artefactos OpenVINO IR pre-cuantizados en INT4, uno orientado a CPU/GPU (`OpenVINO/gemma-4-E2B-it-int4-ov`) y otro optimizado para NPU (`OpenVINO/gemma-4-E2B-it-int4-cw-ov`). El script de descarga re-convierte el tokenizer y detokenizer con la versión activa de OpenVINO Tokenizers si el tokenizer incluido es más reciente que el runtime, evitando un fallo del elemento `gvagenai` al cargarlo. El sample de DLStreamer procesa vídeo de una cámara de tráfico y superpone subtítulos descriptivos sobre los fotogramas.
+Lo que sí está documentado es el proceso de distribución: el artefacto es una conversión pre-cuantizada a INT4 y exportada a OpenVINO IR por el equipo de OpenVINO, de modo que el usuario no necesita ejecutar exportación ni cuantización. Existen dos builds: uno para CPU/GPU (OpenVINO/gemma-4-E2B-it-int4-ov) y otro optimizado para NPU (OpenVINO/gemma-4-E2B-it-int4-cw-ov). El pipeline incluye tokenizer y detokenizer en formato OpenVINO; si el tokenizer incluido es más reciente que el runtime activo, el script lo reconvierte con el paquete OpenVINO Tokenizers para evitar fallos del elemento `gvagenai` al cargarlo.
 
 ## Capacidades
 
-- Descripción de vídeo e imagen en texto libre a partir de un prompt en lenguaje natural (pipeline image-text-to-text).
-- Comprensión visual de escenas urbanas: vehículos, peatones, flujo de tráfico, pasos de cebra.
-- Generación de subtítulos continuos superpuestos sobre flujos de vídeo (integración con DLStreamer).
-- Respuesta a preguntas visuales (visual question answering) sobre fotogramas o secuencias de vídeo.
-- Procesamiento por lotes de fotogramas con muestreo configurable (`FRAME_STRIDE` en el sample).
-- Ejecución en CPU, GPU y NPU mediante OpenVINO GenAI; en CPU/GPU mediante DLStreamer.
-- Capacidades de tool calling, agentes, matemáticas, código o audio: no disponibles en la información proporcionada.
-- Multilingüe: no; el modelo declara únicamente inglés (`en`).
+- Comprensión imagen-texto: responde a prompts en lenguaje natural sobre el contenido de imágenes y fotogramas de vídeo.
+- Descripción de vídeo: genera subtítulos continuos de escenas de tráfico (vehículos, peatones, flujo) a partir de un stream de cámara.
+- Respuesta visual a preguntas (VQA) sobre fotogramas, incluyendo conversación multi-turno sobre la escena.
+- Procesamiento periódico de fotogramas con superposición de rótulos descriptivos sobre el vídeo (muestra incluida).
+- Integración con OpenVINO GenAI para inferencia en CPU, GPU y NPU (esta última con el artefacto específico).
+- Integración con Intel DLStreamer para pipelines de vídeo-analítica en CPU y GPU.
+- Soporte de prompts en lenguaje natural para controlar el tipo de descripción solicitada.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Vigilancia de ciudad inteligente: el modelo recibe el flujo de una cámara de tráfico y genera descripciones en lenguaje natural de vehículos, peatones y flujo circulatorio, adecuado porque el artefacto INT4 está optimizado para inferencia en tiempo real sobre hardware Intel de borde.
-- Triaje y monitorización de incidentes: descripción automática de eventos anómalos en la vía (por ejemplo, aglomeraciones o vehículos detenidos) para priorizar la revisión del operador, aprovechando la generación de texto libre sobre fotogramas muestreados.
-- Análisis de tráfico multimodal: registro textual de densidad de vehículos, flujo de peatones y actividad en pasos de cebra, que puede indexarse y consultarse posteriormente como logs en lenguaje natural.
-- Asistencia al operador de sala de control: preguntas y respuestas conversacionales sobre una señal de cámara en directo, usando el modelo como capa de descripción accesible para personal no técnico.
-- Despliegue en AI PCs y equipos de borde sin GPU de datacenter: el artefacto INT4 con OpenVINO GenAI permite ejecutar el VLM en CPU, GPU integrada o NPU de Intel, reduciendo el coste de infraestructura frente a soluciones en cloud.
-- Integración en pipelines de vídeo con DLStreamer: el sample oficial demuestra cómo insertar el modelo como etapa de descripción dentro de un grafo de procesamiento de vídeo GStreamer, con superposición de subtítulos sobre los fotogramas.
-- Prototipado de aplicaciones de videovigilancia en metro y transporte urbano: los scripts de descarga y los samples de OpenVINO GenAI y DLStreamer permiten validar el modelo sobre un clip de vídeo de 10 segundos antes de escalar a un despliegue mayor.
+- Vigilancia de ciudad inteligente: el modelo recibe fotogramas de cámaras de tráfico y genera descripciones en lenguaje natural de intersecciones, vehículos y peatones, adecuado por su naturaleza VLM y su despliegue local en CPU/GPU.
+- Triaje y monitorización de incidentes: descripción automática de escenas anómalas en la vía pública, con el texto generado enviado a un sistema de alertas; encaja por la generación de lenguaje libre sobre vídeo.
+- Análisis de tráfico: registro multimodal de densidad de vehículos, flujo de peatones y actividad en pasos de cebra, usando el modelo como capa de descripción sobre el pipeline de DLStreamer.
+- Asistencia a operadores: preguntas y respuestas conversacionales sobre feeds de cámara en directo, aprovechando la capacidad de VQA del modelo base.
+- Etiquetado y enriquecimiento de archivos de vídeo: generación de metadatos textuales para bibliotecas de grabaciones urbanas, ejecutable en AI PCs con OpenVINO.
+- Prototipado de aplicaciones multimodales en el borde: servir como componente de referencia para validar pipelines OpenVINO GenAI en CPU, GPU o NPU antes de escalar a otro modelo.
+- Demostraciones y pruebas de integración: el repositorio incluye vídeo de prueba y scripts listos para ejecutar, útil para validar el stack OpenVINO 2026 en hardware Intel.
 
 ## Benchmarks y rendimiento
 
@@ -57,42 +54,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo se distribuye en INT4 y está diseñado para ejecutarse en CPU, GPU integrada y NPU, por lo que no requiere una GPU dedicada de gran capacidad.
-- GPU recomendadas: no se especifican modelos concretos; el autor indica soporte para GPU Intel mediante OpenVINO GenAI y DLStreamer.
-- NPU: requiere el artefacto específico `OpenVINO/gemma-4-E2B-it-int4-cw-ov` y seleccionar `DEVICE = "NPU"` en el sample; DLStreamer no soporta NPU con este artefacto (el smoke test de NPU pasó con OpenVINO 2026.4.1 pero no con la imagen oficial de DLStreamer 2026.2.0).
-- CPU: soportada tanto por OpenVINO GenAI como por DLStreamer.
-- Opciones de despliegue: OpenVINO GenAI (`openvino_genai.VLMPipeline`), Intel DLStreamer; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Requisitos de software: Python 3.11+, FFmpeg para transcodificar el vídeo de muestra, y el stack de runtime OpenVINO indicado en la documentación del repositorio.
+- VRAM estimada: no disponible; al ser INT4 y un modelo de la gama "edge", se espera que quepa en iGPU y NPU de AI PCs, pero no se publican cifras.
+- Hardware soportado oficialmente: CPU, GPU y NPU de Intel mediante OpenVINO GenAI; DLStreamer solo en CPU y GPU.
+- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090, etc.); el foco es hardware Intel con soporte OpenVINO.
+- Compatibilidad con GPU de consumo: probable en iGPU Intel y GPUs integradas; no confirmado para GPUs discretas de terceros.
+- Despliegue: OpenVINO GenAI (`VLMPipeline`) e Intel DLStreamer; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos de software: Python 3.11+, FFmpeg, OpenVINO 2026.4.1 para el smoke test de NPU con DLStreamer; la imagen oficial de DLStreamer 2026.2.0 no superó esa prueba.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-4-E2B-it-int4-ov-dls (esta ficha) | no disponible | no disponible | OpenVINO IR INT4 | MIT | Hugging Face (open-edge-platform) |
-| OpenVINO/gemma-4-E2B-it-int4-ov | no disponible | no disponible | OpenVINO IR INT4 | no disponible en la información | Hugging Face (OpenVINO) |
-| OpenVINO/gemma-4-E2B-it-int4-cw-ov | no disponible | no disponible | OpenVINO IR INT4 (optimizado NPU) | no disponible en la información | Hugging Face (OpenVINO) |
-| google/gemma-4-E2B-it | no disponible | no disponible | PyTorch (Transformers) | no disponible en la información | Hugging Face (Google) |
+| Gemma-4-E2B-it INT4 (OpenVINO) | no disponible | no disponible | imagen-texto, vídeo | MIT | Hugging Face (open-edge-platform) |
+| Gemma-4-E2B-it (base, Google) | no disponible | no disponible | imagen-texto | según model card de Google | Hugging Face (google) |
+| OpenVINO/gemma-4-E2B-it-int4-ov | no disponible | no disponible | imagen-texto | no disponible en la información | Hugging Face (OpenVINO) |
+| OpenVINO/gemma-4-E2B-it-int4-cw-ov (NPU) | no disponible | no disponible | imagen-texto | no disponible en la información | Hugging Face (OpenVINO) |
 
-Los tres artefactos OpenVINO comparten el mismo modelo base y difieren en el destino de hardware (CPU/GPU frente a NPU) y en el empaquetado de muestra (este repositorio incluye el sample de DLStreamer para smart city). No se dispone de datos de rendimiento para comparar numéricamente con alternativas.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas de otros fabricantes para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo declara únicamente inglés; las descripciones y respuestas en otros idiomas no están garantizadas.
-- Sesgos: no se documentan evaluaciones de sesgo en la información disponible; un VLM entrenado con datos de internet puede reflejar sesgos en la descripción de personas y escenas urbanas.
-- Alucinación: al ser un modelo generativo de descripción visual, puede inventar detalles no presentes en el fotograma; en vigilancia e incidentes conviene validar las descripciones con el operador o con detectores deterministas.
-- Contexto: la longitud de contexto no está documentada, lo que impide planificar conversaciones multi-turno largas o secuencias de vídeo extensas.
-- Licencia: el artefacto se publica bajo MIT, pero el modelo base pertenece a Google y puede estar sujeto a sus propios términos de uso; conviene revisar la licencia del modelo base antes de un uso comercial.
-- NPU: el artefacto NPU no funciona con la imagen oficial de DLStreamer 2026.2.0; solo pasó el smoke test con OpenVINO 2026.4.1.
-- Tokenizer: si el tokenizer incluido es más reciente que el runtime OpenVINO activo, es necesario reconvertirlo o el elemento `gvagenai` falla al cargar.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0.0 GB; verificar la integridad de los artefactos antes de usarlo en producción.
-- El sample de DLStreamer procesa un clip de demostración de 10 segundos; no se documentan métricas de latencia ni de throughput para despliegues reales.
+- Idiomas: solo se declara inglés; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación: como VLM generativo, puede describir objetos o eventos inexistentes en la escena; en vigilancia esto es crítico y requiere validación humana.
+- Sesgos: no documentados en la información disponible; cabe esperar los sesgos del dataset de entrenamiento del modelo base.
+- Licencia: el artefacto se publica bajo MIT, pero conviene verificar los términos del modelo base de Google antes de uso comercial.
+- Contexto y parámetros: sin datos públicos de longitud de contexto ni tamaño, lo que dificulta dimensionar despliegues.
+- Dependencia de hardware: el artefacto está optimizado para OpenVINO e Intel; no es portable directamente a otros runtimes sin conversión.
+- Madurez: repositorio con muy pocas descargas (38) y creado recientemente; el soporte NPU con DLStreamer solo pasó un smoke test con OpenVINO 2026.4.1.
+- El tokenizer incluido puede requerir reconversión si el runtime es más antiguo, con riesgo de fallo del elemento `gvagenai`.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para flujos agénticos complejos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/open-edge-platform/gemma-4-E2B-it-int4-ov-dls
+- Hugging Face: https://huggingface.co/open-edge-platform/gemma-4-E2B-it-int4-ov-dls
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Artefacto INT4 para CPU/GPU: https://huggingface.co/OpenVINO/gemma-4-E2B-it-int4-ov
-- Artefacto INT4 optimizado para NPU: https://huggingface.co/OpenVINO/gemma-4-E2B-it-int4-cw-ov
-- Documentación de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
+- Artefacto CPU/GPU: https://huggingface.co/OpenVINO/gemma-4-E2B-it-int4-ov
+- Artefacto NPU: https://huggingface.co/OpenVINO/gemma-4-E2B-it-int4-cw-ov
+- Documentación OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
 - FFmpeg: https://ffmpeg.org/

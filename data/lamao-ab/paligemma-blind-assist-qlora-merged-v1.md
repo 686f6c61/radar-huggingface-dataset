@@ -2,121 +2,130 @@
 
 ## Resumen
 
-PaliGemma Blind-Assist es un modelo de lenguaje y visión (VLM) desarrollado por lamao-ab (Ahmed Boussihmed) como adaptador de asistencia para personas con discapacidad visual. Se construye sobre el modelo base `google/paligemma-3b-mix-224` de Google, fine-tuneado con QLoRA en cuantizacion 4-bit NF4 con doble cuantizacion. El resultado es un checkpoint fusionado y autónomo de aproximadamente 2,92 mil millones de parametros que ocupa 2,10 GB en memoria, optimizado para despliegue en dispositivos de borde como el NVIDIA Jetson Orin Nano.
+PaliGemma-BlindAssist es un ajuste fino mediante QLoRA del modelo vision-lenguaje google/paligemma-3b-mix-224, publicado por el usuario lamao-ab en Hugging Face. El modelo está especializado en tareas de asistencia a personas ciegas y con baja visión: respuesta visual a preguntas (VQA) y descripción de escenas (captioning) sobre imágenes tomadas por esos usuarios. Se entrenó sobre los conjuntos VizWiz, que recogen precisamente fotografías y preguntas reales de esta población, y el resultado se ha fusionado en los pesos base y recuantizado a 4 bits para reducir su huella de memoria.
 
-El modelo esta entrenado sobre el dataset VizWiz, un corpus especifico de preguntas y respuestas visuales realizadas por personas ciegas, y responde a indicaciones como "describe the scene for a visually impaired person". En las metricas del dominio objetivo, el adaptador supera al modelo base en VizWiz-VQA (75,71 frente a 73,95) y mejora sustancialmente en VizWiz-Caps (CIDEr-D de 97,44 frente a 55,31). La relevancia actual de este modelo reside en su enfoque de eficiencia parametrica: consigue un rendimiento casi identico al de un LoRA en precision completa con aproximadamente un tercio del consumo de memoria, lo que facilita su ejecucion local en hardware de consumo o embebido.
+La relevancia práctica del checkpoint está en su perfil de despliegue: con 2,92 mil millones de parámetros y un footprint estático de 2,14 GB, cabe en hardware de borde con memoria limitada, como una NVIDIA Jetson Orin Nano de 8 GB, donde la variante en bfloat16 (5,45 GB) no entra. El autor documenta el coste de esa conversión: la recuantización baja las puntuaciones respecto al adaptador sin fusionar, de 75,86 a 75,45 en VizWiz-VQA y de 103,53 a 102,24 CIDEr-D en las imágenes de test de VizWiz-Captions.
+
+Se trata, por tanto, de un modelo de nicho, orientado a accesibilidad y a inferencia en dispositivo, no de un modelo de propósito general. La arquitectura subyacente es un transformer multimodal con codificador visual SigLIP y decodificador de lenguaje Gemma, y la licencia es la Gemma, con las restricciones que esta implica para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PaliGemma (vision transformer + transformer decoder, basada en SigLIP y Gemma) |
+| Arquitectura | Transformer vision-lenguaje: codificador visual SigLIP + decodificador de lenguaje Gemma (base google/paligemma-3b-mix-224) |
 | Parametros totales | 2.923.466.480 (2,92 B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (max seq de entrenamiento) |
-| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion (checkpoint fusionado) |
-| Idiomas soportados | No disponible (entrenado principalmente en ingles, segun el dataset VizWiz) |
-| Licencia | Gemma (terminos de uso de Google) |
-| Formato de pesos | safetensors (checkpoint fusionado, 4-bit) |
+| Longitud de contexto | No disponible en la informacion proporcionada (longitud maxima de secuencia en entrenamiento: 512 tokens) |
+| Tipos de cuantizacion | 4 bits NF4 con doble cuantizacion y computo en bfloat16 (bitsandbytes); el adaptador se entreno en QLoRA de 4 bits |
+| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base PaliGemma esta orientado principalmente al ingles) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (libreria transformers) |
+| Tamano en disco | 2,29 GB (repo: 2,3 GB) |
+| Footprint estatico tras carga | 2,14 GB (torch.cuda.memory_allocated()); model.get_memory_footprint() reporta 2,10 GB |
+| Precision | 4 bits NF4, doble cuantizacion, computo bfloat16 |
+| Pipeline | image-text-to-text |
+| Pico de VRAM en entrenamiento | 64,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura PaliGemma de Google, que combina un codificador de vision SigLIP con un decodificador Transformer Gemma de 3 mil millones de parametros. El proceso de entrenamiento emplea QLoRA con cuantizacion 4-bit NF4 y doble cuantizacion sobre el modelo base, manteniendo congelados los pesos cuantizados y entrenando un adaptador de bajo rango. El adaptador tiene rango 8, alpha 16 y dropout 0,05, con 11,3 millones de parametros entrenables, lo que representa el 0,385 % del total. Se aplico a las proyecciones q/k/v/o y a las capas gate/up/down del transformer.
+El modelo parte de PaliGemma-3B-mix-224, un transformer multimodal que combina un codificador visual SigLIP con un decodificador de lenguaje Gemma. Sobre esa base se aplico un adaptador LoRA de rango 8 y alpha 16 con dropout 0,05, que entrena 11.298.816 parametros (el 0,385 % del total). El adaptador se aplica tanto al modelo de lenguaje (q/k/v/o_proj y gate/up/down_proj, 126 modulos y 9.805.824 parametros) como al codificador visual (proyecciones q/k/v de SigLIP, 81 modulos y 1.492.992 parametros). El entrenamiento usa QLoRA: la base se cuantiza a 4 bits NF4 con doble cuantizacion y el computo se hace en bfloat16.
 
-El entrenamiento se realizo sobre el dataset VizWiz con 137.678 muestras de entrenamiento y 27.569 de validacion, durante 3 epocas y 3.225 pasos con un batch efectivo de 128 (16 × 8 de acumulacion de gradientes). Se utilizo el optimizador `paged_adamw_8bit` con una tasa de aprendizaje de 2e-4 y programacion coseno con warmup del 3 %. El pico de memoria GPU durante el entrenamiento fue de 64,4 GB y la mejor perdida de validacion fue 1,6723 en el checkpoint 2152. El checkpoint final es el resultado de fusionar el adaptador QLoRA con el modelo base cuantizado, de modo que no requiere BitsAndBytesConfig adicional para cargarse.
+Los datos de entrenamiento son los conjuntos VizWiz, con 137.678 ejemplos de entrenamiento y 27.569 de validacion (semilla 123). El esquema es de 3 epocas (3.228 pasos), batch efectivo de 128 (16 x 8 de acumulacion de gradientes), secuencia maxima de 512 tokens y optimizador paged_adamw_8bit con LR 2e-4 y scheduler coseno con warmup de 0,03. Se selecciono el checkpoint-2152 (final de la epoca 2) por perdida de validacion. Tras el entrenamiento, el adaptador se fusiono en los pesos bfloat16 y el conjunto se recuantizo a 4 bits como checkpoint autonomo. El autor advierte de que QLoRA y la variante LoRA no constituyen una ablacion de una sola variable, pues difieren tambien en optimizador y ruta de carga.
 
 ## Capacidades
 
-- Respuesta a preguntas visuales (VQA) en el dominio de asistencia a personas ciegas, con soporte para respuestas de tipo si/no, numeros, descripciones abiertas y respuestas de "no respondible" cuando la imagen no permite responder.
-- Generacion de descripciones de imagenes (image captioning) con metricas CIDEr-D de 97,44 en VizWiz-Caps, muy por encima del modelo base (55,31).
-- Comprension de imagenes de resolucion 224x224 píxeles gracias al procesador PaliGemma.
-- Mantiene capacidades generales de VQA y captioning fuera del dominio de asistencia, aunque con una ligera degradacion respecto al modelo base (VQAv2 80,72 frente a 81,65; COCO-Caps CIDEr-D 123,34 frente a 131,21).
-- Inferencia en dispositivos de borde con requisitos reducidos de memoria (2,10 GB en memoria).
-- El checkpoint incluye la configuracion de cuantizacion incrustada, por lo que no requiere configuracion adicional de bitsandbytes para su carga.
-- No se menciona soporte explicito de tool calling, function calling, agentes o modo de razonamiento.
+- Respuesta visual a preguntas (VQA) sobre imagenes cotidianas, con especial enfasis en preguntas de usuarios ciegos o con baja vision.
+- Descripcion de escenas (captioning) con longitud media de unas 10 palabras por descripcion en el checkpoint desplegado.
+- Manejo de preguntas sin respuesta posible en la imagen: la tasa de acierto en la categoria "unanswerable" de VizWiz-VQA es del 97,81 % en este checkpoint.
+- Preguntas de tipo si/no y de conteo, con rendimiento medido en VizWiz-VQA (85,62 y 65,45 respectivamente en este checkpoint).
+- Inferencia en dispositivo con memoria limitada gracias a la cuantizacion de 4 bits.
+- Capacidades generales heredadas del modelo base en VQAv2 y COCO-Captions, con una ligera perdida respecto a la base (ver benchmarks).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking, vision adicional, audio: no disponibles.
 
 ## Casos de uso
 
-- Aplicacion movil de asistencia visual: el modelo puede describir el entorno y responder preguntas concretas ("¿hay algun obstaculo delante?", "¿que color es este objeto?") en tiempo real desde un telefono con GPU, gracias a su tamano reducido de 2,10 GB y su cuantizacion 4-bit.
-- Dispositivo wearable para personas con discapacidad visual: integrable en gafas o camaras corporales que capturan imagenes y generan descripciones auditivas mediante sintesis de voz, con latencia aceptable en hardware embebido.
-- Sistema de ayuda en el hogar conectado: un asistente domestico que analiza fotografias de objetos, etiquetas o alimentos y responde preguntas sobre ellos, aprovechando la robustez del modelo en preguntas de tipo "unanswerable" cuando la informacion no esta disponible.
-- Robotica de asistencia: un robot que necesita interpretar escenas y responder a comandos basados en vision, con un modelo lo suficientemente ligero para ejecutarse en una Jetson Orin Nano (compute capability sm_87).
-- Prototipado academico de VLM eficientes: punto de partida para investigacion sobre fine-tuning con QLoRA en el dominio de accesibilidad, dado que el autor publica tanto el checkpoint fusionado como el adaptador LoRA por separado.
-- Despliegue en servidores de inferencia gestionados: el modelo es compatible con plataformas como FriendliAI, que ofrece inferencia de baja latencia y cuantizaciones adicionales (FP4, FP8, INT4, INT8), lo que permite escalarlo a produccion sin infraestructura propia.
+- Asistente de camara para personas ciegas: el usuario fotografia una escena y formula una pregunta en lenguaje natural; el modelo responde en el dispositivo. Es adecuado porque se entreno especificamente sobre VizWiz, que recoge este tipo de consultas reales, y porque su footprint de 2,14 GB permite ejecutarlo en hardware de borde como la Jetson Orin Nano.
+- Descripcion automatica de escenas en aplicaciones de accesibilidad: genera descripciones de unas 10 palabras utiles para dar contexto rapido sobre el entorno (por ejemplo, identificar un producto, un cartel o un obstaculo). Su CIDEr-D de 102,24 en test de VizWiz-Captions respalda esta funcion.
+- Deteccion de informacion ilegible o no respondible: cuando la imagen no contiene la respuesta, el modelo tiende a indicarlo (97,81 % de acierto en la categoria unanswerable), lo que reduce respuestas inventadas en un contexto de asistencia.
+- Lectura asistida de etiquetas y documentos: preguntas de tipo "que pone aqui" o "cuanto cuesta" sobre fotografias de envases, tickets o carteles, apoyandose en las categorias de VQA medidas.
+- Despliegue en dispositivos empotrados de bajo consumo: integracion en gafas o moviles con acelerador modesto mediante transformers y cuantizacion 4 bits, priorizando el footprint reducido sobre la maxima precision.
+- Prototipado de investigacion en accesibilidad: punto de partida para experimentar con adaptadores QLoRA sobre PaliGemma en tareas de asistencia visual, con recetas y metricas documentadas por el autor.
+- Filtrado o triaje de imagenes en pipelines de accesibilidad: clasificar rapidamente si una imagen es respondible o no antes de derivarla a un modelo mayor o a un humano.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, correspondientes a la ejecucion con semilla 123 (media ± desviacion estandar sobre 3 semillas: 42, 123, 7).
-
-**VizWiz-VQA (dominio objetivo)**
+VizWiz-VQA (test):
 
 | Modelo | Overall | Yes/No | Number | Other | Unans. |
 |---|---|---|---|---|---|
-| Base (PaliGemma 3B mix-224) | 73,95 | 88,71 | 66,10 | 66,10 | 91,67 |
-| QLoRA (este modelo) | 75,71 ±0,14 | 86,54 | 63,88 | 66,51 | 97,68 |
+| Base (prompt generico) | 73,95 | 88,71 | 66,10 | 66,10 | 91,67 |
+| Base (prompt de accesibilidad) | 74,83 | 87,16 | 64,63 | 66,40 | 94,52 |
+| QLoRA (media de 3 semillas) | 75,71 ± 0,14 | 86,54 | 63,88 | 66,51 | 97,68 |
 
-**VizWiz-Caps (dominio objetivo)**
+VizWiz-Captions (test):
 
 | Modelo | CIDEr-D | BLEU-4 | METEOR | ROUGE-L | Longitud |
 |---|---|---|---|---|---|
-| Base | 55,31 | 12,07 | 14,08 | 28,76 | 5,03 |
-| QLoRA | 97,44 ±1,45 | 30,63 ±0,29 | 23,30 ±0,35 | 49,33 ±0,38 | 10,24 |
+| Base (prompt generico) | 60,17 | 12,53 | 14,22 | 29,40 | 5,00 |
+| Base (prompt de accesibilidad) | 25,01 | 0,48 | 7,00 | 15,67 | 1,83 |
+| QLoRA (media de 3 semillas) | 103,02 ± 1,18 | 31,39 ± 0,28 | 23,64 ± 0,25 | 50,40 ± 0,32 | 10,18 |
 
-**VQAv2 (dominio general, control)**
+Este checkpoint concreto (semilla 123, fusionado y recuantizado a 4 bits):
 
-| Modelo | Overall | Yes/No | Number | Other |
+| Metrica | Este checkpoint | Adaptador sin fusionar (semilla 123) |
+|---|---|---|
+| VizWiz-VQA test | 75,45 | 75,86 |
+| Captions test CIDEr-D | 102,24 | 103,53 |
+| Captions val CIDEr-D | 97,19 | 98,95 |
+
+Control en dominio general (prompt generico):
+
+| Modelo | VQAv2 overall | VQAv2 Yes/No | VQAv2 Number | VQAv2 Other |
 |---|---|---|---|---|
 | Base | 81,65 | 94,74 | 67,53 | 73,49 |
-| QLoRA | 80,72 ±0,04 | 94,38 | 65,20 | 72,39 |
+| QLoRA | 80,72 ± 0,04 | 94,38 | 65,20 | 72,39 |
 
-**COCO-Caps (dominio general, control)**
-
-| Modelo | CIDEr-D | BLEU-4 | METEOR | ROUGE-L | Longitud |
-|---|---|---|---|---|---|
-| Base | 131,21 | 31,96 | 30,62 | 59,17 | 12,40 |
-| QLoRA | 123,34 ±1,75 | 34,26 ±0,60 | 30,44 ±0,09 | 58,39 ±0,28 | 11,22 |
-
-El modelo QLoRA iguala practicamente al LoRA en precision completa (VizWiz-VQA 75,71 frente a 75,80; CIDEr-D 97,4 frente a 98,1; val loss 1,6723 frente a 1,6655) con aproximadamente un tercio de la huella de memoria.
+La conversion a la representacion desplegada reduce las puntuaciones de la semilla 123 en 0,40 puntos en VizWiz-VQA (intervalo pareado del 95 %: -0,75 a -0,04) y en 1,28 CIDEr-D en las descripciones de test (intervalo: -2,19 a -0,37). En COCO-Captions el autor advierte de que val2014 no es una medida estrictamente fuera de muestra, ya que el 75,3 % de esas imagenes aparecen en los datos de entrenamiento del modelo base.
 
 ## Requisitos de hardware
 
-- Memoria en RAM/VRAM: 2,10 GB segun `model.get_memory_footprint()`, lo que permite inferencia en GPUs de consumo con 4 GB o mas de VRAM.
-- GPUs compatibles: cualquier GPU NVIDIA con soporte CUDA y bitsandbytes. El autor menciona especificamente NVIDIA Jetson Orin Nano (compute capability sm_87), para lo cual hay que compilar bitsandbytes desde fuente.
-- Entrenamiento: pico de 64,4 GB de VRAM, lo que requiere una GPU profesional como A100 (80 GB) o H100, o configuraciones multi-GPU.
-- Opciones de despliegue: transformers con bitsandbytes, plataformas gestionadas como FriendliAI (con cuantizaciones adicionales FP4, FP8, INT4, INT8), y compatible con text-generation-inference y endpoints.
-- Latencia y throughput: no disponibles en la informacion publicada, aunque el tamano del modelo y su cuantizacion 4-bit sugieren inferencia interactiva en hardware de gama media.
+- VRAM estimada para inferencia: alrededor de 2,14 GB de footprint estatico en precision 4 bits NF4, segun la medicion del autor con torch.cuda.memory_allocated().
+- GPU recomendadas: NVIDIA Jetson Orin Nano de 8 GB (objetivo declarado del autor); cualquier GPU consumer con 4 GB o mas de VRAM deberia poder alojarlo, aunque el autor no publica mediciones en otras GPU.
+- Cabe en GPU consumer: si, en tarjetas con al menos 4 GB de VRAM; la variante bfloat16 (5,45 GB) no cabe en la Jetson Orin Nano de 8 GB.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints_compatible segun los tags; llama.cpp, Ollama o vLLM no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Pico de VRAM en entrenamiento: 64,4 GB (referencia para quien quiera reproducir el ajuste).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Dominio | Notas |
+| Modelo | Parametros | Contexto | Rendimiento VizWiz-VQA test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PaliGemma Blind-Assist (este) | 2,92 B | 512 | Gemma | Asistencia a ciegos | QLoRA 4-bit, 2,10 GB en memoria |
-| google/paligemma-3b-mix-224 | 2,92 B | 512 | Gemma | Vision-language general | Modelo base sin fine-tuning especifico |
-| google/paligemma-3b-pt-224 | 2,92 B | 512 | Gemma | Vision-language general | Variante preentrenada, sin fine-tuning por tarea |
+| PaliGemma-BlindAssist QLoRA (este) | 2,92 B | No disponible | 75,45 | Gemma | Hugging Face, 39 descargas |
+| google/paligemma-3b-mix-224 (base) | 2,92 B | No disponible | 73,95 (prompt generico) / 74,83 (prompt accesibilidad) | Gemma | Hugging Face, modelo oficial de Google |
+| Variante LoRA fusionada en bfloat16 (lamao-ab) | 2,92 B | No disponible | 76,05 (fusionada) | Gemma | Hugging Face; no cabe en Jetson Orin Nano (5,45 GB) |
 
-La comparativa se limita a las variantes de PaliGemma porque no se dispone de informacion publicada sobre otros modelos de asistencia a ciegos comparables con los mismos benchmarks (VizWiz). El modelo QLoRA supera al base en el dominio objetivo (VizWiz) y lo iguala en el general con una degradacion minima, a cambio de un footprint de memoria reducido.
+No se dispone de datos de otros modelos de accesibilidad comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia Gemma de Google impone restricciones de uso comercial: no se permite su uso para determinados fines prohibidos (como generar contenido danino) y requiere aceptar los terminos de uso de Google. Verificar los terminos completos antes de desplegar en produccion.
-- El modelo se evaluo principalmente en ingles, segun el dataset VizWiz; no se aportan datos de rendimiento en otros idiomas.
-- Degradacion en dominios generales: en VQAv2 y COCO-Caps el modelo pierde entre 0,9 y 7,9 puntos respecto al base, lo que indica cierto sobreajuste al dominio de asistencia.
-- La cuantizacion 4-bit NF4 puede introducir perdidas de precision en tareas numericas o de razonamiento complejo; el autor reporta una caida en la categoria "Number" de VizWiz-VQA (63,88 frente a 66,10 del base).
-- La resolucion de entrada esta fijada en 224x224 píxeles, lo que limita la lectura de texto pequeno o detalles finos en imagenes.
-- La longitud de contexto de 512 tokens restringe la generacion de descripciones muy largas o dialogos multi-turno extensos.
-- La carga del modelo requiere bitsandbytes y CUDA; en sistemas sin GPU o con GPUs no NVIDIA no funcionara sin modificaciones.
-- El autor no publica informacion sobre sesgos especificos del modelo, aunque al estar entrenado sobre VizWiz (un dataset de preguntas reales de personas ciegas) puede heredar los sesgos de ese corpus.
+- Especializacion estrecha: el ajuste se centra en VizWiz y puede degradar el rendimiento en dominios generales; en VQAv2 baja de 81,65 a 80,72 respecto al modelo base.
+- Coste de la cuantizacion: la recuantizacion a 4 bits reduce las metricas respecto al adaptador sin fusionar (0,40 puntos en VQA y 1,28 CIDEr-D en test), aunque el autor acota el efecto con intervalos pareados.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar respuestas incorrectas; la tasa de acierto en preguntas no respondibles es alta, pero no perfecta (97,81 %), por lo que conviene tratar sus salidas con cautela en un contexto de asistencia.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; los datos VizWiz reflejan la poblacion que los genero y no se documenta un analisis de sesgos.
+- Idiomas: no disponibles; el modelo base PaliGemma esta orientado principalmente al ingles, por lo que el uso en castellano no esta validado.
+- Licencia Gemma: impone restricciones y obligaciones especificas para uso comercial; conviene revisar los terminos de Google antes de desplegarlo en produccion.
+- Longitud de secuencia de entrenamiento limitada a 512 tokens; no se documenta la ventana de contexto efectiva en inferencia.
+- Modelo de autor individual con 39 descargas y 0 likes; no hay validacion independiente de las metricas publicadas.
+- No se documentan capacidades de tool calling, agentes ni multilingues, por lo que no debe asumirse su disponibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lamao-ab/paligemma-blind-assist-qlora-merged-v1
-- Perfil del autor (lamao-ab): https://huggingface.co/lamao-ab
-- Variante LoRA sin fusionar: https://huggingface.co/lamao-ab/paligemma-blind-assist-lora-merged-v1
-- Version preparada para Jetson: https://huggingface.co/lamao-ab/paligemma-blind-assist-jetson-ready
-- Despliegue en FriendliAI (checkpoint QLoRA): https://friendli.ai/models/lamao-ab/paligemma-blind-assist-qlora-merged-v1
-- Despliegue en FriendliAI (variante v1): https://friendli.ai/models/lamao-ab/paligemma-blind-assist-v1
-- Documentacion de PaliGemma (big_vision): https://google-research.github.io/big_vision/big_vision/configs/proj/paligemma/
-- Dataset VizWiz: https://vizwiz.org/
-- Paper de QLoRA: https://arxiv.org/abs/2305.14314
 - Modelo base: https://huggingface.co/google/paligemma-3b-mix-224
+- Variante LoRA fusionada del mismo autor: https://huggingface.co/lamao-ab/paligemma-blind-assist-lora-merged-v1
+- Paper de QLoRA: https://arxiv.org/abs/2305.14314
+- Dataset VizWiz: https://vizwiz.org/
 - Terminos de licencia Gemma: https://ai.google.dev/gemma/terms

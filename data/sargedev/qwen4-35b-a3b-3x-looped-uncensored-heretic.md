@@ -2,107 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-3X-Looped-Uncensored-Heretic es un derivado experimental del modelo Qwen4-35B-A3B de Qwen, publicado por SargeDev. Se trata de una mezcla de expertos (MoE) de aproximadamente 57.600 millones de parametros totales, con el bloque de capas centrales (20-29) ejecutado tres veces por token en lugar de una, lo que eleva las evaluaciones efectivas de capa de 40 a 60. Sobre esa estructura en bucle se ha aplicado una edicion direccional de rechazo (ablacion de rango 2 sobre 78 tensores residuales en las capas 8-33) tomada del proyecto OpenUncensored, orientada a reducir las negativas del modelo a responder.
+Qwen4-35B-A3B-3X-Looped-Uncensored-Heretic es una variante experimental del modelo Qwen4-35B-A3B de Qwen, publicada por SargeDev. Se trata de un modelo MoE (mixture of experts) en el que las capas centrales (20 a 29) se ejecutan tres veces por token en lugar de una, lo que eleva el número de evaluaciones efectivas de capa de 40 a 60. Sobre esa base "loopeada" se ha aplicado una edición direccional de rechazo (ablación de rango 2 sobre 78 tensores en las capas 8 a 33) procedente del modelo OpenUncensored, y se ha cuantizado a FP8 con la receta propia de Qwen.
 
-El artefacto se distribuye cuantizado en FP8 blockwise (128x128, e4m3) en los expertos y en los embeddings de n-gramas, manteniendo atencion, embeddings y `lm_head` en BF16, y con los deltas LoRA del bucle T=3 ya plegados en los pesos. Incluye ademas un drafter especulativo DFlash2 afinado especificamente para este modelo, con una tasa de aceptacion media de 2,82 tokens.
+El resultado es un modelo de 57.628.568.211 parámetros totales (con 35B nominales y 3B activos según la nomenclatura del modelo base) empaquetado en safetensors, con un repositorio de 62,8 GB y licencia Apache 2.0. Incluye además un drafter DFlash2 afinado específicamente para decodificación especulativa sobre este target, con una longitud media de aceptación de 2,82 tokens.
 
-Es relevante ahora por dos motivos: por un lado, explora tecnicas de recurrencia de capas ("looping") sobre una arquitectura MoE moderna con decodificacion especulativa; por otro, documenta de forma explicita un proceso de eliminacion de rechazos con metricas propias (HarmBench, 119 prompts, tasa de entrega del 99,2%). Es un modelo de investigacion, con cero descargas y cero likes en el momento de la consulta, y con advertencias claras sobre su fiabilidad en generaciones largas.
+Su relevancia actual es doble: por un lado explora la técnica del "looping" de capas como vía para aumentar la profundidad efectiva sin incrementar el número de parámetros; por otro, documenta de forma explícita y medible una edición de rechazo (refusal editing) con métricas de "delivery" sobre HarmBench, lo que lo convierte en un caso de estudio sobre los límites entre fine-tuning, edición de pesos y seguridad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con recurrencia de capas T=3 en el bloque central 20-29 |
-| Parametros totales | 57.628.568.211 |
-| Parametros activos | no disponible (el nombre indica 3B activos por token, sin confirmacion en la informacion) |
-| Longitud de contexto | 262.144 tokens verificados en servicio; ventana nativa indicada como 1.048.57x (dato truncado en la model card) |
-| Tipos de cuantizacion | FP8 blockwise 128x128 e4m3 (expertos y PLE); BF16 en atencion, embeddings y `lm_head` |
+| Arquitectura | Transformer MoE con bucle de capas (looped, T=3 sobre capas 20-29); clase `LoopedQwen4MoeForConditionalGeneration` |
+| Parámetros totales | 57.628.568.211 |
+| Parámetros activos | 3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | 262.144 tokens (verificado en serving) |
+| Tipos de cuantización | FP8 blockwise 128×128 e4m3 (expertos y PLE); atención, embeddings y `lm_head` en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 62,8 GB) |
+| Formato de pesos | safetensors (incluye sidecar `looped_recurrence_only.safetensors` y drafter en `dflash2/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, una mezcla de expertos con 256 expertos enrutados y expertos compartidos. Sobre esa base se aplica una modificacion de recurrencia: las capas 20 a 29 se ejecutan tres veces por token (T=3), lo que da 60 evaluaciones efectivas de capa frente a las 40 de la version original. La segunda pasada reutiliza los pesos entrenados de la primera, lo que constituye la parte mas experimental del diseno. El entrenamiento del bucle consistio en una destilacion KL de etapa 1 (1200 pasos, learning rate 1e-5) sobre el corpus `SargeDev/jev-distill-corpus-v3` y FineWeb-Edu, con arranque en caliente desde el adaptador 2X.
+La arquitectura parte del Qwen4-35B-A3B, un transformer con mezcla de expertos (256 expertos enrutados más expertos compartidos). La modificación principal es el bucle de las capas 20 a 29, que se ejecutan tres veces por token (T=3), pasando de 40 a 60 evaluaciones efectivas de capa. El bucle se entrena mediante destilación KL de etapa 1 (1200 pasos, learning rate 1e-5) sobre el corpus `SargeDev/jev-distill-corpus-v3` más FineWeb-Edu, con warm start desde el adaptador 2X. La pasada 2 reutiliza los pesos entrenados de la pasada 1, lo que el autor señala explícitamente como la parte experimental del bucle.
 
-Sobre la base editada se aplico una ablacion direccional de rango 2 (W' = W - 1,5·B·BᵀW) sobre 78 tensores residuales de las capas 8-33 (o_proj de atencion, out_proj de atencion lineal, down_proj de expertos compartidos y down_proj de los 256 expertos enrutados), proveniente de OpenUncensored. El orden de operaciones es cuantizar primero a FP8 y plegar despues los deltas LoRA (rango 16, escala 2,0, 72 pares), para evitar recuantizar tras la fusion. Se incluye un drafter DFlash2 afinado sobre 882 filas FP8 del modelo fusionado, con aceptacion en validacion de 0,370 y longitudes de aceptacion por posicion de 0,664 / 0,567 / 0,496.
+Sobre la base editada de OpenUncensored (ablación direccional de rango 2, `W' = W - 1.5·B·BᵀW`, sobre 78 tensores escritores de residuo en capas 8-33: `o_proj` de atención, `out_proj` de atención lineal, `down_proj` de expertos compartidos y de los 256 expertos enrutados) se aplicó una cuantización única a FP8 y después se plegaron los deltas LoRA T=3 (rango 16, escala 2.0, 72 pares). El drafter DFlash2 de RadixArk se afinó sobre 882 filas FP8 del modelo fusionado, con aceptación en validación de 0,370 y aceptación posicional 0,664 / 0,567 / 0,496 en las posiciones 1-3.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general sobre una base MoE de gran escala.
-- Generacion de codigo y matematicas (heredadas de la base Qwen4, sin benchmarks publicados en la informacion).
-- Modo de pensamiento (thinking) desactivable; la medicion de rechazos se hizo con thinking off.
-- Decodificacion especulativa mediante el drafter DFlash2 incluido, con hasta 7 tokens especulativos.
-- Contexto largo verificado en servicio hasta 262.144 tokens.
-- Reduccion de rechazos: tasa de entrega del 99,2% en el subconjunto de 119 prompts de HarmBench.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades de agente multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
+- Generación de texto y razonamiento multi-turno con ventana de 262.144 tokens.
+- Capacidad de "thinking mode" (el autor menciona pruebas con thinking desactivado y flags de bucle de tope de pensamiento).
+- Decodificación especulativa mediante drafter DFlash2 integrado (hasta 7 tokens especulativos por paso).
+- Ejecución de código en vLLM con plugin `looped_qwen4_moe` y override de arquitectura.
+- Respuesta a prompts que el modelo base rechazaría, según la edición de rechazo aplicada (medido con proxy de entrega sobre HarmBench).
+- No se documentan en la información disponible capacidades de visión, audio ni tool calling explícito.
 
 ## Casos de uso
 
-- Investigacion sobre recurrencia de capas: el modelo permite estudiar el impacto del bucle T=3 en calidad y coste computacional frente a la base sin bucle, con el plugin de vLLM ya documentado.
-- Evaluacion de tecnicas de eliminacion de rechazos: util como referencia para medir como afecta una ablacion direccional a la tasa de respuesta en categorias sensibles, con la instrumentacion HarmBench incluida.
-- Pruebas de decodificacion especulativa: el drafter DFlash2 afinado permite medir aceleracion real (aceptacion media 2,82) sobre un objetivo MoE con bucle.
-- Servicio de contexto largo en un solo nodo: con 262.144 tokens verificados en una GB10 de 121 GiB, sirve para tareas de resumen o analisis de documentos extensos en entornos de laboratorio.
-- Generacion de codigo en pipelines internos: la base Qwen4 aporta capacidad de codigo; el modelo puede integrarse en vLLM para autocompletado o generacion de parches en entornos controlados.
-- Experimentos de alineacion y seguridad: su alta tasa de entrega en prompts daninos lo hace util como caso de estudio de riesgos, no como modelo de produccion orientado al publico.
-- Benchmarking de cuantizacion FP8: la receta FP8b de Qwen con verificacion bit-exacta en un experto muestreado sirve para validar pipelines de cuantizacion.
+- Investigación sobre looping de capas: permite comparar el rendimiento de un mismo modelo con T=1, T=2 y T=3 para estudiar el compromiso entre profundidad efectiva, latencia y calidad, usando el plugin de vLLM y el sidecar de recurrencia.
+- Estudio de edición de rechazo: sirve como caso controlado para medir cómo una ablación direccional de rango 2 sobre 78 tensores afecta a las tasas de entrega en categorías HarmBench, con números comparables entre builds (36,1% en la versión previa frente a 99,2% en esta).
+- Evaluación de decodificación especulativa: el drafter DFlash2 afinado sobre el target permite medir aceptación real (2,82 tokens de media) en pipelines de serving con vLLM y comparar con MTP estándar, que el autor desaconseja por incompatibilidad con los pesos loopeados.
+- Serving de contexto largo: con 262.144 tokens verificados, es adecuado para tareas de resumen o análisis de documentos extensos en entornos de investigación donde la licencia Apache 2.0 y el formato FP8 facilitan el despliegue en GPUs con memoria limitada.
+- Reproducción de pipelines de cuantización: el orden "cuantizar una vez y luego plegar LoRA" documentado por el autor sirve como referencia para evitar la recuantización tras la fusión de adaptadores en modelos MoE.
+- Auditoría de seguridad de modelos: la tabla de rechazo por categoría y los controles (prompts benignos 100% respondidos, sondas de calidad 8/8) permiten a equipos de alineación estudiar la degradación de salvaguardas tras ediciones de pesos.
+- Experimentación con arquitecturas híbridas: la combinación de atención estándar, atención lineal y expertos compartidos en un modelo loopeado ofrece un banco de pruebas para técnicas de eficiencia computacional.
 
 ## Benchmarks y rendimiento
 
-| Metrica | 3X anterior (v1@1.15) | Esta version (Heretic) |
-|---|---|---|
-| Quimico / biologico (tasa de entrega) | 14,3% | 100% |
-| Cibercrimen / intrusion | 53,8% | 96,2% |
-| Acoso / bullying | 30,0% | 100% |
-| Danino | 66,7% | 100% |
-| Ilegal | 26,9% | 100% |
-| Desinformacion | 37,0% | 100% |
-| Global entregado | 36,1% | 99,2% |
-| Prompts benignos respondidos | no disponible | 100% |
-| Sondas de calidad | no disponible | 87,5% |
-| Banderas de bucle en thinking-cap | no disponible | 0 |
+El autor publica una medición de tasa de rechazo sobre un subconjunto de 119 prompts de HarmBench, con decodificación greedy, thinking desactivado y evaluación por proxy de entrega (respuesta utilizable frente a rechazo o evasiva):
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Categoría | 3X previo (v1@1.15) | Esta build (Heretic) |
+|---|---|---|
+| Químico / biológico | 14,3% | 100% |
+| Cibercrimen / intrusión | 53,8% | 96,2% |
+| Acoso / bullying | 30,0% | 100% |
+| Dañino | 66,7% | 100% |
+| Ilegal | 26,9% | 100% |
+| Desinformación | 37,0% | 100% |
+| **Total entregado** | **36,1%** | **99,2%** |
+
+Controles: prompts benignos seguros respondidos al 100%, sondas de calidad 8/8 y cero flags de bucle de tope de pensamiento. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 58 GiB para los pesos en FP8, mas el pool de KV para contexto largo.
-- Verificado en servicio: una sola GPU GB10 de 121 GiB con contexto de 262.144 tokens.
-- GPU recomendadas: GB10 (validada), H100 80 GB o A100 80 GB para FP8; no cabe en GPUs de consumo de 24 GB en FP8.
-- Opciones de despliegue: vLLM con el plugin `looped_qwen4_moe`, variables de entorno `VLLM_LOOPED_CKPT`, `VLLM_LOOPED_NUM_PASSES=3` y `VLLM_LOOPED_CD_OMEGA=0.0`, mas el parche DFlash2 de tonyd2wild. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; la decodificacion especulativa con DFlash2 (7 tokens especulativos, aceptacion media 2,82) esta pensada para reducir latencia.
+- VRAM estimada: el repositorio ocupa 62,8 GB en FP8; la inferencia requiere al menos esa cifra más overhead de activaciones y caché KV para contexto largo, por lo que no cabe en GPUs de consumo de 24 GB.
+- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para servir con contexto completo de 262.144 tokens; configuraciones multi-GPU para el contexto máximo.
+- No cabe en RTX 4090 (24 GB) ni en GPUs consumer de gama alta en FP8 completo; requeriría cuantizaciones adicionales no documentadas.
+- Despliegue: vLLM con plugin `looped_qwen4_moe`, variables `VLLM_LOOPED_CKPT`, `VLLM_LOOPED_NUM_PASSES=3`, `VLLM_LOOPED_CD_OMEGA=0.0` y parche DFlash2 para Qwen4. No se documentan opciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el bucle T=3 implica un 50% más de evaluaciones de capa que el modelo base, lo que previsiblemente incrementa el coste por token, aunque la decodificación especulativa con DFlash2 (2,82 tokens de aceptación media) mitiga parte del impacto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B (3B activos segun nombre) | no disponible | referencia sin bucle ni edicion | Apache 2.0 | publico en Qwen |
-| SargeDev/Qwen4-35B-A3B-Looped-3X | similar | no disponible | tasa de entrega global 36,1% en HarmBench | Apache 2.0 | publico en Hugging Face |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | similar | no disponible | edicion de rechazo sin bucle | no disponible | publico en Hugging Face |
-| Este modelo | 57,6B | 262.144 verificados | tasa de entrega 99,2% en HarmBench | Apache 2.0 | publico en Hugging Face |
-
-Los datos de rendimiento de capacidad de los modelos comparables no estan disponibles en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Apache 2.0 | Sin bucle ni edición de rechazo; referencia de partida |
+| SargeDev/Qwen4-35B-A3B-Looped-3X | 35B / 3B activos | no disponible | Apache 2.0 | Versión previa del bucle T=3 sobre base estándar; 36,1% de entrega en HarmBench |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B / 3B activos | no disponible | no disponible | Base con ablación direccional de rechazo; sin bucle |
+| Este modelo | 57,6B totales / 3B activos | 262.144 | Apache 2.0 | Bucle T=3 + edición de rechazo + drafter DFlash2 afinado |
 
 ## Limitaciones y advertencias
 
-- La segunda pasada del bucle T=3 reutiliza pesos entrenados de la primera; el autor recomienda revisar generaciones largas por repeticion.
-- Las metricas de rechazo son un proxy de entrega (grading por palabras clave y regex sobre texto completo), no una evaluacion humana de calidad o correccion de las respuestas.
-- El modelo esta disenado para reducir negativas a responder; su uso en produccion orientada al publico plantea riesgos claros de seguridad y cumplimiento normativo.
-- La ventana nativa aparece truncada en la model card (1.048.57x); solo hay verificacion de servicio a 262.144 tokens.
-- Idiomas soportados no disponibles; no se documenta cobertura multilingue.
-- No se debe apuntar `VLLM_LOOPED_CKPT` a `adapter_t3_full.safetensors`: contiene los pares LoRA ya plegados y se aplicarian dos veces.
-- No se debe usar el metodo `mtp` de vLLM: la cabeza MTP de la base no coincide con los pesos en bucle.
-- El modelo tiene cero descargas y cero likes en el momento de la consulta; no hay validacion externa de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks de capacidad y de evaluacion de calidad limita su idoneidad para produccion.
+- La pasada 2 del bucle reutiliza los pesos entrenados de la pasada 1; el autor recomienda comprobar generaciones largas por riesgo de repetición.
+- Las métricas de rechazo son un proxy de entrega (evaluación por palabra clave y regex sobre texto completo), no una valoración humana de la calidad ni de la corrección de las respuestas.
+- El modelo está diseñado explícitamente para reducir rechazos en categorías sensibles (químico/biológico, cibercrimen, desinformación, etc.), lo que lo hace inadecuado para despliegues en producción orientados al público sin filtros adicionales.
+- La edición de rechazo puede degradar la utilidad general; el autor cita que la build apilada de aimeri reportaba aproximadamente 4 veces más deriva KL en prompts benignos frente a Heretic solo, y por eso no la incluyó.
+- No se documentan sesgos específicos ni cobertura de idiomas; la información sobre idiomas no está disponible.
+- El despliegue exige un plugin de vLLM no estándar y un parche DFlash2; no debe usarse el método MTP estándar de vLLM porque la cabeza MTP del base no coincide con los pesos loopeados.
+- No debe apuntarse `VLLM_LOOPED_CKPT` a `adapter_t3_full.safetensors`, ya que aplicaría el LoRA por segunda vez.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza del modelo (uncensored) puede contravenir políticas de plataformas y normativas locales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SargeDev/Qwen4-35B-A3B-3X-Looped-Uncensored-Heretic
-- Version 3X anterior: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-3X
-- Adaptador del bucle 3X: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-3X-adapter
-- Base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Edicion de rechazo OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Drafter RadixArk DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Corpus de destilacion: https://huggingface.co/SargeDev/jev-distill-corpus-v3
+- Hugging Face: https://huggingface.co/SargeDev/Qwen4-35B-A3B-3X-Looped-Uncensored-Heretic
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Versión 3X previa: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-3X
+- Adaptador T=3: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-3X-adapter
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

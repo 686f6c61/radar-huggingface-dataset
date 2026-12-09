@@ -5,7 +5,7 @@
   "author": "AiRukua",
   "url": "https://huggingface.co/AiRukua/Kilat2.0-150M-MoE-Base",
   "created_at": "2026-11-15T06:07:11.000Z",
-  "updated_at": "2026-12-05T05:23:48.000Z",
+  "updated_at": "2026-12-08T04:47:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1433,
+  "downloads_30d": 1456,
   "trending_score": 0,
   "parameters": 170765124,
   "parameters_human": "170.8M",

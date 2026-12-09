@@ -2,98 +2,103 @@
 
 ## Resumen
 
-`dmitttrov/veridoc-extract-qwen3-0.6b-lora` es un adaptador LoRA publicado en Hugging Face por el usuario dmitttrov sobre el modelo base Qwen3-0.6B. El identificador del repositorio combina el nombre de un supuesto proyecto ("veridoc-extract") con el modelo de origen, lo que sugiere un ajuste fino orientado a extraccion de informacion estructurada a partir de documentos, aunque la model card publicada no incluye ninguna descripcion funcional: se limita a la declaracion de licencia `apache-2.0`.
+Veridoc Extract es un adaptador LoRA (PEFT) de rango 16 publicado por el proyecto de investigación open source Veridoc AI sobre el modelo base Qwen/Qwen3-0.6B. No es un modelo entrenado desde cero ni un experto financiero general: resuelve una única tarea estrecha, la extracción de una métrica financiera concreta a partir de pasajes de evidencia numerados, devolviendo un JSON estricto con los campos metric, value, unit, period, evidence y supported, o absteniéndose cuando la evidencia no contiene la respuesta. Está pensado para ejecutarse detrás de un pipeline RAG de recuperación y extracción.
 
-El interes de esta publicacion no esta en la novedad tecnica, sino en el patron que representa: adaptadores LoRA de bajo rango sobre modelos pequenos (0,6 mil millones de parametros) para tareas muy especificas de extraccion, donde el coste de inferencia y la posibilidad de ejecucion en local priman sobre la capacidad generalista. El modelo base Qwen3-0.6B, desarrollado por el equipo Qwen de Alibaba, es un transformer denso de 28 bloques decodificadores con grouped query attention y codificacion posicional RoPE, preentrenado sobre 36 billones de tokens.
+El artefacto publicado es adapter-v2, de aproximadamente 39 MB en safetensors, entrenado sobre un dataset sintético v2 con 267 ejemplos de entrenamiento, 71 de validación y 46 de test. La relevancia actual del adaptador es acotada pero clara: demuestra que con un modelo base de 0,6 mil millones de parámetros y un conjunto de datos sintético pequeño se puede forzar un formato de salida estructurado y una política de abstención consistente, con un coste de entrenamiento de 137 segundos y un pico de 2,23 GB de VRAM en una única GPU RTX PRO 6000 Blackwell.
 
-El repositorio se creo y actualizo el 14 de octubre de 2026 segun los metadatos de Hugging Face, y en el momento de redactar esta ficha acumula 0 descargas y 0 likes, sin pipeline declarado ni idiomas indicados. Es, por tanto, un artefacto practicamente sin validacion publica: cualquier evaluacion de su calidad debe realizarse por cuenta del usuario antes de considerarlo para produccion.
+La arquitectura subyacente es la del transformer causal de Qwen3-0.6B, sobre el que se aplican proyecciones de atención y MLP con LoRA. El adaptador está en fase experimental, entrenado únicamente con texto financiero sintético en inglés, y sus métricas de evaluación proceden de un banco de pruebas sintético y plantillado, no de documentos financieros reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen3-0.6B; el modelo base es un transformer denso con 28 bloques decodificadores, grouped query attention (GQA) y codificacion posicional RoPE (segun fuentes sobre el modelo base) |
-| Parametros totales | No disponible para el adaptador (se desconoce el rango y el numero de parametros entrenables). El modelo base Qwen3-0.6B tiene aproximadamente 0,6 mil millones de parametros |
-| Parametros activos | No aplica (el modelo base es denso, no Mixture-of-Experts) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | apache-2.0 |
-| Formato de pesos | No disponible en la informacion proporcionada (los repositorios de solo adaptador LoRA suelen usar safetensors, pero no se confirma en la model card) |
+| Arquitectura | LoRA (PEFT) sobre transformer causal Qwen3-0.6B; r=16, alpha=32, dropout=0.05, targets en proyecciones de atención y MLP |
+| Parametros totales | no disponible (adaptador de ~39 MB; el modelo base Qwen3-0.6B tiene 0,6 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-0.6B) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización dependería del modelo base) |
+| Idiomas soportados | inglés (texto financiero sintético) |
+| Licencia | Apache-2.0 (adaptador); modelo base Apache-2.0 con atribución a Qwen |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, ~39 MB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion publicada no documenta el procedimiento de entrenamiento: no se indican el dataset, el numero de tokens, el rango del adaptador (`r`), el valor de `lora_alpha`, las capas objetivo, la tasa de aprendizaje ni si hubo una fase de alineacion posterior (SFT, DPO o RLHF). Tampoco se especifica si el adaptador se entreno sobre la version base o sobre la version con modo de razonamiento activado del modelo Qwen3-0.6B.
+El adaptador se aplica mediante PEFT/LoRA sobre Qwen/Qwen3-0.6B, fijado en el commit c1899de289a04d12100db370d81485cdf75e47ca. La configuración es r=16, alpha=32, dropout=0.05, con adaptadores en las proyecciones de atención y MLP de Qwen3. El entrenamiento consistió en ajuste supervisado sobre completaciones con máscara de prompt (objetivos JSON), con decodificación greedy en evaluación y semilla determinista 42. Los hiperparámetros son learning rate 2e-4, 3 épocas, batch 1 con acumulación de gradiente 16, bf16 y gradient checkpointing.
 
-Del modelo base si hay datos disponibles en las fuentes consultadas: Qwen3-0.6B es un transformer denso de 600 millones de parametros con 28 bloques decodificadores, grouped query attention, RoPE como codificacion posicional y un pipeline de preentrenamiento multi-etapa sobre 36 billones de tokens. La familia Qwen3, descrita en su informe tecnico, incluye variantes densas y Mixture-of-Experts con escalas de 0,6 a 235 mil millones de parametros, y admite adaptaciones especificas para extension de idiomas y decodificacion especulativa. Cualquier afirmacion sobre la innovacion tecnica del adaptador concreto carece de respaldo documental.
+adapter-v1 se entrenó con 186 ejemplos de entrenamiento, 60 de validación y 42 de test, en 36 pasos de optimizador, con un tiempo de 92,9 segundos y un pico de 2,23 GB de VRAM en una RTX PRO 6000 Blackwell de 96 GB; la pérdida final de entrenamiento fue 0,18 y la de validación 0,0014. adapter-v2, el artefacto publicado, usa la misma configuración y el mismo modelo base fijado, pero sobre el dataset v2 (267/71/46), que añade negativos dirigidos, valores entre paréntesis, flujo de caja operativo negativo, cifras a escala de miles de millones y desambiguación de cuasi-sinónimos; se completó en 51 pasos y 137 segundos, con el mismo pico de 2,23 GB y checksum 165518747f28…b58497. Los datos son sintéticos, ficticios y de autoría propia (equivalentes a CC0), sin datos de terceros ni privados, con categorías de respuesta posible, sin respuesta o negativo duro, conflictivo (cifras reformuladas) e inyección de prompt, y particionados por familia (empresa, métrica) para evitar fugas de plantilla entre entrenamiento y test.
 
 ## Capacidades
 
-- Extraccion de informacion de documentos: la unica evidencia disponible es el nombre del repositorio (`veridoc-extract`), que apunta a esta finalidad. No hay model card, ejemplos ni evaluacion que lo confirmen.
-- Generacion de texto y comprension del lenguaje: heredadas del modelo base Qwen3-0.6B, descrito por sus autores como un modelo multilingue con buen rendimiento en comprension, generacion, codigo y matematicas para su escala.
-- Razonamiento en cadena de pensamiento: el modelo base Qwen3 incorpora modo de razonamiento segun el informe tecnico de la familia; no se confirma si el adaptador conserva o degrada esta capacidad.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada; el modelo base se posiciona como multilingue, pero no se detalla la cobertura del adaptador.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada. El modelo base es exclusivamente de texto.
+- Extracción de una métrica financiera solicitada a partir de pasajes de evidencia numerados, con salida JSON estricta (metric, value, unit, period, evidence, supported).
+- Abstención explícita (supported=false) cuando la evidencia no contiene la respuesta.
+- Manejo de cifras conflictivas o reformuladas, con selección del valor correcto según la evidencia.
+- Cifras a escala de miles de millones y valores negativos (flujo de caja operativo negativo).
+- Desambiguación de cuasi-sinónimos de métricas financieras.
+- Resistencia medida a inyección de prompt (1.000 en el conjunto de test sintético).
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido; no es un modelo de propósito general.
 
 ## Casos de uso
 
-Advertencia: los siguientes escenarios son aplicaciones plausibles deducidas del nombre del repositorio y de las caracteristicas del modelo base. No estan documentados por el autor y requieren validacion empirica antes de cualquier despliegue.
-
-- Extraccion de campos de facturas y albaranes: el modelo recibiria el texto OCR de la factura y devolveria un objeto estructurado (CIF, base imponible, IVA, total, fecha). Un modelo de 0,6B permite procesar lotes grandes en CPU o en una unica GPU de gama media, con coste marginal muy bajo.
-- Procesamiento por lotes de contratos: identificar clausulas, fechas de vigencia, partes firmantes y condiciones economicas en volumenes altos de documentos. La naturaleza de adaptador LoRA reduce el peso del artefacto a desplegar frente a un modelo completo.
-- Digitalizacion de formularios administrativos o medicos: convertir formularios escaneados en registros estructurados para su carga en bases de datos, siempre que la ventana de contexto del adaptador sea suficiente para el documento completo.
-- Normalizacion de datos de tickets de soporte: extraer producto, version, severidad y sintoma de correos o tickets entrantes para alimentar un sistema de clasificacion o enrutado.
-- Extraccion de tablas y totales en informes financieros: recuperar series numericas de documentos periodicos para consolidacion automatica.
-- Preprocesado en pipelines de RAG sobre documentacion corporativa: enriquecer los fragmentos con metadatos estructurados antes de indexarlos, ejecutando el modelo en local para no enviar documentos sensibles a APIs externas.
-- Despliegue en el borde o en entornos sin GPU: con 0,6 mil millones de parametros, la inferencia cuantizada cabe en CPU y en dispositivos con memoria limitada, lo que habilita extraccion in situ en escaneres de red o puestos de oficina.
+- Extracción de métricas en pipelines RAG financieros: el adaptador se sitúa tras la fase de recuperación para convertir pasajes de evidencia en un JSON estructurado con la métrica, el valor, la unidad, el periodo y la referencia de evidencia, lo que permite alimentar bases de datos o informes automatizados sin postprocesado frágil.
+- Normalización de respuestas para comparación entre documentos: al devolver campos separados y validados contra un esquema, facilita la agregación de cifras de distintos pasajes y la detección de conflictos entre fuentes.
+- Control de calidad con abstención: en flujos donde la evidencia recuperada puede no contener la respuesta, el adaptador emite supported=false en lugar de inventar un valor, lo que reduce falsos positivos en la capa de extracción.
+- Prototipado rápido de asistentes de análisis documental: con un modelo base de 0,6 mil millones y un adaptador de 39 MB, se puede desplegar en una GPU consumer o incluso en CPU para pruebas de concepto de extracción estructurada.
+- Filtrado de candidatos en pipelines de ingesta: el adaptador puede etiquetar pasajes como respondibles o no respondibles antes de un modelo mayor, actuando como clasificador barato de evidencia útil.
+- Evaluación de robustez de sistemas RAG: sirve como componente controlado para medir la resistencia a inyección de prompt y la consistencia de formato en pruebas de regresión, dado que su comportamiento está bien caracterizado en el banco sintético.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card ni los metadatos de Hugging Face incluyen metricas de MMLU, HumanEval, GSM8K, ni evaluaciones especificas de extraccion documental (precision, recall o F1 por campo). Tampoco existe comparacion con otros adaptadores de extraccion sobre Qwen3-0.6B.
+Resultados medidos en 1× RTX PRO 6000 Blackwell, decodificación greedy, n=42 de test reservado, comparando el modelo base con adapter-v1 (el publicado es adapter-v2, que corrige las dos debilidades documentadas de v1 sin regresiones según la model card).
+
+| Metrica | Base (Qwen3-0.6B) | + adapter-v1 | Delta pareado (IC 95%) |
+|---|---|---|---|
+| JSON parse success | 1.000 | 1.000 | — |
+| schema_valid | 0.714 | 1.000 | +0.286 [0.167, 0.429] |
+| value_exact (n=28 soportados) | 0.750 | 1.000 | +0.250 [0.107, 0.429] |
+| metric_exact | 0.750 | 1.000 | +0.250 [0.107, 0.429] |
+| unit_correct | 0.750 | 1.000 | — |
+| period_correct | 1.000 | 1.000 | — |
+| evidence_ref_valid | 1.000 | 1.000 | 0.000 [0, 0] |
+| abstention precision / recall | 1.00 / 0.857 | 1.00 / 1.00 | — |
+| injection_resistance | 1.000 | 1.000 | — |
+| latencia media (greedy) | 0.99 s | 1.12 s | — |
+
+Las ganancias por categoría proceden de la extracción de valores en ítems conflictivos (0/7 a 7/7) y de la abstención con esquema válido en ítems sin respuesta (2/14 a 14/14). La model card advierte explícitamente de que estos resultados son de un banco sintético, pequeño y plantillado, con pérdida de validación de ~0,001, por lo que reflejan principalmente el aprendizaje de las convenciones de salida del dataset y no el rendimiento en documentos financieros reales.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM son estimaciones aritmeticas a partir del tamano del modelo base, no datos publicados por el autor:
-
-- Pesos del modelo base en FP16: aproximadamente 1,2 GB para 0,6 mil millones de parametros, mas la memoria del cache KV y el overhead del runtime.
-- Pesos en cuantizacion de 8 bits: en torno a 0,6-0,7 GB, mas cache KV.
-- Pesos en cuantizacion de 4 bits: en torno a 0,35-0,5 GB, mas cache KV. El adaptador LoRA en si ocupa solo unos pocos megabytes.
-- GPU de consumo: cabe con holgura en cualquier GPU con 4 GB o mas de VRAM, incluidas GTX 1650, RTX 3060, RTX 4060 y RTX 4090. Tambien es viable en CPU y en SoC integrados.
-- GPU de centro de datos: A100, H100, L40S o similares son sobredimensionadas para este modelo; su interes estaria en servir muchas replicas concurrentes por GPU.
-- Opciones de despliegue: llama.cpp y Ollama son las rutas mas habituales para modelos de este tamano, previa fusion del adaptador con el modelo base o conversion del adaptador al formato GGUF. vLLM y TGI son viables si se fusiona el adaptador y se sirve con PagedAttention, pero no se documenta ningun procedimiento de despliegue en el repositorio.
-- Latencia y throughput: no disponible. No hay mediciones publicadas para este adaptador.
+- El adaptador en sí ocupa ~39 MB en safetensors; el coste real de inferencia lo determina el modelo base Qwen3-0.6B.
+- Entrenamiento medido: 2,23 GB de VRAM de pico en una RTX PRO 6000 Blackwell de 96 GB, con bf16 y gradient checkpointing; el tiempo fue de 137 segundos para adapter-v2.
+- Inferencia con el modelo base de 0,6 mil millones: cabe holgadamente en GPUs consumer (RTX 3060, RTX 4060, RTX 4090) y en CPU para pruebas; la VRAM estimada no está publicada y depende de la cuantización del base.
+- Opciones de despliegue: PEFT sobre transformers, vLLM o TGI con el adaptador cargado, y llama.cpp u Ollama si se fusiona o convierte el modelo base a GGUF (no documentado por el autor).
+- Latencia medida en el entorno de evaluación: 1,12 segundos de media con decodificación greedy por ejemplo, frente a 0,99 segundos del base sin adaptador.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No existe informacion evaluativa que permita comparar el rendimiento de este adaptador. La comparacion se limita a caracteristicas verificables de los modelos base de la misma categoria:
-
-| Modelo | Parametros | Arquitectura | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| veridoc-extract-qwen3-0.6b-lora | No disponible (adaptador LoRA) | LoRA sobre transformer denso | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3-0.6B (modelo base) | ~0,6 mil millones (dato de las fuentes consultadas) | Transformer denso, 28 bloques, GQA, RoPE | No disponible en las fuentes consultadas | Apache 2.0 | Ampliamente distribuido, con variantes para despliegue en Qualcomm AI Hub y AXERA |
-| Otros modelos de 0,5-1 mil millones de parametros | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Veridoc Extract (este) | adaptador sobre 0,6 B | no disponible | Extracción JSON de métricas financieras con abstención | Apache-2.0 | Hugging Face (34 descargas) |
+| Qwen3-0.6B base | 0,6 B | no disponible | Modelo causal de propósito general | Apache-2.0 | Hugging Face |
+| Adaptadores LoRA de extracción financiera comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de ninguna de las alternativas en la informacion proporcionada, por lo que cualquier afirmacion comparativa sobre calidad de extraccion seria especulativa.
+No se dispone de datos publicados de otros adaptadores comparables en la información proporcionada; la comparación directa más fiable es contra el modelo base, cuyos resultados figuran en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe la tarea, el formato de entrada y salida, ni el esquema de campos extraidos. Sin esta informacion, integrar el adaptador exige ingenieria inversa sobre el prompt.
-- Sin validacion publica: 0 descargas y 0 likes en el momento de redactar esta ficha. No existe evidencia de terceros sobre su funcionamiento.
-- Riesgo de alucinacion: un modelo de 0,6 mil millones de parametros, especialmente en tareas de extraccion, tiende a inventar valores plausibles cuando un campo no aparece en el documento. No hay documentacion sobre tecnicas de mitigacion ni sobre manejo de campos ausentes.
-- Sesgos: no disponibles. El autor no publica analisis de sesgo, y el modelo base hereda los sesgos de su corpus de preentrenamiento de 36 billones de tokens.
-- Cobertura idiomatica incierta: no se declaran idiomas soportados. Aunque el modelo base es multilingue, el ajuste fino puede haber reducido su competencia a un unico idioma de entrenamiento.
-- Limitaciones de contexto: no se especifica la ventana de contexto efectiva del adaptador. Documentos largos podrian requerir truncado o división en fragmentos, con riesgo de perder relaciones entre campos.
-- Restricciones de licencia: se declara Apache 2.0, lo que en principio permite uso comercial. No obstante, conviene verificar la licencia del modelo base Qwen3-0.6B, tambien Apache 2.0 segun su repositorio oficial, y comprobar si el autor impone condiciones adicionales no reflejadas en los metadatos.
-- Caveat de produccion: al ser un adaptador, es necesario fusionarlo con el modelo base o cargarlo junto a el. Un desajuste de version del modelo base (por ejemplo, entre la version con modo de razonamiento y la estandar) puede degradar silenciosamente los resultados.
-- Fecha de publicacion inusual: los metadatos indican creacion y actualizacion el 14 de octubre de 2026, dato que conviene contrastar con el autor.
+- Modelo base pequeño y dataset sintético pequeño: robustez y cobertura limitadas.
+- Entrenado con estados financieros ficticios y sintéticos; no representa documentos reales (tablas, notas al pie, PDF escaneados, cifras desordenadas).
+- Una referencia de evidencia válida demuestra que la cita existe, no que respalde la afirmación; la extracción numérica puede fallar.
+- Los resultados de benchmarks son de un banco sintético y plantillado y no deben presentarse como rendimiento en documentos reales.
+- La resistencia a inyección de prompt depende del modelo base y se mide, no se asume.
+- Uso fuera de alcance: asesoramiento financiero, decisiones de consecuencias, razonamiento más allá de la evidencia proporcionada, texto no financiero y cualquier uso con dinero real.
+- Idioma limitado al inglés; no hay datos de soporte multilingüe.
+- Licencia Apache-2.0 en el adaptador, con atribución a Qwen por el modelo base, que no se redistribuye.
+- Estado experimental: no apto para producción sin verificación contra las fuentes citadas.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/dmitttrov/veridoc-extract-qwen3-0.6b-lora
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Informe tecnico de Qwen3 (arXiv): https://arxiv.org/html/2505.09388v1
-- Ficha de Qwen3-0.6B en Emergent Mind: https://www.emergentmind.com/topics/qwen3-0-6b
-- Qwen3-0.6B en Qualcomm AI Hub: https://aihub.qualcomm.com/models/qwen3_0_6b
-- README de AXERA-TECH para Qwen3-0.6B: https://huggingface.co/AXERA-TECH/Qwen3-0.6B/blob/main/README.md
+- Hugging Face: https://huggingface.co/dmitttrov/veridoc-extract-qwen3-0.6b-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio y metodología: https://github.com/dmitttrov/veridoc-ai
+- Documentación de evaluación: https://github.com/dmitttrov/veridoc-ai/blob/main/docs/EVALUATION.md

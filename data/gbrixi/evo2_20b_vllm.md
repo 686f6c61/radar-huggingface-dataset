@@ -2,57 +2,49 @@
 
 ## Resumen
 
-Evo 2 20B es un modelo de lenguaje de ADN desarrollado por el Arc Institute, entrenado de forma autorregresiva sobre billones de tokens de secuencias genomicas. Este repositorio concreto (`gbrixi/evo2_20b_vllm`) es una conversion del checkpoint original `arcinstitute/evo2_20b` a formato safetensors para poder cargarse con el backend vLLM de la libreria oficial de Evo 2. No es un modelo nuevo ni un fine-tune: es el mismo modelo, empaquetado para un backend de inferencia distinto.
+Evo 2 20B es un modelo de lenguaje de ADN desarrollado por el Arc Institute, entrenado de forma autorregresiva sobre billones de tokens de secuencias genomicas. Este repositorio concreto, publicado por el usuario gbrixi, no es un modelo nuevo sino una conversion del checkpoint oficial `arcinstitute/evo2_20b` al formato safetensors para poder ejecutarse sobre el backend vLLM de la libreria Evo 2. Resuelve el problema de servir el modelo con un motor de inferencia de alto rendimiento en lugar de las implementaciones especificas del proyecto original.
 
-La relevancia de esta conversion es practica. El checkpoint original esta pensado para el backend propietario Vortex, mientras que esta version permite servirlo con vLLM, lo que facilita su integracion en infraestructuras de despliegue ya existentes y su uso con GPUs que no disponen de tensor cores FP8 (como la A100), para las cuales se construye una variante sin FP8 a partir del directorio `surgery/`.
+La arquitectura no es un transformer clasico: emplea StripedHyena 2, un modelo hibrido con capas convolucionales de largo alcance y atencion, distribuido en 50 capas y con 19.746.037.802 parametros totales (aproximadamente 20B). La caracteristica mas destacable es su ventana de contexto de 1 millon de tokens, que permite procesar fragmentos de ADN de hasta un millon de bases en una sola pasada.
 
-El modelo tiene 19.746.037.802 parametros, 50 capas y una longitud de contexto de 1 millon de tokens, lo que lo situa en la gama alta de los modelos genomicos. Su uso esta orientado a tareas de biologia computacional: prediccion de secuencias, anotacion genomica, diseno de variantes y analisis de genomas completos.
+Es relevante ahora porque demuestra la viabilidad de desplegar modelos genomicos de gran escala sobre infraestructura de inferencia estandar (vLLM), con soporte para pesos FP8 en GPUs modernas y decodificacion especulativa mediante un cabezal EAGLE-3 opcional, lo que reduce la barrera de entrada para laboratorios que quieran integrar analisis de ADN en pipelines existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StripedHyena 2 (tag `striped_hyena2`), 50 capas |
-| Parametros totales | 19.746.037.802 (20B) |
-| Parametros activos | no disponible (no consta como MoE) |
+| Arquitectura | StripedHyena 2 (hibrida, 50 capas) |
+| Parametros totales | 19.746.037.802 (aproximadamente 20B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | no disponible (pesos FP8 en el checkpoint vLLM; variante sin FP8 generada desde `surgery/` para GPUs sin tensor cores FP8) |
+| Tipos de cuantizacion | pesos FP8 en GPUs con tensor cores FP8 (H100, H200, L4); forma sin FP8 generada desde `surgery/` en otras GPUs como A100 |
 | Idiomas soportados | no disponible (modelo de secuencias de ADN, no de lenguaje natural) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 35,3 GB |
-| Modelo base | arcinstitute/evo2_20b |
-| Dataset de entrenamiento | arcinstitute/opengenome2 |
-| Backend soportado | vLLM (para Vortex, usar el checkpoint original) |
 
 ## Arquitectura y entrenamiento
 
-Evo 2 emplea una arquitectura StripedHyena 2, una familia de modelos hibricos que combina capas de atencion con capas de convolucion de estado (SSM) organizadas en patrones "striped". Esta eleccion permite manejar contextos muy largos de forma mas eficiente que un transformer denso puro, algo critico cuando se trabaja con secuencias de ADN que pueden alcanzar cientos de miles o millones de bases. El modelo tiene 50 capas y fue entrenado de forma autorregresiva sobre billones de tokens de ADN.
+El modelo se basa en StripedHyena 2, una arquitectura hibrida que combina operadores convolucionales de estado (heredados de la familia Hyena) con mecanismos de atencion, organizada en 50 capas. Frente a un transformer denso, este diseno busca manejar secuencias extremadamente largas con un coste computacional y de memoria mas contenido, lo que explica que pueda operar con 1 millon de tokens de contexto. El checkpoint fue entrenado de forma autorregresiva sobre billones de tokens de ADN, usando el dataset `arcinstitute/opengenome2`.
 
-El entrenamiento se realizo sobre el dataset OpenGenome2, compuesto por secuencias genomicas de multiples organismos. Segun la model card, los checkpoints de 20B y 7B se entrenaron hasta una longitud de secuencia de 1 millon de tokens; existen tambien variantes base entrenadas con contexto de 8192 tokens. No se detalla en la informacion disponible la composicion exacta del dataset, el numero preciso de tokens ni si se aplicaron fases de RLHF o DPO, algo poco habitual en modelos genomicos.
-
-La innovacion practica de este repositorio no esta en el modelo sino en el empaquetado: la conversion a safetensors permite cargarlo con vLLM, y el sistema selecciona automaticamente pesos FP8 en GPUs con tensor cores FP8 (H100, H200, L4) o construye una forma sin FP8 en el resto (por ejemplo, A100).
+La informacion disponible no detalla el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO (poco probables en un modelo de secuencias genomicas). La innovacion tecnica documentada en este repositorio es la conversion a vLLM con pesos FP8 y la inclusion de un cabezal de decodificacion especulativa EAGLE-3 (v2) en la carpeta `draft/`, que acelera la generacion manteniendo la misma distribucion de salida.
 
 ## Capacidades
 
-- Modelado autorregresivo de secuencias de ADN: predice el siguiente token (base nitrogenada) dado un contexto, lo que permite calcular verosimilitudes de secuencias.
-- Manejo de contextos de hasta 1 millon de tokens, adecuado para genomas completos o regiones genomicas extensas.
-- Generacion de secuencias de ADN condicionada por contexto.
-- Puntuacion y evaluacion de variantes: comparar la probabilidad de secuencias de referencia frente a variantes.
-- Anotacion funcional de regiones genomicas mediante el modelado de patrones de secuencia.
-- Inferencia con backend vLLM, con soporte para GPUs con y sin tensor cores FP8.
-- No dispone de soporte documentado de tool calling, function calling ni capacidades de agente.
-- No es un modelo multilingue en el sentido habitual: opera sobre el alfabeto de nucleotidos, no sobre lenguaje natural.
+- Modelado de secuencias de ADN: generacion y puntuacion de secuencias genomicas token a token.
+- Contexto ultralargo: procesamiento de hasta 1 millon de bases en una sola ventana, adecuado para regiones genomicas extensas.
+- Inferencia de alto rendimiento: integracion con vLLM y pesos FP8 en GPUs compatibles.
+- Decodificacion especulativa opcional: cabezal EAGLE-3 que acelera la generacion en lotes pequenos (2,5x a batch 1, 1,7x a batch 8, 1,5x a batch 32 en H100 con prompts de 1 kb y 1k tokens generados).
+- Ejecucion en GPUs sin tensor cores FP8: se construye una forma sin FP8 a partir de `surgery/` en GPUs como la A100.
+- No soporta, segun la informacion disponible, tool calling, function calling, agentes, vision, audio ni capacidades multilingues de lenguaje natural.
 
 ## Casos de uso
 
-- Analisis de variantes genomicas: calcular la verosimilitud de una secuencia de referencia y de sus variantes para priorizar mutaciones potencialmente funcionales, aprovechando el contexto largo para incluir regiones regulatorias distantes.
-- Anotacion de genomas completos: procesar regiones de hasta 1 millon de bases en una sola pasada para identificar patrones de secuencia asociados a elementos funcionales, sin necesidad de fragmentar el contexto.
-- Prediccion de efectos de edicion genomica: evaluar como cambia la probabilidad de una secuencia tras una edicion CRISPR simulada, como filtro previo al diseno experimental.
-- Busqueda y clasificacion de secuencias: puntuar candidatos generados por otros metodos (por ejemplo, diseno de proteinas o elementos regulatorios) segun su plausibilidad bajo el modelo.
-- Investigacion en genomica comparativa: comparar la plausibilidad de secuencias homologas entre especies para estudiar conservacion evolutiva.
-- Despliegue en infraestructura existente con vLLM: integrar el modelo en un servidor de inferencia ya estandarizado, reutilizando herramientas de gestion, batching y monitorizacion de vLLM.
-- Fine-tuning sobre genomas especificos: partir de este checkpoint como base para especializar el modelo en un grupo taxonomico concreto, como demuestra la variante `evo2_7b_microviridae`.
+- Anotacion funcional de genomas: el modelo puede puntuar la probabilidad de regiones candidatas en secuencias de hasta 1 millon de bases, lo que permite priorizar elementos regulatorios o variantes en estudios de genomica comparativa.
+- Prediccion de efectos de variantes: evaluando la verosimilitud de una secuencia con y sin una mutacion concreta, se puede estimar el impacto de variantes en regiones codificantes y no codificantes.
+- Diseno de secuencias sinteticas: generacion autorregresiva de fragmentos de ADN con propiedades deseadas, util en biologia sintetica y diseno de constructos.
+- Analisis de genomas virales: el ecosistema incluye una variante afinada en genomas de Microviridae, y el modelo base puede emplearse para explorar regiones genomicas virales extensas.
+- Investigacion en evolucion molecular: el contexto largo permite alinear y modelar regiones homologas de gran tamano entre especies en una sola pasada.
+- Despliegue en pipelines de bioinformatica: gracias a la integracion con vLLM y a los pesos FP8, el modelo puede servirse como endpoint de inferencia junto a herramientas existentes de analisis genomico en clusters con H100 o H200.
+- Aceleracion de experimentos a gran escala: la decodificacion especulativa reduce el tiempo de generacion en lotes pequenos, util para barridos de secuencias en laboratorio.
 
 ## Benchmarks y rendimiento
 
@@ -60,44 +52,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 35,3 GB en safetensors; en FP8 los pesos ocupan aproximadamente 20 GB, y la variante sin FP8 generada desde `surgery/` requiere del orden de 40 GB solo para pesos, mas el espacio de activaciones y cache para contextos largos.
-- GPUs con tensor cores FP8 (H100, H200, L4): usan directamente los pesos FP8 del checkpoint.
-- GPUs sin tensor cores FP8 (por ejemplo, A100): construyen una forma sin FP8 a partir de `surgery/`, con mayor consumo de memoria.
-- No cabe en GPUs de consumo convencionales de 24 GB en su forma completa; el contexto de 1 millon de tokens agrava enormemente los requisitos de memoria de activaciones.
-- Opciones de despliegue: backend vLLM de la libreria `evo2` (`Evo2('evo2_20b', backend='vllm')`); para el backend Vortex debe usarse el checkpoint original `arcinstitute/evo2_20b`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: con 20B parametros, en FP16 se requieren del orden de 40 GB solo para pesos; en FP8, aproximadamente 20 GB para pesos, mas cache KV para contextos largos. Con 1 millon de tokens de contexto la memoria de cache puede crecer de forma significativa; no se dispone de cifras exactas.
+- GPUs recomendadas: H100, H200 y L4 usan directamente los pesos FP8; en A100 y otras GPUs sin tensor cores FP8 se construye una forma sin FP8 desde `surgery/`.
+- GPU de consumo: no se confirma compatibilidad con GPUs de consumo en la informacion disponible; el tamano del modelo y el contexto de 1M tokens hacen poco probable un despliegue comodo en tarjetas consumer.
+- Opciones de despliegue: backend vLLM de la libreria Evo 2 (`Evo2('evo2_20b', backend='vllm')`); para el backend Vortex debe usarse el checkpoint original `arcinstitute/evo2_20b`.
+- Latencia y throughput: se documenta una aceleracion con decodificacion especulativa de 2,5x a batch 1, 1,7x a batch 8 y 1,5x a batch 32 en H100 con prompts de 1 kb y 1k tokens generados; no se ofrecen cifras absolutas de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Backend |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Evo 2 20B (este repo) | 20B | 1.000.000 | StripedHyena 2, 50 capas | Apache 2.0 | vLLM |
-| Evo 2 7B | 7B | 1.000.000 | StripedHyena 2, 32 capas | Apache 2.0 | vLLM |
-| Evo 2 7B base | 7B | 8.192 | StripedHyena 2, 32 capas | Apache 2.0 | vLLM |
-| Evo 2 1B base | 1B | 8.192 | StripedHyena 2, 25 capas | Apache 2.0 | vLLM |
+| gbrixi/evo2_20b_vllm (este) | 20B | 1.000.000 | StripedHyena 2, 50 capas | Apache 2.0 | Hugging Face |
+| arcinstitute/evo2_20b | 20B | 1.000.000 | StripedHyena 2, 50 capas | Apache 2.0 | Hugging Face (checkpoint original, backend Vortex) |
+| gbrixi/evo2_7b_vllm | 7B | 1.000.000 | StripedHyena 2, 32 capas | Apache 2.0 | Hugging Face |
+| gbrixi/evo2_1b_base_vllm | 1B | 8.192 | StripedHyena 2, 25 capas | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada. La comparativa se limita a parametros, contexto y licencia.
+No se dispone de datos de rendimiento comparativo frente a otros modelos genomicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de secuencias de ADN, no un asistente conversacional: no debe esperarse razonamiento en lenguaje natural ni generacion de texto.
-- Riesgo de alucinacion en sentido biologico: las secuencias generadas pueden ser plausibles estadisticamente pero no viables ni funcionales in vivo; requieren validacion experimental.
-- Sesgos derivados del dataset OpenGenome2: la representacion desigual de taxones puede hacer que el modelo rinda peor en organismos poco representados.
-- Contexto de 1 millon de tokens: aunque soportado, el coste computacional y de memoria crece de forma significativa con la longitud de secuencia.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset original.
-- Este repositorio es una conversion de terceros (autor `gbrixi`), no el checkpoint oficial; para reproducibilidad en produccion conviene contrastar con `arcinstitute/evo2_20b`.
-- El backend vLLM no es el backend principal del proyecto (Vortex); algunas funcionalidades pueden diferir entre ambos.
-- No se documentan en la informacion disponible los idiomas, la cuantizacion disponible ni el rendimiento medido.
+- Modelo especializado en ADN: no es un modelo de lenguaje natural y no debe emplearse para tareas de texto, codigo o conversacion.
+- Riesgo de alucinacion biologica: como modelo generativo, puede producir secuencias plausibles pero no validas biologicamente; cualquier resultado debe verificarse experimentalmente.
+- Sesgos de dataset: entrenado sobre OpenGenome2; la cobertura taxonomica y la representatividad del dataset condicionan sus predicciones, aunque la composicion exacta no se detalla.
+- Contexto muy largo y coste de memoria: la ventana de 1M tokens implica un consumo de cache KV elevado que puede limitar el tamano de lote en GPUs de menor capacidad.
+- Dependencia de la libreria Evo 2: el uso correcto requiere la API `evo2` y, para decodificacion especulativa, `evo2_flash` 0.1.2 o superior.
+- La decodificacion especulativa es opt-in y resulta mas lenta que la decodificacion simple cuando el lote ya no cabe en la cache KV.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre la validez cientifica de las salidas.
+- Repositorio de terceros: es una conversion no oficial del checkpoint original; para maxima trazabilidad conviene contrastar con `arcinstitute/evo2_20b`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/gbrixi/evo2_20b_vllm
-- Modelo base: https://huggingface.co/arcinstitute/evo2_20b
+- Modelo base original: https://huggingface.co/arcinstitute/evo2_20b
 - Repositorio GitHub de Evo 2: https://github.com/ArcInstitute/evo2
 - Paper (bioRxiv): https://www.biorxiv.org/content/10.1101/2025.02.18.638918
+- Libreria evo2_flash: https://github.com/evo-design/evo2_flash
 - Dataset OpenGenome2: https://huggingface.co/datasets/arcinstitute/opengenome2
-- Checkpoint Evo 2 7B vLLM: https://huggingface.co/gbrixi/evo2_7b_vllm
-- Checkpoint Evo 2 7B base vLLM: https://huggingface.co/gbrixi/evo2_7b_base_vllm
-- Checkpoint Evo 2 1B base vLLM: https://huggingface.co/gbrixi/evo2_1b_base_vllm
-- Checkpoint Evo 2 7B 262k vLLM: https://huggingface.co/gbrixi/evo2_7b_262k_vllm
-- Checkpoint Evo 2 7B Microviridae vLLM: https://huggingface.co/gbrixi/evo2_7b_microviridae_vllm
+- Checkpoint evo2_7b vLLM: https://huggingface.co/gbrixi/evo2_7b_vllm
+- Checkpoint evo2_7b_base vLLM: https://huggingface.co/gbrixi/evo2_7b_base_vllm
+- Checkpoint evo2_1b_base vLLM: https://huggingface.co/gbrixi/evo2_1b_base_vllm
+- Checkpoint evo2_7b_262k vLLM: https://huggingface.co/gbrixi/evo2_7b_262k_vllm
+- Checkpoint evo2_7b_microviridae vLLM: https://huggingface.co/gbrixi/evo2_7b_microviridae_vllm

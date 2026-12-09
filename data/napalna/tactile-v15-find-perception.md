@@ -2,87 +2,78 @@
 
 ## Resumen
 
-`tactile-v15-find-perception` es un checkpoint de investigación publicado por el usuario napalna en Hugging Face. Se trata de una política de aprendizaje por refuerzo (PPO) para un brazo robótico simulado UR10e equipado con una mano Sharpa Wave, entrenada para tocar, agarrar y levantar objetos de una mesa sin utilizar visión, apoyándose únicamente en propiocepción y cinco almohadillas táctiles en las puntas de los dedos. No es un modelo de lenguaje ni un sistema multimodal generativo: es un artefacto de control robótico.
+`tactile-v15-find-perception` es un checkpoint de investigación publicado por el usuario napalna en Hugging Face. Se trata de una política de aprendizaje por refuerzo (PPO) entrenada para controlar un brazo robótico simulado UR10e equipado con una mano Sharpa Wave, con el objetivo de tocar, agarrar y levantar objetos sobre una mesa sin utilizar visión, apoyándose únicamente en propiocepción y cinco almohadillas táctiles en las puntas de los dedos.
 
-El objetivo declarado del autor es exclusivamente la recolección de datos táctiles para un entrenamiento posterior de percepción; la model card insiste en que no se trata de una política de manipulación terminada. El entrenamiento se realiza en MuJoCo Warp con contactos rígidos y 40 objetos del conjunto YCB, y el checkpoint disponible corresponde al paso 57,7 millones de pasos globales de entorno de un total planificado de 300 millones, ejecutado en 2 GPUs con 4096 mundos paralelos.
+El modelo no es una política de manipulación finalista: su propósito declarado es recolectar datos táctiles para un entrenamiento posterior de percepción. El entorno de simulación es MuJoCo Warp con 40 objetos del conjunto YCB y contactos rígidos, y el entrenamiento se realizó con PPO distribuido en 2 GPUs y 4096 mundos paralelos.
 
-Por su naturaleza, es relevante para investigadores en manipulación táctil y simulación robótica que quieran reproducir o extender el pipeline de recolección ciega de datos, no para aplicaciones de NLP. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB según la ficha de Hugging Face.
+El checkpoint corresponde al paso 300,2 millones de pasos globales de entorno sobre un plan de 300 millones, con la versión de ejecución `20261203-171033_v15_find_perception`. Es relevante como pieza de infraestructura para investigación en robótica táctil y aprendizaje por refuerzo, no como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de aprendizaje por refuerzo (PPO) con codificador CNN 1-D del historial táctil de 30 pasos; red `tacfind.networks.model.TacFind` |
+| Arquitectura | Política de aprendizaje por refuerzo (PPO) con codificador CNN 1-D para la señal táctil de los últimos 30 pasos |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de observación de 30 pasos táctiles |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch `latest.pt`, sin variantes GGUF ni cuantizadas) |
+| Longitud de contexto | no aplica; ventana de observación de 30 pasos temporales |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch `latest.pt`) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`latest.pt`, `checkpoints/step_<N>M.pt`), cargable con `torch.load(path)["model"]` |
-| Entorno de simulación | MuJoCo Warp, contactos rígidos, 40 objetos YCB |
-| Robot | UR10e de 6 ejes + mano Sharpa Wave de 22 articulaciones |
-| Frecuencia de control | 20 Hz |
-| Espacio de acciones | 28 incrementos de objetivo articular (6 brazo, 22 mano) |
-| Observación | Ángulos, velocidades y objetivos articulares; pose del TCP; wrench de brida; wrench táctil por almohadilla; flag de contacto; punto; normal; acción previa; codificación CNN 1-D de los últimos 30 pasos |
-| Paso de entrenamiento | 57,7 M de pasos globales de entorno (de 300 M planificados) |
-| Paralelización | 2 GPUs x 4096 mundos |
+| Formato de pesos | PyTorch (`.pt`), cargable con `torch.load(path)["model"]` en `tacfind.networks.model.TacFind` |
 
 ## Arquitectura y entrenamiento
 
-La política se entrena con PPO sobre un entorno de simulación masiva en MuJoCo Warp con contactos rígidos. La observación combina señales propioceptivas (ángulos, velocidades y objetivos articulares), información cinemática del efector final (pose del TCP, wrench de brida), señales táctiles por almohadilla (wrench táctil, flag de contacto, punto y normal de contacto) y la acción previa. Sobre el historial de los últimos 30 pasos se aplica un codificador CNN 1-D que resume la secuencia táctil. La acción consiste en 28 incrementos de objetivo articular a 20 Hz.
+La política recibe una observación compuesta por ángulos, velocidades y objetivos articulares, la pose del TCP, la fuerza de la brida, la fuerza táctil por almohadilla, un flag de contacto, punto, normal y la acción previa, además de una codificación CNN 1-D del historial táctil de los últimos 30 pasos. La acción consiste en 28 incrementos de objetivos articulares (6 del brazo y 22 de la mano) a 20 Hz.
 
-La función de recompensa está diseñada para inducir comportamiento de recolección de datos táctiles: 0,05 por paso de sensado, 0,0 por agarre (condición binaria: pulgar más otra almohadilla sobre un mismo objeto durante 0,2 s y fuera de la mesa) y 5,0 x min(altura / 0,1 m, 1) por elevación. El entrenamiento se ejecuta en 2 GPUs con 4096 mundos paralelos y el checkpoint publicado corresponde al 19,2 % del presupuesto total de 300 M de pasos. No se documentan en la información disponible detalles sobre RLHF, DPO ni composición exacta del dataset más allá de los 40 objetos YCB.
+El entrenamiento usa PPO sobre MuJoCo Warp con 40 objetos YCB y contactos rígidos, en 2 GPUs con 4096 mundos paralelos. La función de recompensa combina un término de sentido de 0,05, un término de agarre de 0,0 (condición: pulgar y otra almohadilla sobre un mismo objeto durante 0,2 s y fuera de la mesa) y un término de elevación de 5,0 × min(altura / 0,1 m, 1). El checkpoint se guardó en el paso 300,2 M de 300 M planificados.
 
 ## Capacidades
 
-- Control de un brazo UR10e de 6 ejes y una mano Sharpa Wave de 22 articulaciones mediante incrementos de objetivo articular a 20 Hz.
-- Manipulación táctil ciega: tocar, agarrar y levantar objetos sin entrada visual, usando solo propiocepción y cinco almohadillas táctiles.
-- Codificación temporal del historial táctil de 30 pasos mediante CNN 1-D.
-- Detección de contacto por almohadilla (flag de contacto, punto y normal).
-- Condición de agarre verificable: pulgar más otra almohadilla sobre el mismo objeto durante 0,2 s y separado de la mesa.
-- Recolección de datos táctiles para entrenamiento posterior de percepción.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües ni modos de razonamiento; no es un modelo de lenguaje.
+- Control de un brazo UR10e de 6 articulaciones y una mano Sharpa Wave de 22 articulaciones mediante incrementos de objetivos articulares a 20 Hz.
+- Percepción táctil pura: cinco almohadillas en las puntas de los dedos, sin entrada de visión.
+- Detección de contacto y estimación de fuerza táctil por almohadilla (wrench táctil).
+- Ejecución de una secuencia tocar, agarrar y levantar objetos sobre una mesa.
+- Codificación temporal de la señal táctil mediante CNN 1-D sobre 30 pasos.
+- Recolección de datos táctiles para entrenamiento posterior de modelos de percepción.
+- No soporta tool calling, agentes de múltiples pasos ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Recolección de datos táctiles para percepción: el checkpoint se ejecuta en el simulador para generar episodios de contacto con los 40 objetos YCB, que después se usan como conjunto de entrenamiento de un modelo de clasificación táctil.
-- Investigación en manipulación ciega: sirve como línea base reproducible para estudiar hasta qué punto la propiocepción y el tacto bastan para agarrar y levantar objetos sin visión.
-- Currículo de agarre y elevación: la recompensa de elevación (5,0 x min(altura/0,1 m, 1)) permite analizar la transición entre contacto, agarre estable y levantamiento en un brazo UR10e simulado.
-- Benchmark de simulación con contactos rígidos: útil para medir el coste y la estabilidad de MuJoCo Warp con 4096 mundos paralelos y contactos stiff en tareas de manipulación.
-- Estudio de codificadores táctiles: el codificador CNN 1-D sobre 30 pasos puede evaluarse de forma aislada frente a alternativas (transformer, SSM) en la misma tarea.
-- Reproducción de experimentos: al publicarse `config.yaml`, `metrics.jsonl` y `curves.png`, permite reproducir la curva de aprendizaje hasta el paso 57,7 M y comparar con versiones anteriores del mismo run (v15 frente a versiones previas).
-- Docencia en robótica: ejemplo completo de pipeline PPO con observaciones multimodales (propiocepción, tacto, wrench) en un entorno simulado.
+- Recolección de datasets táctiles: la política se ejecuta en simulación para generar trayectorias de contacto etiquetadas que alimenten el entrenamiento de clasificadores de objetos por tacto, que es su propósito declarado.
+- Investigación en percepción táctil sin visión: permite estudiar qué información sobre forma y material se puede extraer de cinco almohadillas durante agarres y elevaciones controladas.
+- Benchmark de simulación con contactos rígidos: sirve como referencia reproducible en MuJoCo Warp para comparar estrategias de exploración táctil con 40 objetos YCB.
+- Estudio de recompensas dispersas en manipulación: la combinación de términos de sentido, agarre y elevación permite analizar el equilibrio entre exploración táctil y consecución de objetivos.
+- Preentrenamiento de políticas de manipulación: el checkpoint puede inicializar políticas posteriores que añadan visión o tareas de manipulación más complejas.
+- Validación de pipelines de entrenamiento distribuido: con 4096 mundos en 2 GPUs, el run sirve para probar infraestructura de RL a gran escala antes de lanzar experimentos más costosos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta el paso de entrenamiento (57,7 M de 300 M) y las curvas en `curves.png` y `metrics.jsonl`, sin métricas de éxito de agarre o elevación comparables con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica el progreso de entrenamiento (300,2 M de 300 M pasos globales de entorno) y los términos de recompensa, sin métricas de éxito de agarre o elevación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el checkpoint es una política pequeña (red `TacFind` con codificador CNN 1-D), pero la carga requiere `torch.load` y el tamaño exacto no se documenta.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en 2 GPUs con 4096 mundos paralelos, lo que sugiere GPUs de datacenter, pero no se especifica el modelo.
-- ¿Cabe en GPU de consumo? No disponible; por el tipo de red (política PPO con CNN 1-D) es plausible, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: inferencia vía PyTorch (`torch.load(path)["model"]`); el entorno de simulación requiere MuJoCo Warp. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles. El control opera a 20 Hz en simulación, pero no se publican tiempos de inferencia por paso.
+- VRAM estimada para inferencia: no disponible; el tamaño del repo es de 0,0 GB, lo que sugiere un checkpoint pequeño, pero no se detalla el número de parámetros.
+- GPU recomendadas: no disponible. El entrenamiento usó 2 GPUs con 4096 mundos paralelos, pero no se especifica el modelo.
+- Cabe en GPU de consumo: probablemente sí por el tamaño del artefacto, aunque no hay confirmación en la información disponible.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load`) en `tacfind.networks.model.TacFind`; requiere el entorno MuJoCo Warp para la simulación.
+- Latencia y throughput: acción a 20 Hz, sin datos de latencia de inferencia publicados.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros checkpoints de políticas táctiles comparables ni métricas que permitan una comparación rigurosa con alternativas de la misma categoría.
+No disponible. No se han proporcionado modelos comparables de la misma categoría (políticas táctiles de RL en simulación) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación: el autor declara explícitamente que no es una política de manipulación terminada, sino un recolector de datos táctiles.
-- Entrenamiento incompleto: solo 57,7 M de 300 M de pasos planificados (19,2 %), por lo que el rendimiento está lejos del objetivo final.
-- Sin visión: el modelo no procesa imágenes; depende exclusivamente de propiocepción y tacto, lo que limita su generalización a escenarios con información visual disponible.
-- Simulación a realidad: entrenado en MuJoCo Warp con contactos rígidos y 40 objetos YCB; no hay evidencia de transferencia a un robot físico.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución de los pesos.
-- Idiomas no disponibles: no aplica, al no ser un modelo de lenguaje.
-- Riesgo de sobreajuste al conjunto de 40 objetos YCB y a la dinámica del simulador.
-- Sin métricas de éxito publicadas: no se puede evaluar la tasa de agarre o elevación a partir de la información disponible.
-- Repositorio sin descargas ni likes: no hay evidencia de validación por parte de la comunidad.
+- Es un checkpoint de investigación, no una política de manipulación terminada; su objetivo es recolectar datos, no resolver tareas de forma robusta.
+- Funciona únicamente en simulación (MuJoCo Warp) con contactos rígidos; no hay evidencia de transferencia a un robot real.
+- Depende de la morfología concreta UR10e + Sharpa Wave y de la configuración de cinco almohadillas; no es portable a otro hardware sin reentrenamiento.
+- Sin visión: la política no puede localizar objetos fuera del alcance táctil ni corregir errores de posicionamiento global.
+- Licencia no disponible: no se puede confirmar el uso comercial.
+- Entrenada con 40 objetos YCB; el rendimiento con objetos fuera de esa distribución no está documentado.
+- Riesgo de sobreajuste a la dinámica del simulador y a los parámetros de contacto configurados.
+- No se han publicado métricas de éxito, por lo que no se puede evaluar su fiabilidad en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/napalna/tactile-v15-find-perception
-- Código (rama `exp/blind-collector`): https://github.com/AhnJinYoung/tactile-object-classification
+- Repositorio de código: https://github.com/AhnJinYoung/tactile-object-classification (rama `exp/blind-collector`)

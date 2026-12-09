@@ -2,107 +2,106 @@
 
 ## Resumen
 
-`cetusian/qwen3.5-2b-mcp-sqlite-grpo` es un adaptador LoRA entrenado con GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen3.5-2B. Lo desarrolla el usuario cetusian y su proposito es ensenar al modelo a resolver preguntas en lenguaje natural sobre una base de datos SQLite (la base de datos de tienda de musica Chinook) exclusivamente mediante llamadas a las herramientas de un servidor MCP (Model Context Protocol): `list_tables`, `describe_table` y `read_query`.
+octorig-2b es un adaptador LoRA entrenado mediante GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario cetusian dentro de su colección "action fleet" (unidad ct-20). El modelo resuelve un problema muy concreto: responder preguntas en lenguaje natural sobre una base de datos SQLite conduciendo un servidor MCP (Model Context Protocol) real, sin ver el esquema por adelantado. El agente debe listar tablas, describir columnas, escribir SQL y dar la respuesta final, todo ello a través de llamadas a herramientas de solo lectura.
 
-El interes del modelo reside en el enfoque: en lugar de ajustar el modelo para que memorice esquema o SQL, se le entrena con refuerzo para que use herramientas de forma eficiente y se detenga cuando ya tiene la respuesta. Con solo 30 pasos de GRPO en una unica GPU L40S (55 minutos) el adaptador pasa del 48,4% al 81,5% de acierto en un conjunto de validacion de 184 preguntas, y en una evaluacion externa independiente alcanza el 89,1% frente al 53,3% del modelo base.
+La relevancia del modelo está en su tamaño (2B parámetros) y en su enfoque: demuestra que un modelo pequeño puede aprender a dejar de explorar y comprometerse con una respuesta correcta mediante RL, pasando de un 48,4% a un 81,5% de acierto en 184 preguntas retenidas, con un entrenamiento de solo 30 pasos GRPO en una única GPU L40S durante 55 minutos. El adaptador es de tipo LoRA con rango 16 y se distribuye bajo licencia Apache 2.0.
 
-El modelo es pequeno (2B parametros), con licencia Apache 2.0 y pensado para experimentacion con agentes y tool calling. No es un modelo de proposito general: su rendimiento destacado esta acotado al dominio de la base de datos Chinook y al protocolo MCP.
+El modelo base Qwen3.5-2B emplea una arquitectura híbrida con 24 capas en un ritmo 3:1 (18 capas gated DeltaNet de memoria rápida y 6 capas de atención completa), con anchura de 2048. El adaptador está pensado para despliegue en dispositivo (on-device) y para servir como plantilla reproducible de RL para agentes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-2B) con adaptador LoRA (rank 16) |
-| Parametros totales | 2B (modelo base); adaptador LoRA de rango 16 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (presupuesto de entrenamiento: hasta 8 turnos de 512 tokens cada uno) |
-| Tipos de cuantizacion | no disponible (adaptador en safetensors; el base admite cuantizaciones estandar de la familia Qwen) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA sobre Qwen3.5-2B (híbrida: 18 capas gated DeltaNet + 6 capas de atención completa, 24 capas, anchura 2048) |
+| Parámetros totales | 2B (modelo base); el adaptador LoRA r16 añade parámetros adicionales no cuantificados en la información disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (según la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-2B, un transformer decoder-only de 2.000 millones de parametros. El entrenamiento usa GRPO (una variante de RL sin modelo critico basada en grupos de rollouts) con LoRA de rango 16. La configuracion concreta: 16 preguntas por paso con 8 rollouts cada una, hasta 8 turnos de 512 tokens por rollout, modo thinking desactivado, learning rate 5e-5 con decaimiento coseno hasta una decima parte en el paso 40. Se evalua antes del paso 0 y cada 10 pasos, con checkpoint cada 10 pasos. El tiempo reportado es de unos 55 minutos hasta la evaluacion del paso 30 en una L40S, y 71 minutos hasta el paso 40.
+El adaptador se entrena sobre Qwen3.5-2B, un transformer híbrido que combina 18 capas gated DeltaNet (mecanismo de memoria recurrente rápida) con 6 capas de atención completa en un patrón 3:1. El entrenamiento utiliza GRPO con LoRA de rango 16, learning rate 5e-5 con decaimiento coseno hasta una décima parte, 16 preguntas por paso con 8 rollouts cada una, y hasta 8 turnos de 512 tokens por episodio. Se ejecutaron 30 pasos GRPO en una sola GPU L40S en 55 minutos, con el motor surogate (Apache 2.0) compartiendo tarjeta entre entrenador e inferencia.
 
-El entorno de entrenamiento es un servidor MCP SQLite de referencia (`mcp-server-sqlite`) sobre la base de datos Chinook (MIT). El modelo solo ve las tres herramientas de lectura como llamadas nativas y nunca ve el esquema ni el SQL de la pregunta. Los datos: 925 preguntas de entrenamiento y 184 de validacion, generadas a partir de 15 plantillas; cada respuesta se calcula con una consulta gold y se descartan preguntas sin respuesta unica. El conjunto de validacion incluye un 20% de albumes, artistas y clientes que no aparecen en entrenamiento, y 3 tipos de pregunta exclusivos de validacion. La recompensa es binaria (1 si la respuesta es correcta, 0 si no), comparando numeros al centimo y nombres ignorando mayusculas y espaciado; si la respuesta final contiene la etiqueta answer, solo cuenta su texto; una respuesta sin etiqueta cuenta solo si no es evasiva (un nombre debe aparecer en una respuesta de como maximo 300 caracteres; un numero debe ser el unico numero de la respuesta aparte de los de la pregunta).
+Los datos de entrenamiento provienen de la base de datos Chinook (MIT) servida a través de la implementación de referencia mcp-server-sqlite, con herramientas de solo lectura (list_tables, describe_table, read_query). La recompensa es binaria: 1 si la respuesta es correcta en cualquier formulación, 0 en caso contrario; los números deben coincidir al céntimo y los nombres deben aparecer completos y aislados, de modo que las respuestas con listas de conjeturas no puntúan. El autor documenta varios ajustes: una versión inicial solo premiaba etiquetas answer, lo que producía un 0% engañoso en el modelo base; un revisor detectó que listas cortas de conjeturas aún puntuaban; y un learning rate constante de 1e-4 provocó un aumento progresivo de llamadas a herramientas hasta agotar los turnos, problema resuelto con la mitad de tasa y decaimiento coseno.
 
 ## Capacidades
 
-- Llamada a herramientas MCP nativas: `list_tables`, `describe_table` y `read_query` sobre un servidor SQLite.
-- Razonamiento multi-paso con herramientas: encadena varias consultas para responder preguntas que requieren mas de una busqueda.
-- Traduccion de preguntas en lenguaje natural a consultas SQL de lectura.
-- Aritmetica basica sobre resultados de consultas (duraciones, conteos, sumas, redondeos).
-- Detencion temprana: aprende a dejar de explorar cuando ya tiene la informacion, reduciendo llamadas por pregunta (4,7 frente a 5,8 del base).
-- Generacion de texto en formato de respuesta con etiqueta answer (opcional; la recompensa no la exige).
-- Capacidades multilingues: no disponible.
-- Vision, audio o thinking mode: no disponibles en esta ficha (el entrenamiento usa thinking desactivado).
+- Generación de texto y razonamiento multi-turno orientado a la resolución de preguntas sobre bases de datos.
+- Uso de herramientas (tool calling) a través del protocolo MCP: list_tables, describe_table y read_query.
+- Razonamiento agéntico de varios pasos: explorar el esquema, formular SQL, ejecutar consultas y sintetizar la respuesta final.
+- Respuesta a preguntas factuales con requisitos de precisión numérica (redondeo a la baja, coincidencia al céntimo) y de nombres completos.
+- Capacidad de operar sin conocer el esquema de antemano, descubriéndolo mediante llamadas a herramientas.
+- Modo de pensamiento desactivable (enable_thinking=False) para inferencia directa.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Agente de consulta sobre bases de datos SQLite: el modelo puede conectarse a un servidor MCP y responder preguntas de negocio en lenguaje natural sin que el usuario conozca SQL, usando las herramientas de listado y lectura de tablas.
-- Prototipado de pipelines de agentes con MCP: sirve como referencia para validar integraciones de tool calling y entornos de evaluacion antes de escalar a modelos mayores.
-- Automatizacion de informes sobre catalogos pequenos: preguntas como totales facturados por cliente o conteos por genero se resuelven con consultas encadenadas y aritmetica sobre los resultados.
-- Base para fine-tuning con RL en dominios acotados: el adaptador y el flujo (GRPO + LoRA + servidor MCP) son un ejemplo reproducible para entrenar agentes de herramientas en una sola GPU.
-- Asistente interno de soporte a analistas: dado un esquema de base de datos expuesto por MCP, el modelo puede responder consultas ad hoc de lectura sin acceso directo a la base por parte del usuario.
-- Evaluacion de robustez de agentes: el conjunto de validacion con entidades no vistas y tipos de pregunta nuevos permite medir generalizacion de tool use en lugar de memorizacion.
+- Consultas en lenguaje natural sobre bases de datos SQLite: el adaptador permite apuntar un servidor MCP a una base de datos propia y responder preguntas de negocio sin escribir SQL manualmente, gracias a que el bucle de herramientas descubre el esquema en tiempo de ejecución.
+- Asistente analítico auditable: cada respuesta se deriva de llamadas a herramientas registrables y reproducibles, lo que permite auditar el razonamiento y reconstruir la consulta SQL que produjo el resultado.
+- Plantilla de RL para agentes: el kit completo (configuraciones, entorno, recompensa y tutorial) es abierto, por lo que sirve para reproducir el entrenamiento GRPO o adaptarlo a una tarea propia con un nuevo conjunto de preguntas.
+- Automatización de informes sobre datos de ventas: preguntas como duraciones de álbumes, recuentos de pistas o listas de reproducción se resuelven con precisión numérica y nombres exactos, adecuado para validaciones automatizadas.
+- Despliegue en dispositivo: al ser un adaptador sobre un modelo de 2B, puede servirse en hardware modesto con el motor surogate o con transformers más PEFT, útil para entornos con requisitos de privacidad donde los datos no salen del dispositivo.
+- Evaluación de pipelines MCP: sirve como banco de pruebas para medir la calidad de servidores MCP y de esquemas de herramientas, ya que el modelo depende de la interfaz de herramientas para responder.
+- Generación de consultas SQL asistida: el modelo puede integrarse en flujos donde un humano revisa la consulta generada antes de ejecutarla, aprovechando su capacidad de describir tablas y columnas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (decodificacion greedy, mismo prompt y presupuesto que en entrenamiento, una ejecucion):
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Modelo | Acierto en validacion (184 preguntas) | Sin respuesta |
+| Modelo / paso | Respuesta correcta (184 retenidas) | Sin respuesta |
 |---|---|---|
 | Qwen3.5-2B base | 48,4% | 0,0% |
-| Adaptador tras 10 pasos | 69,0% | 0,0% |
-| Adaptador tras 20 pasos | 78,8% | 1,1% |
-| Adaptador tras 30 pasos | 81,5% | 0,5% |
-| Adaptador tras 40 pasos | 77,7% | 4,9% |
+| Paso 10 | 69,0% | 0,0% |
+| Paso 20 | 78,8% | 1,1% |
+| Paso 30 (este adaptador) | 81,5% | 0,5% |
+| Paso 40 | 77,7% | 4,9% |
 
-Evaluacion externa (modelo servido por separado, mismas 184 preguntas a traves del entorno):
-
-| Modelo | Acierto | Llamadas por pregunta | Preguntas sin turnos |
-|---|---|---|---|
-| Qwen3.5-2B base | 53,3% | 5,8 | 68 |
-| Adaptador paso 30 | 89,1% | 4,7 | 14 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Comprobación externa (servido de forma independiente, mismas 184 preguntas): base 52,7% → adaptador 89,1%; 67 respuestas corregidas, 0 rotas; 4,7 llamadas a herramientas por pregunta frente a 5,8; 14 preguntas sin respuesta por agotar turnos frente a 68. Decodificación greedy, mismo prompt y presupuesto que en entrenamiento, una sola ejecución.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un modelo de 2B en precision completa ocupa unos 4-5 GB; en cuantizacion de 8 bits alrededor de 2-3 GB y en 4 bits alrededor de 1,5-2 GB. El adaptador LoRA anade una fraccion minima. Cifras estimadas, no publicadas por el autor.
-- GPU recomendadas: el entrenamiento reportado se ejecuta en una NVIDIA L40S. Para inferencia, cualquier GPU con 8 GB o mas es suficiente en cuantizacion.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, incluso en precision completa.
-- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con la libreria `peft` sobre el base; para servirlo se puede usar vLLM con soporte LoRA, TGI o llama.cpp/Ollama tras fusionar el adaptador con el base y convertir a GGUF.
-- Requisito de entorno: el servidor MCP se arranca con `uvx` fijado a la fecha de release del servidor; la base de datos se descarga en el primer uso y se verifica con SHA-256.
-- Latencia y throughput: no disponibles; el autor solo reporta tiempos de entrenamiento (55 minutos hasta el paso 30 en una L40S).
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 2B parámetros, por lo que en bfloat16 requiere aproximadamente 4 GB solo para pesos, más overhead de contexto y del adaptador.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA L40S; para inferencia cabe en GPUs de consumo con suficiente VRAM.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más en precisión bfloat16; en cuantizaciones de 4 bits podría caber en 4-6 GB, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: transformers + PEFT (cargando el adaptador sobre Qwen/Qwen3.5-2B), o el motor surogate con `surogate serve Qwen/Qwen3.5-2B --enable-auto-tool-choice` y el adaptador cargado en tiempo de ejecución. No se documentan opciones para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; el autor reporta 4,7 llamadas a herramientas por pregunta en la comprobación externa, pero sin medidas de tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cetusian/qwen3.5-2b-mcp-sqlite-grpo | 2B + LoRA r16 | no disponible | Agente MCP sobre SQLite, GRPO | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | Modelo general de texto | Apache 2.0 (segun base) | Hugging Face |
-| Otros adaptadores de tool use sobre modelos pequenos | variable | variable | Fine-tuning supervisado o RL para function calling | variable | no disponible |
+| octorig-2b (este) | 2B (base) + LoRA r16 | no disponible | 81,5% en Chinook MCP (184 retenidas) | Apache 2.0 | Hugging Face |
+| Qwen3.5-2B base | 2B | no disponible | 48,4% en la misma prueba | Apache 2.0 | Hugging Face |
+| mantix-0.8b (misma familia) | 0,8B | no disponible | 85,3% en peticiones telefónicas → function calls | Apache 2.0 | Hugging Face |
+| corvex-0.8b (misma familia) | 0,8B | no disponible | 69,5% en aritmética de cuenta atrás | Apache 2.0 | Hugging Face |
 
-La comparacion cuantitativa directa con alternativas no esta disponible en la informacion proporcionada; el unico contraste documentado es contra el propio modelo base.
+No se dispone de datos de benchmarks de modelos externos a la familia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy acotado: el rendimiento del 81,5%-89,1% se mide exclusivamente sobre la base de datos Chinook y 15 plantillas de pregunta; no hay evidencia de generalizacion a otros esquemas o dominios.
-- Riesgo de alucinacion: aunque el entrenamiento penaliza respuestas evasivas y premia respuestas correctas, el modelo puede producir respuestas erroneas con formato correcto; el autor documenta errores de aritmetica y de SQL en el base que el adaptador reduce pero no elimina.
-- El paso 40 degrada el resultado (77,7% y 4,9% sin respuesta): el autor recomienda el checkpoint del paso 30; usar otro checkpoint puede empeorar el rendimiento.
-- Dependencia de infraestructura: requiere un servidor MCP arrancado con `uvx` fijado a una version concreta y una base de datos verificada por hash; cambios en el SDK de MCP pueden romper la integracion.
-- El servidor debe ser de solo lectura o seguro para compartir entre rollouts, ya que todos los rollouts hablan con el mismo proceso.
-- Idiomas soportados no declarados; el conjunto de evaluacion esta en ingles.
-- Licencia Apache 2.0 permite uso comercial, pero el adaptador hereda las limitaciones del modelo base Qwen3.5-2B, cuyos terminos conviene revisar por separado.
-- Sin descargas ni likes en el momento de la consulta: no hay validacion independiente de la comunidad sobre los resultados reportados.
+- Entrenado sobre una única base de datos (Chinook) y 15 tipos de pregunta; un nuevo dominio requiere reentrenamiento o ajuste con nuevas preguntas.
+- Los nombres deben coincidir exactamente con los almacenados; una ortografía distinta se considera incorrecta.
+- Los resultados provienen de una sola ejecución y una sola semilla; el autor advierte de una variabilidad esperada de varios puntos porcentuales.
+- El idioma soportado es el inglés; no se documenta soporte multilingüe.
+- Riesgo de alucinación: aunque la recompensa penaliza las conjeturas, el modelo puede agotar turnos sin responder (0,5% en el paso 30, 4,9% en el paso 40), y el autor documenta que versiones intermedias mostraban más llamadas a herramientas de las necesarias.
+- La licencia Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen3.5-2B, cuyos términos deben respetarse por separado.
+- El adaptador no incluye cuantizaciones oficiales ni formatos GGUF; el despliegue requiere transformers + PEFT o el motor surogate.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (verified: false).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cetusian/qwen3.5-2b-mcp-sqlite-grpo
+- Hugging Face del modelo: https://huggingface.co/cetusian/qwen3.5-2b-mcp-sqlite-grpo
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Protocolo MCP: https://modelcontextprotocol.io
-- Servidor MCP SQLite: https://pypi.org/project/mcp-server-sqlite/
 - Base de datos Chinook: https://github.com/lerocha/chinook-database
-- Documentacion de uv: https://docs.astral.sh/uv/
+- mcp-server-sqlite: https://pypi.org/project/mcp-server-sqlite/
+- Motor surogate: https://github.com/invergent-ai/surogate
+- Documentación del kit MCP de surogate: https://docs.surogate.ai/engine/examples/kits/mcp/
+- Modelo relacionado pocket-atlas-0.8b: https://huggingface.co/cetusian/pocket-atlas-0.8b
+- Modelo relacionado corvex-0.8b: https://huggingface.co/cetusian/corvex-0.8b
+- Modelo relacionado mantix-0.8b: https://huggingface.co/cetusian/mantix-0.8b
+- Modelo relacionado sentrikat-0.8b: https://huggingface.co/cetusian/sentrikat-0.8b
+- Modelo relacionado spinnex-0.8b: https://huggingface.co/cetusian/spinnex-0.8b

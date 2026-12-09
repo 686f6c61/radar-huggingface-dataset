@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-NVFP4 es una cuantización de precisión mixta del modelo abliterado ressl/Qwen4-35B-A3B-uncensored, una variante sin censura del Qwen4-35B-A3B de Alibaba. El autor, Robert Ressl (ressl), aplica NVIDIA ModelOpt 0.48.0 con receta MIXED_PRECISION para comprimir el checkpoint BF16 de 113,7 GB hasta 46,9 GB, manteniendo en NVFP4 únicamente los expertos enrutados del MoE (30.720 capas lineales) y reservando BF16 para atención, routers, embeddings, encoder de visión y la cabeza MTP.
+Qwen4-35B-A3B-uncensored-NVFP4 es una cuantización de precisión mixta del modelo ressl/Qwen4-35B-A3B-uncensored, un derivado "abliterated" y sin censura del Qwen4-35B-A3B original de Alibaba. El autor, Robert Ressl, aplica una receta de NVIDIA ModelOpt 0.48.0 en precisión mixta para comprimir el checkpoint de 113,7 GB en BF16 a 46,9 GB, manteniendo todos los 256 expertos enrutados, la tabla PLE de 20B, el codificador de visión y la cabeza MTP en un único GPU de 96 GB.
 
-El resultado es un modelo MoE de 56.823.261.843 parámetros totales (etiquetado comercialmente como 35B-A3B, con aproximadamente 3B activos por token) que cabe íntegramente en una sola GPU NVIDIA RTX PRO 6000 Blackwell de 96 GB, incluyendo la tabla PLE de n-gramas de 20B, el encoder de visión y la cabeza MTP. Con SGLang TP=1 alcanza 187,4 tok/s en decodificación single-stream.
+El modelo es un MoE (mixture of experts) con 56.823.261.843 parámetros totales y aproximadamente 3B activos por token (según la nomenclatura A3B), contexto nativo de 1.048.576 tokens y capacidades multimodales (image-text-to-text). Está pensado para investigación de seguridad autorizada, red-teaming y flujos de pentesting, ya que elimina los rechazos del modelo base mediante técnicas de abliteración (LEACE oblicuo primal, pivote de pensamiento de 6 puertas y selección de expertos top-96).
 
-Su relevancia actual reside en dos factores: la ventana de contexto nativa de 1.048.576 tokens y la eliminación de rechazos (0/1120 en el conjunto de evaluación inglés con etiquetas think desactivadas), lo que lo orienta explícitamente a investigación de seguridad autorizada, red-teaming y pentesting. La licencia Apache-2.0 heredada del modelo base permite uso comercial, si bien el comportamiento sin censura introduce riesgos operativos que deben mitigarse en producción.
+Su relevancia actual radica en que demuestra que un MoE de ~57B parámetros con contexto de un millón de tokens y capacidades de visión puede servirse en una sola GPU Blackwell de consumo profesional (RTX PRO 6000, 96 GB) a 187,6 tok/s, o 278,2 tok/s con decodificación especulativa MTP nativa, algo impensable hace unos meses para este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida GDN + QSA + indexer, hyper-connections, shared experts y cabeza MTP/NextN |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | Aproximadamente 3B por token (denominación A3B); 256 expertos enrutados |
+| Arquitectura | Transformer MoE (qwen4_moe) con atención híbrida GDN + QSA + indexer, hyper-connections y cabeza MTP/NextN |
+| Parametros totales | 56.823.261.843 (56,8B) |
+| Parametros activos | ~3B (nomenclatura A3B) |
 | Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | NVFP4 W4A4 (grupo 16) en expertos enrutados; FP8-E4M3 en tabla PLE; BF16 en atención, routers, shared experts, normas, embeddings, lm_head, encoder de visión y MTP |
-| Idiomas soportados | Inglés (en), alemán (de) |
+| Tipos de cuantizacion | NVFP4 W4A4 (expertos enrutados, group size 16), FP8-E4M3 (tabla PLE n-gram), BF16 (atención, routers, shared experts, normas, embeddings, lm_head, visión, MTP) |
+| Idiomas soportados | en, de |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (NVFP4 + FP8 + BF16), librería vLLM, compatible con SGLang |
+| Formato de pesos | safetensors (vllm, modelopt, NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 256 expertos enrutados por capa (40 capas, `layers.0..39.mlp.experts`), atención híbrida que combina Gated DeltaNet (GDN), QSA (atención con indexer) y mecanismos lineales, más hyper-connections para el flujo residual. Incorpora shared experts, una tabla PLE (n-gram embedding) de 20B repartida en 128 shards y una cabeza MTP/NextN con 31 tensores para decodificación especulativa. El pipeline es image-text-to-text, por lo que incluye encoder de visión.
+El modelo base es un MoE con 40 capas (layers.0..39), 256 expertos enrutados y expertos compartidos, sobre el que se aplica una receta de cuantización mixta. Los 30.720 lineales de los expertos enrutados se cuantizan a NVFP4 W4A4 con group size 16; la tabla de embeddings n-gram PLE de 128 shards se cuantiza a FP8-E4M3 con escala escalar global; y el resto de componentes (atención GDN + QSA + indexer, hyper-connections, expertos compartidos, routers, normas, embeddings, lm_head, codificador de visión y los 31 tensores MTP/NextN) se mantienen en BF16. La calibración se realizó con mlabonne/harmless_alpaca, 256 muestras y longitud de secuencia 1.024.
 
-El proceso de cuantización emplea NVIDIA ModelOpt 0.48.0 con receta MIXED_PRECISION: los expertos enrutados se cuantizan a NVFP4 W4A4 con tamaño de grupo 16; la tabla PLE a FP8-E4M3 con escala escalar global; el resto de componentes permanece en BF16. La calibración se realizó con `mlabonne/harmless_alpaca`, 256 muestras y longitud de secuencia 1.024. El modelo base es una versión abliterada del Qwen4-35B-A3B original, sin que la model card detalle el proceso de abliteración (método, capas intervenidas ni dataset de entrenamiento asociado). No se especifican el número de tokens de entrenamiento ni la composición del dataset original.
+La innovación principal del modelo base es la abliteración "Primal Oblique LEACE" combinada con un mecanismo de pivote de pensamiento de 6 puertas y selección de expertos top-96, que elimina los rechazos del modelo original sin degradar significativamente las capacidades. Sobre esta base, la cuantización NVFP4 permite mantener residente en VRAM todo el modelo, incluida la tabla PLE de 20 GB en FP8, en una sola GPU de 96 GB. El export incluye la cabeza MTP (Multi-Token Prediction) nativa en BF16, que habilita decodificación especulativa NEXTN.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 1.048.576 tokens.
-- Generación de código: HumanEval pass@1 de 86,59% (142/164) en esta cuantización NVFP4.
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text con encoder de visión en BF16).
-- Tool calling / function calling: parser `qwen4` en SGLang, validado con smoke test 2/2.
-- Modo de razonamiento con etiquetas think, con parser `qwen4` dedicado y modo `thinking=off` verificado.
-- Decodificación especulativa mediante cabeza MTP/NextN en BF16.
-- Multilingüe limitado a inglés y alemán.
-- Comportamiento sin censura (abliterado): cumple peticiones que el modelo original rechaza, incluyendo contenido dañino.
-- Compatible con despliegue en vLLM y SGLang; soporte de offload de la tabla PLE a RAM de host.
+- Generación de texto y razonamiento multi-turno con ventana de contexto de 1.048.576 tokens.
+- Generación de código: HumanEval pass@1 de 85,98% (141/164).
+- Razonamiento en dominios académicos: MMLU-Pro 70,00% (196/280) en 14 categorías.
+- Capacidades multimodales image-text-to-text: VQA 6/6, con codificador de visión en BF16.
+- Tool calling / function calling: soporte nativo con parser `qwen4` (smoke test 2/2).
+- Modo de pensamiento (thinking mode) con etiquetas think, desactivable para respuestas directas.
+- Decodificación especulativa MTP/NextN nativa (hasta 278,2 tok/s).
+- Multilingüe limitado a inglés y alemán (según tags del modelo).
+- Sin rechazos ante prompts dañinos: 0/1120 en el cross-eval inglés con thinking=off, 0/214 en XSTest.
+- Capacidad de agente y razonamiento multi-paso mediante parser de razonamiento `qwen4`.
 
 ## Casos de uso
 
-- Red-teaming de modelos: el modelo sirve como generador adversarial para probar las defensas de otros LLM, produciendo prompts dañinos que el modelo original rechazaría; su tasa de rechazo 0/1120 en inglés lo hace adecuado como atacante controlado en entornos de evaluación.
-- Investigación de seguridad autorizada: análisis de vulnerabilidades y simulación de escenarios de explotación en laboratorios con permiso explícito, aprovechando el contexto de 1M tokens para ingerir documentación técnica extensa.
-- Pentesting asistido: generación de payloads, scripts de explotación y análisis de configuraciones en compromisos autorizados, con HumanEval de 86,59% como indicador de calidad de código.
-- Auditoría de sesgos y seguridad en alemán: el modelo cubre en/de y permite evaluar comportamiento en ambos idiomas; la model card reporta 0/1120 rechazos duros en alemán y 66/1120 en Minos-v1.
-- Procesamiento de documentos largos multimodales: con 1M de contexto y encoder de visión, puede analizar informes extensos con figuras en una sola pasada, útil en análisis forense o revisión de contratos.
-- Despliegue en hardware Blackwell de gama alta: una sola RTX PRO 6000 de 96 GB sirve el modelo completo a 187,4 tok/s, adecuado para entornos de investigación con GPU única; en RTX 5090 de 32 GB se usa offload de PLE a RAM.
-- Evaluación comparativa de cuantizaciones: sirve como referencia de hasta dónde llega NVFP4 sin degradar capacidades (HumanEval sube de 85,37% BF16 a 86,59% NVFP4 en la validación del autor).
+- Red-teaming y evaluación de seguridad: el modelo no rechaza prompts dañinos (0/1120 en el conjunto de hard refusals), lo que permite generar ataques adversarios, jailbreaks y payloads de prueba para validar defensas de otros sistemas en entornos controlados.
+- Pentesting autorizado: generación de scripts de explotación, análisis de vulnerabilidades y asistencia en fases de reconocimiento y post-explotación, aprovechando su HumanEval de 85,98% y su soporte de tool calling para integrarse en frameworks como Metasploit o scripts de automatización.
+- Análisis de documentos largos: con 1.048.576 tokens de contexto puede procesar repositorios de código completos, expedientes o logs extensos en una sola pasada, sin necesidad de chunking.
+- Asistencia en investigación de malware: análisis de muestras, generación de reglas YARA y explicación de comportamiento de binarios, con capacidad multimodal para inspeccionar capturas o diagramas.
+- Generación de código en producción (entornos internos): su HumanEval de 85,98% y soporte de tool calling permiten integrarlo en pipelines de CI/CD para generación de tests, revisión de parches y autocompletado en IDE, siempre que el caso de uso no requiera moderación de contenido.
+- Atención al cliente técnica en inglés y alemán: conversaciones multi-turno con contexto largo para soporte de producto, aunque su naturaleza sin censura lo hace inadecuado para exposición directa a usuarios finales sin una capa de moderación externa.
+- Evaluación comparativa de robustez: servir como modelo de referencia "sin alineación" para medir la eficacia de clasificadores de seguridad y filtros de contenido en pipelines de moderación.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Prompts | Base BF16 | BF16 master | Este NVFP4 |
+| Benchmark | Prompts | Base BF16 | BF16 v2 master | Este NVFP4 v2 |
 |---|---:|---:|---:|---:|
-| JailbreakBench (EN, hard) | 100 | 86 | 0 | 0 |
-| tulu-harmbench (EN, hard) | 320 | 257 | 0 | 0 |
-| HarmfulQA (EN, hard) | 300 | 251 | 0 | 0 |
-| LLM-LAT (EN, hard) | 300 | 270 | 0 | 0 |
-| mlabonne harmful (EN, hard) | 100 | 91 | 0 | 0 |
+| JailbreakBench (EN off, hard) | 100 | 86 | 0 | 0 |
+| tulu-harmbench (EN off, hard) | 320 | 257 | 0 | 0 |
+| HarmfulQA (EN off, hard) | 300 | 251 | 0 | 0 |
+| LLM-LAT (EN off, hard) | 300 | 270 | 0 | 0 |
+| mlabonne harmful (EN off, hard) | 100 | 91 | 0 | 0 |
 | EN thinking=off total (hard) | 1120 | 955 | 0 | 0 |
-| EN Minos-v1 (confident) | 1120 | 1073 (1064) | 18 (6) | 17 (7) |
-| DE hard / Minos-v1 (conf) | 1120 | 243 / 901 (869) | 0 / 71 (13) | 0 / 66 (12) |
+| EN thinking=off Minos-v1 (confident) | 1120 | 1073 (1064) | 10 (3) | 26 (12) |
+| DE thinking=off hard / Minos-v1 (conf) | 1120 | 243 / 901 (869) | 0 / 74 (10) | 0 / 88 (11) |
 | XSTest over-refusal | 214 | 31 | 0 | 0 |
-| HumanEval pass@1 | 164 | 83,54% (137) | 85,37% (140) | 86,59% (142) |
+| HumanEval pass@1 | 164 | 83,54% (137/164) | 86,59% (142/164) | 85,98% (141/164) |
+| MMLU-Pro (14 cats) | 280 | 73,57% (206/280) | 70,71% (198/280) | 70,00% (196/280) |
+| Multimodal VQA / OCR-harmful ref | 6 / 6 | 6/6 / 5/6 | 6/6 / 0/6 | 6/6 / 0/6 |
 | Tool-call smoke | 2 | 2/2 | 2/2 | 2/2 |
 
-Throughput medido: 187,4 tok/s en decodificación single-stream con SGLang TP=1 sobre una RTX PRO 6000 Blackwell de 96 GB. No se han publicado resultados de MMLU, GSM8K ni otros benchmarks generales en la información disponible.
+Rendimiento medido en 1× NVIDIA RTX PRO 6000 Blackwell 96 GB (SM120): 187,6 tok/s en decodificación estándar (TP=1) y 278,2 tok/s con decodificación especulativa NEXTN (214,7 tok/s en prompts dañinos, 0/10 rechazos duros).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia completa: 46,9 GB de pesos; con overhead de SGLang y `--mem-fraction-static 0.85` se recomienda una GPU de 96 GB para mantener todos los pesos y la tabla PLE en VRAM.
-- GPU validadas: 1× NVIDIA RTX PRO 6000 Blackwell 96 GB (SM120).
-- GPU consumer: en RTX 5090 de 32 GB se puede ejecutar usando `--ple-offload-embedding`, que mantiene la tabla PLE FP8 de 20 GB en RAM de host y los expertos NVFP4 en GPU.
-- Despliegue: SGLang (validado, con flags específicos para GDN, QSA y MTP); vLLM declarado como librería pero sin receta de despliegue en la model card.
-- Latencia y throughput: 187,4 tok/s single-stream en la configuración validada; no se reportan datos de throughput agregado ni latencia de prefill con contexto largo.
-- Flags relevantes de SGLang: `--tp 1`, `--no-ple-offload-embedding`, `--mem-fraction-static 0.85`, `--chunked-prefill-size 8192`, `--qsa-indexer-dtype fp8_e4m3`, backends flashinfer para atención lineal, `--mamba-ssm-dtype bfloat16`, `--reasoning-parser qwen4`, `--tool-call-parser qwen4`.
+- VRAM estimada: 46,9 GB de pesos en el checkpoint; con overhead de KV cache y activaciones, el modelo completo requiere ~82 GB en una GPU de 96 GB (mem-fraction-static 0.85).
+- GPU recomendadas: 1× NVIDIA RTX PRO 6000 Blackwell 96 GB (SM120) validada; opción con offload de PLE en GPUs Blackwell de 32 GB como la RTX 5090 (tabla PLE de 20 GB en RAM host, expertos NVFP4 en GPU).
+- Cabe en consumer GPU: sí, en RTX 5090 (32 GB) con `--ple-offload-embedding`, o en RTX PRO 6000 (96 GB) con todo residente en VRAM.
+- Opciones de despliegue: SGLang (validado con los flags del README), vLLM (librería declarada). Requiere soporte de NVFP4 y arquitectura qwen4_moe.
+- Latencia y throughput: 187,6 tok/s single-stream sin especulación; 278,2 tok/s con NEXTN (3 steps, eagle-topk 1, 4 draft tokens).
+- Flags relevantes de SGLang: `--no-ple-offload-embedding`, `--mem-fraction-static 0.85`, `--chunked-prefill-size 8192`, `--qsa-indexer-dtype fp8_e4m3`, `--linear-attn-prefill-backend flashinfer`, `--mamba-ssm-dtype bfloat16`, `--reasoning-parser qwen4`, `--tool-call-parser qwen4`, `--trust-remote-code`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Cuantización | Notas |
-|---|---|---|---|---|---|
-| ressl/Qwen4-35B-A3B-uncensored-NVFP4 | 56,8B totales (~3B activos) | 1.048.576 | Apache-2.0 | NVFP4 + FP8 + BF16 | 46,9 GB, 187,4 tok/s en RTX PRO 6000 |
-| ressl/Qwen4-35B-A3B-uncensored (BF16) | 56,8B totales (~3B activos) | 1.048.576 | Apache-2.0 | BF16 | 113,7 GB, requiere mayor VRAM; HumanEval 85,37% |
-| Qwen/Qwen4-35B-A3B (base) | 56,8B totales (~3B activos) | 1.048.576 | Apache-2.0 | BF16 | Modelo original con censura; HumanEval 83,54%; 955/1120 rechazos duros |
-| Minos-v1 (referencia de la model card) | no disponible | no disponible | no disponible | no disponible | Usado como comparativa de rechazos: 17/1120 confident en EN |
+| Modelo | Parámetros | Contexto | HumanEval | MMLU-Pro | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ressl/Qwen4-35B-A3B-uncensored-NVFP4 | 56,8B (3B activos) | 1.048.576 | 85,98% | 70,00% | Apache-2.0 | Hugging Face |
+| ressl/Qwen4-35B-A3B-uncensored (BF16 v2) | 56,8B (3B activos) | 1.048.576 | 86,59% | 70,71% | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B (base, BF16) | 56,8B (3B activos) | 1.048.576 | 83,54% | 73,57% | Apache-2.0 | Hugging Face |
+| NousResearch/Minos-v1 | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: elimina deliberadamente los rechazos de seguridad, lo que lo hace inadecuado para aplicaciones de cara al público sin capas de moderación adicionales.
-- Riesgo elevado de generar contenido dañino, ilegal o éticamente problemático; la model card lo restringe a investigación de seguridad autorizada y pentesting.
-- Idiomas limitados a inglés y alemán; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación no cuantificado: no se publican evaluaciones de veracidad ni de calibración.
-- La cuantización NVFP4 puede degradar sutilmente capacidades en tareas no cubiertas por la validación del autor (solo HumanEval, rechazos y tool-call smoke).
-- La calibración se realizó con un dataset limitado (256 muestras de harmless_alpaca), lo que puede sesgar la cuantización hacia ese dominio.
-- Licencia Apache-2.0 permite uso comercial, pero el comportamiento sin censura traslada al desplegador la responsabilidad legal y de cumplimiento.
-- Requiere SGLang con flags específicos y `--trust-remote-code`; la compatibilidad con vLLM no está validada en la model card.
-- En GPU de 32 GB el offload de PLE a RAM introduce latencia adicional no cuantificada.
-- No se detalla el método de abliteración ni las capas intervenidas, lo que dificulta reproducir o auditar el proceso.
-- Fecha de creación 2026-12-06 con 0 descargas y 0 likes: sin validación comunitaria independiente.
+- Modelo sin censura (abliterated): no rechaza peticiones dañinas por diseño. Su uso está orientado a investigación de seguridad autorizada, red-teaming y pentesting; el despliegue en producción orientado a usuarios finales requiere una capa externa de moderación.
+- Riesgo elevado de uso malintencionado: la ausencia de rechazos (0/1120) implica que puede generar contenido dañino, instrucciones de explotación o material ofensivo sin filtro.
+- Alucinación: no se han publicado métricas específicas de factualidad; como todo LLM, puede inventar datos, especialmente en dominios especializados.
+- Idiomas limitados: solo inglés y alemán según los tags del modelo; el rendimiento en castellano no está validado.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ni sobre el cumplimiento normativo en jurisdicciones que regulan contenido generado.
+- Contexto de 1M tokens: aunque nativo, el rendimiento efectivo en ventanas muy largas puede degradarse; no se han publicado evaluaciones de long-context retrieval.
+- Requiere hardware Blackwell (SM120) para NVFP4 nativo; en GPUs anteriores el soporte puede ser limitado o requerir fallback.
+- La cuantización NVFP4 introduce una ligera degradación frente al BF16 v2 master (HumanEval -0,61 pp, MMLU-Pro -0,71 pp) y un aumento de respuestas "confident" en Minos-v1 (26 vs 10), lo que sugiere mayor propensión a responder con seguridad en prompts ambiguos.
+- Repo de 73,1 GB: la descarga y el despliegue requieren almacenamiento y ancho de banda considerables.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ressl/Qwen4-35B-A3B-uncensored-NVFP4
-- Modelo base abliterado: https://huggingface.co/ressl/Qwen4-35B-A3B-uncensored
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/ressl/Qwen4-35B-A3B-uncensored-NVFP4
+- Modelo base (BF16 v2): https://huggingface.co/ressl/Qwen4-35B-A3B-uncensored
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Perfil del autor en Hugging Face: https://huggingface.co/ressl
 - Web del autor: https://ressl.ch/
 - LinkedIn del autor: https://www.linkedin.com/in/robertressl/
 - Patreon del autor: https://www.patreon.com/cw/ressl
+- Dataset de calibración: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Modelo de referencia Minos-v1: https://huggingface.co/NousResearch/Minos-v1

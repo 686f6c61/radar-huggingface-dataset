@@ -5,7 +5,7 @@
   "author": "ONYULTEA",
   "url": "https://huggingface.co/ONYULTEA/K-Decision-9B-v2",
   "created_at": "2026-11-16T10:20:38.000Z",
-  "updated_at": "2026-12-06T18:15:19.000Z",
+  "updated_at": "2026-12-08T21:29:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "onyul-ai/K-Decision-9B-v2",
+  "renamed_at": "2026-12-09T04:21:23.193Z",
   "benchmarks": [],
   "sources": []
 }

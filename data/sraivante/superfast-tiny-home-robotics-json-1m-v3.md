@@ -2,113 +2,114 @@
 
 ## Resumen
 
-El modelo `superfast-tiny-home-robotics-json-1m-v3` es un transformer decoder causal de tipo GPT entrenado desde cero por el autor independiente sraivante. Su función es convertir una frase en inglés o hinglish ("bhai bedroom ka pankha high pe chala do") en un único comando JSON de dispositivo domótico, incluyendo reglas condicionales con cláusula `when` para métricas como temperatura, humedad del suelo, calidad del aire o franjas horarias. No es un asistente generalista: es un componente de parsing que se sitúa entre el reconocimiento de voz y el actuador físico.
+Superfast Tiny Home Robotics JSON 1M v3 es un modelo de lenguaje de 1.143.328 parámetros entrenado desde cero por el autor independiente sraivante. Su única función es convertir una instrucción en inglés o hinglish (mezcla de hindi e inglés) en un único comando JSON de dispositivo para domótica y robótica doméstica, incluyendo reglas condicionales del tipo "si la temperatura supera 42 grados, apaga el calentador". No es un modelo de propósito general: es un parser determinista entre el reconocimiento de voz y el actuador.
 
-La relevancia del modelo está en su tamaño extremo y su runtime: 1.143.328 parámetros, pesos de 2,1 MB en fp16, vocabulario a nivel de carácter de 78 símbolos y 360 tokens de contexto. La inferencia depende únicamente de NumPy (más Flask para el servidor opcional), sin PyTorch, sin librería de tokenizador, sin GPU y sin conexión a internet, lo que lo hace apto para Raspberry Pi, Jetson u otros dispositivos de borde que también ejecutan detección de palabra de activación.
+La relevancia del modelo está en su extrema ligereza y en su runtime. Los pesos ocupan 2,1 MB en fp16 y la inferencia se ejecuta únicamente con numpy, sin PyTorch, sin librería de tokenizador, sin GPU y sin conexión a internet. Está pensado para dispositivos de borde como una Raspberry Pi 5 que simultáneamente hace detección de palabra de activación. Frente a la v1 de la serie (30 comandos, 10 tipos de dispositivo, runtime de transformers), la v3 cubre 1.004 dispositivos, 12 acciones y 7 métricas de sensor para reglas.
 
-Es la versión v3 de una serie; frente a la v1 amplía la cobertura a 1.004 dispositivos, 12 acciones y 7 métricas de sensor para las reglas, y añade un motor NumPy, una interfaz web y una imagen Docker. El modelo se distribuye con licencia Apache-2.0 y está etiquetado por el autor como experimental.
+La arquitectura es un decoder causal de estilo GPT con vocabulario a nivel de carácter de 78 símbolos, dimensión 160, 4 capas, 4 cabezas, FFN de 512 y contexto de 360 caracteres. El modelo se publica bajo licencia Apache-2.0 y los datos de entrenamiento son sintéticos y generados por plantillas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal estilo GPT, entrenado desde cero |
+| Arquitectura | Transformer decoder causal estilo GPT, a nivel de caracter |
 | Parametros totales | 1.143.328 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 360 tokens |
-| Tipos de cuantizacion | fp16 (pesos publicados en npz); no se documentan otros formatos |
-| Idiomas soportados | en (ingles), hi (hindi); el autor indica soporte de hinglish |
+| Longitud de contexto | 360 caracteres |
+| Tipos de cuantizacion | fp16 (pesos publicados en `model/model_v3_fp16.npz`, 2.146.783 bytes) |
+| Idiomas soportados | Inglés (en) e hinglish/hindi (hi) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | npz (NumPy); fichero `model/model_v3_fp16.npz`, 2.146.783 bytes |
-
-Detalles adicionales de arquitectura: dimensión del modelo d=160, 4 capas, 4 cabezas de atención, FFN de 512 y vocabulario a nivel de carácter de 78 símbolos.
+| Formato de pesos | NPZ de numpy (no safetensors, no GGUF) |
+| Vocabulario | 78 símbolos a nivel de carácter |
+| Dimension del modelo | d=160, 4 capas, 4 cabezas, FFN 512 |
+| Dependencias de runtime | numpy (y flask opcional para el servidor) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un decoder causal estilo GPT con tokenización a nivel de carácter (78 símbolos), dimensión d=160, 4 capas, 4 cabezas de atención y una FFN de 512 unidades, con una ventana de contexto de 360 tokens. El entrenamiento se realizó desde cero sobre el dataset sintético y basado en plantillas `sraivante/home-commands-json-v3`, que cubre 1.004 dispositivos, 12 acciones y 7 métricas de sensor para las reglas condicionales. La salida se restringe a un único objeto JSON de comando de dispositivo.
+El modelo es un transformer decoder causal de estilo GPT con atención multi-cabeza estándar, entrenado desde cero y operando a nivel de carácter sobre un vocabulario de 78 símbolos. La configuración es d=160, 4 capas, 4 cabezas de atención, FFN de 512 y una ventana de contexto de 360 caracteres, suficiente para una instrucción corta más la regla condicional asociada. Al ser a nivel de carácter, no requiere tokenizador externo: el texto de entrada se mapea directamente a índices del vocabulario.
 
-No se documenta en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni el uso de técnicas de alineación como RLHF o DPO. Tampoco se describe ninguna innovación de decodificación (decodificación especulativa, atención lineal, SSM) más allá del propio diseño minúsculo y del motor de inferencia en NumPy. El modelo devuelve, junto al texto generado, una puntuación de confianza definida como el log-prob medio por carácter generado (cercano a 0,0 indica dominio conocido).
+El entrenamiento se realizó sobre el dataset sintético y generado por plantillas `sraivante/home-commands-json-v3`, que cubre 1.004 dispositivos, 12 acciones y 7 métricas de sensor para reglas condicionales. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; dado que la tarea es una conversión determinista instrucción-a-JSON, lo habitual en este tipo de modelos es un entrenamiento supervisado puro. La innovación técnica destacable no está en la arquitectura sino en el despliegue: motor de inferencia en numpy puro, pesos de 2,1 MB y ejecución en CPU sin dependencias de deep learning.
 
 ## Capacidades
 
-- Conversión de texto a JSON de comando de dispositivo domótico a partir de frases en inglés o hinglish.
-- Generación de reglas condicionales mediante la cláusula `when`, con métricas como `temperature`, `soil_moisture`, `time` o `aqi`, operadores de comparación (`>`, `<`, `==`) y un valor asociado.
-- Cobertura de 1.004 dispositivos y 12 acciones según el catálogo `model/devices-catalog.json`.
-- Decodificación greedy determinista, con salida de una única línea JSON.
-- Puntuación de confianza por comando (log-prob medio por carácter) para discriminar entradas fuera de dominio.
-- Inferencia en CPU con NumPy como única dependencia obligatoria; Flask solo para el servidor opcional.
-- Soporte bilingüe inglés e hindi, orientado explícitamente a entradas mezcladas (hinglish).
-- Integración con MQTT, Home Assistant y validación contra catálogo en los ejemplos incluidos.
-
-No se documenta soporte de tool calling, function calling genérico, razonamiento multi-paso, visión, audio, ni modos de pensamiento (thinking mode) en la información disponible.
+- Conversión de instrucciones en inglés o hinglish a un único comando JSON de dispositivo, con campos `activity`, `subject` y `action`.
+- Generación de reglas condicionales con el campo `when`, que incluye `metric`, `op` y `value` (por ejemplo, temperatura mayor que 42, humedad del suelo menor que 20, hora igual a 19:00).
+- Cobertura de 1.004 dispositivos, 12 acciones y 7 métricas de sensor según la model card.
+- Comprensión de expresiones coloquiales en hinglish ("bhai bedroom ka pankha high pe chala do", "roz shaam 7 baje garden ki batti chala do").
+- Ejecución offline y en CPU, sin GPU ni conexión a internet.
+- Salida estructurada y restringida a un esquema JSON fijo, lo que facilita su validación determinista posterior.
+- No soporta tool calling genérico, ni razonamiento multi-paso, ni visión, ni audio, ni modo de pensamiento. Su ámbito es exclusivamente el parseo de comandos domésticos.
 
 ## Casos de uso
 
-- Parsing de comandos de voz para domótica: el modelo recibe la transcripción (por ejemplo, de Whisper o Vosk en hindi e inglés) y devuelve el JSON de comando en aproximadamente 70-90 ms para entradas simples, listo para validación contra catálogo antes de actuar.
-- Automatización condicional por sensores: frases como "when soil moisture drops below 20 start the garden sprinkler" se traducen en un comando con cláusula `when`, que el motor de reglas almacena y evalúa, disparando el actuador una sola vez por cruce de umbral.
-- Puente MQTT para dispositivos de bajo coste: el ejemplo `mqtt_bridge.py` publica en `home/<subject>/set`, lo que permite controlar dispositivos ESP32, Tasmota o Zigbee2MQTT sin depender de servicios en la nube.
-- Integración con Home Assistant: el ejemplo `home_assistant.py` mapea los `subject` del catálogo a entidades y llama a servicios en local, manteniendo la lógica de seguridad y permisos en código determinista.
-- Despliegue en dispositivos de borde: con 2,1 MB de pesos y 73 MB de RSS en proceso (incluyendo Python y NumPy), encaja en placas como Raspberry Pi o Jetson que además ejecutan wake-word detection, sin GPU ni conexión a internet.
-- API REST en contenedor sin GPU: la imagen Docker expone `/api/parse` y devuelve comando, `valid_json`, avisos de catálogo, `confidence`, `latency_ms` y un flag `ok`, lo que permite integrarlo en un backend domótico existente.
-- Control por voz multilingüe en el hogar: usuarios que mezclan inglés e hindi pueden emitir órdenes coloquiales ("roz shaam 7 baje garden ki batti chala do") y obtener un comando estructurado con la cláusula horaria correspondiente.
+- Parseo de voz a comando en un asistente doméstico local: el modelo se sitúa entre el reconocimiento de voz y el actuador, convirtiendo la transcripción en JSON en decenas o cientos de milisegundos en una Raspberry Pi 5, sin depender de la nube.
+- Automatización de reglas condicionales en domótica: el modelo genera el campo `when` con métrica, operador y umbral, que un motor de reglas determinista evalúa contra las lecturas de sensores (temperatura, humedad del suelo, hora).
+- Control de dispositivos en un robot doméstico de bajo coste: al ejecutarse con numpy y 2,1 MB de pesos, cabe en el mismo SoC que gestiona la detección de palabra de activación sin competir por GPU.
+- Despliegue en entornos sin conectividad: instalaciones rurales, sótanos o viviendas con red aislada donde no se puede invocar un LLM remoto.
+- Interfaz multilingüe para usuarios que hablan hinglish: el modelo acepta frases mezcladas de hindi e inglés, algo que los modelos generalistas suelen resolver con menor consistencia en dominios muy acotados.
+- Componente de bajo coste en pipelines de pruebas: al ser determinista y ligero, se puede ejecutar en CI para validar el esquema JSON de un conjunto de comandos sin aprovisionar GPU.
+- Servidor HTTP local opcional: la model card menciona un servidor flask y una imagen Docker, útiles para integrar el parser en un panel de control doméstico.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados por un tercero), sobre 1.500 filas reservadas del dataset `home-commands-json-v3` y decodificación greedy:
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Metrica | Dataset / subconjunto | Valor |
+| Metrica | Dataset | Valor |
 |---|---|---|
-| Exact match (todas) | home-commands-json-v3, 1.500 filas held-out, greedy | 96,73 % |
-| Exact match (comandos simples) | n=900 | 96,89 % |
-| Exact match (reglas condicionales) | n=600 | 96,50 % |
+| Exact match (todas) | home-commands-json-v3, 1.500 filas reservadas, decodificación greedy | 96,73 |
+| Exact match (comandos simples, n=900) | home-commands-json-v3 | 96,89 |
+| Exact match (reglas condicionales, n=600) | home-commands-json-v3 | 96,50 |
 
-Latencia medida por el autor en una sola petición, con Python 3.13, NumPy 2.3 y un Intel Core i7-1360P (hilos por defecto):
+Rendimiento medido en Raspberry Pi 5 Model B, 16 GB RAM, Debian 13.2/aarch64, Python 3.13.5 (lote 1, 20 calentamientos y 500 llamadas cronometradas):
 
-| Entrada | Latencia |
-|---|---|
-| Comando simple (unos 30 caracteres) | 70-90 ms |
-| Regla condicional (unos 70 caracteres) | 130-150 ms |
-| RSS del proceso con motor cargado y caliente (incluye Python y NumPy) | 73 MB |
+| Hilos | Mediana ms | p95 ms | p99 ms | Peticiones/s en serie | RSS del proceso MiB | Temperatura CPU °C (min-media-max) |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 410,38 | 553,20 | 558,65 | 2,53 | 43,77 | 59,0-60,9-63,4 |
+| 4 | 393,10 | 550,26 | 553,48 | 2,55 | 44,67 | 60,0-62,0-64,5 |
 
-El autor indica que la latencia está dominada por la sobrecarga de Python por carácter generado, no por FLOPs, y que las cifras para Raspberry Pi 5 y Jetson Orin Nano todavía no se han medido. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Latencia en escritorio (Intel Core i7-1360P, Python 3.13, numpy 2.3, hilos por defecto): 70-90 ms para un comando simple de unos 30 caracteres y 130-150 ms para una regla condicional de unos 70 caracteres. RSS del proceso con el motor cargado y caliente: 73 MB. La latencia está dominada por la sobrecarga de Python por carácter generado, no por los FLOPs.
+
+Comprobación de calidad en dispositivo: 192/200 sobre un diagnóstico del conjunto de entrenamiento, que el autor aclara explícitamente que no es precisión sobre datos reservados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para ejecutarse en CPU y no requiere GPU.
-- Pesos en disco: 2.146.783 bytes (aproximadamente 2,1 MB) en fp16.
-- Memoria en ejecución: entorno a 73 MB de RSS con el motor cargado y caliente, incluyendo Python y NumPy.
-- GPU recomendadas: no se documenta ninguna; no son necesarias.
-- Compatibilidad con GPU de consumo: irrelevante, ya que la inferencia es exclusivamente en CPU con NumPy.
-- Hardware de borde: el autor menciona Raspberry Pi y Jetson, aunque las cifras de latencia para Raspberry Pi 5 y Jetson Orin Nano no están medidas todavía.
-- Opciones de despliegue: script `python engine.py`, uso como módulo Python (`engine.init`, `engine.parse_scored`), servidor web y API REST vía Docker Compose (Flask), e integraciones de ejemplo con MQTT y Home Assistant. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 70-90 ms por comando simple y 130-150 ms por regla condicional en el i7-1360P citado; no se aporta throughput agregado.
+- VRAM: no requiere GPU. Los pesos ocupan 2,1 MB en fp16 y el proceso completo ronda 44 MB de RSS en Raspberry Pi 5 y 73 MB en escritorio.
+- GPU recomendadas: ninguna. El modelo está diseñado para CPU.
+- Cabe en cualquier GPU de consumo, pero no la necesita; también cabe en microcontroladores y SBC de gama baja.
+- CPU de referencia medida: Raspberry Pi 5 Model B (16 GB), con mediana de 393-410 ms por petición y unas 2,5 peticiones por segundo en serie.
+- Opciones de despliegue: motor propio en numpy incluido en el repositorio, servidor opcional con flask e imagen Docker. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que los pesos no están en safetensors ni GGUF y el modelo no usa el stack de transformers.
+- Latencia y throughput: 70-90 ms por comando simple y 130-150 ms por regla condicional en un i7-1360P; 393-410 ms de mediana en Raspberry Pi 5 con 2,53-2,55 peticiones por segundo en serie.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables de terceros en la información disponible. La única comparación documentada por el autor es interna, con la versión anterior de la propia serie:
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparación se limita a características estructurales.
 
-| Modelo | Cobertura | Formato de pesos | Runtime | Licencia |
-|---|---|---|---|---|
-| superfast-tiny-home-robotics-json-1m-v3 | 1.004 dispositivos, 12 acciones, 7 métricas de sensor | npz fp16 (2,1 MB) | NumPy (y Flask para servidor) | Apache-2.0 |
-| superfast-tiny-home-robotics-json-1m-v1 | 30 comandos, 10 tipos de dispositivo | no disponible | Runtime de transformers | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Runtime |
+|---|---|---|---|---|---|
+| superfast-tiny-home-robotics-json-1m-v3 | 1,14 M | 360 caracteres | Texto a JSON doméstico, a nivel de carácter | Apache-2.0 | numpy puro |
+| superfast-tiny-home-robotics-json-1m-v1 | No disponible | No disponible | 30 comandos, 10 tipos de dispositivo | Apache-2.0 | transformers |
+| LLM generalista pequeño (por ejemplo, de 1-3 B) | 1.000-3.000 M | Miles de tokens | Propósito general, incluido JSON | Variable | PyTorch, llama.cpp, vLLM |
 
-Para alternativas de la misma categoría (parsers de comandos domóticos o modelos minúsculos de text-to-JSON) no se dispone de parámetros, contexto, rendimiento ni licencia en la información proporcionada.
+La diferencia clave frente a un LLM generalista no es la calidad absoluta sino el coste: dos órdenes de magnitud menos parámetros, ejecución sin GPU y un esquema de salida acotado que reduce el espacio de error.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado explícitamente como experimental por el autor; no se recomienda asumir robustez en producción sin validación propia.
-- Es un parser de dominio cerrado: el catálogo `model/devices-catalog.json` define lo que es válido, y toda salida debe validarse contra él antes de actuar. El propio autor indica que solo debe actuarse cuando el flag `ok` sea `true`.
-- Riesgo de alucinación en entradas fuera de dominio o con dispositivos no incluidos en el catálogo; la puntuación de confianza (log-prob medio por carácter) sirve como señal, pero no garantiza corrección.
-- Arquitectura y vocabulario a nivel de carácter con solo 360 tokens de contexto: no admite diálogos largos ni instrucciones extensas.
-- Idiomas limitados a inglés e hindi (con hinglish); no se documenta soporte de castellano ni de otras lenguas.
-- Dataset de entrenamiento sintético y basado en plantillas, lo que puede provocar un sesgo hacia las formulaciones vistas durante el entrenamiento y un peor desempeño ante paráfrasis inesperadas.
-- Los resultados de benchmarks (96,73 % de exact match) están declarados por el autor y no verificados (`verified: false`); deben tratarse como orientativos.
-- Las latencias publicadas corresponden a un Intel Core i7-1360P de sobremesa, no a hardware de borde; el rendimiento en Raspberry Pi 5 o Jetson Orin Nano no está medido.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar las condiciones del catálogo y del dataset asociado antes de un despliegue real.
-- No se documenta ninguna capa de seguridad, control de permisos ni gestión de estado de dispositivos; esas responsabilidades recaen enteramente en el código que envuelve al modelo.
+- Ámbito muy restringido: solo genera comandos JSON domésticos dentro del esquema y el vocabulario de dispositivos del dataset de entrenamiento. Cualquier otra tarea queda fuera de su alcance.
+- Riesgo de alucinación estructural: puede producir JSON sintácticamente válido pero con un dispositivo, acción o métrica inexistente o incorrecta, especialmente ante entradas fuera de distribución o con ruido de transcripción de voz.
+- La cobertura de idiomas se limita a inglés y hinglish/hindi; no se documenta soporte de castellano ni de otras lenguas.
+- El contexto de 360 caracteres limita las instrucciones a frases cortas; no admite conversaciones multi-turno ni contexto acumulado.
+- Los resultados de exact match (96,73 %) son declarados por el autor y no han sido verificados de forma independiente; además, el autor aclara que la comprobación en Raspberry Pi (192/200) es un diagnóstico sobre el conjunto de entrenamiento, no precisión reservada.
+- El entrenamiento con datos sintéticos y plantillas puede no generalizar a formulaciones reales de usuarios, acentos o errores de reconocimiento de voz.
+- No debe usarse como componente de seguridad o control directo de actuadores: la model card recomienda mantener la seguridad, los permisos y el estado de los dispositivos en código determinista bajo control del integrador.
+- La licencia Apache-2.0 permite uso comercial, pero no se ofrece ninguna garantía sobre el comportamiento del modelo en producción.
+- No es compatible con los runners estándar (vLLM, llama.cpp, Ollama, TGI), lo que obliga a usar el motor numpy del repositorio o a portar los pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sraivante/superfast-tiny-home-robotics-json-1m-v3
-- Version v1 de la serie: https://huggingface.co/sraivante/superfast-tiny-home-robotics-json-1m-v1
+- Version anterior v1: https://huggingface.co/sraivante/superfast-tiny-home-robotics-json-1m-v1
 - Dataset de entrenamiento: https://huggingface.co/datasets/sraivante/home-commands-json-v3
+- Datos de evaluación versionados: https://huggingface.co/datasets/sraivante/home-commands-json-v3/tree/edge-rpi5-20260926.1/edge_benchmarks/rpi5-2026-09-26
+- Informe de metodología en Raspberry Pi 5: `edge_benchmarks/rpi5-2026-09-26/REPORT.md` (dentro del repositorio del modelo)
+- Lecturas de latencia y temperatura: `edge_benchmarks/rpi5-2026-09-26/readings.csv` (dentro del repositorio del modelo)
+- Mediciones en bruto: `edge_benchmarks/rpi5-2026-09-26/results` (dentro del repositorio del modelo)

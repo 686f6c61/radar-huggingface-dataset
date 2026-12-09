@@ -2,59 +2,50 @@
 
 ## Resumen
 
-`rldximg_robodojo_b128_60k` es un punto de control (*checkpoint*) de ajuste fino del modelo de visión-lenguaje-acción (VLA) RLDX-1-PT, publicado por el usuario Myungkyu en Hugging Face. No se trata de un modelo de lenguaje generalista, sino de una política robótica entrenada para controlar un robot bimanual dual ARX X5 en el entorno de simulación RoboDojo. El modelo consume imágenes de tres cámaras (cabeza y muñecas izquierda/derecha), un vector de estado articular de 14 dimensiones y la instrucción de la tarea en lenguaje natural, y produce como salida 14 objetivos articulares absolutos.
+rldximg_robodojo_b128_60k es un modelo de visión-lenguaje-acción (VLA) para robótica, desarrollado por el usuario Myungkyu. Se trata de un ajuste fino (fine-tuning) del modelo base RLWRLD/RLDX-1-PT sobre el conjunto de datos RoboDojo-Benchmark/RoboDojo, y se presenta explícitamente como un "baseline vanilla" para el entorno de simulación RoboDojo. El modelo toma como entrada imágenes de tres cámaras (cabeza y muñecas izquierda y derecha), un vector de estado articular de 14 dimensiones y una instrucción de tarea en lenguaje natural, y produce como salida objetivos articulares absolutos de 14 dimensiones.
 
-El checkpoint corresponde a un *baseline* "vanilla" del *setting* de co-entrenamiento de RoboDojo Sim: 35 tareas con 100 episodios cada una, exportadas en formato oficial LeRobot. Se entrenó con batch 128 durante 60 000 pasos y se publica junto con checkpoints intermedios en los pasos 15 000, 30 000 y 45 000. Su relevancia es la de servir como referencia reproducible para comparar variantes arquitectónicas o de entrenamiento sobre la misma base RLDX-1-PT en tareas de manipulación bimanual.
+Con 6.912.896.320 parámetros (aproximadamente 6,9 mil millones), el modelo se sitúa en la gama media de los VLA actuales y está pensado como referencia reproducible para experimentos de manipulación bimanual con robots duales ARX X5. Su relevancia radica en que proporciona un punto de partida estandarizado y documentado para comparar futuras variantes sobre el mismo benchmark, con un protocolo de entrenamiento concreto (batch 128, 60.000 pasos).
 
-El modelo tiene 6 912 896 320 parámetros (≈6,9 mil millones) según los pesos en safetensors, y el repositorio ocupa 165,9 GB, lo que refleja la inclusión de múltiples checkpoints y estados asociados. La licencia y los idiomas soportados no están declarados en la información disponible.
+La información pública disponible es limitada: no se especifican licencia, idiomas soportados, resultados de benchmarks ni detalles completos del dataset de entrenamiento más allá de la referencia a RoboDojo. Esta ficha refleja únicamente los datos verificables de la model card y los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | RLDX-1-PT (VLA; video length 4 / stride 2, tres vistas de cámara, horizonte de acción 50) |
-| Parametros totales | 6 912 896 320 (≈6,9 B) |
+| Parametros totales | 6.912.896.320 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Modelo base | RLWRLD/RLDX-1-PT |
-| Dataset de entrenamiento | RoboDojo-Benchmark/RoboDojo (35 tareas × 100 episodios, dual ARX X5, export oficial LeRobot) |
-| Entradas | imágenes de cabeza + muñeca izquierda + muñeca derecha, estado articular 14-d, instrucción de tarea |
-| Salidas | 14 objetivos articulares absolutos |
-| Entrenamiento | batch 128, 60 000 pasos, checkpoint final (sin estado del optimizador) |
-| Código | RLWRLD/RLDX @ myungkyu/jitter-patch 21f674b4 |
-| Checkpoints intermedios | step-15000, step-30000, step-45000 |
-| Tamaño del repo | 165,9 GB |
-| Descargas | 87 |
-| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en RLDX-1-PT, un *backbone* de visión-lenguaje-acción que procesa secuencias de vídeo con longitud 4 y *stride* 2, tres vistas de cámara simultáneas y un horizonte de acción de 50 pasos. El ajuste fino introduce dos técnicas destacadas: enmascaramiento de ruido en la dimensión de *padding* (`action_noise_mask_dim=14`) y *state dropout* con probabilidad 0,5. La primera evita que el ruido inyectado en las dimensiones de relleno de la acción contamine el aprendizaje; la segunda fuerza al modelo a no depender exclusivamente del estado articular de entrada, lo que mejora la robustez ante perturbaciones o estados imperfectos en tiempo de inferencia.
+El modelo se basa en la arquitectura RLDX-1-PT, un modelo de visión-lenguaje-acción que procesa secuencias de vídeo (longitud 4, stride 2) junto con tres vistas de cámara (cabeza y muñecas izquierda/derecha), un estado articular de 14 dimensiones y una instrucción de tarea. La salida es un conjunto de objetivos articulares absolutos de 14 dimensiones con un horizonte de acción de 50 pasos. El ajuste fino se realizó sobre el checkpoint base RLWRLD/RLDX-1-PT con el código del repositorio RLWRLD/RLDX en el commit myungkyu/jitter-patch 21f674b4.
 
-El entrenamiento se realizó sobre el conjunto RoboDojo Sim en configuración de co-entrenamiento, con 35 tareas y 100 episodios por tarea, en un robot bimanual dual ARX X5 y con exportación en formato oficial LeRobot. Se usó un optimizador con batch 128 durante 60 000 pasos. Las configuraciones referencian el *backbone* y el tokenizador base por su identificador de Hub, y el código empleado corresponde a RLWRLD/RLDX con el parche `myungkyu/jitter-patch` en el commit 21f674b4. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron fases de RLHF o DPO.
+El entrenamiento utilizó el conjunto RoboDojo-Benchmark/RoboDojo en configuración de co-entrenamiento de simulación: 35 tareas con 100 episodios cada una, sobre robots duales ARX X5 con exportación oficial de LeRobot. Se aplicaron técnicas de regularización específicas: enmascaramiento de ruido en la dimensión de padding (action_noise_mask_dim=14) y dropout de estado con probabilidad 0,5. El optimizador se configuró con batch 128 durante 60.000 pasos, y el checkpoint publicado corresponde al estado final sin el estado del optimizador. No se detalla la composición completa del dataset, el número total de tokens ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Control robótico bimanual: genera 14 objetivos articulares absolutos para un robot dual ARX X5 a partir de observaciones visuales y de estado.
-- Percepción multivista: integra simultáneamente imágenes de cámara de cabeza y de ambas muñecas.
-- Condicionamiento por lenguaje: ejecuta tareas guiadas por una instrucción en lenguaje natural.
-- Predicción de acciones con horizonte de 50 pasos, lo que permite planificación de movimiento a corto plazo.
-- Robustez ante estados imperfectos gracias al *state dropout* de 0,5 durante el entrenamiento.
-- Manejo de dimensiones de acción con relleno mediante enmascaramiento de ruido (`action_noise_mask_dim=14`).
-- No se dispone de información sobre soporte de *tool calling*, agentes multi-paso, capacidades multilingües, visión general, audio ni modo de razonamiento explícito.
+- Generación de acciones robóticas: produce objetivos articulares absolutos de 14 dimensiones a partir de observaciones visuales y estado articular.
+- Percepción multimodal: procesa simultáneamente tres vistas de cámara (cabeza y muñecas) junto con el estado propioceptivo del robot.
+- Seguimiento de instrucciones en lenguaje natural: condiciona la política de acción a una instrucción de tarea.
+- Manipulación bimanual: diseñado para robots duales ARX X5 con dos brazos.
+- Planificación con horizonte de acción de 50 pasos.
+- Co-entrenamiento multi-tarea: entrenado sobre 35 tareas distintas del benchmark RoboDojo.
+- No se documentan capacidades de tool calling, agentes multi-paso, thinking mode, visión general, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Evaluación de referencia en RoboDojo: el checkpoint sirve como *baseline* "vanilla" contra el que comparar variantes de arquitectura, aumentación o estrategias de entrenamiento en las mismas 35 tareas, gracias a que comparte base RLDX-1-PT y protocolo de exportación LeRobot.
-- Investigación en manipulación bimanual: permite reproducir experimentos de control coordinado de dos brazos ARX X5 en simulación, usando las tres vistas y el estado de 14 articulaciones como entrada.
-- Estudio de robustez con *state dropout*: al haberse entrenado con dropout de estado 0,5, es adecuado para analizar cómo degrada el rendimiento cuando el estado articular es ruidoso o parcialmente desconocido.
-- Análisis de la evolución del entrenamiento: los checkpoints intermedios en los pasos 15 000, 30 000 y 45 000 permiten estudiar curvas de aprendizaje y elegir el punto óptimo según la métrica de éxito en la tarea.
-- Ajuste fino posterior sobre tareas específicas: al ser un modelo preentrenado y ajustado a RoboDojo, puede servir de inicialización para *fine-tuning* en tareas de manipulación relacionadas con el mismo robot y espacio de acciones.
-- *Benchmarking* de infraestructura de inferencia robótica: con 6,9 B de parámetros y pesos safetensors, es útil para medir latencia y *throughput* de pipelines VLA en GPUs de distinta gama antes de desplegar variantes más grandes.
+- Baseline reproducible para investigación en VLA: sirve como referencia estandarizada para comparar nuevas variantes sobre el benchmark RoboDojo, al estar entrenado con un protocolo documentado (batch 128, 60.000 pasos) y sobre el mismo conjunto de datos.
+- Manipulación bimanual en simulación: el modelo puede ejecutar tareas de pick-and-place y ensamblaje con robots duales ARX X5 en el simulador RoboDojo, aprovechando las tres vistas de cámara y el horizonte de acción de 50 pasos.
+- Evaluación de técnicas de regularización: al incorporar enmascaramiento de ruido y dropout de estado, permite estudiar el impacto de estas técnicas en el rendimiento de políticas VLA.
+- Transferencia sim-a-real como punto de partida: un investigador puede partir de este checkpoint para ajustar sobre datos reales de un robot ARX X5, reduciendo el coste de entrenamiento desde cero.
+- Estudio de co-entrenamiento multi-tarea: con 35 tareas y 100 episodios por tarea, es útil para analizar cómo afecta la diversidad de tareas a la generalización de la política.
+- Desarrollo de pipelines de evaluación robótica: integrable en flujos de evaluación automatizada que comparan checkpoints sobre el mismo benchmark con métricas de éxito por tarea.
+- Análisis de robustez ante ruido de estado: el dropout de estado 0,5 durante el entrenamiento permite estudiar la tolerancia del modelo a estimaciones propioceptivas imperfectas.
 
 ## Benchmarks y rendimiento
 
@@ -62,38 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 6,9 B parámetros en fp16 requiere aproximadamente 14 GB solo para pesos, a lo que hay que sumar activaciones y el procesamiento de tres flujos de vídeo; en fp32 serían unos 28 GB.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría esperar que requiera GPUs de clase profesional (A100, H100) para inferencia en fp16 con margen para activaciones, aunque no hay datos confirmados.
-- Compatibilidad con GPU de consumo: no confirmada. Un modelo de 6,9 B podría caber en GPUs de consumo con 24 GB (RTX 3090/4090) en fp16, pero la carga adicional de las tres vistas de vídeo y el horizonte de acción hacen que esto no pueda afirmarse sin datos.
-- Opciones de despliegue: no se indican en la información disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además están orientados a modelos de lenguaje y no a políticas VLA).
-- Latencia y *throughput*: no disponibles.
+- VRAM estimada para inferencia: con 6,9 mil millones de parámetros en safetensors (13,8 GB de repo), la inferencia en FP16 requiere aproximadamente 14 GB de VRAM solo para los pesos, más el overhead de las tres cámaras y el procesamiento de vídeo; en FP32 se superarían los 27 GB.
+- GPU recomendadas: A100 (40/80 GB) o H100 para entrenamiento y evaluación a batch alto; para inferencia en FP16, una RTX 4090 (24 GB) o A6000 (48 GB) puede ser suficiente según el overhead del pipeline de visión.
+- Cabe en GPU de consumo: probablemente sí en RTX 4090 con FP16, aunque no se dispone de datos confirmados de consumo real; en GPUs con menos de 16 GB requeriría cuantización, cuyos formatos no están documentados.
+- Opciones de despliegue: no se especifican; al ser un modelo de robótica con pipeline "robotics", el despliegue típico sería mediante el código de RLWRLD/RLDX y el stack LeRobot, no mediante servidores de inferencia de texto como vLLM o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Myungkyu/rldximg_robodojo_b128_60k | ≈6,9 B | no disponible | no disponible | Baseline RoboDojo con imágenes; base RLDX-1-PT |
-| Myungkyu/rldx_robodojo_vanilla_b128_60k | no disponible | no disponible | no disponible | Baseline RoboDojo "vanilla" sobre RLDX-1-PT, mismo protocolo |
-| Myungkyu/rldx2_rldx_robodojo_vanilla_b128_60k | no disponible | no disponible | no disponible | Variante sobre RLDX-1-PT con el mismo *setting* de RoboDojo |
+| rldximg_robodojo_b128_60k | 6,9 B | no disponible | no disponible | Hugging Face (29 descargas) |
+| RLWRLD/RLDX-1-PT (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas VLA de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-Los tres modelos comparten base RLDX-1-PT, dataset RoboDojo y protocolo de entrenamiento (batch 128, 60 000 pasos), por lo que constituyen alternativas directamente comparables dentro del mismo ecosistema. No se dispone de datos de rendimiento ni de licencia para establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Es un *baseline* de investigación, no un modelo de propósito general: no está pensado para generación de texto, código ni tareas de lenguaje.
-- Dominio restringido: entrenado exclusivamente en RoboDojo Sim con robot dual ARX X5; su transferencia a robots reales o a otras morfologías no está validada en la información disponible.
-- Licencia no declarada: no puede confirmarse el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no declarados: se desconoce qué lenguas aceptan las instrucciones de tarea.
-- Riesgo de sobreajuste al simulador: al entrenarse solo en simulación, es probable que sufra la brecha sim-a-real (*sim-to-real gap*), aunque no se aportan datos al respecto.
-- Sin métricas publicadas: no hay resultados de éxito en tareas que permitan estimar su fiabilidad.
-- Repositorio de gran tamaño (165,9 GB) por la inclusión de checkpoints intermedios; la descarga completa puede ser costosa y conviene usar `allow_patterns` o `ignore_patterns` para seleccionar solo lo necesario.
-- El checkpoint final no incluye el estado del optimizador, lo que limita la reanudación exacta del entrenamiento.
+- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
+- Ámbito restringido: es un baseline de simulación entrenado exclusivamente sobre RoboDojo con robots ARX X5; su comportamiento fuera de ese entorno o con otro hardware no está validado.
+- Idiomas no documentados: se desconoce qué lenguas admiten las instrucciones de tarea.
+- Sin benchmarks publicados: no hay métricas de éxito por tarea que permitan evaluar su rendimiento real frente a alternativas.
+- Riesgo de sobreajuste al simulador: al entrenarse solo en simulación, es probable una brecha sim-a-real significativa que requeriría ajuste fino adicional.
+- Checkpoint sin estado del optimizador: solo permite reanudar inferencia o ajuste fino desde cero del optimizador, no continuar el entrenamiento original de forma exacta.
+- Dataset limitado: 35 tareas con 100 episodios cada una es una cobertura reducida frente a datasets robóticos a gran escala.
+- Sin garantías de soporte: modelo con 0 likes y 29 descargas, publicado por un autor individual, sin documentación de mantenimiento.
+- Riesgo de alucinación de acciones: como política generativa, puede producir trayectorias no físicamente plausibles ante observaciones fuera de distribución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Myungkyu/rldximg_robodojo_b128_60k
-- Baseline relacionado: https://huggingface.co/Myungkyu/rldx_robodojo_vanilla_b128_60k
-- Variante relacionada: https://huggingface.co/Myungkyu/rldx2_rldx_robodojo_vanilla_b128_60k
 - Modelo base: https://huggingface.co/RLWRLD/RLDX-1-PT
-- Dataset: https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo
-- Repositorio de código: https://github.com/RLWRLD/RLDX (referenciado como RLWRLD/RLDX)
+- Repositorio de código RLWRLD/RLDX: https://github.com/RLWRLD/RLDX (referenciado en la model card, commit myungkyu/jitter-patch 21f674b4)
+- Dataset RoboDojo: https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo

@@ -47,22 +47,22 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Digit (0-9) of one abacus column, with refusal",
-      "dataset": "Studio abacus renders, held-back test set (seed 59003), no column covered, slot cuts from exact corners",
-      "metric": "Per-column digit accuracy",
-      "value": 98.5
+      "task": "Digit (0-9) of one abacus column or soroban rod, with refusal",
+      "dataset": "Drawn Studio abaci and sorobans, no column covered, exact corners (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "Soroban, per-rod digit accuracy (development)",
+      "value": 95
     },
     {
-      "task": "Digit (0-9) of one abacus column, with refusal",
-      "dataset": "Studio abacus renders, held-back test set (seed 59003), no column covered, slot cuts from exact corners",
-      "metric": "Whole numbers read right (all columns accepted and right)",
-      "value": 90.6
+      "task": "Digit (0-9) of one abacus column or soroban rod, with refusal",
+      "dataset": "Drawn Studio abaci and sorobans, no column covered, exact corners (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "Soroban, whole numbers read right (development)",
+      "value": 69.8
     },
     {
-      "task": "Digit (0-9) of one abacus column, with refusal",
-      "dataset": "Studio abacus renders, held-back test set (seed 59003), no column covered, slot cuts from exact corners",
-      "metric": "Wrong among accepted columns (at the app's 0.5 floor)",
-      "value": 0.98
+      "task": "Digit (0-9) of one abacus column or soroban rod, with refusal",
+      "dataset": "Drawn Studio abaci and sorobans, no column covered, exact corners (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "Studio abacus, whole numbers read right (development)",
+      "value": 92.4
     }
   ],
   "sources": []

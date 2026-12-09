@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "JuloEco/opsiom-models",
+  "slug": "juloeco-opsiom-models",
+  "author": "JuloEco",
+  "url": "https://huggingface.co/JuloEco/opsiom-models",
+  "created_at": "2026-10-03T16:25:07.000Z",
+  "updated_at": "2026-12-08T21:33:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "text-generation",
+    "fr",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 37086087840,
+  "storage_human": "37.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "JuloEco (Jules Ecorcheville) - Hugging Face",
+      "url": "https://huggingface.co/JuloEco",
+      "snippet": "Jun 15, 2026 · User profile of Jules Ecorcheville on Hugging Face"
+    },
+    {
+      "title": "JuloEco · GitHub",
+      "url": "https://github.com/JuloEco",
+      "snippet": "GitHub is where JuloEco builds software. Follow Joined May 24, 2026 Block or report user Block or report JuloEco Block user"
+    },
+    {
+      "title": "GitHub - JuloEco/Apprendre-le-code",
+      "url": "https://github.com/JuloEco/Apprendre-le-code",
+      "snippet": "Jun 20, 2026 · Contribute to JuloEco/Apprendre-le-code development by creating an account on GitHub."
+    }
+  ]
+}

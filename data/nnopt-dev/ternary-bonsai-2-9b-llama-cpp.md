@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-9B-llama.cpp es un port optimizado del modelo Ternary-Bonsai-2-9B de Prism ML para ejecutarse en dispositivos Android de gama alta, concretamente verificado en un Samsung Galaxy S26+ con chip Snapdragon 8 Elite Gen 5 (SM8850). El trabajo de portabilidad, optimización y verificación lo ha realizado nnopt.dev, una plataforma donde agentes de IA adaptan modelos a hardware específico. El modelo original es de Prism ML y los pesos publicados aquí son los GGUF originales sin modificar, en cuantización ternaria PTQ1_0.
+Ternary-Bonsai-2-9B-llama.cpp es un repositorio de portabilidad e inferencia en dispositivo creado por nnopt-dev para ejecutar el modelo Ternary-Bonsai-2-9B de Prism ML en un Samsung Galaxy S26+ con Android 16 y chip Snapdragon 8 Elite Gen 5 (SM8850). No contiene pesos del modelo: incluye 12 parches sobre el fork de llama.cpp de Prism ML, un runner propio y scripts de compilación, despliegue y ejecución cruzada mediante Android NDK. El modelo subyacente es un transformer de 9.000 millones de parámetros con cuantización ternaria PTQ1_0 (grupo de 128) y ventana de contexto no especificada en la información disponible.
 
-El repositorio contiene dos carpetas de despliegue: una que usa la GPU Adreno 840 mediante el backend Vulkan de llama.cpp y otra que usa la CPU (núcleos Oryon con NEON). La relevancia de este port radica en que demuestra inferencia de un modelo de 9B parámetros con pesos ternarios en un teléfono móvil, alcanzando 21,4 tokens por segundo en GPU con un pico de memoria de 892 MB, lo que abre la puerta a asistentes locales con privacidad total y sin conexión.
+El repositorio ofrece dos rutas de ejecución verificadas: una acelerada por GPU (Adreno 840 vía Vulkan) y otra en CPU (núcleos Oryon con NEON). La variante GPU alcanza 21,4 tokens/s en decodificación plana con un pico de memoria de 892 MB, mientras que la CPU se queda en 2,9 tokens/s con 2.311 MB de pico. Ambas rutas mantienen los pesos originales descargados desde el repositorio de Prism ML mediante un script con checksum fijado.
 
-El modelo base es de tipo text-to-text, con arquitectura transformer (los detalles completos de la arquitectura original no se especifican en la información disponible) y cuantización ternaria en grupos de 128. La licencia es Apache 2.0 tanto para los pesos como para el trabajo de portabilidad.
+Su relevancia radica en demostrar inferencia viable de un modelo de 9B con cuantización ternaria en hardware móvil de consumo, con verificación de coincidencia de siguiente token al 100 % frente al código de referencia. Está orientado a desarrolladores que necesiten desplegar generación de texto en Android sin depender de la nube, con licencia Apache 2.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles; pesos ternarios PTQ1_0) |
-| Parámetros totales | 9B (según el nombre del modelo) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | PTQ1_0 (ternaria, grupo 128), Q8_0 para cuantización de activaciones en dot products, caché KV en f16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (modelo base Ternary-Bonsai-2-9B de Prism ML); runtime llama.cpp fork prism-b10777-e3de715 |
+| Parámetros totales | 9.000 millones (según nombre del modelo) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | PTQ1_0 (ternaria, grupo 128); caché KV en f16; cuantización de activaciones Q8_0 para productos punto en CPU |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Ternary-Bonsai-2-9B-PTQ1_0.gguf) |
+| Formato de pesos | GGUF (Ternary-Bonsai-2-9B-PTQ1_0.gguf, 2,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ternary-Bonsai-2-9B es un transformer de 9B parámetros cuantizado de forma ternaria (PTQ1_0) con grupos de 128. La cuantización ternaria reduce cada peso a uno de tres valores, lo que permite comprimir drásticamente el modelo y hacer viable su ejecución en hardware móvil. Los pesos publicados en este repositorio son los GGUF originales de Prism ML, sin modificar. En la variante de CPU, se aplica además cuantización Q8_0 a las activaciones para los productos escalares, manteniendo la caché KV en f16.
+El repositorio no documenta el entrenamiento del modelo base; solo distribuye parches y scripts de inferencia sobre el fork de llama.cpp de Prism ML (commit e3de715). El modelo subyacente es un transformer de 9B con pesos cuantizados de forma ternaria (PTQ1_0) en grupos de 128, lo que reduce el tamaño del archivo GGUF a 2,0 GB. La caché KV se mantiene en f16 en ambas rutas.
 
-El trabajo de nnopt consiste en la adaptación del runtime, no en el entrenamiento del modelo. Se ha utilizado el fork de llama.cpp de PrismML (prism-b10777-e3de715) con parches propios de nnopt. En la variante GPU se emplea el backend Vulkan sobre la Adreno 840, dejando la CPU para la búsqueda de embeddings y el argmax. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+La innovación técnica del repositorio reside en los 12 parches aplicados al fork para optimizar la ejecución en el hardware móvil: la ruta GPU delega la computación principal a la Adreno 840 mediante Vulkan, reservando la CPU para la búsqueda de embeddings y el argmax; la ruta CPU emplea los núcleos Oryon con NEON y cuantización Q8_0 de activaciones para los productos punto. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto: el modelo es text-to-text y genera respuestas a partir de prompts de texto.
-- Inferencia local en dispositivo: diseñado para ejecutarse íntegramente en un teléfono Android sin conexión a la nube.
-- Ejecución en GPU móvil: soporte del backend Vulkan sobre Adreno 840 con un rendimiento verificado de 21,4 tok/s en decodificación.
-- Ejecución en CPU móvil: alternativa con backend NEON para dispositivos sin soporte Vulkan adecuado, a 2,9 tok/s.
-- Cuantización ternaria: pesos comprimidos que permiten un pico de memoria de 892 MB en GPU y 2.311 MB en CPU.
-- Compatibilidad con llama.cpp: integración con el ecosistema llama.cpp y su fork de PrismML.
-- Capacidades de razonamiento, código, matemáticas, visión, tool calling o agentes: no disponibles en la información proporcionada.
+- Generación de texto a partir de texto (modalidad text -> text), según la model card.
+- Inferencia en dispositivo en Android, tanto en GPU (Vulkan) como en CPU (NEON).
+- Decodificación plana de un token por paso; el repositorio no contabiliza el prompt-lookup drafting (NNOPT_DRAFT=4) como aceleración.
+- Verificación de coincidencia de siguiente token al 100 % frente al código de referencia en entradas ocultas (ruta GPU).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking en la información disponible.
+- Soporte multilingüe: no disponible.
 
 ## Casos de uso
 
-- Asistente personal offline en Android: el modelo puede ejecutarse íntegramente en el Galaxy S26+ sin conexión, gestionando conversaciones de texto con total privacidad, ya que ningún dato sale del dispositivo. El pico de 892 MB en GPU lo hace viable en un teléfono de gama alta.
-- Generación de texto en aplicaciones móviles nativas: desarrolladores pueden integrar el modelo mediante el runtime de llama.cpp para funciones como resúmenes, reescritura o autocompletado dentro de una app Android, usando la GPU Adreno para baja latencia.
-- Procesamiento por lotes en dispositivo con CPU: la variante CPU, aunque más lenta (2,9 tok/s), permite ejecutar tareas de generación en segundo plano sin competir por la GPU, útil para notificaciones o respuestas diferidas.
-- Prototipado de agentes locales: el modelo puede servir como base para experimentar con pipelines de agentes que operen completamente en el dispositivo, aprovechando la inferencia local para tareas de clasificación o extracción de información.
-- Evaluación de hardware móvil para IA: investigadores pueden usar este port como referencia reproducible para medir el rendimiento de modelos ternarios en chips Snapdragon, comparando las métricas de GPU y CPU publicadas.
-- Demostración de despliegue en producción móvil: el flujo documentado (build.sh, deploy.sh, run.sh con adb) sirve como plantilla para equipos que quieran llevar modelos GGUF a Android con verificación contra el código de referencia del modelo.
-- Investigación sobre cuantización ternaria: el repositorio permite estudiar el comportamiento real de pesos ternarios PTQ1_0 en hardware móvil, con métricas de memoria, latencia y throughput verificadas.
+- Asistentes de texto sin conexión en Android: el modelo se ejecuta íntegramente en el dispositivo con 892 MB de pico en GPU, lo que permite generar respuestas sin enviar datos a la nube y sin depender de conectividad.
+- Prototipado de aplicaciones móviles con IA generativa: los scripts de compilación, despliegue y ejecución permiten integrar el runner en un pipeline de desarrollo Android con NDK r27 y adb, reduciendo el tiempo de puesta en marcha.
+- Procesamiento de texto en campo o entornos aislados: al no requerir red, encaja en escenarios de inspección, logística o asistencia técnica donde no hay cobertura o se exige privacidad.
+- Evaluación de cuantización ternaria en hardware móvil: investigadores pueden reproducir las mediciones de decodificación (21,4 tok/s en GPU, 2,9 tok/s en CPU) y comparar rutas de ejecución sobre el mismo dispositivo.
+- Generación de texto de baja latencia en primer token moderado: con 17,04 s de tiempo al primer token en GPU, es adecuado para respuestas no interactivas o por lotes, no para chat en tiempo real.
+- Despliegue en dispositivos con memoria limitada: el pico de 892 MB en GPU permite ejecutar un modelo de 9B en un teléfono de gama alta sin swapping agresivo.
+- Integración en flujos de CI para validación de portes: los parches combinados y REPRO.md permiten reproducir mediciones y verificar que una build mantiene la coincidencia de tokens.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por nnopt en Samsung Galaxy S26+ (Snapdragon 8 Elite Gen 5, Android 16):
-
-| Métrica | GPU (Vulkan, Adreno 840) | CPU (Oryon, NEON) |
+| Métrica | GPU (Adreno 840, Vulkan) | CPU (Oryon, NEON) |
 |---|---|---|
+| Coincidencia de siguiente token | 100,0 % (umbral ≥ 98,0 %) | no verificada (solo benchmark) |
 | Decodificación | 21,4 tok/s | 2,9 tok/s (p10 2,2 – p90 3,12, 5 ejecuciones) |
 | Prefill | 8,57 tok/s | 5,3 tok/s |
-| Time to first token | 17,04 s | 29,2 s |
-| Throughput extremo a extremo | No disponible | 1,79 tok/s |
-| Tiempo por petición | No disponible | 71,7 s |
+| Tiempo al primer token | 17,04 s | 29,2 s |
+| Throughput extremo a extremo | no disponible | 1,79 tok/s |
+| Tiempo por petición | no disponible | 71,7 s |
 | Tiempo de carga | 1,71 s | 905 ms |
 | Memoria pico | 892 MB | 2.311 MB |
-| Verificación de referencia | 100,0% de coincidencia en siguiente token (umbral ≥98,0%) | Solo benchmark, sin verificación de referencia |
 
-La decodificación es plana (un token por paso, sin decodificación especulativa). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 892 MB de pico en GPU (Vulkan) y 2.311 MB en CPU; se recomiendan al menos ~2,5 GB de RAM libre para la variante CPU.
-- GPU recomendadas: Adreno 840 con soporte Vulkan (verificado en Galaxy S26+); no se especifican otras GPU compatibles.
-- ¿Cabe en GPU de consumo? No aplica a GPU de escritorio; está diseñado para GPU móvil integrada. En CPU móvil requiere un teléfono arm64 con ~2,5 GB de RAM libre.
-- Opciones de despliegue: fork de llama.cpp de PrismML (prism-b10777-e3de715) con parches de nnopt; backend Vulkan o CPU NEON; compilación cruzada con Android NDK r27, CMake ≥3,19 (GPU) o ≥3,14 (CPU), Ninja, Python 3, curl, git; despliegue vía adb.
-- Latencia y throughput: 21,4 tok/s en GPU y 2,9 tok/s en CPU; TTFT de 17,04 s (GPU) y 29,2 s (CPU); carga de 1,71 s (GPU) y 905 ms (CPU).
+- Dispositivo de referencia: Samsung Galaxy S26+, Android 16, Snapdragon 8 Elite Gen 5 (SM8850).
+- GPU: Adreno 840 con soporte Vulkan; la ruta GPU reserva la CPU para embeddings y argmax.
+- CPU: núcleos Oryon con NEON; requiere aproximadamente 2,5 GB libres en el dispositivo para la ruta CPU.
+- Memoria pico: 892 MB en GPU y 2.311 MB en CPU.
+- Herramientas de compilación: Android NDK r27, CMake ≥ 3,19 (GPU) o ≥ 3,14 (CPU), Ninja, Python 3, curl, git, cabeceras OpenCL y adb.
+- Despliegue: scripts build.sh, deploy.sh y run.sh del repositorio; runtime llama.cpp fork prism-b10777-e3de715 con backend Vulkan o CPU.
+- No se documenta compatibilidad con vLLM, Ollama, TGI ni llama.cpp estándar en la información disponible.
+- Latencia y throughput: ver tabla de benchmarks; la ruta GPU es aproximadamente 7,4 veces más rápida en decodificación que la CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de otros modelos ternarios o de tamaño similar para comparar parámetros, contexto, rendimiento o licencia.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos comparables en la misma categoría (modelos de ~9B con cuantización ternaria para dispositivo móvil).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo generativo de texto, existe riesgo inherente.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el runtime enlaza llama.cpp bajo licencia MIT; conviene revisar LICENSE y NOTICE del repositorio.
-- Verificación parcial: la variante CPU solo se ha sometido a benchmark, sin comprobación de coincidencia con el código de referencia; la variante GPU sí pasó la verificación con un 100,0% de coincidencia.
-- Hardware específico: el port está verificado únicamente en Samsung Galaxy S26+ con Snapdragon 8 Elite Gen 5; el rendimiento en otros dispositivos puede diferir.
-- Sin decodificación especulativa: las métricas de velocidad corresponden a decodificación plana; nnopt no contabiliza los drafts de prompt-lookup (NNOPT_DRAFT=4) como mejora.
-- Prefill lento: 8,57 tok/s en GPU y 5,3 tok/s en CPU implican tiempos de primera respuesta elevados (17–29 s) para prompts largos.
-- Repositorio sin descargas ni likes: el modelo es reciente (creado el 2026-12-06) y no cuenta aún con validación de la comunidad.
+- El repositorio no contiene los pesos del modelo: deben descargarse desde prism-ml/Ternary-Bonsai-2-9B-gguf mediante fetch.sh, con checksum fijado.
+- Solo se ha verificado en un dispositivo concreto (Galaxy S26+ con Adreno 840); el comportamiento en otros Android con Vulkan no está documentado.
+- La ruta CPU es notablemente lenta: 2,9 tok/s en decodificación y 71,7 s por petición, lo que limita su uso interactivo.
+- El tiempo al primer token es alto en ambas rutas (17,04 s en GPU, 29,2 s en CPU), lo que desaconseja su uso en chat en tiempo real.
+- La coincidencia de tokens solo se comprobó en la ruta GPU; la ruta CPU se midió como benchmark sin verificación de referencia.
+- No se documentan sesgos, riesgo de alucinación ni limitaciones de idioma del modelo base en la información disponible.
+- Licencia Apache 2.0 para los parches y scripts; la licencia de los pesos del modelo base debe consultarse en su repositorio de origen.
+- El repositorio tiene 458 descargas y 0 likes en el momento de la consulta, lo que indica una adopción aún limitada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nnopt-dev/Ternary-Bonsai-2-9B-llama.cpp
-- Modelo base en Hugging Face: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf
-- Plataforma nnopt: https://nnopt.dev
+- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf
 - Carpeta GPU: https://huggingface.co/nnopt-dev/Ternary-Bonsai-2-9B-llama.cpp/tree/main/sm8850-gpu-ptq1_0
 - Carpeta CPU: https://huggingface.co/nnopt-dev/Ternary-Bonsai-2-9B-llama.cpp/tree/main/sm8850-cpu-ptq1_0
+- Sitio del autor: https://nnopt.dev

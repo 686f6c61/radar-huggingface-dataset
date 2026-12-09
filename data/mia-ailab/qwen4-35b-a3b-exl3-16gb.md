@@ -2,122 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-16GB es una cuantizacion de precision mixta del modelo Qwen/Qwen4-35B-A3B, desarrollado por el equipo Qwen y publicado bajo licencia Apache 2.0. La cuantizacion la firma Mia-AiLab y utiliza el formato EXL3 (exllamav3) con codebook `mcg` y escalas de salida en modo `always`. El objetivo es claro: meter un modelo MoE de aproximadamente 28.000 millones de parametros reales en una GPU de 16 GB de VRAM sin renunciar al contexto largo de 256K tokens, a la vision en BF16 ni al modulo MTP.
+Qwen4-35B-A3B-EXL3-16GB es una cuantización de 3 bits (2,67 bits por peso, bpw) del modelo Qwen4-35B-A3B, publicada por Mia-AiLab. El objetivo es claro: reducir un modelo MoE de gran tamano a unos 12,99 GiB de pesos residentes en GPU para que quepa con holgura en tarjetas de 16 GB de VRAM, dejando espacio para la cache KV. El formato empleado es EXL3, el esquema de cuantizacion de ExLlamaV3 desarrollado por turboderp, servido mediante el runtime TensorFold / ExLlamaV3.
 
-El checkpoint ocupa 55,93 GB en disco repartidos en 128.641 tensores y 13 shards, pero solo 13,95 GB (12,99 GiB) residen en GPU. El resto se sirve desde RAM del host mediante memmap: la tabla de embeddings (1,02 GB) y la tabla n-gram Engram de la capa 1 PLE (40,96 GB en 128 shards). Los expertos enrutados de las 40 capas MoE se cuantizan a 2,67 bpw, mientras que las proyecciones densas (linear_attn, self_attn, indexador QSA, shared_expert, PLE) se mantienen a 6 bpw, las hyper-connections a 8 bpw y la torre de vision, routers, norms y conv1d permanecen en BF16 byte-exacto.
+El modelo base es un MoE (mezcla de expertos) con atencion multimodal, ya que la pipeline declarada es image-text-to-text. Segun los pesos reales en safetensors, el checkpoint cuantizado contiene 27.966.244.371 parametros, cifra que difiere del "35B" del nombre comercial (probablemente por el redondeo del nombre y por como ExLlamaV3 empaqueta los tensores). El modelo conserva la licencia Apache 2.0 del original.
 
-La relevancia de esta publicacion esta en la relacion entre calidad y huella de memoria. Frente al BF16 exacto, la evaluacion held-out sobre 128.266 tokens en 11 dominios reporta un KL agregado de 0,04855, un Top-1 del 93,38% y un incremento de perplejidad de solo +0,24%. Eso lo situa como una opcion practica para desplegar un modelo multimodal con tool calling en hardware de consumo de gama alta.
+Su relevancia practica esta en el equilibrio calidad/VRAM: con 2,67 bpw logra un KL de 0,03877 frente al BF16 y un 94,26 % de acuerdo Top-1 sobre 128.266 tokens de evaluacion, lo que lo situa como el punto dulce de la serie para GPUs de 16 GB. Para desarrolladores con hardware consumer, permite ejecutar un MoE multimodal de forma local con degradacion medida y acotada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con atencion lineal hibrida, indexador QSA, hyper-connections, MTP y torre de vision |
-| Parametros totales | 27.966.244.371 (segun safetensors); el nombre comercial indica 35B |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, no confirmado en la model card) |
-| Longitud de contexto | 256K tokens (con KV en INT4) |
-| Tipos de cuantizacion | EXL3 2,67 bpw en expertos enrutados; 6 bpw en densas; 8 bpw en hyper-connections; BF16 en vision, routers, norms y conv1d |
+| Arquitectura | MoE transformer multimodal (image-text-to-text); formato de cuantizacion EXL3 (ExLlamaV3) |
+| Parametros totales | 27.966.244.371 (pesos safetensors del checkpoint cuantizado); nombre comercial: 35B-A3B |
+| Parametros activos | no disponible (el nombre "A3B" sugiere ~3B activos, sin confirmar en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 a 2,67 bpw (3 bits); la serie ofrece 2,0, 2,5, 3,0, 3,5 y 4,0 bpw |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3, 13 shards, 128.641 tensores) |
+| Formato de pesos | safetensors (EXL3, servido con ExLlamaV3 / TensorFold) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 40 capas principales y 30.720 proyecciones enrutadas, complementado con atencion lineal, atencion estandar, un indexador QSA, un shared expert y proyecciones PLE. Incorpora ademas hyper-connections, un modulo MTP (multi-token prediction) para decodificacion especulativa y una torre de vision que en esta cuantizacion se conserva en BF16 byte-exacto, lo que permite mantener la pipeline image-text-to-text sin degradacion. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE) y capacidad multimodal de entrada imagen-texto. La ficha no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo base y no se incluyen en la informacion disponible.
 
-La innovacion tecnica de esta ficha es la estrategia de cuantizacion. Mia-AiLab aplica EXL3 con codebook `mcg` y `out_scales=always`, asignando precision de forma diferenciada: 2,67 bpw a los expertos enrutados con cero fallbacks, 6 bpw a las proyecciones densas y al lm_head, 8 bpw a las hyper-connections (considerado lossless) y BF16 a los componentes sensibles. El modulo MTP se cuantiza con un esquema mixto (2,2,3 en rutados y 6 bpw en densas). Ademas, la tabla Engram PLE de la capa 1 se externaliza a RAM del host como memmap de 40,96 GB en 128 shards, lo que permite mantener el contexto de 256K sin inflar la VRAM. La verificacion reporta paridad GPU empaquetada de 0,000000e+00.
+La innovacion tecnica de esta publicacion es la cuantizacion EXL3 a 2,67 bpw, que combina cuantizacion de pesos con un esquema de empaquetado propio de ExLlamaV3 y un runtime optimizado (TensorFold). El autor aporta una evaluacion de fidelidad frente al BF16 exacto en 11 dominios (herramientas, matematicas, chat, codigo, edicion de codigo, agentes), midiendo KL divergence y acuerdo Top-1 token a token, lo que permite cuantificar la perdida de calidad de forma granular en lugar de solo con benchmarks agregados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modalidad chat, chat multi-turno y chat corto.
-- Razonamiento matematico y resolucion de problemas (dominio `math` evaluado en la model card).
-- Generacion de codigo, edicion de codigo y codigo agentico (dominios `code`, `code_edit`, `code_agentic`).
-- Tool calling y function calling, incluido tool calling en paralelo y multi-step.
-- Deteccion de no-llamada de herramientas (dominio `tools_nocall`), util para agentes que deben decidir cuando no invocar una funcion.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) con torre de vision en BF16.
-- Soporte de contexto largo de hasta 256K tokens con KV cache en INT4.
-- Decodificacion especulativa mediante el modulo MTP incluido en el checkpoint.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno (dominios chat, chat_multi, chat_short evaluados).
+- Razonamiento matematico (dominio math con PPL 1,700 frente a 1,680 en BF16).
+- Generacion y edicion de codigo (dominios code y code_edit).
+- Tool calling y function calling, incluido paralelo (tools_parallel con 98,12 % de acuerdo Top-1) y multi-paso (tools_multistep).
+- Razonamiento agentico multi-paso (dominio code_agentic).
+- Deteccion de no-llamada de herramientas (tools_nocall), relevante para evitar invocaciones espurias.
+- Entrada multimodal imagen-texto (pipeline image-text-to-text declarada).
+- Capacidades multilingues: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Agentes de tool calling en produccion: el modelo mantiene un Top-1 del 97,91% en el dominio `tools` y 98,32% en `tools_parallel` frente al BF16, por lo que puede orquestar APIs externas con una tasa de acierto practicamente identica al modelo sin cuantizar.
-- Asistentes de codigo en IDE: con 92,85% de Top-1 en `code` y 95,58% en `code_edit`, es adecuado para autocompletado, refactorizacion y generacion de parches dentro de un editor o pipeline de CI/CD.
-- Analisis de documentos largos con imagen: la ventana de 256K tokens combinada con la torre de vision permite procesar informes escaneados, capturas de pantalla y PDFs extensos en una sola pasada.
-- Razonamiento matematico asistido: el 94,55% de Top-1 en `math` lo hace viable para tutoria, verificacion de calculos y generacion de explicaciones paso a paso.
-- Despliegue en estacion de trabajo con GPU de 16 GB: al residir solo 12,99 GiB en VRAM, encaja en tarjetas consumer de gama alta y permite inferencia local de un MoE multimodal sin servidores dedicados.
-- Agentes multi-paso con memoria larga: el soporte de `tools_multistep` (92,79% Top-1) y el contexto de 256K habilitan flujos de automatizacion que encadenan varias llamadas a herramientas conservando el historial.
-- Servicio de atencion al cliente multimodal: conversaciones multi-turno con contexto largo, imagenes adjuntas y decision de cuando escalar a una herramienta o a un humano.
+- Asistente conversacional local en GPU de 16 GB: el modelo cabe en 12,99 GiB dejando margen para cache KV, lo que permite desplegar un chatbot multi-turno en una RTX 4080/4090 o similar sin depender de la nube.
+- Agente con tool calling en produccion: el 97,78 % de acuerdo Top-1 en el dominio tools y el 98,12 % en tools_parallel indican que la cuantizacion preserva bien la sintaxis de llamadas a funciones, adecuado para pipelines de automatizacion.
+- Generacion de codigo en CI/CD: el dominio code mantiene 93,54 % de acuerdo Top-1, suficiente para autocompletado y generacion de parches donde se tolera una pequena degradacion a cambio de ejecucion local.
+- Edicion de codigo asistida: code_edit alcanza 96,06 % de acuerdo, lo que lo hace util para refactorizaciones guiadas y aplicacion de diffs.
+- Razonamiento matematico en entornos educativos o de analisis: el dominio math conserva PPL practicamente identica al BF16 (1,700 frente a 1,680), apto para resolucion de problemas paso a paso.
+- Procesamiento de imagenes con texto (image-text-to-text): al ser multimodal, sirve para descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados en local.
+- Despliegue en estaciones de trabajo con una sola GPU consumer: al no requerir multi-GPU, facilita prototipado e inferencia en equipos de desarrollo individuales.
 
 ## Benchmarks y rendimiento
 
-Evaluacion held-out frente a BF16 exacto sobre 128.266 tokens de asistente en 11 dominios:
+Evaluacion de fidelidad frente al BF16 del modelo base sobre 128.266 tokens de asistente retenidos:
 
-| Dominio | KL asistente | Top-1 | PPL BF16 → EXL3 | Delta PPL |
-|---|---|---|---|---|
-| tools | 0,01727 | 97,91% | 1,3926 → 1,3802 | -0,89% |
-| tools_parallel | 0,01730 | 98,32% | 1,3341 → 1,3355 | +0,11% |
-| math | 0,03244 | 94,55% | 1,6826 → 1,7002 | +1,04% |
-| code | 0,04376 | 92,85% | 2,4327 → 2,4814 | +2,00% |
-| tools_multistep | 0,04842 | 92,79% | 2,4300 → 2,4123 | -0,73% |
-| chat | 0,05182 | 92,07% | 2,8810 → 2,8909 | +0,35% |
-| code_edit | 0,05587 | 95,58% | 1,8587 → 1,8397 | -1,02% |
-| chat_multi | 0,05892 | 91,93% | 2,7967 → 2,8166 | +0,71% |
-| chat_short | 0,06373 | 90,89% | 2,9523 → 2,9750 | +0,77% |
-| tools_nocall | 0,06421 | 91,28% | 2,7948 → 2,8299 | +1,26% |
-| code_agentic | 0,07440 | 94,74% | 2,4278 → 2,2697 | -6,51% |
-| Overall | 0,04855 | 93,38% | 2,2999 → 2,3055 | +0,24% |
+| Dominio | Tokens | BF16 PPL | EXL3 PPL | KL vs BF16 | Top-1 |
+|---|---:|---:|---:|---:|---:|
+| tools_parallel | 8.614 | 1,339 | 1,334 | 0,01617 | 98,12 % |
+| tools | 6.661 | 1,393 | 1,378 | 0,01643 | 97,78 % |
+| math | 13.723 | 1,680 | 1,700 | 0,02922 | 95,12 % |
+| chat | 20.332 | 2,880 | 2,861 | 0,03650 | 93,32 % |
+| code | 11.770 | 2,449 | 2,472 | 0,03683 | 93,54 % |
+| tools_multistep | 12.265 | 2,418 | 2,406 | 0,04205 | 93,99 % |
+| chat_multi | 19.797 | 2,793 | 2,779 | 0,04392 | 93,16 % |
+| code_edit | 11.082 | 1,857 | 1,845 | 0,04450 | 96,06 % |
+| chat_short | 12.344 | 2,959 | 2,943 | 0,04623 | 92,60 % |
+| tools_nocall | 8.390 | 2,793 | 2,784 | 0,04837 | 92,10 % |
+| code_agentic | 3.288 | 2,413 | 2,288 | 0,08899 | 95,10 % |
+| **Overall** | **128.266** | **2,300** | **2,291** | **0,03877** | **94,26 %** |
 
-Comparativa interna de la serie EXL3 sobre el mismo conjunto:
+Comparativa dentro de la serie EXL3 del mismo modelo base:
 
-| Modelo | BPW enrutado | VRAM GPU | KL asistente | Top-1 |
-|---|---|---|---|---|
-| EXL3-2.0bpw | 2,00 | 10,46 GiB | 0,07526 | 91,79% |
-| EXL3-2.5bpw | 2,50 | 12,37 GiB | 0,04569 | 93,66% |
-| EXL3-16GB (esta ficha) | 2,67 | 12,99 GiB | 0,04855 | 93,38% |
-| EXL3-3.0bpw | 3,00 | 14,71 GiB | 0,02743 | 95,25% |
-| EXL3-3.5bpw | 3,50 | 16,64 GiB | 0,01987 | 95,97% |
-| EXL3-24GB | 4,00 | 18,51 GiB | 0,01561 | 96,53% |
+| Variante | BPW | VRAM GPU | KL vs BF16 | Top-1 |
+|---|---:|---:|---:|---:|
+| EXL3-2.0bpw | 2,00 | 10,46 GiB | 0,07526 | 91,79 % |
+| EXL3-2.5bpw | 2,50 | 12,37 GiB | 0,04569 | 93,66 % |
+| **EXL3-16GB (esta)** | **2,67** | **12,99 GiB** | **0,03877** | **94,26 %** |
+| EXL3-3.0bpw | 3,00 | 14,71 GiB | 0,02743 | 95,25 % |
+| EXL3-3.5bpw | 3,50 | 16,64 GiB | 0,01987 | 95,97 % |
+| EXL3-24GB | 4,00 | 18,51 GiB | 0,01561 | 96,53 % |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 13,95 GB (12,99 GiB) de pesos en GPU, mas KV cache INT4 para el contexto de hasta 256K y activaciones; presupuesto objetivo de 16 GB.
-- RAM del host: aproximadamente 42 GB adicionales para `embed_tokens` (1,02 GB) y la tabla Engram PLE de la capa 1 (40,96 GB en 128 shards) servida por memmap.
-- Almacenamiento: 55,93 GB para el checkpoint completo en disco.
-- GPU recomendadas: tarjetas de 16 GB como RTX 4080, RTX 5070 Ti o RTX 4090 (24 GB, con margen para KV y contexto extendido); en datacenter, A100 o H100 permiten contextos mayores y mayor concurrencia.
-- Cabe en GPU consumer de 16 GB, que es precisamente el objetivo de diseno de esta variante.
-- Opciones de despliegue: el formato EXL3 requiere exllamav3; la model card cita TensorFold como motor de serving. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para pesos: 12,99 GiB residentes en GPU; con cache KV y overhead del runtime, encaja en GPUs de 16 GB.
+- GPUs recomendadas: RTX 4080/4090 (16-24 GB), RTX 5080/5090, A4000/A5000, L4, A10; en GPUs de 24 GB o mas se puede usar una variante de mayor bpw con mejor calidad.
+- Cabe en GPU consumer: si, en cualquier tarjeta con 16 GB o mas de VRAM; no cabe en GPUs de 8-12 GB.
+- Despliegue: exclusivamente mediante ExLlamaV3 / TensorFold (formato EXL3); no es compatible con llama.cpp, Ollama, vLLM ni TGI sin reconversion a otro formato.
+- Latencia y throughput: no disponibles en la informacion.
 
 ## Comparativa con modelos similares
 
-Comparativa dentro de la propia serie EXL3 del mismo modelo base, que es la referencia directa disponible:
-
-| Modelo | BPW enrutado | VRAM GPU | KL asistente | Top-1 | Licencia |
+| Modelo | Parametros | Contexto | Calidad frente a BF16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EXL3-2.0bpw | 2,00 | 10,46 GiB | 0,07526 | 91,79% | Apache 2.0 |
-| EXL3-2.5bpw | 2,50 | 12,37 GiB | 0,04569 | 93,66% | Apache 2.0 |
-| EXL3-16GB | 2,67 | 12,99 GiB | 0,04855 | 93,38% | Apache 2.0 |
-| EXL3-3.0bpw | 3,00 | 14,71 GiB | 0,02743 | 95,25% | Apache 2.0 |
-| EXL3-3.5bpw | 3,50 | 16,64 GiB | 0,01987 | 95,97% | Apache 2.0 |
-| EXL3-24GB | 4,00 | 18,51 GiB | 0,01561 | 96,53% | Apache 2.0 |
+| Qwen4-35B-A3B-EXL3-16GB | 27,97 B (checkpoint) | no disponible | KL 0,03877 / Top-1 94,26 % | Apache 2.0 | Hugging Face (EXL3) |
+| Qwen4-35B-A3B-EXL3-3.0bpw | 27,97 B (checkpoint) | no disponible | KL 0,02743 / Top-1 95,25 % | Apache 2.0 | Hugging Face (EXL3) |
+| Qwen4-35B-A3B-EXL3-24GB | 27,97 B (checkpoint) | no disponible | KL 0,01561 / Top-1 96,53 % | Apache 2.0 | Hugging Face (EXL3) |
+| Qwen/Qwen4-35B-A3B (BF16) | 35 B (nominal) | no disponible | referencia | Apache 2.0 | Hugging Face |
 
-Frente a alternativas de otros autores (mismo tamano o misma tarea): no disponible en la informacion proporcionada.
+No se dispone de datos de otros modelos de la misma categoria (por ejemplo, cuantizaciones GGUF de terceros o alternativas MoE comparables) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una degradacion medible: KL agregado de 0,04855 y Top-1 del 93,38% frente al BF16 exacto, con un aumento de perplejidad del +0,24%. En `code_agentic` el delta de PPL llega a -6,51%, aunque el Top-1 se mantiene en 94,74%.
-- La variante de 2,67 bpw es superada por las de 3,0, 3,5 y 4,0 bpw en KL y Top-1; si el presupuesto de VRAM lo permite, conviene evaluar esas alternativas.
-- El checkpoint depende de exllamav3 y del formato EXL3; no es directamente compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita las opciones de despliegue.
-- Requiere aproximadamente 42 GB de RAM del host para el memmap de embeddings y la tabla Engram; sin esa RAM el modelo no funciona correctamente.
-- El contexto de 256K asume KV cache en INT4, lo que puede degradar la fidelidad en recuperacion de informacion dentro de ventanas muy largas.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la model card; aplican los riesgos habituales de un modelo generativo sin datos especificos.
-- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingue mas alla de lo que ofrezca el modelo base.
-- Licencia Apache 2.0, permisiva para uso comercial, heredada del modelo base; conviene verificar los terminos del modelo original Qwen/Qwen4-35B-A3B.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad sobre esta cuantizacion concreta.
+- La cuantizacion introduce degradacion medible: KL global de 0,03877 y 5,74 % de desacuerdo Top-1 frente al BF16; el dominio code_agentic es el mas afectado (KL 0,08899).
+- Riesgo de alucinacion inherente al modelo base; la cuantizacion puede amplificarlo en dominios con mayor KL (chat_short, tools_nocall).
+- Sesgos conocidos del modelo base: no documentados en la informacion disponible.
+- Idiomas soportados no declarados; no se puede garantizar un rendimiento multilingue equivalente al BF16.
+- Longitud de contexto no especificada; verificar en la model card del modelo base antes de usarlo con ventanas largas.
+- Dependencia de un unico runtime (ExLlamaV3 / TensorFold); no hay soporte para llama.cpp, vLLM, TGI u Ollama, lo que limita el despliegue en infraestructura estandar de servidores.
+- El nombre "35B-A3B" no coincide con los 27,97 B de parametros del checkpoint; conviene validar el conteo real de parametros activos antes de dimensionar hardware.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base y las condiciones del formato EXL3.
 
 ## Enlaces
 
@@ -128,7 +119,5 @@ Frente a alternativas de otros autores (mismo tamano o misma tarea): no disponib
 - Variante 3.0 bpw: https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-3.0bpw
 - Variante 3.5 bpw: https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-3.5bpw
 - Variante 24GB (4.0 bpw): https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-24GB
-- Formato y conversor exllamav3: https://github.com/turboderp-org/exllamav3
-- Acelerador exl3-fast-quant: https://github.com/MiaAI-Lab/exl3-fast-quant
-- Motor de serving TensorFold: https://github.com/ashhart/TensorFold
+- Repositorio ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - Perfil del autor: https://huggingface.co/Mia-AiLab

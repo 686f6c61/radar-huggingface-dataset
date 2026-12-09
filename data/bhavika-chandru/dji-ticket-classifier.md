@@ -2,87 +2,102 @@
 
 ## Resumen
 
-El modelo `bhavika-chandru/dji-ticket-classifier` es un clasificador de texto publicado en Hugging Face por el usuario bhavika-chandru. Segun los metadatos del repositorio, se trata de un modelo basado en la arquitectura DistilBERT (etiqueta `distilbert` y referencia al paper arXiv:1910.09700, correspondiente a DistilBERT) afinado para la tarea de clasificacion de texto (`text-classification`). Por su nombre, parece estar orientado a la clasificacion de tickets o incidencias, presumiblemente en el contexto de DJI (fabricante de drones), aunque la model card no lo confirma.
+El modelo `dji-ticket-classifier` es un clasificador de texto en inglés desarrollado por bhavika-chandru como proyecto académico del programa Business Data Science (AIDAMS, ESSEC/CentraleSupélec). Se trata de un fine-tuning de DistilBERT base uncased que resuelve un problema muy concreto: enrutar tickets de soporte técnico de DJI a una de cuatro colas de atención (`Drone_Flight_and_Sensors`, `Handheld_Gimbal_and_Camera`, `Battery_and_Power`, `App_and_Connectivity`). No guarda relación con DJI, la empresa de drones.
 
-El modelo cuenta con 66.956.548 parametros totales segun el fichero de pesos en safetensors, lo que es coherente con la variante multilingue de DistilBERT (distilbert-base-multilingual-cased, con aproximadamente 134M de parametros en su version base; el recuento indicado no coincide exactamente con ninguna variante estandar conocida, por lo que no se puede confirmar la arquitectura exacta de partida). El repositorio ocupa 0,3 GB y se distribuye en formato safetensors, compatible con la libreria transformers y con Text Embeddings Inference.
+Arquitectónicamente es un transformer encoder de tipo DistilBERT, con 66,9 millones de parámetros totales y una ventana de contexto heredada del modelo base, limitada a 512 tokens. Su relevancia no reside en el rendimiento bruto sino en el caso de uso: demuestra que un modelo pequeño y barato de ejecutar puede igualar o superar a un LLM de 3B parámetros en una tarea de clasificación cerrada, con una precisión del 93,3% frente al 88,3% de Qwen2.5-3B-Instruct en modo zero-shot sobre un conjunto de 60 tickets escritos a mano.
 
-La relevancia de esta ficha es limitada: el modelo tiene cero descargas y cero likes, la model card es la plantilla autogenerada por Hugging Face sin ningun dato rellenado, y no se dispone de informacion sobre datos de entrenamiento, licencia, idiomas o evaluacion. Se trata, por tanto, de un artefacto de uso privado o experimental sin documentacion publica.
+El modelo se publica con licencia Apache 2.0, pesa 0,3 GB en el repositorio y está pensado para despliegues de baja latencia en CPU o GPU modesta. Su principal limitación es el origen de los datos de entrenamiento: 400 tickets sintéticos generados a partir de plantillas, lo que hace que las métricas de validación no sean representativas y que el modelo esté sesgado hacia la distribución de esas plantillas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder destilado); variante exacta no disponible |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT base uncased) |
 | Parametros totales | 66.956.548 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (DistilBERT estandar admite 512 tokens, sin confirmar para este modelo) |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en el formato original) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens (heredada de distilbert-base-uncased) |
+| Tipos de cuantizacion | No disponible en la model card; al ser safetensors se puede cuantizar a int8/fp16 con herramientas estándar |
+| Idiomas soportados | Inglés (etiqueta `language: en`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tarea | Clasificación de texto multi-clase (4 etiquetas) |
+| Modelo base | distilbert-base-uncased |
+| Tamaño del repositorio | 0,3 GB |
+| Descargas | 35 |
+| Fecha de creación | 2026-12-03 |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta `distilbert` y la referencia al paper arXiv:1910.09700 (Sanh et al., "DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter") indican que el modelo parte de una arquitectura transformer encoder de tipo BERT destilada, con aproximadamente la mitad de parametros que BERT-base. La tarea declarada es `text-classification`, por lo que se espera una cabeza de clasificacion sobre el token `[CLS]` con un numero de etiquetas no especificado.
+El modelo es un fine-tuning completo de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66 millones de parámetros obtenido por destilación de BERT base. La cabeza de clasificación se ha reconfigurado para 4 clases correspondientes a las colas de soporte de DJI. La longitud máxima de secuencia es de 512 tokens, suficiente para tickets de soporte típicos pero insuficiente para hilos de conversación largos o correos extensos.
 
-No hay informacion disponible sobre el conjunto de datos de entrenamiento, el numero de tokens, el proceso de destilacion aplicado, el regimen de precision (fp32, fp16, bf16), hiperparametros, ni si se emplearon tecnicas de ajuste fino supervisado adicionales. La model card es la plantilla autogenerada y todos los campos aparecen como "[More Information Needed]". Tampoco se documenta ninguna innovacion tecnica especifica mas alla de la propia destilacion de DistilBERT.
+El entrenamiento se realizó sobre 400 tickets sintéticos (320 de entrenamiento y 80 de validación), generados a partir de 10 productos × 10 plantillas de incidencia por cola. Se aplicaron 8 épocas, batch size 8, learning rate 5e-5, 16 pasos de warmup y weight decay 0,01, seleccionando el mejor checkpoint por macro-F1 de validación. No se menciona uso de RLHF, DPO ni aumento de datos reales. La consecuencia directa es que la accuracy de validación del 100% no es informativa: el conjunto de validación procede de las mismas plantillas que el de entrenamiento.
 
 ## Capacidades
 
-- Clasificacion de texto: tarea principal declarada en el pipeline de Hugging Face; el numero y la semantica de las etiquetas no estan documentados.
-- Clasificacion de tickets o incidencias: inferido unicamente del nombre del modelo (`dji-ticket-classifier`), sin confirmacion en la model card.
-- No se documenta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles (la variante de partida podria ser multilingue, pero no se confirma).
-- No se documenta ningun modo especial (thinking mode, vision, audio).
+- Clasificación de texto multi-clase en inglés con 4 etiquetas fijas de enrutamiento de tickets.
+- Inferencia rápida y de bajo coste: 66,9 M de parámetros permiten ejecución en CPU con latencia de milisegundos.
+- Salida de probabilidades por clase (logits softmax), apta para umbrales de confianza y derivación a revisión humana.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No dispone de modo thinking ni de capacidades de visión o audio.
+- Capacidad multilingüe limitada al inglés; no se ha entrenado ni evaluado en otros idiomas.
+- No genera texto: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Clasificacion automatica de tickets de soporte: si el modelo esta afinado para ello, podria asignar una categoria a cada ticket entrante (por ejemplo, hardware, software, garantia) para enrutarlo al equipo adecuado; la idoneidad no puede verificarse sin documentacion.
-- Triaje de incidencias en un helpdesk: uso como primer filtro para separar consultas urgentes de las no urgentes, con un coste de inferencia bajo gracias al tamano reducido del modelo.
-- Etiquetado de conversaciones historicas: procesamiento por lotes de grandes volumenes de tickets ya cerrados para construir un corpus etiquetado que alimente analitica o un modelo mayor.
-- Enrutamiento en un pipeline de atencion al cliente: integracion como paso previo a un LLM generativo, de modo que el clasificador decida la categoria y el LLM redacte la respuesta.
-- Clasificacion en el borde o en CPU: con unos 67M de parametros, el modelo es apto para desplegarse en entornos sin GPU, como funciones serverless o dispositivos de baja potencia, siempre que la latencia requerida sea moderada.
-- Moderacion o filtrado de contenido: si las etiquetas incluyen categorias de abuso o spam, podria usarse como filtro previo; esta capacidad no esta documentada.
+- Enrutamiento automático de tickets de soporte: el modelo recibe el asunto y el cuerpo del ticket y devuelve una de las cuatro colas, reduciendo el tiempo de asignación manual en mesas de ayuda con volumen alto y categorías bien definidas.
+- Triaje previo a un LLM: usar el clasificador como primera etapa barata que descarta consultas fuera de alcance o las deriva al agente especializado, reservando el LLM grande solo para los casos ambiguos.
+- Etiquetado de histórico de tickets: procesar en lote un archivo de tickets ya cerrados para asignarles cola y construir métricas de distribución por producto y tipo de incidencia.
+- Filtro de confianza en producción: aplicar un umbral sobre la probabilidad máxima y derivar a revisión humana los tickets con confianza baja, que según la model card corresponden sobre todo a casos que encajan en dos colas (por ejemplo, un problema de emparejamiento en un dron).
+- Clasificación en dispositivos con recursos limitados: al ser un modelo de 66 M de parámetros, puede ejecutarse en CPU en entornos sin GPU, como funciones serverless o contenedores pequeños.
+- Prototipado académico y docente: sirve como ejemplo reproducible de fine-tuning de DistilBERT para clasificación de tickets, con código y evaluación publicados en GitHub.
+- Enrutamiento dentro de un copiloto de soporte: integrarlo como componente de un pipeline mayor (por ejemplo, el proyecto `dji-ai-support-copilot` del mismo autor) que combine clasificación, recuperación de documentación y generación de respuestas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card publica una evaluación sobre 60 tickets escritos a mano y reservados, con accuracy y macro-F1:
+
+| Modelo | Accuracy | Macro F1 |
+|---|---|---|
+| DistilBERT sin entrenar | 25,0% | 0,100 |
+| Qwen2.5-3B-Instruct (zero-shot) | 88,3% | 0,882 |
+| dji-ticket-classifier | 93,3% | 0,933 |
+
+No se han publicado resultados en benchmarks estándar (MMLU, GLUE, etc.) en la información disponible. La accuracy de validación del 100% no debe interpretarse como rendimiento real, ya que el conjunto de validación procede de las mismas plantillas sintéticas que el de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp32 (67M de parametros x 4 bytes), alrededor de 0,15 GB en fp16 y menos de 0,1 GB en cuantizacion int8. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; tambien es viable en CPU. No se requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.), e incluso en CPU.
-- Opciones de despliegue: transformers (libreria nativa), Text Embeddings Inference (etiqueta `text-embeddings-inference` presente), endpoints compatibles de Hugging Face (`endpoints_compatible`). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, ya que son formatos y motores orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles. Por el tamano del modelo, se espera una latencia de milisegundos por peticion en GPU y de decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (66,9 M de parámetros ≈ 268 MB de pesos) y aproximadamente 130 MB en int8.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona sin problema en GTX 1650, RTX 3060, T4, L4, A10G, A100 o H100.
+- Cabe holgadamente en GPU de consumo y también en CPU; el cuello de botella es el throughput de tokens, no la memoria.
+- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, TorchServe, FastAPI + ONNX Runtime, o exportación a ONNX para inferencia en CPU. No se ha publicado soporte específico para vLLM o llama.cpp, que están orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de pocos milisegundos por ticket en CPU moderna y throughput de cientos a miles de tickets por segundo en GPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bhavika-chandru/dji-ticket-classifier | 66.956.548 | no disponible | Clasificacion de texto | no disponible | Hugging Face, 0 descargas |
-| distilbert-base-uncased (Hugging Face) | ~66M | 512 tokens | Clasificacion / embeddings | Apache 2.0 | Hugging Face, ampliamente usado |
-| distilbert-base-multilingual-cased (Hugging Face) | ~134M | 512 tokens | Clasificacion / embeddings multilingue | Apache 2.0 | Hugging Face, ampliamente usado |
-| roberta-base (Hugging Face) | ~125M | 512 tokens | Clasificacion / embeddings | MIT | Hugging Face, ampliamente usado |
+| dji-ticket-classifier | 66,9 M | 512 tokens | Clasificación 4 clases (DJI) | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased | 66,9 M | 512 tokens | Modelo base generalista | Apache 2.0 | Hugging Face |
+| Qwen2.5-3B-Instruct | 3 000 M (aprox.) | 32 768 tokens (aprox., según variante) | LLM generativo instruido | Apache 2.0 | Hugging Face |
+| BERT-base-uncased | 110 M | 512 tokens | Modelo base generalista | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a modelos de la misma familia y tamano, ya que no se dispone de datos de rendimiento del modelo evaluado. La diferencia principal frente a las alternativas es la ausencia de licencia y documentacion publicas, lo que dificulta su adopcion en produccion frente a los modelos base de Hugging Face, que cuentan con licencias permisivas y model cards completas.
+Frente a Qwen2.5-3B-Instruct, el clasificador obtiene mejor accuracy (93,3% frente a 88,3%) con 45 veces menos parámetros y sin necesidad de prompting, a costa de no poder generalizar a categorías nuevas ni generar texto. Frente a BERT-base, ofrece la mitad de parámetros y una latencia menor, con la contrapartida de una capacidad de representación algo inferior en tareas fuera de dominio.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no documentarse los datos de entrenamiento, no puede evaluarse el sesgo.
-- Riesgo de alucinacion: no aplica en sentido estricto (es un clasificador, no un generador), pero si existe riesgo de clasificaciones erroneas o poco calibradas sin datos de evaluacion.
-- Limitaciones de contexto o idioma: no documentadas; si la variante de partida es `distilbert-base-uncased`, el modelo estaria limitado a ingles y a 512 tokens, pero no se confirma.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no puede asumirse permiso de uso comercial. Es un riesgo legal relevante para produccion.
-- Ausencia total de documentacion: la model card es la plantilla autogenerada; no hay informacion sobre etiquetas, datos, metricas ni limitaciones.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-12-03): el repositorio parece un artefacto experimental o de prueba; conviene verificar su vigencia antes de cualquier uso.
-- Para produccion: se recomienda no desplegar este modelo sin antes validar sus etiquetas, su rendimiento en un conjunto de test propio y su regimen de licencia.
+- Entrenado exclusivamente con 400 tickets sintéticos generados a partir de plantillas; la accuracy de validación del 100% no es representativa del rendimiento en tickets reales.
+- Todos los errores del conjunto de test proceden de tickets que encajan en dos colas simultáneamente (por ejemplo, un problema de emparejamiento en un dron que podría ir a `Drone_Flight_and_Sensors` o a `App_and_Connectivity`).
+- Sesgo hacia el vocabulario y la estructura de las plantillas de entrenamiento; tickets reales con jerga, abreviaturas o errores ortográficos pueden degradar el rendimiento.
+- Solo inglés; no se ha evaluado en otros idiomas ni se ha entrenado con datos multilingües.
+- Ventana de contexto de 512 tokens: los tickets largos se truncan, lo que puede eliminar información relevante para la clasificación.
+- Riesgo de alucinación no aplica en sentido estricto (no genera texto), pero sí existe riesgo de clasificación errónea con alta confianza en entradas fuera de distribución.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no está afiliado a DJI y el autor declara que es un proyecto académico; conviene revisar la procedencia de los datos antes de usarlo en producción real.
+- No dispone de mecanismos de abstención; para producción se recomienda añadir un umbral de confianza y una cola de revisión humana.
+- El repositorio tiene solo 35 descargas y 0 likes, por lo que no hay evidencia de uso en producción ni de validación independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bhavika-chandru/dji-ticket-classifier
-- Paper de DistilBERT (referenciado en las etiquetas): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700
+- Código y evaluación completa: https://github.com/ditricollaku/dji-ai-support-copilot
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased

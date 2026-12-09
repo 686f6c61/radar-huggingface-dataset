@@ -2,104 +2,102 @@
 
 ## Resumen
 
-Simulation Studio Mechanical LoRA es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario cmuchancel en el contexto de un proyecto academico (curso) orientado a asistentes de ingenieria mecanica. El modelo no es un modelo fundacional independiente: es un artefacto PEFT que almacena las actualizaciones de pesos aprendidas sobre un base congelado y cuantizado, y reconstruye el modelo ajustado al cargarse sobre el base fijado (revision cdbee75).
+Simulation Studio Mechanical assistant es un adaptador LoRA de ajuste supervisado (SFT) construido sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. Lo desarrolla el usuario cmuchancel (equipo del proyecto Project2-24679) y su proposito es asistir en la configuracion guiada de analisis estatico estructural lineal dentro de un flujo de trabajo tipo Ansys Mechanical. El adaptador propone una unica respuesta estructurada o una llamada a herramienta por turno, combinando el mensaje del usuario, descriptores de caras CAD, caras seleccionadas, condiciones confirmadas, propuestas pendientes y observaciones previas de herramientas.
 
-El problema que aborda es la configuracion guiada de analisis estructural estatico en un entorno CAD (denominado "Studio"). El asistente propone una unica respuesta estructurada o llamada a herramienta por turno, combinando el mensaje del usuario, descriptores de caras CAD, caras seleccionadas, condiciones confirmadas, propuestas pendientes y observaciones previas de herramientas. Studio valida cada accion y solicita aprobacion antes de modificar una condicion fisica.
+El modelo no es un modelo fundacional nuevo: es un artefacto PEFT de aproximadamente 7,3 millones de parametros entrenables (rank 16, alpha 32) aplicado sobre las ultimas ocho capas del transformer de Qwen3-4B. El interes actual reside en que ejemplifica el patron de especializacion vertical mediante LoRA sobre un modelo pequeno, con validacion externa por parte de Studio antes de aplicar cambios fisicos, y con una evaluacion honesta de errores en tareas held-out (5/32 en el modelo original frente a 17/32 en el ajustado, de los cuales solo siete se consideraron limpios).
 
-Es relevante como ejemplo de adaptacion de un modelo de 4B parametros a un dominio tecnico muy acotado mediante LoRA de rango 16, con un conjunto de datos pequeno (1.683 turnos de asistente) y una mejora medible en tareas de configuracion multi-turno (de 5/32 a 17/32 en el benchmark interno). Su alcance es deliberadamente restringido: vision, fluencia y configuracion termica quedan fuera del ambito entrenado.
+La relevancia practica es doble: por un lado demuestra que un adaptador de bajo rango puede mejorar sustancialmente el cumplimiento de tareas estructuradas en un dominio de ingenieria muy concreto; por otro, documenta con transparencia las limitaciones (direcciones ambiguas, restauracion de cargas, seguimiento multi-turno) que cualquier integracion en produccion debe asumir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507); adaptador LoRA (PEFT) sobre base congelado |
-| Parametros totales | No disponible para el adaptador; el base Qwen3-4B-Instruct-2507 tiene 4B (segun denominacion del modelo) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA PEFT |
+| Parametros totales | No disponible (el adaptador declara 7.340.032 parametros entrenables; el base Qwen3-4B ronda los 4.000 millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Parametros entrenables del adaptador | 7.340.032 (rango 16, alpha 32, ultimas 8 capas) |
-| Longitud de contexto | No disponible (heredada del base; no especificada en la model card) |
-| Tipos de cuantizacion | Base cuantizado para entrenamiento; despliegue documentado en Q4_K_M (GGUF) via Ollama |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen3-4B-Instruct-2507) |
+| Tipos de cuantizacion | No disponible (el base se describe como "frozen, quantized"; no se detalla el esquema) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | No disponible para el adaptador; el base es Apache 2.0 (BASE-LICENSE.txt) |
-| Formato de pesos | safetensors (adapter_model.safetensors); configuracion PEFT en adapter_config.json; despliegue en GGUF Q4_K_M |
+| Licencia | No disponible para el adaptador; el base se declara Apache 2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante ajuste supervisado con un LoRA nuevo sobre un base Qwen congelado y cuantizado. El LoRA tiene rango 16, alpha 32 y se aplica en las ultimas ocho capas del transformer, con 7.340.032 parametros entrenables. El entrenamiento uso 1.683 turnos de asistente durante dos epocas, con perdida calculada solo sobre la completacion (completion-only loss) y tasa de aprendizaje 0,00005. La metrica de seleccion fue la perdida sobre 64 turnos muestreados de una particion de validacion separada de 306 turnos; la perdida de seleccion minima registrada fue 0,4413 en la actualizacion 3.366.
+El adaptador se aplica sobre un Qwen3-4B-Instruct-2507 congelado y cuantizado. El LoRA tiene rango 16, alpha 32 y se inyecta en las ultimas ocho capas del transformer, sumando 7.340.032 parametros entrenables. El entrenamiento fue SFT con perdida calculada solo sobre las completaciones (completion-only loss), learning rate de 0,00005, dos epocas sobre 1.683 turnos de asistente y una metrica de seleccion basada en la perdida sobre 64 turnos muestreados de un split de validacion separado de 306 turnos. La mejor perdida de seleccion registrada fue 0,4413 en la actualizacion 3.366.
 
-El stack de entrenamiento registrado uso Transformers 4.57.3 y PEFT 0.18.0. El base fijado es Qwen/Qwen3-4B-Instruct-2507 en la revision cdbee75f17c01a7cc42f958dc650907174af0554. El artefacto incluye el peso completo del adaptador entrenado (SHA-256 fc8b47529ad5c81f3b95cf2cfd42e8862413d37e82af61bb6cdd2d4d18079945); el base debe descargarse por separado. La configuracion PEFT referencia el base publico fijado en lugar de la ruta del sistema de ficheros del laboratorio. No se documentan innovaciones arquitectonicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla del propio ajuste LoRA.
+El dataset de entrenamiento (cmuchancel/simulation-studio-mechanical-setup) contiene conversaciones sinteticas de configuracion generadas por un modelo profesor denominado Sol, revisadas y filtradas. Las familias geometricas cubiertas son soportes en L con radio, L perforado, L con cartela y U, con una pieza no vista por familia en el conjunto de test y ocho patrones de interaccion por pieza. La innovacion tecnica no esta en la arquitectura (que es un transformer estandar con LoRA) sino en el diseno del bucle: el modelo propone una accion estructurada, Studio la valida y solicita aprobacion antes de modificar una condicion. El adaptador se distribuye como artefacto de pesos completo con SHA-256 verificado y base fijada en el commit cdbee75.
 
 ## Capacidades
 
-- Generacion de texto y decisiones estructuradas en el dominio de configuracion estructural estatica (setup mecanico guiado).
-- Propuesta de una unica respuesta estructurada o llamada a herramienta por turno, integrable en un bucle de validacion y aprobacion.
-- Razonamiento multi-turno sobre estado acumulado: combina mensaje del usuario, descriptores de caras CAD, caras seleccionadas, condiciones confirmadas, propuestas pendientes y observaciones previas de herramientas.
-- Manejo de casos de conversion de unidades y reversion de fuerzas (completo 4/4 en la evaluacion interna).
-- Capacidad limitada en casos de ambiguedad direccional ("downward") y en secuencias de eliminar y restaurar condiciones (1/4 en cada categoria).
-- Soporte de tool calling en el sentido de proponer llamadas a herramientas que Studio valida antes de aplicar cambios.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: no dispone de vision, audio ni modo de razonamiento extendido especifico; vision, fluencia y setup termico estan fuera de su ambito entrenado.
+- Generacion de texto estructurado orientado a configuracion de analisis estatico estructural lineal.
+- Propuesta de llamadas a herramienta (tool calling) para fijar soportes, editar fuerzas o presiones y solicitar ajustes faltantes.
+- Razonamiento de un solo paso por turno: propone una accion o una pregunta, no cadenas largas autonomo-multiples.
+- Interpretacion de descriptores de caras CAD y de la seleccion actual de caras.
+- Gestion de condiciones confirmadas, propuestas pendientes y observaciones previas de herramientas dentro del contexto de la conversacion.
+- Capacidad multilingue limitada al ingles.
+- No soporta vision ni interpretacion de capturas de pantalla (explicitamente fuera de alcance).
+- No soporta operacion autonoma ni analisis termico ni Fluent.
 
 ## Casos de uso
 
-- Configuracion guiada de analisis estructural estatico: el modelo propone condiciones de contorno (soportes, cargas, restricciones) sobre caras CAD seleccionadas, y Studio solicita aprobacion del usuario antes de guardar cada cambio. Es adecuado porque fue entrenado exactamente sobre este flujo con estados guardados verificables.
-- Asistente de aprobacion por turnos en herramientas CAD: integrado en un bucle donde cada propuesta se valida y el usuario decide; el modelo esta disenado para emitir una sola accion por turno, lo que encaja con interfaces de aprobacion paso a paso.
-- Conversion de unidades y reversion de fuerzas en setups mecanicos: el modelo completo los cuatro casos de la evaluacion interna, por lo que puede asistir en la correccion de magnitudes y signos de carga en flujos supervisados.
-- Prototipado de asistentes de ingenieria con LoRA sobre modelos pequenos: sirve como referencia reproducible (dataset, codigo de entrenamiento y registro de integracion publicados) para equipos que quieran adaptar un modelo de 4B a un dominio tecnico acotado.
-- Despliegue local en maquina de laboratorio: el adaptador fusionado y cuantizado a Q4_K_M se sirve mediante un servicio Ollama en loopback, lo que permite ejecutar el asistente en hardware modesto sin conexion externa.
-- Evaluacion de calidad de asistentes tecnicos: el conjunto de 32 tareas multi-turno con participante simulado y estados esperados sirve como banco de pruebas para medir completion de setup frente al base sin ajustar.
-- Investigacion sobre limites de LoRA de bajo rango en dominios tecnicos: el artefacto documenta perdida de seleccion, numero de parametros y errores por categoria, util para estudiar que tareas aprende y cuales no un adaptador de 7,3M de parametros.
+- Configuracion guiada de soportes fijos en Ansys Mechanical: el adaptador lee el descriptor de la cara seleccionada y propone una fijacion; Studio resalta la cara y el usuario confirma antes de guardar. Es adecuado porque el modelo fue entrenado sobre el patron exacto de propuesta-validacion-aprobacion.
+- Edicion de cargas de fuerza o presion sobre un soporte en L o U: el modelo propone magnitud, direccion y unidades a partir del mensaje del usuario y de las condiciones ya confirmadas, y solicita confirmacion explicita.
+- Deteccion de ajustes faltantes: cuando el usuario describe una condicion incompleta, el modelo pregunta por el parametro ausente (por ejemplo, la direccion global) en lugar de inventarlo, siempre que la ambiguedad no sea de tipo "downward".
+- Asistencia a docentes y alumnos en cursos de simulacion: el adaptador se distribuye para inspeccion y reproduccion de un proyecto academico, con dataset y codigo de entrenamiento publicos.
+- Prototipado de asistentes verticales en ingenieria: sirve como referencia de como un LoRA de 7,3 M de parametros sobre un base de 4 B puede mejorar el cumplimiento de tareas estructuradas (de 5/32 a 17/32 en tareas held-out).
+- Generacion de trazas de entrenamiento y evaluacion reproducible: el repositorio incluye training-record.json, revisiones pareadas y transcripciones que permiten auditar el comportamiento del adaptador en produccion.
+- Integracion en pipelines de validacion con intervencion humana: dado que Studio rechaza propuestas no confirmadas, el adaptador puede usarse como generador de candidatos en un bucle human-in-the-loop sin riesgo de aplicar cambios fisicos erroneos.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Qwen base (original) | Qwen ajustado (LoRA) |
+| Evaluacion | Qwen3-4B-Instruct-2507 original | Qwen3-4B + adaptador |
 |---|---|---|
-| Tareas multi-turno retenidas (32 tareas, completion de setup) | 5/32 | 17/32 |
-| Casos de reversion de fuerza / conversion de unidades (4) | No disponible | 4/4 |
-| Casos de ambiguedad direccional "down" (4) | No disponible | 1/4 |
-| Casos de eliminar y restaurar (4) | No disponible | 1/4 |
-| Revision post-hoc de aciertos limpios | No disponible | 7 de 17 |
+| Tareas multi-turno held-out (32 tareas) | 5/32 completadas | 17/32 completadas (7 de las 17 calificadas como limpias en revision posterior) |
+| Perdida de seleccion (validacion, 64 turnos) | No disponible | 0,4413 en la actualizacion 3.366 |
 
-Notas: las puntuaciones comparan Qwen original y ajustado usando el runtime de entrenamiento, miden completion de setup sobre cuatro geometrias de soporte no vistas y no miden precision bajo carga, correccion fisica ni rendimiento relativo frente a Sol. El despliegue cuantizado (Q4_K_M) cuenta con evidencia de integracion pero no con un benchmark separado de 32 tareas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los resultados se obtuvieron en el entorno de entrenamiento y no incluyen al modelo profesor Sol. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el base es de 4B parametros y el despliegue documentado usa cuantizacion Q4_K_M, lo que reduce sustancialmente el requisito frente a precision completa.
-- GPU recomendadas: no especificadas en la model card; el despliegue registrado se ejecuta en una maquina de laboratorio mediante Ollama en loopback.
-- Cabe en GPU de consumo: probable con el base cuantizado a Q4_K_M, aunque no se confirma un modelo concreto de GPU en la informacion disponible.
-- Opciones de despliegue: Ollama (documentado, con base fusionada y cuantizada a Q4_K_M); carga via Transformers + PEFT + Accelerate segun el ejemplo de la model card; vLLM, llama.cpp y TGI no se mencionan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre Qwen3-4B, la VRAM depende del esquema de cuantizacion del base (no detallado). Como referencia orientativa, un base de 4 B en FP16 requiere del orden de 8-9 GB solo para pesos, y en cuantizaciones de 4 bits del orden de 2,5-3 GB, mas el adaptador (unos 30 MB en FP32).
+- GPU recomendadas: no especificadas por el autor. Por tamano del base, cabe en RTX 4090, RTX 3090, A100, H100 y GPUs consumer con al menos 8 GB en cuantizacion de 4 bits.
+- Cabe en GPU consumer: si, siempre que se cuantice el base; el adaptador por si solo es trivial en tamano.
+- Opciones de despliegue: PEFT sobre transformers; el autor no documenta integraciones con vLLM, llama.cpp, Ollama ni TGI. La carga requiere descargar el base por separado y aplicar el adaptador.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Simulation Studio Mechanical LoRA (este) | Adaptador de 7,34M sobre base de 4B | No disponible | 17/32 en tareas internas de setup | Adaptador no disponible; base Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B-Instruct-2507 (base sin ajustar) | 4B | No disponible | 5/32 en las mismas tareas | Apache 2.0 | Hugging Face, publico |
-| Sol (profesor del proyecto) | No disponible | No disponible | No disponible; usado como profesor y asistente principal del prototipo alojado | No disponible | No disponible |
+| Simulation Studio Mechanical LoRA (este) | 7,3 M entrenables sobre base de 4 B | No disponible | 17/32 tareas held-out | Adaptador no disponible; base Apache 2.0 | Hugging Face, 35 descargas |
+| Qwen3-4B-Instruct-2507 (base sin adaptador) | ~4 B | No disponible | 5/32 tareas held-out | Apache 2.0 | Hugging Face |
+| Sol (profesor, modelo hospedado) | No disponible | No disponible | No evaluado en el mismo conjunto | No disponible | Prototipo hospedado, no publico |
 
-La comparativa se limita al base y al profesor del propio proyecto porque la informacion proporcionada no incluye otros adaptadores o modelos de dominio comparable con datos medibles.
+No se dispone de comparativas con otros adaptadores LoRA de dominio mecanico en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ambito muy restringido: solo cubre setup mecanico estatico guiado; vision, fluencia y setup termico quedan fuera del ambito entrenado.
-- Rendimiento debil en ambiguedad direccional y en secuencias de eliminar y restaurar condiciones (1/4 en cada categoria), lo que limita su uso sin supervision en esos casos.
-- En la sesion alojada guardada, el modelo propuso y guardo un soporte fijo en la cara 7, pero despues interpreto mal "downward" y no completo la secuencia de fuerzas prevista.
-- Solo idioma ingles; no se documenta soporte multilingue.
-- Riesgo de alucinacion en interpretacion de geometria, cargas y restricciones: la model card exige revision por un usuario cualificado antes de confiar en un analisis.
-- Los resultados de evaluacion no miden precision bajo carga ni correccion fisica, y no comparan con Sol; no deben interpretarse como validacion de ingenieria.
-- Licencia del adaptador no disponible; el uso comercial del adaptador no esta explicitamente autorizado, aunque el base es Apache 2.0. El equipo indica que suministra el adaptador para inspeccion y reproduccion del curso.
-- El despliegue cuantizado Q4_K_M carece de benchmark separado de 32 tareas; su evidencia es solo de integracion.
-- Artefacto con 0 descargas y 0 likes: sin validacion externa de la comunidad.
+- Direccion ambigua: el modelo completa las cuatro tareas de inversion de fuerza con vector explicito, pero solo una de cuatro cuando el usuario dice "downward"; nunca pregunta que eje significa "abajo".
+- Restauracion de cargas eliminadas: solo una de cuatro tareas completadas; en un caso fallido selecciono repetidamente la cara inferior pese a que el usuario indicaba el extremo libre.
+- Seguimiento multi-turno: solo una de cuatro configuraciones paso a paso completadas; en una tarea de rechazo describio la fuerza como propuesta a lo largo de 20 respuestas sin invocar la herramienta de propuesta.
+- Cobertura geometrica limitada a cuatro familias de soportes (L, L perforado, L con cartela, U); no probado en formas desconocidas, ensamblajes multipieza, contacto ni analisis no lineal.
+- Fuera de alcance: interpretacion de capturas de pantalla, operacion autonoma, Fluent y analisis termico.
+- Idioma limitado a ingles; no se documenta soporte de castellano.
+- Licencia del adaptador no disponible; el autor indica que se suministra para inspeccion y reproduccion de curso, lo que puede restringir el uso comercial.
+- Riesgo de alucinacion en magnitudes, unidades y caras seleccionadas; el diseno mitiga el impacto mediante validacion y confirmacion en Studio, pero no elimina el error.
+- Solo siete de las 17 tareas aprobadas se calificaron como limpias en revision posterior, lo que indica que el exito funcional no garantiza correccion fisica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cmuchancel/simulation-studio-qwen3-4b-mechanical-lora
-- Peso del adaptador: https://huggingface.co/cmuchancel/simulation-studio-qwen3-4b-mechanical-lora/resolve/main/adapter_model.safetensors
+- Adaptador (safetensors): https://huggingface.co/cmuchancel/simulation-studio-qwen3-4b-mechanical-lora/resolve/main/adapter_model.safetensors
 - Configuracion PEFT: https://huggingface.co/cmuchancel/simulation-studio-qwen3-4b-mechanical-lora/blob/main/adapter_config.json
-- Dataset de entrenamiento: https://huggingface.co/datasets/cmuchancel/simulation-studio-mechanical-setup
-- Evaluacion (transcripciones y revisiones): https://huggingface.co/datasets/cmuchancel/simulation-studio-mechanical-setup/tree/main/evaluation
-- Codigo de entrenamiento y reproduccion: https://github.com/eandujar09/Project2-24679/tree/submission/functional-prototype/experiments
-- Implementacion en la app Gradio: https://github.com/eandujar09/Project2-24679/tree/submission/functional-prototype/gradio_app/qwen_model.py
-- Documentacion de host: https://github.com/eandujar09/Project2-24679/tree/submission/functional-prototype/docs/TRAINED_QWEN.md
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/tree/cdbee75f17c01a7cc42f958dc650907174af0554
+- Registro de entrenamiento: https://huggingface.co/cmuchancel/simulation-studio-qwen3-4b-mechanical-lora/blob/main/training-record.json
 - Licencia del base: https://huggingface.co/cmuchancel/simulation-studio-qwen3-4b-mechanical-lora/blob/main/BASE-LICENSE.txt
+- Dataset: https://huggingface.co/datasets/cmuchancel/simulation-studio-mechanical-setup
+- Evaluacion (revisiones y transcripciones): https://huggingface.co/datasets/cmuchancel/simulation-studio-mechanical-setup/tree/main/evaluation
+- Revision de direccion ambigua: https://huggingface.co/datasets/cmuchancel/simulation-studio-mechanical-setup/blob/main/evaluation/trained/C32-13-ambiguous_down/review.json
+- Revision de restauracion de carga: https://huggingface.co/datasets/cmuchancel/simulation-studio-mechanical-setup/blob/main/evaluation/trained/C32-13-remove_restore/review.json
+- Revision paso a paso: https://huggingface.co/datasets/cmuchancel/simulation-studio-mechanical-setup/blob/main/evaluation/trained/C32-16-stepwise/review.json
+- Codigo de entrenamiento y reproduccion: https://github.com/eandujar09/Project2-24679/tree/submission/functional-prototype/experiments
+- Modelo base Qwen3-4B-Instruct-2507 (commit fijado): https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/tree/cdbee75f17c01a7cc42f958dc650907174af0554

@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Whisper Large v3 Turbo (German) All-Rounder v3 es una conversión a CTranslate2 del ajuste fino `whisper_primeline_allrounder_best_till_now`, desarrollado por el usuario aman4014 a partir del modelo base `primeline/whisper-large-v3-turbo-german`. Se trata de un modelo de reconocimiento automático del habla (ASR) y traducción del habla basado en la arquitectura Whisper de OpenAI (transformer encoder-decoder), especializado en el par de idiomas alemán-inglés en ambas direcciones.
+Whisper large-v3-turbo German allrounder v3 CT2 es una conversión a CTranslate2 del modelo `aman4014/whisper-large-v3-turbo-german-allrounder-v3`, un ajuste fino de `openai/whisper-large-v3-turbo` orientado a reconocimiento automático de voz (ASR) y traducción de voz en el par alemán-inglés. Lo publica el usuario aman4014 y está pensado para despliegue en producción con `faster-whisper` o CTranslate2 directamente, gracias a su cuantización `int8_float16` y a un peso de 814,1 MB.
 
-El modelo resuelve cuatro tareas mediante tokens de prompt específicos: transcripción de alemán, transcripción de inglés, traducción de alemán a inglés y traducción de inglés a alemán. Esta última emplea un token personalizado `<|en_to_de|>` (id 51866) que no existe en el Whisper original. El ajuste fino se realizó en dos fases sobre un corpus corregido con Voxtral-Small-24B, lo que mejora la calidad de las referencias de traducción.
+El modelo hereda la arquitectura Whisper large-v3-turbo (32 capas de encoder, 4 de decoder, `d_model=1280`) y añade un token personalizado `<|en_to_de|>` con id 51866 que habilita la traducción directa de inglés a alemán, tarea que el Whisper original no cubre de forma nativa. Con ello cubre las cuatro combinaciones: ASR en alemán, ASR en inglés, traducción alemán→inglés y traducción inglés→alemán.
 
-La relevancia de esta ficha radica en que el modelo se distribuye ya cuantizado en `int8_float16` para su uso con faster-whisper o CTranslate2, lo que reduce los requisitos de memoria y facilita el despliegue en producción. El repositorio ocupa 0,8 GB y la licencia MIT permite uso comercial sin restricciones adicionales.
+Es relevante para quien necesite un motor de voz bilingüe alemán-inglés con huella de memoria reducida (unos 1,3 GB de VRAM en inferencia) y licencia MIT, sin depender de servicios en la nube. El ajuste se hizo en dos fases (15k + 80k pasos) sobre un dataset corregido con Voxtral, según la model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) |
-| Parametros totales | no disponible (variante turbo de Whisper large v3) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventanas de audio de 30 s; max_length de decodificacion 448 tokens |
-| Tipos de cuantizacion | int8_float16 (pesos int8, computo float16) |
-| Idiomas soportados | aleman (de), ingles (en) |
+| Arquitectura | Whisper large-v3-turbo (transformer encoder-decoder, 32 capas encoder / 4 capas decoder, `d_model=1280`) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, propia de Whisper) |
+| Tipos de cuantización | `int8_float16` (CTranslate2) |
+| Idiomas soportados | alemán (de), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (`model.bin`), tokenizer y configs en JSON |
+| Formato de pesos | CTranslate2 (`model.bin`), 814,1 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `primeline/whisper-large-v3-turbo-german`, una variante turbo de Whisper large v3, y se ajustó en dos fases. En la fase 1 se congeló el encoder y solo se entrenó el decoder durante 15.000 pasos con learning rate 5e-5. En la fase 2 se entrenó el modelo completo durante 80.000 pasos con learning rate 1e-5, seleccionando el checkpoint del paso 80.000 como mejor modelo. Se usó batch efectivo de 32 (4 GPU A30, 4 por GPU con acumulacion 2), precisión bf16, scheduler coseno, AdamW con weight decay 0,01, label smoothing 0,1, SpecAugment y semilla 42.
+El modelo es un transformer encoder-decoder de la familia Whisper, en la variante large-v3-turbo: 32 capas de encoder y 4 de decoder con dimensión oculta de 1280. El vocabulario es de 51.867 tokens, al que se añade el token personalizado `<|en_to_de|>` con id 51866 para habilitar la traducción inglés→alemán. La conversión a CTranslate2 con cuantización `int8_float16` reduce el peso a 814,1 MB y el consumo de VRAM en servicio a aproximadamente 1,3 GB.
 
-Los datos de entrenamiento provienen de `train_cv19_0`, `train_eurospeech`, `train_el_tts`, `train_de_DE_kerstin`, cuatro conjuntos Thorsten Voice (aleman) y `train_mozilla_english_asr` (ingles, con el 10% reservado para validacion y test). Las traducciones se revisaron con Voxtral-Small-24B usando audio y texto: el 20,6% de las traducciones de entrenamiento se reemplazaron y el resto se mantuvo. El muestreo de tareas fue 40% DE→EN, 40% EN→DE, 10% ASR DE y 10% ASR EN. No se empleó prefijo aleatorio de contexto previo ni concatenación aleatoria de audio (ambos usados en la ronda anterior). La validación usó `train_mls_0` y el test `train_tuda_0`.
+El ajuste fino se realizó en dos fases (15k + 80k pasos, checkpoint final `checkpoint-80000`) sobre el dataset `aman4014/translated-german-english-asr`, descrito en la model card como corregido con Voxtral. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La decodificación recomendada por el autor usa `beam_size=5`, `max_length=448`, `without_timestamps=True` y `condition_on_previous_text=False`.
 
 ## Capacidades
 
-- Transcripcion de voz en aleman (prompt `<|startoftranscript|><|de|><|transcribe|><|notimestamps|>`).
-- Transcripcion de voz en ingles (prompt `<|startoftranscript|><|en|><|transcribe|><|notimestamps|>`).
-- Traduccion de voz alemana a texto en ingles (prompt `<|startoftranscript|><|de|><|translate|><|notimestamps|>`).
-- Traduccion de voz inglesa a texto en aleman mediante el token personalizado `<|en_to_de|>` (id 51866).
-- Procesamiento de audio en ventanas de 30 s con chunking automatico en faster-whisper para audios mas largos.
-- Extraccion de caracteristicas con 128 bins mel (`preprocessor_config.json`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR/traduccion.
-- No dispone de modo thinking, vision ni audio generativo.
+- Reconocimiento automático de voz en alemán (tarea `transcribe` con idioma `de`).
+- Reconocimiento automático de voz en inglés (tarea `transcribe` con idioma `en`).
+- Traducción de voz alemán→inglés mediante la tarea `translate` estándar de Whisper.
+- Traducción de voz inglés→alemán mediante el token personalizado `<|en_to_de|>` (id 51866), que requiere parchear `_TASKS` en `faster-whisper`.
+- Soporte de peticiones multitarea mediante tokens de prompt explícitos (`<|startoftranscript|>`, idioma, tarea, `<|notimestamps|>`).
+- Decodificación con beam search (`beam_size` configurable) y control de longitud máxima.
+- No dispone de tool calling, function calling, capacidades de agente ni modo de razonamiento extendido.
+- No soporta visión ni audio más allá de la entrada de voz estándar de Whisper.
 
 ## Casos de uso
 
-- Subtitulado automatico de contenido audiovisual en aleman e ingles: el modelo transcribe audio en ventanas de 30 s y faster-whisper gestiona el chunking de videos largos, con la advertencia de usar `without_timestamps=True` para maximizar la calidad.
-- Traduccion de reuniones y conferencias: con el prompt de traduccion DE→EN o el token `<|en_to_de|>` se puede generar texto traducido en tiempo casi real desde el audio original.
-- Generacion de transcripciones para actas y documentacion: la ventana de contexto de 30 s y la decodificacion con beam 5 permiten transcribir grabaciones de voz con WER en torno al 7% en FLEURS para aleman.
-- Atencion al cliente con voz: integracion en pipelines de telefonia o VoIP para transcribir y traducir llamadas entre clientes germanoparlantes y agentes angloparlantes.
-- Investigacion en ASR multilingue: el modelo sirve como referencia para experimentos de traduccion del habla con tokens de tarea personalizados y para evaluar el impacto de la cuantizacion int8_float16 frente a bf16.
-- Despliegue en produccion con recursos limitados: al ocupar 0,8 GB en int8_float16, puede ejecutarse en GPU consumer con compute capability ≥ 7.0 para transcripcion por lotes de archivos de audio.
-- Accesibilidad: generacion de subtitulos en directo para personas con discapacidad auditiva en entornos germanoparlantes o angloparlantes.
+- Subtitulado automático de contenido en alemán: el modelo transcribe audio alemán con un WER del 7,57 % en FLEURS y puede generar segmentos sin timestamps para postprocesado o con timestamps si se relaja la restricción recomendada.
+- Generación de subtítulos bilingües para vídeo germano: combinando la tarea `transcribe` en alemán y `translate` a inglés se obtienen dos pistas alineadas a partir del mismo audio.
+- Localización de contenido inglés a alemán: la tarea `en_to_de` permite generar directamente la transcripción alemana de un audio en inglés, útil para doblaje o publicación de pódcasts en el mercado germano.
+- Transcripción de reuniones y llamadas de atención al cliente: con 1,3 GB de VRAM en `int8_float16` se puede desplegar en una GPU modesta y procesar conversaciones multi-turno por segmentos de 30 s.
+- Integración en pipelines de accesibilidad: generación de transcripciones en tiempo casi real para aplicaciones de subtitulado en directo, con `faster-whisper` como backend y `beam_size` ajustable según latencia objetivo.
+- Procesamiento por lotes de archivos de audio en servidores sin GPU de gama alta: la cuantización `int8_float16` y el formato CTranslate2 permiten ejecutar en CPU o en GPU consumer con un throughput razonable.
+- Investigación en ASR bilingüe: el token `<|en_to_de|>` y el dataset de ajuste sirven como base para estudiar traducción de voz directa en pares de idiomas de bajos recursos relativos.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos con el modelo original en Transformers (bf16), beam 5, max_length 448. WER con `BasicTextNormalizer` de Whisper; BLEU con SacreBLEU 13a. Las filas in-domain usan referencias corregidas con Voxtral.
+Resultados declarados por el autor en la model card sobre `google/fleurs` test (`de_de` y `en_us`, 347 frases compartidas, 3.006 decodificaciones, `beam_size=5`, `max_length=448`, `without_timestamps=True`). WER/CER con `BasicTextNormalizer` + `jiwer`; BLEU/chrF con `sacrebleu` (13a); COMET con `Unbabel/wmt22-comet-da` en escala 0–100. Ningún resultado está verificado de forma independiente.
 
-| Tarea | Test in-domain (TUDA + Mozilla), ronda 2 → este modelo | Test FLEURS (referencias humanas), ronda 2 → este modelo |
-|---|---|---|
-| WER ASR DE ↓ | 9,75 → 9,77 | 7,48 → 7,12 |
-| WER ASR EN ↓ | 6,81 → 6,73 | 9,62 → 9,33 |
-| BLEU DE→EN ↑ | 50,54 → 50,14 | 30,17 → 31,39 |
-| BLEU EN→DE ↑ | 52,81 → 55,03 | 26,94 → 26,50 |
+| Tarea | Clips | WER ↓ | CER ↓ | BLEU ↑ | chrF ↑ | COMET ↑ |
+|---|---:|---:|---:|---:|---:|---:|
+| ASR alemán (`de` → `de`) | 862 | 7,57 % | 3,83 % | — | — | — |
+| ASR inglés (`en` → `en`) | 641 | 9,41 % | 5,89 % | — | — | — |
+| Traducción alemán → inglés | 862 | — | — | 31,17 | 60,49 | 83,63 |
+| Traducción inglés → alemán | 641 | — | — | 26,86 | 57,67 | 77,56 |
 
-Comparativa int8_float16 frente a bf16 (60 filas aleatorias de FLEURS por tarea, beam 5, max_length 448):
-
-| Tarea | bf16 (Transformers) | int8_float16 (este repositorio) | Salidas identicas |
-|---|---|---|---|
-| WER ASR DE ↓ | 5,46 | 5,38 | 52 / 60 |
-| WER ASR EN ↓ | 8,74 | 8,67 | 49 / 60 |
-| BLEU DE→EN ↑ | 34,70 | 34,54 | 36 / 60 |
-| BLEU EN→DE ↑ | 28,32 | 27,65 | no disponible |
-
-En FLEURS, la mejora DE→EN es significativa (decodificacion greedy: +1,0 BLEU, IC 95% [+0,4, +1,8]); el resto de diferencias quedan en torno a ±0,7. FLEURS usa 347 frases (ids de test presentes en de_de y en_us) con 2-3 hablantes cada una.
+El autor reporta además el throughput medido en 1× NVIDIA A30 con `int8_float16` sobre 35.318 s de audio; el dato numérico de velocidad no aparece completo en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 0,8 GB en int8_float16; en la practica se recomienda al menos 2-4 GB de VRAM para margen de trabajo con audios de 30 s.
-- GPU recomendadas: A30 (usadas en el entrenamiento), A100, H100 para produccion a gran escala; RTX 4090 valida para despliegue individual.
-- GPU consumer: si, en cualquier GPU con compute capability ≥ 7.0 (RTX 20xx, 30xx, 40xx y superiores) al usar `compute_type="int8_float16"`.
-- Opciones de despliegue: faster-whisper (recomendado), CTranslate2 directamente; tambien es posible usar el modelo Transformers original en bf16 para maxima fidelidad.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Parametros de decodificacion recomendados: `beam_size=5`, `max_length=448`, `without_timestamps=True`, `condition_on_previous_text=False`.
+- VRAM estimada en inferencia: aproximadamente 1,3 GB con `int8_float16` según la model card.
+- GPU recomendadas: NVIDIA A30 (medición reportada por el autor), A100, H100 para máximo throughput; RTX 4090, RTX 3090, RTX 4080 y similares para despliegue en consumer.
+- Cabe en GPU consumer: sí, con holgura en cualquier GPU con 2 GB o más de VRAM; también puede ejecutarse en CPU con CTranslate2.
+- Opciones de despliegue: `faster-whisper` (recomendado por el autor), CTranslate2 directamente, y contenedores basados en `faster-whisper` como backend de servidores de inferencia de voz.
+- Latencia y throughput: no disponibles de forma completa; el autor midió throughput en 1× A30 sobre 35.318 s de audio, pero el valor final no figura en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto / audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este modelo (whisper-large-v3-turbo-german-allrounder-v3-ct2) | no disponible (turbo large v3) | ventanas de 30 s, max 448 tokens | de, en | MIT | CTranslate2 int8_float16 |
-| primeline/whisper-large-v3-turbo-german (modelo base) | no disponible (turbo large v3) | ventanas de 30 s | de | no disponible | Transformers |
-| whisper_primeline_allrounder_final (ronda 2) | no disponible (turbo large v3) | ventanas de 30 s | de, en | no disponible | no disponible |
-| Whisper large v3 turbo original de OpenAI | no disponible (turbo large v3) | ventanas de 30 s | multilingue | MIT | Transformers, CTranslate2 |
+| whisper-large-v3-turbo-german-allrounder-v3-ct2 | no disponible (base large-v3-turbo) | 30 s por segmento | de, en | MIT | CTranslate2 `int8_float16` |
+| openai/whisper-large-v3-turbo | no disponible | 30 s por segmento | multilingüe (~99) | MIT | safetensors, CTranslate2 |
+| openai/whisper-large-v3 | no disponible | 30 s por segmento | multilingüe (~99) | MIT | safetensors, CTranslate2 |
+| Modelos ASR alemanes especializados (p. ej. primeline/whisper-large-v3-turbo-german) | no disponible | 30 s por segmento | de | MIT / variable | safetensors, CTranslate2 |
 
-El modelo base `primeline/whisper-large-v3-turbo-german` solo cubre aleman, mientras que este ajuste anade ingles y traduccion bidireccional. Frente a la ronda 2 (`whisper_primeline_allrounder_final`), este modelo mejora ligeramente en la mayoria de metricas y anade la conversion a CTranslate2 con cuantizacion int8_float16. El Whisper large v3 turbo original de OpenAI soporta muchos mas idiomas, pero no esta especializado en el par de aleman e ingles ni incorpora el token `<|en_to_de|>`.
+Frente a `openai/whisper-large-v3-turbo`, este modelo gana el token `<|en_to_de|>` y el ajuste específico en alemán e inglés, pero pierde cobertura del resto de idiomas. Frente a `whisper-large-v3`, la variante turbo reduce el número de capas de decoder y por tanto el coste de decodificación, a cambio de una ligera pérdida de precisión general. No se dispone de comparaciones numéricas directas con estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta aleman e ingles; no cubre otros idiomas aunque el Whisper original sea multilingue.
-- El modelo fue entrenado exclusivamente con `<|notimestamps|>`; usar timestamps degrada claramente la calidad (WER 14,15 frente a 7,66 en 40 clips FLEURS en ingles).
-- No se entreno con prefijos de contexto previo, por lo que `condition_on_previous_text` debe mantenerse en `False`.
-- La traduccion EN→DE requiere invocar CTranslate2 con un prompt explicito; la API `task` de faster-whisper no reconoce el token `<|en_to_de|>`.
-- Los audios deben dividirse en ventanas de 30 s; faster-whisper lo hace automaticamente, pero otros frameworks deben gestionarlo.
-- Riesgo de alucinacion inherente a los modelos Whisper en segmentos con silencio, ruido o audio musical.
-- Sesgos potenciales derivados de los corpus de entrenamiento (Common Voice, Mozilla English ASR, Thorsten Voice, EuroSpeech), que pueden infrarepresentar determinados acentos o registros.
-- La licencia MIT permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener sus propias condiciones que conviene revisar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
-- La fecha de creacion indicada (2026-11-25) es futura respecto a la informacion disponible; conviene verificar la procedencia y vigencia del repositorio.
+- Solo cubre alemán e inglés; no es un modelo multilingüe como el Whisper original.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+- La tarea `en_to_de` requiere parchear `faster-whisper` (`fwt._TASKS`) para registrar el token personalizado; sin ese parche la traducción inglés→alemán no funciona.
+- El autor recomienda explícitamente `without_timestamps=True` y `condition_on_previous_text=False`; ignorar esta recomendación puede degradar la calidad o provocar repeticiones.
+- Riesgo de alucinación inherente a los modelos Whisper en segmentos con silencio, ruido o audio musical.
+- Sesgos de dominio y acento: el ajuste se hizo sobre un dataset concreto y puede degradarse en variedades dialectales del alemán (suizo, austriaco) o en inglés no nativo.
+- Ventana de audio de 30 s por segmento, propia de la arquitectura Whisper; audios más largos requieren segmentación externa.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del dataset de ajuste y del modelo base original.
+- El repositorio tiene pocas descargas (43) y ningún like en el momento de la ficha, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aman4014/whisper-large-v3-turbo-german-allrounder-v3-ct2
-- Modelo base: https://huggingface.co/primeline/whisper-large-v3-turbo-german
-- faster-whisper (repositorio): https://github.com/SYSTRAN/faster-whisper
-- CTranslate2 (repositorio): https://github.com/OpenNMT/CTranslate2
-- Dataset de entrenamiento: `aman4014/translated-german-english-asr` (referenciado en la model card)
+- Modelo fuente (All-Rounder v3): https://huggingface.co/aman4014/whisper-large-v3-turbo-german-allrounder-v3
+- Modelo base original: https://huggingface.co/openai/whisper-large-v3-turbo
+- Dataset de ajuste: https://huggingface.co/datasets/aman4014/translated-german-english-asr
+- Dataset de evaluación FLEURS: https://huggingface.co/datasets/google/fleurs
+- Repositorio faster-whisper: https://github.com/SYSTRAN/faster-whisper
+- Repositorio CTranslate2: https://github.com/OpenNMT/CTranslate2

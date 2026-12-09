@@ -46,8 +46,14 @@
     {
       "task": "reinforcement-learning",
       "dataset": "LunarLander-v3",
+      "metric": "착륙 도전 5곳 평균 (seed 7000~7004)",
+      "value": 274.2
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "LunarLander-v3",
       "metric": "처음 보는 10판 평균 점수 (200 이상 = 성공)",
-      "value": 233.6
+      "value": 253
     }
   ],
   "sources": []

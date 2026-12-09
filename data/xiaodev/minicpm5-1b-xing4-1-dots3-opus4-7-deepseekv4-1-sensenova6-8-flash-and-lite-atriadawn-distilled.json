@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "XiaoDev/MiniCPM5-1B-Xing4.1-Dots3-Opus4.7-DeepSeekV4.1-SenseNova6.8-Flash-and-Lite-AtriaDawn-Distilled",
+  "slug": "xiaodev-minicpm5-1b-xing4-1-dots3-opus4-7-deepseekv4-1-sensenova6-8-flash-and-lite-atriadawn-distilled",
+  "author": "XiaoDev",
+  "url": "https://huggingface.co/XiaoDev/MiniCPM5-1B-Xing4.1-Dots3-Opus4.7-DeepSeekV4.1-SenseNova6.8-Flash-and-Lite-AtriaDawn-Distilled",
+  "created_at": "2026-12-09T03:07:06.000Z",
+  "updated_at": "2026-12-09T03:13:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "zh",
+    "en",
+    "dataset:lordx64/reasoning-distill-claude-opus-4-7-max",
+    "base_model:openbmb/MiniCPM5-1B",
+    "base_model:finetune:openbmb/MiniCPM5-1B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1080632832,
+  "parameters_human": "1.08B",
+  "storage_bytes": 2161290944,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM5-1B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "DICPlay",
   "url": "https://huggingface.co/DICPlay/RusMind-Vspyshka-4.7",
   "created_at": "2026-10-28T23:09:45.000Z",
-  "updated_at": "2026-12-03T13:16:49.000Z",
+  "updated_at": "2026-12-08T23:51:39.000Z",
   "license": "rusmind-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -30,8 +30,6 @@
     "conversational",
     "ru",
     "en",
-    "base_model:google/gemma-4-E4B-it",
-    "base_model:finetune:google/gemma-4-E4B-it",
     "license:other",
     "endpoints_compatible",
     "region:us"
@@ -41,8 +39,8 @@
   "trending_score": 0,
   "parameters": 7996156490,
   "parameters_human": "8.00B",
-  "storage_bytes": 62423296358,
-  "storage_human": "62.4 GB",
+  "storage_bytes": 87754223878,
+  "storage_human": "87.8 GB",
   "context_length": 131072,
   "base_model": "google/gemma-4-E4B-it",
   "formats": [

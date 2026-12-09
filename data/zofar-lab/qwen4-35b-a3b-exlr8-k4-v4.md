@@ -2,107 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXLR8-K4-V4 es una cuantización comunitaria del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por ZOFAR-LAB. Se trata de una versión comprimida a 4.00 bits por peso (bpw) mediante el formato de cuantización EXLR8 en su especificación v4, con variante de codebook `pmcgx` (trellis de pares de 20 bits). El modelo base es un transformer de mezcla de expertos (MoE) con capacidad image-text-to-text, desarrollado originalmente por el equipo Qwen.
+Qwen4-35B-A3B-EXLR8-K4-V4 es una cuantización de 4 bits (4,00 bpw) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por ZOFAR-LAB. Utiliza el formato propietario `pmcgx` K4 con "trellis quantization" y la librería de inferencia `exlr8`, y está calibrada con un 37,4% de trazas largas multi-turno de agentes y tool-calling. El objetivo declarado es maximizar el throughput de decodificación en hardware de gama alta con memoria unificada, en concreto una NVIDIA DGX Spark (GB10).
 
-La relevancia de esta ficha radica en que reduce el peso en GPU del modelo base a aproximadamente 20,38 GiB en modo texto (21,23 GiB con visión, sin contar PLE ni MTP), lo que permite desplegarlo en GPUs de consumo de 32 GiB como la RTX 5090. La calibración se ha realizado combinando corpus público general con 360 filas de trazas largas de agentes y tool calling (Open-SWE-Traces, GATC y Nemotron), lo que orienta la cuantización hacia distribuciones de activación típicas de sesiones agénticas.
+El modelo base es un MoE multimodal con 35.000 millones de parámetros totales y 3.000 millones activos por token, con capacidad de visión y contexto de hasta 1 millón de tokens según las mediciones del autor. La cuantización reduce los pesos en GPU a 20,38 GiB (texto) y 21,23 GiB (con visión), lo que permite servirlo en GPUs de 32 GiB o más con un pool de KV cache en FP8 de aproximadamente 80,8 GiB en la DGX Spark.
 
-El modelo conserva en BF16 nativo los pesos densos, el vocabulario (embed_tokens y lm_head), la torre de visión y el PLE de streaming de capa 1. La licencia es Apache-2.0, heredada del modelo base. Esta es una release de comunidad sin descargas ni valoraciones en el momento de redactar la ficha.
+La relevancia de esta ficha radica en que combina cuantización agresiva, decodificación especulativa sin pérdida (DFlash2) y un pipeline de calibración orientado a cargas agénticas, logrando entre 181 y 253 tok/s en código y matemáticas respectivamente, con una tasa de aceptación de especulación de 4,9 a 7,2 tokens. Es un ejemplo de optimización extrema para un hardware concreto más que un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) |
-| Parametros totales | 35B (aproximado, segun nombre del modelo base) |
-| Parametros activos | 3B (aproximado, segun nombre del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXLR8 v4 `pmcgx` K4 (4.00 bpw) en pesos de expertos; BF16 nativo en densos, vocab, vision y PLE |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | EXLR8 v4 (trellis quantized), compatible con `loader/exlr8.py`, `kindlingai/gr8` y `kindlingai/tessera` |
+| Arquitectura | MoE transformer multimodal (base Qwen4-35B-A3B), cuantización trellis K4 `pmcgx` |
+| Parametros totales | 35B (modelo base) |
+| Parametros activos | 3B (modelo base, MoE) |
+| Longitud de contexto | 1M tokens (12 slots, pool KV FP8 ~80,8 GiB) |
+| Tipos de cuantizacion | K4 a 4,00 bpw (`pmcgx`); el repo upstream ofrece K2, K3, K4, K4.5 |
+| Idiomas soportados | No disponible (la model card mide prosa técnica en inglés y chino) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `exlr8` (`pmcgx` K4); 244 archivos, 59,59 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas MoE, cada una con 256 expertos enrutados más un experto compartido. Esta release cuantiza los pesos de expertos a 4.00 bpw mediante trellis `pmcgx` (estado de par de 20 bits, 1.048.576 estados, 2 valores por estado, redondeo FP8 E4M3 dentro de la búsqueda Viterbi). Los pesos densos, el vocabulario, la torre de visión y el PLE de streaming de capa 1 (`g6ple-v1`, 38,15 GiB) se mantienen en BF16 nativo. La cabeza MTP se excluye deliberadamente para ahorrar VRAM.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, con torre de visión para entrada image-text-to-text. Esta versión no reentrena el modelo: aplica una cuantización post-entrenamiento de tipo trellis con 4,00 bits por peso en formato `pmcgx` K4. La calibración Hessiana se compone en un 37,4% de trazas largas multi-turno de agentes y tool-calling (Open-SWE-Traces, GATC y Nemotron), lo que sesga la preservación de precisión hacia cargas agénticas y de código.
 
-La calibración emplea 962 filas de 2.048 tokens (aproximadamente 1,97M tokens) con el tokenizador y plantilla de chat nativos de Qwen4: 602 filas del corpus público `calib-2m-v1` y 360 filas de trazas largas de agente y tool calling (120 de Open-SWE-Traces, 120 de GATC, 120 de Nemotron). El solver combina Hessiano ponderado por enrutamiento, calibración de desplazamiento en `down_proj` con activaciones cuantizadas y refinamiento ALS en FP16 de las escalas laterales. Los 122.880 unidades de experto K4 en las 40 capas pasan la verificación de checksum `xxhash64` del loader upstream, con error relativo de reconstrucción round-trip entre 3,7e-7 y 6,6e-7.
+El autor reporta que los 122.880 expertos enrutados en K4 pasan verificación `xxhash64` con cero fallos y un error de round-trip de 3,7e-7 a 6,6e-7. No se re-cuantiza el `lm_head` a INT4: se mantiene en FP8 por bloques de 64. La receta de despliegue se apoya en TensorFold y DFlash2 (decodificación especulativa con modelo borrador), con verificación sin pérdida: 192/192 coincidencias exactas en greedy, 96/96 en muestreo con seed fijo y 100% de coincidencia exacta en visión. No se detalla el número de tokens de entrenamiento del modelo base ni si hubo RLHF/DPO en esta ficha.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text, heredado del modelo base Qwen4-35B-A3B.
-- Razonamiento multi-paso con modo thinking (etiquetas think) según la model card.
-- Tool calling y function calling, con calibración específica sobre trazas de tool calling.
-- Capacidades agénticas en contextos largos multi-turno, orientadas por la calibración con Open-SWE-Traces, GATC y Nemotron.
-- Procesamiento de imágenes junto a texto (pipeline image-text-to-text).
-- Generación de código y trabajo con diffs de código, implícito en las trazas de agente de software incluidas en calibración.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto en inglés y chino, con prosa técnica medida en ambos idiomas.
+- Razonamiento matemático (GSM8K) con modo thinking (etiquetas think).
+- Generación de código Python y tests unitarios, con alta tasa de aceptación especulativa.
+- Comprensión de imágenes (pipeline image-text-to-text, entrada PNG; mediciones con imágenes de 256×256).
+- Soporte de tool calling y function calling (la calibración incluye trazas de agentes y tool-calling).
+- Razonamiento multi-paso y cargas agénticas de tipo SWE (calibrado con Open-SWE-Traces).
+- Contexto largo de hasta 1M tokens con prefix-cache multi-turno y multimodal (99,56%–99,73% de acierto reportado).
+- Decodificación especulativa sin pérdida con DFlash2 (modelo borrador externo).
 
 ## Casos de uso
 
-- Asistente de codificación agéntico: el modelo puede integrarse en flujos de trabajo tipo SWE-bench donde recibe repositorios, ejecuta tool calls y produce diffs de código. La calibración con Open-SWE-Traces y GATC está diseñada precisamente para alinear los expertos con estas distribuciones de activación.
-- Automatización de atención al cliente con contexto largo: al conservar el contexto del modelo base y calibrarse sobre conversaciones multi-turno, es adecuado para sesiones de soporte con historial extenso e invocación de herramientas de consulta.
-- Despliegue en estación de trabajo con GPU de consumo: con 20,38 GiB en modo texto, cabe en una RTX 5090 de 32 GiB, lo que permite ejecutar un MoE de 35B en local para prototipado y desarrollo.
-- Análisis de documentos con imágenes: la torre de visión en BF16 permite procesar capturas, diagramas o formularios junto a texto en pipelines de extracción y resumen.
-- Agentes de automatización de navegador o escritorio: la combinación de tool calling calibrado y razonamiento multi-paso encaja en bucles de agente que alternan observación, planificación y acción.
-- Evaluación de cuantizaciones en investigación: la release publica métricas de divergencia KL frente a BF16 y frente a la cuantización oficial de Kindling AI, lo que la hace útil como referencia para estudiar el impacto de codebooks trellis de 20 bits frente a 16 bits.
-- Servicio de inferencia con motores compatibles: al ajustarse a la especificación `exlr8-v4`, puede servirse con `kindlingai/gr8` o `kindlingai/tessera` en despliegues con TP=1 o TP=2.
+- Generación de código en producción: el modelo alcanza 181,5–183,1 tok/s en Python con tests unitarios y aceptación de especulación de ~5 tokens, adecuado para pipelines de CI/CD que necesiten generar y validar código con baja latencia.
+- Asistentes de agentes y tool-calling: calibrado con un 37,4% de trazas agénticas y con soporte de function calling, encaja en orquestadores que encadenan llamadas a herramientas en conversaciones multi-turno largas.
+- Razonamiento matemático interactivo: 233–253 tok/s en GSM8K con modo thinking permite servir tutores o verificadores matemáticos con respuesta casi en tiempo real.
+- Análisis de documentos e imágenes: la torre de visión y el contexto de 1M tokens permiten procesar capturas, diagramas o páginas escaneadas junto con texto largo en una sola sesión.
+- Servicio de chat técnico multilingüe (inglés/chino): throughput de 104–141 tok/s en prosa técnica con prefix-cache que reduce el prefill a ~0,05 s en turnos repetidos.
+- Despliegue en hardware de memoria unificada: con 20,38 GiB de pesos en GPU cabe en una DGX Spark o en GPUs de 32 GiB, habilitando inferencia local de un MoE de 35B sin clúster.
+- Procesamiento por lotes de alta concurrencia: 517 tok/s agregados a concurrencia 12 en la DGX Spark, útil para backends de generación masiva con KV cache FP8.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de divergencia KL frente a los logits BF16 del modelo base, no benchmarks de tareas estándar.
+Datos medidos por el autor en 1× NVIDIA DGX Spark (GB10, TP=1, reloj limitado a 2200 MHz, KV FP8, con visión):
 
-| Split / metrica | Oficial `mul1 k4` | Esta release `pmcgx k4` | Delta |
+| Carga (cached=0, T=0.0) | Sin especulación (K=0) | Con DFlash2 | Longitud de aceptación |
 |---|---:|---:|---:|
-| Bitwidth efectivo de expertos | 4,00 bpw | 4,00 bpw | 0,00 bpw |
-| Huella en GPU (texto / +visión, sin PLE/MTP) | ~20,4 GiB | 20,38 GiB / 21,23 GiB | ~0 GiB |
-| WikiText-2, KL media (menor mejor) | 0,0430 | 0,0465 | +0,0035 (+8,14 % rel.) |
-| WikiText-2, KL mediana | 0,01404 | 0,01544 | +0,00140 (+10,00 % rel.) |
-| WikiText-2, acuerdo Top-1 (mayor mejor) | 92,15 % | 91,55 % | -0,60 pp |
-| WikiText-2, PPL delta vs BF16 | +0,10 % | +0,35 % | +0,25 pp |
-| heldout-asst, KL media | 0,0173 | 0,0204 | +0,0031 (+17,88 % rel.) |
-| heldout-asst, acuerdo Top-1 | 96,17 % | 96,29 % | +0,12 pp |
-| heldout-asst, KL mediana | no disponible | 0,00125 | no disponible |
-| heldout-asst, acuerdo Top-5 | no disponible | 99,81 % | no disponible |
+| Python + tests unitarios | 62,1 tok/s | 181,5–183,1 tok/s | 4,90–5,03 |
+| GSM8K (etiquetas think) | 62,1 tok/s | 233,1–253,4 tok/s | 6,87–7,16 |
+| Prosa técnica EN / ZH | 62,1 tok/s | 104,0 / 109,7–141,5 tok/s | 2,42–3,67 |
+| Visión PNG 256×256 (corta / larga) | 62,1 tok/s | 215,5 / 144,6–158,6 tok/s | 3,75–5,75 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+Otros datos reportados: 517,0 tok/s agregados a concurrencia 12; prefill en frío de 4.047–4.184 tok/s; decodificación muestreada (T=1.0, top_p=0.95, top_k=20) de 85,0–198,4 tok/s según carga. No se publican resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en modo texto: 20,38 GiB (sin PLE ni MTP); con visión: 21,23 GiB.
-- El PLE de streaming de capa 1 en BF16 ocupa 38,15 GiB adicionales en host, fuera de la VRAM de pesos.
-- Cabe en GPUs de consumo de 32 GiB, como la RTX 5090, según indica la model card.
-- GPUs profesionales recomendadas: A100 80 GB, H100 80 GB para despliegues con más margen de contexto y batch.
-- Motores de despliegue compatibles: `kindlingai/gr8` y `kindlingai/tessera`, con soporte de TP=1 y TP=2 (`index-slices/`).
-- El loader de referencia es `loader/exlr8.py` del repositorio `kindlingai/exlr8`.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 20,38 GiB para texto y 21,23 GiB con visión en GPU; 38,15 GiB de PLE se transmiten desde RAM de host o NVMe; disco de 59,59 GiB.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, 128 GiB de memoria unificada) es el objetivo medido; cualquier GPU con 32 GiB o más puede alojar los pesos.
+- Cabe en GPU de consumo: sí, en GPUs de 32 GiB o más (p. ej. RTX 5090 de 32 GiB); no cabe en GPUs de 16–24 GiB, para las que el autor recomienda la variante upstream K2/K3.
+- Opciones de despliegue: librería `exlr8` y el loader Rust `kindlingai/gr8`; la receta TensorFold + DFlash2 del repositorio UniRound-Tec. No se menciona soporte de vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: 16,07 ms por ronda en decodificación sin especulación; 24,3–29,5 ms por ronda con DFlash2 según carga; prefill de 0,044–0,053 s con prefix-cache.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | BF16 nativo | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-exlr8-k2-k3-k4 (oficial Kindling AI) | 35B totales / 3B activos | no disponible | EXLR8 v4 multi-width (k2/k3/k4) | Apache-2.0 | Hugging Face |
-| Esta release (pmcgx K4) | 35B totales / 3B activos | no disponible | EXLR8 v4 K4 standalone | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-EXLR8-K4-V4 (esta ficha) | 35B totales / 3B activos | 1M | 181–253 tok/s (código/mates) en GB10 | Apache 2.0 | Hugging Face, 79 descargas |
+| kindlingai/Qwen4-35B-A3B-exlr8-k2-k3-k4 | 35B totales / 3B activos | No disponible | 88,7–91,8 tok/s en GB10 con `--mtp 2` | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-Frente a la versión oficial de Kindling AI, esta release usa un codebook `pmcgx` de 20 bits en lugar de `mul1` de 16 bits, calibración con trazas agénticas adicionales y excluye la cabeza MTP. El resultado es una KL media ligeramente superior en WikiText-2 (+8,14 % relativo) pero un acuerdo Top-1 superior en `heldout-asst` (+0,12 pp), lo que sugiere mejor alineación en dominios de asistente y tool calling.
+La comparativa se limita a variantes del mismo modelo base; no se dispone de datos de benchmarks frente a otros MoE de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La KL media en WikiText-2 es un 8,14 % superior a la cuantización oficial, con un aumento de perplejidad de +0,35 % frente a BF16; en `heldout-asst` la KL media sube un 17,88 % relativo frente a la oficial.
-- La cabeza MTP está excluida, por lo que no se dispone de decodificación especulativa nativa; requiere un drafter externo como DFlash2 si se desea.
-- El PLE de streaming añade 38,15 GiB en host, lo que condiciona el despliegue en entornos con poca RAM.
-- Es una release de comunidad con 0 descargas y 0 valoraciones en el momento de redactar; no ha pasado por validación independiente más allá de los checksums del loader.
-- No se han publicado benchmarks de tareas estándar, solo métricas de divergencia KL.
-- Los idiomas soportados no están documentados en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el formato EXLR8 y los motores de servicio asociados pertenecen a Kindling AI y deben verificarse sus condiciones de uso en producción.
-- Riesgo de alucinación y sesgos heredados del modelo base Qwen4-35B-A3B, no documentados en esta ficha.
-- La longitud de contexto del modelo base no se especifica en la información disponible.
+- El rendimiento reportado está medido exclusivamente en 1× DGX Spark (GB10) con receta TensorFold + DFlash2; en otras GPUs el throughput puede diferir sustancialmente.
+- La cuantización a 4,00 bpw puede degradar la precisión frente al modelo base en tareas no cubiertas por la calibración (sesgada a agentes, tool-calling y código).
+- Requiere la librería `exlr8` y el loader `gr8`; no hay soporte documentado para ecosistemas estándar como vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- El autor indica que el loader `gr8` solo está verificado en estados `pmcgx` y tiles K1–K5; `pmul1x` y `pmul1x-f16` están verificados solo con el loader de referencia.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de seguridad ni de sesgo en la información disponible.
+- Los idiomas soportados no están declarados oficialmente; las mediciones solo cubren inglés y chino.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del formato cuantizado en producción.
+- El modelo omite la cabeza MTP en BF16 (1,72 GB) respecto al upstream, lo que puede afectar a recetas que dependan de MTP nativo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZOFAR-LAB/Qwen4-35B-A3B-EXLR8-K4-V4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización oficial de referencia: https://huggingface.co/kindlingai/Qwen4-35B-A3B-exlr8-k2-k3-k4
-- Repositorio EXLR8 (formato, spec, loader y writer): https://github.com/kindlingai/exlr8
-- Motor de servicio gr8: https://github.com/kindlingai/gr8
-- Linaje de cuantización trellis (ExLlamaV3): https://github.com/turboderp-org/exllamav3
+- Variante upstream: https://huggingface.co/kindlingai/Qwen4-35B-A3B-exlr8-k2-k3-k4
+- Modelo borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Receta TensorFold para DGX Spark: https://github.com/UniRound-Tec/Qwen4-35B-A3B-EXLR8-K4-TensorFold-DGX-Spark
+- Especificación del formato exlr8: https://github.com/kindlingai/exlr8/blob/main/FORMAT.md

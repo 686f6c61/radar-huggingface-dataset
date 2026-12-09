@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "nkkbr/Mini-K3-1H-mamba2-n64-g8-v1_C · Hugging Face",
-      "url": "https://huggingface.co/nkkbr/Mini-K3-1H-mamba2-n64-g8-v1_C",
-      "snippet": "Mini-K3-1H-mamba2-n64-g8 This is a text-only Mini-K3-1H research checkpoint. Nine KDA sequence mixers have been replaced with Mamba-2/SSD mixers. The four NoPE Gated MLA layers, Stable LatentMoE, Block-4 Attention Residuals, tokenizer, and untied language model head retain the baseline Mini-K3-1H design. This is an ablation within the Mini-K3 backbone, not a reproduction of NVIDIA Nemotron&#x27;s ..."
-    },
-    {
-      "title": "nkkbr/Mini-K3-1H-attn-1kda-3mla-nope-v2 · Hugging Face",
-      "url": "https://huggingface.co/nkkbr/Mini-K3-1H-attn-1kda-3mla-nope-v2",
-      "snippet": "Mini-K3-1H-attn-1kda-3mla-nope This repository contains a text-only Mini-K3-1H v2 pretraining checkpoint from a controlled 20-architecture comparison. The family retains Kimi-K3&#x27;s KDA and Gated MLA operators, block Attention Residuals, Stable LatentMoE, SiTU activations, output gates, and Quantile Balancing at approximately one billion logical parameters. The exact architecture for this ..."
-    },
-    {
-      "title": "Mini-K3-1H-attn-2kda-2mla-nope-v2 — LLM | GenAiHub",
-      "url": "https://genaihub.net/agents/hf-model-nkkbr-mini-k3-1h-attn-2kda-2mla-nope-v2",
-      "snippet": "Mini-K3-1H-attn-2kda-2mla-nope-v2 is an open-weight text-generation model with roughly 2M parameters published by nkkbr on the Hugging Face Hub. It has 932 downloads."
-    },
-    {
-      "title": "Mini-K3-1H-attn-4mla-rope-v2 by Nkkbr: Open-Weight Model",
-      "url": "https://savrn.com/models/mini-k3-1h-attn-4mla-rope-v2",
-      "snippet": "Model Card This repository contains a text-only Mini-K3-1H v2 pretraining checkpoint from a controlled 20-architecture comparison. The family retains Kimi-K3&#x27;s KDA and Gated MLA operators, block Attention Residuals, Stable LatentMoE, SiTU activations, output gates, and Quantile Balancing at approximately one billion logical parameters."
-    },
-    {
-      "title": "Mini K3 1h Attn 4mla Rope V2 - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/nkkbr/mini-k3-1h-attn-4mla-rope-v2",
-      "snippet": "Registry entry for model Mini K3 1h Attn 4mla Rope V2; source metadata pending."
-    }
-  ]
+  "sources": []
 }

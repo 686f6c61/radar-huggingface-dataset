@@ -2,103 +2,94 @@
 
 ## Resumen
 
-Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI-NEO-GGUF es una cuantizacion GGUF publicada por DavidAU sobre su propio modelo afinado Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI. Se trata de un modelo de arquitectura MoE (mixture of experts) con 26.070.385.152 parametros totales, 8 expertos activados de 128 por token y una arquitectura de "looping transformer" que realiza 3 pasadas sobre 16 capas, lo que segun el autor lo situa en un perfil efectivo de 26B-A5.4B. El modelo base procede de la familia Inkling y ha sido sometido a un proceso de "abliteration" (eliminacion de rechazos) y a un sistema de prompts denominado Turbo Brilliance.
+Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI-NEO-GGUF es una cuantización GGUF publicada por DavidAU sobre su propio modelo afinado Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X. Se trata de un modelo de mezcla de expertos (MoE) de 26.070 millones de parámetros totales que activa 8 de 128 expertos por token, construido sobre una arquitectura de transformer con bucles (tres pasadas sobre 16 capas), lo que según el autor le confiere un perfil efectivo de 26B-A5.4B. El modelo base ha sido sometido a un proceso de "abliteración" (eliminación de rechazos) y se distribuye con licencia Apache 2.0.
 
-El modelo se distribuye exclusivamente en formato GGUF (repo de 199,2 GB con multiples niveles de cuantizacion) y esta pensado para ejecutarse con llama.cpp en su version de noviembre de 2026 o posterior. Su propuesta diferencial no es tanto la arquitectura como el sistema de "constructs" y modos de razonamiento inyectados via prompt: 27 modos de razonamiento, 27 modos de instruccion, 9 modos de razonamiento "xhigh", 15 AI Constructs, 5 Super AI Constructs y 21 AGI Constructs.
+La propuesta diferencial del autor no es tanto el modelo en sí como el sistema "Turbo Brilliance", un conjunto de instrucciones de sistema y "constructos" de IA (15 constructos, 5 superconstructos y 21 constructos AGI) que se activan mediante etiquetas en el prompt para forzar modos de razonamiento específicos: 27 modos de razonamiento, 27 modos de instrucción y 9 modos de razonamiento "xhigh". El autor afirma que el modelo es comparable a Qwen 3.8 27B, Gemma 26B-A4B y Gemma 31B, si bien no se aportan resultados de benchmarks verificables en la información disponible.
 
-Es relevante ahora porque combina tres tendencias del ecosistema open source: modelos MoE con activacion dispersa para reducir coste de inferencia, variantes "uncensored/abliterated" para casos de uso sin filtros, y tecnicas de control por prompt que emulan modos de razonamiento extendido. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
+El pipeline declarado es image-text-to-text y los idiomas soportados son inglés y chino. El repositorio ocupa 199,2 GB e incluye múltiples cuantizaciones GGUF. El modelo requiere versiones recientes de llama.cpp (noviembre de 2026 o posteriores) y, según el autor, no soporta todavía MTP (multi-token prediction).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con "looping transformer" (3 pasadas sobre 16 capas); 8 expertos activados de 128 por token |
-| Parametros totales | 26.070.385.152 (26B) |
-| Parametros activos | Perfil 26B-A3B; con looping, 26B-A5.4B segun el autor |
-| Longitud de contexto | 1.000.000 de tokens (declarado por el autor) |
-| Tipos de cuantizacion | Multiples niveles GGUF (el autor menciona Q4_K_M; el resto no disponible) |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer con bucles (looping transformer), mezcla de expertos (MoE) |
+| Parámetros totales | 26.070.385.152 (26,07B) |
+| Parámetros activos | 8 de 128 expertos por token; perfil efectivo declarado 26B-A5.4B (3 pasadas sobre 16 capas) |
+| Longitud de contexto | 1.000.000 tokens (declarado por el autor) |
+| Tipos de cuantización | GGUF en múltiples niveles (el autor menciona Q4_K_M; no se detalla la lista completa) |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 199,2 GB); el modelo base en bfloat16 |
+| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base se distribuye en bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos: 128 expertos por capa con 8 activados por token, lo que da un perfil de computo tipo 26B-A3B. La innovacion estructural es el "looping transformer": el modelo aplica 3 pasadas sobre un bloque de 16 capas, lo que incrementa el computo efectivo hasta un perfil aproximado de 26B-A5.4B sin aumentar el numero de parametros almacenados. Segun el autor, esta tecnica reduce el uso de VRAM manteniendo o superando el rendimiento de modelos densos de tamano similar, a costa de una velocidad de generacion mas lenta que la de un MoE convencional.
+El modelo emplea una arquitectura MoE con 128 expertos, de los cuales se activan 8 por token. La innovación estructural principal es el "looping transformer": el modelo reutiliza un bloque de 16 capas aplicándolo tres veces, lo que reduce el uso de VRAM en comparación con un transformer denso de profundidad equivalente y, según el autor, mantiene o supera el rendimiento de modelos densos más grandes. El resultado es un perfil de cómputo activo de aproximadamente 5.4B parámetros por token, lo que explica su velocidad de generación relativamente alta para un modelo de 26B totales.
 
-No se dispone de informacion detallada sobre el dataset de entrenamiento (numero de tokens, composicion, fases de RLHF/DPO) en la informacion proporcionada. El modelo base ha sido sometido a un proceso de abliteration ("heretic'ed") para eliminar comportamientos de rechazo, y sobre el se aplica el sistema Turbo Brilliance, que no modifica los pesos sino que actua via prompt: inyecta instrucciones de enfoque antes de que el modelo empiece a razonar. El autor indica que el modo por defecto es "high" y que al activar Turbo Brilliance se pasa a "xhigh" por defecto. La cuantizacion GGUF se ha generado con una matriz de calibracion "NEO Imatrix" segun los tags del repositorio.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada. El modelo base ha sido modificado mediante técnicas de abliteración ("heretic'ed") para eliminar los mecanismos de rechazo, y posteriormente se le ha superpuesto el sistema Turbo Brilliance, que consiste en instrucciones de sistema predefinidas y "constructos" de 2.000 a 4.000 tokens cada uno que orientan el razonamiento antes de la generación. El autor indica que el modo de razonamiento por defecto es "high" y que al activar Turbo Brilliance se pasa a "xhigh" de forma automática.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de formato largo, con soporte de contexto declarado de hasta 1 millon de tokens.
-- Razonamiento con modos conmutables: 27 modos de razonamiento, 27 modos de instruccion y 9 modos "xhigh" activables mediante etiquetas en el prompt.
-- Codigo: el autor reporta rendimiento fuerte en tareas de programacion y en el construct especifico "Coder AI Construct".
-- Matematicas y ciencia: el autor senala que estas areas son especialmente fuertes.
-- Seguimiento de instrucciones literal: el autor observa que el modelo rara vez se toma libertades y que conviene especificar longitud, contenido y formato explicitamente.
-- AI Constructs: 15 constructs de persona (2000-4000 tokens cada uno) con patrones de comportamiento y habilidades definidas.
-- AGI Constructs: 21 constructs generados dinamicamente por fusion de dos o mas AI Constructs en funcion del prompt del usuario.
-- Super AI Constructs: 5 constructs de nivel superior segun la taxonomia del autor.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades de agente multi-paso: el autor menciona un "Agent AI Construct" y buen rendimiento en tareas de agente, sin detallar el protocolo.
-- Multilingue limitado a ingles y chino.
-- Vision: el pipeline declarado es image-text-to-text, pero la model card no detalla el componente visual ni su entrenamiento.
+- Generación de texto conversacional multi-turno con ventana de contexto declarada de 1 millón de tokens.
+- Razonamiento explícito con etiquetas think y múltiples modos de razonamiento (27 modos estándar y 9 modos "xhigh").
+- Generación de código y tareas de programación, con un "Coder AI Construct" específico.
+- Matemáticas y tareas científicas, que el autor describe como puntos fuertes del modelo.
+- Escritura creativa, ficción, guiones y roleplaying en todos los géneros, con constructos dedicados.
+- Capacidades de agente y razonamiento multi-paso mediante el "Agent AI Construct".
+- Soporte declarado de tool calling y function calling (etiqueta endpoints_compatible).
+- Capacidades multimodales de imagen a texto según el pipeline declarado (image-text-to-text).
+- Modos de instrucción específicos (27) y constructos de profesor universal, brainstorming y negocios.
+- Multilingüe limitado a inglés y chino.
 
 ## Casos de uso
 
-- Escritura creativa y ficcion por generos: el modelo incorpora modos y constructs orientados a narrativa, rol y generacion literaria; con 1M de contexto puede mantener coherencia en novelas o sagas largas sin perder referencias previas.
-- Roleplay y personajes persistentes: los AI Constructs de 2000-4000 tokens permiten fijar una persona con habilidades y estilo definidos, util para videojuegos narrativos o simulaciones de entrevista.
-- Generacion de codigo asistida: el construct Coder y el rendimiento reportado en programacion lo hacen adecuado para autocompletado, refactorizacion y explicacion de codigo en entornos locales con llama.cpp.
-- Razonamiento matematico y cientifico en local: los modos "xhigh" permiten forzar cadenas de razonamiento extendidas para problemas de varios pasos, sin depender de APIs externas.
-- Procesamiento de documentos muy largos: con 1M de contexto declarado, puede resumir o extraer informacion de expedientes, libros tecnicos o bases de codigo completas en una sola pasada.
-- Experimentacion en investigacion sobre alineacion y abliteration: al ser una variante uncensored con licencia Apache 2.0, sirve para estudiar comportamiento sin rechazos, sesgos residuales y eficacia de tecnicas de control por prompt.
-- Despliegue en estaciones de trabajo con GPU consumer: al ser MoE, las cuantizaciones bajas mantienen rendimiento aceptable, lo que permite uso interactivo en una RTX 5090 a 80-85 tokens por segundo en Q4_K_M segun el autor.
+- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para revisión de código, generación de tests y refactorización, apoyándose en el modo Coder y en el soporte de tool calling para invocar linters o ejecutores de tests.
+- Agentes autónomos de múltiples pasos: el Agent AI Construct y los modos de razonamiento permiten encadenar llamadas a herramientas y mantener el estado en conversaciones largas gracias al contexto declarado de 1M tokens.
+- Escritura creativa y ficción por encargo: los constructos de escritura y roleplaying permiten generar relatos, guiones y diálogos coherentes en géneros diversos, con control explícito del tono y la longitud mediante instrucciones.
+- Asistencia a la investigación científica: para tareas de razonamiento matemático, explicación de conceptos y borradores de secciones técnicas, donde el autor reporta buen rendimiento en ciencia y matemáticas.
+- Atención al cliente automatizada: conversaciones multi-turno con contexto largo para consultas que requieren recordar historial extenso, desplegable mediante llama.cpp u Ollama en infraestructura propia.
+- Generación de documentación técnica y material didáctico: el Universal Teacher AI Construct está orientado a explicar conceptos con distintos niveles de profundidad, útil para documentación de APIs o tutoriales.
+- Experimentación en investigación sobre alineación y censura: al ser un modelo abliterado, sirve para estudiar el comportamiento de modelos sin mecanismos de rechazo, con las cautelas éticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor afirma que el modelo esta "a la par de Qwen 3.8 27B, Gemma 26B-A4B, Gemma 31B y otros", pero no aporta tablas ni cifras verificables.
-
-| Metrica | Valor reportado |
-|---|---|
-| Throughput en RTX 5090, Q4_K_M, LM Studio, generacion de 20K | 80-85 tokens/s |
-| Comparaciones cualitativas | "A la par de Qwen 3.8 27B, Gemma 26B-A4B, Gemma 31B" (sin datos) |
+No se han publicado resultados de benchmarks en la información disponible. El autor afirma que el modelo está "a la par con Qwen 3.8 27B, Gemma 26B-A4B, Gemma 31B y otros", pero no se aportan tablas de MMLU, HumanEval, GSM8K ni métricas comparables verificables.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; para un MoE de 26B en Q4_K_M el peso ronda los 15-16 GB, por lo que encaja en GPU de 24 GB, aunque el autor no confirma la cifra exacta.
-- GPU recomendadas: RTX 5090 (medicion reportada de 80-85 tokens/s en Q4_K_M); el resto de configuraciones no estan documentadas.
-- Cabe en GPU consumer: si, segun la medicion del autor en una RTX 5090; en GPUs de 16 GB probablemente requiera cuantizaciones mas agresivas o descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp en version B12600 o posterior (noviembre de 2026+); LM Studio (usado en la medicion); el autor menciona compatibilidad con protocolos de VLLM para el cambio de modos, pero no confirma soporte nativo de vLLM para estos GGUF.
-- MTP (multi-token prediction): no soportado aun segun el autor.
-- Latencia y throughput: 80-85 tokens/s en RTX 5090 con Q4_K_M y generacion de 20K tokens; el autor advierte que la velocidad es "rapida pero no vertiginosa" por el coste del sistema de looping.
+- VRAM estimada: depende de la cuantización. Para Q4_K_M de un modelo de 26B totales, se estiman en torno a 16-18 GB, aunque el repo no detalla el tamaño exacto de cada archivo.
+- GPU recomendadas: el autor reporta 80-85 tokens por segundo en una RTX 5090 con Q4_K_M usando LM Studio y generaciones de 20K tokens.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 4090, RTX 5090) para cuantizaciones Q4 y Q5; las cuantizaciones Q8 requerirían más VRAM.
+- Opciones de despliegue: llama.cpp (versión de noviembre de 2026 o posterior, build B12600+), LM Studio, Ollama y servidores compatibles con la API de OpenAI (endpoints_compatible). El autor menciona también cambios de palabras clave estilo vLLM.
+- Latencia y throughput: 80-85 T/s en RTX 5090 con Q4_K_M según el autor; el resto de configuraciones no está documentado.
+- Nota: el autor indica que MTP (multi-token prediction) aún no está soportado en estas GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini-26B (este) | 26B | 26B-A5.4B (con looping) | 1M | Apache 2.0 | GGUF | MoE 8/128, uncensored, sistema Turbo Brilliance |
-| Qwen 3.8 27B | 27B | Denso | no disponible | no disponible | no disponible | Referencia citada por el autor como comparable |
-| Gemma 26B-A4B | 26B | 4B | no disponible | no disponible | no disponible | MoE citado como comparable por el autor |
-| Gemma 31B | 31B | Denso | no disponible | no disponible | no disponible | Citado como comparable por el autor |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-26B Heretic Turbo Brilliance 50X V2 (este) | 26B totales, ~5.4B activos (MoE) | 1M (declarado) | Apache 2.0 | GGUF en HF | Abliterado, sistema Turbo Brilliance con constructos |
+| Qwen 3.8 27B | 27B (denso, según referencia del autor) | no disponible | no disponible | no disponible | Citado por el autor como comparable; sin datos verificables |
+| Gemma 26B-A4B | 26B totales, ~4B activos (MoE) | no disponible | no disponible | no disponible | Citado por el autor como comparable; sin datos verificables |
+| Gemma 31B | 31B (denso) | no disponible | no disponible | no disponible | Citado por el autor como comparable; sin datos verificables |
 
-Los datos de los modelos alternativos no se detallan en la informacion proporcionada; las comparaciones son afirmaciones cualitativas del autor sin benchmarks que las respalden.
+No se dispone de datos de rendimiento verificables para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored/abliterated": se ha eliminado deliberadamente el comportamiento de rechazo, por lo que puede generar contenido que otros modelos bloquearian; requiere supervision humana y filtros externos en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; el contexto de 1M no garantiza uso correcto de la informacion lejana.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Seguimiento de instrucciones muy literal: el autor advierte que hay que especificar longitud, formato y contenido, ya que el modelo no toma iniciativas de formato por si mismo.
-- Requiere llama.cpp muy reciente (B12600+, noviembre de 2026); versiones anteriores no cargaran los GGUF.
-- MTP no soportado todavia, lo que limita optimizaciones de decodificacion especulativa.
-- El sistema Turbo Brilliance y los constructs son tecnicas de prompt, no mejoras de pesos; su eficacia depende de la calidad del prompt y no esta validada con benchmarks independientes.
-- Repo de 199,2 GB: la descarga completa es costosa; conviene bajar solo la cuantizacion necesaria.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada toda la responsabilidad legal y etica al desplegador.
-- La fecha de creacion del repositorio (2026-11-23) y las referencias a versiones de llama.cpp de noviembre de 2026 deben tomarse como datos del autor; verificar compatibilidad antes de desplegar.
+- Modelo abliterado ("uncensored"): se han eliminado los mecanismos de rechazo, por lo que puede generar contenido inapropiado, ofensivo o peligroso sin filtros. No es adecuado para aplicaciones orientadas al público sin una capa de moderación adicional.
+- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- El contexto de 1M tokens es una declaración del autor sin verificación independiente; el rendimiento real en contextos muy largos puede degradarse.
+- El sistema Turbo Brilliance y los constructos son instrucciones de sistema propietarias del autor; su eficacia no ha sido validada de forma independiente y añaden complejidad al despliegue.
+- Requiere versiones muy recientes de llama.cpp (build B12600+), lo que puede limitar la compatibilidad con herramientas existentes.
+- El autor advierte que el modelo es "muy literal" y no toma iniciativas de formato (tablas, longitud) sin instrucciones explícitas, lo que exige prompts detallados.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado por un modelo sin censura puede acarrear responsabilidades legales según la jurisdicción.
+- El tamaño del repo (199,2 GB) y la multiplicidad de cuantizaciones complican la gestión de versiones y el almacenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI-NEO-GGUF
-- Modelo base: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI
+- Modelo base: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X
 - Perfil del autor: https://huggingface.co/DavidAU
 - Colecciones del autor: https://huggingface.co/DavidAU/collections
-- FAQs y soporte: https://huggingface.co/DavidAU/support
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
+- Página de soporte/FAQs: https://huggingface.co/DavidAU/support

@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 19,
+  "downloads_30d": 146,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
@@ -52,32 +52,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "GGUF Model Discovery - Browse & Download AI Models",
-      "url": "https://local-ai-zone.github.io/",
-      "snippet": "Discover and download GGUF format AI models. Browse and direct download thousands of quantized AI models with detailed information, download counts, and direct links."
+      "task": "Storage item review (keep / investigate / candidate)",
+      "dataset": "DiskSage 0.5B acceptance set, 60 cases",
+      "metric": "Decision accuracy",
+      "value": 100
     },
     {
-      "title": "Models compatible with the GGUF library - Hugging Face",
-      "url": "https://huggingface.co/models?library=gguf",
-      "snippet": "Explore machine learning models."
+      "task": "Storage item review (keep / investigate / candidate)",
+      "dataset": "DiskSage 0.5B acceptance set, 60 cases",
+      "metric": "Expected check recall",
+      "value": 60
     },
     {
-      "title": "GitHub - GGUFloader/gguf-loader: GGUF Loader with its Agentic Mode, and ...",
-      "url": "https://github.com/GGUFloader/gguf-loader",
-      "snippet": "GGUF Loader v2.2.0 is the stable, universal model loader. You pick any GGUF model that fits your PC&#x27;s resources — from small 3B models on modest machines to large 70B+ models on high-end rigs. The app detects your hardware (RAM, VRAM, CPU/GPU) and recommends models that work for you."
-    },
-    {
-      "title": "Hugging Bay | AI on your computer",
-      "url": "https://huggingbay.xyz/",
-      "snippet": "Hugging Bay helps you find and download AI models to run in an app on your computer."
-    },
-    {
-      "title": "Where to Download GGUF Models - Best Sources & Direct Links (2025)",
-      "url": "https://ggufloader.github.io/download-gguf-models.html",
-      "snippet": "Download GGUF models from HuggingFace, TheBloke, bartowski. Direct links to Mistral 7B, Llama 3.2, Qwen 2.5, DeepSeek, Phi-3 — Q4_K_M and Q5_K_M quantized for local AI."
+      "task": "Storage item review (keep / investigate / candidate)",
+      "dataset": "DiskSage 0.5B acceptance set, 60 cases",
+      "metric": "Expected citation found",
+      "value": 93.3
     }
-  ]
+  ],
+  "sources": []
 }

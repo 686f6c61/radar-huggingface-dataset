@@ -2,137 +2,137 @@
 
 ## Resumen
 
-YOLO26n finetuneado para clasificación meteorológica de escenas de conducción. Se trata de un checkpoint de clasificación de imágenes derivado del modelo base Ultralytics/YOLO26 en su variante nano, ajustado sobre el conjunto BDD100K Weather Classification. El autor, dronefreak, lo entrena y evalúa dentro de BDD100K-Toolkit, un toolkit pensado para preparar BDD100K, entrenar modelos y evaluarlos con las mismas métricas sobre los mismos splits. El modelo resuelve una tarea de 7 clases derivada del campo `attributes.weather` de BDD100K: clear, partly cloudy, overcast, rainy, snowy, foggy y unknown. Es una tarea no oficial, alineada con el dataset de Kaggle del mismo nombre.
+YOLO26n finetuneado para clasificación meteorológica sobre BDD100K es un modelo de clasificación de imágenes desarrollado por el usuario dronefreak, derivado del backbone YOLO26n de Ultralytics. Su tarea concreta es asignar a cada fotograma de conducción una de siete categorías meteorológicas (clear, partly cloudy, overcast, rainy, snowy, foggy, unknown) a partir del campo `attributes.weather` del dataset BDD100K. Con 1.550.231 parámetros, es un modelo extremadamente ligero pensado para inferencia en tiempo real en entornos con recursos limitados.
 
-El modelo es muy pequeno (1,5 millones de parametros) y esta pensado para clasificar condiciones meteorológicas a partir de una sola imagen RGB redimensionada a 224x224 píxeles. Su relevancia práctica está en ser un componente ligero dentro de pipelines de conducción autónoma: permite etiquetar el clima de un frame antes de decidir qué modelo de percepción activar, con un coste computacional mínimo. Alcanza un 82,04% de top-1 y un 99,77% de top-5 en el split de test de 10.000 imágenes, aunque su F1 macro (64,09%) revela un rendimiento claramente desigual entre clases.
+El modelo forma parte del proyecto BDD100K-Toolkit, una herramienta de código abierto que cubre la preparación del dataset, el entrenamiento y la evaluación con métricas homogéneas sobre los mismos splits. La tarea de clasificación meteorológica es no oficial y sigue la convención del dataset homónimo de Kaggle. Su relevancia radica en que permite etiquetar condiciones ambientales como paso previo a pipelines de conducción autónoma, selección de datos o aumento de dataset.
 
-Se distribuye bajo licencia AGPL-3.0, lo que condiciona su uso en productos propietarios. No soporta texto ni multimodalidad: es exclusivamente un clasificador de imágenes y no dispone de ventana de contexto, tool calling ni capacidades de agente.
+La arquitectura subyacente es una CNN de la familia YOLO26 en configuración nano, adaptada de detección a clasificación. El checkpoint se distribuye en formato PyTorch (`best.pt`) y safetensors, con licencia AGPL-3.0, lo que condiciona su uso en productos propietarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de clasificación, variante nano de Ultralytics YOLO26 (yolo26n-cls) |
-| Parametros totales | 1,5 M (segun badge de la model card; el valor exacto no se detalla) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no aplicable (clasificación de imágenes con entrada fija de 224x224) |
+| Arquitectura | CNN YOLO26n (Ultralytics), cabeza de clasificación |
+| Parametros totales | 1.550.231 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplicable / no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Idiomas soportados | no aplica (clasificación de imágenes) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (checkpoint `best.pt`); conversiones a GGUF u ONNX no documentadas |
-| Tarea | Image classification (7 clases de clima) |
-| Framework | Ultralytics (libreria `ultralytics`) |
-| Tamano de entrada | 224x224 píxeles |
-| Numero de clases | 7 (clear, partly cloudy, overcast, rainy, snowy, foggy, unknown) |
+| Formato de pesos | safetensors, PyTorch (`best.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del checkpoint preentrenado Ultralytics/YOLO26 en su variante de clasificación nano (yolo26n-cls). YOLO26 es la generación de la familia YOLO de Ultralytics que sirve de base a este ajuste; la model card no describe la arquitectura interna en detalle más allá de identificarla como variante de clasificación y señalar el uso del framework Ultralytics. No se especifican en la información disponible innovaciones como decodificación especulativa, atención lineal ni mecanismos híbridos.
+El modelo parte de YOLO26n, la variante nano de la familia YOLO26 de Ultralytics, una arquitectura convolucional optimizada para eficiencia computacional. Sobre ese backbone se ha sustituido la cabeza de detección por una cabeza de clasificación de 7 clases, entrenada mediante finetuning supervisado sobre el dataset BDD100K Weather Classification. No se documenta en la información disponible el número de tokens o épocas de entrenamiento, la composición exacta del dataset más allá de las etiquetas meteorológicas, ni si se aplicaron técnicas de aumento de datos específicas.
 
-El entrenamiento partió del modelo preentrenado (`pretrained: True`) con los siguientes hiperparámetros: máximo de 50 épocas, 42 épocas efectivamente entrenadas, mejor época en la 32, batch size 128, resolución de imagen 224x224, semilla 0 y optimizador resuelto automáticamente a MuSGD con learning rate 0.01 y momentum 0.9. El checkpoint `best.pt` se seleccionó maximizando la macro F1 sobre el split de validación, con early stopping de paciencia 10. No se documenta composición exacta del dataset de entrenamiento, número de tokens (no aplicable) ni uso de RLHF/DPO (no aplicable a visión). Los splits preparados residen en el dataset dronefreak/BDD100K-Weather-Classification.
+La innovación principal no reside en la arquitectura sino en el ecosistema: el entrenamiento y la evaluación se realizan dentro de BDD100K-Toolkit, que garantiza métricas reproducibles sobre el mismo split de test (10.000 imágenes) para todos los modelos del zoo. El modelo base YOLO26 aparece referenciado con el paper arXiv:2606.03748, y el dataset BDD100K original con arXiv:1805.04687.
 
 ## Capacidades
 
-- Clasificación de imágenes en 7 categorías meteorológicas de escenas de conducción: clear, partly cloudy, overcast, rainy, snowy, foggy y unknown.
-- Salida de probabilidades por clase (vector `probs`), con acceso a top-1, top-5 y confianza de la predicción.
-- Inferencia sobre imagen única mediante la API de Ultralytics: `model("street.jpg")`.
-- Adecuado como etapa de preprocesado en pipelines de visión por computador (por ejemplo, condicionar el comportamiento de otros modelos según el clima).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- Sin capacidades multilingües (no procesa texto).
-- Sin capacidades de visión más allá de la clasificación: no hace detección de objetos, segmentación, OCR ni VQA.
-- Rendimiento efectivo limitado a 6 de las 7 clases: la clase foggy no se clasifica correctamente en ninguna imagen del test.
+- Clasificación de imágenes en 7 clases meteorológicas: clear, partly cloudy, overcast, rainy, snowy, foggy, unknown.
+- Inferencia de baja latencia gracias a su tamaño reducido (1,55 M de parámetros).
+- Integración nativa con la librería Ultralytics (`YOLO(...)`), incluyendo acceso a probabilidades por clase (`probs.top1`, `probs.top1conf`).
+- Salida de probabilidades Top-1 y Top-5.
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No soporta generación de texto, código ni matemáticas.
+- No dispone de capacidades multilingües ni de audio.
+- No incorpora modo thinking ni visión más allá de la clasificación de imagen completa.
 
 ## Casos de uso
 
-- Etiquetado automático de clima en datasets de conducción: clasificar cada frame de un corpus de vídeo de vehículo para anotar condiciones meteorológicas antes de entrenar modelos de percepción, con un coste de 1,5 M de parámetros por inferencia.
-- Enrutamiento de modelos en un stack de conducción autónoma: usar la predicción de clima como señal para activar o desactivar módulos específicos (por ejemplo, detección reforzada en condiciones de lluvia o nieve) antes de ejecutar modelos más pesados.
-- Monitorización de flotas y obras: clasificar el clima en imágenes telemáticas de vehículos para generar informes operativos sobre condiciones de circulación a lo largo del tiempo.
-- Preprocesado en pipelines de robótica móvil aérea o terrestre: filtrar frames por condición meteorológica para seleccionar subconjuntos de datos o disparar alertas cuando se detecta lluvia o nieve.
-- Análisis de datasets para investigación: reproducir la tarea del Kaggle BDD100K Weather Classification y comparar contra otros clasificadores de la model zoo con un protocolo de evaluación idéntico.
-- Prototipado rápido en entornos sin GPU: por su tamaño (1,5 M de parámetros) y su entrada de 224x224, puede ejecutarse en CPU para pruebas de concepto y validación de pipelines de etiquetado.
-- Componente de anotación asistida: generar etiquetas preliminares de clima para que un anotador humano las revise, reduciendo el coste de anotación de grandes corpus de imágenes de tráfico.
-- Integración en herramientas de análisis de vídeo de tráfico urbano: clasificar el clima en secuencias de cámaras de tráfico para estudios de accidentalidad o planificación de mantenimiento vial.
+- Etiquetado automático de condiciones meteorológicas en datasets de conducción: el modelo clasifica fotogramas de BDD100K o de cámaras de vehículo para enriquecer metadatos sin anotación manual, aprovechando su bajo coste computacional.
+- Filtrado y selección de datos para entrenamiento: en pipelines de datos a gran escala, se usa para separar escenas lluviosas, nevadas o despejadas y equilibrar la distribución del dataset antes de entrenar modelos de detección o segmentación.
+- Preprocesado en sistemas ADAS: clasificar la meteorología en tiempo real permite activar o desactivar módulos de percepción específicos (por ejemplo, ajustar umbrales de detección en lluvia o nieve).
+- Aumento de dataset condicionado: identificar imágenes clear para aplicar transformaciones sintéticas de lluvia o niebla y generar variantes etiquetadas de forma coherente.
+- Monitorización de flotas y telemetría: clasificar condiciones ambientales a partir de imágenes de cámaras de vehículos para análisis logístico o de seguridad vial.
+- Prototipado rápido en dispositivos embebidos: con 1,55 M de parámetros, cabe en GPUs de consumo e incluso en hardware de borde, lo que permite desplegarlo en Jetson o Raspberry Pi con acelerador para demos y pruebas de concepto.
+- Baseline en investigación: sirve como referencia ligera para comparar arquitecturas de clasificación meteorológica dentro del zoo de BDD100K-Toolkit.
 
 ## Benchmarks y rendimiento
 
-Evaluación declarada por el autor sobre el split `test` de BDD100K Weather Classification (10.000 imágenes). Métricas no verificadas de forma independiente (`verified: false`).
+Resultados declarados por el autor sobre el split `test` (10.000 imágenes), no verificados de forma independiente:
 
 | Metrica | Valor |
 |---|---|
-| Top-1 accuracy | 82,04% |
-| Top-5 accuracy | 99,77% |
-| Macro F1 | 64,09% |
-| Balanced accuracy | 62,46% |
-| Macro precision | 66,57% |
-| Macro recall | 62,46% |
+| Top-1 accuracy | 82,04 % |
+| Top-5 accuracy | 99,77 % |
+| Macro F1 | 64,09 % |
+| Balanced accuracy | 62,46 % |
+| Macro precision | 66,57 % |
+| Macro recall | 62,46 % |
 
 Rendimiento por clase:
 
-| Clase | Precision | Recall | F1 | Imagenes en test |
+| Clase | Precision | Recall | F1 | Imagenes test |
 |---|---|---|---|---|
-| clear | 89,75% | 92,85% | 91,28% | 5346 |
-| foggy | 0,00% | 0,00% | 0,00% | 13 |
-| overcast | 63,66% | 71,83% | 67,50% | 1239 |
-| partly cloudy | 68,77% | 63,55% | 66,06% | 738 |
-| rainy | 88,68% | 64,77% | 74,86% | 738 |
-| snowy | 83,12% | 68,53% | 75,12% | 769 |
-| unknown | 72,04% | 75,71% | 73,83% | 1157 |
+| clear | 89,75 % | 92,85 % | 91,28 % | 5346 |
+| foggy | 0,00 % | 0,00 % | 0,00 % | 13 |
+| overcast | 63,66 % | 71,83 % | 67,50 % | 1239 |
+| partly cloudy | 68,77 % | 63,55 % | 66,06 % | 738 |
+| rainy | 88,68 % | 64,77 % | 74,86 % | 738 |
+| snowy | 83,12 % | 68,53 % | 75,12 % | 769 |
+| unknown | 72,04 % | 75,71 % | 73,83 % | 1157 |
 
-Model zoo del mismo autor, evaluado sobre el mismo split de test (ordenado por top-1):
+Comparativa dentro del zoo del autor (mismo split de test, ordenado por Top-1):
 
 | Modelo | Top-1 | Macro F1 | Balanced acc | Macro precision |
 |---|---|---|---|---|
-| convnext_atto | 83,00% | 67,44% | 65,25% | 81,38% |
-| efficientvit_b0 | 82,79% | 65,10% | 63,62% | 67,11% |
-| resnet18 | 82,19% | 64,30% | 62,97% | 66,08% |
-| mobilenetv4_conv_small | 82,16% | 66,51% | 64,37% | 80,44% |
-| yolo26n-cls (este modelo) | 82,04% | 64,09% | 62,46% | 66,57% |
-| yolo11n-cls | 81,32% | 62,91% | 61,19% | 65,68% |
-| yolov8n-cls | 81,22% | 63,07% | 61,42% | 65,52% |
+| TinyViT-21M | 83,90 % | 68,65 % | 67,15 % | 74,81 % |
+| EfficientViT-B3 | 83,51 % | 68,17 % | 66,34 % | 81,75 % |
+| EfficientViT-B2 | 83,46 % | 66,07 % | 65,04 % | 67,54 % |
+| EfficientFormerV2-L | 83,27 % | 65,93 % | 65,03 % | 67,12 % |
+| RepViT-M1.5 | 83,19 % | 67,78 % | 65,71 % | 81,56 % |
+| EfficientViT-L1 | 83,13 % | 65,70 % | 65,11 % | 66,46 % |
+| RepViT-M2.3 | 83,02 % | 65,46 % | 64,33 % | 67,02 % |
+| ConvNeXt-Atto | 83,00 % | 67,44 % | 65,25 % | 81,38 % |
+| EfficientFormerV2-S2 | 82,90 % | 65,50 % | 64,68 % | 66,98 % |
+| EfficientViT-B0 | 82,79 % | 65,10 % | 63,62 % | 67,11 % |
+| EfficientViT-B1 | 82,67 % | 64,95 % | 63,59 % | 66,83 % |
+| MobileNetV4-Conv-Large | 82,20 % | 66,62 % | 64,68 % | 80,26 % |
+| ResNet-18 | 82,19 % | 64,30 % | 62,97 % | 66,08 % |
+| MobileNetV4-Conv-Small | 82,16 % | 66,51 % | 64,37 % | 80,44 % |
+| **YOLO26n** | **82,04 %** | **64,09 %** | **62,46 %** | **66,57 %** |
+| YOLO11s | 81,91 % | 63,81 % | 62,05 % | 66,35 % |
+| YOLO26s | 81,46 % | 65,14 % | 62,61 % | 69,75 % |
+| YOLOv8s | 81,40 % | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada (cálculo propio a partir del tamaño declarado de 1,5 M de parámetros): en torno a 6 MB para los pesos en fp32; el consumo real dominante es el de activaciones y buffers a 224x224, en el rango de decenas de MB. La model card no publica cifras oficiales de VRAM ni de throughput.
-- GPU recomendadas: cualquier GPU moderna sirve; al ser un modelo nano de clasificación a 224x224, no requiere aceleradores de gama alta.
-- Compatibilidad con GPU de consumo: sí. Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en iGPU y CPU.
-- CPU: viable para inferencia en CPU dado el tamaño del modelo, aunque sin cifras de latencia publicadas.
-- Opciones de despliegue: la model card solo documenta Ultralytics con PyTorch (`best.pt`). El uso con vLLM, llama.cpp, Ollama o TGI no está documentado y, al no ser un modelo de lenguaje, esas herramientas no son aplicables; para despliegue de visión encajarían exportaciones a ONNX/TensorRT o el propio runtime de Ultralytics, aunque la model card no las menciona.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: inferior a 1 GB en FP32 para inferencia, dado el tamaño de 1,55 M de parámetros; en la práctica el modelo ocupa pocos cientos de MB incluyendo overhead de PyTorch.
+- GPU recomendadas: cualquier GPU moderna sirve; para producción en tiempo real se recomienda RTX 4090, A100 o H100 si se procesan muchos flujos simultáneos. Para despliegue de borde, Jetson Orin Nano o similares.
+- Cabe holgadamente en GPUs de consumo: GTX 1650, RTX 3050, RTX 4060, etc.
+- Opciones de despliegue: Ultralytics (nativo), exportación a ONNX, TensorRT, OpenVINO o CoreML mediante las utilidades de Ultralytics. No se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI (son para modelos de lenguaje).
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por imagen en GPU moderna, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-Comparación con alternativas del mismo model zoo, todas evaluadas por el autor sobre el mismo split de test:
-
 | Modelo | Parametros | Top-1 | Macro F1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yolo26n-cls (este modelo) | 1,5 M | 82,04% | 64,09% | AGPL-3.0 | Hugging Face |
-| convnext_atto | no disponible | 83,00% | 67,44% | no disponible | Hugging Face (autor) |
-| mobilenetv4_conv_small | no disponible | 82,16% | 66,51% | no disponible | Hugging Face (autor) |
-| resnet18 | no disponible | 82,19% | 64,30% | no disponible | Hugging Face (autor) |
-| yolo11n-cls | no disponible | 81,32% | 62,91% | no disponible | Hugging Face (autor) |
+| YOLO26n (este) | 1,55 M | 82,04 % | 64,09 % | AGPL-3.0 | Hugging Face |
+| TinyViT-21M | no disponible | 83,90 % | 68,65 % | no disponible | zoo del autor |
+| EfficientViT-B3 | no disponible | 83,51 % | 68,17 % | no disponible | zoo del autor |
+| ResNet-18 | no disponible | 82,19 % | 64,30 % | no disponible | zoo del autor |
+| MobileNetV4-Conv-Small | no disponible | 82,16 % | 66,51 % | no disponible | zoo del autor |
 
-Según los datos del propio autor, convnext_atto y mobilenetv4_conv_small superan a este modelo tanto en top-1 como en macro F1 y macro precision; resnet18 lo supera en top-1 y macro F1. El modelo destaca frente a yolo11n-cls y yolov8n-cls en la mayoría de métricas. No se dispone de datos de parámetros, licencia ni contexto de los modelos comparables más allá de lo indicado.
+En la comparativa del propio autor, YOLO26n queda por debajo de TinyViT-21M y EfficientViT-B3 en Top-1 y Macro F1, y ligeramente por encima de YOLO11s y YOLO26s en Top-1. La ventaja principal es su tamaño reducido y su integración con el ecosistema Ultralytics; la desventaja es un Macro F1 inferior al de alternativas como ConvNeXt-Atto o RepViT-M1.5.
 
 ## Limitaciones y advertencias
 
-- La clase foggy es un caso de fallo total: precision, recall y F1 son 0,00% sobre las 13 imágenes de test de esa clase. El propio autor indica que debe tratarse como clase no soportada.
-- El F1 macro (64,09%) es muy inferior al top-1 (82,04%), lo que indica un fuerte desequilibrio de rendimiento entre clases y un sesgo hacia la clase mayoritaria (clear, con 5346 imágenes de test).
-- Existe riesgo de sesgo de dominio: el modelo se ha ajustado y evaluado exclusivamente sobre BDD100K, con imágenes de conducción; el rendimiento fuera de esa distribución no está validado.
-- Riesgo de alucinación/clasificación errónea en condiciones visualmente ambiguas: clases como overcast, partly cloudy y unknown obtienen F1 entre el 66% y el 74%, por lo que son propensas a confusión mutua.
-- La etiqueta `unknown` puede absorberse casos límite, lo que afecta a la utilidad de las etiquetas en producción.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el código que use el modelo en servicios de red, lo que puede ser un obstáculo para integración en productos propietarios o SaaS.
-- Las métricas son declaradas por el autor y marcadas como no verificadas (`verified: false`); no hay validación independiente.
-- No hay información sobre cuantizaciones, despliegue en ONNX/TensorRT ni latencias, lo que dificulta estimar coste operativo en producción.
-- Al ser un clasificador de imágenes no procesa texto, no soporta instrucciones en lenguaje natural ni agentes; cualquier caso de uso conversacional requeriría un componente externo.
+- La clase `foggy` no se clasifica correctamente en ningún caso del test (13 imágenes), por lo que debe considerarse no soportada.
+- El rendimiento es muy desigual por clase: `clear` alcanza F1 91,28 % mientras que `partly cloudy` baja a 66,06 % y `overcast` a 67,50 %.
+- El desbalance del dataset (5346 imágenes clear frente a 13 foggy) condiciona el entrenamiento y las métricas macro.
+- Riesgo de confusión entre clases visualmente próximas (overcast, partly cloudy, unknown), reflejado en el Macro F1 de 64,09 %.
+- Las métricas son declaradas por el autor y no están verificadas de forma independiente (`verified: false`).
+- Licencia AGPL-3.0: el uso en productos o servicios propietarios exige liberar el código derivado o adquirir una licencia comercial de Ultralytics; revisar compatibilidad antes de producción.
+- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni razonamiento; su única salida es una distribución de probabilidad sobre 7 clases.
+- No se documentan sesgos geográficos o demográficos del dataset BDD100K que puedan afectar a la generalización fuera de las condiciones de captura originales.
+- El modelo está entrenado sobre imágenes de conducción; su uso en dominios distintos (drones, interiores, cámaras fijas) no está validado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-weather-yolo26n-cls
-- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/dronefreak/BDD100K-Weather-Classification
 - Repositorio BDD100K-Toolkit: https://github.com/dronefreak/bdd100k-toolkit
-- Modelo relacionado de deteccion del mismo autor: https://huggingface.co/dronefreak/bdd100k-yolo26n
-- Coleccion BDD100K Object Detection Model Zoo: https://huggingface.co/collections/dronefreak/bdd100k-object-detection-model-zoo
-- Model Zoo oficial de BDD100K (SysCV): https://github.com/SysCV/bdd100k-models
-- Paper de BDD100K (arxiv:1805.04687): https://arxiv.org/abs/1805.04687
-- Referencia arxiv incluida en los tags del modelo (arxiv:2606.03748): https://arxiv.org/abs/2606.03748
+- Dataset de clasificación meteorológica: https://huggingface.co/datasets/dronefreak/BDD100K-Weather-Classification
+- Modelo base YOLO26: https://huggingface.co/Ultralytics/YOLO26
+- Paper YOLO26 (referenciado en la model card): https://arxiv.org/abs/2606.03748
+- Paper BDD100K: https://arxiv.org/abs/1805.04687

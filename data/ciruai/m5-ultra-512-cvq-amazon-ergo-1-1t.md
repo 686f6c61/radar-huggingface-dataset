@@ -2,115 +2,113 @@
 
 ## Resumen
 
-M5 Ultra 512 - CVQ - Amazon Ergo 1.1T es una cuantizacion del modelo Amazon Ergo 1.1T-A55B (desarrollado por Amazon-FMR), empaquetada por el usuario ciruai en el formato propietario CVQ (Ciru Vector Quantization). El modelo base es un transformer de tipo mixture-of-experts (MoE) con 1,1 billones de parametros, 64 capas y 256 expertos por capa, de los cuales 8 se activan por token. Esta version cuantizada reduce los pesos de los expertos a 3,252 bits por peso (frente a los 4,25 bits de la release nativa MXFP4 y los 16 bits del BF16 original), manteniendo atencion, expertos compartidos, embeddings y cabeza de salida en BF16/W8 sin perdida.
+M5-Ultra-512-CVQ-Amazon-Ergo-1.1T es una cuantizacion del modelo Amazon Ergo 1.1T (desarrollado por Amazon-FMR) realizada por el usuario ciruai mediante su propio formato propietario CVQ-v2.3 (Ciru Vector Quantization, variante Slab-128 Trellis). No se trata de un modelo entrenado desde cero, sino de una conversion de pesos orientada exclusivamente a hardware Apple Silicon de gama alta (M5 Ultra y M6), empaquetada para el motor de inferencia Ciru RCS. El modelo base es un Mixture-of-Experts de 1,1 billones de parametros declarados con 64 capas, 256 expertos por capa y 8 expertos activos por token.
 
-La motivacion principal de este empaquetado es ejecutar el modelo completo en una sola maquina Apple M5 Ultra con 512 GiB de memoria unificada, o repartirlo entre dos M5 Ultra de 256 GiB mediante Thunderbolt 5. El modelo, su contexto de 288K tokens y el drafter especulativo caben en 454,15 GiB de memoria residente, dejando 53,3 GiB para macOS. Es relevante porque demuestra que un MoE de escala billonaria puede servirse en hardware de escritorio de gama alta con una perdida de perplejidad de solo +0,37 % respecto al BF16 de referencia.
+El interes de esta ficha es doble. Por un lado, documenta una tecnica de cuantizacion agresiva (3,120 bits por peso de experto) que reduce el peso en disco a 417,76 GiB frente a los 583 GiB del formato MXFP4 nativo, con una divergencia KL de 0,01743 respecto al oraculo BF16. Por otro, ejemplifica un patron de distribucion muy cerrado: los pesos solo cargan en Ciru RCS sobre Metal 4.1, y no son compatibles con Transformers, MLX ni llama.cpp.
 
-La contrapartida es que CVQ es un formato cerrado, ligado al motor Ciru RCS y al hardware Apple Silicon M5 Ultra. Los pesos no cargan en Transformers, MLX ni llama.cpp, lo que limita drasticamente su portabilidad y su uso en infraestructura convencional de GPU.
+Conviene subrayar que el identificador del repositorio menciona 1.1T, pero el recuento real de parametros en los safetensors es de 445.466.402.816 (unos 445 mil millones), lo que sugiere que el "1.1T" corresponde a parametros totales del modelo MoE antes de algun proceso de poda o que la cifra es nominal. Esta discrepancia debe tenerse en cuenta al planificar despliegues.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), 64 capas, 256 expertos por capa, 8 activos por token |
-| Parametros totales | 311.114.105.600 (311,1 mil millones) segun safetensors; la model card declara 1,1 billones |
-| Parametros activos | 8 de 256 expertos por token (el numero exacto de parametros activos no esta disponible) |
-| Longitud de contexto | 262.144 tokens (Balanced); 524.288 tokens en Long Context con 2x512; 196.608 tokens en 2x256 |
-| Tipos de cuantizacion | CVQ a 3,252 bits por peso en expertos; BF16/W8 sin perdida en atencion, expertos compartidos, embeddings y cabeza de salida; KV cache INT8 (FlashDecoding-NAX) |
+| Arquitectura | Mixture-of-Experts (transformer), 64 capas, 256 expertos por capa, 8 activos por token |
+| Parametros totales | 445.466.402.816 segun safetensors (nominal 1,1T en la model card) |
+| Parametros activos | 8 de 256 expertos por token (fraccion activa no disponible en cifras absolutas) |
+| Longitud de contexto | no disponible (la evaluacion usa ventanas de 1.023 posiciones; se menciona soporte de 16K y 65K INT8-KV en pruebas) |
+| Tipos de cuantizacion | CVQ-v2.3 Slab-128 Trellis, 3,120 bits por peso de experto, W8 en densos, INT8-KV |
 | Idiomas soportados | no disponible |
-| Licencia | amazon-ergo-open-weight-license (licencia de pesos abiertos de Amazon, terminos en LICENSE.md) |
-| Formato de pesos | safetensors (65 shards, 453,74 GiB / 487,2 GB), formato CVQ propietario |
+| Licencia | amazon-ergo-open-weight-license (other) |
+| Formato de pesos | safetensors (65 shards, 1.659 tensores), formato interno `ciru_cvq_v23_slab128_sout_w8dense` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Amazon-FMR/Ergo-bf16 es un transformer de tipo mixture-of-experts con 64 capas y 256 expertos por capa, de los que se activan 8 por token. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion no esta disponible en el material proporcionado. La innovacion tecnica principal de esta release no esta en el entrenamiento, sino en la cuantizacion: CVQ emplea un codebook 4D de 256 entradas calibrado directamente sobre los pesos BF16, lo que elimina la doble cuantizacion del empaquetado anterior (que partia de MXFP4). El resultado es una precision de 3,252 bits por peso en los expertos con una divergencia KL media de 0,02883 frente al BF16 de referencia.
+El modelo base Amazon Ergo 1.1T es un transformer con arquitectura Mixture-of-Experts: 64 capas, 256 expertos por capa y 8 expertos activos por token. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada. La unica informacion sobre el entrenamiento se limita a la evaluacion de fidelidad frente al oraculo BF16 en cuatro dominios (codigo, matematicas, chat y prosa).
 
-La inferencia se apoya en decodificacion especulativa mediante el drafter Amazon-FMR/Ergo-dspark, que Ciru RCS descarga junto con los pesos, mas una copia de contexto de 128 filas. Segun la model card, la salida especulativa mantiene paridad exacta token a token con la salida sin especulacion, verificado con SHA-256 sobre ContextCopy. El motor Ciru RCS (version 0.2.0-beta.24, kernels Wave A/B/C) implementa ademas FlashDecoding-NAX con KV cache INT8 para atencion de contexto largo.
+La innovacion tecnica relevante esta en la capa de cuantizacion CVQ-v2.3. Se trata de una cuantizacion vectorial con trellis de 1MAD (V=2, L=15), LUT Bennet-Gaussian de 256 bytes, agrupacion en slabs de 128 neuronas y precision variable por slab (R entre 4 y 8 bits, con minimos de 5 bits en proyecciones up y 4 en down). Los pesos densos se almacenan en W8 sin perdida y el mecanismo DSpark permanece activo. El resultado son 3,120 bits por peso de experto y una divergencia KL global de 0,01743 frente al modelo BF16, con un incremento de perplejidad del 0,80 % y un 96,44 % de coincidencia top-1.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 262.144 tokens (524.288 en configuracion 2x512).
-- Razonamiento y matematicas: la model card reporta pruebas especificas de `eval_math` con coincidencia top-1 del 100 % frente al oraculo BF16.
-- Generacion y evaluacion de codigo: prueba `eval_code` con coincidencia top-1 del 100 %.
-- Tool calling / function calling: prueba `eval_tool` con coincidencia top-1 del 100 %.
-- Recuperacion en contexto largo: prueba `eval_needle_2k` con coincidencia top-1 del 100 %; en la configuracion 2x512 se recuperaron 2 de 2 needles en prompts de 265K tokens.
-- Decodificacion especulativa integrada con el drafter Ergo-dspark, activada por defecto.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y de prosa, con evaluacion especifica en el dominio de prosa (KL 0,03820).
+- Razonamiento matematico, con KL de 0,01506 en el conjunto de evaluacion de matematicas.
+- Generacion de codigo, con el mejor KL por dominio del checkpoint (0,00575).
+- Generacion en modo "thinking" o razonamiento extendido a traves del motor DSpark (modo hibrido).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo en local para equipos con estaciones Apple: el modelo soporta tool calling y generacion de codigo con 30,6 tok/s en decodificacion especulativa sobre un M5 Ultra, suficiente para autocompletado interactivo y refactorizaciones sin enviar codigo a la nube.
-- Analisis de repositorios completos: con 262.144 tokens de contexto y una cache de prefijo que reutiliza el 98,5 % en sesiones intercaladas, se puede indexar y consultar un monorepo grande manteniendo el contexto caliente entre preguntas.
-- Procesamiento de documentos largos y auditoria contractual: la ventana de 524.288 tokens en 2x512 permite ingerir contratos, expedientes o informes extensos y hacer preguntas de recuperacion precisa, con latencia de prefill de 768 a 814 tok/s en prompts de 265K.
-- Razonamiento matematico y verificacion de calculos: las pruebas `eval_math` muestran paridad top-1 con el BF16, lo que lo hace apto para asistencia en analisis cuantitativo donde la fidelidad numerica importa.
-- Agentes multi-paso en local: el soporte de tool calling verificado y la decodificacion especulativa a 38,8 tok/s en tareas de herramientas permiten orquestar agentes que llaman APIs sin salir del equipo.
-- Servicio de inferencia para un equipo pequeno: con 4 streams a 47,73 tok/s y 8 streams a 59,21 tok/s en un solo M5 Ultra, puede atender a varios desarrolladores simultaneamente mediante el motor Ciru RCS.
-- Escenarios de privacidad estricta: al ejecutarse integramente en hardware local con memoria unificada, es adecuado para datos que no pueden salir de la organizacion (sanitario, legal, defensa).
+- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia reproducible para comparar CVQ-v2.3 con SiOQ, CVQ-v1 y CVQ-v2.1 sobre el mismo conjunto de 65.472 tokens, con divergencia KL medida contra el oraculo BF16.
+- Inferencia de gran modelo en estacion de trabajo Apple: un unico M5 Ultra de 512 GiB puede cargar los 417,76 GiB con unos 94 GiB de margen, lo que permite ejecutar un MoE de escala de billones en hardware de sobremesa sin GPU dedicada.
+- Despliegue distribuido en dos equipos: la configuracion de 2 x 256 GiB sobre Thunderbolt 5 RDMA con Auto-Fit (217,33 / 211,30 GiB fijados) permite servir el modelo con memoria justa y DSpark activo.
+- Generacion de codigo interactiva: con 28,16 tok/s en modo hibrido y 25,08 tok/s en matematicas por stream, es viable para asistentes de programacion de un solo usuario con latencia aceptable.
+- Servicio conversacional de baja concurrencia: con 8 streams concurrentes se alcanzan 62,74 tok/s en modo plano y 76,83 tok/s en hibrido, adecuado para equipos pequenos o uso interno.
+- Procesamiento de prompts largos: el prefill de 1.135,7 tok/s a 4K y 1.111,3 tok/s a 16K (TTFT de 3,61 s y 14,74 s respectivamente) permite resumir documentos extensos o analizar repositorios de codigo en una sola pasada.
+- Investigacion en formatos de compresion: el plan por capas (`cvq_v23_plan_h1024_312.json`) y la LUT Bennet-Gaussian son material inspeccionable para estudiar cuantizacion vectorial con trellis en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de decodificacion y prefill medido en Apple M5 Ultra (GPU de 80 nucleos, Metal 4.1) con Ciru RCS 0.2.0-beta.24:
+Resultados de fidelidad frente al oraculo BF16 en 65.472 posiciones (4 dominios):
 
-| Medicion | 1x512 GiB (288K ctx) | 2x512 GiB (512K ctx) | 2x256 GiB (192K ctx, W8) |
-|---|---|---|---|
-| Decodificacion, 1 stream, especulativa | 23,1 a 38,8 tok/s | 28,1 a 43,8 tok/s | no disponible |
-| Decodificacion, 1 stream, sin especulacion | 23,4 a 24,8 tok/s | 24,8 a 25,5 tok/s | 25,1 a 25,8 tok/s |
-| Decodificacion, 4 streams | 47,73 tok/s | 61,73 tok/s | 61,71 tok/s |
-| Decodificacion, 8 streams | 59,21 tok/s | 83,05 tok/s | no disponible |
-| Prefill, prompt de 32K | no disponible | 1.317,8 tok/s (24,87 s TTFT) | no disponible |
-| Prefill, prompt de 265K | no disponible | 768,0 a 813,9 tok/s | no disponible |
-| Cache de prefijo, 3 sesiones | 98,5 % cacheado | 98,54 % cacheado | 98,5 % cacheado |
-| Memoria residente | 454,15 GiB | 236,36 / 231,27 GiB por nodo | 220,03 GiB por nodo |
+| Checkpoint | Tamano en disco | KL global | Top-1 | KL codigo | KL matematicas | KL chat | KL prosa | Delta PPL |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| CVQ-v1 | 453,74 GiB | 0,04053 | 94,90 % | 0,00981 | 0,04947 | 0,01774 | 0,08509 | +3,12 % |
+| CVQ-v2.1 | 422,47 GiB | 0,02662 | 95,93 % | 0,00697 | 0,01973 | 0,01259 | 0,06721 | +1,72 % |
+| Ergo-SiOQ | 422,60 GiB | 0,02062 | 96,76 % | 0,00493 | 0,01546 | no disponible | no disponible | no disponible |
+| CVQ-v2.3 (este) | 417,76 GiB | 0,01743 | 96,44 % | 0,00575 | 0,01506 | 0,01071 | 0,03820 | +0,80 % |
 
-Fidelidad frente al oraculo BF16 (100 posiciones con teacher forcing, PPL de referencia 3,3913):
+Rendimiento medido en 2 x M5 Ultra con Thunderbolt 5 RDMA (INT8-KV, DSpark):
 
-| Checkpoint | Huella | KL media | Top-1 | Top-10 | PPL |
-|---|---|---|---|---|---|
-| Amazon-FMR/Ergo oficial (MXFP4, 4,25 bpw) | ~590 GiB | 0,01278 | 92,0 % | 100,0 % | 3,281 (dato truncado en la fuente) |
-| Esta release CVQ (1x512) | 453,74 GiB | 0,02883 | 95,0 % | 100,0 % | 3,4040 (+0,37 %) |
-| Esta release CVQ (2x512 y 2x256, W8 sin perdida) | 453,74 GiB | 0,02974 | no disponible | 100,0 % | 3,3845 (-0,20 %) |
+| Carga de trabajo | Medido |
+|---|---|
+| Carga en frio | 49,8-52,0 s |
+| Decodificacion, 1 stream, hibrido (codigo / matematicas) | 28,16 / 25,08 tok/s |
+| Decodificacion, 1 stream, plano (corto / 4K / 16K) | 21,55-22,20 / 21,45 / 21,01 tok/s |
+| Decodificacion, 8 streams (plano / hibrido) | 62,74 / 76,83 tok/s |
+| Prefill 4K / 16K | 1.135,7 / 1.111,3 tok/s (TTFT 3,61 s / 14,74 s) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores son mediciones internas de fidelidad y velocidad.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: minimo 1x Apple M5 Ultra con 512 GiB de memoria unificada, o 2x Apple M5 Ultra de 256 GiB conectados por Thunderbolt 5. La memoria residente con contexto de 288K y drafter cargado es de 454,15 GiB.
-- GPU: exclusivamente Apple Silicon M5 Ultra (GPU de 80 nucleos). No hay soporte para A100, H100, RTX 4090 ni otras GPU discretas.
-- Consumer GPU: no cabe en ninguna GPU de consumo convencional; el modelo depende de memoria unificada de 512 GiB.
-- Despliegue: unicamente mediante el motor Ciru RCS (guia de instalacion en downloads.ciru.ai). No carga en vLLM, llama.cpp, Ollama, TGI, Transformers ni MLX.
-- Interconexion: Thunderbolt 5 con RDMA para la configuracion de dos nodos (TP=2/EP=2).
-- Latencia y throughput: 23,1 a 38,8 tok/s en un stream con especulacion en 1x512; 18,8 tok/s en contexto largo de 265K; TTFT de 0,62 a 0,66 s con cache de prefijo al 98,5 %; prefill de 1.317,8 tok/s en prompts de 32K en 2x512.
-- Almacenamiento: 487,2 GB de descarga en 65 shards safetensors.
+- VRAM equivalente: 417,76 GiB en disco; en memoria residente 217,33 GiB (rank 0) y 211,30 GiB (rank 1) en configuracion de 2 x 256 GiB con W8 denso sin perdida y DSpark activo.
+- Hardware minimo: 1 x Apple M5 Ultra de 512 GiB (macOS 27.2 o superior) o 2 x M5 Ultra de 256 GiB unidos por Thunderbolt 5 RDMA de doble carril.
+- No es compatible con GPU NVIDIA (A100, H100) ni con RTX 4090; el formato esta atado a Metal 4.1 y al motor Ciru RCS.
+- No cabe en ninguna GPU de consumo convencional ni en Apple Silicon de gama inferior (M1-M4, M5 base o Pro).
+- Opciones de despliegue: exclusivamente Ciru RCS (Beta 25 o posterior). No carga en Transformers, MLX ni llama.cpp.
+- Latencia y throughput: ver tabla de benchmarks; la carga en frio ronda los 50 s y el TTFT a 16K es de 14,74 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta release (Ergo 1.1T CVQ) | 311,1 mil millones (declarado 1,1 T) | 262.144 a 524.288 | 3,252 bpw expertos, BF16/W8 resto | amazon-ergo-open-weight-license | Solo Ciru RCS en Apple M5 Ultra |
-| Amazon-FMR/Ergo (MXFP4) | 1,1 T | no disponible | 4,25 bpw | amazon-ergo-open-weight-license | Ecosistema estandar (no disponible en detalle) |
-| Amazon-FMR/Ergo-bf16 | 1,1 T | no disponible | 16 bpw | amazon-ergo-open-weight-license | Requiere hardware de gran memoria |
-| M5 Ultra 256 - CVQ - Inkling 2 Mini (hermano menor) | no disponible | no disponible | CVQ | no disponible | Ciru RCS en Apple M5 Ultra 256 GiB |
+| M5-Ultra-512-CVQ-Amazon-Ergo-1.1T | 445,5B (nominal 1,1T) | no disponible | CVQ-v2.3, solo Ciru RCS | amazon-ergo-open-weight-license | Hugging Face, 1.083 descargas |
+| Ergo-SiOQ | mismo modelo base | no disponible | SiOQ, 422,60 GiB | amazon-ergo-open-weight-license | referencia externa |
+| CVQ-v1 (mismo repo, historial) | mismo modelo base | no disponible | CVQ-v1, 453,74 GiB | amazon-ergo-open-weight-license | commit 3879b8fde4 |
+| CVQ-v2.1 (mismo repo, historial) | mismo modelo base | no disponible | CVQ-v2.1, 422,47 GiB | amazon-ergo-open-weight-license | historial git |
 
-La comparativa con modelos de otros fabricantes no esta disponible en la informacion proporcionada.
+No hay modelos comparables de otros desarrolladores en la informacion disponible; las alternativas son variantes de cuantizacion del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: los pesos solo cargan en Ciru RCS sobre Apple M5 Ultra; no funcionan en Transformers, MLX, llama.cpp, vLLM ni Ollama.
-- Dependencia de hardware propietario: requiere un M5 Ultra de 512 GiB o dos de 256 GiB con Thunderbolt 5, un coste de infraestructura muy elevado y sin alternativa en GPU convencional.
-- Licencia restrictiva: la amazon-ergo-open-weight-license no es una licencia de codigo abierto estandar; es imprescindible revisar LICENSE.md antes de cualquier uso comercial.
-- Perdida de fidelidad medible: frente al BF16 de referencia, la perplejidad sube un 0,37 % en la configuracion 1x512 y la coincidencia top-1 es del 95 %, no del 100 %.
-- Riesgo de alucinacion: no se han publicado evaluaciones de sesgo, toxicidad o tasas de alucinacion en la informacion disponible; debe validarse en el dominio de uso antes de produccion.
-- Idiomas: no se especifican los idiomas soportados, lo que impide garantizar calidad multilingue.
-- Inconsistencia de parametros: la model card declara 1,1 billones de parametros, pero los safetensors reportan 311,1 mil millones; conviene verificar la cifra real antes de dimensionar recursos.
-- Discrepancia en la tabla de benchmarks: el valor de PPL del checkpoint oficial MXFP4 aparece truncado en la fuente (3,281), por lo que la comparacion de perplejidad con esa release no puede completarse.
-- Madurez del ecosistema: el motor Ciru RCS esta en version beta (0.2.0-beta.24) y el formato CVQ es de primera generacion, con soporte y documentacion limitados.
+- Compatibilidad extremadamente restringida: los pesos solo cargan en Ciru RCS sobre Apple M5 o M6 con Metal 4.1; no funcionan en Transformers, MLX ni llama.cpp, lo que limita su uso a un ecosistema propietario.
+- Requiere hardware de gama muy alta (M5 Ultra de 512 GiB o dos de 256 GiB), con un coste de adquisicion elevado y disponibilidad limitada.
+- La licencia amazon-ergo-open-weight-license es de tipo "other"; deben revisarse los terminos exactos en LICENSE.md antes de cualquier uso comercial.
+- La discrepancia entre el nombre (1.1T) y el recuento real de parametros (445,5B) puede inducir a error en la planificacion de recursos.
+- La cuantizacion introduce un incremento de perplejidad del 0,80 % y una divergencia KL de 0,01743; en tareas de codigo el KL (0,00575) es ligeramente superior al de Ergo-SiOQ (0,00493), aunque el global sea mejor.
+- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible; al ser una cuantizacion del modelo base, hereda los sesgos de Amazon Ergo, que no se detallan.
+- Idiomas soportados no especificados; no se puede garantizar un comportamiento multilingue adecuado sin evaluacion previa.
+- El throughput por stream (21-28 tok/s) es bajo para aplicaciones interactivas exigentes y el TTFT a 16K supera los 14 s.
+- La model card no documenta el proceso de entrenamiento del modelo base ni los datos utilizados, lo que dificulta auditar su comportamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ciruai/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T
+- Hugging Face: https://huggingface.co/ciruai/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
-- Drafter especulativo: https://huggingface.co/Amazon-FMR/Ergo-dspark
-- Modelo hermano menor: https://huggingface.co/jcbtc/M5-Ultra-256-CVQ-Inkling-2-Mini
 - Pagina de lanzamiento de CVQ: https://downloads.ciru.ai/cvq
-- Guia de instalacion de Ciru RCS: https://downloads.ciru.ai/share/c562af68d9434b33e3139f2950ce0dc0/guide.html
+- Guia de Ciru RCS: https://downloads.ciru.ai/share/c562af68d9434b33e3139f2950ce0dc0/guide.html
+- Checkpoint hermano DeepSeek-V4.1-Flash: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-DeepSeek-V4.1-Flash
+- Checkpoint hermano GLM-5.3-Flash: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-GLM-5.3-Flash
+- Checkpoint hermano Inkling 2 Mini: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-Inkling-2-Mini

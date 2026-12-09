@@ -2,58 +2,57 @@
 
 ## Resumen
 
-Qwen3-ASR-CTC-aiinfra es una cabeza CTC (connectionist temporal classification) de 85.448.596 parámetros que se conecta a la torre de audio del modelo Qwen3-ASR-1.7B, que permanece completamente congelada. No es un modelo de lenguaje ni un modelo de reconocimiento de voz completo: es un componente de decodificación acústica que se apoya en el encoder de Qwen para producir transcripciones y alineaciones forzadas a nivel de palabra. El encoder no se distribuye en este repositorio (0,3 GB) y se descarga en tiempo de ejecución desde Qwen/Qwen3-ASR-1.7B.
+Qwen3-ASR-CTC-aiinfra es una cabeza CTC (Connectionist Temporal Classification) de 85,4 millones de parámetros publicada por el desarrollador independiente JazerJu, que se conecta a un codificador de audio congelado del modelo Qwen3-ASR-1.7B de Alibaba Qwen. No se trata de un modelo de reconocimiento de voz completo, sino de un componente de decodificación que permite transcribir audio y generar alineaciones forzadas a nivel de carácter o palabra, reutilizando las representaciones acústicas del codificador original sin necesidad de reentrenarlo.
 
-El autor, JazerJu, lo presenta como la versión v2 de su cabeza CTC anterior (JazerJu/qwen3-asr-ctc, 48,3 M de parámetros, sin self-conditioning). Los dos cambios principales respecto a v1 son el uso de self-conditioned CTC con pérdidas auxiliares Intermediate CTC, y un reentrenamiento continuado sobre 372 horas de audio chino-inglés mezclado del dominio de infraestructura de IA, orientado a términos como cann, Ascend C, 昇腾, SGLang o HBM.
+El modelo resuelve dos problemas concretos. Por un lado, ofrece una vía de transcripción ligera y desacoplada del decodificador autorregresivo de Qwen3-ASR, lo que reduce coste computacional y facilita el ajuste fino sobre dominios específicos. Por otro lado, incorpora una innovación respecto a su predecesor (JazerJu/qwen3-asr-ctc): adopta Self-conditioned CTC con pérdidas auxiliares Intermediate CTC, y añade un reentrenamiento de 372 horas sobre corpus chino-inglés del dominio de infraestructura de IA (términos como CANN, Ascend C, Ascend, SGLang o HBM).
 
-Su relevancia práctica está en dos frentes: la mejora de términos técnicos poco frecuentes (del 35 % al 81 % de acierto en 47 términos sobre un conjunto de test propio) sin degradar los 12 idiomas soportados, y el comportamiento con segmentos largos, donde el CER en cortes fijos de 30 segundos pasa del 28,1 % al 18,4 %. La licencia es Apache-2.0 para el repositorio.
+Es relevante porque demuestra que es posible especializar un modelo ASR multilingüe en jerga técnica sin degradar el rendimiento general: según la model card, ninguno de los 11 idiomas evaluados en FLEURS empeora y 15 conjuntos de test estándar se mantienen o mejoran. Cubre 12 idiomas (chino, inglés, cantonés, japonés, coreano, alemán, francés, español, italiano, portugués, neerlandés y polaco) y se distribuye con licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cabeza CTC self-conditioned (arXiv 2104.02724) con Intermediate CTC, sobre encoder de audio congelado Qwen3-ASR-1.7B; 5 bloques Transformer (8 cabezas, FFN de 128), proyección 2048→2048→512, capa de conditioning 72.468→512 en las capas intermedias [1, 3] |
-| Parametros totales | 85.448.596 en la cabeza CTC; el encoder Qwen3-ASR-1.7B (~1,7 B) se carga aparte y está congelado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como valor formal. El autor documenta funcionamiento estable con segmentos fijos de 30 s (CER 18,4 %); la tasa de frames es de 13 fps (76,9 ms por frame), con 8× de downsampling mediante 3 capas conv2d de stride 2 |
-| Tipos de cuantizacion | int4 (44,0 MB, frente a 25,1 MB de v1); exportaciones ONNX en fp16, q4 y q4f16 |
-| Idiomas soportados | 12: zh, en, yue, ja, ko, de, fr, es, it, pt, nl, pl |
-| Licencia | Apache-2.0 (la del modelo base Qwen/Qwen3-ASR-1.7B no se especifica en la información disponible) |
-| Formato de pesos | PyTorch / safetensors (modeling_ctc.py incluido); exportaciones ONNX (fp16, q4, q4f16) |
+| Arquitectura | CTC head sobre codificador de audio congelado Qwen3-ASR-1.7B; 5 bloques Transformer (8 cabezas, FFN 128), self-conditioned con Intermediate CTC |
+| Parámetros totales | 85.448.596 (cabeza CTC); el codificador Qwen3-ASR-1.7B se carga aparte |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio por ventanas; se documenta segmentación en tramos de 8 a 30 segundos) |
+| Tipos de cuantización | int4 documentada (44,0 MB); no se detallan otros formatos |
+| Idiomas soportados | zh, en, yue, ja, ko, de, fr, es, it, pt, nl, pl |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería pytorch); cabeza ONNX publicada aparte (qwen-ctc-a7avg5) |
 
 ## Arquitectura y entrenamiento
 
-La cabeza es un decodificador CTC de 5 bloques Transformer con 8 cabezas de atención y FFN de 128, que proyecta de 2048 a 2048 y luego a 512. Sobre ella se aplica self-conditioned CTC: tras los bloques 2 y 4 (índices 1 y 3 en base cero), la predicción intermedia se pasa por softmax y se proyecta de vuelta al espacio del backbone mediante una capa `conditioning_layer` (72.468→512) que se suma a la entrada de la siguiente capa. Esta ruta participa en la inferencia, no es un artefacto de entrenamiento: construir el modelo con la estructura de v1 produce salidas incorrectas aunque `load_state_dict` no falle si se desactiva `strict`. El vocabulario es una versión compacta del vocabulario nativo de Qwen3 (151.705 entradas), con 72.468 clases incluyendo blank y unk.
+La cabeza CTC recibe las salidas del audio tower de Qwen3-ASR-1.7B, que permanece completamente congelado durante todo el entrenamiento. La arquitectura interna consta de una proyección 2048→2048→512 seguida de cinco bloques Transformer con 8 cabezas de atención y FFN de 128 unidades, y una capa de salida sobre un vocabulario compacto de 72.468 clases (incluyendo blank y unk) derivado del vocabulario nativo de Qwen3 de 151.705 entradas. La innovación clave es el mecanismo self-conditioned: tras los bloques 2 y 4 (índices 1 y 3), se calcula una predicción CTC intermedia, se aplica softmax y se proyecta mediante una capa de condicionamiento (72.468→512) que se suma a la entrada de la siguiente capa. Esta ruta participa en la inferencia real, no solo en el entrenamiento, por lo que debe reconstruirse en el grafo a partir de los campos `self_cond: true` e `inter_layers: [1, 3]` del `config.json`.
 
-El entrenamiento parte de un modelo base multilingüe self-conditioned (step 260.503) y continúa 2 épocas con batch de 32 por tarjeta (256 global), grad_accum 1, LR coseno desde 8e-5, InterCTC 0.3 y SpecAugment. Se usaron 8 aceleradores Ascend 910B3 y 339.707 pasos en total, con 10 horas y 30 minutos de cómputo incremental en esta ronda. Los datos de continuación suman 372 horas de chino-inglés mezclado del dominio de infraestructura de IA, extraídos de subtítulos duros de 545 vídeos, más segmentos largos fusionados (se unen subtítulos con pausas de ≤0,6 s para generar tramos de 8 a 20 s sin recortar el audio), inglés y datos sintéticos TTS, todo ello superpuesto sobre los 26 manifest del corpus base. La pérdida de validación final es de 0,5321 en el conjunto general y 1,0815 en el de dominio.
+El entrenamiento parte de un modelo base multilingüe self-conditioned (step 260.503) y continúa con 372 horas de audio chino-inglés del dominio de infraestructura de IA, extraído de 545 vídeos con subtítulos incrustados, más segmentos largos fusionados, inglés y datos sintéticos TTS, sobre los 26 manifiestos del corpus base. Se usaron 8 aceleradores Ascend 910B3, batch de 32 por tarjeta (256 total), acumulación de gradiente 1, 2 épocas, LR coseno desde 8e-5, peso InterCTC de 0,3 y SpecAugment. El total acumulado es de 339.707 pasos (10 horas y 30 minutos de cómputo incremental). La pérdida de validación final fue 0,5321 en el conjunto general y 1,0815 en el de dominio. Una decisión técnica destacable es la fusión de subtítulos contiguos con intervalos de hasta 0,6 segundos para generar segmentos de 8 a 20 segundos, sin concatenar el audio, lo que mejora la robustez en ventanas largas.
 
 ## Capacidades
 
-- Reconocimiento de voz multilingüe en 12 idiomas (chino mandarín, inglés, cantonés, japonés, coreano, alemán, francés, español, italiano, portugués, neerlandés y polaco), con métricas WER o CER publicadas para cada uno.
-- Reconocimiento de habla con mezcla de idiomas dentro de la misma frase, evaluado en el conjunto ASCEND test (MER 12,43).
-- Alineación forzada con marcas de tiempo a nivel de palabra mediante los picos de emisión del CTC (el ejemplo `example.py` del repositorio lo demuestra).
-- Transcripción de segmentos largos: funciona con cortes fijos de 30 s sin degradarse (CER 18,4 % con corte a 30 s, 17,5 % a 20 s).
-- Vocabulario técnico de infraestructura de IA reforzado por dominio: cann (80 %), 昇腾 (84 %), ascend (95 %), ascend c (72 %), sglang (67 %), hbm (100 %), openai (84 %).
-- Integración en arquitecturas de dos pasadas: primera pasada CTC y segunda pasada con un LLM para refinado del texto.
-- Exportación a ONNX en fp16, q4 y q4f16 para inferencia cuantizada.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio generativo ni modo de razonamiento explícito: es un modelo puramente acústico de transcripción y alineación.
+- Transcripción de voz multilingüe en 12 idiomas, con detección implícita del idioma a través del vocabulario compartido.
+- Alineación forzada a nivel de carácter o palabra mediante decodificación CTC, útil para generar marcas de tiempo.
+- Manejo de audio chino-inglés mezclado en una misma locución (code-switching), validado en el conjunto ASCEND test.
+- Reconocimiento de terminología técnica de infraestructura de IA: CANN, Ascend C, Ascend, SGLang, HBM, ZeRO, entre otros.
+- Procesamiento de segmentos largos (hasta 30 segundos) sin degradación severa, gracias al reentrenamiento con ventanas extendidas.
+- Decodificación greedy con salida de log-probabilidades CTC, apta para integración en pipelines de dos pasadas (CTC + LLM de rescoring).
+- No soporta tool calling ni razonamiento multi-paso: es un componente puramente acústico.
+- No incorpora visión ni audio generativo; su única modalidad es audio de entrada y texto de salida.
 
 ## Casos de uso
 
-- Transcripción de contenido técnico sobre aceleradores: el modelo está entrenado específicamente para escribir correctamente cann, Ascend C, 昇腾, HBM o SGLang, términos que el modelo base fallaba casi por completo (0 % en cann y 昇腾). Es adecuado para transcribir charlas, tutoriales y entrevistas sobre hardware de IA.
-- Generación de subtítulos con marcas de tiempo por palabra: la salida de alineación forzada del CTC permite sincronizar subtítulos a nivel de palabra, con una corrección constante de aproximadamente +100 ms en el inicio y −80 ms en el final para el chino.
-- Pipelines de subtitulado de vídeo largo: al tolerar cortes fijos de 30 segundos sin pérdida acusada de calidad, se puede segmentar el audio de forma mecánica y procesar cada ventana de manera independiente, simplificando la orquestación.
-- Refinado en dos pasadas con un LLM: el CTC genera una primera transcripción con buena cobertura de términos (81 % en el conjunto propio) y un LLM posterior corrige puntuación y fluidez; el autor advierte que hay que aplicar las sustituciones de hotwords sobre el texto de la segunda pasada, no solo inyectarlas en el prompt.
-- Indexación y búsqueda de bibliotecas de vídeo técnico: con 545 vídeos de dominio ya usados en entrenamiento y buen rendimiento en mezcla chino-inglés, sirve para generar transcripciones indexables de material formativo interno.
-- Transcripción multilingüe en atención al cliente o reuniones internacionales: cubre 12 idiomas con un único modelo y admite cambio de idioma dentro de la misma conversación, útil cuando los participantes alternan entre lenguas.
-- Despliegue en dispositivos con recursos limitados: la cabeza cuantizada a int4 ocupa 44,0 MB, de modo que el coste adicional sobre el encoder es mínimo; puede ejecutarse vía ONNX Runtime en entornos con GPU modesta.
-- Investigación en CTC self-conditioned: el repositorio incluye `modeling_ctc.py` con la construcción correcta del grafo, lo que lo convierte en una referencia reproducible para estudiar self-conditioning e Intermediate CTC en ASR.
+- Transcripción de contenido técnico en vídeo: el modelo transcribe conferencias y tutoriales sobre infraestructura de IA (Ascend, CANN, SGLang) con una tasa de acierto del 81% en los 47 términos del dominio, frente al 35% del modelo base, lo que reduce la corrección manual posterior.
+- Generación de subtítulos con marcas de tiempo: la alineación forzada CTC permite obtener tiempos por carácter o palabra, adecuada para subtitulado automático y sincronización en plataformas de vídeo.
+- Pipeline de dos pasadas para ASR de producción: la primera pasada CTC rápida genera una hipótesis y la segunda, con un LLM, la refina; el bajo coste de la cabeza (85M parámetros) permite ejecutar la primera pasada en hardware modesto.
+- Reconocimiento de voz para asistentes en entornos técnicos: transcripción de comandos y consultas que incluyen nombres de herramientas y siglas (HBM, ZeRO, SGLang) sin necesidad de un modelo de gran tamaño en el camino crítico.
+- Investigación en adaptación de dominio ASR: al mantener el codificador congelado, sirve como banco de pruebas para estudiar cómo el ajuste de una cabeza CTC afecta a la transferencia entre dominios y al olvido catastrófico.
+- Transcripción multilingüe de reuniones: cubre 12 idiomas con un único modelo, útil para equipos distribuidos que alternan inglés, español, alemán o japonés en la misma sesión.
+- Evaluación de calidad de audio y alineación en corpus: la salida CTC permite comparar hipótesis contra transcripciones de referencia y detectar desalineaciones en datasets de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-FLEURS completo (7.876 frases), misma ejecución y misma decodificación para el modelo base y para este modelo:
+Resultados en FLEURS (7.876 frases, misma ejecución y decodificación para base y modelo ajustado):
 
-| Idioma | Metrica | n | Base | Modelo | Diferencia |
+| Idioma | Métrica | n | Base | Modelo | Diferencia |
 |---|---|---:|---:|---:|---:|
 | en_us | WER | 647 | 17,89 | 16,98 | −0,92 |
 | cmn_hans_cn | CER | 945 | 10,79 | 10,24 | −0,55 |
@@ -66,12 +65,12 @@ FLEURS completo (7.876 frases), misma ejecución y misma decodificación para el
 | it_it | WER | 865 | 46,24 | 44,39 | −1,85 |
 | nl_nl | WER | 364 | 48,13 | 46,82 | −1,30 |
 | pl_pl | WER | 758 | 74,88 | 73,03 | −1,85 |
-| Micro media | | | 30,39 | 29,14 | −1,24 |
-| Macro media | | | 34,14 | 32,78 | −1,37 |
+| Micro promedio | | | 30,39 | 29,14 | −1,24 |
+| Macro promedio | | | 34,14 | 32,78 | −1,37 |
 
-Conjuntos estándar, mismo entorno:
+Conjuntos de test estándar:
 
-| Corpus | Metrica | Base | Modelo |
+| Corpus | Métrica | Base | Modelo |
 |---|---|---:|---:|
 | ASCEND test (chino-inglés mezclado) | MER | 13,91 | 12,43 |
 | ReazonSpeech ja test | CER | 21,31 | 19,28 |
@@ -79,70 +78,66 @@ Conjuntos estándar, mismo entorno:
 | AISHELL-1 dev | CER | 4,12 | 3,91 |
 | ja_local_1k | CER | 12,88 | 12,06 |
 
-Audio largo, misma pista continua cortada en ventanas fijas:
+Rendimiento en audio largo (misma grabación segmentada en ventanas fijas, CER):
 
-| Tamano de corte | Base | Modelo |
+| Duración del segmento | Base | Modelo |
 |---|---:|---:|
-| 30 s | 28,1 % | 18,4 % |
-| 20 s | 28,7 % | 17,5 % |
-| 15 s | 27,6 % | 17,8 % |
-| 8 s | 27,3 % | 20,6 % |
+| 30 s | 28,1% | 18,4% |
+| 20 s | 28,7% | 17,5% |
+| 15 s | 27,6% | 17,8% |
+| 8 s | 27,3% | 20,6% |
 
-Terminología de dominio, 955 segmentos propios, 47 términos con 1.158 apariciones y decodificación greedy:
+Términos de dominio (955 segmentos propios, 47 términos, 1.158 apariciones, decodificación greedy):
 
-| Termino | Apariciones | Base | Modelo |
-|---|---:|---:|---:|
-| 47 términos en conjunto | 1.158 | 403 (35 %) | 940 (81 %) |
-| cann | 105 | 0 % | 80 % |
-| 昇腾 | 73 | 0 % | 84 % |
-| openai | 108 | 19 % | 84 % |
-| sglang | 24 | 0 % | 67 % |
-| hbm | 14 | 7 % | 100 % |
-| ascend | 21 | 0 % | 95 % |
-| ascend c | 18 | 0 % | 72 % |
-| zero | 51 | 86 % | 33 % |
+| Ámbito | Base | Modelo |
+|---|---:|---:|
+| 47 términos agregados | 403 (35%) | 940 (81%) |
+| cann (105) | 0% | 80% |
+| 昇腾 (73) | 0% | 84% |
+| openai (108) | 19% | 84% |
+| sglang (24) | 0% | 67% |
+| hbm (14) | 7% | 100% |
+| ascend (21) | 0% | 95% |
+| ascend c (18) | 0% | 72% |
+| zero (51) | 86% | 33% |
 
 ## Requisitos de hardware
 
-- Cabeza CTC: 44,0 MB en int4, aproximadamente 171 MB en fp16 y unos 342 MB en fp32 (cálculo derivado de los 85.448.596 parámetros).
-- Encoder Qwen3-ASR-1.7B: aproximadamente 3,4 GB en fp16, más memoria de activaciones según la longitud del audio. En la práctica, un despliegue en fp16 requiere del orden de 4 GB de VRAM más activaciones.
-- GPU recomendadas: el modelo cabe sobradamente en GPUs de consumo. Una RTX 3060 de 12 GB o una RTX 4090 de 24 GB son más que suficientes; también es viable en GPUs de 8 GB si se cuantiza la cabeza y el encoder. A100 o H100 solo tendrían sentido para inferencia por lotes a gran escala. El autor entrenó con 8× Ascend 910B3 (64 GB de HBM por tarjeta), pero eso corresponde al entrenamiento, no a la inferencia.
-- Opciones de despliegue: PyTorch con `transformers` y la librería `qwen-asr` (el autor usa la 0.0.6), cargando `modeling_ctc.py`; el encoder se descarga desde Qwen/Qwen3-ASR-1.7B o se apunta con la variable `QWEN3_ASR_ENCODER` para entornos sin conexión. Existen exportaciones ONNX (fp16, q4, q4f16) alojadas en JazerJu/glm-asr-ctc-bench para inferencia cuantizada. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con que no es un modelo de lenguaje causal.
-- Latencia y throughput: no disponible. La model card no publica tiempos de inferencia ni métricas de rendimiento por segundo.
+- VRAM estimada: la cabeza CTC en int4 ocupa 44,0 MB; el codificador Qwen3-ASR-1.7B debe cargarse aparte y, en precisión de 16 bits, requiere aproximadamente 3,4 GB solo para los pesos, más memoria para activaciones y atención.
+- GPU recomendadas: el entrenamiento se realizó en 8 Ascend 910B3; para inferencia se menciona `device="cuda"`, por lo que se asume compatibilidad con GPU NVIDIA. No se especifican modelos concretos de GPU para producción.
+- Cabe en GPU de consumo: sí, siempre que se disponga de al menos 6-8 GB de VRAM para el codificador en FP16 o de 4-6 GB en cuantización int8/int4; la cabeza añade un consumo despreciable.
+- Opciones de despliegue: PyTorch con `modeling_ctc.py` y el paquete `qwen-asr` (versión 0.0.6 documentada), safetensors, y exportación ONNX de la cabeza (repositorio qwen-ctc-a7avg5). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada. La ventana de 13 fps (76,9 ms por fotograma) del codificador condiciona el coste de la alineación; no se publican cifras de RTF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto de audio | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| JazerJu/qwen3-asr-ctc-aiinfra | 85,4 M (cabeza) + 1,7 B (encoder congelado, aparte) | Cabeza CTC self-conditioned sobre encoder Qwen3-ASR | Segmentos de hasta 30 s documentados | Apache-2.0 | Hugging Face; requiere descargar el encoder por separado |
-| JazerJu/qwen3-asr-ctc (v1) | 48,3 M, sin self-conditioning | Cabeza CTC sobre el mismo encoder | No documentado | No disponible en la información | Hugging Face; 25,1 MB en int4 |
-| Qwen/Qwen3-ASR-1.7B | ~1,7 B | Modelo ASR completo | No disponible | No disponible en la información | Hugging Face; es el encoder base de este modelo |
-| Whisper large-v3 | ~1,55 B | Modelo ASR seq2seq | Ventanas de 30 s | MIT | Muy extendido, con múltiples implementaciones |
-| Herramientas de alineación forzada genéricas (por ejemplo, las basadas en CTC de torchaudio o NeMo) | Variable | Alineador CTC | Variable | Variable | No disponible en la información |
+| Qwen3-ASR-CTC-aiinfra (este) | 85,4 M (cabeza) + codificador 1,7 B | Segmentos de 8-30 s | 12 | Apache 2.0 | Especializado en jerga de infraestructura de IA; alineación CTC |
+| JazerJu/qwen3-asr-ctc (v1) | 48,3 M (cabeza) + codificador 1,7 B | no disponible | no disponible | no disponible | Predecesor sin self-conditioned; int4 de 25,1 MB; menor precisión en términos de dominio |
+| Qwen3-ASR-1.7B (modelo base) | 1,7 B (codificador) | no disponible | no disponible | no disponible | Modelo completo de ASR; sirve como referencia de rendimiento en las tablas anteriores |
 
-Comparación de rendimiento directo entre esta cabeza y Whisper large-v3 no es posible con los datos aportados, porque la model card solo compara contra el modelo base de Qwen3-ASR-1.7B y contra su propia v1.
+No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El término `zero` retrocede del 86 % al 33 %: en el corpus de dominio, ZeRO (la optimización de memoria de DeepSpeed) y el número 0 son homófonos, y el modelo ahora tiende a escribir ZeRO. El autor señala que es una regresión real y no la ha corregido.
-- En pipelines de dos pasadas (CTC + LLM), el término `cann` se pierde: la primera pasada lo acierta en 84 de 105 casos (89 %) pero tras la segunda pasada solo sobrevive en torno al 21 %, porque es homófono de un carácter chino muy frecuente. Para conservarlo hay que aplicar sustituciones por coincidencia de hotwords directamente sobre el texto de la segunda pasada.
-- La decodificación greedy puede emitir caracteres chinos incompletos (U+FFFD): ocurre en 1 de cada 155 segmentos del conjunto propio. Una búsqueda por haces con restricción de validez UTF-8 lo elimina y además baja el CER de 0,1449 a 0,1426.
-- Contaminación de datos: los splits oficiales de test de TALCS, MAGICDATA y CS-Dialogue se filtraron en el conjunto de entrenamiento, por lo que los resultados sobre esos tres corpus no deben usarse como medida de generalización. El autor afirma que el resto de conjuntos listados se verificaron como limpios.
-- Las marcas de tiempo en chino no tienen referencia con la que validarse. Se mantiene la conclusión de v1: el patrón de emisión en picos del CTC provoca un sesgo sistemático de aproximadamente 100 ms de retraso en el inicio de palabra y 80 ms de adelanto en el final, corregible con una constante.
-- La entrada del encoder es un tensor 2D de forma [128, ΣT_mel] con `feature_lens`, no un tensor 3D [B, 128, T]; pasar 3D provoca un error de `split_with_sizes`.
-- La tasa de frames es de 13 fps (76,9 ms por frame), no los 50 fps de Whisper o GLM. Asumir 50 fps sobreestima la capacidad disponible por un factor de 4 y produce alineaciones incorrectas aunque la pérdida parezca descender.
-- Es obligatorio aplicar un parche de máscara de atención: en `qwen-asr` 0.0.6 la función `_prepare_attention_mask` está definida pero nunca se invoca, y `cu_seq_lens_q/k` solo lo interpreta el backend flash_attention_2. Sin el parche, la similitud coseno entre inferencia de una sola muestra y por lotes cae a 0,81–0,88; con el parche sube a 0,9998 o más. Afecta también a CUDA, no solo a Ascend. La función `patch_qwen3_attention_mask()` es idempotente y `Qwen3CtcAsr` la llama automáticamente.
-- La configuración `self_cond: true` e `inter_layers: [1, 3]` debe leerse del `config.json`; construir el modelo con la estructura de v1 puede cargar los pesos sin error aparente y producir salidas erróneas.
-- El encoder no está incluido en el repositorio y debe descargarse por separado, lo que añade una dependencia de red y de espacio en disco.
-- El modelo tiene 0 descargas y 0 me gusta en el momento de la consulta, por lo que no cuenta con validación independiente de la comunidad.
-- La licencia Apache-2.0 declarada corresponde al repositorio de la cabeza CTC; para uso comercial es necesario verificar por separado la licencia del encoder Qwen/Qwen3-ASR-1.7B, no especificada en la información disponible.
-- No se documentan sesgos demográficos ni acústicos concretos, ni comportamiento del modelo con silencio prolongado, ruido o solapamiento de hablantes. En ese tipo de entradas, como es habitual en ASR, existe riesgo de alucinación o de repetición de texto.
+- El término `zero` (ZeRO de DeepSpeed) retrocede del 86% al 33% de acierto porque el corpus lo confunde con el número 0; es una regresión reconocida y no corregida.
+- En pipelines de dos pasadas (CTC + LLM), la palabra `cann` se corrige erróneamente a «看» en la segunda pasada en aproximadamente el 79% de los casos, pese a que la primera pasada la acierta en el 89%; se recomienda aplicar la reescritura por coincidencia de términos directamente al texto de la segunda pasada.
+- La decodificación greedy puede producir caracteres U+FFFD (medio carácter chino) de forma ocasional: 1 de 155 segmentos en el conjunto de test propio.
+- El codificador no se incluye en el repositorio y debe descargarse por separado desde Qwen/Qwen3-ASR-1.7B, lo que añade dependencia de red o de un directorio local configurado mediante `QWEN3_ASR_ENCODER`.
+- La integración exige construir el grafo con self-conditioning activo; omitir `self_cond` o `inter_layers` produce errores silenciosos en la salida aunque la carga de pesos no falle.
+- Es necesario aplicar el parche de attention mask (`patch_qwen3_attention_mask()`) porque la versión 0.0.6 de `qwen-asr` define `_prepare_attention_mask` sin invocarla; sin el parche, la similitud coseno entre inferencia individual y por lotes cae a 0,81-0,88.
+- La tasa de fotogramas del codificador es de 13 fps (76,9 ms por fotograma), no los 50 fps de Whisper o GLM; usar la fórmula incorrecta sobreestima la capacidad de la CTC en un factor de 4.
+- La entrada del codificador debe ser un tensor 2D `[128, ΣT_mel]` con `feature_lens`, no un tensor 3D `[B, 128, T]`.
+- Riesgo de sesgo lingüístico: el reentrenamiento se centró en chino-inglés, por lo que el rendimiento en el resto de idiomas depende del corpus base y no de la especialización.
+- Riesgo de alucinación: como todo sistema ASR, puede generar texto plausible en segmentos con ruido o silencio; no se documentan mecanismos de detección de habla.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-ASR-1.7B debe verificarse por separado, ya que sus condiciones pueden diferir.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JazerJu/qwen3-asr-ctc-aiinfra
-- Encoder base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Versión anterior de la cabeza CTC (v1): https://huggingface.co/JazerJu/qwen3-asr-ctc
-- Exportaciones ONNX (fp16, q4, q4f16): https://huggingface.co/JazerJu/glm-asr-ctc-bench
-- Paper de self-conditioned CTC: https://arxiv.org/abs/2104.02724
-- Otros enlaces (papers adicionales, blogs, repositorios o demos): no disponible. La búsqueda web realizada no devolvió resultados relevantes sobre este modelo.
+- Modelo predecesor v1: https://huggingface.co/JazerJu/qwen3-asr-ctc
+- Codificador base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Documentación de regresión a7_avg5: https://github.com/JazerJu/bench-asr-ctc/blob/main/docs/a7_avg5.md
+- Cabeza ONNX qwen-ctc-a7avg5: https://huggingface.co/JazerJu/glm-asr-ctc-bench/tree/main/qwen-ctc-a7avg5
+- Paper de Self-conditioned CTC: arXiv 2104.02724

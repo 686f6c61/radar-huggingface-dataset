@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Gemma-4-E4B-PrismExtract es un modelo de extraccion de datos estructurados desarrollado por flintglass, derivado de la familia Gemma 4 con 7.463.013.674 parametros totales. Su proposito es convertir texto no estructurado en JSON valido conforme a un esquema predefinido, con especial enfasis en invariancia matematica (preservacion exacta de cifras, unidades y expresiones numericas) y en la validez estricta del esquema de salida. El autor reporta un 97,67 % de exactitud exacta (EM) en validacion, un 97,43 % en el conjunto Hard EM y un 97,29 % en esquemas OOD estrictamente no vistos, con un 100 % de validez de esquema y matematica.
+Gemma-4-E4B-PrismExtract es un modelo de extraccion de datos estructurados desarrollado por flintglass, derivado del modelo base Gemma-4-E4B (familia Gemma de Google, adaptada por el autor). Su proposito concreto es convertir texto libre en JSON que cumpla un esquema predefinido, con especial enfasis en la invariancia matematica (que los valores numericos extraidos coincidan exactamente con los del texto fuente). El autor reporta un 97,67 % de exact match en validacion y un 97,29 % en un test sintetico con esquemas no vistos, manteniendo un 100 % de validez de esquema y de matematicas.
 
-Esta publicacion es la version cuantizada en GGUF del modelo base flintglass/Gemma-4-E4B-PrismExtract, pensada para inferencia en CPU y dispositivos de borde mediante llama.cpp y Ollama. Se ofrecen tres cuantizaciones (Q4_K_M, Q5_K_M y Q8_0) que cubren desde portatiles convencionales hasta equipos con 16 GB de RAM. La relevancia actual reside en que un modelo de ~7,5 B de parametros afirma superar a LLMs frontera entre 30 y 160 veces mas grandes en tareas de extraccion con esquema, lo que lo posiciona como alternativa economica para pipelines de datos estructurados en produccion.
+El modelo tiene 7.463.013.674 parametros totales segun los pesos en safetensors, aunque la nomenclatura "E4B" sugiere un tamano efectivo de 4B. Se distribuye principalmente en formato GGUF cuantizado para inferencia en CPU y dispositivos de borde mediante llama.cpp y Ollama, lo que lo hace accesible en portatiles y hardware consumer. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La licencia es Apache 2.0 y el unico idioma declarado es el ingles. El repositorio ocupa 19,0 GB e incluye unicamente pesos GGUF, sin pipeline declarado en Hugging Face. El modelo esta etiquetado como conversacional y compatible con endpoints, con soporte explicito para JSON Schema y salida estructurada.
+Su relevancia actual reside en la demanda de modelos pequenos y fiables para tareas de extraccion estructurada en pipelines de produccion, donde la validez del JSON y la fidelidad numerica son criticas y donde ejecutar modelos frontier de 30x a 160x mas grandes resulta inviable por coste o latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Gemma 4); detalles de atencion no disponibles |
+| Arquitectura | Transformer (derivado de Gemma-4-E4B); detalles internos no disponibles |
 | Parametros totales | 7.463.013.674 |
-| Parametros activos | no disponible (no se declara que sea MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de arranque de llama-server); maximo nativo no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de quickstart usa `--ctx-size 8192` |
 | Tipos de cuantizacion | Q4_K_M (5,0 GB), Q5_K_M (5,4 GB), Q8_0 (7,5 GB) |
-| Idiomas soportados | ingles (en) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp / Ollama) |
+| Formato de pesos | GGUF (repo de 19,0 GB); pesos originales del modelo base presumiblemente safetensors, no disponibles en este repo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de su origen en la familia Gemma 4 y su naturaleza de transformer decoder-only con 7.463.013.674 parametros. No se especifica si emplea atencion lineal, atencion con ventana deslizante, mezcla de expertos u otras variantes presentes en la familia Gemma. Tampoco se publican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
+No se dispone de informacion detallada sobre la arquitectura interna en la model card proporcionada. El modelo es un fine-tune de flintglass/Gemma-4-E4B-PrismExtract, que a su vez deriva de la familia Gemma-4. El sufijo "E4B" sugiere un modelo de 4B parametros efectivos, aunque los pesos reportados suman 7,46B, posiblemente por incluir capas de embedding o componentes adicionales. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-La innovacion declarada por el autor es doble: por un lado, el ajuste orientado a la extraccion conforme a JSON Schema, con enfasis en la validez estricta de la estructura de salida; por otro, la invariancia matematica, es decir, la preservacion literal de cifras, unidades y expresiones numericas del texto de entrada en el JSON de salida. El autor afirma que estas capacidades se mantienen en esquemas OOD (fuera de distribucion) estrictamente no vistos durante el entrenamiento, lo que sugiere un entrenamiento orientado a la generalizacion de esquemas y no a plantillas concretas. No se aportan detalles sobre el procedimiento de verificacion ni sobre el conjunto de evaluacion empleado.
+La innovacion declarada es el entrenamiento orientado a "JSON-schema y math-invariant extraction": el modelo aprende a respetar esquemas arbitrarios y a preservar la fidelidad numerica. El autor menciona un test sintetico con esquemas no vistos (unseen-schema), lo que indica entrenamiento con variedad de esquemas para favorecer la generalizacion. No hay informacion sobre tecnicas de decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Extraccion de datos estructurados: genera JSON valido conforme a un JSON Schema proporcionado en el prompt.
-- Invariancia matematica: preserva cifras, unidades y expresiones numericas sin redondeos ni reformateos, segun la evaluacion del autor.
-- Generalizacion a esquemas no vistos: el autor reporta 97,29 % de EM en esquemas OOD estrictamente no vistos.
-- Salida estructurada verificada: 100 % de validez de esquema y de matematica en la evaluacion reportada.
-- Modo conversacional: etiquetado como conversational en Hugging Face, apto para interacciones multi-turno.
-- Compatibilidad con endpoints: etiqueta endpoints_compatible, lo que facilita su despliegue como servicio.
-- Inferencia en CPU y borde: cuantizaciones GGUF ejecutables con llama.cpp y Ollama.
-- No se declaran capacidades de vision, audio, tool calling ni agentes multi-paso en la informacion disponible.
+- Extraccion de datos estructurados: genera JSON conforme a un esquema proporcionado, con validez de esquema reportada del 100 %.
+- Invariancia matematica: preserva valores numericos exactos del texto fuente (100 % de validez matematica segun el autor).
+- Generalizacion a esquemas no vistos: 97,29 % de exact match en test sintetico con esquemas nuevos.
+- Generacion de texto conversacional: el tag `conversational` sugiere soporte de chat multi-turno.
+- Inferencia en CPU y dispositivos de borde mediante llama.cpp y Ollama.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Soporte de plantillas Jinja para formateo de prompts (`--jinja` en el quickstart).
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Extraccion de campos de facturas y albaranes: el modelo recibe el texto OCR de un documento y un esquema con campos como importe, fecha, IVA y proveedor, y devuelve JSON valido. La invariancia matematica garantiza que las cifras no se alteren, algo critico en contabilidad.
-- Procesamiento de curriculos a JSON: a partir de texto libre se extraen nombre, experiencia, formacion y habilidades segun un esquema fijo; el modelo cabe en un portatil con la cuantizacion Q4_K_M y puede ejecutarse por lotes en local.
-- Normalizacion de tickets de soporte: se transforman correos y mensajes no estructurados en registros con categoria, prioridad, producto y descripcion, alimentando directamente una base de datos o un sistema de ticketing.
-- Extraccion de datos de informes financieros: el modelo preserva importes, porcentajes y periodos tal como aparecen en el texto, lo que reduce el riesgo de errores de redondeo en pipelines de analitica.
-- Enriquecimiento de catalogos de producto: a partir de descripciones libres se generan fichas con atributos definidos por esquema (marca, medidas, material, precio), con salida JSON lista para ingesta.
-- Procesamiento en el borde con privacidad: al ejecutarse con Ollama o llama.cpp en hardware local, permite extraer datos de documentos sensibles sin enviarlos a una API externa, cumpliendo requisitos de residencia de datos.
-- Generacion de esquemas OOD en integraciones nuevas: cuando aparece una fuente de datos con un esquema que el modelo no ha visto, el autor reporta un 97,29 % de EM, lo que lo hace util para incorporar rapidamente nuevas fuentes sin reentrenar.
+- Extraccion de facturas y recibos: el modelo recibe el texto OCR de una factura y un esquema JSON con campos como importe, fecha, IVA y proveedor, devolviendo JSON valido con valores numericos exactos, lo que evita errores de redondeo en contabilidad.
+- Procesamiento de formularios y documentos legales: dado un esquema de campos contractuales (partes, fechas, clausulas), el modelo extrae la informacion de texto libre manteniendo fidelidad literal en cifras y referencias.
+- Enriquecimiento de datos en pipelines ETL: integrado como paso de transformacion texto-a-JSON en un pipeline, con la garantia de validez de esquema que reduce la necesidad de validacion posterior.
+- Extraccion en dispositivos de borde: con la cuantizacion Q4_K_M (5,0 GB) puede ejecutarse en portatiles y equipos con 8-16 GB de RAM mediante llama.cpp u Ollama, sin depender de la nube, util para entornos con requisitos de privacidad.
+- Procesamiento de tickets de soporte: extraccion de campos estructurados (categoria, prioridad, producto, numero de pedido) desde descripciones libres de usuarios para enrutamiento automatico.
+- Normalizacion de datos cientificos o financieros: extraccion de tablas y cifras de informes en texto a JSON estructurado, aprovechando la invariancia matematica para preservar magnitudes y unidades.
+- Servicio local de extraccion via API: desplegado con `llama-server` en el puerto 8080, puede exponer un endpoint HTTP compatible con herramientas que consumen APIs de chat.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado reportado | Comparacion indicada por el autor |
-|---|---|---|
-| Val EM | 97,67 % | +8,00 puntos sobre la referencia |
-| Hard EM | 97,43 % | +2,00 puntos sobre la referencia |
-| Strictly Unseen OOD Schema EM | 97,29 % | Supera a LLMs frontera 30x-160x mas grandes |
-| Validez de esquema | 100,0 % | - |
-| Validez matematica | 100,0 % | - |
+Datos reportados por el autor en la model card (no verificados de forma independiente):
 
-No se detallan en la informacion disponible los nombres de los conjuntos de evaluacion, las referencias exactas de la comparacion ni los modelos frontera concretos empleados. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+| Metrica | Resultado | Variacion reportada |
+|---|---|---|
+| Validation Exact Match (Val EM) | 97,67 % | +8,00 pts |
+| Hard Exact Match (Hard EM) | 97,43 % | +2,00 pts |
+| Unseen-schema synthetic test Schema EM | 97,29 % | no disponible |
+| Validez de esquema | 100,0 % | no disponible |
+| Validez matematica | 100,0 % | no disponible |
+
+El autor afirma superar a LLMs frontier de 30x a 160x mas grandes en la tarea de extraccion, pero no se aportan los nombres ni los resultados de esos modelos comparados.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 5,0 GB con Q4_K_M, 5,4 GB con Q5_K_M y 7,5 GB con Q8_0, mas el espacio necesario para el contexto (hasta 8192 tokens).
-- GPU recomendadas: no disponibles de forma especifica; al ser GGUF, puede ejecutarse con offload parcial o total en GPU. Una RTX 4090 (24 GB) permite cargar cualquier cuantizacion con contexto completo; tarjetas de 8 GB como la RTX 3060 Ti o la RTX 4060 pueden alojar Q4_K_M y Q5_K_M integramente.
-- Cabe en GPU de consumo: si, en todas las cuantizaciones ofrecidas; Q8_0 requiere al menos 8 GB de VRAM o RAM.
-- Cabe en CPU: si, con llama.cpp u Ollama; Q4_K_M es la opcion recomendada por el autor para portatiles y dispositivos de borde.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama y cualquier runtime compatible con GGUF; el autor indica compatibilidad con endpoints.
+- VRAM/RAM estimada para inferencia: aproximadamente 5,0 GB para Q4_K_M, 5,4 GB para Q5_K_M y 7,5 GB para Q8_0, mas overhead del contexto (el quickstart usa 8192 tokens).
+- GPU recomendadas: no se especifican; al ser GGUF para llama.cpp, funciona en CPU y en GPU consumer. Cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y GPUs de datacenter (A100, H100) si se desea mayor throughput.
+- Cabe en GPU consumer: si, con Q4_K_M o Q5_K_M en tarjetas de 8 GB o mas; Q8_0 requiere aproximadamente 8 GB o mas.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama, y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con APIs de tipo OpenAI.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa con alternativas concretas de la misma categoria. El autor menciona que el modelo supera a LLMs frontera entre 30 y 160 veces mas grandes en las metricas de extraccion con esquema, pero no identifica los modelos comparados ni sus resultados. Se indica a continuacion lo que si puede compararse a nivel de especificaciones:
+No se dispone de datos verificables de modelos comparables en la informacion proporcionada. El autor menciona que supera a LLMs frontier de 30x a 160x mas grandes, pero no identifica cuales. Como referencia cualitativa de categoria (modelos pequenos para extraccion estructurada), podrian considerarse alternativas como modelos de 3-8B con fine-tune para JSON, pero no se aportan sus especificaciones ni resultados en esta ficha.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
-|---|---|---|---|---|---|
-| Gemma-4-E4B-PrismExtract (GGUF) | 7.463.013.674 | 8192 (usado en el ejemplo) | Apache 2.0 | GGUF | 97,67 % Val EM; 97,43 % Hard EM; 97,29 % OOD EM |
-| Alternativas de extraccion estructurada de ~7-8 B | no disponible | no disponible | no disponible | no disponible | no disponible |
-| LLMs frontera 30x-160x mayores | no disponible | no disponible | no disponible | no disponible | inferiores segun el autor, sin cifras |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Gemma-4-E4B-PrismExtract | 7,46B (efectivo 4B) | no disponible | Apache 2.0 | GGUF |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta verificado.
-- Los benchmarks los reporta el propio autor; no se han publicado evaluaciones independientes ni se detallan los conjuntos de prueba.
-- El contexto documentado en el ejemplo de arranque es de 8192 tokens; entradas mas largas pueden truncarse o degradar la extraccion.
-- Riesgo de alucinacion en campos ausentes del texto de entrada: el modelo podria rellenar valores no presentes, algo especialmente delicado en extraccion de cifras.
-- La invariancia matematica se ha evaluado en los conjuntos del autor; no hay garantia fuera de ese dominio.
-- No se declaran capacidades de tool calling, agentes ni vision, por lo que no debe asumirse su disponibilidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de la familia Gemma 4 subyacente si el modelo base impone restricciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin adopcion comunitaria documentada.
-- No hay informacion sobre sesgos, datos de entrenamiento ni procesos de alineacion, lo que dificulta evaluar riesgos en produccion.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- Los benchmarks son reportados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
+- No se documentan sesgos conocidos, pero al derivar de Gemma-4 hereda los sesgos del modelo base y de sus datos de entrenamiento.
+- Riesgo de alucinacion: aunque la validez de esquema es alta, el modelo puede inventar valores cuando el texto fuente no contiene el dato solicitado; no se documenta un comportamiento de "campo ausente".
+- La longitud de contexto no se especifica en la model card; el ejemplo usa 8192 tokens, por lo que documentos muy largos pueden requerir truncado o fragmentacion.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma-4 de Google, que puede imponer restricciones adicionales de uso aceptable.
+- El repositorio pesa 19,0 GB por incluir varias cuantizaciones; descargar solo el archivo necesario.
+- No se documenta soporte de tool calling, agentes ni vision, por lo que no es adecuado para tareas que requieran esas capacidades.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/flintglass/Gemma-4-E4B-PrismExtract-GGUF
+- Repositorio GGUF: https://huggingface.co/flintglass/Gemma-4-E4B-PrismExtract-GGUF
 - Modelo base: https://huggingface.co/flintglass/Gemma-4-E4B-PrismExtract
+- llama.cpp (runtime recomendado): no disponible en la informacion proporcionada
+- Ollama: no disponible en la informacion proporcionada

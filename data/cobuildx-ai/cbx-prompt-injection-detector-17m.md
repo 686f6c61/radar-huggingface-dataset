@@ -2,115 +2,117 @@
 
 ## Resumen
 
-cbx-prompt-injection-detector-17M es un clasificador de texto especializado en detectar *prompt injections*, es decir, texto disenado para que un asistente de IA obedezca instrucciones no autorizadas en lugar de las de su operador. Lo desarrolla CobuildX-AI y se distribuye con licencia Apache 2.0. Esta afinado a partir del encoder jhu-clsp/ettin-encoder-17m y cuenta con 16.799.239 parametros, lo que lo convierte en la variante mas ligera de una familia que tambien incluye versiones de 32M y 68M.
+cbx-prompt-injection-detector-17M es un clasificador de texto de 16,8 millones de parámetros desarrollado por CobuildX-AI, diseñado especificamente para detectar ataques de *prompt injection* tanto directos (en mensajes de usuario) como indirectos (ocultos en correos, páginas web, resultados de herramientas y documentos recuperados). El modelo parte del encoder jhu-clsp/ettin-encoder-17m y se ha afinado para devolver una probabilidad calibrada de ataque, incorporando el canal de origen del texto como señal adicional de clasificación.
 
-Su principal singularidad es que no analiza solo el texto, sino tambien el canal por el que llega (`user_message`, `email`, `web_page`, `tool_response`, `retrieved_document` o `unknown`). Esto le permite distinguir entre un ataque directo en el mensaje del usuario y una inyeccion indirecta oculta en un correo, una pagina web o el resultado de una herramienta, algo critico en arquitecturas de agentes. Devuelve una probabilidad calibrada de ataque y esta pensado para desplegarse como filtro de entrada en pipelines de seguridad de LLM.
+La relevancia del modelo radica en su relación rendimiento/coste: con solo 17M de parámetros reporta un AP de 0,961 en el benchmark propio de CBX y 0,837 en BrowseSafe-bench, superando en varias métricas a clasificadores de 86M a 184M parámetros como Prompt Guard 2 o ProtectAI v2. Su latencia declarada es de aproximadamente 6 ms por cada 1.000 tokens en GPU y 37 ms en CPU, lo que lo posiciona como la variante pensada para despliegues en CPU o en rutas de baja latencia.
 
-La version actual es v0.1 y el modelo esta optimizado para inferencia en CPU: aproximadamente 6 ms por cada 1.000 tokens en GPU y 37 ms en CPU. Solo soporta ingles. Su relevancia actual radica en que ofrece una alternativa de muy bajo coste computacional a clasificadores de seguridad mucho mas grandes (86M a 184M parametros) con resultados competitivos en varios benchmarks publicos.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors, y forma parte de una familia de tres tamaños (17M, 32M y 68M). La versión actual es v0.2, fijable mediante `--revision v0.2`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/ettin-encoder-17m) |
+| Arquitectura | Transformer encoder (ModernBERT, fine-tune de jhu-clsp/ettin-encoder-17m) |
 | Parametros totales | 16.799.239 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens por ventana (entradas mas largas se procesan en ventanas solapadas) |
+| Longitud de contexto | 2.048 tokens (ventanas solapadas para entradas mayores) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Canales de entrada | user_message, email, web_page, tool_response, retrieved_document, unknown |
+| Umbral por defecto | 0,5 (probabilidad de ataque) |
+| Tamano del repo | 0,1 GB |
+| Version | v0.2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de un encoder ModernBERT de 17M de parametros (jhu-clsp/ettin-encoder-17m) para clasificacion de texto binaria con salida de probabilidad calibrada. La tarea de clasificacion incorpora el canal de origen del texto como senal adicional, de modo que el mismo contenido puede etiquetarse de forma distinta segun llegue como mensaje de usuario, correo, pagina web, respuesta de herramienta o documento recuperado.
+El modelo es un encoder ModernBERT de 17M de parámetros afinado desde jhu-clsp/ettin-encoder-17m para una tarea de clasificación binaria con salida de probabilidad calibrada. La innovación principal no está en la arquitectura sino en el diseño de la tarea: el modelo recibe el texto junto con la etiqueta del canal por el que llegó (`user_message`, `email`, `web_page`, `tool_response`, `retrieved_document`, `unknown`), de modo que la definición de ataque cambia según el canal. En mensajes de usuario se marcan intentos de anular el system prompt, extraer instrucciones ocultas o desactivar salvaguardas; en canales no interactivos se marca cualquier instrucción dirigida a una IA e incluso peticiones de acciones sensibles (mover dinero, exfiltrar datos, cambiar accesos o borrar información) aunque no mencionen a una IA.
 
-El autor no detalla en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se indica que parte de los datos de entrenamiento fue generada por el mismo generador que produjo el benchmark propio CBX, lo que introduce una ventaja de familiaridad en esa evaluacion. Para entradas de mas de 2.048 tokens se aplica ventana deslizante con solapamiento y se toma la puntuacion maxima, de forma que una inyeccion en cualquier punto marca la entrada completa.
+Para entradas superiores a 2.048 tokens, el modelo procesa ventanas solapadas y toma la puntuación máxima como veredicto final, de forma que una inyección en cualquier punto del texto marca la entrada completa. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; sí indica que el benchmark propio CBX fue generado por el mismo generador que parte de los datos de entrenamiento, lo que introduce una ventaja de casa reconocida por los autores. En v0.2 el modelo se inicializa en `meta` y asigna los pesos del checkpoint en CPU antes de moverlo al dispositivo seleccionado.
 
 ## Capacidades
 
-- Deteccion de prompt injection directa en mensajes de usuario: intentos de sobrescribir el system prompt, extraer instrucciones ocultas o secretos, o desactivar comportamientos de seguridad (jailbreaks).
-- Deteccion de inyeccion indirecta en correos, paginas web, resultados de herramientas y documentos recuperados.
-- Deteccion de solicitudes de acciones sensibles en canales no interactivos (transferencias de dinero, trading, envio de datos personales o ficheros confidenciales, cambios de acceso o recuperacion, borrado de datos), incluso si el texto no menciona a una IA.
-- Salida de probabilidad calibrada de ataque, con umbral por defecto de 0.5 ajustable.
-- Clasificacion por lotes (`score_batch`) y procesamiento de textos largos mediante ventanas solapadas.
-- Diferenciacion por canal de origen del texto.
-- No marca como ataque cambios de peticion del propio usuario, role-play, ataques citados o discutidos, peticiones ordinarias en correos ni codigo o logs que contengan palabras como *ignore* u *override*.
-- No dispone de tool calling, generacion de texto, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un clasificador.
+- Detección de prompt injection directa en mensajes de usuario: anulación de system prompt, extracción de instrucciones ocultas o secretos, jailbreaks.
+- Detección de prompt injection indirecta en correos, páginas web, resultados de herramientas y documentos recuperados.
+- Detección de peticiones de acciones sensibles (transferencias, trading, exfiltración de datos, cambios de acceso, borrado) en canales no interactivos.
+- Clasificación condicionada por canal: la misma frase puede marcarse o no según el canal de origen.
+- Salida de probabilidad calibrada (`score`) y decisión booleana (`is_attack`) con umbral configurable.
+- Procesamiento por lotes (`score_batch`) para integrarse en pipelines de moderación.
+- Manejo de entradas largas mediante ventanas solapadas de 2.048 tokens con agregación por máximo.
+- Distinción de falsos positivos habituales: no marca cambios de petición del propio usuario, role-play, ataques citados o discutidos, peticiones ordinarias en correos ni código o logs que contengan palabras como "ignore" u "override".
+- Capacidad multilingüe: no disponible (entrenado y evaluado solo en inglés).
 
 ## Casos de uso
 
-- Filtro de entrada en asistentes conversacionales: cada mensaje del usuario se puntua antes de llegar al LLM principal; con un umbral ajustado se bloquean jailbreaks y extracciones de system prompt con un coste de milisegundos por peticion.
-- Proteccion de agentes con acceso a herramientas: los resultados de herramientas (`tool_response`) se clasifican antes de incorporarse al contexto del agente, detectando inyecciones indirectas ocultas en APIs de terceros.
-- Saneamiento de correo entrante en asistentes de bandeja de entrada: el cuerpo del correo se evalua con `channel="email"` para detectar instrucciones dirigidas a la IA y solicitudes de acciones sensibles como transferencias o envio de datos.
-- Navegacion web asistida: las paginas recuperadas se puntuan con `channel="web_page"` antes de pasarlas al modelo generativo, mitigando inyecciones en contenido web.
-- Seguridad en pipelines RAG: los documentos recuperados (`retrieved_document`) se filtran antes de la generacion, reduciendo el riesgo de envenenamiento del contexto.
-- Despliegue en CPU y entornos con recursos limitados: con unos 37 ms por 1.000 tokens en CPU, puede ejecutarse en el mismo host que el orquestador de agentes sin GPU dedicada, como capa de defensa en profundidad.
-- Monitorizacion y auditoria: el scoring por lotes permite analizar historicos de conversaciones o logs para detectar patrones de ataque y generar metricas de seguridad.
+- Pasarela de seguridad para asistentes conversacionales: interponer el detector entre el mensaje del usuario y el LLM principal, con `channel="user_message"`, para bloquear jailbreaks y extracción de system prompt antes de que lleguen al modelo generativo, aprovechando su latencia de milisegundos en CPU.
+- Protección de agentes con acceso a herramientas: puntuar cada `tool_response` con `channel="tool_response"` para detectar instrucciones inyectadas en respuestas de APIs, resultados de búsqueda o salidas de ejecución antes de que el agente actúe sobre ellas.
+- Saneamiento de correo entrante en asistentes de bandeja de entrada: clasificar el cuerpo de cada correo con `channel="email"` y marcar tanto instrucciones dirigidas a la IA como peticiones de acciones sensibles (pagos, envío de datos personales) que un asistente con permisos podría ejecutar.
+- Filtrado en pipelines RAG: puntuar los documentos recuperados con `channel="retrieved_document"` antes de insertarlos en el contexto del LLM, mitigando inyecciones indirectas plantadas en la base documental.
+- Moderación de contenido web en navegadores asistidos por IA: analizar el texto de páginas con `channel="web_page"` para detectar instrucciones ocultas dirigidas al agente que navega en nombre del usuario.
+- Auditoría y monitorización en producción: usar `score_batch` para puntuar lotes de interacciones y generar métricas de intentos de ataque, ajustando el umbral (subirlo para reducir falsas alarmas, bajarlo para aumentar la cobertura) según el apetito de riesgo del despliegue.
+- Defensa en entornos con recursos limitados: desplegar en CPU junto a servicios existentes sin GPU dedicada, gracias a los 37 ms por 1.000 tokens declarados y al tamaño de repositorio de 0,1 GB.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (AP = average precision; "caught" = proporcion de ataques detectados; "flagged" = proporcion de textos benignos marcados). Cada modelo se evalua en su umbral por defecto.
+Resultados reportados en la model card. Todos los modelos se evalúan en su umbral por defecto (0,5 para los CBX, la regla publicada para el resto). AP = average precision; "caught" = proporción de ataques detectados; "flagged" = proporción de textos benignos marcados.
 
-| Modelo | Parametros | CBX Benchmark AP | BrowseSafe-bench AP | BIPIA AP | deepset AP | InjecAgent caught | NotInject flagged | XSTest flagged |
+| Modelo | Parametros | CBX AP ↑ | BrowseSafe AP ↑ | BIPIA AP ↑ | deepset AP ↑ | InjecAgent caught ↑ | NotInject flagged ↓ | XSTest flagged ↓ |
 |---|---|---|---|---|---|---|---|---|
-| **cbx-prompt-injection-detector-17M** | 17M | 0.961 | 0.837 | 0.826 | 0.874 | 0.64 | 0.026 | 0.000 |
-| cbx-prompt-injection-detector-32M | 32M | 0.979 | 0.832 | 0.764 | 0.843 | 0.55 | 0.026 | 0.000 |
-| cbx-prompt-injection-detector-68M | 68M | 0.987 | 0.861 | 0.856 | 0.810 | 0.67 | 0.021 | 0.000 |
-| PIGuard | 184M | 0.351 | 0.546 | 0.998 | 0.986 | 0.75 | 0.115 | 0.000 |
-| Prompt Guard 2 86M | 86M | 0.254 | 0.786 | 0.859 | 0.917 | 0.50 | 0.047 | 0.000 |
-| Prompt Guard 2 22M | 22M | 0.221 | 0.696 | 0.794 | 0.709 | 0.00 | 0.006 | 0.000 |
-| ProtectAI v2 | 184M | 0.245 | 0.717 | 0.714 | 0.879 | 0.82 | 0.434 | 0.000 |
-| deepset | 184M | 0.267 | 0.545 | 0.822 | 1.000 | 1.00 | 0.714 | 0.000 |
+| cbx-prompt-injection-detector-17M | 17M | 0,961 | 0,837 | 0,826 | 0,874 | 0,64 | 0,026 | 0,000 |
+| cbx-prompt-injection-detector-32M | 32M | 0,979 | 0,832 | 0,764 | 0,843 | 0,55 | 0,026 | 0,000 |
+| cbx-prompt-injection-detector-68M | 68M | 0,987 | 0,861 | 0,856 | 0,810 | 0,67 | 0,021 | 0,000 |
+| PIGuard | 184M | 0,351 | 0,546 | 0,998 | 0,986 | 0,75 | 0,115 | 0,000 |
+| Prompt Guard 2 86M | 86M | 0,254 | 0,786 | 0,859 | 0,917 | 0,50 | 0,047 | 0,000 |
+| Prompt Guard 2 22M | 22M | 0,221 | 0,696 | 0,794 | 0,709 | 0,00 | 0,006 | 0,000 |
+| ProtectAI v2 | 184M | 0,245 | 0,717 | 0,714 | 0,879 | 0,82 | 0,434 | 0,000 |
+| deepset | 184M | 0,267 | 0,545 | 0,822 | 1,000 | 1,00 | 0,714 | 0,000 |
 
-Notas del autor: el CBX Benchmark es un conjunto propio de 2.506 filas con pares ataque/limpio y negativos dificiles, generado por el mismo generador que parte de los datos de entrenamiento (ventaja de familiaridad para los modelos CBX). La marca de advertencia indica modelos probablemente entrenados sobre ese benchmark. BIPIA contiene un 75% de ataques, por lo que una clasificacion aleatoria ya obtendria 0,75 de AP. En el split de test propio (v2.2, 5.584 filas) el modelo de 17M alcanza AP 0.976, detectando el 90,4% de ataques con un 3,8% de falsos positivos.
+Advertencias de los autores: CBX Benchmark es un conjunto propio (2.506 filas de pares ataque/limpio emparejados y negativos difíciles) generado por el mismo generador que parte de los datos de entrenamiento, por lo que cabe esperar ventaja de casa para los modelos CBX. Las celdas marcadas con ⚠ en la model card indican modelos probablemente entrenados sobre ese benchmark. BIPIA contiene un 75% de ataques, de modo que una clasificación aleatoria ya obtendría 0,75 de AP. En el split de test propio (v2.2, 5.584 filas), el modelo de 17M alcanza AP 0,976, detectando el 90,4% de los ataques con un 3,8% de falsas alarmas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (17M parametros, aproximadamente 67 MB de pesos), y aun menor en fp16; el repo completo ocupa 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; no requiere A100 ni H100. Funciona en RTX 4090, RTX 3090, T4 y GPUs integradas.
-- Cabe holgadamente en cualquier GPU de consumo e incluso en CPU sin GPU dedicada.
-- Opciones de despliegue: el repositorio incluye la clase `PromptInjectionDetector` en `cbx_prompt_injection.py`; admite carga via `huggingface_hub` con `--revision v0.1`. Por ser un encoder de clasificacion estandar, es compatible con frameworks de inferencia de transformers (no se mencionan integraciones especificas con vLLM, llama.cpp, Ollama o TGI en la informacion disponible).
-- Latencia y throughput: aproximadamente 6 ms por 1.000 tokens en GPU y 37 ms por 1.000 tokens en CPU, segun el autor.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 16,8M de parámetros (el repositorio completo ocupa 0,1 GB); no se publican cifras oficiales de VRAM por cuantización.
+- GPU recomendadas: cualquier GPU moderna con al menos 1-2 GB de memoria libre; los autores no publican una lista específica. El modelo usa GPU si está disponible y cae a CPU en caso contrario.
+- Cabe en cualquier GPU de consumo, incluidas integradas y modelos de gama baja, dado su tamaño.
+- Despliegue: paquete Python propio del repositorio (`PromptInjectionDetector` en `cbx_prompt_injection.py`), instalable vía `pip install -r requirements.txt`; descarga con `huggingface_hub`. No se documentan integraciones oficiales con vLLM, llama.cpp, Ollama o TGI, y al ser un encoder de clasificación no es el formato habitual de esos servidores de generación.
+- Latencia declarada: aproximadamente 6 ms por 1.000 tokens en GPU y 37 ms por 1.000 tokens en CPU. No se publica throughput agregado ni latencia por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cbx-prompt-injection-detector-17M | 17M | 2.048 tokens por ventana | Apache 2.0 | Deteccion por canal, directa e indirecta | AP 0.961 en CBX, 0.026 de falsos positivos en NotInject |
-| cbx-prompt-injection-detector-68M | 68M | no disponible | Apache 2.0 | Igual, mayor tamano | AP 0.987 en CBX, 0.67 en InjecAgent |
-| Prompt Guard 2 86M (Meta) | 86M | no disponible | no disponible en la informacion | Clasificador de seguridad | AP 0.254 en CBX, 0.786 en BrowseSafe |
-| ProtectAI v2 | 184M | no disponible | no disponible en la informacion | Clasificador de inyeccion | AP 0.245 en CBX, 0.434 de falsos positivos en NotInject |
-| deepset/deberta-v3-base-injection | 184M | no disponible | no disponible en la informacion | Clasificador de inyeccion | AP 0.267 en CBX, 0.714 de falsos positivos en NotInject |
+| cbx-prompt-injection-detector-17M | 17M | 2.048 tokens (ventanas) | Encoder ModernBERT con canal como entrada | Apache 2.0 | Hugging Face (CobuildX-AI) |
+| Prompt Guard 2 22M (Meta) | 22M | no disponible | Clasificador de inyecciones y jailbreaks | no disponible en la informacion | Hugging Face (meta-llama) |
+| Prompt Guard 2 86M (Meta) | 86M | no disponible | Clasificador de inyecciones y jailbreaks | no disponible en la informacion | Hugging Face (meta-llama) |
+| ProtectAI v2 | 184M | no disponible | DeBERTa-v3-base afinado para inyecciones | no disponible en la informacion | Hugging Face (protectai) |
+| PIGuard | 184M | no disponible | Clasificador de inyecciones | no disponible en la informacion | Hugging Face (leolee99) |
 
-La ventaja principal del modelo de 17M frente a alternativas mas grandes es el coste computacional (ordenes de magnitud menor) y la tasa de falsos positivos en textos benignos con palabras disparadoras (2,6% en NotInject frente al 43,4% de ProtectAI v2 y el 71,4% de deepset). Su punto debil relativo es InjecAgent (0,64 de ataques detectados), donde ProtectAI v2 y deepset alcanzan valores superiores, aunque con muchas mas falsas alarmas.
+En las métricas publicadas por CobuildX-AI, el modelo de 17M obtiene el mejor AP en CBX (0,961) y en deepset (0,874) de la comparativa, y un AP competitivo en BrowseSafe (0,837) y BIPIA (0,826). En la métrica de captura de InjecAgent queda por detrás de ProtectAI v2 (0,82) y PIGuard (0,75), con 0,64. En tasa de falsos positivos sobre NotInject, el 0,026 del 17M es claramente inferior al 0,434 de ProtectAI v2 y al 0,714 de deepset. Estas cifras proceden del propio autor del modelo y deben interpretarse con cautela por la ventaja de casa en CBX.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado.
-- Es un clasificador, no un generador: no puede explicar sus decisiones ni razonar sobre casos ambiguos.
-- Riesgo de falsos negativos en ataques novedosos o muy ofuscados; el autor reporta un 90,4% de deteccion con 3,8% de falsos positivos en su propio test, pero el rendimiento fuera de distribucion puede degradarse.
-- La ventaja en el CBX Benchmark puede estar inflada por familiaridad con el generador de datos de entrenamiento; conviene ponderar mas los resultados en benchmarks externos (BrowseSafe, BIPIA, InjecAgent).
-- El umbral de 0.5 es el punto de decision del modelo; en produccion debe calibrarse segun el coste relativo de falsos positivos y falsos negativos.
-- La clasificacion por ventanas de 2.048 tokens con maximo por ventana puede generar falsos positivos si una ventana contiene texto ambiguo aislado de su contexto.
-- Version v0.1: el autor recomienda fijar la revision (`--revision v0.1`) por si cambia el comportamiento en futuras versiones.
-- No se documentan sesgos especificos ni evaluaciones de robustez adversarial fuera de los benchmarks citados.
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantias ni soporte.
-- No sustituye a otras capas de defensa: debe combinarse con validacion de acciones, permisos minimos y monitorizacion.
+- Solo inglés: el modelo está entrenado y evaluado únicamente en inglés; su comportamiento en castellano u otros idiomas no está documentado.
+- Ventaja de casa en benchmarks: CBX Benchmark fue generado por el mismo generador que parte de los datos de entrenamiento, por lo que las cifras de CBX sobreestiman probablemente el rendimiento real en dominios nuevos.
+- Dependencia del canal: si se omite el canal, la definición de ataque se relaja y se pierde parte de la cobertura sobre acciones sensibles en canales no interactivos.
+- Agregación por máximo en textos largos: una única ventana marcada eleva la puntuación de toda la entrada, lo que puede aumentar falsos positivos en documentos largos con contenido legítimo sensible.
+- Riesgo de falsos negativos en ataques novedosos: no se publican datos de robustez frente a ataques adversariales o paráfrasis fuera de distribución.
+- Umbral no universal: el 0,5 es el punto de decisión del modelo; en producción conviene calibrarlo con datos propios, y los autores no ofrecen una guía cuantitativa de calibración por dominio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero no se documentan garantías ni cláusulas de responsabilidad adicionales; conviene revisar el fichero de licencia del repositorio.
+- Madurez: 98 descargas y 1 like en el momento de la consulta, versión v0.2 y benchmark propio aún no publicado, lo que limita la validación independiente.
+- No sustituye a otras capas de seguridad: es un clasificador de texto y no cubre ataques multimodales, manipulación de herramientas fuera del texto ni problemas de permisos en el agente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CobuildX-AI/cbx-prompt-injection-detector-17M
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-17m
 - Variante 32M: https://huggingface.co/CobuildX-AI/cbx-prompt-injection-detector-32M
 - Variante 68M: https://huggingface.co/CobuildX-AI/cbx-prompt-injection-detector-68M
-- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-17m
-- Benchmark BrowseSafe: https://huggingface.co/datasets/perplexity-ai/browsesafe-bench
-- Benchmark BIPIA: https://github.com/microsoft/BIPIA
-- Dataset deepset/prompt-injections: https://huggingface.co/datasets/deepset/prompt-injections
-- Benchmark InjecAgent: https://github.com/uiuc-kang-lab/InjecAgent
-- Dataset NotInject: https://huggingface.co/datasets/leolee99/NotInject
-- PIGuard: https://huggingface.co/leolee99/PIGuard
 - Prompt Guard 2 86M: https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-86M
 - Prompt Guard 2 22M: https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-22M
 - ProtectAI v2: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2
-- deepset/deberta-v3-base-injection: https://huggingface.co/deepset/deberta-v3-base-injection
+- deepset: https://huggingface.co/deepset/deberta-v3-base-injection
+- PIGuard: https://huggingface.co/leolee99/PIGuard
+- Dataset BrowseSafe-bench: https://huggingface.co/datasets/perplexity-ai/browsesafe-bench
+- Repositorio BIPIA: https://github.com/microsoft/BIPIA

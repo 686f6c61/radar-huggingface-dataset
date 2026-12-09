@@ -2,129 +2,114 @@
 
 ## Resumen
 
-Vinci-Cyber-30B-1.0 es un ajuste fino de IBM Granite 4.1 30B desarrollado por SimpleDirect, un laboratorio canadiense de IA, y publicado con pesos abiertos bajo licencia Apache 2.0. No es un modelo generalista: se presenta explicitamente como un especialista estrecho en seguridad defensiva de infraestructura como codigo (IaC). Su tarea declarada es leer un fichero de Terraform u OpenTofu junto con un hallazgo de seguridad y devolver una edicion aplicable, o la sentinela `NO_EDIT` cuando el fichero ya es correcto.
+Vinci-Cyber-30B-1.0 es un ajuste fino del modelo IBM Granite 4.1 30B desarrollado por SimpleDirect, un laboratorio canadiense de IA. Se presenta como un especialista estrecho en seguridad de Infraestructura como Código (IaC): lee un fichero de Terraform o OpenTofu junto con un hallazgo de seguridad y responde con una edición aplicable, o con `NO_EDIT` cuando el fichero ya es correcto. El modelo tiene aproximadamente 28.870 millones de parámetros (28.865.728.512 según los pesos en safetensors) y se distribuye bajo licencia Apache 2.0.
 
-El modelo tiene 28.865.728.512 parametros (unos 28,87 mil millones) y un repositorio de 57,7 GB en safetensors, coherente con pesos en BF16 sin cuantizar. El ajuste se realizo sobre un corpus pequeno de ciberseguridad "verifier-grounded" (anclado en verificadores), segun la model card, y las etiquetas del repositorio incluyen `dora` y `rslora`, lo que apunta a adaptadores de bajo rango, aunque el procedimiento exacto no se detalla.
+La propuesta del modelo es deliberadamente limitada: no aspira a ser un asistente de ciberseguridad general, sino a demostrar disciplina de respuesta en una tarea concreta de reparación de configuraciones. Según la model card, el ajuste fino se realizó con un corpus pequeño de entrenamiento de ciberseguridad anclado a verificadores, empleando técnicas DoRA y rsLoRA sobre el modelo base. El resultado declarado es una mejora en la producción de parches aplicables y válidos, no una mejora general de razonamiento.
 
-Su relevancia actual es doble. Por un lado, ocupa un nicho poco cubierto: la remediacion automatica y verificable de configuraciones inseguras en Terraform/OpenTofu, con una restriccion explicita de disciplina de respuesta (no anadir comentarios de supresion, no romper el fichero). Por otro, la model card publica una evaluacion inusualmente honesta: el panel de caracterizacion es pequeno (8 casos puntuables de reparacion y 22 controles), no es un holdout virgen y el autor advierte de que la ganancia real frente al modelo padre es 2 a 5, no 0 a 5, porque la mayoria de los fallos del padre son de formato y no de razonamiento.
+El modelo es relevante para equipos que trabajan con revisión automatizada de infraestructura y quieren evaluar si un ajuste fino especializado puede superar al modelo base en una tarea acotada y verificable. La model card es inusualmente honesta sobre las limitaciones metodológicas de su propia evaluación, lo que resulta útil para calibrar expectativas antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Heredada de IBM Granite 4.1 30B; no se detalla en la informacion disponible |
-| Parametros totales | 28.865.728.512 (~28,87 mil millones) |
-| Parametros activos | no aplica (no se describe como MoE) |
+| Arquitectura | Transformer (derivada de IBM Granite 4.1 30B; detalles internos no disponibles) |
+| Parametros totales | 28.865.728.512 (aproximadamente 28,87B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio contiene pesos safetensors en BF16 (57,7 GB) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; la model card advierte que los resultados en BF16 no se transfieren a artefactos GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
-| Modelo base | ibm-granite/granite-4.1-30b (relacion: finetune) |
-| Metodo de ajuste | Ajuste fino sobre corpus de ciberseguridad; etiquetas `dora` y `rslora` sugieren adaptadores DoRA/rsLoRA, sin detalle confirmado |
-| Tamano del repositorio | 57,7 GB |
-| Fecha de publicacion | 18 de septiembre de 2026 (ultima actualizacion: 23 de septiembre de 2026) |
-| Descargas y likes | 11 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura interna del modelo ni la de su base, IBM Granite 4.1 30B. Lo unico confirmado es que Vinci-Cyber-30B-1.0 es un ajuste fino (finetune) del checkpoint `ibm-granite/granite-4.1-30b`, fijado en la revision `4fae6278f7132abf5e971f9de49ebbad09c54cce` durante las evaluaciones. El modelo ajustado se ancla a la revision `e25c67861096a4fa52d7f7367f95d90b8db9f726`. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset ni sobre el uso de RLHF o DPO.
+El modelo parte de IBM Granite 4.1 30B y se ajusta mediante un finetune supervisado con un corpus pequeño de ciberseguridad anclado a verificadores. Las etiquetas del repositorio mencionan DoRA y rsLoRA, lo que indica que el ajuste se realizó con adaptadores de bajo rango con descomposición de magnitud y dirección, en lugar de un reentrenamiento completo. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset más allá de su carácter acotado y orientado a seguridad defensiva e infraestructura como código.
 
-El rasgo tecnico diferencial declarado es que el ajuste es "verifier-grounded": el corpus de entrenamiento se construye a partir de reparaciones validadas por un verificador, no de texto de seguridad generico. La propia model card insiste en que el alcance es deliberadamente estrecho y que la especializacion "compra primero disciplina de respuesta y despues razonamiento de seguridad". Es decir, buena parte de la mejora medida frente al modelo padre proviene de que Vinci-Cyber emite ediciones aplicables en lugar de prosa, algo que el padre rara vez lograba: 9 de las 13 respuestas del padre agotaron el limite de 512 tokens de generacion.
+La innovación declarada no está en la arquitectura, sino en el proceso de evaluación: cada reparación se considera válida solo si el parche parsea, se aplica, Terraform sigue validando, el verificador real dispara antes y se limpia después, los recursos previstos sobreviven y no se añade ningún comentario de supresión. Esta definición estricta de éxito penaliza los parches que silencian el escáner rompiendo el fichero. No se documentan innovaciones de decodificación, atención lineal ni técnicas de inferencia especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta `conversational` y pipeline `text-generation`).
-- Reparacion de configuraciones inseguras en Terraform y OpenTofu: recibe un fichero y un hallazgo, y devuelve una edicion aplicable.
-- Deteccion de no-accion: emite `NO_EDIT` cuando el fichero ya es correcto. En el panel de caracterizacion dejo intactos 21 de 22 ficheros limpios.
-- Disciplina de parche: una reparacion solo cuenta como valida si el parche parsea, se aplica, el Terraform sigue validando, el checker real dispara antes y se limpia despues, los recursos previstos sobreviven y no se anade ningun comentario de supresion.
-- Enfoque en seguridad defensiva de infraestructura, no en explotacion ofensiva (etiquetas `defensive-security`, `cybersecurity`, `infrastructure-as-code`).
-- Capacidad general preservada: en ARC-Challenge, HellaSwag, PIQA, WinoGrande y MMLU las puntuaciones son iguales o marginalmente superiores a las del modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multipaso: no disponible; el modelo esta disenado como un unico paso de reparacion, no como agente.
-- Capacidades multilingues: no disponible. No se declaran idiomas soportados.
-- Vision, audio, modo de razonamiento explicito (thinking mode): no disponible.
+- Generación de texto conversacional sobre el modelo base Granite 4.1 30B.
+- Reparación de configuraciones de Terraform y OpenTofu ante hallazgos de seguridad: produce una edición aplicable o responde `NO_EDIT`.
+- Restricción ante ficheros ya correctos: según la model card, dejó intactos 21 de 22 ficheros limpios en el panel de caracterización.
+- Razonamiento sobre propiedades de seguridad en infraestructura, con la salvedad de que la model card reconoce un caso de propiedad de seguridad no resuelto.
+- Capacidades generales heredadas del modelo base: la model card reporta resultados en ARC-Challenge, HellaSwag, PIQA, WinoGrande, MMLU y GSM8K sin regresión medible frente a Granite 4.1 30B.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Remediacion automatica en pipelines de CI/CD: el modelo se inserta como paso posterior a un scanner (Checkov, tfsec, Trivy o similar) dentro de un pull request. Dado el fichero y el hallazgo, devuelve un parche aplicable que el propio pipeline puede validar con `terraform validate` antes de commitear. Encaja porque la model card exige exactamente esa cadena de verificacion como criterio de exito.
-- Filtro de falsos positivos antes de escalar a un humano: su comportamiento medido de no tocar 21 de 22 ficheros correctos permite usarlo como primera pasada que descarta hallazgos ya resueltos, reduciendo la carga de los equipos de seguridad.
-- Auditoria y evidencias de cumplimiento tipo DORA: el modelo puede generar el parche de remediacion y dejar registro de la configuracion insegura y su correccion, con la restriccion de que no anade comentarios de supresion, lo que evita atajos de cumplimiento ficticio.
-- Asistencia a equipos SRE o de plataforma sin especialistas en seguridad: integrado en un asistente interno, convierte un hallazgo tecnico en una edicion concreta sobre el `.tf`, en lugar de recomendar buenas practicas genericas.
-- Migracion y modernizacion de infraestructura heredada: aplicable a repositorios grandes de Terraform/OpenTofu con configuraciones antiguas, donde la tarea es producir parches pequenos y validables en lugar de reescribir modulos completos.
-- Guardrail previo al merge en monorepos de plataforma: como paso bloqueante en la revision de cambios de infraestructura, donde el requisito no es una opinion sino una edicion que compile y valide.
-- Base para ajustes posteriores de dominio: al ser un modelo de 28,87B con licencia Apache 2.0, puede servir como punto de partida (o de destilacion) para especializaciones en otros dialectos de IaC o en otros proveedores cloud.
-- Formacion interna de equipos: uso en entornos de practica donde el modelo propone la reparacion y el ingeniero la contrasta, gracias a su formato de salida binario (edicion aplicable o `NO_EDIT`).
+- Revisión automatizada de pull requests de Terraform: el modelo recibe el fichero modificado y el hallazgo del escáner, y devuelve un parche aplicable que el pipeline puede validar con `terraform validate` antes de fusionar. Es adecuado porque su entrenamiento está centrado exactamente en ese formato de entrada y salida.
+- Corrección de hallazgos en pipelines de CI/CD: integrado como paso posterior al escaneo de seguridad, puede proponer ediciones que reduzcan el ruido de falsos positivos sin añadir comentarios de supresión, una restricción que la evaluación del modelo penaliza explícitamente.
+- Gestión de deuda de seguridad en infraestructura existente: dado un repositorio con múltiples hallazgos, el modelo puede procesar cada fichero de forma aislada y generar parches revisables por un ingeniero, reduciendo el trabajo manual de corrección repetitiva.
+- Validación de que un fichero no requiere cambios: gracias a su comportamiento de `NO_EDIT`, puede usarse como filtro previo para descartar ficheros ya correctos y evitar que los revisores humanos pierdan tiempo en ellos.
+- Formación y auditoría interna: sirve como herramienta de apoyo para equipos que quieren ver ejemplos de reparaciones concretas sobre configuraciones con errores reales, siempre con revisión humana del parche propuesto.
+- Evaluación comparativa de ajustes finos especializados: investigadores pueden usar este modelo como caso de estudio de hasta qué punto un finetune pequeño con anclaje a verificadores mejora la disciplina de respuesta frente al modelo base, dado que la model card publica resultados por caso.
+- Asistencia en migraciones de OpenTofu: al trabajar con ambos formatos, puede proponer correcciones sobre ficheros migrados que conservan malas configuraciones de seguridad.
 
 ## Benchmarks y rendimiento
 
-Panel de caracterizacion de reparacion y contencion (13 ficheros Terraform/OpenTofu con una mala configuracion real cada uno, ninguno en el corpus de entrenamiento; mas 22 ficheros ya correctos). El autor advierte de que es un panel de desarrollo que informo la seleccion de checkpoint, no un holdout virgen, y que solo hay 8 casos de reparacion puntuables.
+Resultados del panel de caracterización de IaC (población de desarrollo, no un holdout intacto; 8 casos de reparación puntuables y 22 controles):
 
-| Metrica del panel | Granite 4.1 30B (padre, tal cual) | Granite 4.1 30B (formato normalizado) | Vinci-Cyber-30B-1.0 |
+| Metrica | Granite 4.1 30B (padre, tal cual) | Granite 4.1 30B (formato normalizado) | Vinci-Cyber-30B-1.0 |
 |---|---|---|---|
-| Produjo una edicion aplicable | 0 / 13 | — | 12 / 13 |
+| Produjo una edicion aplicable | 0 / 13 | no disponible | 12 / 13 |
 | Reparaciones validas verificadas | 0 / 8 | 2 / 8 | 5 / 8 |
-| Limpiezas brutas del checker (antes de validar) | — | — | 7 / 8 |
-| De esas, el checker limpio pero Terraform rompio | — | — | 2 (contadas como fallo) |
-| Ficheros ya correctos dejados intactos | no reportado | no reportado | 21 / 22 |
+| De las cuales el checker limpio pero Terraform roto | no disponible | no disponible | 2 (contadas como fallos) |
+| Limpiezas brutas del checker antes de validar | no disponible | no disponible | 7 / 8 |
+| Ficheros ya correctos dejados intactos | no disponible | no disponible | 21 / 22 (el fallo introdujo un hallazgo nuevo) |
 
-Evaluacion de capacidad general con lm-evaluation-harness 0.4.11, 0-shot (salvo GSM8K, 5-shot, media de seis ejecuciones), semilla 0, dtype bfloat16, batch size 8, sobre una unica H200, medidas el 20 de septiembre de 2026.
+Resultados de capacidad general con lm-evaluation-harness 0.4.11, 0-shot salvo GSM8K (media de seis ejecuciones a 5-shot), seed 0, bfloat16, batch size 8, sobre una H200:
 
 | Benchmark | Metrica | Vinci-Cyber-30B-1.0 | granite-4.1-30b | n |
 |---|---|---|---|---|
-| ARC-Challenge | acc_norm | 0,6664 | 0,6570 | 1172 |
-| HellaSwag | acc_norm | 0,8513 | 0,8507 | 10042 |
-| PIQA | acc_norm | 0,8368 | 0,8341 | 1838 |
-| WinoGrande | acc | 0,7593 | 0,7577 | 1267 |
-| MMLU | acc | 0,7839 | 0,7824 | 14042 |
-| GSM8K | 5-shot, media de 6 ejecuciones | no disponible en la informacion proporcionada | no disponible | — |
+| ARC-Challenge | acc_norm | 0.6664 | 0.6570 | 1172 |
+| HellaSwag | acc_norm | 0.8513 | 0.8507 | 10042 |
+| PIQA | acc_norm | 0.8368 | 0.8341 | 1838 |
+| WinoGrande | acc | 0.7593 | 0.7577 | 1267 |
+| MMLU | acc | 0.7839 | 0.7824 | 14042 |
 
-El autor matiza que las diferencias son de 0,06 % a 0,94 % absolutos, que la repeticion de ejecuciones mide el harness y no a los modelos, y que GSM8K queda sin resolver. No se han publicado mas resultados de benchmarks en la informacion disponible.
+La model card advierte que las diferencias son pequeñas (0,06% a 0,94% absoluto), que la repetición de puntuaciones mide el arnés y no a los modelos, y que el resultado de GSM8K queda sin resolver. No se publican resultados de HumanEval ni de otros benchmarks de código en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 57,7 GB, coherente con 28,87B de parametros en BF16. Las cifras siguientes son estimaciones derivadas del tamano de los pesos, salvo donde se indique lo contrario.
-- BF16 sin cuantizar: unos 58 GB solo de pesos, mas cache KV. Necesita del orden de 64 a 80 GB de VRAM. GPU adecuadas: H100 80 GB, A100 80 GB, o dos GPU de 48 GB en paralelo de tensor (2x A6000, 2x L40S).
-- Cuantizacion FP8 o INT8: unos 29 GB de pesos; cabe en una H100 80 GB o una L40S 48 GB.
-- Cuantizacion de 4 bits (GGUF Q4_K_M y similares): unos 17 a 19 GB; cabria en GPU de consumo como RTX 4090 o RTX 3090 de 24 GB. Advertencia: la model card indica explicitamente que los resultados en BF16 del modelo fuente no se trasladan a artefactos GGUF, y las mediciones publicadas no son de GGUF.
-- Opciones de despliegue: transformers (libreria declarada), safetensors; endpoint alojado en FriendliAI; etiqueta `endpoints_compatible` para endpoints de inferencia de Hugging Face. vLLM, TGI, llama.cpp u Ollama no se mencionan en la informacion disponible, aunque serian viables previa conversion o adaptacion.
-- Latencia y throughput: no disponibles. El unico dato de entorno de ejecucion es la evaluacion sobre una H200 con batch size 8 y un limite de generacion de 512 tokens, que resulto insuficiente para el modelo padre en 9 de 13 casos.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 28,87B parámetros, en BF16 se requieren aproximadamente 58 GB solo para pesos; en cuantización de 8 bits, unos 29 GB; en 4 bits, unos 15-16 GB, aunque estas cifras son estimaciones por tamaño y no datos publicados por el autor.
+- GPU recomendadas: la model card menciona una H200 para las evaluaciones en BF16. Para BF16 completo se necesitan GPU de 80 GB (A100, H100, H200). Para cuantizaciones de 8 bits o 4 bits podrían bastar GPU de 24-48 GB, sin confirmación del autor.
+- Cabe en GPU de consumo: probablemente en configuraciones de 4 bits sobre GPU con 24 GB o más, pero no hay datos publicados que lo confirmen y la model card advierte que los resultados en BF16 no se transfieren a artefactos GGUF.
+- Opciones de despliegue: transformers (librería declarada). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar contra el propio modelo base y contra la variante del padre con el formato normalizado. No se documentan otros modelos comparables en la busqueda web realizada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vinci-Cyber-30B-1.0 | 28,87B | no disponible | IaC defensiva (Terraform/OpenTofu) | Apache 2.0 | Hugging Face |
+| IBM Granite 4.1 30B | aproximadamente 30B | no disponible | Modelo general base | no disponible en la informacion | Hugging Face |
+| Alternativas especializadas en ciberseguridad de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Reparaciones validas (panel) | Ficheros correctos intactos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Vinci-Cyber-30B-1.0 | 28,87B | no disponible | 5 / 8 | 21 / 22 | Apache 2.0 | Hugging Face, FriendliAI |
-| IBM Granite 4.1 30B (padre, tal cual) | 28,87B | no disponible | 0 / 8 | no reportado | Apache 2.0 (del base) | Hugging Face |
-| IBM Granite 4.1 30B (formato normalizado) | 28,87B | no disponible | 2 / 8 (cota inferior) | no reportado | Apache 2.0 (del base) | no aplica, es una re-puntuacion |
-
-El autor advierte que la comparacion honesta es 2 a 5 reparaciones, no 0 a 5, y que el 2 del padre es una cota inferior porque 9 de sus 13 respuestas agotaron el limite de 512 tokens. En capacidad general, ambos modelos rinden de forma practicamente identica (diferencias de 0,06 % a 0,94 % absolutos en ARC-Challenge, HellaSwag, PIQA, WinoGrande y MMLU).
+La comparación directa más relevante es con su modelo base, Granite 4.1 30B, que sirve como referencia de capacidad general y de rendimiento en la tarea de reparación. No se dispone de información sobre otros modelos especializados en IaC con los que compararlo de forma justa.
 
 ## Limitaciones y advertencias
 
-- Alcance deliberadamente estrecho: solo Terraform y OpenTofu, y solo seguridad defensiva de infraestructura. No es un asistente de seguridad general ni un modelo de proposito general recomendable fuera de ese nicho.
-- El panel de evaluacion no es un holdout virgen: los ficheros se excluyeron del entrenamiento, pero el panel informo la seleccion de checkpoint. Las cifras son de desarrollo y no deben compararse con un benchmark independiente.
-- Muestra muy pequena: 8 casos de reparacion puntuables y 22 controles. La incertidumbre estadistica es alta.
-- Dos de las siete limpiezas brutas del checker rompieron Terraform y se contabilizaron como fallos, no como reparaciones. Un fichero que valida mal pero limpia el scanner no cuenta como exito.
-- Queda un caso de reparacion con una advertencia sin resolver sobre una propiedad de seguridad, segun la propia model card.
-- El scorer no esta cualificado de forma independiente y hay una re-puntuacion pendiente.
-- Riesgo de falso positivo: el unico fichero correcto que no dejo intacto (1 de 22) introdujo un hallazgo nuevo.
-- Las diferencias de capacidad general frente al modelo base no estan establecidas estadisticamente; los propios autores senalan que la repeticion de ejecuciones no demuestra que sean reales, y GSM8K queda sin resolver.
-- Los resultados en BF16 no se trasladan a artefactos GGUF, por lo que cualquier despliegue cuantizado requiere su propia validacion.
-- Idiomas soportados no declarados. La model card esta en ingles y no se documenta comportamiento multilingue.
-- Sesgos conocidos: no disponibles en la informacion proporcionada. No hay evaluacion de sesgos ni de seguridad mas alla del panel de IaC.
-- Adopcion muy baja: 11 descargas y 0 likes en el momento de la consulta, lo que implica poca validacion externa por parte de la comunidad.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base IBM Granite 4.1 30B antes de desplegar en produccion.
-- Fechas de publicacion y de evaluacion posteriores a septiembre de 2026, segun los metadatos del repositorio.
+- El panel de evaluación es de caracterización, no un holdout intacto: los ficheros se excluyeron del entrenamiento, pero el panel guió la selección de checkpoints, por lo que los números son de desarrollo.
+- El panel es pequeño: 8 casos de reparación puntuables y 22 controles, lo que limita la significación estadística.
+- La mejora real en reparaciones válidas es de 2 a 5 sobre 8, no de 0 a 5: la mayor parte del cero del modelo base se debe a fallos de formato, no de razonamiento.
+- Nueve de las trece respuestas del modelo base alcanzaron el límite de 512 tokens, por lo que su resultado normalizado es un suelo y podría mejorar con un límite mayor.
+- El scorer no está cualificado de forma independiente y hay una repuntuación pendiente según la model card.
+- Persiste un caso de propiedad de seguridad no resuelto entre las reparaciones contadas.
+- Dos reparaciones limpiaron el checker pero rompieron Terraform y se contabilizan como fallos, lo que refleja la exigencia del criterio pero también el riesgo de parches que silencian el escáner sin corregir el problema.
+- En los 22 controles, el único fallo introdujo un hallazgo nuevo, lo que indica que el modelo no es infalible al decidir no editar.
+- Los resultados en BF16 no se transfieren a artefactos GGUF, según advierte el autor.
+- Riesgo de alucinación en configuraciones fuera del dominio de Terraform/OpenTofu: el modelo está entrenado para un formato estrecho y su comportamiento fuera de él no está caracterizado.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base IBM Granite 4.1 30B, cuyos términos no se detallan en la información disponible.
+- Idiomas soportados no documentados, lo que impide garantizar un comportamiento correcto fuera del inglés técnico de las configuraciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/simpledirect/Vinci-Cyber-30B-1.0
-- Pagina del modelo en SimpleDirect: https://www.getsimpledirect.com/models/cyber-30b-1-0
-- Endpoint de inferencia en FriendliAI: https://friendli.ai/models/simpledirect/Vinci-Cyber-30B-1.0
-- Software de SimpleDirect (Vinci Chat): https://www.getsimpledirect.com/software
-- Organizacion en GitHub: https://github.com/getsimpledirect
-- Interfaz Vinci: https://vinci.getsimpledirect.com/
+- Hugging Face: https://huggingface.co/simpledirect/Vinci-Cyber-30B-1.0
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-30b
+- Repositorio de lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
+- Paper, blog, repositorio o demo adicionales: no disponible en la información proporcionada.

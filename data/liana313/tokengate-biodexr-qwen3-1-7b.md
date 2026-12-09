@@ -2,91 +2,91 @@
 
 ## Resumen
 
-TokenGate BioDEX-Reactions es un adaptador publicado por el usuario `liana313` sobre el modelo base Qwen/Qwen3-1.7B. No se trata de un modelo entrenado desde cero, sino de un artefacto de inferencia eficiente compuesto por dos piezas que se cargan de forma conjunta: una capa *gate* aprendida (`gate_step12000.pt`) que poda tokens de la KV-cache de extremo a extremo, y un adaptador LoRA (`lora_step12000.pt`, r16 a32 sobre las proyecciones q/v de todas las capas). El conjunto se ha entrenado sobre la tarea oficial BioDEX-Reactions, orientada a la extraccion de terminos de reacciones adversas MedDRA con metrica de F1 exact-match.
+TokenGate BioDEX-Reactions es un adaptador LoRA (r16, alpha 32, aplicado a las proyecciones q y v de todas las capas) acompañado de una puerta de poda de tokens sobre la KV-cache, entrenados sobre el modelo base Qwen/Qwen3-1.7B. Lo desarrolla el usuario liana313 en el marco del proyecto TokenGate, y su propósito es reducir el coste de inferencia en contextos largos descartando entradas de la KV-cache que no aportan a la tarea, sin reentrenar el modelo completo. El checkpoint publicado (step 12000) es exactamente el que se empleó en los benchmarks del artículo asociado, arXiv:2610.26754.
 
-La relevancia del checkpoint es doble. Por un lado, ataca uno de los cuellos de botella reales del despliegue de modelos con ventanas de contexto largas: el coste de memoria y de computo asociado a la KV-cache, que crece linealmente con la longitud de la secuencia. Por otro, lo hace con un mecanismo aprendido en lugar de heuristicas fijas de *token pruning*, lo que en principio permite adaptar la politica de descarte al dominio concreto de la tarea.
+El modelo está especializado en la tarea BioDEX-Reactions: extracción de términos de reacciones adversas a medicamentos según el vocabulario MedDRA, evaluada con F1 de coincidencia exacta sobre conjuntos. No es un modelo de propósito general, sino un artefacto de investigación que demuestra que una puerta aprendida de poda de tokens puede mantener la calidad de la tarea con una fracción de la KV-cache. Su relevancia actual reside en el interés por técnicas de eficiencia en inferencia de contexto largo (poda de KV-cache, atención dispersa) aplicadas a modelos pequeños desplegables en hardware modesto.
 
-El autor indica que se trata del checkpoint exacto (paso 12000 de una receta iso convergida) empleado en los benchmarks del paper asociado, arXiv:2610.26754. Sin embargo, en la informacion disponible no se incluyen los resultados numericos de dichos benchmarks, el detalle de la composicion del dataset de entrenamiento ni las cifras de contexto soportadas por el adaptador. El repo ocupa 0,2 GB y, en el momento de la consulta, acumula 2 descargas y 0 *likes*.
+El repositorio ocupa 0,2 GB y contiene dos ficheros emparejados por nombre: `gate_step12000.pt` y `lora_step12000.pt`. La carga se realiza a través de la librería TokenGate, que registra en los metadatos de la puerta el modelo base y la capa sobre la que actúa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-1.7B) con capa *gate* de poda de KV-cache y adaptador LoRA (r16 a32, q/v en todas las capas) |
-| Parametros totales | 1,7 B (modelo base Qwen/Qwen3-1.7B); el adaptador LoRA y el gate anaden un numero de parametros no disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el modelo se etiqueta como `long-context` y el gate actua sobre la KV-cache |
-| Tipos de cuantizacion | No disponible; el repo distribuye pesos en `.pt` sin variantes cuantizadas publicadas |
-| Idiomas soportados | No disponible (la metadatos de Hugging Face no declaran idiomas) |
+| Arquitectura | Transformer decoder-only (Qwen3) con puerta aprendida de poda de tokens sobre KV-cache y adaptador LoRA |
+| Parametros totales | 1,7 mil millones (modelo base Qwen3-1.7B); el adaptador LoRA y la puerta añaden un número no especificado de parámetros |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Qwen3-1.7B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`gate_step12000.pt` + `lora_step12000.pt`); requiere descargar por separado los pesos del modelo base Qwen3-1.7B |
+| Formato de pesos | `.pt` (PyTorch) para la puerta y el adaptador LoRA; requiere la librería TokenGate para la carga |
+| Modelo base | Qwen/Qwen3-1.7B |
+| Rango y alpha de LoRA | r16, alpha 32, aplicado a q y v en todas las capas |
+| Checkpoint | step 12000 (receta iso convergida) |
+| Tarea de entrenamiento | BioDEX-Reactions (F1 de coincidencia exacta sobre términos MedDRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto se apoya en un transformer decoder-only denso de 1,7 B parametros (Qwen3-1.7B) al que se superpone un mecanismo de *token pruning* sobre la KV-cache: una capa *gate* que decide, token a token, que entradas de la cache se conservan durante la generacion. El gate se entrena de extremo a extremo y se empareja con un adaptador LoRA de rango 16 y alpha 32 aplicado a las proyecciones de query y value de todas las capas. La model card indica que ambos ficheros se corresponden por nombre (`gate_step12000.pt` + `lora_step12000.pt`) y que el modelo base y la capa del gate quedan registrados en los metadatos del propio gate.
+El sistema se compone de dos piezas entrenadas conjuntamente: una puerta (gate layer 1) que decide, token a token, qué entradas de la KV-cache se conservan durante la generación, y un adaptador LoRA de rango 16 y alpha 32 insertado en las proyecciones query y value de todas las capas del transformer Qwen3-1.7B. La puerta opera de extremo a extremo, es decir, se entrena con la señal de la tarea final en lugar de con una heurística de atención, lo que permite que el modelo aprenda qué información contextual es prescindible para la extracción de reacciones adversas.
 
-El entrenamiento se realiza sobre la tarea oficial BioDEX-Reactions, con F1 de coincidencia exacta sobre terminos de reacciones adversas MedDRA como objetivo. El checkpoint publicado corresponde al paso 12000 de una "receta iso convergida" (*converged iso recipe*), descrita como la empleada en los benchmarks del paper. No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO; por la naturaleza del artefacto (adaptador de tarea sobre un modelo ya alineado) lo mas probable es que el ajuste sea supervisado, pero este punto no se confirma en la documentacion.
-
-La innovacion tecnica destacable es la integracion del gate en el bucle de inferencia mediante la libreria TokenGate, con una API de carga en una sola llamada (`load_model("liana313/tokengate-biodexr-qwen3-1.7b")`). Esto implica una dependencia explicita de codigo externo: los pesos por si solos no son utilizables con un runtime estandar de transformers sin la implementacion del gate.
+El entrenamiento se realizó mediante ajuste supervisado (SFT) sobre la tarea oficial BioDEX-Reactions, con una receta "iso" convergida hasta el paso 12000. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. El autor publica un baseline SFT sin puerta (liana313/tokengate-sftbase-biodexr-qwen3-1.7b) para aislar la contribución de la poda de tokens. La innovación técnica destacable es la poda aprendida de KV-cache como mecanismo de eficiencia en inferencia, orientada a contextos largos.
 
 ## Capacidades
 
-- Generacion de texto condicionada por el modelo base Qwen3-1.7B, con el adaptador LoRA ajustado a la tarea BioDEX-Reactions.
-- Extraccion de entidades biomedicas: identificacion de terminos de reacciones adversas y normalizacion frente al vocabulario MedDRA.
-- Inferencia sobre contextos largos con coste de KV-cache reducido gracias a la poda aprendida de tokens.
-- Capacidad de *thinking* / razonamiento heredada del modelo base Qwen3, sujeta a verificacion porque no se documenta en la model card.
-- Soporte de *tool calling* y function calling: no documentado para este adaptador (el modelo base Qwen3 lo soporta, pero el ajuste de tarea puede haber degradado esta capacidad).
-- Capacidades multilingues: no disponibles; no se declaran idiomas en los metadatos ni en la model card.
-- Modo de investigacion reproducible: el checkpoint permite replicar los experimentos del paper con la version exacta de gate y LoRA.
+- Generación de texto condicionada a la tarea de extracción de reacciones adversas a medicamentos (BioDEX-Reactions).
+- Extracción de entidades normalizadas contra el vocabulario MedDRA, evaluable con F1 de coincidencia exacta.
+- Poda dinámica de la KV-cache durante la inferencia, con reducción del estado de atención retenido.
+- Ajuste fino mediante LoRA sobre las proyecciones q y v, lo que permite cargar el adaptador sobre el modelo base sin modificar los pesos originales.
+- Soporte de contexto largo heredado del modelo base Qwen3-1.7B (longitud concreta no disponible).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, function calling y razonamiento multi-paso en modo agente: no documentado para este checkpoint especializado.
 
 ## Casos de uso
 
-- Farmacovigilancia sobre literatura cientifica: procesar abstracts y articulos completos para extraer y normalizar terminos de reacciones adversas contra MedDRA, aprovechando la poda de KV-cache para manejar documentos largos con menos memoria.
-- Analisis de informes de eventos adversos (ICSR) en pipelines regulados: el adaptador esta ajustado especificamente al esquema de BioDEX-Reactions, lo que reduce el trabajo de formateo de salida frente a un modelo generico.
-- Prototipado de bajo coste en GPU consumer: con 1,7 B parametros y un adaptador de 0,2 GB, el conjunto cabe en tarjetas de 8-12 GB y permite iterar sobre extraccion de entidades sin infraestructura dedicada.
-- Investigacion sobre eficiencia de inferencia: banco de pruebas para medir el ahorro real de memoria y latencia del *token pruning* aprendido frente a la atencion completa sobre el mismo modelo base.
-- Servicio interno de extraccion con contexto largo: despliegue de un endpoint de text-generation que recibe secciones de articulos y devuelve listas estructuradas de terminos, con coste por token inferior al del modelo completo.
-- Generacion de datasets etiquetados: uso del adaptador como etiquetador automatico para preanotar corpus biomedicos que luego se revisan manualmente, acelerando la construccion de conjuntos de entrenamiento.
-- Comparativa de estrategias de compresion: linea base reproducible para evaluar otras politicas de pruning o de cuantizacion sobre Qwen3-1.7B en la misma tarea.
+- Extracción de reacciones adversas en informes farmacovigilantes: el modelo procesa el texto del informe y devuelve los términos MedDRA correspondientes, aprovechando el ajuste específico sobre BioDEX-Reactions para maximizar la coincidencia exacta.
+- Investigación en eficiencia de inferencia: sirve como banco de pruebas reproducible para medir el impacto de la poda de KV-cache frente al baseline SFT sin puerta publicado por el mismo autor.
+- Despliegue en entornos con memoria limitada: al reducir las entradas retenidas en la KV-cache, el sistema disminuye el consumo de memoria durante la generación en contextos largos, lo que facilita su ejecución en GPUs de gama media.
+- Procesamiento por lotes de literatura biomédica: la poda de tokens permite mantener lotes mayores o secuencias más largas en la misma GPU, mejorando el throughput en tareas de extracción masiva.
+- Comparación de arquitecturas de atención dispersa: el par gate + LoRA permite aislar el efecto de la puerta respecto al ajuste supervisado convencional en una tarea con métrica objetiva.
+- Base para adaptaciones a otros dominios de extracción de entidades: la receta (puerta + LoRA sobre Qwen3-1.7B) puede replicarse sobre otros conjuntos de etiquetas normalizadas, aunque requeriría reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el checkpoint es el utilizado en los benchmarks del paper (arXiv:2610.26754), pero no reproduce las cifras de F1 exact-match sobre BioDEX-Reactions, ni mediciones de latencia, throughput o ahorro de memoria de la KV-cache. Para obtener numeros verificables es necesario consultar el paper o el repositorio de TokenGate.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el checkpoint step 12000 es el utilizado en los benchmarks del artículo arXiv:2610.26754 y que la métrica de la tarea es F1 de coincidencia exacta sobre términos MedDRA, pero no se incluyen los valores numéricos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo base 1,7 B): aproximadamente 3,5 GB en fp16, en torno a 1,8-2 GB en int8 y 1-1,2 GB en int4. Estimaciones calculadas a partir del numero de parametros, no publicadas por el autor.
-- El adaptador LoRA y el gate suman 0,2 GB adicionales en el repo, sin cuantizar.
-- GPU recomendadas: cualquier GPU con 8 GB o mas para fp16 (RTX 3060 Ti, RTX 4060 Ti, RTX 3070/4070); A100/H100 no son necesarias por tamano, aunque pueden aportar throughput en despliegues por lotes.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas, siempre que se use la implementacion de TokenGate para el gate.
-- Opciones de despliegue: la via documentada es la libreria TokenGate (`from tokengate import load_model`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y el gate aprendido probablemente requiere integracion especifica en el runtime.
-- Latencia y throughput: no disponibles. El beneficio esperado del *token pruning* crece con la longitud de contexto, pero no se publican mediciones.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 1,7 mil millones de parámetros en precisión de 16 bits se requiere del orden de 3,4 GB solo para los pesos, más el estado de la KV-cache, que la puerta reduce.
+- GPU recomendadas: no especificadas en la información proporcionada; por tamaño, el modelo es apto para GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como para A100/H100 en despliegues por lotes.
+- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño de 1,7 mil millones de parámetros y el repositorio de 0,2 GB, aunque no se confirma en la documentación.
+- Opciones de despliegue: la vía documentada es la librería TokenGate (`from tokengate import load_model`); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tokengate-biodexr-qwen3-1.7b | 1,7 B (+ gate y LoRA) | No disponible (etiquetado long-context) | Poda aprendida de KV-cache + LoRA para BioDEX-Reactions | Apache 2.0 | Hugging Face, 2 descargas |
-| Qwen/Qwen3-1.7B (base) | 1,7 B | No disponible en la informacion proporcionada | Transformer denso de proposito general | Apache 2.0 | Hugging Face, ampliamente utilizado |
-| Alternativas especializadas en pruning de KV-cache | No disponible | No disponible | No disponible | No disponible | No disponible |
+| TokenGate BioDEX-Reactions (este) | 1,7 B + LoRA/puerta | no disponible | Extraccion MedDRA con poda de KV-cache | Apache 2.0 | Hugging Face |
+| TokenGate SFT baseline (liana313) | 1,7 B + LoRA | no disponible | Igual tarea, sin puerta | Apache 2.0 | Hugging Face |
+| Qwen3-1.7B (base) | 1,7 B | no disponible en esta ficha | Proposito general | Apache 2.0 | Hugging Face |
 
-La comparacion relevante es contra el propio modelo base: mismo tamano y licencia, pero sin gate ni adaptador de tarea. El interes del artefacto esta en el ahorro de KV-cache y en la especializacion en BioDEX-Reactions, a costa de una dependencia de codigo y de un ajuste estrecho a un unico dominio. No se dispone de datos de rendimiento comparado con otras propuestas de compresion de cache.
+La comparación directa con el baseline SFT del mismo autor es la más informativa, ya que aísla el efecto de la puerta de poda. Frente a Qwen3-1.7B sin ajustar, este checkpoint sacrifica generalidad a cambio de precisión en la tarea BioDEX-Reactions.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de cifras de benchmark en la model card: no se puede verificar la calidad del adaptador ni el ahorro real de memoria sin ejecutar la evaluacion por cuenta propia.
-- Modelo de nicho y practicamente sin adopcion (2 descargas, 0 likes), lo que implica ausencia de validacion independiente y riesgo de errores no detectados.
-- Dependencia de la libreria TokenGate: los pesos no son cargables con un pipeline estandar de transformers sin la implementacion del gate; conviene revisar la licencia y el mantenimiento de ese repositorio antes de integrarlo en produccion.
-- Ajuste estrecho a BioDEX-Reactions: es esperable cierto olvido catastrofico en tareas generales de generacion, por lo que no deberia usarse como sustituto del modelo base para propositos no biomedicos.
-- Riesgo de alucinacion en la normalizacion de terminos MedDRA: un termino generado con formato correcto pero codigo incorrecto es plausible y requiere validacion contra el vocabulario oficial.
-- Idiomas no declarados: no hay garantia de comportamiento en castellano ni en otras lenguas distintas del ingles biomedico.
-- Cuantizacion no documentada: no se han publicado variantes GGUF ni cuantizadas del gate, y cuantizar un gate aprendido puede alterar la politica de poda y degradar la tarea.
-- Licencia Apache 2.0 permisiva para uso comercial, pero el aviso de attribucion se aplica tanto al adaptador como al modelo base; conviene conservar las notas de licencia de Qwen3-1.7B.
-- La fecha de creacion del repositorio (2026-10-12) y la referencia arXiv deben verificarse antes de citar el trabajo en publicaciones.
+- Modelo altamente especializado: su rendimiento fuera de la tarea BioDEX-Reactions no está documentado y previsiblemente es inferior al del modelo base.
+- No se han publicado métricas de benchmarks en la información disponible, por lo que no es posible verificar cuantitativamente la calidad frente al baseline.
+- Riesgo de alucinación inherente al modelo base Qwen3-1.7B, especialmente en la generación de términos MedDRA no presentes en el texto.
+- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
+- Longitud de contexto efectiva no especificada, y la poda de KV-cache puede degradar tareas que dependan de información distante en el contexto.
+- Requiere la librería TokenGate para la carga; los ficheros `.pt` no son directamente compatibles con pipelines estándar de transformers sin integración adicional.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda validar el comportamiento en el dominio concreto antes de producción.
+- Repositorio con muy pocas descargas (27) y un único like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/liana313/tokengate-biodexr-qwen3-1.7b
-- Paper: https://arxiv.org/abs/2610.26754
-- Repositorio de la libreria TokenGate: https://github.com/tokengate-models/TokenGate
+- Baseline SFT sin puerta: https://huggingface.co/liana313/tokengate-sftbase-biodexr-qwen3-1.7b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Paper: https://arxiv.org/abs/2610.26754
+- Repositorio TokenGate: https://github.com/token-gate-llms/TokenGate

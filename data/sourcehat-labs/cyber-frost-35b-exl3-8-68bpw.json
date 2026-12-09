@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "SourceHat-Labs/Cyber-Frost-35B-EXL3-8.68bpw",
+  "slug": "sourcehat-labs-cyber-frost-35b-exl3-8-68bpw",
+  "author": "SourceHat-Labs",
+  "url": "https://huggingface.co/SourceHat-Labs/Cyber-Frost-35B-EXL3-8.68bpw",
+  "created_at": "2026-12-08T20:16:05.000Z",
+  "updated_at": "2026-12-08T22:38:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "exllamav3",
+  "languages": [],
+  "tags": [
+    "exllamav3",
+    "safetensors",
+    "qwen4_moe",
+    "exl3",
+    "qwen4",
+    "mixture-of-experts",
+    "quantized",
+    "cybersecurity",
+    "1m-context",
+    "text-generation",
+    "conversational",
+    "base_model:Blackfrost-AI/Cyber-Frost-35B",
+    "base_model:quantized:Blackfrost-AI/Cyber-Frost-35B",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 40795777683,
+  "parameters_human": "40.80B",
+  "storage_bytes": 81678493559,
+  "storage_human": "81.7 GB",
+  "context_length": null,
+  "base_model": "Blackfrost-AI/Cyber-Frost-35B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Clement Domingo - SaxX | LinkedIn",
+      "url": "https://fr.linkedin.com/in/clementdomingo",
+      "snippet": "Gentil Hacker et Cyber Diplomate, Clément Domingo, plus connu sous le pseudo de SaxX est… · Expérience : SaxX · Lieu : France …Read more"
+    },
+    {
+      "title": "Yasmine DOUADI - Je décrypte l’actualité Cyber & Tech ... - LinkedIn",
+      "url": "https://fr.linkedin.com/in/yasminedouadi",
+      "snippet": "Je décrypte l’actualité Cyber &amp; Tech pour vous I CEO de RISKINTEL MEDIA,RISK SUMMIT &amp; PurplePill CTF I …Read more"
+    }
+  ]
+}

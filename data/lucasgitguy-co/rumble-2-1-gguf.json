@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/Rumble-2.1-GGUF",
   "created_at": "2026-12-06T06:09:21.000Z",
-  "updated_at": "2026-12-06T06:26:26.000Z",
+  "updated_at": "2026-12-08T16:03:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 101,
   "trending_score": 0,
   "parameters": 10092544,
   "parameters_human": "10.1M",

@@ -5,7 +5,7 @@
   "author": "Ligrenchik",
   "url": "https://huggingface.co/Ligrenchik/bert-base-Daichi_support",
   "created_at": "2026-12-08T11:29:28.000Z",
-  "updated_at": "2026-12-08T11:30:23.000Z",
+  "updated_at": "2026-12-08T14:36:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "transformers",
+    "tensorboard",
     "safetensors",
     "bert",
     "text-classification",
@@ -29,8 +30,8 @@
   "trending_score": 0,
   "parameters": 109490699,
   "parameters_human": "109.5M",
-  "storage_bytes": 437991701,
-  "storage_human": "438 MB",
+  "storage_bytes": 12702005661,
+  "storage_human": "12.7 GB",
   "context_length": null,
   "base_model": "bert-base-uncased",
   "formats": [

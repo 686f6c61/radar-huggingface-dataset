@@ -2,102 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ6e-mtp es una cuantización comunitaria en formato MLX del modelo oficial Qwen/Qwen4-35B-A3B, desarrollada por el usuario strikke mediante la herramienta oMLX 0.8.5 con el esquema oQ6e (nivel 6, asignación de precisión mixta guiada por imatrix). El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales de imagen-texto, publicado por Alibaba Qwen bajo licencia Apache-2.0. Esta versión cuantizada conserva la torre de visión, la cabeza MTP (multi-token prediction) y la tabla PLE n-gram separada, lo que permite su uso con offload a SSD en equipos Apple Silicon.
+Qwen4-35B-A3B-oQ6e-mtp es una cuantizacion comunitaria en formato MLX del modelo Qwen4-35B-A3B, publicado por el usuario strikke. El modelo base lo desarrolla el equipo Qwen (Alibaba) y emplea una arquitectura MoE (mixture of experts) con 56,82 mil millones de parametros totales, de los cuales aproximadamente 3 mil millones se activan por token (de ahi la denominacion A3B). Esta version concreta aplica una cuantizacion mixta de 6 bits (oQ6e, nivel 6 con asignacion guiada por imatrix) mediante la herramienta oMLX 0.8.5, manteniendo la cabeza MTP (multi-token prediction) y la torre de vision.
 
-La relevancia de esta ficha radica en que ofrece un punto de entrada práctico para ejecutar un MoE de gran tamaño en hardware de consumo Apple: 6,86 bits por peso efectivos sobre 56,82 mil millones de parámetros, con un peso en disco de 45,4 GiB y soporte de prefill con activaciones INT8 (A8). Es una cuantización de mayor fidelidad que su hermana oQ4e (unos 13,5 GB más grande y +1,9 bits por peso), pensada para escenarios donde la precisión importa más que el ahorro de memoria.
+El interes de esta ficha radica en que es una de las pocas distribuciones que permite ejecutar un MoE multimodal de gran tamano en Apple Silicon con MLX, preservando capacidades que habitualmente se pierden en las cuantizaciones: decodificacion especulativa via MTP, prefill con activaciones INT8 y offload de la tabla PLE por SSD. El resultado es un modelo de 45,4 GiB en disco con 6,86 bits por peso efectivos, orientado a inferencia local en equipos con memoria unificada amplia.
 
-No se dispone de información sobre la longitud de contexto oficial del modelo base en la documentación proporcionada, por lo que se indica como no disponible en la tabla de especificaciones.
+Se trata, no obstante, de una cuantizacion no oficial: requiere el runtime oMLX (mlx-lm y mlx-vlm por si solos no cargan el tipo `qwen4_moe`) y hereda la licencia Apache-2.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), tipo `qwen4_moe`, con torre de visión y cabeza MTP (Lightning MTP, profundidad 3) |
+| Arquitectura | Transformer MoE multimodal (model_type `qwen4_moe`), con atencion/GDN, expertos enrutados y experto compartido; incluye torre de vision y cabeza MTP |
 | Parametros totales | 56.823.261.843 (56,82 B) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3 B activos, pero no se confirma en la información) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ6e (6 bits mixto con asignación guiada por imatrix): affine 6-bit grupo 32/64, affine 8-bit grupo 64/128, BF16 en torre de visión; media efectiva 6,86 bits/peso |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 (heredada de Qwen/Qwen4-35B-A3B) |
-| Formato de pesos | safetensors (10 shards), librería mlx; tokenizer compatible sin `trust_remote_code` |
+| Parametros activos | Aproximadamente 3 B por token (denominacion A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | oQ6e: affine 6-bit grupo 32 (tabla n-gram), affine 6-bit grupo 64 (expertos enrutados, atencion/GDN), affine 8-bit grupo 64 y 128 (embeddings, lm_head, hiperconexiones, experto compartido), BF16 (torre de vision); 6,86 bits/peso efectivos |
+| Idiomas soportados | Ingles, chino y multilingue |
+| Licencia | Apache-2.0 (heredada de Qwen/Qwen4-35B-A3B) |
+| Formato de pesos | Safetensors (10 shards), libreria MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con capacidades multimodales de imagen-texto, identificado con `model_type: qwen4_moe`. Incluye una torre de visión (mantenida en BF16 en esta cuantización) y una cabeza de predicción multi-token (MTP) de tipo Lightning con profundidad 3, que permite decodificación especulativa y aceleración de la generación. La cuantización conserva además una tabla PLE n-gram separada, diseñada para offload a SSD mediante mmap en el runtime oMLX.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mixture of experts con 56,82 B de parametros totales y unos 3 B activos por token. La model card de esta cuantizacion menciona componentes concretos: expertos enrutados, un experto compartido con su compuerta, capas de atencion y GDN, hiperconexiones y una tabla PLE (probablemente positional/lookup embeddings) que se mantiene en un fichero separado para permitir offload por SSD mediante mmap. Incorpora ademas una torre de vision, lo que lo convierte en un modelo image-text-to-text, y una cabeza MTP (multi-token prediction) de profundidad 3, denominada Lightning MTP en el ecosistema oMLX.
 
-La distribución de bits es explícita: 20,48 B parámetros en n-gram affine 6-bit (grupo 32, 7,00 bits/peso efectivos), 33,02 B en affine 6-bit (grupo 64, 6,50 bits/peso) para expertos enrutados y atención/GDN, 2,73 B en affine 8-bit (grupo 64, 8,50 bits/peso) para embeddings, lm_head, hyper-connections y compuertas, 0,13 B en affine 8-bit (grupo 128) para el MLP del experto compartido, y 0,47 B en BF16 para la torre de visión. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo base en la documentación proporcionada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica destacable de esta distribucion es la cuantizacion mixta por capas: los pesos mas sensibles (embeddings, lm_head, hiperconexiones, compuerta del experto compartido) se mantienen en 8 bits, la torre de vision en BF16 y el resto en 6 bits, con grupos de 32 o 64 elementos. La cabeza MTP se preserva para permitir decodificacion especulativa, y se soporta prefill con activaciones INT8 (A8) a partir de 128 tokens.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (image-text-to-text), con torre de visión integrada.
-- Razonamiento con modo de pensamiento (thinking mode) activable, con presupuesto configurable de tokens.
-- Razonamiento matemático y resolución de problemas (GSM8K) con buen rendimiento en modo thinking.
-- Predicción multi-token (MTP) para decodificación especulativa y mayor throughput.
-- Soporte de prefill con activaciones INT8 (A8) para acelerar la fase de prefill.
-- Capacidades multilingües (inglés, chino y multilingüe en general).
-- Compatible con API OpenAI a través del runtime oMLX.
-- Cuantización de KV cache configurable (turboquant_kv con esquema affine8 a 8 bits).
+- Generacion de texto y razonamiento, con modo de pensamiento (thinking) activable y presupuesto configurable de tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de vision conservada en BF16.
+- Razonamiento matematico: resultados altos en GSM8K segun los benchmarks del autor.
+- Decodificacion especulativa mediante cabeza MTP con profundidad adaptativa maxima de 3.
+- Capacidades multilingues limitadas a ingles, chino y otros idiomas segun el modelo base.
+- Soporte de cuantizacion de KV cache (TurboQuant affine8 a 8 bits) para reducir memoria en contextos largos.
+- Offload de la tabla PLE a SSD por mmap para aliviar el uso de memoria unificada.
+- No se documenta explicitamente soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia conversacional local en Apple Silicon: el modelo puede gestionar diálogos multi-turno con modo thinking activable, aprovechando la cuantización de 6,86 bits/peso para caber en equipos con 64 GB de memoria unificada.
-- Análisis de imágenes y documentos: al conservar la torre de visión en BF16, permite tareas de image-text-to-text como descripción de imágenes, extracción de información de capturas o respuesta a preguntas sobre documentos visuales.
-- Razonamiento matemático y resolución de problemas: con el modo thinking activado alcanza un 98 % en GSM8K en el harness del autor, adecuado para tutoría o verificación de cálculos.
-- Prototipado de agentes con API compatible OpenAI: el runtime oMLX expone un endpoint OpenAI-compatible, lo que facilita integrar el modelo en pipelines existentes de agentes y tool calling.
-- Investigación en cuantización y evaluación de MoE: la distribución de bits documentada y los benchmarks con 100 muestras por suite permiten reproducir y comparar el efecto de la cuantización frente a BF16 o a la variante oQ4e.
-- Despliegue en estaciones de trabajo Apple para tareas de generación de texto de alta calidad sin depender de la nube, con offload de la tabla PLE a SSD para liberar memoria unificada.
-- Evaluación comparativa de fidelidad de cuantización: útil para equipos que necesitan decidir entre oQ4e (más ligero) y oQ6e (mayor fidelidad) según su presupuesto de memoria.
+- Inferencia local en Apple Silicon de gama alta: un Mac con 64 GB de memoria unificada puede cargar los 45,4 GiB del modelo y servirlo mediante `omlx serve` con API compatible con OpenAI, lo que permite trabajar sin conexion ni coste por token.
+- Asistente multimodal en escritorio: al conservar la torre de vision, puede describir imagenes, responder preguntas sobre capturas o extraer informacion de documentos escaneados en un flujo local.
+- Razonamiento matematico asistido: con GSM8K en torno al 96-97 %, es adecuado para resolver problemas aritmeticos paso a paso activando el modo thinking con un presupuesto de 8.192 tokens.
+- Prototipado de agentes con decodificacion especulativa: la cabeza MTP preservada permite acelerar la generacion en tareas de razonamiento multi-paso, util para experimentar con pipelines agenticos antes de migrar a infraestructura de servidor.
+- Evaluacion comparativa de cuantizaciones: al existir un hermano oQ4e con el mismo layout, sirve para medir el impacto de la precision (6,86 frente a aproximadamente 5 bits/peso) en tareas de razonamiento de cola larga.
+- Procesamiento de documentos bilingues ingles-chino: el soporte nativo de ambos idiomas lo hace util para traduccion y resumen de documentacion tecnica en entornos de investigacion.
+- Servicio de chat con contexto largo: la cuantizacion de KV cache a 8 bits y el offload PLE permiten mantener conversaciones multi-turno en memoria limitada, aunque la longitud exacta de contexto no esta documentada.
 
 ## Benchmarks y rendimiento
 
-Resultados del harness de precisión de oMLX del autor (100 muestras sembradas por suite, greedy determinista, batch 1, MTP + A8 activados, máquina M5 Pro de 64 GB):
+Resultados del arnes de precision de oMLX, 100 muestras sembradas por suite, greedy determinista, batch 1, MTP y A8 activados, ejecutados en un M5 Pro con 64 GB. El modo thinking-off usa presupuestos por defecto (128 tokens, 512 en GSM8K) y el thinking-on un presupuesto de 8.192 tokens.
 
-| Suite | Thinking off | Tiempo | Thinking on | Tiempo |
-|---|---:|---:|---:|---:|
-| MMLU | 69,0 % | 1m 23s | 89,0 % | 8m 04s |
-| HellaSwag | 93,0 % | 0m 36s | 94,0 % | 3m 10s |
-| ARC-Challenge | 87,0 % | 0m 38s | 96,0 % | 1m 37s |
-| WinoGrande | 77,0 % | 0m 36s | 92,0 % | 6m 13s |
-| GSM8K | 96,0 % | 3m 57s | 98,0 % | 6m 31s |
-| TruthfulQA | 82,0 % | 0m 36s | 93,0 % | 8m 55s |
-| Media | 84,0 % | 7m 46s | 93,7 % | 34m 30s |
+| Suite | Thinking off | Thinking on |
+|---|---:|---:|
+| MMLU | 72,0 % | 88,0 % |
+| HellaSwag | 93,0 % | 94,0 % |
+| ARC-Challenge | 87,0 % | 96,0 % |
+| WinoGrande | 77,0 % | 90,0 % |
+| GSM8K | 96,0 % | 97,0 % |
+| TruthfulQA | 82,0 % | 91,0 % |
+| Media | 84,5 % | 92,7 % |
 
-El autor advierte de una varianza de ±3-4 pp por el tamaño muestral reducido (n=100) y señala que la variante oQ4e medida con 500 muestras obtuvo 85,0 % off / 93,6 % on, equivalente dentro del ruido. No se han publicado resultados de benchmarks del modelo base BF16 en la información disponible.
+El autor advierte que con 100 muestras por suite la varianza es de mas o menos 3-4 puntos porcentuales, y que el hermano oQ4e obtuvo 86,0 % en off y 93,2 % en on, por lo que ambas cuantizaciones son equivalentes dentro del ruido estadistico. Los tiempos totales fueron de 7 minutos 22 segundos en thinking-off y 24 minutos 1 segundo en thinking-on.
 
 ## Requisitos de hardware
 
-- Memoria: 45,4 GiB en disco (48,72 GB en bytes de tensores); requiere Apple Silicon con memoria unificada suficiente para cargar los pesos y el KV cache. El autor reporta ejecución en un M5 Pro de 64 GB.
-- GPU: exclusivamente Apple Silicon (MLX ≥ 0.29); no compatible con CUDA ni con GPUs NVIDIA.
-- No cabe en GPUs de consumo tipo RTX 4090, ya que el runtime es MLX y no hay backend CUDA para este formato.
-- Despliegue: runtime oMLX ≥ 0.8.5 (runtime Qwen4 `qwen4_moe`, Lightning MTP, prefill A8); `mlx-lm`/`mlx-vlm` upstream no pueden cargar Qwen4 todavía.
-- Ajustes recomendados: `enable_thinking: true`, `mtp_enabled: true`, `mtp_adaptive_max_depth: 3`, `qwen4_ple_ssd_offload: true`, `a8_prefill_enabled: true`, `a8_prefill_min_tokens: 128`, `turboquant_kv_enabled: true` con esquema `affine8` a 8 bits.
-- Latencia y throughput: los tiempos de benchmark del autor (media de 7m 46s con thinking off y 34m 30s con thinking on sobre 600 muestras en 6 suites) dan una idea orientativa del rendimiento en un M5 Pro de 64 GB, pero no se publican cifras de tokens por segundo.
+- Memoria: el repo ocupa 45,4 GiB en disco (48,72 GB de tensores); se necesita memoria unificada suficiente para cargar los pesos mas la KV cache y las activaciones. El autor lo ejecuta en un M5 Pro con 64 GB.
+- Plataforma: exclusivamente Apple Silicon con MLX 0.29 o superior; no hay soporte CUDA ni ROCm en esta distribucion.
+- Runtime: requiere oMLX 0.8.5 o superior; mlx-lm y mlx-vlm por si solos no pueden cargar el tipo `qwen4_moe`.
+- Opciones de despliegue: `omlx serve --model-dir ~/.omlx/models` con API compatible con OpenAI. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Aceleraciones recomendadas: MTP activado con profundidad adaptativa 3, prefill A8 a partir de 128 tokens, KV cache TurboQuant affine8 a 8 bits y offload PLE por SSD.
+- Latencia y throughput: no se publican tokens por segundo; solo se documentan los tiempos totales de las suites de benchmark en el hardware del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ6e-mtp (este) | 56,82 B | no disponible | 6,86 bits/peso, MLX | Apache-2.0 | Hugging Face, requiere oMLX |
-| strikke/Qwen4-35B-A3B-oQ4e-mtp | mismo base | no disponible | ~4,96 bits/peso (13,5 GB menos) | Apache-2.0 | Hugging Face, requiere oMLX |
-| Qwen/Qwen4-35B-A3B (BF16) | 56,82 B | no disponible | BF16 | Apache-2.0 | Hugging Face, modelo oficial |
+| Qwen4-35B-A3B-oQ6e-mtp (esta ficha) | 56,82 B totales, ~3 B activos | No disponible | oQ6e, 6,86 bits/peso | Apache-2.0 | Apple Silicon (MLX) |
+| strikke/Qwen4-35B-A3B-oQ4e-mtp | 56,82 B totales, ~3 B activos | No disponible | oQ4e, ~5 bits/peso | Apache-2.0 | Apple Silicon (MLX) |
+| Qwen/Qwen4-35B-A3B (base) | 56,82 B totales, ~3 B activos | No disponible | BF16 | Apache-2.0 | Multiples (runtime oficial) |
 
-La comparación con modelos de otros fabricantes de tamaño y categoría similares no está disponible en la información proporcionada.
+La comparacion con modelos de otros fabricantes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización comunitaria, no una publicación oficial de Qwen; el autor lo advierte explícitamente.
-- Mayor número de bits reduce el error de cuantización frente a oQ4e, pero no hace el modelo sin pérdidas; el razonamiento de cola larga puede diferir del BF16.
-- Requiere el runtime oMLX ≥ 0.8.5; `mlx-lm`/`mlx-vlm` upstream no cargan Qwen4 todavía, lo que limita la portabilidad.
-- Exclusivo de Apple Silicon; no hay soporte CUDA ni despliegue en GPUs NVIDIA.
-- La torre de visión se mantiene en BF16, lo que añade ~0,94 GB de pesos no cuantizados.
-- Varianza de los benchmarks de ±3-4 pp por usar solo 100 muestras por suite; las cifras deben tomarse como orientativas.
-- Riesgo de alucinación inherente al modelo base; no se documentan sesgos específicos en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar los términos del modelo oficial Qwen4-35B-A3B.
-- El tokenizer carga sin `trust_remote_code`, pero el modelo en sí requiere el remapeo de `qwen4_moe` al runtime oMLX.
+- Es una cuantizacion comunitaria, no una publicacion oficial de Qwen; el soporte depende del autor y del proyecto oMLX.
+- La cuantizacion reduce el error respecto a oQ4e, pero no es sin perdidas: el razonamiento de cola larga puede diferir del modelo en BF16.
+- La torre de vision se mantiene en BF16, lo que concentra en ella una parte desproporcionada del peso en bits.
+- Dependencia estricta del runtime oMLX; no funciona con las librerias estandar mlx-lm o mlx-vlm.
+- Solo esta disponible para Apple Silicon, lo que excluye su uso en servidores con GPU NVIDIA o AMD.
+- La longitud de contexto no esta documentada en la informacion disponible.
+- Cobertura linguistica limitada a ingles, chino y multilingue generico; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion inherente al modelo base; TruthfulQA en torno al 91 % en modo thinking indica que persisten respuestas factualmente incorrectas.
+- No se documentan sesgos especificos, pero al derivar de un modelo entrenado principalmente en ingles y chino es esperable un sesgo cultural y linguistico hacia esos idiomas.
+- La licencia Apache-2.0 permite uso comercial, pero al ser una modificacion conviene conservar los avisos de atribucion del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strikke/Qwen4-35B-A3B-oQ6e-mtp
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante hermana oQ4e: https://huggingface.co/strikke/Qwen4-35B-A3B-oQ4e-mtp
-- Herramienta oMLX: https://github.com/jundot/omlx
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hermano oQ4e: https://huggingface.co/strikke/Qwen4-35B-A3B-oQ4e-mtp
+- Repositorio oMLX: https://github.com/jundot/omlx
+- Leaderboard MMLU thinking off: https://omlx.ai/benchmarks/intelligence/gkwnli7p
+- Leaderboard MMLU thinking on: https://omlx.ai/benchmarks/intelligence/7q7yw6sm
+- Leaderboard HellaSwag thinking off: https://omlx.ai/benchmarks/intelligence/lzhaan1q
+- Leaderboard HellaSwag thinking on: https://omlx.ai/benchmarks/intelligence/ksv1ehfe
+- Leaderboard ARC-Challenge thinking off: https://omlx.ai/benchmarks/intelligence/jsz6zgi1
+- Leaderboard ARC-Challenge thinking on: https://omlx.ai/benchmarks/intelligence/yrjg3xcm
+- Leaderboard WinoGrande thinking off: https://omlx.ai/benchmarks/intelligence/1l7ag1vc
+- Leaderboard WinoGrande thinking on: https://omlx.ai/benchmarks/intelligence/vwhe20m6
+- Leaderboard GSM8K thinking off: https://omlx.ai/benchmarks/intelligence/xyhcnkp7
+- Leaderboard GSM8K thinking on: https://omlx.ai/benchmarks/intelligence/94dd304e
+- Leaderboard TruthfulQA thinking off: https://omlx.ai/benchmarks/intelligence/vv0x1wqk
+- Leaderboard TruthfulQA thinking on: https://omlx.ai/benchmarks/intelligence/e601b0rf

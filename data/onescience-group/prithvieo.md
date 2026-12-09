@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Prithvi-EO-2.0 es un modelo fundacional para datos de observación de la Tierra multi-temporales, desarrollado conjuntamente por IBM, NASA y el Jülich Supercomputing Centre. El modelo codifica series temporales multiespectrales HLS (Harmonized Landsat Sentinel-2), fechas de adquisición de las imágenes y ubicaciones geográficas en representaciones unificadas, y reconstruye parches espacio-temporales enmascarados mediante un autoencoder enmascarado (MAE). Está diseñado para tareas de clasificación, segmentación semántica, regresión y monitorización de cambios ambientales en el ámbito de la teledetección.
+Prithvi-EO-2.0 es un modelo fundacional para observación de la Tierra multi-temporal desarrollado conjuntamente por IBM, NASA y el Jülich Supercomputing Centre. Codifica series temporales multiespectrales del producto HLS (Harmonized Landsat Sentinel-2), junto con metadatos de adquisición (año, día del año, latitud y longitud), en representaciones unificadas mediante un Transformer con autoencoder enmascarado 3D. Está diseñado para tareas de clasificación, segmentación semántica, regresión y monitorización de cambios ambientales sobre imágenes de teledetección.
 
-El modelo se entrenó con 4,2 millones de muestras globales de cuatro instantes temporales procedentes del conjunto de datos HLS de la NASA. La arquitectura combina un Transformer que codifica conjuntamente información espacial y temporal, con un MAE 3D para la reconstrucción de parches multiespectrales. IBM y NASA han publicado versiones oficiales de 100M, 300M y 600M de parámetros, además de variantes con codificaciones temporales y de ubicación (TL). Este repositorio concreto de OneScience-Group es una implementación de ingeniería independiente y reducida, no compatible con los pesos oficiales.
+El modelo se entrenó sobre 4,2 millones de muestras globales con cuatro pasos temporales cada una, procedentes del dataset HLS de NASA. Cada muestra contiene seis bandas espectrales comunes (Blue, Green, Red, Narrow NIR, SWIR1 y SWIR2) con dimensiones espaciotemporales de 4×224×224. La versión publicada en este repositorio de Hugging Face es una implementación de ingeniería reducida e independiente, orientada a validar el flujo completo de entrenamiento, inferencia y evaluación con datos sintéticos; no incluye pesos oficiales ni es compatible con ellos.
 
-La relevancia actual del modelo radica en su capacidad para abordar problemas de teledetección con una única arquitectura preentrenada, eliminando la necesidad de entrenar modelos específicos para cada tarea. Su licencia Apache 2.0 permite uso comercial y modificación, lo que facilita su adopción en entornos de producción y de investigación.
+La relevancia de este modelo radica en su enfoque multi-temporal: a diferencia de los modelos de visión por satélite de una sola imagen, Prithvi-EO-2.0 aprende dinámicas temporales y contexto geográfico, lo que lo hace adecuado para seguimiento de cultivos, respuesta a desastres y análisis de ecosistemas. La licencia Apache 2.0 facilita su adopción en entornos comerciales y de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Masked Autoencoder 3D |
-| Parametros totales | 100M, 300M y 600M (versiones oficiales); la implementacion de este repositorio es reducida |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (procesa 4 instantes temporales de 224x224 pixeles) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (etiquetas y documentacion; los datos son numericos) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (el repositorio no incluye pesos; los oficiales estan en Hugging Face) |
+| Arquitectura | Transformer con autoencoder enmascarado 3D (Masked Autoencoder) para parches espaciotemporales |
+| Parametros totales | Configuraciones oficiales de 100M, 300M y 600M (la version tiny no especifica cifra); este repositorio es una implementacion reducida sin pesos oficiales |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como contexto de texto; entrada de 4 pasos temporales × 6 bandas × 224×224 píxeles |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (metadatos y documentacion); el modelo procesa datos de teledeteccion, no texto |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Checkpoints PyTorch (`.pt`); los pesos oficiales se distribuyen via Hugging Face y TerraTorch |
 
 ## Arquitectura y entrenamiento
 
-Prithvi-EO-2.0 utiliza un Transformer como codificador principal que procesa conjuntamente las dimensiones espaciales y temporales de los datos HLS. Cada muestra de entrenamiento consta de cuatro instantes temporales con seis bandas espectrales (Blue, Green, Red, Narrow NIR, SWIR1 y SWIR2), normalizadas con medias y desviaciones estandar publicadas oficialmente. El modelo integra metadatos de año, dia del año, latitud y longitud en la representacion, con soporte para eliminar aleatoriamente estos metadatos durante el entrenamiento.
+La arquitectura es un Transformer que procesa parches espaciotemporales mediante un 3D Patch Embedding, codificación posicional espaciotemporal y codificación de metadatos temporales y de localización (año, día del año, latitud y longitud). El entrenamiento sigue el paradigma de Masked Autoencoder: se enmascaran parches y el modelo debe reconstruirlos, lo que fuerza el aprendizaje de representaciones conjuntas de espacio, tiempo y espectro. El modelo oficial se entrenó sobre 4,2 millones de muestras globales de cuatro pasos temporales del dataset HLS de NASA, con soporte para descartar aleatoriamente metadatos durante el entrenamiento (metadata dropout), lo que mejora la robustez cuando la información auxiliar no está disponible.
 
-El entrenamiento se realiza mediante un esquema de Masked Autoencoder (MAE) 3D, que enmascara parches espacio-temporales y aprende a reconstruirlos. El modelo fue preentrenado con 4,2 millones de muestras globales del conjunto HLS de la NASA. Las versiones oficiales incluyen variantes con codificaciones temporales y de ubicacion (TL), que añaden informacion contextual adicional. El repositorio de OneScience-Group proporciona una implementacion reducida con datos sinteticos para validar el flujo de trabajo, no representativa de la escala ni de la distribucion de los datos de entrenamiento reales.
+Este repositorio concreto es una reimplementación de ingeniería reducida: utiliza datos sintéticos que preservan las dimensiones 4×224×224 y las seis bandas HLS, pero reduce el número de muestras, la anchura y profundidad del modelo y las épocas de entrenamiento. Su propósito es validar el flujo de trabajo (3D Patch Embedding, codificación posicional, codificación de metadatos y entrenamiento MAE), no reproducir la distribución ni la escala del entrenamiento oficial. Los pesos oficiales (tiny, 100M, 300M y 600M, incluidas las versiones TL con codificaciones temporales y de localización) están publicados por IBM y NASA y requieren TerraTorch o el repositorio oficial para su uso, ya que los nombres y dimensiones de parámetros de esta implementación no son compatibles.
 
 ## Capacidades
 
-- Generacion de representaciones multi-temporales: codifica informacion espacial y temporal de cuatro instantes en una representacion unificada mediante el Transformer.
-- Reconstruccion de imagenes de teledeteccion: utiliza un MAE 3D para reconstruir parches multiespectrales enmascarados.
-- Modelado de metadatos espacio-temporales: integra anio, dia del anio, latitud y longitud en el proceso de codificacion.
-- Clasificacion de imagenes de teledeteccion: puede adaptarse mediante fine-tuning para tareas de clasificacion de cobertura terrestre o tipos de cultivo.
-- Segmentacion semantica: apto para tareas de segmentacion de imagenes satelitales.
-- Regresion: puede utilizarse para estimar variables biofisicas o quimicas a partir de datos multiespectrales.
-- Monitorizacion de cambios ambientales: adecuado para detectar cambios en el terreno, vegetacion o masas de agua a lo largo del tiempo.
+- Codificación de representaciones multi-temporales: procesa conjuntamente información espacial y temporal de cuatro pasos temporales.
+- Reconstrucción de imágenes de teledetección: reconstruye parches multiespectrales espaciotemporales enmascarados mediante el autoencoder 3D.
+- Modelado de metadatos espaciotemporales: integra año, día del año, latitud y longitud, con soporte de descarte aleatorio de metadatos durante el entrenamiento.
+- Clasificación de imágenes de teledetección.
+- Segmentación semántica de coberturas del suelo.
+- Regresión sobre variables ambientales o biofísicas.
+- Monitorización de cambios ambientales y dinámicas de ecosistemas.
+- Extracción de embeddings (CLS y parches espaciotemporales) para tareas downstream.
+- Entrenamiento distribuido multi-GPU mediante `torchrun` (data parallel).
+- Soporte de aceleración en GPU y DCU (con DTK 25.04.2 o superior).
 
 ## Casos de uso
 
-- Respuesta ante desastres: el modelo puede analizar series temporales de imagenes satelitales para detectar inundaciones, incendios o deslizamientos de tierra, comparando instantes previos y posteriores al evento. Su capacidad multi-temporal permite identificar cambios abruptos en la superficie.
-- Mapeo de cobertura terrestre: mediante fine-tuning con etiquetas locales, puede clasificar tipos de cobertura (urbano, bosque, agua, agricola) con resolucion temporal, mejorando la precision frente a clasificaciones de una sola imagen.
-- Monitorizacion de cultivos: el seguimiento de la evolucion de parcelas agricolas a lo largo de la temporada permite estimar el estado fenologico, detectar estres hidrico o predecir rendimientos. La codificacion temporal es clave para capturar la dinamica del crecimiento vegetal.
-- Deteccion de cambios en ecosistemas: el analisis de series temporales permite monitorizar la deforestacion, la degradacion de humedales o la expansion urbana. La reconstruccion de parches enmascarados puede emplearse para identificar anomalias.
-- Estimacion de variables ambientales: mediante regresion, puede estimar parametros como temperatura superficial, humedad del suelo o concentracion de clorofila en aguas costeras a partir de las bandas multiespectrales.
-- Clasificacion de tipos de cultivo a gran escala: con los 4,2 millones de muestras globales de preentrenamiento, el modelo puede adaptarse a mapas de cultivos regionales con pocos ejemplos etiquetados, reduciendo la necesidad de datos anotados.
+- Mapeo de coberturas del suelo: el modelo genera segmentaciones semánticas a partir de series temporales HLS, aprovechando la información multi-temporal para distinguir clases con firmas espectrales estacionales similares (por ejemplo, cultivos frente a vegetación natural).
+- Seguimiento de cultivos y agricultura de precisión: la codificación de cuatro pasos temporales y de metadatos (día del año, latitud/longitud) permite estimar fenología y estado de los cultivos, útil para predicción de rendimiento y detección de estrés hídrico.
+- Respuesta a desastres: la monitorización de cambios ambientales permite detectar inundaciones, incendios o deforestación comparando representaciones antes y después de un evento sobre series temporales HLS.
+- Dinámica de ecosistemas: el modelo puede emplearse para analizar cambios en la vegetación y productividad primaria a lo largo del tiempo, integrando las bandas SWIR y NIR en tareas de regresión.
+- Extracción de embeddings para modelos downstream: los embeddings CLS y de parches generados por el modelo pueden alimentar clasificadores ligeros o modelos de regresión en pipelines de investigación, reduciendo la necesidad de entrenar desde cero.
+- Validación de pipelines de teledetección: esta implementación reducida permite verificar flujos de entrenamiento, inferencia, evaluación y visualización con muestras sintéticas antes de escalar a los pesos oficiales de 300M o 600M.
+- Investigación en modelos fundacionales geoespaciales: sirve como base reproducible para experimentar con variantes de MAE, codificación de metadatos y estrategias de enmascaramiento en datos HLS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El articulo asociado (arXiv:2412.02732) puede contener evaluaciones comparativas, pero no se incluyen en la documentacion del repositorio. Se recomienda consultar la publicacion original para obtener datos de rendimiento en tareas de clasificacion, segmentacion y regresion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio no incluye métricas comparativas (MMLU, HumanEval, etc. no aplican a este dominio); únicamente describe que la evaluación mide MSE de parches enmascarados y MAE de reconstrucción espaciotemporal completa, sin reportar cifras. El paper asociado (arXiv:2412.02732) podría contener resultados, pero no se han proporcionado en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con exactitud, pero las versiones de 300M y 600M parametros requieren al menos 8-16 GB de VRAM en precision FP16, segun el tamano del lote y la resolucion de entrada.
-- GPU recomendadas: NVIDIA A100, H100, RTX 4090 o similares con al menos 16 GB de VRAM para las versiones mayores. Las versiones tiny y 100M pueden ejecutarse en GPUs de consumo con 8 GB.
-- Compatibilidad con GPU de consumo: las versiones de 100M y 300M pueden ejecutarse en RTX 3080/3090/4090 con cuantizacion; la version de 600M requiere GPU profesional o cuantizacion agresiva.
-- Opciones de despliegue: el repositorio proporciona scripts de entrenamiento e inferencia con PyTorch. Para despliegue en produccion, se pueden utilizar frameworks como TorchServe o convertir los pesos a formatos optimizados como ONNX o TensorRT. No se menciona compatibilidad con vLLM, llama.cpp u Ollama, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles. Dependen del hardware, el tamano del modelo y la resolucion de las imagenes de entrada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Para las configuraciones oficiales de 300M y 600M se requiere GPU o DCU; el repositorio recomienda aceleradores para el entrenamiento a escala oficial.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica que se recomienda GPU o DCU y que una CPU solo sirve para verificar conectividad con la configuración de muestra pequeña.
+- Cabe en GPU de consumo: no disponible; la implementación reducida de este repositorio podría ejecutarse en hardware modesto con la configuración por defecto, pero no se confirma.
+- Opciones de despliegue: PyTorch con el paquete `onescience` (extras `earth-gpu` o `earth-dcu`); entrenamiento distribuido con `torchrun`. Para los pesos oficiales se recomienda TerraTorch o el repositorio oficial de IBM/NASA.
+- Latencia y throughput: no disponibles.
+- Requisitos de entorno: Python 3.11, DTK 25.04.2 o superior para DCU, y librerías del sistema (`libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12`, `gxx_linux-64=12`) en el entorno GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Prithvi-EO-2.0 (este modelo) | 100M-600M | 4 instantes temporales x 224x224 | Observacion de la Tierra multi-temporal | Apache-2.0 | Hugging Face |
-| Prithvi-EO-1.0 | 100M | 1 instante | Observacion de la Tierra mono-temporal | Apache-2.0 | Hugging Face |
-| Prithvi WxC | 2.3B | Variable | Meteorologia y clima | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Prithvi-EO-2.0 (oficial, IBM/NASA) | 100M, 300M, 600M (y tiny) | 4 pasos temporales × 6 bandas × 224×224 | Apache 2.0 | Pesos en Hugging Face (`ibm-nasa-geospatial/Prithvi-EO-2.0-300M-TL`) |
+| Este repositorio (OneScience-Group/PrithviEO) | Implementacion reducida, sin cifra | 4 pasos temporales × 6 bandas × 224×224 | Apache 2.0 | Codigo y datos sinteticos; sin pesos oficiales |
+| Otros modelos fundacionales de teledeteccion | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a otros modelos de la familia Prithvi. Prithvi-EO-1.0 es el predecesor, mono-temporal, mientras que Prithvi WxC esta orientado a datos meteorologicos y climaticos, no a imagenes multiespectrales de superficie. No se dispone de informacion suficiente para comparar con otros modelos de teledeteccion como SatMAE o ScaleMAE en terminos de rendimiento.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada; la comparativa se limita a distinguir entre los pesos oficiales de IBM/NASA y esta reimplementación reducida.
 
 ## Limitaciones y advertencias
 
-- La implementacion de este repositorio es una version reducida con datos sinteticos, no compatible con los pesos oficiales publicados por IBM y NASA. No debe utilizarse para tareas de produccion sin verificar la compatibilidad con los pesos oficiales.
-- El modelo ha sido preentrenado exclusivamente con datos HLS de NASA, lo que puede limitar su generalizacion a otros sensores satelitales (Sentinel-1, MODIS, etc.) o a regiones con caracteristicicas espectrales muy diferentes.
-- No se han publicado evaluaciones de sesgos o de comportamiento en casos limite (nubes, sombras, nieve, etc.). La calidad de las reconstrucciones puede degradarse en escenarios con alta cobertura nubosa o atmosfera turbia.
-- La documentacion esta en ingles; no hay soporte multilingue para la interfaz o los scripts.
-- Riesgo de alucinacion: como modelo generativo, puede producir reconstrucciones plausibles pero incorrectas en areas con datos faltantes o ruidosos. Debe validarse en cada caso de uso.
-- Licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento (HLS) tienen sus propias restricciones de uso que deben revisarse.
-- Para entrenar las versiones de 300M o 600M se requieren recursos de computacion acelerada considerables (multi-GPU o DCU), no disponibles en equipos de consumo.
+- Este repositorio no incluye pesos entrenados: los checkpoints de `weight/` están vacíos y los pesos oficiales deben obtenerse por separado de IBM/NASA.
+- Los nombres y dimensiones de parámetros de esta implementación no son compatibles con los pesos oficiales; no se pueden cargar directamente.
+- Los datos de entrenamiento incluidos son sintéticos y no representan la distribución ni la escala de los 4,2 millones de muestras HLS oficiales; los resultados obtenidos con ellos no son extrapolables.
+- El modelo está especializado en datos HLS (Landsat/Sentinel-2 armonizados) con seis bandas concretas; su uso con otros sensores o bandas requiere adaptación.
+- La documentación está únicamente en inglés y el modelo no procesa lenguaje natural; las capacidades multilingües no aplican.
+- Riesgo de sesgo geográfico y temporal inherente a la cobertura del dataset HLS, que puede no representar uniformemente todas las regiones del planeta.
+- Riesgo de alucinación en el sentido de reconstrucciones o predicciones plausibles pero incorrectas en zonas con cobertura de datos escasa o condiciones atmosféricas extremas.
+- Aunque la licencia Apache 2.0 permite uso comercial, la implementación reducida no está validada para producción; para uso real deben emplearse los pesos oficiales y el pipeline de TerraTorch.
+- No se han publicado métricas de rendimiento en la información disponible, por lo que no es posible evaluar su calidad frente a alternativas sin consultar el paper.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/OneScience-Group/PrithviEO
-- Articulo arXiv: https://arxiv.org/abs/2412.02732
-- Pesos oficiales de IBM/NASA (Prithvi-EO-2.0-300M-TL): https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M-TL
-- Perfil de OneScience-Group en Hugging Face: https://huggingface.co/OneScience-Group/models
-- Modelo relacionado Prithvi WxC: https://huggingface.co/OneScience-Group/PrithviWxC
-- Articulo de Prithvi WxC: https://arxiv.org/abs/2409.13598
-- Noticia sobre despliegue en orbita de Prithvi Geospatial AI: https://undercodenews.com/prithvi-geospatial-ai-goes-to-space-the-first-foundation-model-deployed-in-orbit/
+- Paper: https://arxiv.org/abs/2412.02732
+- Pesos oficiales (IBM/NASA, 300M-TL): https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M-TL
+- Entorno OneCode (programación AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Indice de paquetes OneScience: http://mirrors.onescience.ai:3141/pypi/simple/

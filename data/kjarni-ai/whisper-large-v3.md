@@ -2,92 +2,99 @@
 
 ## Resumen
 
-kjarni-ai/whisper-large-v3 es una república sin modificar de los pesos de OpenAI Whisper large-v3, publicada por kjarni-ai para su uso con la librería nativa Kjarni. El modelo resuelve transcripción de voz a texto y traducción de voz a inglés en 99 idiomas, y su relevancia radica en que permite ejecutar inferencia local sin Python, PyTorch, ffmpeg ni CUDA, lo que simplifica el despliegue en entornos de producción y en hardware heterogéneo.
+Whisper large-v3 es el modelo de reconocimiento automático de voz (ASR) más grande y preciso de la familia Whisper desarrollada por OpenAI. Este repositorio concreto (`kjarni-ai/whisper-large-v3`) es un rehosting sin modificaciones de los pesos originales de `openai/whisper-large-v3`, empaquetado para su uso con la librería nativa Kjarni, que permite ejecutar el modelo localmente sin necesidad de Python, PyTorch, ffmpeg ni CUDA. El modelo base se publicó originalmente bajo licencia Apache 2.0.
 
-Se trata de un transformer encoder-decoder de 1.543.490.560 parámetros (aproximadamente 1,55 mil millones), con 128 bins mel y un token específico para cantonés. El contexto de audio se procesa en ventanas de 30 segundos, y las grabaciones de cualquier duración se transcriben por segmentación sucesiva de esas ventanas.
+El modelo resuelve dos tareas fundamentales: transcripción de voz a texto en 99 idiomas y traducción de voz de cualquiera de esos idiomas al inglés. Con 1.543 millones de parámetros, 128 bins mel y un token específico para cantonés, large-v3 representa la iteración más madura de la arquitectura encoder-decoder de Whisper, publicada en el paper "Robust Speech Recognition via Large-Scale Weak Supervision" (arXiv:2212.04356).
 
-La ficha es relevante ahora porque el ecosistema de ASR local gana una vía de despliegue adicional: los ficheros safetensors, config.json, generation_config.json, tokenizer y vocabulario son idénticos byte a byte a los de openai/whisper-large-v3 en la revisión 06f233fe06e710322aca913c1bc4249a0d71fce1, pero se eliminan las copias PyTorch, TensorFlow y Flax para dejar solo el formato que consume Kjarni.
+La relevancia de este repositorio radica en su enfoque de despliegue: los ficheros de pesos y configuración son idénticos byte a byte a los de OpenAI en la revisión `06f233fe`, pero se distribuyen únicamente en formato safetensors y con una librería que abstrae las dependencias pesadas, facilitando la integración en aplicaciones de escritorio y servidor en múltiples lenguajes (Python, Rust, C#, C++, Go) y con aceleración GPU vía Vulkan, Metal o DirectX 12.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3) |
-| Parametros totales | 1.543.490.560 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de audio de 30 segundos |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
+| Parámetros totales | 1.543.490.560 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventanas de audio de 30 segundos (procesamiento por segmentos) |
+| Tipos de cuantización | no disponible (el repo distribuye safetensors sin cuantizar) |
 | Idiomas soportados | 99 idiomas (en, zh, de, es, ru, ko, fr, ja, pt, tr, pl, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (unico formato incluido; sin copias PyTorch, TensorFlow ni Flax) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper large-v3: un transformer encoder-decoder con 128 bins mel en la entrada y un token adicional para cantonés respecto a versiones anteriores. El modelo recibe audio muestreado y lo procesa en ventanas de 30 segundos, generando la transcripción de forma autorregresiva con detección automática de idioma a partir de los primeros 30 segundos, salvo que se fije manualmente.
+Whisper large-v3 emplea una arquitectura transformer encoder-decoder diseñada específicamente para voz. El encoder procesa espectrogramas mel de 128 bins (frente a los 80 de versiones anteriores) y el decoder genera tokens de texto de forma autorregresiva. El modelo consume audio en ventanas de 30 segundos, lo que permite transcribir grabaciones de cualquier duración mediante segmentación sucesiva. La inclusión de 128 bins mel y un token dedicado a cantonés son las principales diferencias respecto a large-v2.
 
-Los datos de entrenamiento, la composición del corpus y el proceso de ajuste (incluido si hubo RLHF o DPO) no se detallan en la información proporcionada; la model card remite a la model card de OpenAI, al repositorio de Whisper y al paper arXiv:2212.04356 para esos detalles. La innovación destacable de esta publicación no está en el modelo, sino en el empaquetado: se conservan los ficheros safetensors y de tokenización idénticos al original y se eliminan las copias en otros frameworks, de modo que Kjarni puede leer directamente el safetensors sin dependencias de Python, PyTorch, ffmpeg ni CUDA.
+El entrenamiento original de Whisper se basa en supervisión débil a gran escala sobre 680.000 horas de audio multilingüe y multitarea recopiladas de internet, combinando tareas de transcripción, traducción al inglés y predicción de marcas temporales. No se documenta en la información disponible el uso de RLHF o DPO. Este repositorio concreto no modifica ni reentrena el modelo: todos los ficheros (model.safetensors, config.json, generation_config.json, preprocessor_config.json, tokenizer.json, tokenizer_config.json, vocab.json, merges.txt, added_tokens.json, special_tokens_map.json y normalizer.json) son idénticos byte a byte a los de OpenAI.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 99 idiomas, con detección automática de idioma en los primeros 30 segundos.
-- Traducción de voz a inglés desde cualquiera de los idiomas soportados mediante la opción de traducción.
-- Procesamiento de grabaciones de cualquier duración mediante segmentación en ventanas de 30 segundos.
+- Transcripción de voz a texto en 99 idiomas, con detección automática del idioma a partir de los primeros 30 segundos de audio o fijación manual mediante el parámetro `language`.
+- Traducción de voz de cualquiera de los 99 idiomas al inglés mediante `translate=True` o `--translate`.
+- Generación de marcas temporales a nivel de palabra con `word_timestamps=True`.
+- Diarización de hablantes con `speakers=True`, apoyada en el modelo Nemotron 3 Diarization, que etiqueta quién pronuncia cada segmento y palabra.
+- Exportación de subtítulos en formato SRT y WebVTT (`--format srt`, `--format vtt`, `result.to_srt()`).
 - Lectura directa de WAV, MP3, FLAC, Ogg Vorbis, M4A, MP4 y AAC sin ffmpeg.
-- Marcas de tiempo a nivel de palabra cuando se activa la opción correspondiente en las librerías.
-- Diarización de hablantes (etiquetado de quién habla en cada segmento y palabra) mediante la integración con Nemotron 3 Diarization.
-- Generación de subtítulos en formato SRT y WebVTT.
-- Ejecución en GPU mediante Vulkan, Metal o DirectX 12, lo que cubre GPU de NVIDIA, AMD, Intel y Apple sin CUDA.
-- API disponible en línea de comandos, Python, Rust, C#, C++ y Go.
+- Procesamiento de grabaciones de cualquier duración mediante ventanas de 30 segundos.
+- Ejecución en GPU mediante Vulkan, Metal o DirectX 12, compatible con GPUs AMD, Intel, Apple y NVIDIA sin CUDA.
+- API nativa en Python, Rust, C#, C++23 y Go, además de interfaz de línea de comandos.
+- No soporta tool calling ni razonamiento multi-paso: es un modelo exclusivamente de ASR.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeo: el modelo genera SRT y WebVTT directamente desde la línea de comandos o desde las librerías, con marcas de tiempo por palabra, lo que encaja en flujos de publicación de contenido donde se necesita sincronización fina de subtítulos.
-- Transcripción de reuniones y actas: al procesar grabaciones de cualquier duración en ventanas de 30 segundos y admitir diarización de hablantes, permite separar intervenciones y producir actas con atribución de voz.
-- Atención al cliente y análisis de llamadas: la transcripción local de audio en 99 idiomas permite indexar y analizar conversaciones sin enviar datos a servicios externos, algo relevante por privacidad y cumplimiento.
-- Traducción de contenido audiovisual al inglés: la opción de traducción convierte discurso en cualquiera de los idiomas soportados a texto en inglés, útil para localización de pódcast, entrevistas o material formativo.
-- Accesibilidad: generación de transcripciones y subtítulos para vídeos y directos, con soporte de idiomas como español, catalán, gallego, euskera y una lista amplia de lenguas minoritarias.
-- Despliegue en hardware heterogéneo: al usar Vulkan, Metal o DirectX 12 en lugar de CUDA, el modelo puede ejecutarse en equipos con GPU AMD, Intel o Apple, lo que facilita su uso en estaciones de trabajo no NVIDIA.
-- Integración en aplicaciones nativas: las APIs de Rust, C#, C++ y Go permiten incorporar transcripción en aplicaciones de escritorio o servicios sin arrastrar un runtime de Python.
+- Transcripción de reuniones y actas: el modelo procesa audio de cualquier duración en ventanas de 30 segundos y genera marcas temporales por palabra, lo que permite construir actas con referencias precisas a cada intervención. La diarización integrada identifica a los participantes.
+- Generación de subtítulos para vídeo: con salida directa en SRT y WebVTT, se integra en pipelines de publicación de contenido para crear subtítulos en 99 idiomas y traducirlos al inglés sin herramientas externas.
+- Atención al cliente y centros de llamadas: la transcripción multilingüe con etiquetado de hablantes permite analizar conversaciones grabadas, extraer métricas y auditar calidad sin depender de servicios en la nube.
+- Aplicaciones de escritorio offline: al no requerir Python, PyTorch ni CUDA, el modelo puede embeberse en aplicaciones nativas en Rust, C#, C++ o Go que transcriban audio localmente en equipos sin GPU dedicada o con GPUs integradas.
+- Investigación lingüística y documentación de lenguas minoritarias: la cobertura de 99 idiomas, incluidos galés, maorí, hawaiano, occitano y sánscrito, permite transcribir y archivar grabaciones de campo en contextos con recursos limitados.
+- Accesibilidad y dictado por voz: integración en herramientas de escritorio para dictado en tiempo real o transcripción de notas de voz, aprovechando la lectura nativa de formatos de audio comunes sin ffmpeg.
+- Archivística y digitalización de medios: transcripción masiva de archivos de audio y vídeo históricos con traducción al inglés para hacerlos indexables y buscables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card de OpenAI, al repositorio de Whisper y al paper arXiv:2212.04356 para los datos de evaluación del modelo original.
+No se han publicado resultados de benchmarks en la información disponible. La model card de este repositorio no incluye métricas de WER, MMLU, HumanEval ni comparativas numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio es de 3,1 GB y los pesos safetensors suman 1.543.490.560 parámetros.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica que la ejecución en GPU usa Vulkan, Metal o DirectX 12, por lo que funcionan GPU de NVIDIA, AMD, Intel y Apple sin CUDA.
-- Cabe en GPU de consumo: no se confirma en la información disponible; dado el tamaño de los pesos (3,1 GB en safetensors), es plausible en GPU de consumo con memoria suficiente, pero no se aportan cifras de VRAM.
-- Opciones de despliegue: librería Kjarni con APIs en línea de comandos, Python, Rust, C#, C++ y Go; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Tamaño del repositorio: 3,1 GB, que corresponde al peso de los safetensors sin cuantizar.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 1.543 millones de parámetros en fp32, los pesos ocupan aproximadamente 6,2 GB; en fp16, unos 3,1 GB. Estas cifras son estimaciones a partir del número de parámetros y no datos publicados por el autor.
+- GPU recomendadas: el modelo puede ejecutarse con aceleración Vulkan, Metal o DirectX 12, por lo que funciona en GPUs NVIDIA, AMD, Intel y Apple. No requiere CUDA.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs con 6-8 GB de VRAM o más en fp16, aunque el autor no publica requisitos mínimos.
+- Opciones de despliegue: librería Kjarni (Python, Rust, C#, C++23, Go), CLI `kjarni transcribe`, y binarios precompilados desde el repositorio de releases. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| kjarni-ai/whisper-large-v3 | 1.543.490.560 | ventanas de 30 s | 99 | Apache 2.0 | Hugging Face, librería Kjarni |
-| openai/whisper-large-v3 | 1.543.490.560 | ventanas de 30 s | 99 | Apache 2.0 | Hugging Face, PyTorch/TensorFlow/Flax |
-| Otros modelos ASR comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| kjarni-ai/whisper-large-v3 | 1.543 M | ventanas de 30 s | 99 | Apache 2.0 | safetensors |
+| openai/whisper-large-v3 | 1.543 M | ventanas de 30 s | 99 | Apache 2.0 | safetensors, PyTorch, TF, Flax |
+| openai/whisper-large-v2 | no disponible en la información | ventanas de 30 s | 99 | Apache 2.0 | múltiples |
+| openai/whisper-medium | no disponible en la información | ventanas de 30 s | 99 | Apache 2.0 | múltiples |
 
-La comparación directa con openai/whisper-large-v3 es la más relevante: los pesos y ficheros de configuración son idénticos byte a byte, y la diferencia está en el empaquetado (solo safetensors, sin copias en otros frameworks) y en la vía de ejecución (Kjarni frente a PyTorch). No se dispone de datos de benchmarks propios ni de otros modelos comparables en la información proporcionada.
+La diferencia práctica entre este repositorio y `openai/whisper-large-v3` es el empaquetado: pesos idénticos, pero sin copias PyTorch, TensorFlow ni Flax, y con una librería nativa que elimina dependencias de Python, PyTorch, ffmpeg y CUDA. Frente a large-v2 y medium, large-v3 añade 128 bins mel y token de cantonés, aunque no se dispone de cifras de WER comparativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se detallan en la información proporcionada; la model card remite a la documentación de OpenAI para el uso previsto y las limitaciones del modelo original.
-- Riesgo de alucinación: no se cuantifica en la información disponible; es un riesgo inherente a los modelos generativos de ASR y debe evaluarse en el dominio concreto de despliegue.
-- Limitaciones de contexto o idioma: el procesamiento se realiza en ventanas de 30 segundos, y la detección automática de idioma se basa en los primeros 30 segundos, lo que puede fallar en audios con cambios de idioma o ruido.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los términos de la librería Kjarni y de la diarización Nemotron 3, que son componentes separados.
-- Caveat para producción: no se aportan cifras de VRAM, latencia ni throughput, por lo que el dimensionamiento debe hacerse con pruebas propias; además, la publicación tiene 0 descargas y 0 likes en el momento de la consulta, lo que no permite inferir validación comunitaria.
-- Dependencia del ecosistema Kjarni: la vía de ejecución descrita requiere instalar Kjarni; no se documenta compatibilidad con otros runners en esta model card.
+- El modelo hereda los sesgos de los datos de entrenamiento de Whisper, recopilados de internet, lo que puede afectar a la precisión en determinados acentos, dialectos o registros.
+- Riesgo de alucinación en audio con ruido, silencios prolongados o habla muy degradada; Whisper puede generar texto plausible pero inexistente en esos tramos.
+- La detección automática de idioma se basa en los primeros 30 segundos, por lo que audios con cambio de idioma o inicio ambiguo pueden clasificarse erróneamente.
+- El procesamiento es por ventanas de 30 segundos, lo que puede introducir cortes en palabras si no se gestiona adecuadamente la segmentación.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las obligaciones de atribución y aviso de licencia.
+- Este repositorio no incluye las copias PyTorch, TensorFlow ni Flax de los pesos, por lo que no es directamente utilizable con frameworks que esperen esos formatos.
+- La librería Kjarni es necesaria para ejecutar el modelo tal como se distribuye; no se documenta compatibilidad con otros runtimes en la información disponible.
+- No se publican requisitos mínimos de hardware ni métricas de rendimiento, lo que dificulta el dimensionamiento previo en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kjarni-ai/whisper-large-v3
-- Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Paper: https://arxiv.org/abs/2212.04356
-- Repositorio de Whisper: https://github.com/openai/whisper
-- Documentación de Kjarni: https://kjarni.ai
+- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/whisper-large-v3
+- Modelo base original: https://huggingface.co/openai/whisper-large-v3
+- Repositorio de Whisper en GitHub: https://github.com/openai/whisper
+- Paper de Whisper: https://arxiv.org/abs/2212.04356
+- Sitio de Kjarni: https://kjarni.ai
+- Repositorio de Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
 - Ejemplos de Kjarni: https://github.com/kjarni-ai/kjarni-examples
-- Ejemplo Python de voz a texto: https://github.com/kjarni-ai/kjarni-examples/tree/main/python-speech-to-text
-- Diarización Nemotron 3: https://huggingface.co/kjarni-ai/Nemotron-3-Diarization
-- Muestra jfk.wav de whisper.cpp: https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
+- Ejemplo Python de speech-to-text: https://github.com/kjarni-ai/kjarni-examples/tree/main/python-speech-to-text
+- Modelo de diarización Nemotron 3: https://huggingface.co/kjarni-ai/Nemotron-3-Diarization
+- Muestra de audio jfk.wav de whisper.cpp: https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav

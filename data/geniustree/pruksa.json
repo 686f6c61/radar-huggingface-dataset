@@ -1,0 +1,104 @@
+{
+  "schema": 2,
+  "id": "geniustree/pruksa",
+  "slug": "geniustree-pruksa",
+  "author": "geniustree",
+  "url": "https://huggingface.co/geniustree/pruksa",
+  "created_at": "2026-12-08T21:04:17.000Z",
+  "updated_at": "2026-12-08T21:07:35.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "th",
+    "en"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "automatic-speech-recognition",
+    "asr",
+    "thai",
+    "thai-asr",
+    "fastconformer",
+    "rnnt",
+    "int8",
+    "pruksa",
+    "genius-tree",
+    "commercial-open",
+    "zero-gs2",
+    "th",
+    "en",
+    "base_model:nectec/Pathumma-asr-rnnt-0.6b",
+    "base_model:quantized:nectec/Pathumma-asr-rnnt-0.6b",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3135860168,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "nectec/Pathumma-asr-rnnt-0.6b",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "metric": "VISAI Pub6 W-CER (Tier-2 Pipeline, 0% LLM)",
+      "value": 11.82
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "metric": "VISAI Pub6 W-CER (Raw Single .nemo)",
+      "value": 11.97
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "metric": "Far-Field Meeting CER (LOTUSDIS 3m/10m)",
+      "value": 39.17
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "metric": "TVSpeech CER (Tier-2 Gate B3+)",
+      "value": 6.62
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "metric": "GigaSpeech2 Thai Test CER (Zero-GS2)",
+      "value": 10.72
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "metric": "FLEURS Thai Test CER",
+      "value": 5.58
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "metric": "Isan Dialect Test CER",
+      "value": 3.72
+    }
+  ],
+  "sources": []
+}

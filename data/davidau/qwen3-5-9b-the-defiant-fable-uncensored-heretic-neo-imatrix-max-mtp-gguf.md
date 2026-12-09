@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP es un ajuste fino (fine-tune) de la familia Qwen3.5 de 9B de parametros, desarrollado por DavidAU en colaboracion con Nightmedia. El modelo parte de la base Qwen3.5-9B y se ha construido mediante un proceso multi-etapa de fine-tuning y merge sobre varios de los propios fine-tunes de 9B del autor. Su objetivo declarado es elevar la inteligencia general y el seguimiento de instrucciones, y ademas eliminar los mecanismos de rechazo mediante una tecnica de "heretic" (abliteration), de modo que el modelo responde a cualquier peticion sin filtros de contenido.
+Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF es una distribución en formato GGUF de un ajuste fino (fine-tune) de la familia Qwen 3.5, publicada por el usuario DavidAU en Hugging Face. El modelo parte de un checkpoint base del propio autor y aplica un proceso multi-etapa de fine-tuning y fusión (merge) sobre hardware local, con el objetivo declarado de elevar la inteligencia general y la capacidad de seguir instrucciones de un modelo de 9B.
 
-La arquitectura subyacente es un transformer denso de aproximadamente 8.950 millones de parametros (8,95B), con soporte declarado de modo "thinking"/razonamiento y de entrada image-text-to-text segun el pipeline de Hugging Face. El repositorio distribuido es exclusivamente de cuantizaciones GGUF (tanto "regular" como "MTP", es decir, multi-token prediction) generadas con NEO Imatrix para mejorar la precision de la cuantizacion entre un 2 y un 4 % respecto a GGUF convencionales. El modelo es relevante ahora por su enorme traccion (mas de 2,18 millones de descargas y 1.875 likes) y porque, segun su autor, supera 7 de 7 benchmarks frente a modelos mucho mayores como Qwen3.5-27B, Qwen3.6-35B-A3B y se aproxima a Qwen3.6-27B en algunos casos, todo ello en cuantizaciones de 4 y 8 bits.
+La propuesta central es ofrecer un modelo de aproximadamente 8.950 millones de parámetros con un rendimiento en benchmarks de conocimiento general que, según el autor, supera al de modelos mayores como Qwen 3.5 27B en varias pruebas clave. Se distribuye principalmente en cuantizaciones GGUF (tanto "regulares" como variantes MTP, presumiblemente Multi-Token Prediction) con calibración imatrix NEO, lo que lo hace desplegable en hardware de consumo.
 
-La licencia es Apache 2.0, lo que facilita su uso comercial, aunque el caracter "uncensored" y "abliterated" implica riesgos de contenido que el usuario debe gestionar por su cuenta. El modelo esta pensado para casos de uso creativos, roleplay, ficcion, codigo y razonamiento general, con soporte declarado de 16 idiomas.
+La característica diferencial es su naturaleza "heretic" y "abliterated": el modelo ha sido modificado para eliminar los mecanismos de rechazo y censura, orientándose a generación creativa sin restricciones, rol y ficción. Incluye además modos de razonamiento ("thinking") e instruct conmutables. La licencia declarada es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.5-9B); soporte de modo thinking/razonamiento y pipeline image-text-to-text |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (la model card no especifica la ventana; se menciona "long context performance" en las cuantizaciones NEO Imatrix, sin cifra) |
-| Tipos de cuantizacion | GGUF en multiples niveles: mxfp8, mxfp4, Q4_K_S (4 bits), Q6, Q8, BF16/16-bit MTP; tensores MTP en Q8_0 y tensor de salida en 16 bits |
-| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (16 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (regular y MTP); el modelo base en safetensors esta en el repo del modelo base |
+| Arquitectura | Transformer decoder-only (familia Qwen 3.5), con soporte MTP |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (regulares y MTP), mxfp8, mxfp4, bf16/16-bit; quants Q6/Q8 con modos extra |
+| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 204,9 GB con múltiples quants); base en bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 8,95B de parametros derivado de Qwen3.5-9B. El autor describe el proceso como un fine-tune y merge multi-etapa y multi-modelo realizado en hardware local, en el que se combinaron varios de sus propios fine-tunes de 9B de la familia Qwen3.5. El objetivo explicito del entrenamiento fue doble: aumentar la inteligencia general del modelo y mejorar el seguimiento de instrucciones, partiendo de la premisa de que mejorar ambas cosas eleva el rendimiento de extremo a extremo.
+El modelo es un transformer decoder-only de la familia Qwen 3.5, con 8,95 mil millones de parámetros. No se especifica en la información disponible si emplea atención lineal, SSM o arquitectura híbrida; se trata presumiblemente de un transformer denso estándar. La variante MTP sugiere soporte de Multi-Token Prediction, técnica que puede acelerar la decodificación, aunque la model card no detalla su implementación.
 
-Un aspecto tecnico destacable es el proceso "heretic" (abliteration) aplicado antes del entrenamiento posterior: el modelo se entrena despues de eliminar los mecanismos de rechazo, de ahi la etiqueta "trained post Heretic'ing". Ademas, el bloque de thinking/razonamiento se ha "compactado" y, segun el autor, en muchos casos es mas potente. Las cuantizaciones GGUF se generan con NEO Imatrix, que segun la model card mejora la precision entre un 2 y un 4 % sobre GGUF normales y el rendimiento en contexto largo; tambien se ha modificado el tensor de salida (10-20 % de la salida) a precision completa de 16 bits. Las variantes MTP (multi-token prediction) incorporan tensores MTP en Q8_0 y permiten prediccion de multiples tokens para acelerar la inferencia. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO.
+El entrenamiento consistió en un proceso multi-etapa y multi-modelo: varios fine-tunes de 9B de Qwen 3.5 del mismo autor fueron fusionados y ajustados posteriormente. El autor indica que el ajuste se realizó "post Heretic'ing", es decir, tras aplicar la ablación de rechazos, y que el bloque de razonamiento fue compactado y reforzado. No se aportan datos sobre número de tokens de entrenamiento, composición del dataset ni uso explícito de RLHF o DPO. La calibración imatrix NEO se aplica para generar las cuantizaciones GGUF.
 
 ## Capacidades
 
-- Generacion de texto general, razonamiento y matematicas, con modo "thinking"/razonamiento activable.
-- Generacion de codigo (etiquetas "coder" y casos de uso de programacion).
-- Escritura creativa, ficcion y roleplay, con ausencia de filtros de contenido ("fully uncensored").
-- Seguimiento de instrucciones reforzado mediante fine-tune multi-etapa.
-- Soporte declarado de pipeline image-text-to-text (entrada de imagen y texto), segun el campo pipeline_tag de Hugging Face.
-- Capacidades multilingues en 16 idiomas: arabe, chino, ingles, frances, aleman, hindi, indonesio, italiano, japones, coreano, polaco, portugues, ruso, espanol, tailandes y vietnamita.
-- Modos de razonamiento e instruct conmutables en caliente via API, directos y "en chat" (en las variantes Q6/Q8 con "plusIQ", segun la model card): 5 modos de razonamiento (incluidos Spoon y Einstein) y 5 modos instruct sin tokens de razonamiento.
-- Aceleracion mediante MTP (multi-token prediction) en las variantes MTP, con tasas de aceptacion tipicas del 60 % (2 tokens).
-- Soporte de tool calling / function calling: no se menciona explicitamente en la informacion disponible, aunque se anuncia una version "tools" extra robusta en Q6 y Q8.
+- Generación de texto generalista, con énfasis en instrucciones y seguimiento de consignas.
+- Razonamiento en modo "thinking" mediante etiquetas think, con bloque de razonamiento compactado.
+- Generación de código y tareas de programación (etiqueta "coder").
+- Escritura creativa, ficción y roleplaying sin restricciones de contenido (modelo "uncensored"/"heretic").
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text declarado).
+- Soporte multilingüe en 16 idiomas, incluido el español.
+- Modos conmutables de razonamiento e instruct (hasta 5+5 modos en las variantes Q6/Q8 "plusIQ", con modos Spoon y Einstein).
+- Posible soporte de tool calling en la versión "tools" (Q6 y Q8), según la model card.
 
 ## Casos de uso
 
-- Escritura creativa y ficcion sin restricciones: el modelo, al ser "uncensored" y "abliterated", permite generar narrativa adulta, terror o temas sensibles sin rechazos, con buen seguimiento de instrucciones para mantener estilo y personajes a lo largo de textos largos.
-- Roleplay conversacional: su entrenamiento orientado a "roleplaying" y su modo thinking permiten mantener personajes coherentes en dialogos multi-turno, con la ventaja de que las cuantizaciones MTP aceleran la generacion en tiempo real.
-- Generacion de codigo en local: las etiquetas "coder" y su tamano de 9B permiten ejecutarlo en una GPU de consumo; se puede integrar en editores o pipelines de CI/CD para autocompletado y generacion de tests alli donde no se quiera enviar codigo a la nube.
-- Razonamiento asistido con modo thinking: para tareas de analisis, matematicas o planificacion donde convenga un razonamiento explicito, se puede activar el modo thinking y luego conmutar a instruct para respuestas concisas.
-- Despliegue en hardware modesto: al distribuirse en GGUF de 4 y 8 bits, es adecuado para estaciones de trabajo con una sola GPU consumer o incluso CPU, sirviendo como asistente personal privado sin dependencia de APIs externas.
-- Traduccion y atencion multilingue: con 16 idiomas declarados, puede emplearse para traduccion, atencion al cliente o generacion de contenido en mercados hispanohablantes, franceses, alemanes, asiaticos, etc.
-- Prototipado e investigacion sobre alineacion: al ser un modelo abliterated, es util para estudiar el comportamiento de modelos sin rechazo, comparar con la base Qwen3.5-9B-Instruct y evaluar sesgos y riesgos en entornos controlados.
+- Escritura creativa y ficción sin filtros: el modelo está entrenado para no rechazar peticiones, lo que lo hace adecuado para narrativa adulta, guiones y desarrollo de personajes sin bloqueos de contenido.
+- Roleplaying y personajes conversacionales: su naturaleza "heretic" y su capacidad multi-turno permiten mantener personajes coherentes en contextos de juego de rol.
+- Asistente de razonamiento local: los modos thinking conmutables permiten activar razonamiento paso a paso para problemas de lógica o matemáticas en entornos de escritorio.
+- Generación de código en local: la etiqueta "coder" y el formato GGUF permiten integrarlo en editores o pipelines sin depender de la nube.
+- Procesamiento de documentos con imágenes: el pipeline image-text-to-text posibilita tareas de descripción o extracción a partir de capturas y figuras.
+- Traducción y atención multilingüe: con 16 idiomas soportados, sirve para prototipos de traducción o atención al cliente en varios idiomas.
+- Experimentación e investigación en seguridad: útil para estudiar el comportamiento de modelos ablacionados y sus sesgos en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (modo instruct; el autor indica que en modo thinking los resultados suelen ser superiores). Se comparan cuantizaciones del modelo con modelos base no heretic:
+Resultados publicados por el autor (modo instruct), comparados con modelos base:
 
-| Modelo / quant | ARC-C | ARC-E | BoolQ | HellaSwag | OpenBookQA | PIQA | WinoGrande |
+| Modelo | arc/c | arc/e | boolq | hswag | obkqa | piqa | wino |
 |---|---|---|---|---|---|---|---|
-| Defiant Fable 9B (bf16) | 0,649 | 0,832 | 0,895 | 0,713 | 0,482 | 0,783 | 0,699 |
-| Defiant Fable 9B (mxfp8) | 0,647 | 0,836 | 0,895 | 0,706 | 0,460 | 0,784 | 0,695 |
-| Defiant Fable 9B (mxfp4) | 0,640 | 0,824 | 0,886 | 0,703 | 0,468 | 0,780 | 0,691 |
+| Defiant-Fable 9B (bf16) | 0,649 | 0,832 | 0,895 | 0,713 | 0,482 | 0,783 | 0,699 |
+| Defiant-Fable 9B (mxfp8) | 0,647 | 0,836 | 0,895 | 0,706 | 0,460 | 0,784 | 0,695 |
+| Defiant-Fable 9B (mxfp4) | 0,640 | 0,824 | 0,886 | 0,703 | 0,468 | 0,780 | 0,691 |
 | Qwen3.5-9B-Instruct (mxfp8) | 0,571 | 0,719 | 0,895 | 0,683 | 0,426 | 0,770 | 0,671 |
-| Qwen3.8-27B (mxfp8) | 0,591 | 0,782 | 0,896 | 0,746 | 0,448 | 0,801 | 0,711 |
-| Qwen3.6-27B-Instruct (mxfp8) | 0,647 | 0,803 | 0,910 | 0,773 | 0,450 | 0,806 | 0,742 |
 | Qwen3.5-27B-Instruct (mxfp8) | 0,557 | 0,711 | 0,868 | 0,533 | 0,452 | 0,706 | 0,695 |
+| Qwen3.6-27B-Instruct (mxfp8) | 0,647 | 0,803 | 0,910 | 0,773 | 0,450 | 0,806 | 0,742 |
 | Qwen3.6-35B-A3B-Instruct (mxfp8) | 0,581 | 0,757 | 0,892 | 0,751 | 0,428 | 0,803 | 0,688 |
 
-Segun el autor, el modelo supera 7 de 7 benchmarks frente a Qwen3.5-9B-Instruct, Qwen3.5-27B-Instruct y Qwen3.6-35B-A3B-Instruct, y se aproxima a Qwen3.6-27B-Instruct en algunos casos, manteniendose en 4 y 8 bits. No hay datos publicados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+El autor afirma que el modelo supera 7 de 7 benchmarks frente a Qwen 3.5 9B y Qwen 3.5 27B, y alcanza a Qwen 3.6 27B en algunos casos, tanto en 4 como en 8 bits. Estos datos proceden de la model card y no están verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para una cuantizacion de 4 bits (Q4_K_S), aproximadamente 6-7 GB; para 8 bits, en torno a 10-11 GB; para BF16, aproximadamente 18 GB. Estimaciones orientativas segun el tamano de 8,95B de parametros.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para 8 bits y BF16; RTX 4060 Ti 16 GB o RTX 4070 para 4 bits; A100/H100 solo si se busca alto throughput concurrente.
-- Cabe en GPU consumer: si, en tarjetas de 8-12 GB con cuantizacion de 4 bits, y en 16 GB con 8 bits.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF (vLLM con soporte GGUF segun version); las variantes MTP requieren motores que soporten multi-token prediction para aprovechar la aceleracion.
-- Latencia y throughput: el autor reporta aproximadamente 130 t/s en Q4_K_S con GGUF regulares; las variantes MTP con 60 % de aceptacion (2 tokens) pueden superar esa cifra. Recomienda temperatura igual o inferior a 1 y repetition penalty a 1 (desactivado) para no degradar MTP; si la tasa de aceptacion baja del 50 %, sugiere usar las variantes regulares.
+- VRAM estimada: en bf16, ~18 GB; en cuantización Q8, ~10 GB; en Q6, ~7-8 GB; en Q4, ~5-6 GB (estimación según 8,95B parámetros).
+- GPU recomendadas: A100 o H100 para bf16; RTX 4090 (24 GB) para bf16 o Q8; RTX 3090/4080 (16-24 GB) para Q8; GPUs de 8-12 GB para Q4/Q5.
+- Cabe en GPU de consumo: sí, en cuantizaciones Q4-Q6 en tarjetas de 8-12 GB; Q8 requiere 12-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (con soporte GGUF), TGI; los quants MTP pueden ofrecer mayor velocidad de decodificación.
+- Latencia y throughput: no disponibles; el autor menciona variantes MTP "rápidas" sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento (arc/c) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Defiant Fable 9B (este modelo) | 8,95B | No disponible | Apache 2.0 | GGUF (regular y MTP) | Uncensored/abliterated; benchmarks superiores a bases de 9B y 27B segun autor |
-| Qwen3.5-9B-Instruct | ~9B | No disponible | Apache 2.0 (familia Qwen) | Safetensors/GGUF | Base no heretic; benchmarks inferiores en ARC-C, ARC-E, HellaSwag, OpenBookQA y PIQA |
-| Qwen3.6-27B-Instruct | 27B | No disponible | Apache 2.0 (familia Qwen) | Safetensors/GGUF | Mayor en HellaSwag y WinoGrande; requiere mucha mas VRAM |
-| Qwen3.6-35B-A3B-Instruct | 35B totales (MoE) | No disponible | Apache 2.0 (familia Qwen) | Safetensors/GGUF | MoE; el Defiant Fable lo supera en la mayoria de benchmarks citados pese a ser 4 veces menor |
+| Defiant-Fable 9B (este) | 8,95B | no disponible | 0,649 | Apache 2.0 | GGUF en HF |
+| Qwen3.5-9B-Instruct | 9B | no disponible | 0,571 | Apache 2.0 | HF |
+| Qwen3.5-27B-Instruct | 27B | no disponible | 0,557 | Apache 2.0 | HF |
+| Qwen3.6-27B-Instruct | 27B | no disponible | 0,647 | Apache 2.0 | HF |
+
+Según los datos del autor, este modelo de 9B iguala o supera en arc/c a modelos de 27B, con la ventaja de requerir mucho menos hardware. La comparación se limita a los benchmarks aportados por el propio autor.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y "abliterated": no aplica filtros de rechazo, por lo que puede generar contenido ofensivo, ilegal o danino; requiere moderacion externa en produccion.
-- Riesgo de alucinacion: como todo modelo de 9B, puede inventar datos, especialmente en modo thinking o en tareas de conocimiento factual.
-- Sesgos: el proceso de abliteration y el entrenamiento sobre fine-tunes propios pueden introducir o amplificar sesgos; no se han publicado evaluaciones de sesgo.
-- Contexto: la longitud de contexto no se especifica en la informacion disponible; conviene verificarla antes de disenar casos de uso con documentos largos.
-- MTP: si la tasa de aceptacion de tokens cae por debajo del 50 %, hay que usar las variantes regulares; temperaturas altas y repetition penalty degradan el rendimiento MTP.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad sobre el contenido generado recae en el usuario.
-- El rendimiento declarado en benchmarks es del autor y se ha medido con su propio arnes en modo instruct; no hay validacion independiente en la informacion disponible.
-- El repositorio ocupa 204,9 GB por incluir muchas cuantizaciones; conviene descargar solo el archivo necesario.
+- Al ser un modelo "uncensored"/"heretic", no aplica filtros de seguridad: puede generar contenido inapropiado, ofensivo o dañino; no apto para producción orientada al público sin capas de moderación adicionales.
+- Riesgo elevado de alucinación y de respuestas no veraces, agravado por la eliminación de rechazos.
+- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente.
+- No se especifica la longitud de contexto, lo que limita la planificación de aplicaciones que dependan de ventanas largas.
+- Aunque la licencia es Apache 2.0, el modelo base y las condiciones de los datos de entrenamiento podrían imponer restricciones adicionales no detalladas.
+- El proceso de ablación puede degradar el razonamiento en tareas que requieren matices éticos o de seguridad.
+- El repositorio es muy grande (204,9 GB) por la multitud de cuantizaciones; conviene descargar solo el quant necesario.
 
 ## Enlaces
 
-- Hugging Face (modelo GGUF): https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF
+- Modelo en Hugging Face: https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP
 - Perfil del autor: https://huggingface.co/DavidAU
 - Colecciones del autor: https://huggingface.co/DavidAU/collections
-- Modelo relacionado 27B (Fable Fusion 711): https://huggingface.co/DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-NEO-MAX-MTP-GGUF
-- Preguntas frecuentes y soporte del autor: https://huggingface.co/DavidAU/support
-- Paper, blog o demo oficial: no disponible en la informacion proporcionada.
+- Modelo 27B recomendado por el autor: https://huggingface.co/DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-NEO-MAX-MTP-GGUF

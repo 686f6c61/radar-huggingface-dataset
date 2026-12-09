@@ -1,84 +1,90 @@
 # momo0729/bge-reranker-v2-m3-qhop
 
 ## Resumen
-bge-reranker-v2-m3-qhop es un modelo de reranking (reordenación de resultados de búsqueda) para recuperación de información en japonés, desarrollado por el usuario momo0729 como un ajuste fino del modelo BAAI/bge-reranker-v2-m3. Su propósito es mejorar la precisión en pipelines RAG (Retrieval-Augmented Generation) cuando las consultas son de tipo multi-hop, es decir, preguntas que requieren combinar información de varias fuentes o razonar en cadena. El modelo mantiene exactamente la misma arquitectura y tokenizador que su base; solo se han modificado los pesos mediante entrenamiento adicional.
 
-La relevancia de este modelo radica en su enfoque específico: entrena al reranker para que, dada una pregunta formulada de distintas maneras (la pregunta original, su primera mitad, o una versión reconstruida tras una respuesta intermedia), los fragmentos de evidencia correctos obtengan puntuaciones superiores a los fragmentos recuperados que no son evidencia. Esto aborda un problema habitual en RAG multi-hop, donde el reranker genérico puede priorizar pasajes superficialmente similares pero irrelevantes para la cadena de razonamiento.
+bge-reranker-v2-m3-qhop es un modelo de reranking (reordenación de resultados de búsqueda) obtenido mediante ajuste fino del conocido BAAI/bge-reranker-v2-m3, un cross-encoder basado en arquitectura XLM-RoBERTa. Lo desarrolla el usuario momo0729 y está publicado en Hugging Face bajo licencia Apache 2.0. Su propósito es mejorar la precisión de la recuperación en pipelines RAG (Retrieval-Augmented Generation) en japonés, asignando puntuaciones más altas a los fragmentos de evidencia correctos frente a los incorrectos.
 
-Con 567,7 millones de parámetros y un tamaño de repositorio de 2,3 GB, es un modelo compacto y desplegable en hardware modesto. Sin embargo, su alcance es acotado: está especializado en japonés y su licencia Apache 2.0 facilita el uso comercial, aunque hereda las condiciones del modelo base.
+El modelo conserva exactamente la estructura y el tokenizador del modelo base, con 567.755.777 parámetros, y solo se han modificado los pesos mediante un entrenamiento adicional. El ajuste se centra en un escenario concreto: consultas derivadas de una pregunta original, de su primera mitad, o de la concatenación de una respuesta intermedia con la segunda mitad de la pregunta, de modo que el fragmento de evidencia relevante puntúe por encima de fragmentos recuperados que no contienen la respuesta.
+
+Es relevante para quienes construyen sistemas de búsqueda y RAG en japonés y necesitan un reranker ligero, con licencia permisiva y compatible con el ecosistema del modelo base (por ejemplo, sentence-transformers o FlagEmbedding). El modelo es muy reciente (creado en noviembre de 2026) y tiene un uso todavía muy limitado (37 descargas, 0 likes), por lo que debe evaluarse con cautela antes de adoptarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | xlm-roberta (transformer encoder, cross-encoder para reranking) |
+| Arquitectura | XLM-RoBERTa (cross-encoder de reranking, herencia del modelo base BAAI/bge-reranker-v2-m3) |
 | Parametros totales | 567.755.777 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base bge-reranker-v2-m3 soporta hasta 8192 tokens, pero este dato no se confirma en la ficha) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base bge-reranker-v2-m3 admite entradas de hasta 8192 tokens, pero este dato no se confirma en la ficha del autor) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (ja) |
+| Idiomas soportados | japones (ja); el modelo base es multilingue, pero el ajuste fino se ha realizado solo con datos en japones |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un ajuste fino de BAAI/bge-reranker-v2-m3, que a su vez se basa en la arquitectura xlm-roberta. Se trata de un cross-encoder: recibe pares (consulta, pasaje) y produce una puntuación de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. La estructura y el tokenizador son idénticos al modelo original; únicamente se han actualizado los pesos.
 
-El entrenamiento se realizó con un objetivo de entropía cruzada sobre un conjunto de un positivo y varios negativos. Los datos se construyeron de forma mecánica a partir de resultados de búsqueda sobre fragmentos distribuidos derivados de Wikipedia en japonés. Las consultas incluyen la pregunta original, la primera mitad de la pregunta, y una pregunta reconstruida que une una respuesta intermedia con la segunda mitad. Los positivos son los fragmentos de evidencia y los negativos son fragmentos recuperados que no constituyen evidencia. Las fuentes de datos son cl-nagoya/auto-wiki-qa (CC BY-SA 4.0), JEMHopQA de RIKEN (CC BY-SA 4.0) y el conjunto de fragmentos distribuidos de Wikipedia japonesa (CC BY-SA 4.0). No se menciona RLHF ni DPO.
+El modelo es un cross-encoder basado en XLM-RoBERTa, la misma arquitectura del modelo base BAAI/bge-reranker-v2-m3. Recibe un par consulta-documento y produce una puntuación de relevancia. Según la model card, la estructura y el tokenizador son idénticos al modelo original y solo se han modificado los pesos, por lo que es intercambiable con el modelo base en el mismo pipeline de inferencia.
+
+El entrenamiento adicional se realizó con una función de pérdida de entropía cruzada sobre un conjunto de un positivo y varios negativos. Las consultas se construyeron de tres formas: la pregunta original, la primera mitad de la pregunta, y una nueva pregunta formada al concatenar una respuesta intermedia con la segunda mitad. El objetivo era que el fragmento de evidencia correcto puntuara por encima de los fragmentos recuperados que no contenían la respuesta. Los datos provienen de TyDi QA (tarea primaria, japonés, licencia Apache 2.0) y de un conjunto de fragmentos distribuidos derivados de Wikipedia en japonés (CC BY-SA 4.0). Las preguntas con respuesta mínima o de tipo sí/no se conservaron, y los fragmentos de evidencia se localizaron mediante coincidencia exacta de la cadena de respuesta en los fragmentos distribuidos; los fragmentos recuperados que no contenían la respuesta se usaron como negativos. No se menciona el uso de RLHF ni DPO, ni el número total de tokens de entrenamiento.
 
 ## Capacidades
-- Reranking de pares consulta-pasaje para recuperación de información en japonés.
-- Manejo de consultas multi-hop: preguntas originales, parciales o reconstruidas tras una respuesta intermedia.
-- Puntuación de relevancia para seleccionar fragmentos de evidencia frente a fragmentos recuperados no relevantes.
-- Integración en pipelines RAG como etapa de reordenación tras un retriever inicial.
-- Soporte de texto en japonés; no se documentan capacidades multilingües adicionales.
-- No se documentan tool calling, function calling, agentes ni modos de razonamiento explícito.
-- No se documentan capacidades de visión ni audio.
+
+- Reranking de pares consulta-documento: asigna una puntuación de relevancia a cada fragmento candidato para reordenar los resultados de una búsqueda inicial.
+- Recuperación en japonés: ajustado específicamente para consultas y documentos en japonés, incluidas consultas parciales o reformuladas.
+- Manejo de consultas derivadas: entrenado para puntuar correctamente cuando la consulta es la pregunta original, su primera mitad o una combinación de respuesta intermedia y segunda mitad.
+- Integración en pipelines RAG: puede usarse como segunda etapa de recuperación tras un retriever denso o léxico.
+- Compatibilidad con el ecosistema del modelo base: al conservar estructura y tokenizador, puede cargarse con las mismas herramientas que BAAI/bge-reranker-v2-m3.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio; es un modelo exclusivamente de scoring de relevancia.
 
 ## Casos de uso
-- RAG multi-hop sobre Wikipedia japonesa: el modelo reordena los fragmentos recuperados para que la evidencia necesaria en cada paso de una cadena de razonamiento quede en las primeras posiciones, mejorando la calidad de la respuesta generada por el LLM.
-- Atención al cliente en japonés con base de conocimiento: tras una búsqueda inicial de documentos, el reranker filtra y ordena los pasajes más relevantes para consultas complejas que requieren combinar varias piezas de información.
-- Búsqueda documental interna: en repositorios de documentación técnica en japonés, el modelo puntúa pares pregunta-pasaje para priorizar los fragmentos que realmente responden a la consulta.
-- Sistemas de preguntas y respuestas sobre corpus legislativos o administrativos japoneses: el reranker ayuda a seleccionar los artículos o secciones pertinentes cuando la pregunta implica varias condiciones o referencias cruzadas.
-- Evaluación de pipelines de recuperación: el modelo puede usarse como componente de reranking en experimentos de evaluación de sistemas RAG, comparando su rendimiento frente al modelo base en tareas multi-hop.
-- Filtrado de resultados en motores de búsqueda verticales: para consultas en japonés que requieren evidencia concreta, el reranker reduce el ruido de fragmentos superficialmente similares pero no relevantes.
-- Asistencia a la investigación académica en japonés: reordenación de pasajes extraídos de artículos o resúmenes para preguntas que exigen sintetizar información de múltiples fuentes.
+
+- Reranking en sistemas RAG en japonés: tras recuperar decenas de fragmentos con un retriever, el modelo reordena los candidatos para que los fragmentos con la evidencia correcta queden en las primeras posiciones y se pasen al generador.
+- Búsqueda documental interna: en bases de conocimiento corporativas en japonés, el modelo puede puntuar fragmentos frente a consultas de empleados y mejorar la precisión del primer resultado mostrado.
+- Preguntas con respuestas parciales o conversacionales: el entrenamiento con consultas reformuladas (primera mitad de la pregunta, respuesta intermedia más segunda mitad) lo hace adecuado para asistentes que reformulan la consulta a partir del historial de conversación.
+- Atención al cliente automatizada: en un chatbot sobre documentación de producto en japonés, el reranker filtra los fragmentos recuperados antes de que el modelo generador componga la respuesta, reduciendo el riesgo de respuestas basadas en contexto irrelevante.
+- Verificación de evidencia en QA extractivo: dado un conjunto de pasajes candidatos y una pregunta, el modelo permite seleccionar el pasaje que contiene la respuesta, útil en tareas de evaluación o auditoría de respuestas.
+- Filtrado de resultados en motores de búsqueda verticales: en buscadores de contenido japonés (noticias, normativa, manuales), el modelo puede actuar como etapa de reordenación sobre los resultados de un índice léxico o vectorial.
+- Evaluación de calidad de recuperación: sirve para puntuar pares consulta-fragmento en conjuntos de validación propios y comparar configuraciones de retrieval.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: al tratarse de un modelo de 567,7 millones de parámetros, en precisión FP16 requiere aproximadamente 1,1 GB solo para los pesos; con overhead de activaciones y tokenizador, el consumo real puede situarse en torno a 2-3 GB.
-- En cuantización de 8 bits, la VRAM necesaria para los pesos se reduce a unos 0,6 GB; en 4 bits, a unos 0,3 GB, aunque no se documentan cuantizaciones oficiales para este modelo.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 4 GB de VRAM es suficiente (RTX 3060, RTX 4060, RTX 4090). Para despliegues de alto throughput, A100 o H100 ofrecen margen sobrado.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más de VRAM.
-- Opciones de despliegue: al ser un modelo safetensors basado en xlm-roberta, puede servirse con Hugging Face Transformers, Text Embeddings Inference (TEI) de Hugging Face, o mediante ONNX Runtime. No se documenta soporte específico para vLLM, llama.cpp u Ollama en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: al tratarse de un modelo de 567,8 millones de parámetros, en precisión FP16 requiere aproximadamente 1,1 GB solo para los pesos, más memoria para activaciones y el tokenizador; en FP32, unos 2,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM puede ejecutar el modelo en FP16; para lotes grandes o secuencias largas se recomiendan GPU de datacenter como A100 o H100, aunque no son necesarias para inferencia individual.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070, RTX 4090 o similares con suficiente VRAM para el tamaño de lote y la longitud de secuencia elegidos.
+- Opciones de despliegue: al conservar la arquitectura del modelo base, puede servirse con las mismas herramientas que BAAI/bge-reranker-v2-m3 (por ejemplo, sentence-transformers, FlagEmbedding, Text Embeddings Inference o vLLM con soporte de cross-encoder, según la versión). No se documentan configuraciones específicas en la información proporcionada.
+- Latencia y throughput estimados: no disponibles. Dependen del hardware, del tamaño de lote y de la longitud de las secuencias; al ser un cross-encoder, el coste escala con el número de pares consulta-documento a puntuar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| momo0729/bge-reranker-v2-m3-qhop | 567,7 M | no disponible | ja | apache-2.0 | Reranker multi-hop en japones |
-| BAAI/bge-reranker-v2-m3 | no disponible en la informacion | no disponible | multilingue | apache-2.0 | Reranker general multilingue |
-| BAAI/bge-reranker-base | no disponible en la informacion | no disponible | multilingue | apache-2.0 | Reranker general |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | no disponible en la informacion | no disponible | multilingue | apache-2.0 | Reranker multilingue ligero |
+| momo0729/bge-reranker-v2-m3-qhop | 567,8 M | no disponible | japones (ajuste) | apache-2.0 | Hugging Face, 37 descargas |
+| BAAI/bge-reranker-v2-m3 | no disponible en la informacion proporcionada (modelo base) | no disponible en la informacion proporcionada | multilingue | apache-2.0 | Hugging Face, ampliamente usado |
+| BAAI/bge-reranker-base | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | multilingue | apache-2.0 | Hugging Face |
+| BAAI/bge-reranker-large | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | multilingue | apache-2.0 | Hugging Face |
 
-La comparación directa con el modelo base BAAI/bge-reranker-v2-m3 es la más relevante: este ajuste fino está especializado en japonés y en consultas multi-hop, mientras que el base es multilingüe y de propósito general. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La comparación principal es con su modelo base BAAI/bge-reranker-v2-m3: comparten arquitectura, tokenizador y licencia, pero este ajuste está especializado en japonés y en consultas derivadas. No se dispone de datos de rendimiento comparativo publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Especializado exclusivamente en japonés: no se documenta rendimiento en otros idiomas, por lo que no es adecuado para consultas multilingües sin evaluación previa.
-- Entrenado con datos derivados de Wikipedia japonesa y datasets académicos; puede presentar sesgos propios de esas fuentes y un rendimiento inferior en dominios muy alejados (medicina, legal, etc.).
-- Riesgo de alucinación: como reranker, no genera texto, pero puede asignar puntuaciones altas a pasajes que no son evidencia real si el dominio difiere del de entrenamiento.
-- La licencia Apache 2.0 se hereda del modelo base, pero la model card advierte de que debe verificarse en la ficha del modelo original antes de su uso.
-- Los datos de entrenamiento incluyen material bajo CC BY-SA 4.0; aunque la licencia del modelo es Apache 2.0, conviene revisar las obligaciones de atribución de las fuentes de datos si se redistribuye el modelo.
-- No se documentan cuantizaciones oficiales ni soporte para herramientas de despliegue específicas más allá de Transformers.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se han publicado benchmarks que permitan verificar la mejora frente al modelo base.
+
+- Especialización en japonés: el ajuste fino se ha realizado únicamente con datos en japonés, por lo que su rendimiento en otros idiomas no está documentado y probablemente sea inferior al del modelo base multilingüe.
+- Modelo de reranking, no generativo: no produce texto, solo puntuaciones de relevancia; no debe usarse como generador ni como agente.
+- Datos de entrenamiento limitados y sintéticos: las consultas y los negativos se generaron de forma mecánica a partir de TyDi QA y fragmentos de Wikipedia en japonés, lo que puede introducir sesgos hacia ese dominio y estilo de texto.
+- Riesgo de sobreajuste al formato de consulta: el entrenamiento con consultas parciales o reformuladas puede hacer que el modelo puntúe de forma distinta ante consultas que no sigan esos patrones.
+- Licencia: Apache 2.0 permite uso comercial, pero la model card advierte de que la licencia se rige por la del modelo original y recomienda verificar la model card de BAAI/bge-reranker-v2-m3 antes de usarlo; además, los datos de Wikipedia en japonés están bajo CC BY-SA 4.0, lo que puede imponer obligaciones de atribución sobre el contenido derivado.
+- Madurez: publicado en noviembre de 2026, con 37 descargas y 0 likes; no hay evidencia de validación independiente ni benchmarks publicados.
+- Contexto máximo: no se confirma en la información proporcionada; debe verificarse en la model card del modelo base antes de usarlo con documentos largos.
+- Alucinación: al no generar texto, el riesgo de alucinación se traslada al generador que consuma sus resultados; un reranking incorrecto puede llevar a respuestas basadas en evidencia irrelevante.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/momo0729/bge-reranker-v2-m3-qhop
-- Modelo base: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Dataset cl-nagoya/auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
-- JEMHopQA (RIKEN): https://github.com/aiishii/JEMHopQA
-- Paper JEMHopQA (Ishii et al., LREC-COLING 2024): no disponible en la informacion proporcionada
+
+- Modelo en Hugging Face: https://huggingface.co/momo0729/bge-reranker-v2-m3-qhop
+- Modelo base BAAI/bge-reranker-v2-m3: https://huggingface.co/BAAI/bge-reranker-v2-m3
+- Dataset TyDi QA: https://huggingface.co/datasets/google-research-datasets/tydiqa
+- Paper TyDi QA (Clark et al., TACL 2020): no disponible como enlace directo en la informacion proporcionada
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

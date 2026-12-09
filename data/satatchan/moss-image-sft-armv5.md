@@ -2,48 +2,50 @@
 
 ## Resumen
 
-MOSS-Image-SFT-armV5 es un modelo de difusion para generacion y edicion de imagenes publicado por el usuario satatchan en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un derivado del modelo base OpenMOSS-Team/MOSS-Image-SFT al que se le ha fusionado una LoRA denominada `armV5` (procedente de akhaliq/MOSS-Image-Edit-HQ) en el modulo transformer con una fuerza de 1.0. El resto de ficheros del repositorio son los originales del proveedor, sin modificaciones.
+MOSS-Image-SFT-armV5 es un modelo de difusion para generacion y edicion de imagenes derivado de OpenMOSS-Team/MOSS-Image-SFT. Lo publica el usuario satatchan en Hugging Face y consiste en el transformer del modelo base con un LoRA llamado armV5 (procedente de akhaliq/MOSS-Image-Edit-HQ) fusionado a fuerza 1.0. El resto de ficheros del repositorio son los originales del proveedor, sin modificar.
 
-El modelo cuenta con 5.082.308.624 parametros en formato safetensors (aproximadamente 5.080 millones) y un repositorio de 27,2 GB, lo que refleja pesos en precision completa o media para un pipeline de difusion. Se distribuye a traves de la libreria diffusers y expone el pipeline `MOSSImagePipeline`, lo que facilita su integracion en flujos de trabajo habituales de generacion de imagenes.
+El modelo resuelve la tarea de edicion de imagenes guiada por instrucciones, en la linea del modelo base MOSS-Image, y su interes practico esta en que ofrece una variante ya fusionada que puede cargarse directamente en ai-toolkit o en ComfyUI sin necesidad de aplicar el LoRA por separado. Ademas, incluye una version del transformer cuantizada a int8 en el formato propietario de Comfy-Org (convrot), pensada para despliegue en ComfyUI.
 
-Su relevancia es acotada: se trata de un experimento de fusion de LoRA de un tercero, sin descargas ni interacciones en el momento de la consulta, y sin model card detallada mas alla de la nota de fusion. Resulta util como referencia para quienes quieran reproducir el ajuste o comparar el efecto de la LoRA `armV5` sobre el modelo base, pero no constituye un modelo con garantias de soporte ni documentacion tecnica propia.
+La informacion disponible es escasa: no hay model card detallada, ni datos de entrenamiento, ni benchmarks, ni licencia explicita mas alla de la referencia a la licencia del proveedor del modelo base. El repositorio ocupa 32,6 GB y el transformer cuenta con 5.082.308.624 parametros segun los safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (pipeline `MOSSImagePipeline` en diffusers); detalles internos no disponibles |
-| Parametros totales | 5.082.308.624 |
+| Arquitectura | DiT (diffusion transformer) para generacion/edicion de imagenes, segun el pipeline MOSSImagePipeline de diffusers |
+| Parametros totales | 5.082.308.624 (transformer; el repo completo incluye otros componentes) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a modelo de difusion de imagenes) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16 (pesos originales) e int8 por fila con rotacion Hadamard en bloques de 256 (formato convrot de ComfyUI) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que se mantiene la licencia del proveedor del modelo base) |
-| Formato de pesos | safetensors (repositorio diffusers) |
+| Licencia | no disponible (el autor indica que se aplica la licencia del proveedor del modelo base) |
+| Formato de pesos | safetensors (diffusers); incluye variante int8 convrot en layout ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base MOSS-Image-SFT. Por los tags y el pipeline (`MOSSImagePipeline`, `moss-image`) se trata de un modelo de difusion orientado a generacion y edicion de imagenes, con un componente transformer sobre el que se aplica la fusion de LoRA. El repositorio contiene 5.082.308.624 parametros en safetensors y un tamano total de 27,2 GB.
+El modelo es un diffusion transformer (DiT) para edicion de imagenes, integrado en diffusers mediante MOSSImagePipeline y heredado del modelo base OpenMOSS-Team/MOSS-Image-SFT. La unica modificacion respecto al original es la fusion del LoRA armV5 (akhaliq/MOSS-Image-Edit-HQ) en el transformer a fuerza 1.0; el resto de componentes (VAE, text encoder, scheduler, tokenizer) son los del proveedor sin cambios.
 
-El proceso de creacion de este checkpoint consiste en la fusion de la LoRA `armV5` (vinculada a akhaliq/MOSS-Image-Edit-HQ) dentro del transformer del modelo base OpenMOSS-Team/MOSS-Image-SFT con fuerza 1.0. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. Tampoco se especifican innovaciones tecnicas adicionales mas alla de la propia fusion de la LoRA.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o pasos, ni sobre tecnicas de alineacion (RLHF, DPO) aplicadas al modelo base. La innovacion tecnica documentada es la variante int8 convrot: las 168 capas lineales de los bloques se cuantizan a int8 por fila, con rotacion Hadamard en bloques de 256 y marcadores comfy_quant, mientras el resto de pesos permanece en bf16. El autor indica que se construyo con el mismo algoritmo que el fichero de Comfy-Org y se verifico contra el fichero de Comfy sobre los pesos SFT sin modificar.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts textuales, heredada del modelo base MOSS-Image-SFT (el detalle exacto de calidad y estilos no esta documentado).
-- Edicion de imagenes, segun la orientacion del modelo base y de la LoRA de origen (MOSS-Image-Edit-HQ).
-- Integracion con la libreria diffusers mediante el pipeline `MOSSImagePipeline`.
-- Compatibilidad con flujos de ai-toolkit, indicando `model.name_or_path: satatchan/MOSS-Image-SFT-armV5`.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se documentan modos especiales como thinking mode, vision o audio mas alla de la generacion de imagen.
+- Edicion de imagenes guiada por instrucciones, heredada del modelo base MOSS-Image-SFT.
+- Generacion de imagenes a partir de prompts, segun el pipeline MOSSImagePipeline.
+- Fusion de estilo/edicion especifica aportada por el LoRA armV5 (procedente de MOSS-Image-Edit-HQ).
+- Carga directa en ai-toolkit mediante `model.name_or_path: satatchan/MOSS-Image-SFT-armV5`.
+- Uso en ComfyUI con el fichero int8 convrot en `models/diffusion_models/`.
+- Compatibilidad con el flujo de cuantizacion de ai-toolkit (`quantize: true`, `qtype: convrot8`).
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision, audio o modo thinking: no disponible (es un modelo de difusion de imagenes, no un LLM).
 
 ## Casos de uso
 
-- Generacion de imagenes de referencia para prototipado de producto: el modelo puede producir bocetos visuales a partir de descripciones textuales, lo que permite iterar conceptos antes de encargar renders definitivos.
-- Edicion de imagenes existentes: al derivar de un modelo orientado a edicion de imagen, puede emplearse para modificar atributos de una imagen de entrada en flujos de retoque automatizado.
-- Experimentacion con fusion de LoRA: sirve como caso practico para estudiar el efecto de fusionar una LoRA concreta (`armV5`) a fuerza 1.0 sobre un modelo de difusion base.
-- Reproduccion de pipelines en diffusers: al exponer `MOSSImagePipeline`, se puede integrar en scripts de Python que ya usan diffusers para generacion de imagenes.
-- Pruebas de integracion con ai-toolkit: la model card indica explicitamente como referenciar el modelo, lo que facilita su uso en ese ecosistema de entrenamiento y ajuste.
-- Benchmarking interno de calidad visual: util para comparar resultados frente al modelo base sin fusionar y evaluar el impacto de la LoRA en un conjunto de prompts controlado.
+- Edicion de imagenes por instrucciones en produccion: el transformer fusionado permite aplicar el LoRA armV5 sin pasos adicionales de merge, lo que simplifica pipelines de edicion automatizada de fotos o ilustraciones.
+- Prototipado rapido en ComfyUI: el fichero int8 convrot se coloca en `models/diffusion_models/` y reduce el uso de VRAM frente a bf16, adecuado para equipos con GPU de gama alta de consumo.
+- Fine-tuning posterior con ai-toolkit: al estar ya fusionado, sirve como punto de partida estable para entrenar nuevos LoRA sobre la variante armV5 sin arrastrar la carga de aplicar el LoRA original.
+- Generacion de variaciones de imagen con un estilo concreto: el LoRA armV5 aporta una direccion de edicion especifica que puede aprovecharse en tareas de retoque o restilizado por lotes.
+- Evaluacion comparativa de LoRA de edicion: util para investigadores que quieran medir el efecto de la fusion a fuerza 1.0 frente a aplicar el LoRA en inferencia.
+- Despliegue en entornos con VRAM limitada: la variante int8 convrot permite servir el modelo en GPUs donde el bf16 completo no cabria, manteniendo el resto de componentes en bf16.
+- Integracion en pipelines de diffusers: al usar MOSSImagePipeline, puede encadenarse con otros componentes de diffusers para tareas de edicion multi-etapa.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 5.082 millones de parametros en safetensors y un repositorio de 27,2 GB, se requiere una GPU con memoria suficiente para cargar los pesos completos o aplicar cuantizacion (no documentada).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, previsiblemente GPUs de datacenter (A100, H100) o consumer de gama alta con suficiente VRAM, aunque no se confirma.
-- Compatibilidad con GPU consumer: no confirmada; depende del formato de pesos y de la posibilidad de cuantizar, dato no documentado.
-- Opciones de despliegue: diffusers (pipeline `MOSSImagePipeline`) y ai-toolkit segun la model card. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Como referencia, el transformer tiene 5.082.308.624 parametros; en bf16 son aproximadamente 10,2 GB solo para el transformer, a los que hay que sumar VAE, text encoder y activaciones. La variante int8 convrot reduce el peso de las capas lineales cuantizadas a la mitad aproximadamente en esas capas.
+- GPU recomendadas: no disponible. Por tamano, se espera que requiera GPUs con 24 GB o mas de VRAM en bf16 (RTX 4090, A100, H100); la variante int8 podria caber en GPUs de 16-24 GB, aunque no hay confirmacion oficial.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con la variante int8; no confirmado para GPUs de 16 GB o menos.
+- Opciones de despliegue: ComfyUI (fichero int8 convrot en `models/diffusion_models/`), ai-toolkit (`quantize: true`, `qtype: convrot8`), diffusers (MOSSImagePipeline con los pesos bf16).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| satatchan/MOSS-Image-SFT-armV5 | 5.082.308.624 | no aplica | no disponible | Hugging Face, diffusers | Fusion de LoRA sobre MOSS-Image-SFT |
-| OpenMOSS-Team/MOSS-Image-SFT | no disponible | no aplica | no disponible | Hugging Face (modelo base) | Modelo original sin la LoRA fusionada |
-| akhaliq/MOSS-Image-Edit-HQ | no disponible | no aplica | no disponible | Hugging Face | Origen de la LoRA `armV5` |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| satatchan/MOSS-Image-SFT-armV5 | 5.082.308.624 (transformer) | no disponible | no disponible (licencia del proveedor) | Hugging Face, 34 descargas |
+| OpenMOSS-Team/MOSS-Image-SFT (base) | no disponible en esta ficha | no disponible | no disponible | Hugging Face |
+| akhaliq/MOSS-Image-Edit-HQ (origen del LoRA) | no disponible en esta ficha | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento para comparar con alternativas de la misma categoria; la comparativa se limita a la relacion de derivacion entre los tres modelos.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible en la informacion; la model card remite a la licencia del proveedor del modelo base, por lo que debe verificarse antes de cualquier uso comercial.
-- No hay model card tecnica detallada: se desconoce el dataset de entrenamiento, los sesgos y las limitaciones del modelo base.
-- Riesgo de alucinacion visual y de artefactos propios de los modelos de difusion, sin evaluacion publicada que lo cuantifique.
-- El checkpoint es una fusion de LoRA de un tercero, sin validacion independiente ni resultados de calidad documentados.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion ni de soporte por parte del autor.
-- El repositorio ocupa 27,2 GB, lo que implica requisitos de almacenamiento y memoria considerables para su despliegue.
-- No se documentan limitaciones de idioma ni de contexto, aunque al ser un modelo de imagen el prompt textual condiciona los resultados y su cobertura linguistica es desconocida.
+- La model card es minima: no documenta dataset, proceso de entrenamiento, evaluacion ni limitaciones conocidas.
+- Licencia no declarada de forma explicita; el autor remite a la licencia del proveedor del modelo base, por lo que el uso comercial depende de los terminos de OpenMOSS-Team/MOSS-Image-SFT.
+- El LoRA armV5 se ha fusionado a fuerza 1.0 sin justificacion documentada; el efecto sobre la calidad de edicion no esta medido en la informacion disponible.
+- La variante int8 convrot usa un formato propietario de Comfy-Org; su correcta carga fuera de ComfyUI o ai-toolkit no esta garantizada.
+- Riesgo de sesgos y alucinaciones visuales inherente al modelo base, no cuantificado en esta ficha.
+- Solo 34 descargas y 0 likes: modelo practicamente sin validacion por la comunidad.
+- No hay informacion sobre idiomas de los prompts soportados.
+- El repositorio ocupa 32,6 GB, lo que exige espacio en disco considerable para su descarga completa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/satatchan/MOSS-Image-SFT-armV5
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Origen de la LoRA: https://huggingface.co/akhaliq/MOSS-Image-Edit-HQ
+- Origen del LoRA: https://huggingface.co/akhaliq/MOSS-Image-Edit-HQ
+- Referencia del formato int8 convrot: Comfy-Org/MOSS-Image (`moss_image_sft_int8_convrot.safetensors`)

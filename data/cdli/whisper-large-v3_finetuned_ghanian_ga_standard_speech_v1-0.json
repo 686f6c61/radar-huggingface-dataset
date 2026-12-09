@@ -46,5 +46,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Home - Cuneiform Digital Library Initiative",
+      "url": "https://cdli.earth/",
+      "snippet": "The CDLI Collection By making the form and content of cuneiform texts available online, the CDLI is opening pathways to the rich …Read more"
+    },
+    {
+      "title": "CDLI - Welcome to CDLI!",
+      "url": "https://www.cdli.ca/",
+      "snippet": "CDLI develops and delivers senior high school distance education to students in Newfoundland and Labrador."
+    },
+    {
+      "title": "CDLI",
+      "url": "https://www.cdli.org/",
+      "snippet": "CDLI is your collaborative partner in fostering sustainable, inclusive, and thriving communities. We welcome innovative partnerships …Read more"
+    },
+    {
+      "title": "Home - Cuneiform Digital Library Initiative - cdli.earth",
+      "url": "https://cdli.earth/browse",
+      "snippet": "Dispersed categories A Abbreviations Archives Artifact types Authors C CDLI tablet D Dynasties E External resources J Journals"
+    },
+    {
+      "title": "CDLI Conseil Spécialiste en fusion, cession et acquisition d ...",
+      "url": "https://cdli-conseil.com/",
+      "snippet": "CDLI Conseil offre un accompagnement personnalisé en fusion, cession, acquisition et ingénierie financière maximisant la valeur de …Read more"
+    }
+  ]
 }

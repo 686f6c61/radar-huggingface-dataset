@@ -2,88 +2,103 @@
 
 ## Resumen
 
-RuVI-AI/inix-qwen3.5-4b-distill es un adaptador LoRA publicado por RuVI-AI sobre el modelo base unsloth/Qwen3.5-4B. Se distribuye como repositorio PEFT (0,1 GB) con pesos en safetensors y esta etiquetado como un ajuste fino supervisado (SFT) realizado con las librerias TRL y Unsloth. No es un modelo completo, sino un delta de pesos que debe cargarse junto al checkpoint base para poder ejecutarse.
+inix-qwen3.5-4b-distill es un adaptador LoRA de tipo SFT (supervised fine-tuning) desarrollado por RuVI-AI sobre el modelo base unsloth/Qwen3.5-4B. No se trata de un modelo completo, sino de un adaptador PEFT que debe combinarse con el modelo base para su uso. El autor lo describe como un "modelo interno" para un producto o proyecto denominado "inix 4b", orientado a mejorar la generacion de codigo y la finalizacion de respuestas en tareas de programacion.
 
-La model card publicada es una plantilla sin rellenar: practicamente todos los campos (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, hiperparametros y evaluacion) aparecen como "More Information Needed". Esto significa que la unica informacion fiable disponible es la metadata del repositorio: modelo base, libreria, tamano del repo, tags y fecha de creacion.
+El adaptador se entrena sobre tres datasets publicos de Hugging Face, todos ellos centrados en generacion de codigo, depuracion y trazas de razonamiento: Fable-Kawaii-3D-ThreeJS (escenas 3D con Three.js), Fable-5.1-Max-Reasoning-Filtered-10000x (razonamiento filtrado) y fable-5-coding-and-debugging-traces (trazas de codigo y depuracion). El objetivo declarado es reducir las respuestas truncadas o sin codigo y aumentar la tasa de finalizacion de codigo en evaluaciones Pass@1.
 
-Su relevancia es limitada y practica: sirve como ejemplo de flujo de destilacion/SFT sobre Qwen3.5-4B con Unsloth, pero al no haber documentacion ni benchmarks no es posible validar su calidad. Cualquier evaluacion seria requiere descargar el adaptador, fusionarlo con el modelo base y ejecutar pruebas propias.
+Con solo 38 descargas y 0 likes en el momento de la consulta, se trata de un adaptador de nicho con escasa validacion externa. Su relevancia actual es limitada: sirve como ejemplo de fine-tuning ligero con Unsloth/TRL sobre un modelo Qwen de 4B y muestra una mejora medible en benchmarks internos, pero carece de documentacion sobre idiomas, cuantizacion o despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-4B; arquitectura del modelo base no detallada en la informacion disponible |
-| Parametros totales | 4B (heredados del modelo base unsloth/Qwen3.5-4B); numero exacto de parametros del adaptador no disponible |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible (depende del modelo base Qwen3.5-4B) |
-| Tipos de cuantizacion | no disponible; el adaptador se distribuye en safetensors y puede combinarse con cuantizaciones del modelo base (no confirmado por el autor) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Adaptador LoRA sobre transformer decoder (modelo base Qwen3.5-4B) |
+| Parametros totales | no disponible (el adaptador LoRA ocupa 0.4 GB en el repo; el modelo base Qwen3.5-4B tiene 4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-4B; no especificada en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango entrenado mediante SFT (supervised fine-tuning) con TRL y Unsloth, segun los tags del repositorio. La arquitectura subyacente corresponde al modelo base unsloth/Qwen3.5-4B, un transformer de aproximadamente 4.000 millones de parametros; la model card no aporta detalles sobre numero de capas, dimensiones, tipo de atencion ni vocabulario.
+El adaptador se construye mediante LoRA (Low-Rank Adaptation) sobre el modelo base unsloth/Qwen3.5-4B, un transformer decoder de 4.000 millones de parametros. El entrenamiento se realiza con SFT (supervised fine-tuning) usando las librerias TRL y Unsloth, segun los tags del repositorio. El repositorio solo contiene los pesos del adaptador (0.4 GB), no los pesos fusionados del modelo completo.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos, el rango y alpha del adaptador, la tasa de aprendizaje, el numero de pasos ni si se aplicaron tecnicas de RLHF o DPO. El nombre "distill" sugiere destilacion desde un modelo mayor, pero el autor no lo documenta. Tampoco se especifican innovaciones tecnicas adicionales. La version de PEFT indicada en la model card es 0.22.0.
+Los datos de entrenamiento provienen de tres datasets publicos: liumindmind/Fable-Kawaii-3D-ThreeJS, MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x y greghavens/fable-5-coding-and-debugging-traces. No se especifica el numero de tokens, la composicion exacta del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan hiperparametros de entrenamiento (rank del LoRA, alpha, learning rate, epocas). No se declara ninguna innovacion tecnica adicional mas alla del uso de Unsloth para acelerar el fine-tuning.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline declarado (text-generation) y el tag "conversational".
-- Ajuste fino supervisado orientado presumiblemente a seguir instrucciones, aunque el autor no describe el objetivo concreto del entrenamiento.
-- Capacidades heredadas del modelo base Qwen3.5-4B (razonamiento, codigo, matematicas, multilingue): no confirmadas ni evaluadas para este adaptador.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto conversacional y finalizacion de codigo, segun el pipeline text-generation.
+- Generacion de codigo y depuracion, dado el enfasis de los datasets de entrenamiento en trazas de codigo y debugging.
+- Razonamiento de varios pasos, segun el dataset de razonamiento filtrado (Fable-5.1-Max-Reasoning).
+- Generacion de escenas 3D con Three.js, segun el dataset Fable-Kawaii-3D-ThreeJS.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no documentado explicitamente, aunque el dataset de razonamiento sugiere cierta capacidad.
+- Capacidades multilingues: solo se declara ingles (en); no hay evidencia de soporte en castellano.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Experimentacion con destilacion y SFT: el adaptador sirve como punto de partida para reproducir o comparar pipelines de ajuste fino sobre Qwen3.5-4B con Unsloth y TRL, dado su reducido tamano (0,1 GB) y su naturaleza PEFT.
-- Prototipado de asistentes conversacionales en local: fusionando el adaptador con el modelo base de 4B se puede desplegar un chatbot en una GPU de consumo, aunque la calidad no esta validada.
-- Evaluacion comparativa de adaptadores: util para investigar el efecto de un SFT concreto frente al modelo base sin ajustar en tareas de instruccion.
-- Base para fine-tuning adicional: al ser un adaptador LoRA, permite continuar el entrenamiento o combinarlo con otros adaptadores (merging) en flujos de investigacion.
-- Pruebas de integracion con el ecosistema Hugging Face: sirve para validar la carga de adaptadores PEFT con transformers y la fusion con el checkpoint base en pipelines propios.
-- Docencia y formacion: ejemplo didactico de publicacion de un adaptador LoRA con model card por completar, util para ilustrar buenas y malas practicas de documentacion.
+- Generacion de codigo en pipelines de desarrollo: el adaptador mejora la tasa de finalizacion de codigo (76% frente a 62% del base) y reduce las respuestas truncadas, por lo que puede integrarse en asistentes de autocompletado o generacion de fragmentos en editores.
+- Depuracion asistida: entrenado con trazas de debugging, puede recibir un error y un fragmento de codigo y proponer una correccion paso a paso.
+- Generacion de escenas Three.js: util para prototipado rapido de escenas 3D en JavaScript a partir de descripciones en lenguaje natural.
+- Razonamiento filtrado de calidad: el dataset de razonamiento filtrado permite usarlo en tareas de explicacion paso a paso de problemas tecnicos, aunque sin garantias de precision.
+- Educacion en programacion: puede generar ejemplos de codigo comentados y explicaciones de errores comunes para entornos de aprendizaje.
+- Prototipado interno de producto: al ser un "modelo interno" para inix 4b, encaja en flujos de experimentacion donde se necesita un modelo pequeno (4B) con licencia Apache 2.0 y bajo coste de inferencia.
+- Evaluacion comparativa de tecnicas de fine-tuning: sirve como referencia para estudiar el impacto de LoRA + SFT con Unsloth sobre un modelo Qwen de 4B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta una evaluacion interna con n = 100 y temperatura T = 0.6:
+
+| Metrica | Qwen3.5-4B (base) | inix-qwen3.5-4b-distill | Delta |
+|---|---|---|---|
+| Overall Pass@1 | 19.0% (19/100) | 29.0% (29/100) | +10.0 pp |
+| Answered Pass@1 (excl. no-code) | 30.65% (19/62) | 38.16% (29/76) | +7.51 pp |
+| Code Completion Rate | 62.0% (62/100) | 76.0% (76/100) | +14.0 pp |
+| No-Code / Truncated | 38 | 24 | -14 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son una evaluacion interna del autor sin metodologia detallada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa unos 0,1 GB; el modelo base de 4B requiere aproximadamente 8 GB en FP16 y entre 2,5 y 3 GB en cuantizacion de 4 bits (estimacion estandar para 4B, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante); A100 o H100 no son necesarias para un modelo de este tamano.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas en cuantizacion, aunque no hay datos oficiales del autor.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador; llama.cpp, Ollama o vLLM solo tras fusionar el adaptador con el modelo base y convertir los pesos (no documentado por el autor).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de un adaptador sobre un modelo de 4B, la VRAM depende del modelo base y de la cuantizacion elegida; en FP16 el modelo base ronda los 8 GB, en 8 bits unos 4 GB y en 4 bits unos 2-3 GB (estimaciones generales, no confirmadas por el autor).
+- GPU recomendadas: no especificadas. Por tamano, cabria en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter A100/H100 para mayor throughput.
+- Cabe en consumer GPU: probablemente si, en funcion de la cuantizacion del modelo base, aunque no hay confirmacion oficial.
+- Opciones de despliegue: el adaptador es compatible con transformers y PEFT; para produccion habria que fusionar el adaptador con el modelo base y desplegar con vLLM, TGI, llama.cpp u Ollama, aunque no se documenta compatibilidad explicita con GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| RuVI-AI/inix-qwen3.5-4b-distill | 4B (base) + adaptador LoRA | no disponible | no disponible | safetensors (PEFT) | Hugging Face, 0 descargas |
-| unsloth/Qwen3.5-4B (modelo base) | ~4B | no disponible | no disponible | safetensors | Hugging Face |
-| Qwen3-4B (familia Qwen3) | ~4B | no disponible en esta ficha | no disponible | safetensors, GGUF | Hugging Face |
+| inix-qwen3.5-4b-distill | 4B (base) + LoRA | no disponible | apache-2.0 | Hugging Face (38 descargas) | Adaptador SFT sobre Qwen3.5-4B |
+| Qwen3.5-4B (base) | 4B | no disponible | no disponible | Hugging Face | Modelo base sin fine-tuning |
+| Qwen2.5-Coder-7B | 7B | 32k (tipico) | apache-2.0 | Hugging Face | Referencia en generacion de codigo, mayor tamano |
+| CodeLlama-7B | 7B | 16k | llama2 (uso comercial restringido) | Hugging Face | Alternativa clasica en codigo |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: sin datos de entrenamiento, evaluacion ni uso previsto, lo que impide validar el modelo antes de usarlo en produccion.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; ademas, la licencia efectiva queda condicionada por la del modelo base unsloth/Qwen3.5-4B, que debe consultarse por separado.
-- Riesgo de alucinacion y sesgos: desconocido, al no existir evaluacion publicada; se heredan los del modelo base y los del dataset de SFT, no documentado.
-- Limitaciones de contexto e idioma: no documentadas; dependen del modelo base.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Fecha de creacion futura en la metadata (diciembre de 2026): conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
-- Al ser un adaptador, no puede ejecutarse de forma autonoma: requiere cargar el modelo base unsloth/Qwen3.5-4B, con el coste de almacenamiento y computo asociado.
+- Es un adaptador LoRA, no un modelo autonomo: requiere cargar el modelo base unsloth/Qwen3.5-4B y aplicar el adaptador con PEFT.
+- Solo se declara soporte de ingles; no hay evidencia de calidad en castellano ni en otros idiomas.
+- La evaluacion es interna (n = 100, sin metodologia detallada) y no ha sido replicada por terceros; los resultados deben tomarse con cautela.
+- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de razonamiento complejo o codigo de gran extension.
+- No se documentan sesgos conocidos, pero al entrenarse sobre datasets publicos de tematica especifica (Three.js, trazas de codigo) puede presentar sesgo hacia esos dominios.
+- La licencia Apache 2.0 permite uso comercial, pero el autor lo describe como "modelo interno", lo que sugiere que no esta pensado para distribucion publica ni soporte.
+- Escasa traccion (38 descargas, 0 likes) y ausencia de documentacion sobre cuantizacion, contexto o hiperparametros de entrenamiento.
+- No se especifica la longitud de contexto efectiva tras el fine-tuning; podria diferir de la del modelo base.
+- No hay garantias de mantenimiento ni actualizaciones del repositorio.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/RuVI-AI/inix-qwen3.5-4b-distill
+- Hugging Face: https://huggingface.co/RuVI-AI/inix-qwen3.5-4b-distill
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
-- Paper de referencia citado en la model card (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
-- Libreria PEFT: https://github.com/huggingface/peft
-- Libreria TRL: https://github.com/huggingface/trl
+- Dataset Fable-Kawaii-3D-ThreeJS: https://huggingface.co/datasets/liumindmind/Fable-Kawaii-3D-ThreeJS
+- Dataset Fable-5.1-Max-Reasoning-Filtered-10000x: https://huggingface.co/datasets/MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x
+- Dataset fable-5-coding-and-debugging-traces: https://huggingface.co/datasets/greghavens/fable-5-coding-and-debugging-traces
+- Libreria PEFT: https://huggingface.co/docs/peft
+- Libreria TRL: https://huggingface.co/docs/trl
 - Unsloth: https://github.com/unslothai/unsloth

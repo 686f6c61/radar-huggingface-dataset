@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-4B-DiM-heretic-MLX-4bit es una conversión a 4 bits en formato MLX del modelo richardyoung/Qwen3.5-4B-DiM-heretic, una variante del Qwen3.5-4B de Alibaba a la que se le ha eliminado el comportamiento de rechazo (refusal) mediante la técnica DiM (Directional ablation) implementada en Heretic 2.0. El autor, richardyoung, publica esta versión cuantizada específicamente para inferencia en Apple Silicon a través de la librería MLX.
+Qwen3.5-4B-DiM-heretic-MLX-4bit es una cuantizacion en 4 bits para MLX de un modelo derivado de la familia Qwen3.5, publicado por el usuario richardyoung en Hugging Face. Se trata de una variante "heretic" o "abliterated", es decir, un ajuste fino que elimina total o parcialmente los mecanismos de rechazo y alineacion de seguridad del modelo original, orientado a usos sin filtros de contenido. El modelo base es richardyoung/Qwen3.5-4B-DiM-heretic, que a su vez parte de un Qwen3.5 de 4B parametros.
 
-El modelo base forma parte del estudio "Is Abliteration Getting Harder? Directional vs. Optimization-Based Refusal Removal Across Generations of Open-Weight LLMs" (Young, 2026, en preparación), que investiga la robustez de los mecanismos de seguridad en modelos open-weight y la eficacia de distintos métodos de eliminación de rechazo. Esta conversión concreta solo modifica la cuantización respecto a los pesos originales; las evaluaciones del paper se realizaron sobre el modelo fuente en bf16, no sobre esta versión de 4 bits.
+La relevancia de esta ficha es acotada: el modelo tiene 22 descargas y 0 likes en el momento de la consulta, el acceso esta restringido (gated) y no se publican idiomas soportados ni resultados de benchmarks. La cuantizacion en 4 bits para MLX lo hace adecuado para ejecucion local en hardware Apple Silicon, con un tamano de repositorio de 2,4 GB y 4.205.751.296 parametros reales en safetensors.
 
-Con 4.205.751.296 parámetros y un tamaño de repositorio de 2,4 GB, el modelo está pensado para ejecutarse en equipos con Apple Silicon (chips M-series) mediante mlx-lm. Su relevancia es doble: por un lado, ofrece una vía práctica de ejecutar un modelo de 4B cuantizado en hardware de consumo Apple; por otro, sirve como material de investigación sobre seguridad y alineación en modelos de lenguaje.
+La informacion disponible es escasa: no hay model card detallada, ni datos de entrenamiento, ni evaluaciones publicadas. Esta ficha refleja exclusivamente lo que puede inferirse de los metadatos y del linaje del modelo, marcando explicitamente como "no disponible" todo aquello que no consta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5), cuantizado en MLX affine 4-bit |
+| Arquitectura | transformer decoder-only (familia Qwen3.5), segun tag qwen3_5 |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group size 64 (mlx_lm.convert) |
+| Tipos de cuantizacion | 4-bit (MLX), pesos en safetensors |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 4-bit |
+| Formato de pesos | safetensors (MLX), repo de 2,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.5-4B, un transformer denso de aproximadamente 4,2 mil millones de parámetros. Sobre esa base, el modelo fuente aplica una eliminación direccional del comportamiento de rechazo (DiM) mediante Heretic 2.0, un procedimiento que identifica y ablaciona direcciones en el espacio de activaciones asociadas a la negativa a responder. Esta versión MLX-4bit se genera con `mlx_lm.convert -q --q-bits 4 --q-group-size 64` usando mlx-lm 0.32.2, aplicando cuantización afín de 4 bits con grupos de 64.
+La arquitectura corresponde a la familia Qwen3.5, un transformer decoder-only con atencion por causalidad, segun el tag `qwen3_5` de Hugging Face. El modelo es una cuantizacion en 4 bits realizada con MLX, la libreria de Apple para inferencia en silicio de la compania, lo que implica pesos empaquetados y kernels optimizados para GPU unificada de Apple. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo base.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo etapas de RLHF o DPO en el modelo original. Tampoco se detallan innovaciones arquitectónicas específicas más allá de las propias de la familia Qwen3.5. El modelo soporta modo "thinking" (razonamiento explícito) por defecto, aunque las evaluaciones del paper se realizaron con `enable_thinking=False` en la plantilla de chat.
+El prefijo "heretic" y los tags `abliterated`, `uncensored` y `decensored` indican que el modelo base ha sido sometido a una tecnica de eliminacion de direcciones de rechazo en el espacio de activaciones, un procedimiento que modifica los pesos para suprimir la tendencia a declinar peticiones. No se detalla la metodologia concreta ni el impacto sobre capacidades. El tag `arxiv:2611.17846` apunta a un paper de referencia, pero no se dispone de su contenido en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en formato chat.
-- Modo de razonamiento ("thinking") activable mediante la plantilla de chat de Qwen3.5.
-- Comportamiento de rechazo eliminado: el modelo puede cumplir solicitudes que un modelo alineado rechazaría.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
-- Inferencia optimizada para Apple Silicon mediante MLX.
+- Generacion de texto conversacional, segun el pipeline `text-generation` y el tag `conversational`.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3.5, sin datos especificos de rendimiento.
+- Ausencia de filtros de rechazo por el proceso de abliteration, orientado a contenido sin restricciones.
+- Soporte de tool calling y function calling: no disponible (no consta en la informacion).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: el modelo permite estudiar la robustez de los mecanismos de rechazo y evaluar hasta qué punto la ablación direccional (DiM) elimina comportamientos de negativa, comparándolo con métodos basados en optimización.
-- Evaluación de técnicas de abliteration: sirve como punto de comparación reproducible para medir la eficacia de Heretic 2.0 frente a otros procedimientos sobre distintas generaciones de modelos open-weight.
-- Desarrollo y pruebas en Apple Silicon: al estar en formato MLX 4-bit, permite prototipar aplicaciones de generación de texto en Macs con chips M-series sin necesidad de GPU dedicada.
-- Red teaming y pruebas de robustez: útil para generar respuestas a prompts adversarios y analizar cómo se comporta un modelo sin rechazo en escenarios controlados de evaluación.
-- Experimentación con cuantización: permite comparar el impacto de la cuantización 4-bit MLX frente al modelo fuente en bf16 en tareas de generación y razonamiento.
-- Docencia y divulgación sobre seguridad en IA: sirve para ilustrar de forma práctica qué es la abliteration y qué implicaciones tiene sobre el comportamiento de un LLM.
-- Prototipado de asistentes conversacionales en local: para casos donde se requiera un modelo ligero ejecutándose íntegramente en el dispositivo.
+- Experimentacion local en Mac con Apple Silicon: el formato MLX 4-bit y los 2,4 GB de repositorio permiten cargar el modelo en memoria unificada de equipos consumer, ideal para prototipado rapido sin GPU dedicada.
+- Investigacion sobre alineacion y seguridad: el caracter abliterated lo convierte en objeto de estudio para analizar como la eliminacion de direcciones de rechazo afecta al comportamiento del modelo en dominios sensibles.
+- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa que requiera tono adulto o temas que los modelos alineados suelen declinar, con la advertencia de que la calidad no esta evaluada.
+- Pruebas de robustez y red teaming: util como baseline "sin censura" para comparar respuestas frente a modelos alineados en tareas de evaluacion de seguridad.
+- Asistente personal offline: despliegue local en un Mac para tareas de conversacion general sin enviar datos a la nube, aprovechando la licencia Apache 2.0.
+- Fine-tuning ligero o LoRA sobre la variante MLX: el formato safetensors y la licencia permisiva facilitan adaptaciones posteriores, aunque no se documenta soporte oficial de entrenamiento en MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las evaluaciones del paper se ejecutaron sobre el modelo fuente en bf16, no sobre esta versión cuantizada a 4 bits.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: el repositorio ocupa 2,4 GB, por lo que se requiere al menos ese espacio en memoria unificada, más overhead de ejecución (aproximadamente 3-4 GB en total).
-- Hardware objetivo: Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra). No está pensado para GPU NVIDIA ni CUDA.
-- Cabe en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada; 16 GB o más es recomendable para contexto largo y modo thinking.
-- Despliegue: exclusivamente mediante mlx-lm (`mlx_lm.generate`, `mlx_lm.server`) y ecosistema MLX. No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin conversión previa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: en torno a 2,5-3 GB para los pesos en 4 bits, mas overhead de contexto y cache KV; con contexto largo puede superar los 4-6 GB.
+- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4) con al menos 8 GB de memoria unificada; 16 GB recomendables para contextos amplios.
+- GPU dedicadas (A100, H100, RTX 4090): no aplicables de forma nativa, ya que el formato MLX esta pensado para Metal; requeriria conversion a otro formato.
+- Cabe en GPU consumer: si, en cualquier Mac con memoria unificada suficiente; en GPUs NVIDIA habria que reconvertir los pesos.
+- Opciones de despliegue: MLX (mlx-lm) es la via natural; llama.cpp, Ollama, vLLM y TGI requeririan conversion previa de los pesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-DiM-heretic-MLX-4bit | 4,2B | no disponible | 4-bit MLX | apache-2.0 | Apple Silicon (MLX) |
-| richardyoung/Qwen3.5-4B-DiM-heretic (fuente) | 4,2B | no disponible | bf16 | apache-2.0 | Multiplataforma |
-| Qwen/Qwen3.5-4B (original) | 4,2B | no disponible | bf16 y otras | no disponible | Multiplataforma |
+| Qwen3.5-4B-DiM-heretic-MLX-4bit | 4,2B | no disponible | 4-bit MLX | apache-2.0 | gated, 22 descargas |
+| Modelo base Qwen3.5-4B-DiM-heretic | 4,2B (aprox.) | no disponible | completa | apache-2.0 (segun tag) | publico |
+| Qwen3.5 4B original (familia) | ~4B | no disponible | multiples | apache-2.0 (habitual en Qwen) | publico |
 
-La comparación con otros modelos de la misma categoría (4B, cuantizados para consumo) no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene eliminado el comportamiento de rechazo y puede cumplir solicitudes dañinas. El autor lo libera exclusivamente para investigación sobre mecanismos de seguridad.
-- Riesgo elevado de generar contenido inapropiado, inseguro o ilícito; no debe desplegarse en producción orientada a usuarios finales sin filtros externos.
-- La cuantización 4-bit puede degradar la calidad respecto al modelo fuente en bf16; las evaluaciones publicadas no cubren esta versión.
-- Sesgos conocidos: no disponibles en la información proporcionada, pero heredados presumiblemente del modelo base Qwen3.5-4B.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Idiomas soportados y longitud de contexto: no disponibles; conviene verificar en la documentación del modelo base.
-- Licencia apache-2.0 permite uso comercial, pero el comportamiento sin rechazo hace desaconsejable su uso en aplicaciones comerciales sin salvaguardas adicionales.
-- Compatibilidad limitada a MLX/Apple Silicon; requiere conversión para otros runtimes.
+- Modelo abliterated: la supresion de rechazos implica que puede generar contenido danino, ofensivo o ilegal sin filtro; no apto para produccion orientada al publico sin moderacion externa.
+- Riesgo elevado de alucinacion: no hay evaluaciones publicadas que validen fidelidad factual ni razonamiento.
+- Idiomas no documentados: se desconoce el soporte real de castellano y otras lenguas; el modelo base Qwen suele estar entrenado en chino e ingles principalmente.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la redistribucion y el uso automatizado.
+- Licencia Apache 2.0 declarada, pero el linaje heretic puede plantear dudas sobre la procedencia de los pesos y las obligaciones de atribucion; conviene verificar antes de uso comercial.
+- Sin model card detallada ni benchmarks: no hay garantias de calidad, contexto maximo ni comportamiento en tool calling.
+- Formato MLX exclusivo: requiere conversion para su uso en ecosistemas NVIDIA o en servidores convencionales.
+- Comunidad practicamente inexistente (0 likes, 22 descargas): sin soporte, issues ni validacion por terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/richardyoung/Qwen3.5-4B-DiM-heretic-MLX-4bit
-- Modelo base (bf16): https://huggingface.co/richardyoung/Qwen3.5-4B-DiM-heretic
-- Modelo original Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Librería MLX: https://github.com/ml-explore/mlx
-- mlx-lm: https://github.com/ml-explore/mlx-lm
-- Heretic: no disponible en la información proporcionada
+- Modelo base: https://huggingface.co/richardyoung/Qwen3.5-4B-DiM-heretic
+- Paper referenciado (tag arxiv:2611.17846): no disponible en la informacion proporcionada
+- Repositorio MLX: no disponible en la informacion proporcionada
+- Demo: no disponible

@@ -2,85 +2,94 @@
 
 ## Resumen
 
-`tiny-random/minicpm5-moe` es un checkpoint de depuracion creado por el usuario `tiny-random` a partir del modelo `openbmb/MiniCPM5-15B-A2.5B`. No es un modelo entrenado: sus pesos se inicializan de forma aleatoria y su unico proposito es servir como banco de pruebas para validar rutas de ejecucion de la arquitectura MiniCPM5 MoE en distintas librerias (Transformers, vLLM offline y servidor OpenAI-compatible de vLLM).
+`tiny-random/minicpm5-moe` es un checkpoint de juguete con pesos inicializados aleatoriamente, creado por el usuario `tiny-random` a partir de la arquitectura del modelo `openbmb/MiniCPM5-15B-A2.5B`. No es un modelo entrenado ni utilizable para generacion real: su proposito es servir como banco de pruebas ligero para validar las rutas de ejecucion de la arquitectura MiniCPM5 MoE en Transformers y vLLM sin necesidad de descargar los 30 GB del modelo original.
 
-El checkpoint conserva intactos el tokenizador, la plantilla de chat y la configuracion de generacion del modelo fuente, pero reduce drasticamente la red: 4 capas en lugar de 28, hidden size de 1 en lugar de 2.048 y 32 expertos enrutados en lugar de 160. El vocabulario fijo de 130.560 entradas (sin atado de embeddings) domina el peso del checkpoint, con 522.240 de los 612.866 bytes del fichero `model.safetensors`.
+El checkpoint conserva la topologia del modelo fuente a escala minima: 4 capas (1 densa y 3 sparse), 32 expertos enrutados con top-k 16 y un experto compartido, atencion con 32 cabezas de consulta y 2 de clave/valor, dimension de cabeza 128, atencion con puerta por cabeza y RoPE completo. La anchura residual se reduce a 8, lo que da un total de 2.539.048 parametros en BF16.
 
-Su relevancia es practica para desarrolladores que integran MiniCPM5 MoE: permite verificar que la instalacion de Transformers o vLLM soporta la arquitectura `minicpm5_moe`, el enrutamiento sigmoide sin aux loss, la atencion con gate por cabeza y las rutas de expertos, sin necesidad de descargar los 30 GB del modelo real. El texto generado no tiene significado.
+Es relevante para desarrolladores que implementan o depuran soporte de arquitecturas MoE en sus stacks de inferencia, ya que permite verificar que el enrutamiento sigmoide sin auxiliar, la correccion por sesgo en FP32, el tokenizer y la plantilla de chat se comportan como en el modelo grande. La salida de texto generada no tiene significado alguno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniCPM5 MoE (transformer denso + capas sparse MoE), 4 capas (1 densa, 3 sparse) |
-| Parametros totales | 288.121 elementos de tensor (288,02K BF16 + 96 F32) |
-| Parametros activos | no disponible (top-k = 16 de 32 expertos enrutados, mas 1 experto compartido) |
-| Longitud de contexto | no disponible (los ejemplos usan `max_model_len=2048`) |
-| Tipos de cuantizacion | no disponible (el checkpoint se distribuye en BF16) |
-| Idiomas soportados | no disponible (el tokenizador del modelo fuente incluye chino e ingles en los ejemplos) |
+| Arquitectura | Transformer MoE con atencion con puerta por cabeza y RoPE completo (familia MiniCPM5 MoE) |
+| Parametros totales | 2.539.048 |
+| Parametros activos | no disponible (top-k 16 de 32 expertos enrutados, mas 1 compartido; el autor no publica el computo activo) |
+| Longitud de contexto | no disponible (el ejemplo de vLLM usa `max_model_len=2048`) |
+| Tipos de cuantizacion | no disponible (pesos en BF16; sesgo de correccion en FP32) |
+| Idiomas soportados | no disponible (tokenizer copiado del modelo fuente, con vocabulario de 130.560 entradas) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`, 0,6 MB) |
+| Formato de pesos | safetensors (`model.safetensors`, 5,1 MB) |
+| Capas (total / densas / sparse) | 4 / 1 / 3 |
+| Expertos enrutados / top-k / compartidos | 32 / 16 / 1 |
+| Enrutamiento | sigmoide sin auxiliar, computo FP32, sesgo de correccion |
+| Hidden / MLP densa / MLP experto | 8 / 64 / 16 |
+| Cabezas Q / KV / dim de cabeza | 32 / 2 / 128 |
+| Vocabulario / tying de embeddings | 130.560 / false |
+| Precision del checkpoint | pesos BF16; sesgo de correccion FP32 |
+| Libreria | transformers (soporte nativo `minicpm5_moe`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura replica la del modelo fuente `openbmb/MiniCPM5-15B-A2.5B` con dimensiones reducidas. Consta de 4 capas: 1 densa y 3 con mezcla de expertos. El enrutamiento usa sigmoide sin funcion auxiliar, calculo en FP32 con sesgo de correccion, 32 expertos enrutados con top-k = 16 y 1 experto compartido. La atencion emplea 16 cabezas de consulta, 1 cabeza KV (GQA extremo) con dimension de cabeza 128, gate de salida por dimension de cabeza y RoPE completo. El hidden size es 1, el MLP denso tiene 4 unidades y el MLP de cada experto 4 unidades.
+El modelo replica la arquitectura MiniCPM5 MoE del checkpoint `openbmb/MiniCPM5-15B-A2.5B`, pero con la anchura residual reducida a 8 y solo 4 capas. Mantiene las decisiones de diseno del original: mezcla de expertos con enrutador sigmoide sin perdida auxiliar, computo del enrutamiento en FP32 con sesgo de correccion, un experto compartido siempre activo, atencion con puerta de salida por dimension de cabeza y RoPE completo. Las cabezas de consulta y clave/valor se conservan intactas (32 y 2 respectivamente, con dimension 128), lo que permite probar rutas de atencion con replicacion de KV en tensor parallelism.
 
-No hay entrenamiento: los pesos son aleatorios y el checkpoint solo ejercita las rutas de ejecucion. El tokenizador, la plantilla de chat y la configuracion de generacion se copian byte a byte del modelo fuente fijado. Se verifico que las anchuras de hidden 1, 2, 4 y 8 pasan las pruebas de vLLM con TP=4 y se ejecutan en Transformers; la anchura 1 se retiene por ser la mas pequena probada. El GEMM agrupado por defecto de Transformers rechaza el stride de experto de esta anchura, por lo que el ejemplo selecciona `experts_implementation="batched_mm"`; el MoE fusionado de vLLM no tiene esa restriccion.
+No ha habido entrenamiento. Los pesos se inicializan de forma aleatoria y el autor lo declara explicitamente: la generacion solo ejercita las rutas de ejecucion. El tokenizer, la plantilla de chat y la configuracion de generacion se copian byte a byte del modelo fuente fijado, de modo que el checkpoint es util para validar tokenizacion, plantillas y contratos de API, no para evaluar calidad. El vocabulario fijo de 130.560 filas domina el checkpoint: las dos matrices de tokens en BF16 ocupan 4.177.920 de los 5.115.680 bytes del safetensors.
 
 ## Capacidades
 
-- Generacion de texto: el modelo ejecuta el pipeline de generacion, pero al tener pesos aleatorios la salida no es coherente ni util.
-- Validacion de arquitectura: sirve para comprobar que una build de Transformers (soporte nativo `minicpm5_moe`, probado con 5.27.0.dev0) o de vLLM (probado con 0.35.0rc1.dev71+g0f15915d9) carga y ejecuta el modelo.
-- Prueba de rutas de expertos: permite validar `batched_mm` frente al GEMM agrupado por defecto y la ruta eager.
-- Prueba de atencion GQA con una sola cabeza KV replicada en tensor parallel (TP=4).
-- Prueba de tokenizador y plantilla de chat: al copiarse del modelo fuente, valida el formateo de conversaciones multi-turno.
-- Prueba de servidor OpenAI-compatible: los endpoints `/v1/completions` y `/v1/chat/completions` de vLLM funcionan con este checkpoint.
-- No soporta tool calling, agentes, vision ni audio de forma verificable; cualquier capacidad del modelo fuente no es comprobable con pesos aleatorios.
+- Ejecucion de las rutas de inferencia de la arquitectura MiniCPM5 MoE en Transformers (verificado con la version 5.27.0.dev0) y en vLLM (verificado con 0.35.0rc1.dev71).
+- Generacion de texto a nivel de contrato de API: produce tokens, pero el contenido es ruido sin valor semantico.
+- Soporte de plantilla de chat copiada del modelo fuente, util para probar el formateo de conversaciones multi-turno.
+- Servicio OpenAI-compatible mediante `vllm serve`, con endpoints `/v1/completions` y `/v1/chat/completions`.
+- Validacion de tensor parallelism: TP=4 replica las dos cabezas KV del modelo fuente.
+- Comprobacion de tokenizacion multilingue basica (el ejemplo incluye un prompt en chino).
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento; no dispone de capacidades reales de codigo ni matematicas.
 
 ## Casos de uso
 
-- Validacion de instalacion de Transformers: cargar el checkpoint con `AutoModelForCausalLM.from_pretrained`, `use_kernels=False` y `experts_implementation="batched_mm"` para confirmar que la version instalada soporta `minicpm5_moe` antes de descargar el modelo real de 30 GB.
-- Pruebas de integracion en vLLM: lanzar `LLM(...)` con `tensor_parallel_size=4` y `max_model_len=2048` para verificar que la build de vLLM incluye `vllm/models/minicpm5_moe` y que la replicacion de la unica cabeza KV funciona en TP=4.
-- CI/CD de infraestructura de inferencia: incluir el checkpoint en tests automatizados que comprueben que un despliegue de vLLM arranca, sirve peticiones y responde en los endpoints OpenAI-compatible sin consumir GPUs de gran capacidad.
-- Pruebas de humo del servidor OpenAI-compatible: arrancar `vllm serve` con `--served-model-name minicpm5-moe-tiny-random` y lanzar peticiones a `/v1/completions` y `/v1/chat/completions` para validar configuracion de red, autenticacion y formato de respuesta.
-- Validacion de plantillas de chat: usar `tokenizer.apply_chat_template` con mensajes de rol `user` para comprobar que la plantilla del modelo fuente se integra correctamente en un pipeline conversacional.
-- Depuracion de rutas de expertos: comparar la salida de `batched_mm` frente a la ruta eager para detectar problemas de stride o de kernel en entornos sin el paquete `kernels`.
-- Pruebas de tokenizador multilingue: enviar prompts en chino e ingles (como en el ejemplo de vLLM) para verificar la tokenizacion del vocabulario de 130.560 entradas.
+- Pruebas de integracion continua de Transformers: el checkpoint permite verificar en segundos que una build con soporte `minicpm5_moe` carga pesos, calcula logits finitos y genera tokens, sin descargar 30 GB.
+- Validacion de builds de vLLM: sirve para comprobar que la implementacion `MiniCPM5MoEForCausalLM` arranca, respeta `max_model_len`, `max_num_seqs` y tensor parallelism, y que el servidor OpenAI-compatible responde.
+- Depuracion de enrutamiento MoE: al tener 32 expertos con top-k 16 y sesgo de correccion en FP32, permite inspeccionar que expertos se activan y que el computo del router se hace en la precision esperada.
+- Pruebas de plantilla de chat y tokenizer: al copiarse byte a byte del modelo fuente, valida que el pipeline de formateo de mensajes produce las secuencias correctas antes de pasar al modelo real.
+- Benchmarking de infraestructura: con 5,1 MB de pesos se puede medir latencia de arranque, overhead de CUDA graphs y comportamiento de `disable_custom_all_reduce` sin coste de GPU significativo.
+- Desarrollo de herramientas de perfilado y tracing: un modelo de 4 capas y anchura 8 permite seguir el grafo completo de ejecucion y localizar cuellos de botella en el codigo de integracion, no en el computo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un checkpoint con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K) carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la generacion sobre pesos aleatorios solo ejercita las rutas de ejecucion y que el texto de salida no es significativo, por lo que cualquier metrica de calidad seria inutil.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para el checkpoint en BF16 (612,87 KB de pesos mas overhead de activaciones y cache KV).
-- GPU recomendadas: cualquier GPU con soporte BF16; los ejemplos verificados usan TP=4, por lo que se probo en un entorno de 4 GPUs (modelo no especificado).
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (RTX 3060 o superior) e incluso en CPU, ya que el checkpoint es de menos de 1 MB.
-- Opciones de despliegue verificadas: Transformers (con soporte nativo `minicpm5_moe`), vLLM offline y servidor OpenAI-compatible de vLLM.
-- Latencia y throughput: no disponibles; al ser un modelo de juguete no son representativos del modelo fuente.
+- VRAM estimada para inferencia: inferior a 1 GB en BF16 (pesos de 5,1 MB mas tokenizer de 9,9 MB y estados de activacion minimos).
+- GPU recomendadas: cualquier GPU con soporte BF16; el ejemplo de vLLM usa TP=4 con `gpu_memory_utilization=0.25`, lo que sugiere ejecucion en 4 GPUs pequenas o incluso en una sola.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU, ya que el ejemplo de Transformers selecciona `cuda` si esta disponible y cae a `cpu` en caso contrario.
+- Opciones de despliegue verificadas: Transformers (`AutoModelForCausalLM` con `use_kernels=False` si falta el paquete `kernels`) y vLLM offline y serving (`vllm serve` con `--trust-remote-code`).
+- Latencia y throughput: no disponibles como metricas publicadas; al ser un modelo de juguete, la latencia estara dominada por el overhead de arranque y del servidor, no por el computo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-random/minicpm5-moe | 288,12K | no disponible | Depuracion de arquitectura MiniCPM5 MoE | no disponible | Hugging Face |
-| openbmb/MiniCPM5-15B-A2.5B | 15B (2,5B activos) | no disponible | Modelo real de generacion de texto | no disponible | Hugging Face |
-| Otros checkpoints `tiny-random` | variable | no disponible | Depuracion de arquitecturas | variable | Hugging Face |
+| tiny-random/minicpm5-moe | 2,54 M | no disponible | Pruebas de ejecucion de la arquitectura MiniCPM5 MoE | no disponible | Hugging Face |
+| openbmb/MiniCPM5-15B-A2.5B | 15,00 B (BF16) | no disponible | Modelo real de generacion de texto | no disponible | Hugging Face |
+| Otros checkpoints tiny-random de la familia | no disponible | no disponible | Pruebas de integracion de otras arquitecturas | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparables, ya que el checkpoint de juguete no produce salidas significativas y el modelo fuente no aporta benchmarks en la informacion proporcionada.
+La comparativa relevante es con el modelo fuente: el checkpoint tiny conserva la topologia (cabezas, enrutamiento, tokenizer) pero reduce capas y anchura, por lo que sirve para validar integraciones que luego se trasladan al modelo de 15 B. No se dispone de datos de benchmarks ni de licencia para ninguno de los dos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: la salida de texto no tiene significado; no debe usarse para ninguna tarea de generacion real.
-- No es un modelo entrenado: no ha pasado por preentrenamiento, RLHF ni DPO; no tiene capacidades linguisticas.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo fuente `openbmb/MiniCPM5-15B-A2.5B`.
-- Idiomas no declarados: el tokenizador cubre chino e ingles en los ejemplos, pero no hay garantia de cobertura multilingue.
-- Dependencia de versiones concretas: requiere Transformers con soporte nativo `minicpm5_moe` (probado con 5.27.0.dev0) o vLLM con `vllm/models/minicpm5_moe` (probado con 0.35.0rc1.dev71+g0f15915d9); versiones anteriores fallaran al cargar.
-- Restriccion de kernel: el GEMM agrupado por defecto de Transformers rechaza el stride de experto de anchura 1; es obligatorio usar `experts_implementation="batched_mm"` o la ruta eager.
-- Contexto no documentado: los ejemplos usan `max_model_len=2048`, pero no se especifica la ventana real del modelo fuente.
-- No apto para produccion: es una herramienta de depuracion, no un modelo desplegable en un servicio real.
+- Pesos inicializados aleatoriamente: la salida de texto no tiene significado; no debe usarse para ninguna tarea de generacion real.
+- Sin entrenamiento ni ajuste: no hay RLHF, DPO ni datos de instruccion; no se puede evaluar calidad, sesgos ni alucinacion porque no hay comportamiento aprendido.
+- Licencia no disponible: no se puede confirmar el uso comercial; hay que consultar la licencia del modelo fuente `openbmb/MiniCPM5-15B-A2.5B` antes de reutilizar cualquier componente.
+- Idiomas no declarados: el tokenizer cubre el vocabulario del modelo fuente, pero no hay garantia de cobertura linguistica real.
+- Longitud de contexto no documentada: el ejemplo de vLLM fija `max_model_len=2048`, pero no se especifica el maximo del modelo fuente.
+- Requiere builds especificas: Transformers con soporte nativo `minicpm5_moe` (probado con 5.27.0.dev0) y vLLM con `vllm/models/minicpm5_moe` (probado con 0.35.0rc1.dev71); versiones anteriores fallaran al cargar.
+- El ejemplo de vLLM usa `trust_remote_code=True`; conviene revisar el codigo remoto antes de ejecutarlo en produccion.
+- El repositorio ocupa unos 15 MB, de los cuales 9,9 MB son el `tokenizer.json` copiado; no es un indicador del tamano del modelo fuente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tiny-random/minicpm5-moe
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
+- Script de creacion del checkpoint: `.meta/create_model.py` (referenciado en la model card, dentro del repositorio)
+- Documentacion de estructura del modelo: `.meta/mod` (referenciada en la model card)

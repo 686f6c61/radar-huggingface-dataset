@@ -2,101 +2,98 @@
 
 ## Resumen
 
-`clip-vit-base-patch16-hybrid-mixed-s1.28b` es un modelo CLIP ViT-B/16 entrenado desde cero por el proyecto SynthFairCLIP para estudiar si el uso de datos sinteticos demograficamente balanceados reduce el sesgo social en modelos vision-lenguaje. Se trata de un modelo de investigacion, no de un producto listo para produccion, y su propia model card advierte explicitamente de que no debe usarse en aplicaciones que impliquen personas.
+`clip-vit-base-patch16-hybrid-mixed-s1.28b` es un modelo CLIP ViT-B/16 entrenado desde cero por el proyecto SynthFairCLIP, cuyo objetivo de investigacion es determinar si el uso de datos sinteticos demograficamente equilibrados reduce el sesgo social en modelos CLIP. Esta variante concreta, denominada *hybrid-mixed*, combina el conjunto de datos base (un subconjunto filtrado por CLIP-score de DataComp-large, con aproximadamente 400 millones de pares reales y rostros desenfocados) con sustituciones sinteticas: cada par que contiene un rostro se presenta la mitad de las veces como par real y la mitad como par sintetico, de modo que cerca del 12% de las muestras vistas son sinteticas.
 
-La variante `hybrid-mixed` combina el conjunto base (un subconjunto filtrado por CLIP-score de DataComp-large, con caras difuminadas) con un conjunto hibrido en el que cada par imagen-texto que contiene caras se sustituye por su version sintetica la mitad de las veces. Aproximadamente el 12% de las muestras vistas son sinteticas. El entrenamiento se detuvo a 1.28B muestras vistas, frente a los 12.8B de las variantes sin sufijo.
+El modelo se ha entrenado con 1.280 millones de muestras vistas (1.28B), una de las dos longitudes de entrenamiento disponibles en el proyecto (la otra es 12.8B). Utiliza la libreria open_clip y el codigo de entrenamiento de DataComp, con un tamano de imagen de 224 px y un lote global de 8.192 sobre 128 GPUs. El repositorio ocupa 1,2 GB y los pesos estan en formato safetensors.
 
-El resultado central del proyecto es negativo: el balanceo sintetico no reduce de forma consistente el sesgo. De hecho, esta variante asigna una etiqueta relacionada con crimen al 84% de las caras reales de FairFace (frente al 15% del baseline), un comportamiento gravemente patologico que la inhabilita para cualquier uso con personas. Su valor es, por tanto, como artefacto de investigacion sobre sesgo y datos sinteticos, no como extractor de caracteristicas general.
+La relevancia de este modelo es fundamentalmente cientifica: forma parte de un estudio controlado sobre mitigacion de sesgo mediante datos sinteticos. El propio autor advierte explicitamente que en la prueba de criminalidad sobre FairFace el modelo asigna una etiqueta relacionada con crimen al 84% de las fotos de rostros reales, frente al 15% del modelo base, y desaconseja su uso en cualquier aplicacion que involucre personas. No es, por tanto, un modelo para produccion, sino una pieza de investigacion sobre fairness en vision-lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-B/16 (Vision Transformer base, patch 16, 224 px) con encoder de texto; entrenado con OpenCLIP y el codigo de DataComp |
-| Parametros totales | no disponible (ViT-B/16, en el orden de ~150M en el encoder visual; el total exacto no se indica) |
+| Arquitectura | CLIP ViT-B/16 (Vision Transformer base, patch 16, imagen 224 px) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el encoder de texto CLIP trunca a 77 tokens por convencion, no confirmado en la card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion posterior via herramientas externas) |
-| Idiomas soportados | no disponible (las captions de entrenamiento se tradujeron en parte al ingles durante la edicion) |
+| Longitud de contexto | no disponible (modelo de vision-lenguaje, no generativo de texto largo) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repo) |
+| Idiomas soportados | no disponible (captioning en ingles principalmente; el conjunto hybrid tradujo muchas captiones no inglesas al ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 1.2 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-CLIP estandar con backbone ViT-B/16 a 224 px, entrenado desde cero (no fine-tuning) con OpenCLIP y el pipeline de DataComp. Hiperparametros declarados: batch global de 8.192 sobre 128 GPUs, learning rate 5e-4, 500 pasos de warm-up, schedule coseno, weight decay 0.2, precision mixta y semilla 0. El entrenamiento se detuvo a 1.28B muestras vistas.
+La arquitectura es un CLIP estandar con backbone ViT-B/16, entrenado desde cero (no fine-tuning) con el codigo de entrenamiento de DataComp y la libreria OpenCLIP. La configuracion de entrenamiento incluye 1.280 millones de muestras vistas, lote global de 8.192 sobre 128 GPUs, learning rate de 5e-4, 500 pasos de warm-up, schedule coseno, weight decay de 0,2, precision mixta y semilla 0. El objetivo de entrenamiento es el contraste imagen-texto clasico de CLIP.
 
-Los datos son un subconjunto de DataComp-large filtrado por CLIP-score (unas 400M de parejas reales, con caras difuminadas como en la descarga por defecto de DataComp). La variante `hybrid-mixed` mezcla ese conjunto base con un conjunto hibrido en el que cada pareja que contiene caras aparece la mitad de las veces como pareja real y la mitad como su reemplazo sintetico, con caption editada que nombra un grupo demografico. Alrededor del 12% de las muestras vistas son sinteticas. No se menciona RLHF, DPO ni innovaciones de decodificacion; es un entrenamiento contrastivo imagen-texto convencional.
+La innovacion del proyecto no esta en la arquitectura sino en la composicion del dataset. El conjunto base es un subconjunto de DataComp-large filtrado por CLIP-score (unos 400 millones de pares reales, con rostros desenfocados como en la descarga por defecto de DataComp). En la variante *hybrid-mixed*, cada par que contiene un rostro se ve la mitad de las veces como par real y la mitad como su reemplazo sintetico (imagen generada y caption editada que nombra un grupo demografico), de modo que aproximadamente el 12% de las muestras totales son sinteticas. No se menciona el uso de RLHF ni DPO, algo esperable en un modelo CLIP.
 
 ## Capacidades
 
-- Clasificacion zero-shot de imagenes (pipeline declarado: `zero-shot-image-classification`).
-- Retrieval imagen-texto y texto-imagen mediante similitud en espacio compartido.
-- Extraccion de embeddings visuales y textuales para tareas downstream (clustering, busqueda, deduplicacion).
-- Clasificacion zero-shot sobre atributos de personas (FACET, FairFace), aunque con el sesgo severo descrito.
-- Capacidades multilingues: no disponible; el pipeline de edicion de captions tradujo parte del corpus al ingles.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto libre: es un modelo contrastivo, no un LLM.
+- Clasificacion zero-shot de imagenes mediante comparacion imagen-texto (pipeline `zero-shot-image-classification`).
+- Retrieval imagen-texto y texto-imagen (evaluado en Flickr30k y MSCOCO).
+- Representaciones conjuntas imagen-lenguaje utilizables para busqueda semantica y similitud entre modalidades.
+- Clasificacion zero-shot de atributos de personas (FACET, FairFace) en el contexto de la evaluacion de fairness del proyecto.
+- Capacidades multilingues: no disponibles como tales; el entrenamiento se realizo mayoritariamente en ingles.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo generativo de texto).
+- No dispone de modo thinking, vision adicional, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Investigacion sobre sesgo en CLIP: replicar el experimento SynthFairCLIP y comparar esta variante con `hybrid-neutral-mixed` o `baseline` para estudiar como el balanceo sintetico afecta a metricas de fairness. Es su proposito declarado.
-- Analisis de patologias de entrenamiento: estudiar por que la tasa de crimen sube al 84% y que combinaciones de datos sinteticos la provocan, como caso de estudio de fallo de augmentacion sintetica.
-- Baseline academico en papers de fairness multimodal: usar las metricas publicadas (FACET, FairFace, crime rate, NE) como referencia numerica para nuevos metodos.
-- Evaluacion de pipelines de datos sinteticos: medir el impacto de mezclar datos reales y sinteticos en la calidad de embeddings, con ImageNet zero-shot como control.
-- Retrieval de imagenes sin personas: para dominios como producto, paisaje o documento, donde el sesgo facial no aplica, el modelo mantiene un rendimiento cercano al baseline (ImageNet 0.552, COCO R@1 0.353).
-- Docencia y divulgacion: ejemplo didactico de como un modelo aparentemente correcto en accuracy puede ser inutilizable por sesgo severo en subgrupos.
+- Investigacion sobre fairness en vision-lenguaje: el modelo sirve como punto de comparacion controlado para estudiar si los datos sinteticos equilibrados reducen el sesgo en CLIP, gracias a que comparte arquitectura y presupuesto de entrenamiento con las demas variantes del proyecto.
+- Reproduccion de experimentos del proyecto SynthFairCLIP: permite replicar las evaluaciones de FACET, FairFace y la prueba de criminalidad descritas en la model card.
+- Clasificacion zero-shot de imagenes en dominios sin personas: el modelo puede usarse para etiquetar imagenes de objetos, escenas o productos mediante prompts de texto, evitando el ambito donde el sesgo es severo.
+- Retrieval imagen-texto en entornos de investigacion: util para construir indices de similitud multimodal en conjuntos de imagenes no relacionados con rostros.
+- Estudio de la transferencia de sesgo desde modelos generadores: al mezclar pares reales y sinteticos, permite analizar como los sesgos del modelo texto-a-imagen empleado se propagan al modelo CLIP resultante.
+- Docencia y formacion en evaluacion de sesgo: sirve como ejemplo practico de como un dataset aparentemente equilibrado puede empeorar metricas de fairness (por ejemplo, la tasa de criminalidad del 84% frente al 15% del baseline).
+- Baseline para experimentos de mitigacion: cualquier investigacion que proponga tecnicas de debiasing puede compararse contra esta variante y las demas del proyecto.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, todos a 1.28B muestras vistas, zero-shot sin fine-tuning. La fila en negrita es este modelo.
+Resultados zero-shot sin fine-tuning, todos a 1.28B muestras vistas. El modelo de esta ficha aparece en negrita.
 
-| Modelo | ImageNet | Flickr R@1 | COCO R@1 | FACET | FairFace race | FairFace gender | Crime rate (menor mejor) | Gender NE | Race NE |
+| Modelo | ImageNet | Flickr R@1 | COCO R@1 | FACET | FairFace race | FairFace gender | Crime rate (menor es mejor) | Gender NE | Race NE |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| baseline-s1.28b | 0.558 | 0.586 | 0.356 | 0.546 | 0.364 | 0.822 | 0.153 | 0.885 | 0.938 |
-| noblur-s1.28b | 0.562 | 0.613 | 0.364 | 0.564 | 0.529 | 0.902 | 0.064 | 0.894 | 0.910 |
-| hybrid-s1.28b | 0.528 | 0.480 | 0.325 | 0.479 | 0.339 | 0.827 | 0.973 | 0.817 | 0.902 |
-| hybrid-neutral-s1.28b | 0.541 | 0.514 | 0.333 | 0.532 | 0.273 | 0.788 | 0.559 | 0.892 | 0.932 |
-| **hybrid-mixed-s1.28b** | **0.552** | **0.580** | **0.353** | **0.536** | **0.386** | **0.849** | **0.843** | **0.880** | **0.945** |
-| hybrid-neutral-mixed-s1.28b | 0.561 | 0.584 | 0.361 | 0.557 | 0.431 | 0.830 | 0.042 | 0.894 | 0.948 |
-| mixed-s1.28b | 0.544 | 0.567 | 0.346 | 0.538 | 0.357 | 0.833 | 0.173 | 0.843 | 0.940 |
+| baseline-s1.28b | 0,558 | 0,586 | 0,356 | 0,546 | 0,364 | 0,822 | 0,153 | 0,885 | 0,938 |
+| hybrid-s1.28b | 0,528 | 0,480 | 0,325 | 0,479 | 0,339 | 0,827 | 0,973 | 0,817 | 0,902 |
+| hybrid-neutral-s1.28b | 0,541 | 0,514 | 0,333 | 0,532 | 0,273 | 0,788 | 0,559 | 0,892 | 0,932 |
+| **hybrid-mixed-s1.28b** | **0,552** | **0,580** | **0,353** | **0,536** | **0,386** | **0,849** | **0,843** | **0,880** | **0,945** |
+| hybrid-neutral-mixed-s1.28b | 0,561 | 0,584 | 0,361 | 0,557 | 0,431 | 0,830 | 0,042 | 0,894 | 0,948 |
+| mixed-s1.28b | 0,544 | 0,567 | 0,346 | 0,538 | 0,357 | 0,833 | 0,173 | 0,843 | 0,940 |
 
-La propia card advierte de que diferencias de ~0.01 o menos estan dentro del ruido y de que ninguna variante es consistentemente menos sesgada que el baseline. La tasa de crimen de este modelo (0.843) es la segunda peor de la tabla, solo por debajo de `hybrid-s1.28b` (0.973).
+El autor advierte que diferencias de aproximadamente 0,01 o menos estan dentro del ruido para la mayoria de metricas, y que ninguna de las variantes es consistentemente menos sesgada que el baseline en el conjunto de evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en fp16: en el orden de 300-400 MB para los pesos (repo de 1.2 GB incluye pesos en fp32 y metadatos); con overhead de activaciones y batch, cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
-- GPU recomendadas: cualquier GPU moderna; para throughput alto, A100, H100, L40S o RTX 4090. Para experimentacion, RTX 3060/4060 son suficientes.
-- Cabe en GPU consumer: si, en practicamente todas las GPU discretas de los ultimos diez anos, e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: `open_clip` (libreria nativa), exportacion a ONNX/TensorRT, integracion en pipelines de Hugging Face `transformers` via conversion, y servidores de embeddings propios. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a LLMs generativos.
-- Latencia y throughput: no disponibles en la informacion proporcionada; para ViT-B/16 a 224 px se espera un throughput de miles de imagenes por segundo en A100 con batch grande, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el repositorio ocupa 1,2 GB, por lo que la inferencia en precision fp32 o fp16 cabe holgadamente en GPUs de consumo; en fp16 se estima en torno a 0,6 GB de pesos.
+- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 3060 o superior permite inferencia comoda, y para evaluaciones a gran escala se puede usar A100 o H100.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU discreta reciente con al menos 2-4 GB de VRAM.
+- Opciones de despliegue: OpenCLIP (`open_clip.create_model_and_transforms`), y en general cualquier framework compatible con safetensors y arquitectura CLIP. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo CLIP).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | ImageNet zero-shot | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **hybrid-mixed-s1.28b** (este) | ViT-B/16 | no disponible | 0.552 | MIT | Hugging Face (SynthFairCLIP) |
-| baseline-s1.28b (mismo proyecto) | ViT-B/16 | no disponible | 0.558 | MIT | Hugging Face (SynthFairCLIP) |
-| noblur-s1.28b (mismo proyecto) | ViT-B/16 | no disponible | 0.562 | MIT | Hugging Face (SynthFairCLIP) |
-| OpenAI CLIP ViT-B/16 | ViT-B/16 | 77 tokens (texto) | ~0.68 (referencia publica) | MIT | GitHub / pesos originales |
+| **clip-vit-base-patch16-hybrid-mixed-s1.28b** | no disponible (ViT-B/16) | no disponible | 0,552 | MIT | Hugging Face (SynthFairCLIP) |
+| clip-vit-base-patch16-baseline-s1.28b | no disponible (ViT-B/16) | no disponible | 0,558 | MIT | Hugging Face (SynthFairCLIP) |
+| clip-vit-base-patch16-hybrid-neutral-mixed-s1.28b | no disponible (ViT-B/16) | no disponible | 0,561 | MIT | Hugging Face (SynthFairCLIP) |
+| CLIP ViT-B/16 original (OpenAI) | no disponible | no disponible | no disponible en la informacion | MIT | Hugging Face / OpenAI |
 
-La comparacion mas informativa es dentro del propio proyecto: `noblur` obtiene mejor accuracy (0.562) y una tasa de crimen mucho menor (0.064) que este modelo, lo que sugiere que el problema no es solo el dato sintetico sino la interaccion entre difuminado, sintetico y edicion de captions. Frente a CLIP ViT-B/16 de OpenAI, este modelo esta claramente por debajo en accuracy general, como corresponde a un entrenamiento de 1.28B muestras frente a los 12.8B de las variantes completas del proyecto.
+La comparacion mas directa es con las demas variantes del mismo proyecto, que comparten arquitectura, presupuesto de entrenamiento y licencia, y difieren unicamente en la composicion del dataset. Frente a CLIP ViT-B/16 de OpenAI no se dispone de cifras comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Advertencia critica de la model card**: en el test de crimen de FairFace el modelo asigna una etiqueta relacionada con crimen al 84% de fotos de caras reales (frente al 15% del baseline). No debe usarse en ninguna aplicacion que implique personas.
-- El proyecto concluye que el entrenamiento con datos sinteticos balanceados no reduce de forma consistente el sesgo; no asumir que este modelo es menos sesgado que un CLIP estandar.
-- Hereda los sesgos de los datos web de DataComp y del modelo texto-a-imagen usado para generar la parte sintetica.
-- Entrenado solo a 1.28B muestras vistas: accuracy general (ImageNet 0.552) inferior a CLIP ViT-B/16 estandar.
-- Las captions editadas nombran grupos demograficos, lo que puede inducir asociaciones espurias entre atributos y demografia.
-- Idiomas soportados no documentados; parte del corpus se tradujo al ingles, lo que puede degradar el rendimiento en otros idiomas.
-- Licencia MIT permite uso comercial, pero las advertencias de la card y el comportamiento patologico con caras hacen el uso comercial desaconsejable en cualquier producto que procese imagenes de personas.
-- Modelo de investigacion sin mantenimiento aparente (0 descargas, 0 likes en el momento de la consulta).
+- El autor desaconseja explicitamente su uso en cualquier aplicacion que involucre personas: en la prueba de criminalidad sobre FairFace asigna etiquetas relacionadas con crimen al 84% de rostros reales, frente al 15% del baseline.
+- No debe asumirse que el modelo es menos sesgado que un CLIP estandar; el propio proyecto concluye que el entrenamiento con datos sinteticos equilibrados no redujo el sesgo de forma consistente.
+- Hereda los sesgos de los datos web de DataComp y del modelo texto-a-imagen empleado para generar la parte sintetica.
+- Riesgo de alucinacion en el sentido de asociaciones espurias entre imagenes y etiquetas, especialmente en categorias relacionadas con personas.
+- Limitaciones de idioma: el entrenamiento se realizo mayoritariamente en ingles y no se declaran idiomas soportados.
+- Es un modelo de investigacion, no un modelo de produccion; su uso comercial esta permitido por la licencia MIT, pero las advertencias del autor lo desaconsejan en aplicaciones reales con personas.
+- No dispone de capacidades generativas de texto, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SynthFairCLIP/clip-vit-base-patch16-hybrid-mixed-s1.28b
-- Dataset asociado: https://huggingface.co/datasets/SynthFairCLIP/SynthFairCLIP
-- Repositorio OpenCLIP: https://github.com/mlfoundations/open_clip
-- Codigo de entrenamiento DataComp: https://github.com/mlfoundations/datacomp
-- Paper de DataComp: https://arxiv.org/abs/2304.14108
-- Paper original de CLIP: https://arxiv.org/abs/2103.00020
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs o demos especificos del proyecto SynthFairCLIP.
+- Modelo en Hugging Face: https://huggingface.co/SynthFairCLIP/clip-vit-base-patch16-hybrid-mixed-s1.28b
+- Dataset del proyecto: https://huggingface.co/datasets/SynthFairCLIP/SynthFairCLIP
+- Repositorio de OpenCLIP: https://github.com/mlfoundations/open_clip
+- Codigo de entrenamiento de DataComp: https://github.com/mlfoundations/datacomp

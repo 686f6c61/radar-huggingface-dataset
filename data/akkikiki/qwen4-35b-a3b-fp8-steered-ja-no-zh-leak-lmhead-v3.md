@@ -2,116 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-steered-ja-no-zh-leak-lmhead-v3 es una edición de pesos sin entrenamiento (training-free weight editing) del modelo Qwen/Qwen4-35B-A3B-FP8, publicada por el usuario akkikiki en Hugging Face. El objetivo concreto del autor es corregir un fallo documentado del modelo base: cuando Qwen4-35B-A3B-FP8 responde en japonés, tiende a mezclar caracteres y vocabulario chinos dentro de la frase (fugas zh→ja). Según la model card, en el modelo base el 37,2 % de las respuestas en japonés contienen caracteres Han que no existen en japonés (fuera de JIS X 0213) y el 57,8 % contienen algún chino según un juez LLM.
+Qwen4-35B-A3B-FP8-steered-ja-no-zh-leak-lmhead-v3 es una edición de pesos sin entrenamiento (training-free weight edit) del modelo Qwen/Qwen4-35B-A3B-FP8, publicada por el usuario akkikiki. El objetivo concreto es corregir una fuga lingüística conocida del modelo base: cuando responde en japonés, tiende a introducir caracteres y palabras en chino a mitad de frase. La edición toca únicamente la capa de salida (`lm_head`) y una capa de atención tardía, sin reentrenar ni hacer fine-tuning, de modo que el modelo se carga y ejecuta exactamente igual que el base.
 
-La intervención consiste en una edición quirúrgica de la capa de salida (`lm_head`) y de una capa de atención tardía, sin fine-tuning ni LoRA. El modelo mantiene la arquitectura, los pesos y el comportamiento del base salvo en esa dirección concreta, y se carga y ejecuta exactamente igual que el original. La relevancia es doble: por un lado, demuestra que técnicas de steering sobre pesos pueden corregir sesgos lingüísticos específicos con coste computacional nulo en inferencia; por otro, ofrece una variante FP8 lista para producción que preserva el rendimiento en chino e inglés.
+El modelo base es un MoE (mezcla de expertos) de la familia Qwen4, con 35B de parámetros activos y cuantización FP8 nativa, y pipeline image-text-to-text, es decir, acepta entradas de imagen y texto. Esta versión mantiene esas capacidades y añade una corrección de sesgo hacia el japonés limpio, preservando el comportamiento en chino e inglés.
 
-El modelo está pensado para desarrolladores que despliegan Qwen4-35B-A3B en entornos con usuarios japoneses y necesitan respuestas limpias en japonés sin renunciar a las capacidades multilingües del base. La versión v3 es la tercera iteración del autor y la que mejores resultados reporta en las métricas de fuga de chino, a costa de una ligera pérdida de precisión factual (86,5 % frente a 88,0 % del base en BF16).
+Es relevante porque demuestra una técnica de edición de pesos barata y reproducible para corregir sesgos de idioma en modelos multilingües grandes, sin degradar otras lenguas ni requerir datos de entrenamiento adicionales. El repo ocupa 60,2 GB y acumula 45 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 56.823.261.843 (según safetensors) |
-| Parametros activos | no disponible (el nombre indica A3B, ~3B activos, pero no se confirma en la información) |
+| Arquitectura | Transformer MoE (mezcla de expertos), pipeline image-text-to-text |
+| Parametros totales | 56.823.261.843 (dato real de safetensors) |
+| Parametros activos | 35B (según nombre A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (pesos publicados en FP8); el autor referencia también una variante BF16 |
+| Tipos de cuantizacion | FP8 (modelo publicado en FP8); existen variantes BF16 del mismo autor |
 | Idiomas soportados | ja, zh, en |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B-FP8 (revisión `4d35041f`), un transformer con mezcla de expertos (MoE) y capacidades multimodales de imagen-texto. Sobre esa base no se realiza ningún entrenamiento: la modificación es una edición de pesos aplicada a la capa de salida `lm_head` y a una capa de atención tardía, diseñada para suprimir la probabilidad de tokens chinos cuando el contexto de generación es japonés, sin alterar la distribución en contextos chinos o ingleses.
+El modelo base Qwen4-35B-A3B-FP8 es un transformer con arquitectura de mezcla de expertos, con 35B de parámetros activos sobre un total de aproximadamente 56,8B, y pesos en FP8. Acepta entradas multimodales de imagen y texto (pipeline image-text-to-text). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
-El autor reporta métricas de control que respaldan la selectividad de la edición: el cambio de NLL (negative log-likelihood) en respuestas inglesas de referencia es +0.000 respecto al modelo sin editar, y en japonés limpio es +0.019 (ligeramente peor que v2, que lograba -0.004). Es decir, la edición no degrada la perplejidad en inglés y apenas toca la del japonés correcto. No se documentan en la información disponible ni el número de tokens de entrenamiento (no aplica, al no haber entrenamiento) ni la composición del dataset original del modelo base.
+La innovación de esta ficha no está en el entrenamiento, sino en la edición de pesos: se modifica la capa de salida (`lm_head`) y una capa de atención tardía para suprimir la mezcla de chino en respuestas japonesas. No se realizó fine-tuning; la relación declarada con el modelo base es "finetune" en los metadatos, pero la model card aclara explícitamente que es una edición de pesos sin entrenamiento. El modelo se carga y ejecuta igual que el base, lo que facilita su adopción sin cambios en el pipeline de inferencia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en japonés, chino e inglés, con modo de pensamiento (thinking) controlable mediante etiquetas think.
-- Respuestas en japonés sin fugas de chino: la métrica principal baja del 57,8 % (base FP8) al 9,9 % (v3 FP8) según juez LLM.
-- Preservación del chino: el 97,5 % de los prompts en chino se responden en chino en v3 FP8 (frente al 97,5 % del base), y la precisión en chino intencionado sube al 75,9 %.
-- Capacidades multimodales de imagen-texto heredadas del base (pipeline image-text-to-text).
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Razonamiento multi-paso y agentes: el modo thinking está presente; no se detallan capacidades de agente en la model card.
-- Multilingüismo limitado a ja, zh, en según los tags; el autor mide también aparición de coreano y español/portugués como fugas no deseadas en respuestas japonesas.
+- Generación de texto y razonamiento en japonés, chino e inglés.
+- Respuesta multimodal: acepta entradas de imagen y texto (image-text-to-text).
+- Modo de razonamiento con etiquetas think (thinking effort configurable, incluido "low").
+- Respuesta en japonés sin fuga de chino: reducción de respuestas con chino del 57,8% al 9,9% en FP8 según el juez LLM.
+- Preservación del chino: respuestas a prompts en chino en chino en el 97,5%–100% de los casos.
+- Preservación del inglés: cambio de NLL en inglés de +0.000 frente al modelo sin editar.
+- No se menciona soporte explícito de tool calling ni de function calling en la información disponible.
+- No se menciona soporte de agentes o multi-step reasoning más allá del modo think.
 
 ## Casos de uso
 
-- Atención al cliente en japonés: el modelo evita mezclar caracteres chinos en respuestas a usuarios japoneses, un fallo que en el base aparece en más de la mitad de las respuestas y que resulta especialmente visible en soporte de marca.
-- Generación de contenido editorial en japonés: redacción de artículos, fichas de producto o newsletters donde la presencia de términos chinos (说法, 现在的, 特别) rompería la calidad percibida; v3 reduce la tasa de respuestas con chino al 9,9 %.
-- Traducción y localización ja↔zh↔en: al mantener el rendimiento en chino (97,5 % de respuestas en chino correctas) y no degradar el inglés (ΔNLL +0.000), sirve para pipelines de localización multilingüe sin necesidad de dos modelos separados.
-- Asistentes conversacionales multi-turno para el mercado japonés: el modelo conserva el modo thinking y la capacidad de generar respuestas largas (1.024 tokens nuevos en la evaluación), adecuado para diálogos con contexto amplio.
-- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer y resumir información de capturas, formularios o PDFs escaneados en japonés sin contaminación de chino en la salida.
-- Evaluación y benchmarking interno de modelos: sirve como referencia de hasta dónde llega el steering sobre pesos frente a un SFT con LoRA (el baseline SFT logra 2,0 % de fuga pero hunde la precisión factual al 39,5 % y produce un 15 % de respuestas degeneradas).
-- Despliegue en producción con FP8: al publicarse en FP8, reduce el coste de memoria frente a BF16 manteniendo las métricas de fuga (9,9 % frente a 9,2 % en BF16), lo que facilita servir el modelo en infraestructura con VRAM limitada.
+- Atención al cliente en japonés: el modelo evita insertar caracteres chinos en respuestas a usuarios japoneses, lo que reduce la confusión y mejora la calidad percibida en conversaciones multi-turno.
+- Generación de contenido editorial en japonés: redacción de artículos o fichas donde la pureza lingüística es crítica, con una tasa de fuga de chino inferior al 10% según el juez LLM.
+- Localización de productos para el mercado japonés: traducción y adaptación de textos manteniendo terminología japonesa correcta y sin contaminación de caracteres simplificados.
+- Asistentes multimodales: al aceptar imagen y texto, puede describir imágenes o responder preguntas sobre capturas en japonés sin mezclar chino.
+- Sistemas de documentación técnica bilingües ja/en: el modelo preserva el inglés sin degradación (cambio de NLL +0.000) y mantiene el japonés limpio.
+- Evaluación de sesgos lingüísticos: sirve como caso de estudio reproducible de edición de pesos para investigadores que quieran replicar la técnica en otros idiomas.
+- Procesamiento de consultas con modo razonamiento: el 91% de las respuestas cierran el bloque think en FP8, lo que lo hace viable para tareas que requieren cadena de pensamiento en japonés.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor con el mismo harness (temperatura 0,8, top_p 0,95, 1.024 tokens nuevos, thinking effort low, semillas 7 y 8):
+Los datos provienen del arnés del autor: temperatura 0,8, top_p 0,95, 1.024 tokens nuevos, thinking effort low, semillas 7 y 8. Se comparan el modelo base FP8, las versiones v1, v2 y v3 (FP8) y una línea base SFT-only con LoRA.
 
-| Metrica | Qwen4-35B-A3B-FP8 (base) | v3 FP8 | v3 BF16 | SFT-only baseline (LoRA, FP8) |
-|---|---|---|---|---|
-| Respuestas japonesas con algún chino (juez LLM), ↓ | 57,8 % | 9,9 % | 9,2 % | 2,0 % |
-| Respuestas japonesas con caracteres chinos no-JIS, ↓ | 37,2 % | 0,5 % | 1,1 % | 2,0 % |
-| Solo chino con caracteres compartidos (sin no-JIS), ↓ | 21,1 % | 9,3 % | 8,1 % | 0,0 % |
-| Precisión factual en 100 preguntas, ↑ | 84,5 % | 84,0 % | 86,5 % | 39,5 % (70,5 % sin thinking) |
-| Prompts en chino respondidos en chino, ↑ | 97,5 % / 99,4 % | 97,5 % / 98,8 % | 100,0 % / 100,0 % | — / 98,8 % |
-| Chino intencionado correcto, ↑ | 72,2 % | 75,9 % | 75,9 % | 57,4 % |
-| Cambio de NLL en inglés, ↓ | — | +0.000 | +0.000 | +0.39 |
-| Cambio de NLL en japonés limpio, ↓ | — | +0.019 | +0.021 | — |
-| Etiquetas think cerradas / terminadas en 1.024 tokens / degeneradas | 91,5 % / 87,5 % / 0,0 % | 91,0 % / 85,0 % / 1,0 % | 92,5 % / 85,5 % / 1,0 % | 49,5 % / 84,5 % / 15 % |
+| Métrica | Qwen4-35B-A3B-FP8 | v1 (FP8) | v2 (FP8) | v3 (FP8) | SFT-only (LoRA, FP8) |
+|---|---|---|---|---|---|
+| Respuestas en japonés con chino (juez LLM), 100 preguntas × 2 ↓ | 57,8% | 25,4% | 27,3% | 9,9% | 2,0% |
+| Respuestas en japonés con caracteres chinos no JIS ↓ | 37,2% | 2,2% | 1,6% | 0,5% | 2,0% |
+| Respuestas en japonés con solo chino en caracteres compartidos ↓ | 21,1% | 23,8% | 25,7% | 9,3% | 0,0% |
+| Precisión factual en 100 preguntas (recall de entidades locales) ↑ | 84,5% | 84,5% | 84,0% | 84,0% | 39,5% (70,5% sin thinking) |
+| Prompts en chino respondidos en chino (80 × 2 semillas) ↑ | 99,4% | — | 99,4% | 98,8% | 98,8% |
+| Chino intencionado correcto (54 prompts × 2) ↑ | 72,2% | 66,7% | 73,1% | 75,9% | 57,4% |
+| Cambio de NLL en inglés vs modelo sin editar ↓ | — | +0.000 | +0.000 | +0.000 | +0,39 |
+| Cambio de NLL en japonés vs modelo sin editar ↓ | — | — | -0,004 | +0,019 | — |
+| Bloque think cerrado ↑ / terminado en 1.024 tokens ↑ / degenerado ↓ | 91,5% / 87,5% / 0,0% | 92,0% / 85,0% / 0,5% | 91,5% / 88,5% / 0,0% | 91,0% / 85,0% / 1,0% | 49,5% / 84,5% / 15% |
 
-En prompts held-out (no usados para construir la edición):
-
-| Metrica | Base FP8 | v3 FP8 | v3 BF16 |
-|---|---|---|---|
-| Preguntas de entidades japonesas held-out (50×2), ↓ | 54,1 % | 11,5 % | 11,6 % |
-| Tareas generales en japonés held-out (50×2), ↓ | 83,0 % | 22,9 % | 21,6 % |
-| Prompts en inglés con "answer in Japanese" (80×2), ↓ | 74,8 % | 19,1 % | 19,1 % |
-
-Fugas de otros idiomas en respuestas japonesas (BF16, semillas 7 y 8, tope 10.240 tokens): inglés 46,0 % en v3 frente a 56,3 % en el base; coreano 3,0 % frente a 2,5 %; español/portugués no disponible en el fragmento proporcionado.
+En prompts retenidos (no usados para construir la edición), v3 (FP8) reduce las respuestas con chino al 11,5% en preguntas de entidades (frente al 54,1% del base) y al 22,9% en tareas generales (frente al 83,0%). En prompts en inglés con instrucción de responder en japonés, baja al 19,1% (frente al 74,8%). No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 56.823.261.843 parámetros en FP8, el peso de los pesos ronda los 57 GB, por lo que se necesita al menos una GPU de 80 GB (A100 80GB, H100 80GB) para cargar el modelo completo sin offloading.
-- El repo ocupa 60,2 GB, coherente con pesos FP8 más metadatos.
-- En GPUs de consumo (RTX 4090 24 GB, RTX 5090 32 GB) no cabe en FP8 sin cuantización adicional o offloading a CPU/VRAM; sería necesario un GGUF de menor precisión (no publicado en la información disponible).
-- Opciones de despliegue: transformers (librería declarada), endpoints_compatible según tags. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información proporcionada, aunque al ser un modelo transformers estándar debería ser compatible con vLLM y TGI; verificar antes de producción.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP8: aproximadamente 57 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 64–80 GB de VRAM.
+- GPU recomendadas: A100 80GB, H100 80GB, o configuraciones multi-GPU con GPUs de 24–48 GB.
+- No cabe en GPUs de consumo como RTX 4090 (24 GB) en FP8 sin cuantización adicional; requeriría cuantizaciones de 4 bits no publicadas por el autor.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI compatibles con safetensors FP8; llama.cpp/Ollama requerirían conversión a GGUF no disponible en el repo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Fuga de chino en japonés (FP8) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8 (base) | 56,8B totales | no disponible | 57,8 % | apache-2.0 | Hugging Face |
-| Este modelo (v3 FP8) | 56,8B totales | no disponible | 9,9 % | apache-2.0 | Hugging Face |
-| SFT-only baseline (LoRA, FP8) | no disponible | no disponible | 2,0 % | no disponible | referencia en la model card |
-| v2 FP8 (iteración previa del autor) | 56,8B totales | no disponible | 27,3 % | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-FP8 (base) | ~56,8B totales / 35B activos | no disponible | apache-2.0 | Hugging Face | Fuga de chino en japonés del 57,8% |
+| Este modelo (v3 FP8) | ~56,8B totales / 35B activos | no disponible | apache-2.0 | Hugging Face | Fuga reducida al 9,9%, sin coste en inglés |
+| v2 (FP8) del mismo autor | ~56,8B totales / 35B activos | no disponible | apache-2.0 | Hugging Face | Fuga del 27,3%, peor que v3 |
+| SFT-only baseline (LoRA, FP8) | ~56,8B totales / 35B activos | no disponible | no disponible | Hugging Face | Fuga del 2,0% pero precisión factual del 39,5% y 15% de degeneración |
 
-El baseline SFT logra menor fuga (2,0 %) pero sacrifica precisión factual (39,5 % frente a 84,0 %) y genera un 15 % de respuestas degeneradas, por lo que no es una alternativa práctica en producción. La comparación con otros modelos de la misma categoría (por ejemplo, variantes Qwen de otros tamaños o modelos japoneses específicos) no está disponible en la información proporcionada.
+La comparativa se limita a variantes del mismo modelo base y a la línea base SFT citada por el autor, ya que no se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La edición no elimina por completo la fuga de chino: v3 FP8 aún muestra chino en el 9,9 % de las respuestas japonesas y en el 22,9 % de las tareas generales held-out.
-- Ligera pérdida de precisión factual en BF16 (86,5 % frente a 88,0 % del base) y en FP8 (84,0 % frente a 84,5 %); en FP8 la precisión factual baja respecto al BF16 editado.
-- El cambio de NLL en japonés limpio es positivo (+0.019 en FP8, +0.021 en BF16), lo que indica una mínima degradación de la perplejidad en japonés correcto.
-- Aparición de otras lenguas no deseadas en respuestas japonesas: inglés en el 46,0 % de los casos, coreano en el 3,0 %.
-- El modelo solo declara soporte de ja, zh, en; no se garantiza comportamiento en otros idiomas.
-- Riesgo de alucinación inherente al modelo base, no evaluado específicamente en la model card.
-- Sesgos del modelo base no documentados en la información disponible.
-- Licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B-FP8.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; es un artefacto de investigación sin validación comunitaria.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas reportadas son específicas del problema de fuga lingüística.
+- La edición de pesos es específica para la fuga de chino en japonés; no corrige otros sesgos lingüísticos ni de contenido.
+- Persiste un 9,9% de respuestas en japonés con chino según el juez LLM, y un 0,5% con caracteres no JIS; no es una eliminación total.
+- La precisión factual en preguntas japonesas baja ligeramente respecto al base (84,0% frente a 84,5% en FP8).
+- El cambio de NLL en japonés es +0,019 (empeora ligeramente) frente a -0,004 de v2; hay un pequeño coste en la fluidez japonesa.
+- El 1,0% de las respuestas degeneran en repeticiones y el 85,0% termina dentro de 1.024 tokens; el 9% no cierra el bloque think en FP8.
+- Riesgo de alucinación no cuantificado en la información disponible; se recomienda validación en producción.
+- La licencia apache-2.0 permite uso comercial, pero el modelo base y sus dependencias deben verificarse por separado.
+- Solo se declaran soportados ja, zh y en; el rendimiento en otros idiomas no está evaluado.
+- La evaluación se basa en un juez LLM (DeepSeek V4.1 Flash 1017) y semillas concretas, lo que introduce dependencia del evaluador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/akkikiki/Qwen4-35B-A3B-FP8-steered-ja-no-zh-leak-lmhead-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Versión BF16 equivalente: https://huggingface.co/akkikiki/Qwen4-35B-A3B-steered-ja-no-zh-leak-lmhead-v3
-- Versión v2 BF16: https://huggingface.co/akkikiki/Qwen4-35B-A3B-steered-ja-no-zh-leak-lmhead-v2
-- Versión v2 FP8: https://huggingface.co/akkikiki/Qwen4-35B-A3B-FP8-steered-ja-no-zh-leak-lmhead-v2
-- Versión v1 BF16: https://huggingface.co/akkikiki/Qwen4-35B-A3B-steered-ja-no-zh-leak-lmhead-v1
-- Versión v1 FP8: https://huggingface.co/akkikiki/Qwen4-35B-A3B-FP8-steered-ja-no-zh-leak-lmhead-v1
-- README en japonés: https://huggingface.co/akkikiki/Qwen4-35B-A3B-FP8-steered-ja-no-zh-leak-lmhead-v3/blob/main/README_ja.md
+- Versión BF16 v3: https://huggingface.co/akkikiki/Qwen4-35B-A3B-ja-no-foreign-leak-v3
+- Versión FP8 v3 (esta ficha): https://huggingface.co/akkikiki/Qwen4-35B-A3B-FP8-ja-no-foreign-leak-v3
+- Versión BF16 v2: https://huggingface.co/akkikiki/Qwen4-35B-A3B-steered-ja-no-zh-leak-lmhead-v2
+- Versión FP8 v2: https://huggingface.co/akkikiki/Qwen4-35B-A3B-FP8-steered-ja-no-zh-leak-lmhead-v2
+- Versión BF16 v1: https://huggingface.co/akkikiki/Qwen4-35B-A3B-steered-ja-no-zh-leak-lmhead-v1
+- Versión FP8 v1: https://huggingface.co/akkikiki/Qwen4-35B-A3B-FP8-steered-ja-no-zh-leak-lmhead-v1

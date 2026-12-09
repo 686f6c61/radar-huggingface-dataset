@@ -1,95 +1,114 @@
 # loom-fun/RecursiveSI-flint-v1.1-int4-R9700-loom
 
 ## Resumen
-RecursiveSI-flint-v1.1-int4-R9700-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint safetensors `RecursiveSI/flint-v1.1-int4`, publicado por el usuario loom-fun. No se trata de un modelo entrenado desde cero, sino de un empaquetado optimizado del checkpoint original para ejecutarse sobre GPU AMD mediante el runtime `hrx-loom` (parte del ecosistema ROCm/hrx-system). El paquete se genero en una AMD Radeon AI PRO R9700 con el flujo de trabajo loom-skills.
 
-El modelo base es un modelo de mezcla de expertos (MoE), segun se deduce de la metodologia de roofline de la model card, cuantizado a int4. Su contexto nativo es de 262.144 tokens, aunque el paquete Loom limita el servicio a 36.864 tokens por peticion con el presupuesto de memoria configurado para la R9700 (34 GB). La relevancia de este paquete es que demuestra una via de inferencia alternativa a llama.cpp sobre hardware AMD, con incrementos de rendimiento medidos de entre el 34 % y el 98 % segun la metrica.
+RecursiveSI-flint-v1.1-int4-R9700-loom es un paquete de despliegue para el motor Loom, no un modelo entrenado desde cero. Lo publica el usuario loom-fun y empaqueta el checkpoint original RecursiveSI/flint-v1.1-int4 (ya cuantizado a INT4) en formato de programas `.loom` y una tarjeta `model.json`, generados sobre una GPU AMD Radeon AI PRO R9700 con el flujo de trabajo loom-skills. El objetivo es servir ese checkpoint sobre hardware AMD ROCm a través de Loom, con una API compatible con OpenAI.
 
-La licencia es MIT y el modelo incluye soporte de tool calling estilo OpenAI, razonamiento siempre activo y una API compatible con `/v1/chat/completions`. No se dispone de informacion sobre el desarrollador original del checkpoint base ni sobre sus datos de entrenamiento.
+El modelo subyacente es un transformer de tipo mezcla de expertos (MoE), segun se deduce de la metodologia de roofline de la model card, que menciona explicitamente "this mixture-of-experts model". La model card no detalla el numero de parametros, la composicion del dataset ni el proceso de entrenamiento del checkpoint base; esos datos corresponden al repositorio original RecursiveSI/flint-v1.1-int4.
+
+La relevancia de este paquete es de infraestructura: demuestra que Loom sirve el mismo GGUF que llama.cpp ROCm con mejoras de rendimiento medidas (hasta +70 % en decodificacion de contexto corto y +98 % en prefill de 16k), manteniendo correccion verificada contra la referencia de llama.cpp. Es util para quienes despliegan modelos en GPUs AMD Radeon profesionales y quieren evaluar Loom como alternativa a llama.cpp.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun la metodologia de roofline de la model card; detalles del transformer no disponibles |
+| Arquitectura | Transformer de mezcla de expertos (MoE), segun la model card; detalles no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos; 36.864 tokens por peticion en el paquete Loom con `--memory_bytes=34000000000` |
-| Tipos de cuantizacion | int4 (checkpoint base `flint-v1.1-int4`) |
+| Longitud de contexto | 262.144 tokens nativos; 36.864 tokens por peticion en R9700 con `--memory_bytes=34000000000` |
+| Tipos de cuantizacion | INT4 (checkpoint base `flint-v1.1-int4`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model-00000.safetensors`) empaquetado como programas `.loom` y `model.json` |
+| Formato de pesos | safetensors (`model-00000.safetensors`) empaquetado como programas `.loom` + `model.json`; el checkpoint base tambien existe como GGUF para la comparacion |
 
 ## Arquitectura y entrenamiento
-El checkpoint base es `RecursiveSI/flint-v1.1-int4`, una cuantizacion int4 de un modelo de mezcla de expertos. La model card del paquete Loom no documenta el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo RLHF o DPO. La referencia a "mixture-of-experts" aparece en la seccion de roofline, donde se asume que las cuatro secuencias concurrentes enrutan a los mismos expertos para calcular el techo teorico de rendimiento.
 
-La innovacion tecnica del paquete no esta en el modelo sino en el runtime: `hrx-loom` genera kernels especificos para la GPU destino (gfx1201 en la R9700) y los valida contra implementaciones de referencia (51/51 tests de kernel superados), ademas de comparar la salida greedy token a token contra llama.cpp como referencia dorada. El paquete no incluye cabeza MTP ni drafter, por lo que la decodificacion especulativa no esta disponible.
+El checkpoint base es un transformer MoE cuantizado a INT4. La model card de este paquete no documenta el numero de parametros, la distribucion de expertos, el volumen de tokens de entrenamiento ni si hubo RLHF o DPO; esa informacion no esta disponible en el material proporcionado y corresponderia al repositorio RecursiveSI/flint-v1.1-int4.
+
+La innovacion de este repositorio es el empaquetado para Loom: kernels generados para el objetivo gfx1201 (RDNA, Radeon AI PRO R9700), verificados con 51 pruebas unitarias contra implementaciones de referencia, y una validacion golden que compara tokens greedy y top-5 log-probs contra llama.cpp sobre el mismo GGUF en prompts cortos y documentos de 1k a 32k tokens. La decodificacion especulativa no esta soportada (no hay cabecera MTP en el GGUF ni drafter publicado para este modelo exacto). El razonamiento o modo thinking esta siempre activo.
 
 ## Capacidades
-- Generacion de texto y razonamiento con modo thinking siempre activo (etiquetas think gestionadas por el runtime).
-- Tool calling estilo OpenAI: acepta el campo `tools` y devuelve `tool_calls`.
-- API compatible con `/v1/chat/completions` de OpenAI.
-- Muestreo configurable con `temperature`, `top_p`, `top_k` y `seed`.
-- Concurrencia de hasta 4 peticiones simultaneas con consistencia verificada (las peticiones concurrentes producen la misma salida que ejecutadas por separado).
+
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Tool calling estilo OpenAI: acepta `tools` y devuelve `tool_calls`.
+- Razonamiento o thinking siempre activo; no hay control de esfuerzo de razonamiento.
+- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`.
+- Concurrencia de hasta 4 peticiones simultaneas.
 - Salida maxima de 4.096 tokens por peticion (preset `max_tokens`).
-- Sin soporte de imagen ni audio (marcado como no aplicable en la model card).
-- Capacidades multilingues: no disponible.
+- Sin entrada de imagen ni audio.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Despliegue de inferencia sobre GPU AMD en produccion: el paquete permite servir el modelo con `loom-serve` sobre una Radeon AI PRO R9700 usando la API de OpenAI, util para equipos con hardware AMD que quieren evitar la dependencia de CUDA.
-- Asistentes con tool calling: la integracion de `tools` y `tool_calls` permite construir agentes que invocan funciones externas (consultas a bases de datos, APIs internas) sobre un endpoint compatible con OpenAI.
-- Procesamiento de documentos largos: con 36.864 tokens por peticion en la R9700 y un prefill medido de 4.479 tok/s en documentos de 32k, es adecuado para resumir o extraer informacion de contratos, informes o expedientes extensos.
-- Razonamiento multi-paso con thinking activo: tareas de analisis que se benefician de cadenas de razonamiento internas, como depuracion logica o planificacion, sin necesidad de configurar el modo manualmente.
-- Evaluacion comparativa de motores de inferencia: util como banco de pruebas para medir Loom frente a llama.cpp ROCm con el mismo GGUF y la misma maquina, gracias a los datos de rendimiento publicados.
-- Servicio de chat concurrente de baja escala: con 4 peticiones simultaneas y 424,4 tok/s agregados en decodificacion, encaja en equipos pequenos o entornos de desarrollo interno.
-- Prototipado de agentes con contexto largo: la ventana nativa de 262.144 tokens permite experimentar con prompts muy largos, aunque el paquete limite el servicio a 36.864 en la R9700.
+
+- Despliegue de inferencia en GPUs AMD Radeon profesionales: el paquete esta precompilado para gfx1201 y permite servir el checkpoint INT4 con `loom-serve` sin recompilar kernels, adecuado para equipos con Radeon AI PRO R9700.
+- Evaluacion comparativa de motores de inferencia: util para medir Loom frente a llama.cpp ROCm con el mismo GGUF y las mismas peticiones, ya que la model card incluye metodologia reproducible y cifras de referencia.
+- Asistentes con tool calling: la API expone `tools` y `tool_calls` en formato OpenAI, lo que permite integrar el modelo en orquestadores de agentes existentes sin adaptadores propietarios.
+- Procesamiento de documentos largos: con hasta 36.864 tokens por peticion en la R9700 y prefill medido de 4.479 tok/s a 32k, es viable resumir o extraer informacion de contratos, informes o transcripciones extensas.
+- Servicio conversacional multiusuario ligero: con 4 peticiones concurrentes y 424,4 tok/s agregados en decodificacion, encaja en un endpoint interno de baja concurrencia.
+- Prototipado de razonamiento con thinking activo: para tareas de analisis paso a paso donde no se necesita desactivar el razonamiento ni ajustar el esfuerzo.
+- Banco de pruebas de cuantizacion INT4: permite validar la calidad de un checkpoint INT4 frente a la referencia llama.cpp mediante la puerta de correccion golden incluida.
 
 ## Benchmarks y rendimiento
-Los datos publicados comparan Loom con llama.cpp ROCm b1396 sobre el mismo GGUF, misma maquina (Intel Core i9-14900KF, AMD Radeon AI PRO R9700, Ubuntu 26.04) y mismos prompts.
 
-| Metrica | Loom | Margen vs mejor llama.cpp | % del roofline |
-|---|---|---|---|
-| Decodificacion tok/s, prompt corto | 167,2 | +70 % | 45 % |
-| Decodificacion tok/s, contexto 2k | 152,8 | +64 % | 44 % |
-| Decodificacion tok/s, contexto 32k | 111,7 | +34 % | 48 % |
-| Prefill tok/s, documento 1k | 5.062,6 | +50 % | 11 % |
-| Prefill tok/s, documento 2k | 6.923,0 | +95 % | 16 % |
-| Prefill tok/s, documento 8k | 6.946,6 | +93 % | 18 % |
-| Prefill tok/s, documento 16k | 6.298,1 | +98 % | 19 % |
-| Prefill tok/s, documento 32k | 4.479,1 | +67 % | 18 % |
-| 4 streams, decodificacion agregada tok/s | 424,4 | +46 % | 30 % |
-| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a |
+Rendimiento medido en Intel Core i9-14900KF, AMD Radeon AI PRO R9700, Ubuntu 26.04, hrx-loom 0.2.0, el 2026-12-03. Comparacion contra llama.cpp ROCm b1396 con el mismo GGUF.
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | llama.cpp | Loom | Margen | Roofline | % de roofline |
+|---|---|---|---|---|---|
+| Decode tok/s, prompt corto | 98,1 | 167,2 | +70 % | 370,2 | 45 % |
+| Decode tok/s, contexto 2k | 93,4 | 152,8 | +64 % | 350,2 | 44 % |
+| Decode tok/s, contexto 32k | 83,4 | 111,7 | +34 % | 234,8 | 48 % |
+| Prefill tok/s, documento 1k | 3.379,2 | 5.062,6 | +50 % | 44.426,3 | 11 % |
+| Prefill tok/s, documento 2k | 3.553,7 | 6.923,0 | +95 % | 43.327,7 | 16 % |
+| Prefill tok/s, documento 8k | 3.596,6 | 6.946,6 | +93 % | 38.029,4 | 18 % |
+| Prefill tok/s, documento 16k | 3.175,4 | 6.298,1 | +98 % | 32.698,0 | 19 % |
+| Prefill tok/s, documento 32k | 2.679,5 | 4.479,1 | +67 % | 25.537,8 | 18 % |
+| 4 streams, decode agregado | 289,9 | 424,4 | +46 % | 1.402,4 | 30 % |
+| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a | n/a | n/a |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica validacion de calidad es la puerta de correccion: 51/51 pruebas de kernels superadas y coincidencia token a token con la referencia de llama.cpp, con divergencias solo en empates cercanos.
 
 ## Requisitos de hardware
-- VRAM estimada: el paquete se sirve con un presupuesto de memoria de 34 GB (`--memory_bytes=34000000000`) en la Radeon AI PRO R9700, que tiene 32 GB. El checkpoint es int4, pero el presupuesto incluye estado y pesos.
-- GPU recomendadas: AMD Radeon AI PRO R9700 (gfx1201, 32 GB, 2,35 GHz, 613 GB/s, 214 TFLOP/s) es la plataforma de referencia. No hay datos de otras GPU.
-- Cabe en GPU de consumo: no disponible; el unico hardware documentado es una GPU profesional AMD.
-- Opciones de despliegue: `hrx-loom` 0.2.0 (instalacion con `pipx install "hrx-loom[hf]==0.2.0"`), servidor `loom-serve` con API OpenAI. La comparativa se hace contra llama.cpp ROCm, que tambien puede servir el mismo GGUF.
-- Latencia y throughput: decodificacion de 167,2 tok/s en prompt corto y 111,7 tok/s con 32k de contexto; prefill de hasta 6.946,6 tok/s en documentos de 8k. El margen frente a llama.cpp oscila entre +34 % y +98 % segun la metrica.
+
+- VRAM: el paquete esta configurado con `--memory_bytes=34000000000` (34 GB) para la Radeon AI PRO R9700 de 32 GB; ese presupuesto limita el contexto a 36.864 tokens por peticion.
+- GPU objetivo: AMD Radeon AI PRO R9700 (gfx1201, 32 GB, 2,35 GHz, 613 GB/s, 214 TFLOP/s). Los kernels estan generados para ese objetivo; no se documenta compatibilidad con otras GPU.
+- GPU de consumo: no disponible; el paquete no menciona soporte para GPUs consumer AMD o NVIDIA.
+- Despliegue: `hrx-loom[hf]==0.2.0` mediante `pipx install`, con `loom-fetch` para materializar el paquete y `loom-serve` para servirlo. La opcion `completion_spin_ns=4294967295` activa espera activa en CPU para las completaciones de GPU.
+- Ajustes de memoria: `--state_slab_bytes=4mib` y `--weight_slab_bytes=64mib`.
+- Latencia y throughput: 167,2 tok/s en decodificacion de contexto corto y 6.946,6 tok/s en prefill de 8k, segun la tabla anterior.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RecursiveSI-flint-v1.1-int4-R9700-loom | no disponible (MoE int4) | 262.144 nativos; 36.864 en R9700 | 167,2 tok/s decodificacion corta; 6.946,6 tok/s prefill 8k | MIT | Hugging Face (paquete Loom) |
-| RecursiveSI/flint-v1.1-int4 (base) | no disponible (MoE int4) | no disponible | no disponible | no disponible | Hugging Face |
-| llama.cpp ROCm b1396 sirviendo el mismo GGUF | mismo checkpoint | 35.024 tokens configurados (`-c 35024`) | Inferior en todas las filas medidas (margen +34 % a +98 % para Loom) | MIT (llama.cpp) | Codigo abierto |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+La comparacion disponible es de motor de inferencia, no de modelo, ya que ambos ejecutan el mismo checkpoint (mismo GGUF, misma maquina, mismas peticiones).
+
+| Aspecto | Loom (este paquete) | llama.cpp ROCm b1396 |
+|---|---|---|
+| Formato | Programas `.loom` + `model.json` | GGUF |
+| Decode contexto corto | 167,2 tok/s | 98,1 tok/s |
+| Prefill 16k | 6.298,1 tok/s | 3.175,4 tok/s |
+| Decodificacion especulativa | No soportada | No soportada |
+| Contexto por peticion | 36.864 tokens (presupuesto 34 GB) | 35.024 tokens (`-c 35024`) con `-np 4` |
+| Concurrencia | 4 peticiones | 4 slots |
+| Licencia del paquete | MIT | Segun la build de llama.cpp |
+
+No se dispone de datos de otros modelos comparables de la misma categoria (mismo tamano o tarea) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- La model card no documenta sesgos, composicion del dataset ni evaluaciones de seguridad; no hay base para estimar el riesgo de alucinacion mas alla de lo habitual en modelos generativos.
-- El contexto efectivo en la R9700 se limita a 36.864 tokens por peticion, muy por debajo de los 262.144 nativos; para aprovechar la ventana completa se necesitaria mas memoria o otro hardware.
-- Solo se soportan 4 peticiones concurrentes y 4.096 tokens de salida por peticion con el preset actual.
-- No hay soporte de vision ni audio, y la decodificacion especulativa no esta disponible (sin cabeza MTP ni drafter publicado).
-- Los idiomas soportados no estan documentados; no se puede garantizar un rendimiento adecuado en castellano sin evaluacion previa.
-- El paquete esta atado al runtime `hrx-loom` 0.2.0 y a la GPU AMD Radeon AI PRO R9700; los archivos del paquete son los mismos en cualquier GPU, pero el rendimiento y los limites de memoria dependen del hardware.
-- La licencia MIT del paquete no aclara las condiciones del checkpoint base; conviene verificar la licencia de `RecursiveSI/flint-v1.1-int4` antes de un uso comercial.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y la model card no incluye informacion del autor original ni evaluaciones independientes.
+
+- La model card no documenta parametros, idiomas, composicion del dataset ni sesgos del checkpoint base; no es posible evaluar su calidad intrinseca con los datos disponibles.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el modo thinking siempre activo no garantiza correccion factual.
+- Contexto practico limitado a 36.864 tokens por peticion en la R9700, frente a los 262.144 nativos, por el presupuesto de memoria de 34 GB.
+- Solo 4 peticiones concurrentes y 4.096 tokens maximos de salida, insuficiente para cargas de produccion de alta concurrencia.
+- Sin decodificacion especulativa, lo que limita el throughput frente a configuraciones con drafter.
+- Sin soporte de vision ni audio.
+- Compatibilidad de hardware restringida al objetivo gfx1201 documentado; no se garantiza su funcionamiento en otras GPU.
+- Licencia MIT permite uso comercial, pero conviene verificar la licencia del checkpoint base RecursiveSI/flint-v1.1-int4 de forma independiente.
+- El paquete registra 36 descargas y 0 likes; es un artefacto reciente (diciembre de 2026) sin validacion de la comunidad.
+- Las cifras de rendimiento son la mediana de 1-2 sesiones y la comparacion de 4 streams es la mediana de 1 sesion, por lo que la variabilidad puede ser alta.
 
 ## Enlaces
-- Paquete en Hugging Face: https://huggingface.co/loom-fun/RecursiveSI-flint-v1.1-int4-R9700-loom
+
+- Repositorio del paquete: https://huggingface.co/loom-fun/RecursiveSI-flint-v1.1-int4-R9700-loom
 - Checkpoint base: https://huggingface.co/RecursiveSI/flint-v1.1-int4
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Motor Loom (ROCm): https://github.com/ROCm/hrx-system
 - Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/

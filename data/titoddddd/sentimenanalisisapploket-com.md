@@ -2,78 +2,86 @@
 
 ## Resumen
 
-`titoddddd/SentimenAnalisisAppLoket.com` es un repositorio publicado en Hugging Face por el usuario `titoddddd` cuyo nombre sugiere una aplicación de análisis de sentimiento orientada al portal de empleo Loket.com. El repositorio se creó el 2 de noviembre de 2026 y, en el momento de redactar esta ficha, no acumula descargas ni interacciones, lo que indica que se trata de un artefacto recién publicado y sin validación por parte de la comunidad.
+SentimenAnalisisAppLoket.com es un modelo de análisis de sentimiento publicado en Hugging Face por el usuario titoddddd bajo licencia MIT. Se distribuye en formato safetensors y su arquitectura declarada es BERT, con un total de 124.442.882 parámetros, lo que lo sitúa en la escala de un BERT-base ampliado o un modelo derivado de la familia BERT con una cabeza de clasificación. El repositorio ocupa aproximadamente 0,5 GB.
 
-La model card asociada es prácticamente vacía: únicamente declara la licencia MIT y no incluye información sobre arquitectura, tamaño, datos de entrenamiento, idiomas ni uso previsto. Tampoco se especifica un pipeline en los metadatos de Hugging Face, por lo que no es posible confirmar si el repositorio contiene pesos de un modelo, un adaptador, un conjunto de artefactos auxiliares o simplemente código de aplicación.
+El modelo está orientado, por su nombre, a la clasificación de sentimiento en el contexto de la aplicación Loket.com, una plataforma de gestión de eventos y ticketing. No obstante, la model card publicada es prácticamente vacía: solo contiene la declaración de licencia MIT, sin información sobre el dataset de entrenamiento, el número de clases, los idiomas soportados ni los resultados de evaluación. Tampoco se declara un pipeline en Hugging Face.
 
-Dada la ausencia de documentación técnica y de métricas publicadas, esta ficha se limita a reflejar lo que consta en los metadatos y a señalar explícitamente los datos no disponibles. Cualquier evaluación de rendimiento, requisitos de hardware o comparativa con otros modelos queda fuera del alcance de la información proporcionada.
+Su relevancia actual es limitada: se trata de un modelo con 32 descargas y ningún "like", sin documentación técnica asociada. Resulta útil únicamente como referencia de un clasificador BERT afinado para sentimiento en un dominio concreto, y cualquier evaluación rigurosa requeriría inspeccionar los pesos y el tokenizador directamente, ya que la información pública disponible es insuficiente para garantizar su comportamiento en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | BERT (según tag del repositorio; variante concreta no disponible) |
+| Parametros totales | 124.442.882 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican versiones GGUF ni cuantizadas) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, una arquitectura híbrida o un sistema basado en reglas o modelos clásicos de procesamiento de lenguaje natural.
+La única información arquitectónica disponible es el tag `bert` del repositorio y el recuento de parámetros (124.442.882). Este tamaño es coherente con un transformer encoder de la familia BERT con una cabeza de clasificación de sentimiento, pero no se especifica si se trata de un BERT-base reentrenado, un modelo multilingüe o una variante derivada. No hay datos sobre el número de capas, dimensiones ocultas, cabezas de atención ni vocabulario.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta sección queda, por tanto, como no disponible.
+Tampoco se publica información sobre el proceso de entrenamiento: se desconoce el corpus utilizado, el número de tokens, la composición del dataset (presumiblemente reseñas o comentarios relacionados con Loket.com), si hubo ajuste fino supervisado, y si se aplicaron técnicas de regularización o aumentado de datos. No se documentan innovaciones técnicas ni procesos de alineación como RLHF o DPO, algo esperable en un modelo encoder de clasificación.
 
 ## Capacidades
 
-- Análisis de sentimiento: el nombre del repositorio sugiere esta funcionalidad, pero no se documenta el esquema de etiquetas, el dominio de aplicación ni el formato de entrada y salida.
-- Generación de texto: no confirmada.
-- Razonamiento, código y matemáticas: no confirmados.
-- Soporte de tool calling o function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas; el campo de idiomas no está informado.
-- Capacidades especiales (modo thinking, visión, audio): no documentadas.
+- Clasificación de sentimiento (positivo/negativo/neutro u otro esquema no documentado): capacidad inferida del nombre del modelo, no confirmada en la model card.
+- Procesamiento de texto en un dominio concreto (eventos y ticketing), presumiblemente en español, aunque el idioma no se declara.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta capacidad de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe.
+- No se documentan modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-- Análisis de opiniones en ofertas de empleo: si el repositorio implementa realmente un clasificador de sentimiento, podría aplicarse a reseñas de empresas o valoraciones de usuarios en portales de empleo como Loket.com. No obstante, la falta de documentación impide confirmar el formato de salida ni la calidad esperada.
-- Monitorización de reputación de marca: un clasificador de sentimiento podría integrarse en un pipeline que procese menciones públicas y agregue polaridad por periodo temporal. Requiere validación previa del modelo, no disponible en la información actual.
-- Enrutado de tickets de soporte: la señal de sentimiento puede utilizarse para priorizar incidencias negativas en un sistema de atención al cliente, siempre que se valide el rendimiento del modelo en el dominio objetivo.
-- Investigación académica sobre análisis de sentimiento en dominios específicos: el repositorio podría servir como punto de partida reproducible, aunque la ausencia de métricas limita su utilidad comparativa.
-- Prototipado rápido en entornos de desarrollo: al estar bajo licencia MIT, el artefacto puede incorporarse a pruebas de concepto sin restricciones de uso comercial, siempre que se verifique su contenido real.
-- Evaluación comparativa de herramientas de análisis de opinión: podría emplearse como baseline interno, aunque sin benchmarks publicados la comparación carecería de rigor.
+- Análisis de opiniones de asistentes a eventos: clasificar reseñas y comentarios de usuarios de una plataforma de ticketing para detectar sentimiento negativo y priorizar la atención al cliente. Es adecuado por su tamaño compacto y su orientación declarada al dominio.
+- Monitorización de reputación en redes sociales: procesar menciones de una marca o evento y etiquetarlas por polaridad, integrándolo en un pipeline de streaming con un modelo de 124 M de parámetros que puede ejecutarse en CPU.
+- Enrutamiento de tickets de soporte: usar la predicción de sentimiento para derivar automáticamente las quejas a un equipo especializado, reduciendo el tiempo de primera respuesta.
+- Análisis de encuestas post-evento: clasificar respuestas abiertas de asistentes y agregar métricas de satisfacción por sesión o ponente.
+- Filtrado de comentarios en foros o chats de la plataforma: detectar mensajes hostiles o negativos para moderación previa, siempre que se valide el comportamiento real del modelo.
+- Investigación académica sobre clasificación de sentimiento en dominios especializados: servir como línea base o punto de comparación frente a modelos BERT genéricos, dado su reducido coste computacional.
+- Prototipado rápido en entornos con recursos limitados: al ser un encoder de 124 M de parámetros, puede desplegarse en una instancia pequeña o incluso en local para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas; no consta que el repositorio contenga pesos en formatos compatibles con estos motores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB de pesos, más overhead de activaciones y tokenizador; en la práctica cabe en cualquier GPU consumer con 2 GB o más.
+- En fp16: alrededor de 0,25 GB de pesos, ejecutable en GPUs integradas o incluso en CPU con latencia aceptable para lotes pequeños.
+- GPU recomendadas: cualquier GPU moderna sirve; para alto throughput, una T4, L4 o RTX 4090 son suficientes. No requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en cualquier modelo con al menos 2 GB de VRAM (GTX 1050, RTX 2060, etc.).
+- Opciones de despliegue: transformers con PyTorch, ONNX Runtime, o exportación a TorchScript; no se publican pesos GGUF, por lo que llama.cpp u Ollama no están soportados de forma nativa.
+- Latencia y throughput estimados: no disponibles; para un encoder de este tamaño se espera un throughput de cientos a miles de secuencias por segundo en GPU y decenas en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de especificaciones técnicas impide identificar modelos comparables de la misma categoría, tamaño o tarea.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| SentimenAnalisisAppLoket.com | 124,4 M | no disponible | MIT | Hugging Face (32 descargas) | Model card vacía, sin benchmarks |
+| BERT-base multilingüe (Google) | 178 M | 512 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Documentación completa y benchmarks públicos |
+| RoBERTa-base (Meta) | 125 M | 512 tokens | MIT | Hugging Face | Entrenado con más datos; benchmarks públicos |
+| DistilBERT (Hugging Face) | 66 M | 512 tokens | Apache 2.0 | Hugging Face | Más rápido y ligero, con ligera pérdida de precisión |
+
+La comparación con alternativas consolidadas es desfavorable en términos de documentación y evidencia empírica: los tres modelos de referencia cuentan con model cards detalladas, benchmarks publicados y comunidades activas, mientras que este modelo carece de toda esa información.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card no describe arquitectura, datos de entrenamiento, uso previsto ni limitaciones, lo que impide una evaluación técnica rigurosa.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible identificar sesgos demográficos, lingüísticos o de dominio.
-- Riesgo de alucinación: no evaluable sin información sobre la arquitectura y el entrenamiento.
-- Cobertura idiomática incierta: el campo de idiomas no está informado en los metadatos.
-- Licencia MIT: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre la calidad y adecuación del artefacto.
-- Sin validación comunitaria: cero descargas y cero interacciones en el momento de la consulta; no hay evidencia externa de funcionamiento correcto.
-- Contenido del repositorio no verificado: no consta que incluya pesos de modelo; podría tratarse de código de aplicación o de artefactos auxiliares.
-- Fecha de creación futura: el repositorio figura creado el 2 de noviembre de 2026, lo que puede indicar un error en los metadatos o una publicación programada; conviene verificar la integridad del repositorio antes de cualquier uso en producción.
+- Model card prácticamente vacía: no se documentan datos de entrenamiento, idiomas, esquema de etiquetas ni métricas, lo que impide evaluar su calidad de forma objetiva.
+- Riesgo elevado de sesgos desconocidos: al no publicarse la composición del dataset, no puede descartarse un sesgo de dominio (solo eventos de Loket.com) o de idioma.
+- Riesgo de alucinación no aplicable en sentido estricto al ser un clasificador, pero sí de predicciones erróneas fuera de distribución.
+- Limitaciones de contexto e idioma no disponibles; se desconoce la longitud máxima de entrada y si el modelo funciona en español, catalán u otros idiomas.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; la responsabilidad recae en el integrador.
+- Ausencia de versiones cuantizadas o formatos alternativos: dificulta el despliegue en entornos sin PyTorch o con requisitos de tamaño estrictos.
+- No se declara pipeline en Hugging Face, por lo que la carga automática con `pipeline()` puede fallar o requerir configuración manual de la cabeza de clasificación.
+- Recomendación: validar el modelo con un conjunto de datos propio antes de cualquier uso en producción, y considerar alternativas documentadas si se requiere trazabilidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/titoddddd/SentimenAnalisisAppLoket.com
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nix & NixOS | Declarative builds and deployments",
-      "url": "https://nixos.org/",
-      "snippet": "Nix is a tool that takes a unique approach to package management and system configuration. Learn how to make reproducible, …"
-    },
-    {
-      "title": "Download | Nix & NixOS",
-      "url": "https://nixos.org/download/",
-      "snippet": "The graphical installation ISO image contains the graphical NixOS installer as well as several Desktop Environments and several …"
-    },
-    {
-      "title": "NixOS - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/NixOS",
-      "snippet": "NixOS ... NixOS is a Linux distribution built around the Nix package manager. Unlike traditional Linux distributions, NixOS is …"
-    },
-    {
-      "title": "NixOS - Official NixOS Wiki",
-      "url": "https://wiki.nixos.org/wiki/NixOS/en",
-      "snippet": "Aug 4, 2026 · NixOS is a Linux distribution based on the Nix package manager and build system. It supports declarative system-wide …"
-    },
-    {
-      "title": "NixOS : c'est quoi, pour qui, et comment l'essayer",
-      "url": "https://blog.stephane-robert.info/docs/securiser/os-immuable/nixos/",
-      "snippet": "Dec 1, 2025 · NixOS, c'est quoi ? NixOS est une distribution Linux où tout le système (bootloader, services, utilisateurs, paquets) se …"
-    }
-  ]
+  "sources": []
 }

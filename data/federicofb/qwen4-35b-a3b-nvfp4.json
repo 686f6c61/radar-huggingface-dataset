@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Epoch AI Models dataset",
-      "url": "https://epoch.ai/data/all_ai_models.csv",
-      "snippet": "... 4 Neon,\"Language,Multimodal,Vision,Audio,Video\",\"Language modeling ... NVFP4,,5551438.712653738,,thinkingmachines,,,,Yes SWE-2 Flash,Language,\"Language ..."
-    }
-  ]
+  "sources": []
 }

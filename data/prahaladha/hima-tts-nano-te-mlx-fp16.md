@@ -2,94 +2,98 @@
 
 ## Resumen
 
-hima-tts-nano-te-mlx-fp16 es la conversión a MLX en precisión float16 del modelo de síntesis de voz (text-to-speech) hima-tts-nano-te, desarrollado por el usuario Prahaladha. Se trata de un modelo compacto de 61,8 millones de parámetros especializado en la generación de audio hablado en telugu, con soporte secundario de inglés, que se distribuye empaquetado para ejecutarse de forma nativa sobre la GPU de equipos Mac con Apple Silicon, sin necesidad de PyTorch en tiempo de inferencia.
+hima-tts-nano-te-mlx-fp16 es la conversión a MLX en float16 de hima-tts-nano-te, un modelo de síntesis de voz (text-to-speech) para telugu con 61.854.849 parámetros, desarrollado por el usuario Prahaladha. El modelo original está pensado para generar audio a partir de texto en telugu, con soporte secundario de inglés, y esta versión lo reempaqueta para ejecutarse sobre la GPU de equipos Mac con Apple Silicon sin necesidad de PyTorch en el momento de la inferencia.
 
-El modelo resuelve un problema concreto: la ausencia de alternativas ligeras y de código abierto para TTS de calidad en telugu que puedan ejecutarse en hardware de consumo. Al convertir los pesos a MLX float16, el autor consigue aceleraciones notables frente a la inferencia en CPU con PyTorch (29x tiempo real en un M4 Pro, según la model card), manteniendo las mismas voces y la misma calidad de audio que el modelo original.
+El problema que resuelve es la falta de motores TTS ligeros y nativos para telugu que puedan correr en hardware de consumo: con solo 62 millones de parámetros y un repositorio de 0,3 GB, el modelo cabe holgadamente en cualquier Mac moderno y alcanza velocidades de 29x tiempo real en un M4 Pro (70x con procesamiento por lotes de 48 textos), frente a 6x en CPU con PyTorch. Incluye seis voces integradas (tres femeninas y tres masculinas) y permite clonar voces a partir de una grabación usando el repositorio principal.
 
-La relevancia actual del modelo radica en su tamaño reducido (el repositorio ocupa 0,3 GB) y en su enfoque en un idioma poco cubierto por los sistemas TTS comerciales. Incluye seis voces integradas (tres femeninas y tres masculinas), soporte para clonación de voz a partir de una grabación y la posibilidad de generar voces aleatorias. La licencia es "other", lo que obliga a revisar los términos del modelo base antes de cualquier uso comercial.
+La relevancia actual es doble: por un lado, demuestra que es viable llevar TTS de calidad a idiomas con pocos recursos como el telugu con modelos de tamaño "nano"; por otro, ejemplifica el patrón de conversión a MLX de modelos pequeños para inferencia local en Apple Silicon. La licencia es "other", lo que obliga a revisar los términos del modelo base antes de cualquier uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS neuronal; detalles de arquitectura no publicados) |
-| Parametros totales | 61.854.849 |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | no disponible (modelo TTS neuronal; detalles del backbone no publicados en la información disponible) |
+| Parámetros totales | 61.854.849 (62M) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16 (este repositorio); existe una version de 8 bits en repositorio separado |
-| Idiomas soportados | telugu (te), ingles (en) |
+| Tipos de cuantización | float16 (esta versión); existe una variante 8-bit del mismo autor |
+| Idiomas soportados | telugu (te), inglés (en) |
 | Licencia | other |
 | Formato de pesos | safetensors (MLX, float16) |
+| Frecuencia de muestreo de salida | 24 kHz, audio float32 |
+| Voces integradas | Bhavana, Lakshmi, Sravani (femeninas); Srinivas, Karthik, Pranay (masculinas) |
+| Tamaño del repositorio | 0,3 GB |
+| Librería | mlx |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura interna del modelo en la informacion disponible. La model card unicamente indica que se trata de un modelo de 62 millones de parametros para text-to-speech en telugu, convertido desde el modelo original hima-tts-nano-te (basado en PyTorch) a MLX en float16. El repositorio incluye un codec separado (`codec.safetensors`) que convierte la salida del modelo en audio, lo que sugiere una arquitectura de dos etapas: un modelo generador de representaciones acusticas y un decodificador de audio.
+La información disponible no detalla la arquitectura interna del modelo base (no se especifica si es un transformer autorregresivo sobre tokens de audio, un modelo tipo diffusion o un esquema híbrido con códec neuronal). Lo que sí se documenta es la estructura de artefactos: un fichero `model.safetensors` con los pesos en float16, un `voices/model.safetensors` con el modelo ajustado para las seis voces, un `codec.safetensors` que convierte la salida del modelo en audio y un tokenizador de texto (`tokenizer.model`) junto con `config.yaml` para los parámetros de muestreo. El módulo `text/` se encarga de normalizar números, fechas y cantidades a palabras antes de la síntesis.
 
-Tampoco se especifican los datos de entrenamiento (numero de tokens, composicion del dataset, horas de audio) ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado. La model card menciona que el modelo base fue entrenado para telugu y que este repositorio es una conversion de formato, no un reentrenamiento. Se desconoce si hubo innovaciones tecnicas destacables como decodificacion especulativa o atención lineal.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La conversión a MLX en float16 preserva las voces y el sonido del modelo original, y la principal aportación técnica de esta versión es el soporte de inferencia nativa en la GPU de Apple Silicon mediante el paquete `hima_mlx`, con una API `MlxTTS` que expone métodos `say`, `say_many` y `save`.
 
 ## Capacidades
 
-- Generacion de audio hablado (text-to-speech) a partir de texto en telugu, con salida en float32 a 24 kHz.
-- Seis voces integradas: Bhavana (femenina), Lakshmi (femenina), Sravani (femenina), Srinivas (masculina), Karthik (masculina) y Pranay (masculina).
-- Generacion de una voz aleatoria si no se especifica ninguna, con posibilidad de fijar semilla (`seed=`) para obtener siempre la misma toma.
-- Clonacion de voz a partir de una grabacion de audio (requiere ejecutar una vez el repositorio base con PyTorch para extraer el archivo de voz).
-- Procesamiento por lotes de multiples textos mediante `say_many`, con mejoras sustanciales de rendimiento en la generacion conjunta.
-- Normalizacion de texto: el repositorio incluye un modulo `text/` que convierte numeros, fechas y cantidades a palabras.
-- Soporte de ingles como idioma secundario, aunque la especializacion principal es el telugu.
-- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso, al tratarse de un modelo de sintesis de voz.
+- Síntesis de voz en telugu a partir de texto, con salida de audio float32 a 24 kHz.
+- Seis voces predefinidas: Bhavana, Lakshmi y Sravani (femeninas); Srinivas, Karthik y Pranay (masculinas).
+- Generación de una voz aleatoria si se omite el parámetro `voice`, con posibilidad de fijar la semilla mediante `seed=` para obtener siempre la misma toma.
+- Clonación de voz a partir de una grabación (`--from me.wav`) usando el repositorio principal hima-tts-nano-te, que requiere PyTorch; el fichero resultante se usa luego en esta versión MLX.
+- Procesamiento por lotes mediante `say_many`, que sintetiza varios textos a la vez con una mejora sustancial de throughput.
+- Normalización de texto para números, fechas y cantidades (directorio `text/`).
+- Soporte de mezcla de telugu e inglés en una misma frase, como muestra el ejemplo de la model card ("సాయంత్రం free గా ఉన్నారా? ... coffee తాగుదాం").
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- **Locucion automatizada de contenido en telugu**: el modelo puede generar narraciones para videos, podcasts o audiolibros en telugu con las seis voces integradas, seleccionando el timbre adecuado segun el tipo de contenido y fijando una semilla para mantener la consistencia entre episodios.
-- **Sistemas de atencion al cliente en telugu**: integrado en un IVR o chatbot de voz, el modelo puede sintetizar respuestas dinamicas en telugu con latencia baja gracias a su tamano reducido y a la aceleracion por GPU en Apple Silicon, cubriendo un idioma con poca oferta en TTS open source.
-- **Accesibilidad para hablantes de telugu**: conversion de articulos, documentos o notificaciones a audio para personas con discapacidad visual o dificultades de lectura, aprovechando la normalizacion de numeros, fechas y cantidades incluida en el repositorio.
-- **Prototipado rapido en Mac**: desarrolladores que trabajan en equipos Mac con chip M4 o similar pueden iterar sobre aplicaciones de voz sin depender de GPUs NVIDIA ni de infraestructura en la nube, usando MLX de forma nativa y con un repositorio de solo 0,3 GB.
-- **Generacion por lotes de avisos o mensajes**: con `say_many`, el modelo procesa decenas de textos de forma conjunta (70x tiempo real en 48 textos segun la model card), lo que resulta adecuado para generar lotes de avisos, recordatorios o mensajes personalizados en telugu.
-- **Clonacion de voz para contenido de marca**: a partir de una grabacion de referencia, se puede crear una voz sintetica consistente para una marca o un personaje, guardando el archivo de voz resultante y reutilizandolo en futuras generaciones.
-- **Investigacion en TTS de bajos recursos**: el modelo sirve como punto de partida para experimentos de sintesis de voz en idiomas con pocos recursos, al ser un modelo pequeno, abierto y facil de ejecutar en hardware de consumo.
+- Audiolibros y narración en telugu: el modelo permite convertir textos largos en audio con voces consistentes eligiendo una de las seis voces integradas y fijando la semilla para mantener el timbre entre fragmentos.
+- Locución para vídeos y pódcast: con 29x tiempo real en un M4 Pro, la generación de una locución de un minuto se completa en unos dos segundos, lo que hace viable la iteración rápida sobre guiones.
+- Síntesis por lotes en pipelines de contenido: `say_many` alcanza 70x tiempo real con 48 textos simultáneos, adecuado para generar catálogos de audio, avisos o versiones en varios idiomas de un mismo texto.
+- Accesibilidad y lectura de pantalla: al ser un modelo de 62M parámetros que corre en local en Apple Silicon, puede integrarse en aplicaciones de lectura para usuarios con discapacidad visual sin depender de servicios en la nube.
+- Asistentes de voz para telugu en dispositivos: la combinación de tamaño reducido (0,3 GB) y ejecución en GPU de Mac permite prototipar interfaces conversacionales locales con baja latencia.
+- Clonación de voz para personalización: a partir de una grabación de referencia se puede generar un fichero de voz propio y reutilizarlo en esta versión MLX para mantener una identidad de marca o una voz personal en contenidos generados.
+- Dooblaje y localización de contenido hacia telugu: la mezcla de telugu e inglés en una misma frase facilita adaptar material técnico donde los términos en inglés se mantienen.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Velocidad en Apple M4 Pro (un texto a la vez) | 29x tiempo real |
-| Velocidad en Apple M4 Pro con `say_many` (48 textos) | 70x tiempo real |
-| Velocidad con PyTorch en CPU (referencia) | 6x tiempo real |
-| Tasa de letras leidas incorrectamente (12 frases de prueba) | 7,6% (float32 ONNX: 6,9%; menor es mejor) |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí reporta métricas de velocidad y una evaluación de precisión de lectura:
 
-No se han publicado resultados de benchmarks estandar (MOS, WER, MCD) en la informacion disponible.
+| Métrica | Valor | Contexto |
+|---|---|---|
+| Velocidad, un texto a la vez | 29x tiempo real | Apple M4 Pro, MLX float16 |
+| Velocidad, 48 textos con `say_many` | 70x tiempo real | Apple M4 Pro, MLX float16 |
+| Velocidad en CPU con PyTorch | 6x tiempo real | Referencia comparativa del autor |
+| Evaluación de precisión de lectura | medida sobre 1.202 frases | Resultados en la model card del modelo base |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: al tratarse de un modelo de 61,8 millones de parametros en float16 (aproximadamente 124 MB de pesos), la huella de memoria es muy reducida; no se especifica el consumo exacto de memoria unificada en la model card.
-- **GPU recomendadas**: Apple Silicon con GPU integrada; el autor reporta mediciones en un Apple M4 Pro. No se documentan requisitos para GPUs NVIDIA o AMD.
-- **Compatibilidad con GPU de consumo**: si, cabe holgadamente en cualquier Mac con Apple Silicon; el modelo esta disenado especificamente para MLX y no para CUDA.
-- **Opciones de despliegue**: MLX (libreria `mlx`), con el paquete `hima_mlx` incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
-- **Latencia y throughput**: 29x tiempo real en un M4 Pro con un texto a la vez y 70x con `say_many` sobre 48 textos; 6x en PyTorch sobre CPU como referencia comparativa.
+- VRAM/unified memory estimada: el repositorio completo ocupa 0,3 GB y los pesos en float16 rondan los 124 MB, por lo que la inferencia cabe en cualquier Mac con Apple Silicon, incluso con 8 GB de memoria unificada.
+- GPU recomendadas: Apple M1, M2, M3 y M4 en cualquiera de sus variantes; el autor reporta 29x y 70x tiempo real en un M4 Pro.
+- GPU de consumo: al ser un modelo MLX, está orientado a Apple Silicon; no se documenta soporte para GPU NVIDIA o AMD en esta versión.
+- Opciones de despliegue: paquete `hima_mlx` sobre MLX; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 29x tiempo real en modo individual y 70x en lote de 48 textos sobre M4 Pro; la variante 8-bit del mismo autor puede reducir memoria a costa de posible pérdida de calidad, aunque no se publican cifras de velocidad para ella.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| hima-tts-nano-te-mlx-fp16 | 61,8 M | te, en | other | safetensors (MLX) | Conversion MLX float16; 29x-70x tiempo real en M4 Pro |
-| hima-tts-nano-te (base) | 62 M | te, en | other | PyTorch | Modelo original; mismas voces y calidad; inferencia en CPU a 6x |
-| hima-tts-nano-te-mlx-8bit | no disponible | te, en | other | safetensors (MLX) | Version cuantizada a 8 bits del mismo modelo |
+No se dispone en la información proporcionada de datos sobre modelos comparables de TTS para telugu (parámetros, contexto, rendimiento o licencia). La única comparación documentada por el autor es interna: frente a la ejecución en CPU con PyTorch del modelo base (6x tiempo real), esta versión MLX alcanza 29x en modo individual y 70x en lote sobre un M4 Pro, y existe además una variante 8-bit de la misma conversión.
 
-No se dispone de informacion sobre otros modelos TTS comparables en la informacion proporcionada.
+| Modelo | Parámetros | Idiomas | Licencia | Formato |
+|---|---|---|---|---|
+| hima-tts-nano-te-mlx-fp16 | 62M | te, en | other | safetensors (MLX fp16) |
+| hima-tts-nano-te-mlx-8bit | no disponible | te, en | other | safetensors (MLX 8-bit) |
+| hima-tts-nano-te (base) | 62M | te, en | other | PyTorch |
 
 ## Limitaciones y advertencias
 
-- **Licencia "other"**: no se especifican los terminos exactos; es imprescindible revisar la licencia del modelo base hima-tts-nano-te antes de cualquier uso comercial o redistribucion.
-- **Especializacion limitada al telugu**: el soporte de ingles es secundario y no se documenta su calidad; el modelo no esta pensado para otros idiomas.
-- **Tasa de error de pronunciacion**: la model card reporta un 7,6% de letras leidas incorrectamente en 12 frases de prueba, ligeramente peor que la version float32 ONNX (6,9%), lo que puede afectar a la inteligibilidad en produccion.
-- **Dependencia de Apple Silicon**: al estar empaquetado para MLX, el rendimiento optimo requiere hardware Apple; en otras plataformas no se garantiza el funcionamiento ni la aceleracion.
-- **Clonacion de voz con dependencia de PyTorch**: extraer una voz propia requiere ejecutar una vez el repositorio base con PyTorch, lo que rompe la promesa de "sin PyTorch" para ese flujo concreto.
-- **Riesgo de uso indebido de voces clonadas**: la funcionalidad de clonacion de voz puede emplearse para suplantacion; no se documentan mecanismos de consentimiento o marcas de agua en la informacion disponible.
-- **Ausencia de datos de entrenamiento y evaluacion estandar**: no se publican detalles sobre el dataset, sesgos potenciales ni metricas de calidad perceptual (MOS), lo que dificulta evaluar su robustez en dominios especificos.
-- **Sin soporte documentado de tool calling ni agentes**: no es un modelo de lenguaje y no debe emplearse para tareas de razonamiento o generacion de texto.
+- La licencia es "other": es imprescindible revisar los términos del modelo base (Prahaladha/hima-tts-nano-te) antes de cualquier uso comercial, ya que no se trata de una licencia estándar como Apache 2.0 o MIT.
+- El modelo está especializado en telugu; el inglés solo se soporta de forma secundaria y mezclado con telugu, no como idioma principal de síntesis.
+- No se documentan sesgos concretos, pero al ser un modelo entrenado sobre un dataset no descrito, puede reproducir sesgos de acento, género o registro presentes en los datos originales.
+- Riesgo de errores de pronunciación en palabras poco frecuentes, nombres propios o terminología técnica; el autor remite a la evaluación sobre 1.202 frases del modelo base, sin que se detallen las tasas de error en esta ficha.
+- La clonación de voz requiere el repositorio principal con PyTorch, lo que rompe la promesa de "sin PyTorch" para ese flujo concreto.
+- La inferencia está limitada a Apple Silicon mediante MLX; no hay soporte documentado para CUDA, ROCm ni CPU en esta versión.
+- No se documenta la longitud máxima de texto por llamada ni el comportamiento con entradas muy largas.
+- El modelo tiene 37 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es muy limitada.
 
 ## Enlaces
 
-- [Hugging Face: Prahaladha/hima-tts-nano-te-mlx-fp16](https://huggingface.co/Prahaladha/hima-tts-nano-te-mlx-fp16)
-- [Modelo base: Prahaladha/hima-tts-nano-te](https://huggingface.co/Prahaladha/hima-tts-nano-te)
-- [Version de 8 bits: Prahaladha/hima-tts-nano-te-mlx-8bit](https://huggingface.co/Prahaladha/hima-tts-nano-te-mlx-8bit)
+- Modelo en Hugging Face: https://huggingface.co/Prahaladha/hima-tts-nano-te-mlx-fp16
+- Modelo base: https://huggingface.co/Prahaladha/hima-tts-nano-te
+- Variante 8-bit: https://huggingface.co/Prahaladha/hima-tts-nano-te-mlx-8bit

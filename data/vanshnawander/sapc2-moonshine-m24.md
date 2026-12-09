@@ -2,142 +2,114 @@
 
 ## Resumen
 
-`sapc2-moonshine-m24` es un modelo de reconocimiento automático del habla (ASR) desarrollado por el usuario de Hugging Face vanshnawander, consistente en un ajuste fino del modelo Moonshine Tiny (27 M de parámetros) para el reto Speech Accessibility Project Challenge 2 (SAPC2). Su propósito es transcribir inglés hablado por personas con disartria asociada a ELA (esclerosis lateral amiotrófica), parálisis cerebral, síndrome de Down, enfermedad de Parkinson e ictus, un dominio en el que los sistemas ASR convencionales pierden decenas de puntos de precisión respecto al habla normotípica.
+Moonshine student m24 es un modelo de reconocimiento automático del habla (ASR) en inglés, desarrollado por el usuario vanshnawander y afinado específicamente para el Speech Accessibility Project Challenge 2 (SAPC2). Su propósito es transcribir habla de personas con condiciones que afectan a la producción vocal, como esclerosis lateral amiotrófica (ALS), parálisis cerebral, síndrome de Down, enfermedad de Parkinson y accidentes cerebrovasculares. El modelo parte de la arquitectura Moonshine, una familia de modelos ASR optimizada para eficiencia en inferencia, y se distribuye en formato compatible con `transformers`.
 
-El modelo conserva la arquitectura encoder-decoder de Moonshine y se ha destilado desde el checkpoint `moonshine_tiny_step_0008541` con un peso de destilación de 0,5, partiendo de una inicialización recortada del propio Tiny (`m24_cut_from_tiny`). Cuenta con 23.768.064 parámetros reales según el fichero `model.safetensors` y se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones adicionales.
+El checkpoint presentado corresponde a la segunda época de una escalera de compresión (compression ladder) del proyecto, con destilación de conocimiento desde un modelo Tiny entrenado con RL, seguida de una fase de optimización con RLOO (REINFORCE leave-one-out). Cuenta con 23.768.064 parámetros totales y un tamaño de repositorio de 0,2 GB, lo que lo sitúa en la gama de modelos ASR ligeros desplegables en CPU.
 
-Su relevancia práctica reside en que demuestra que un modelo de menos de 25 M de parámetros puede alcanzar un 23,76 % de WER en el conjunto Dev completo de SAPC2 (47.929 grabaciones) decodificando en unos 11 minutos en una GPU de consumo RTX 4050. Es, por tanto, una pieza interesante para integrar transcripción de habla atípica en dispositivos con recursos limitados o en flujos de accesibilidad en tiempo casi real.
+Su relevancia radica en el dominio de aplicación: el habla disártrica es un caso históricamente mal cubierto por los sistemas ASR comerciales, y este modelo ofrece métricas de WER publicadas por etiología y por duración de audio, además de un paquete ONNX orientado a streaming con latencias medidas. La licencia MIT facilita su uso comercial y su integración en productos de accesibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Moonshine (transformer encoder-decoder para ASR), ajustada desde Moonshine Tiny |
-| Parametros totales | 23.768.064 (23,77 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventanas de decodificacion de hasta 200 s en la evaluacion) |
-| Tipos de cuantizacion | no disponible; el repo solo publica pesos en safetensors (entrenamiento en FP32 con autocast BF16) |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | Moonshine (encoder-decoder para ASR; clase `MoonshineForConditionalGeneration` / `CohereAsrForConditionalGeneration`) |
+| Parametros totales | 23.768.064 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventanas de decodificación de 200 s en evaluación whole-recording) |
+| Tipos de cuantizacion | no disponible en la model card; se distribuye un paquete ONNX para streaming en CPU |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato Hugging Face, `transformers`) |
+| Formato de pesos | safetensors (formato Hugging Face); paquete ONNX adicional para streaming |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Moonshine, un transformer encoder-decoder orientado a reconocimiento de voz que procesa audio a resolución variable en lugar de forzar ventanas de 30 segundos. Este checkpoint concreto parte de una inicialización recortada del Moonshine Tiny (`m24_cut_from_tiny`) y aplica destilación de conocimiento desde el checkpoint `moonshine_tiny_step_0008541` con `kd_weight = 0.5`, es decir, combinando la pérdida supervisada sobre transcripciones SAPC2 con la distribución del profesor.
+El modelo sigue la arquitectura Moonshine, un diseño encoder-decoder para reconocimiento del habla pensado para reducir el coste computacional frente a los transformers ASR convencionales, especialmente en secuencias de audio de duración variable. El checkpoint se inicializa desde una época previa (`m24_e2/best`) y se entrena con un objetivo de aprendizaje por refuerzo (RLOO) durante una época adicional, con un peso de destilación de conocimiento de 0,0 en esta fase, un `peak_lr` de 2e-06, muestreo balanceado con un máximo de 2 repeticiones por grabación y 4 muestras por grabación en la fase RL. Los hiperparámetros RL incluyen `kl_weight` de 0,02, `ce_anchor` de 0,1 y reducción de log-probabilidades por suma.
 
-La receta de entrenamiento publicada especifica una sola época, `peak_lr = 3e-05`, muestreo balanceado con un máximo de 2 repeticiones por ítem (`balanced`, `balance_max_repeats = 2`) y una política de longitudes de 768 ítems, 4.608 segundos con padding, coste de atención 60.000 y 98.304 tokens de decodificador, con acumulación de gradiente 2 y semilla 20261022. El optimizador es "blocked SOAP" (Adam dentro de una eigenbase de Shampoo) con pesos en FP32 y autocast BF16. El código de entrenamiento, destilación, RL y evaluación vive en el paquete `moonshine` del repositorio del proyecto, con checkpoints reanudables.
+El optimizador empleado es SOAP por bloques (Adam dentro de una eigenbase de Shampoo), con pesos en FP32 y autocast en BF16, semilla 20261027. La política de entrenamiento fija `max_items` de 96, `padded_seconds` de 576, `attention_cost` de 60000 y `decoder_tokens` de 12288, con acumulación de gradiente de 2. El código de entrenamiento, destilación, RL y evaluación se distribuye en el paquete `moonshine` del repositorio del proyecto, con checkpoints reanudables. No se detalla en la información disponible la composición exacta del dataset de entrenamiento ni el número total de tokens de audio utilizados.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés sobre audio de una sola persona, con foco explícito en habla disártrica (ELA, parálisis cerebral, síndrome de Down, Parkinson, ictus).
-- Transcripción de grabaciones de duración variable: la evaluación oficial cubre desde clips de 1-2 s hasta grabaciones de más de 35 s, con decodificación en ventanas de hasta 200 s.
-- Salida de texto plano normalizado según el normalizador de la competición SAPC2 (minúsculas, sin puntuación significativa en las referencias evaluadas).
-- Carga directa en `transformers` mediante `MoonshineForConditionalGeneration` o `CohereAsrForConditionalGeneration`, con procesador y tokenizer incluidos.
-- No se documenta soporte de tool calling, function calling, capacidades de agente, visión, audio generativo ni modo "thinking": es un modelo puramente ASR.
-- No se documenta multilingüismo: la model card declara únicamente inglés.
+- Transcripción de voz a texto en inglés para habla disártrica y habla típica, con especial énfasis en hablantes con ALS, parálisis cerebral, síndrome de Down, Parkinson y secuelas de ictus.
+- Decodificación greedy y beam search (beam 4 evaluado), con métricas WER y CER publicadas para ambas configuraciones.
+- Procesamiento de grabaciones completas con ventanas de decodificación de hasta 200 s.
+- Modo streaming mediante el paquete ONNX, con envío de audio en fragmentos de 100 ms y transcripciones parciales greedy, además de una transcripción final tras el último fragmento.
+- Métricas de latencia publicadas: TTFT mediano de 419 ms y TTLT mediano de 141 ms (beam 1) y 171 ms (beam 4) en CPU.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión ni audio más allá de la transcripción ASR.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Subtitulación accesible en tiempo casi real: el modelo transcribe habla disártrica con un WER del 19,58 % en ELA y del 19,21 % en Parkinson sobre el Dev completo, lo que lo hace utilizable para generar subtítulos en videollamadas o clases para personas con esas condiciones.
-- Comunicación aumentativa y alternativa (AAC): integrado en una app de predicción de texto a partir de voz, el reducido tamaño (23,77 M de parámetros) permite ejecución local en portátiles o incluso en hardware embebido sin depender de la nube.
-- Transcripción de entrevistas clínicas o de investigación: sesiones con participantes con parálisis cerebral o síndrome de Down pueden transcribirse por lotes; conviene revisar manualmente porque el WER en parálisis cerebral asciende al 35,84 %.
-- Notas de voz personales para usuarios con movilidad reducida: el modelo convierte dictados domésticos en texto en una GPU de consumo, con un coste de decodificación de 11 minutos para 47.929 grabaciones en una RTX 4050.
-- Investigación en accesibilidad del habla: sirve como línea base reproducible (semilla, receta y checkpoints publicados) para comparar técnicas de destilación y optimizadores (SOAP) en ASR de bajo número de parámetros.
-- Preprocesado de corpus de habla atípica: generación de transcripciones preliminares para anotación humana posterior, con la ventaja de que el modelo cabe holgadamente en cualquier GPU y se puede ejecutar en paralelo en múltiples instancias.
-- Filtrado y segmentación de audio a gran escala: dado su throughput, puede usarse para detectar grabaciones vacías o anómalas antes de pasarlas a un modelo mayor (la decodificación greedy del Dev completo produjo 0 salidas vacías y 213 recortadas por el límite de longitud).
+- Subtitulación en tiempo real para personas con habla disártrica: el paquete ONNX en streaming, con TTFT mediano de 419 ms y TTLT mediano de 141-171 ms en CPU, permite generar subtítulos con latencia de fracciones de segundo en videollamadas y herramientas de comunicación aumentativa.
+- Herramientas de comunicación asistida (AAC): la transcripción de habla de usuarios con parálisis cerebral o ALS permite convertir voz en texto para sintetizadores de voz o interfaces de control, con la ventaja de que el modelo está afinado sobre esas etiologías concretas.
+- Documentación clínica y de investigación: transcripción de entrevistas y grabaciones de pacientes con enfermedades neurodegenerativas, donde el WER por etiología (17,23 % en Parkinson, 18,12 % en ALS) orienta la viabilidad del uso según la condición del hablante.
+- Accesibilidad en atención al cliente: integración en sistemas de soporte telefónico para transcribir llamadas de usuarios con habla atípica, con decodificación beam 4 para reducir el WER al 19,74 % a costa de un mayor coste computacional (356 s por hora de audio en CPU frente a 298 s con greedy).
+- Despliegue en dispositivos de borde: con 23,7 M de parámetros y un paquete ONNX de bajo coste, el modelo puede ejecutarse en portátiles y hardware sin GPU, lo que habilita aplicaciones de accesibilidad offline y con requisitos de privacidad estrictos.
+- Evaluación y benchmarking de ASR inclusivo: sirve como referencia para medir la brecha de rendimiento entre habla típica y disártrica, con desgloses publicados por duración (WER del 13,93 % en 3-5 s frente al 27,55 % en audios de más de 35 s) y por etiología.
+- Investigación en aprendizaje por refuerzo aplicado a ASR: la receta de entrenamiento con RLOO, SOAP y destilación desde un modelo Tiny es reproducible a partir del código publicado, útil para estudiar optimización de políticas en tareas de secuencia a secuencia.
 
 ## Benchmarks y rendimiento
 
-Evaluación en Dev-1000 (subconjunto fijo de 1.000 grabaciones del Dev oficial, normalizador de la competición, mejor de las dos referencias). Mejor checkpoint: paso 1300 con 22,06 % WER y 15,15 % CER.
+Resultados sobre el conjunto Dev completo (47.929 grabaciones), con normalizador de la competición y la mejor de las dos referencias:
 
-| Paso | WER Dev-1000 | CER Dev-1000 |
-|---:|---:|---:|
-| 100 | 46,66 % | 39,36 % |
-| 200 | 32,69 % | 25,83 % |
-| 300 | 27,93 % | 20,37 % |
-| 400 | 25,62 % | 18,17 % |
-| 500 | 23,94 % | 16,91 % |
-| 600 | 24,89 % | 17,85 % |
-| 700 | 23,56 % | 16,46 % |
-| 800 | 23,08 % | 16,25 % |
-| 900 | 22,93 % | 16,21 % |
-| 1000 | 22,50 % | 15,36 % |
-| 1100 | 22,39 % | 15,36 % |
-| 1200 | 22,34 % | 15,52 % |
-| 1300 | 22,06 % | 15,15 % |
-| 1332 | 22,42 % | 15,68 % |
+| Decodificacion | WER | CER | WER oficial SCTK | CER oficial SCTK | Transcripciones vacias | Capped |
+|---|---:|---:|---:|---:|---:|---:|
+| greedy | 21,87 % | 15,11 % | 21,82 % | 15,07 % | 0 | 76 |
+| beam 4 | 19,74 % | 13,66 % | 19,69 % | 13,62 % | 0 | 125 |
 
-Dev completo (47.929 grabaciones), decodificación greedy con ventanas de 200 s:
+Transcripciones exactas: 56,79 %; sustituciones 14,93 %, deleciones 4,17 %, inserciones 5,18 % de las palabras de referencia (WER sin cap de 24,28 %).
 
-| Metrica | Valor |
-|---|---|
-| WER | 23,76 % |
-| CER | 16,87 % |
-| Salidas vacias | 0 |
-| Salidas recortadas por limite | 213 |
-| Tiempo de decodificacion | 11 min en una RTX 4050 |
-| Transcripciones exactas | 56,25 % |
-| Sustituciones / deleciones / inserciones | 16,12 % / 3,32 % / 9,61 % de las palabras de referencia |
-| WER sin limite de longitud | 29,05 % |
+Coste del paquete ONNX en CPU (subconjunto de 300 grabaciones, 0,64 h de audio, dos procesos, un hilo de ONNX Runtime cada uno, portátil):
 
-WER por duracion del audio:
-
-| Duracion | Grabaciones | WER | Cuota de errores |
+| Decodificacion final | Computo por hora de audio | WER | CER |
 |---|---:|---:|---:|
-| 1-2 s | 670 | 27,33 % | 0,37 % |
-| 2-3 s | 4.354 | 16,93 % | 2,24 % |
-| 3-5 s | 14.700 | 14,47 % | 8,65 % |
-| 5-8 s | 14.739 | 18,37 % | 15,70 % |
-| 8-12 s | 7.023 | 24,32 % | 14,35 % |
-| 12-20 s | 3.867 | 29,20 % | 16,42 % |
-| 20-35 s | 1.657 | 28,71 % | 15,60 % |
-| >35 s | 919 | 32,73 % | 26,67 % |
+| greedy | 298 s | 23,35 % | 15,60 % |
+| beam 4 | 356 s | 20,93 % | 13,60 % |
 
-WER por etiologia:
+WER por duración (extracto): 1-2 s: 28,12 %; 3-5 s: 13,93 %; 8-12 s: 23,07 %; 20-35 s: 26,27 %; >35 s: 27,55 %.
 
-| Etiologia | Grabaciones | WER | Cuota de errores |
-|---|---:|---:|---:|
-| ELA | 10.232 | 19,58 % | 17,77 % |
-| Paralisis cerebral | 11.472 | 35,84 % | 29,13 % |
-| Sindrome de Down | 7.719 | 30,16 % | 14,88 % |
-| Parkinson | 14.543 | 19,21 % | 33,22 % |
-| Ictus | 3.963 | 21,89 % | 5,00 % |
+WER por etiología: ALS 18,12 % (10.232 grabaciones); parálisis cerebral 33,39 % (11.472); síndrome de Down 27,86 % (7.719); Parkinson 17,23 % (14.543); ictus 21,17 % (3.963).
+
+Latencia en streaming (subconjunto de 100 grabaciones, 12,5 min de audio, audio en tiempo real en fragmentos de 100 ms, un hilo de ONNX Runtime, CPU de portátil):
+
+| Beams finales | TTFT mediana | TTLT mediana | TTLT p90 | TTLT p95 | TTLT max | WER / CER Dev completo |
+|---:|---:|---:|---:|---:|---:|---|
+| 1 | 419 ms | 141 ms | 273 ms | 329 ms | 1806 ms | 21,87 % / 15,11 % |
+| 4 | 419 ms | 171 ms | 378 ms | 475 ms | 3648 ms | 19,74 % / 13,66 % |
+
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquier precisión razonable. Con 23,77 M de parámetros, los pesos ocupan aproximadamente 95 MB en FP32, 48 MB en BF16 y 24 MB en int8; el cuello de botella es la caché de atención del decoder, no los pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM sirve; el autor reporta la decodificación del Dev completo (47.929 grabaciones) en 11 minutos en una RTX 4050 de portátil, lo que equivale a unas 72 grabaciones por segundo (la duración media del audio no se especifica).
-- Cabe en GPU de consumo: sí, en toda la gama actual (RTX 3050/4050/4060/4090, GTX 16xx, e incluso iGPU con suficiente memoria compartida). También es viable en CPU para lotes pequeños.
-- Opciones de despliegue: `transformers` con `MoonshineForConditionalGeneration` o `CohereAsrForConditionalGeneration`. No se publican artefactos GGUF, ONNX ni recetas para vLLM, TGI, llama.cpp u Ollama en el repositorio; habría que generarlos a partir de los safetensors.
-- Latencia y throughput: no se publican cifras de latencia por petición ni de RTF. El único dato disponible es el tiempo agregado de 11 minutos para 47.929 grabaciones en una RTX 4050 en modo greedy.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 23,7 M de parámetros en FP32 el peso de los pesos ronda los 95 MB, y en BF16 unos 48 MB, por lo que la huella de memoria es mínima.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente; no se requiere A100 ni H100. El modelo está claramente orientado a CPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650 o inferiores) y en portátiles sin GPU dedicada.
+- Opciones de despliegue: `transformers` con `MoonshineForConditionalGeneration` o `CohereAsrForConditionalGeneration`; paquete ONNX del proyecto para streaming en CPU con ONNX Runtime. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos en CPU: TTFT mediano de 419 ms, TTLT mediano de 141 ms (beam 1) y 171 ms (beam 4); coste de cómputo de 298 s por hora de audio con greedy y 356 s con beam 4. No se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | WER SAPC2 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `vanshnawander/sapc2-moonshine-m24` (este) | 23,77 M | ventanas de decodificacion de hasta 200 s | 23,76 % (Dev completo, greedy); 22,06 % (Dev-1000) | MIT | Hugging Face, safetensors |
-| `vanshnawander/sapc2-moonshine-tiny-rl` | 27 M (Moonshine Tiny) | no disponible | no disponible | MIT (segun el autor) | Hugging Face |
-| Moonshine Tiny (profesor, `moonshine_tiny_step_0008541`) | 27 M | no disponible | no disponible | MIT (familia Moonshine) | Hugging Face, `moonshine-ai/moonshine` |
-| Moonshine Base | no disponible | no disponible | no disponible | MIT (familia Moonshine) | Hugging Face, `moonshine-ai/moonshine` |
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo orientativo, el modelo se sitúa en la categoría de ASR ligero (23,7 M de parámetros) especializado en habla disártrica, frente a modelos ASR generalistas de mayor tamaño; no obstante, no se aportan cifras de esos modelos en la información disponible para establecer una comparación rigurosa.
 
-No se han publicado resultados comparativos de estos modelos alternativos sobre SAPC2 en la información disponible; la comparación cuantitativa directa no es posible con los datos actuales.
+| Modelo | Parametros | Contexto | WER (Dev SAPC2) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sapc2-moonshine-m24 | 23,7 M | no disponible | 21,87 % greedy / 19,74 % beam 4 | MIT | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo inglés y solo habla SAPC2 (personas con las cinco etiologías del reto). No hay evidencia de que mantenga calidad en habla normotípica, acentos no estadounidenses, ruido de fondo o audio telefónico de banda estrecha.
-- Sesgo por etiología: el WER en parálisis cerebral (35,84 %) duplica prácticamente el de ELA (19,58 %) y Parkinson (19,21 %). Un despliegue equitativo requeriría revisión humana en esos grupos.
-- Peor rendimiento en grabaciones largas: el WER sube del 14,47 % en clips de 3-5 s al 32,73 % en audios de más de 35 s, que concentran el 26,67 % de todos los errores.
-- Transcripciones desbocadas: 799 hipótesis (23,97 % de todos los errores) superan 1,5 veces la longitud de la referencia y 148 aparecen truncadas. En los casos más extremos el modelo alucina contenido completamente ajeno al audio (por ejemplo, habla de helado o de familiares cuando la referencia trata de una red social), lo que es un riesgo serio en cualquier uso clínico o legal sin supervisión.
-- Normalización específica de la competición: las métricas se calculan con el normalizador SAPC2 y comparando contra la mejor de dos referencias, por lo que el WER es optimista respecto a un scorer estándar (el autor estima una diferencia de unas 0,1 décimas frente a SCTK, dentro de la misma metodología).
-- Licencia MIT: permite uso comercial y modificación, pero al derivar de Moonshine conviene conservar los avisos de copyright originales y verificar los términos de la familia Moonshine en el uso combinado.
-- Trazabilidad limitada: 22 descargas y 0 likes en el momento de la consulta, sin paper asociado ni evaluación independiente. El repositorio pesa 0,1 GB y las predicciones completas están en `evaluations/`, pero conviene reproducir la evaluación antes de usarlo en producción.
-- No se documentan cuantizaciones oficiales ni límites de longitud de contexto máximos del modelo; los 200 s son la ventana usada en la evaluación, no una garantía de calidad.
+- El modelo solo soporta inglés; no se ha entrenado ni evaluado para otros idiomas.
+- El rendimiento es muy variable según la etiología: el WER en parálisis cerebral alcanza el 33,39 %, más del doble que en Parkinson (17,23 %), lo que debe tenerse en cuenta al desplegarlo en poblaciones concretas.
+- El WER empeora con la duración del audio: 13,93 % en grabaciones de 3-5 s frente a 27,55 % en las de más de 35 s.
+- Se observan transcripciones desbocadas (hipótesis de más de 1,5 veces la longitud de referencia) en 339 casos, el 12,00 % de todos los errores, y 296 transcripciones truncadas; en producción conviene aplicar heurísticas de longitud máxima y validación.
+- Riesgo de alucinación y de transcripciones vacías: en la evaluación con el decodificador de la competición no hubo transcripciones vacías, pero el fenómeno de desbordamiento indica que la generación puede desviarse en audios difíciles.
+- El modelo está entrenado sobre un dominio muy específico (habla disártrica en inglés); su rendimiento en habla típica o en otros acentos no se documenta.
+- No se documentan sesgos demográficos más allá del desglose por etiología; la muestra del challenge puede no ser representativa de todas las poblaciones.
+- La licencia MIT permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos al evaluado.
+- Las cifras de latencia se midieron en un portátil concreto con un solo hilo de ONNX Runtime; el rendimiento real dependerá del hardware y de la carga del sistema.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vanshnawander/sapc2-moonshine-m24
-- Variante con RL sobre Moonshine Tiny: https://huggingface.co/vanshnawander/sapc2-moonshine-tiny-rl
-- Coleccion "Optimizer" del autor: https://huggingface.co/collections/vanshnawander/optimizer
-- Perfil de GitHub del autor: https://github.com/vanshnawander
-- Documentacion de variantes de Moonshine (DeepWiki): https://deepwiki.com/moonshine-ai/moonshine/8-model-variants
-- Ficha de `sapc2-moonshine-m5g` en free2aitools: https://free2aitools.com/model/vanshnawander/sapc2-moonshine-m5g
+- Repositorio del proyecto con el paquete `moonshine` (entrenamiento, destilación, RL y evaluación): no disponible en la información proporcionada
+- Speech Accessibility Project Challenge 2 (SAPC2): no disponible en la información proporcionada
+- Paper o blog del modelo: no disponible en la información proporcionada

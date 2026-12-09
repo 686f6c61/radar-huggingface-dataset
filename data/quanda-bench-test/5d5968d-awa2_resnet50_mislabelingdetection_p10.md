@@ -2,102 +2,84 @@
 
 ## Resumen
 
-El modelo `quanda-bench-test/5d5968d-awa2_resnet50_MislabelingDetection_p10` es un artefacto de pesos publicado en Hugging Face por la organizacion `quanda-bench-test`. El identificador sugiere que se trata de un ResNet-50 adaptado a una tarea de deteccion de etiquetas erroneas (mislabeling detection), aunque la model card no confirma ni la arquitectura ni la tarea. El repositorio ocupa 0,5 GB y contiene 23.663.602 parametros en formato safetensors, un tamano coherente con una ResNet-50 con cabeza de clasificacion modificada.
+El modelo `5d5968d-awa2_resnet50_MislabelingDetection_p10` es un artefacto publicado en Hugging Face por la organizacion `quanda-bench-test`, un espacio de pruebas asociado aparentemente a la evaluacion de tecnicas de atribucion y deteccion de errores en modelos (el prefijo "awa2" remite al dataset Animals with Attributes 2). Por el nombre se trata de un ResNet-50 entrenado o adaptado para una tarea de deteccion de etiquetas erroneas (mislabeling detection) con un parametro `p10`, presumiblemente la tasa de ruido inyectada en las etiquetas del conjunto de entrenamiento.
 
-La relevancia del modelo es limitada y de caracter instrumental: no tiene descargas ni likes, no declara licencia, no incluye idiomas soportados ni pipeline, y su model card se limita a indicar que fue subido mediante la integracion `PyTorchModelHubMixin` de `huggingface_hub`. El prefijo `quanda-bench-test` y el sufijo `p10` apuntan a un barrido experimental o a un artefacto de prueba dentro de una suite de evaluacion interna, mas que a un modelo destinado a produccion.
+No es un modelo de lenguaje: es una red neuronal convolucional de vision con 23.663.602 parametros, empaquetada con `PyTorchModelHubMixin` y pesos en formato safetensors. La model card no aporta ninguna descripcion funcional, ni paper, ni documentacion, ni ejemplos de uso, por lo que la mayor parte de la informacion tecnica debe marcarse como no disponible.
 
-Por tanto, esta ficha describe un checkpoint de proposito incierto: todo lo que no aparece explicitamente en los metadatos del repositorio se marca como no disponible, y las afirmaciones sobre arquitectura y tarea se derivan unicamente del nombre del repositorio.
+Su relevancia es limitada y de caracter experimental: sirve como referencia reproducible dentro de un banco de pruebas de investigacion sobre robustez frente a ruido en las etiquetas, no como modelo listo para produccion. El numero de descargas (13) y la ausencia de likes confirman que se trata de un artefacto de benchmark, no de un modelo ampliamente adoptado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la model card; el identificador del repositorio indica ResNet-50 (red neuronal convolucional con bloques residuales), sin confirmacion del autor |
-| Parametros totales | 23.663.602 (dato real de safetensors) |
-| Parametros activos | No aplica (no hay evidencia de que sea un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no generativo de texto) |
-| Tipos de cuantizacion | No disponible; no se publican variantes cuantizadas |
-| Idiomas soportados | No disponible (la tarea declarada por el nombre no es linguistica) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors; el uso de `PyTorchModelHubMixin` implica pesos compatibles con `state_dict` de PyTorch |
-| Tamano del repositorio | 0,5 GB |
-| Pipeline declarado en Hugging Face | No disponible |
+| Arquitectura | ResNet-50 (red neuronal convolucional residual); detalles de la cabeza de clasificacion no disponibles |
+| Parametros totales | 23.663.602 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente fp32) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (repo de 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura en la model card. El nombre del repositorio referencia `resnet50`, es decir, una CNN con bloques residuales de tipo bottleneck y aproximadamente 50 capas con conexiones skip. El recuento real de parametros (23.663.602) es inferior al de un ResNet-50 estandar con cabeza de 1.000 clases de ImageNet (25.557.032), diferencia compatible con una cabeza de clasificacion con menos salidas o con capas finales sustituidas, aunque esto no puede confirmarse con los datos disponibles.
+La arquitectura es una ResNet-50, es decir, una CNN residual con bloques de identidad y proyeccion, ampliamente utilizada como backbone de clasificacion de imagenes. El nombre del artefacto sugiere que el modelo se entrena sobre el dataset AwA2 (Animals with Attributes 2) y que el sufijo `p10` corresponde a una tasa de ruido del 10 % en las etiquetas, enmarcado en una tarea de deteccion de mislabeling. No se dispone de informacion sobre el numero de tokens o imagenes vistas, la composicion exacta del dataset, el regimen de aumentacion de datos ni si se aplicaron tecnicas de regularizacion especificas.
 
-Tampoco hay informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes vistas, la composicion de los datos, si hubo entrenamiento supervisado con etiquetas ruidosas o sinteticas, ni si se aplicaron tecnicas de ajuste adicionales (RLHF, DPO u otras), que en cualquier caso no serian de aplicacion tipica en un modelo de vision de esta naturaleza. No se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, destilacion u otras).
+Tampoco hay datos sobre el procedimiento de entrenamiento (funcion de perdida, optimizador, numero de epochs, learning rate) ni sobre posibles innovaciones tecnicas. La model card es una plantilla autogenerada por `PyTorchModelHubMixin` con los campos "Code", "Paper" y "Docs" marcados como "More Information Needed". Cualquier afirmacion adicional sobre el entrenamiento seria especulativa.
 
 ## Capacidades
 
-La model card no documenta ninguna capacidad. A continuacion se enumeran unicamente las capacidades que se pueden inferir del nombre del repositorio, marcadas como no confirmadas:
-
-- Clasificacion de imagenes (inferida del uso de una supuesta ResNet-50).
-- Deteccion de etiquetas erroneas o muestras mal anotadas en un conjunto de datos (inferida del sufijo `MislabelingDetection`).
-- Extraccion de caracteristicas visuales mediante el backbone convolucional (inferida de la arquitectura, sin confirmar la disponibilidad de la cabeza previa a la capa final).
-- Soporte de tool calling o function calling: no disponible, y previsiblemente no aplicable.
-- Soporte de agentes o razonamiento multi-paso: no disponible, y previsiblemente no aplicable.
-- Capacidades multilingues: no disponible, no aplicable a un modelo de vision.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles. No hay evidencia de capacidades multimodales de texto.
+- Clasificacion de imagenes: el modelo emite predicciones sobre clases del dataset AwA2, segun se deduce del nombre del artefacto.
+- Deteccion de etiquetas erroneas: la tarea declarada en el identificador es la identificacion de muestras con etiqueta incorrecta, presumiblemente mediante scores de confianza o perdida por muestra.
+- Extraccion de caracteristicas visuales: al ser un ResNet-50, puede emplearse como backbone congelado para tareas de vision por computador.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no procesa texto).
+- Capacidades especiales (thinking mode, vision, audio): unicamente vision, y sin documentacion que lo confirme mas alla del nombre.
 
 ## Casos de uso
 
-Los siguientes casos son hipoteticos y asumen que el modelo realiza efectivamente deteccion de etiquetas erroneas sobre imagenes, segun indica su identificador. No estan respaldados por documentacion del autor ni por resultados publicados.
-
-- Auditoria de datasets de clasificacion de imagenes: usar el modelo para puntuar cada muestra de un dataset y priorizar para revision humana aquellas con mayor probabilidad de etiqueta incorrecta, antes de reentrenar un clasificador principal.
-- Control de calidad en pipelines de anotacion por crowdsourcing: integrar el modelo como filtro automatico que marque anotaciones sospechosas y reduzca el coste de revision manual en lotes grandes.
-- Limpieza de data lakes de imagenes en empresas: ejecutar inferencia por lotes sobre repositorios de imagenes etiquetadas para detectar ruido de etiqueta acumulado por migraciones o fusiones de fuentes.
-- Investigacion en aprendizaje con etiquetas ruidosas: emplear el checkpoint como referencia o linea base en experimentos sobre robustez frente a ruido de etiqueta, siempre que se validen previamente sus metricas.
-- Preprocesado en bucles de active learning: usar la señal de sospecha de mal etiquetado como criterio de seleccion para decidir que muestras enviar a etiquetado humano en la siguiente iteracion.
-- Reproduccion de evaluaciones internas de la suite `quanda-bench-test`: el modelo parece formar parte de un conjunto de pruebas comparativas, por lo que su uso principal seria reproducir o comparar resultados dentro de esa suite.
-- Despliegue en dispositivos con recursos muy limitados: con 23,7 millones de parametros, el modelo puede ejecutarse en CPU o en GPU de gama baja, lo que permitiria filtrado previo en el propio dispositivo antes de enviar datos a un servicio central.
+- Auditoria de datasets de imagenes: usar el modelo para puntuar la confianza de cada muestra y priorizar la revision manual de aquellas con mayor perdida, reduciendo el coste de limpieza de un corpus etiquetado.
+- Investigacion en learning with noisy labels: servir como baseline reproducible en experimentos que comparan tecnicas de deteccion de ruido con una tasa de corrupcion del 10 %.
+- Validacion de pipelines de etiquetado automatico: comparar las predicciones del modelo con las etiquetas asignadas por un anotador automatico para detectar discrepancias sistematicas.
+- Extraccion de embeddings visuales: emplear las activaciones de la penultima capa como representacion para busqueda por similitud o clustering de imagenes de animales.
+- Docencia y reproduccion de resultados: utilizar el artefacto como ejemplo de publicacion de modelos via `PyTorchModelHubMixin` en cursos de MLOps o de vision por computador.
+- Pruebas de integracion del ecosistema Hugging Face: verificar flujos de descarga, carga con safetensors y registro de modelos en herramientas internas de un equipo.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No hay datos de exactitud, F1, precision, recall, AUC ni de ninguna metrica de deteccion de etiquetas erroneas. Tampoco hay resultados comparables en tareas estandar de vision como ImageNet, CIFAR o similares. Cualquier afirmacion sobre el rendimiento de este checkpoint seria una invencion.
-
 ## Requisitos de hardware
 
-Los calculos de memoria son estimaciones derivadas del recuento real de parametros (23.663.602) y no provienen de documentacion del autor.
-
-- VRAM estimada para inferencia: aproximadamente 95 MB en fp32, aproximadamente 47 MB en fp16 o bf16 y aproximadamente 24 MB en int8, sin contar activaciones ni buffers de inferencia.
-- GPU recomendadas: cualquier GPU con mas de 1 GB de VRAM es suficiente; el modelo no requiere A100, H100 ni tarjetas de gama alta.
-- Cabe en GPU de consumo: si. Funcionaria sin problema en GTX 1050, GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090 y practicamente cualquier GPU consumer de la ultima decada. Tambien es viable en CPU y en aceleradores tipo Apple Silicon.
-- Opciones de despliegue: al ser un modelo de vision en PyTorch con pesos safetensors, la via directa es PyTorch o `huggingface_hub` con `PyTorchModelHubMixin`. vLLM, llama.cpp, Ollama y TGI estan orientados a modelos de lenguaje y no son aplicables. La exportacion a ONNX o TorchScript es tecnicamente posible, pero no esta documentada ni verificada por el autor.
-- Latencia y throughput: no disponibles. No se publican mediciones de latencia, throughput ni consumo energetico.
-- Nota sobre el tamano del repositorio: el repositorio ocupa 0,5 GB, muy por encima de los aproximadamente 95 MB que ocuparian los pesos en fp32, lo que sugiere la presencia de artefactos adicionales (copias de checkpoints, estados de optimizador o ficheros auxiliares). No es posible confirmarlo con la informacion disponible.
+- VRAM estimada para inferencia: aproximadamente 95 MB en fp32 (23,66 M de parametros x 4 bytes), mas el espacio de activaciones, que depende del tamano de lote y de la resolucion de entrada; en la practica cabe holgadamente en cualquier GPU con 2 GB o mas.
+- GPU recomendadas: cualquier GPU moderna es suficiente; para lotes grandes se recomienda una RTX 3090, RTX 4090, A100 o H100, aunque el modelo no las aprovechara por su reducido tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo de los ultimos diez anos, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: PyTorch nativo con `PyTorchModelHubMixin`, exportacion a TorchScript u ONNX, o servidores de inferencia genericos (Triton, TorchServe). vLLM, llama.cpp, Ollama y TGI no aplican porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera un throughput alto en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable. No hay modelos de deteccion de etiquetas erroneas identificados en la busqueda realizada, y el propio modelo carece de licencia, benchmarks y documentacion.
-
-| Modelo | Parametros | Licencia | Tarea | Disponibilidad | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `quanda-bench-test/5d5968d-awa2_resnet50_MislabelingDetection_p10` | 23.663.602 | No disponible | Deteccion de etiquetas erroneas (segun el nombre) | Hugging Face, 0 descargas y 0 likes | No disponible |
-| ResNet-50 de referencia (torchvision, valores de referencia de la arquitectura estandar) | Aproximadamente 25,6 millones | BSD-3-Clause en el repositorio torchvision | Clasificacion de imagenes ImageNet-1k | Ampliamente disponible | Metricas publicas de ImageNet, no comparables directamente con la tarea de este checkpoint |
-| Alternativas especificas de deteccion de etiquetas erroneas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| 5d5968d-awa2_resnet50_MislabelingDetection_p10 | 23,66 M | no aplica | Deteccion de mislabeling en AwA2 | MIT | Hugging Face |
+| ResNet-50 estandar (ImageNet) | 25,56 M | no aplica | Clasificacion de imagenes | BSD-3 / MIT segun implementacion | Amplia (torchvision, timm) |
+| ResNet-18 estandar | 11,69 M | no aplica | Clasificacion de imagenes | BSD-3 / MIT segun implementacion | Amplia (torchvision, timm) |
+
+La comparacion es aproximada: no existen resultados publicados de este artefacto frente a los backbones estandar, y las diferencias de parametros se explican por la cabeza de clasificacion adaptada al numero de clases de AwA2. No se dispone de otros modelos comparables especificos de deteccion de mislabeling en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card sustantiva: el autor no documenta arquitectura, datos de entrenamiento, tarea, metricas ni uso previsto. Toda descripcion funcional es inferencia a partir del nombre del repositorio.
-- Licencia no declarada: sin licencia explicita no hay autorizacion clara para uso comercial, redistribucion ni modificacion. En la practica, la ausencia de licencia implica reserva de derechos por defecto en muchas jurisdicciones. Es imprescindible contactar con el autor antes de cualquier uso en produccion.
-- Cero validacion comunitaria: 0 descargas y 0 likes. No hay evidencia de que el modelo haya sido probado por terceros.
-- Posible artefacto de pruebas: el prefijo `quanda-bench-test` y el sufijo `p10` sugieren un checkpoint intermedio de un barrido experimental, no un modelo final. Podria no estar entrenado hasta convergencia o corresponder a una configuracion concreta de un barrido de hiperparametros.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la deteccion de etiquetas erroneas. Al no haber metricas, la tasa de error es completamente desconocida.
-- Sesgos desconocidos: se desconoce el dataset de entrenamiento, por lo que no se pueden evaluar sesgos de dominio, de clase, geograficos, demograficos ni de desbalance de clases.
-- Limitaciones de idioma: no aplicable, pero si hay limitaciones de dominio visual que no pueden evaluarse sin documentacion.
-- Fechas de publicacion: el repositorio figura como creado el 25 de septiembre de 2026 y actualizado el mismo dia, con un margen de 43 segundos entre ambos eventos, lo que refuerza la hipotesis de una subida automatica.
-- Ambiguedad del termino "mislabeling detection": puede referirse a detectar etiquetas incorrectas en un dataset de entrenamiento o a predecir si una etiqueta concreta es erronea para una imagen dada. La diferencia cambia por completo la interfaz de uso y no puede resolverse con la informacion disponible.
-- Resultados de busqueda no relevantes: las busquedas realizadas devuelven sitios de productos y servicios no relacionados (QANDA, Quandax, Quanda Marketing Tools), sin conexion con este checkpoint.
+- Ausencia total de documentacion: no hay paper, codigo ni instrucciones de uso, lo que impide conocer la interfaz exacta del modelo (formato de entrada, preprocesado, mapeo de clases).
+- Sesgos conocidos: no documentados; al entrenarse sobre AwA2, hereda los sesgos de ese dataset (clases de animales, posible desbalance y sesgos geograficos o de captura).
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero las predicciones de confianza pueden ser erroneas y no calibradas, especialmente bajo ruido de etiquetas.
+- Limitaciones de contexto o idioma: no procesa texto ni mantiene contexto conversacional; su dominio es exclusivamente visual.
+- Restricciones de licencia: licencia MIT, que permite uso comercial y modificacion con atribucion; conviene verificar las licencias del dataset AwA2 y de los pesos base si se reutilizan.
+- Caveat para produccion: el nombre sugiere un artefacto de benchmark con parametro de ruido fijo (p10); no debe asumirse que generaliza a otros niveles de ruido ni a otros dominios visuales sin reentrenamiento.
+- Repositorio de pruebas: la organizacion `quanda-bench-test` indica un entorno de experimentacion; el modelo puede ser eliminado o reemplazado sin aviso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/quanda-bench-test/5d5968d-awa2_resnet50_MislabelingDetection_p10
-- Documentacion de `PyTorchModelHubMixin` citada en la model card: https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin
-- Paper: no disponible (la model card indica "More Information Needed")
-- Codigo: no disponible (la model card indica "More Information Needed")
-- Documentacion adicional: no disponible (la model card indica "More Information Needed")
-- Demos: no disponibles
+- Hugging Face: https://huggingface.co/quanda-bench-test/5d5968d-awa2_resnet50_MislabelingDetection_p10
+- Documentacion de PyTorchModelHubMixin: https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin
+- Paper, codigo y documentacion del autor: no disponibles

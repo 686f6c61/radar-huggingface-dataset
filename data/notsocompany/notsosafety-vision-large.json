@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "NotSoCompany/notsosafety-vision-large",
+  "slug": "notsocompany-notsosafety-vision-large",
+  "author": "NotSoCompany",
+  "url": "https://huggingface.co/NotSoCompany/notsosafety-vision-large",
+  "created_at": "2026-12-09T00:26:23.000Z",
+  "updated_at": "2026-12-09T02:25:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "content-moderation",
+    "safety",
+    "multi-label",
+    "siglip2",
+    "image-classification",
+    "en",
+    "base_model:google/siglip2-so400m-patch14-384",
+    "base_model:quantized:google/siglip2-so400m-patch14-384",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 428260216,
+  "parameters_human": "428.3M",
+  "storage_bytes": 4756252956,
+  "storage_human": "4.8 GB",
+  "context_length": null,
+  "base_model": "google/siglip2-so400m-patch14-384",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Inkling-2-Mini-Atlas-Elastic-GGUF es una colección de cuantizaciones GGUF del modelo base `thinkingmachines/Inkling-2-Mini`, un Mixture-of-Experts (MoE) "looped" de 26.070 millones de parámetros con una ventana de contexto nativa de 1.048.576 tokens. El trabajo lo publica Atlas3D bajo licencia Apache 2.0 y está pensado para ejecutarse en `llama.cpp` (en concreto con su fork Atlas Engine v7), lo que permite desplegar el modelo en GPUs de consumo desde 12 GB de VRAM.
+Inkling-2-Mini-Atlas-Elastic-GGUF es una coleccion de cuantizaciones GGUF del modelo base `thinkingmachines/Inkling-2-Mini`, un Mixture-of-Experts (MoE) de 26.070 millones de parametros con un nucleo de razonamiento que se ejecuta tres veces por token (arquitectura "looped") y una ventana de contexto nativa de 1.048.576 tokens. El autor de la cuantizacion es Atlas3D, que publica estos ficheros bajo el paraguas de su motor de inferencia Atlas Engine v7, un fork de llama.cpp.
 
-La innovación principal es la "elastic loop-tiered quantization": en lugar de aplicar una cuantización uniforme a todas las capas, se conserva mayor precisión en el núcleo de razonamiento (bloques 6-17, que se ejecutan 3 veces por token) y en la "coda" de salida (bloques 20-23), mientras se comprimen más agresivamente las capas de preludio y puente de un solo paso (bloques 0-5 y 18-19). Según el autor, esto reduce la divergencia KL frente a BF16 en un 20,1% respecto a una asignación uniforme del mismo tamaño de archivo.
+El problema que resuelve esta publicacion es concreto: la cuantizacion uniforme trata por igual las capas de una sola pasada y el nucleo recurrente de tres pasadas, degradando este ultimo de forma desproporcionada. La propuesta del autor, denominada "elastic loop-tiered quantization", asigna mayor precision al nucleo de razonamiento (bloques 6 a 17) y a la coda de salida (bloques 20 a 23), mientras comprime con mas agresividad el preludio y los bloques puente de una sola pasada. El resultado es un rango de ficheros GGUF de entre 7,90 y 12,60 GiB que caben en GPUs de consumo de 12 a 24 GB manteniendo contexto completo de 64K.
 
-El resultado es un conjunto de archivos GGUF entre 7,90 y 12,60 GiB que caben en GPUs consumer (RTX 4090, 4080, 3090, 3060 de 12 GB) manteniendo contexto de 64K, lo que convierte un modelo de 26B MoE con contexto de un millón de tokens en algo desplegable en hardware asequible. Es relevante ahora porque demuestra que la cuantización selectiva por estructura de cómputo (capas repetidas) supera a la cuantización uniforme en modelos con bucles de razonamiento.
+La relevancia actual radica en que permite ejecutar un modelo MoE de 26B con contexto de hasta un millon de tokens en hardware de gama consumer, algo impensable con los pesos BF16 originales (48,64 GiB). El repositorio acumula 4.054 descargas y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con núcleo "looped" (bloques 6-17 ejecutados 3 veces por token) |
+| Arquitectura | Transformer Mixture-of-Experts con nucleo recurrente (looped, 3x por token) |
 | Parametros totales | 26.070.385.152 (26,07B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens nativos (64K probados en las configuraciones de VRAM de la model card) |
-| Tipos de cuantizacion | IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL, Q8_0 (mezclas por tier A/B/C) |
+| Longitud de contexto | 1.048.576 tokens nativos (64K en las configuraciones GGUF documentadas) |
+| Tipos de cuantizacion | IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL, Q8_0 (combinaciones tier A/B/C) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado desde BF16 safetensors del modelo base) |
+| Formato de pesos | GGUF (single-file), compatible con llama.cpp y Atlas Engine v7 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 26,07B parámetros con una estructura poco habitual: un núcleo de razonamiento (bloques 6 a 17) que se ejecuta tres veces por cada token generado, flanqueado por capas de preludio (0-5), puente (18-19) y coda de salida (20-23) de un solo paso. Esta repetición interna multiplica el cómputo efectivo del núcleo sin aumentar el número de parámetros, y es la razón por la que la cuantización uniforme resulta especialmente dañina: el error se acumula tres veces en las capas más críticas para el razonamiento.
+El modelo base es un Mixture-of-Experts de 26,07B parametros con una particularidad estructural: su nucleo de razonamiento (bloques 6 a 17) se ejecuta tres veces por cada token generado, mientras que el preludio (bloques 0 a 5) y los bloques puente (18 y 19) son de una sola pasada, y la coda de salida (bloques 20 a 23) cierra el calculo. Esta recursion interna es la que motiva la estrategia de cuantizacion por niveles ("loop-tiered") de Atlas3D. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
-El trabajo de Atlas3D no reentrena el modelo; produce cuantizaciones "clean-room" de un solo paso directamente desde BF16 sin pérdidas (48,64 GiB) usando una importance matrix de WikiText-2 calculada en BF16 (`atlas-inkling2-bf16-imatrix.gguf`, 512×128 chunks). La asignación de precisión es por tiers: tier A (mayor precisión) para el núcleo looped y la coda, tier B intermedio, tier C (más agresivo) para preludio y puente. El autor valida la decisión con una ablación causal byte a byte (`Atlas-9G` vs `RevLoop-9G`) al mismo tamaño exacto de archivo (11.230.604.832 bytes), donde la asignación loop-tiered reduce la KLD de WikiText-2 (64 chunks) frente a BF16 en un 20,1% (0,05668 vs 0,07092, >9,4σ) y baja la discrepancia de routing de la coda de salida (v47) frente a Q8_0 del 19,23% al 17,39%. No se dispone de información sobre el dataset de entrenamiento original, tokens vistos ni si hubo RLHF/DPO en el modelo base.
+La innovacion tecnica de esta publicacion es el esquema de cuantizacion elastica por tiers. Cada fichero GGUF combina tres niveles de precision distintos (tier A, B y C) aplicados a bloques concretos segun su rol en el grafo computacional. La matriz de importancia se calculo en BF16 sobre WikiText-2 con 512 chunks de 128 tokens. El autor reporta una ablacion causal byte a byte entre `Atlas-9G` y `RevLoop-9G` (mismo tamano exacto de 11.230.604.832 bytes): la asignacion por tiers reduce la divergencia KL frente a BF16 en un 20,1% (0,05668 frente a 0,07092, mas de 9,4 sigma) y rebaja el desacuerdo de routing de la coda de salida del 19,23% al 17,39% frente a Q8_0. Los ficheros estan pensados para Atlas Engine v7, que anade decodificacion especulativa DSpark y soporte de contexto de hasta 1.048.576 tokens.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento multi-paso potenciado por el núcleo looped de 3 pasadas.
-- Procesamiento de contexto muy largo: hasta 1.048.576 tokens nativos, con configuraciones validadas a 64K en GPUs consumer.
-- Compatible con endpoints (`endpoints_compatible` en los tags).
-- Integración con `llama.cpp` y el fork Atlas Engine v7 (decodificación especulativa DSpark mencionada para los packs `atlas-ingine`).
-- Cuantizaciones elásticas que permiten elegir el equilibrio calidad/VRAM según el hardware.
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Visión, audio o modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional y de un solo turno, con pipeline declarado `text-generation`.
+- Razonamiento multi-paso gracias al nucleo recurrente de tres pasadas por token.
+- Procesamiento de contexto muy largo: hasta 1.048.576 tokens nativos en el modelo base, con configuraciones GGUF validadas a 64K.
+- Compatibilidad con llama.cpp y con Atlas Engine v7, incluyendo endpoints compatibles.
+- Soporte de decodificacion especulativa DSpark en el motor Atlas (solo en los packs `atlas-ingine` para CUDA).
+- Capacidades multilingues: no disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Vision, audio o modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos en local: con 1M de tokens de contexto nativo, el modelo puede ingerir bases de código completas, expedientes o libros técnicos en una sola pasada sin chunking, algo inviable en modelos de contexto 8K-32K.
-- Asistente de código en estación de trabajo: el pack `Atlas-12G` (12,60 GiB, 15,92 GiB de VRAM pico a 64K) permite autocompletado y refactorización multiarchivo en una RTX 4090 o 3090, manteniendo el contexto del repositorio.
-- Despliegue en portátiles gaming con 12 GB: el pack `Atlas-8G-Q20Down` (7,90 GiB) cabe en una GPU de 12 GB con 64K de contexto (11,33 GiB pico), habilitando asistentes locales sin depender de la nube.
-- Procesamiento por lotes en servidores con poca VRAM: el pack `Atlas-8G` (9,68 GiB) permite servir conversaciones con contexto largo en GPUs de 16 GB, útil para pipelines de resumen y extracción de información.
-- Investigación sobre cuantización: la ablación byte a byte publicada (loop-tiered vs uniforme) sirve como referencia metodológica para estudiar cómo afecta la cuantización a arquitecturas con capas repetidas.
-- RAG de gran escala: la ventana de 64K-1M permite incluir decenas de fragmentos recuperados simultáneamente, reduciendo la pérdida de contexto que sufren los pipelines RAG con ventanas cortas.
-- Evaluación comparativa de MoE en consumer: sirve para medir en hardware asequible el comportamiento de un MoE de 26B con routing dinámico, gracias a las métricas de deriva de routing publicadas.
+- Analisis de documentos extensos en GPU de consumo: con contexto de 64K y ficheros de 7,90 a 12,60 GiB, el modelo permite resumir o extraer informacion de contratos, informes o bases de codigo completas en una RTX 4090 o similar, sin recurrir a infraestructura cloud.
+- Asistente conversacional local con memoria larga: el contexto nativo de hasta un millon de tokens del modelo base hace viable mantener historiales de conversacion de decenas de miles de tokens sin truncamiento agresivo, desplegando el GGUF `Atlas-8G` en una GPU de 12 GB.
+- Prototipado e investigacion en entornos con VRAM limitada: investigadores que necesiten evaluar un MoE de 26B en una unica GPU consumer pueden usar `Atlas-8G-Q20Down` (7,90 GiB, 11,33 GiB de VRAM pico a 64K) en tarjetas de 12 GB.
+- Despliegue en CPU y entornos heterogeneos: al ser GGUF compatible con llama.cpp, el modelo puede ejecutarse en servidores sin GPU o con offloading parcial, util para pipelines batch de generacion de texto donde la latencia no es critica.
+- Evaluacion comparativa de tecnicas de cuantizacion: la publicacion incluye metricas de KLD, perplejidad y drift de routing por visita, lo que la convierte en un banco de pruebas util para estudiar el impacto de esquemas tiered frente a cuantizacion uniforme.
+- Generacion de codigo asistida en local: aunque no se documentan benchmarks de codigo, un MoE de 26B con contexto largo puede integrarse en editores o pipelines de CI/CD mediante llama.cpp como backend local, evitando enviar codigo propietario a APIs externas.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card medidos con `llama-perplexity` (WikiText-2 test, c=512, b=512, 64 chunks) contra logits BF16 de referencia (PPL = 6,8928) y `atlas-eval-dump` (200 prompts estratificados, discrepancia top-8 de expertos enrutados frente a Q8_0):
+Metricas de cuantizacion reportadas por el autor sobre Atlas Engine v7 (`llama-perplexity`, WikiText-2 test, `c=512`, `b=512`, 64 chunks frente a logits BF16 de referencia). La perplejidad BF16 sin perdida es 6,8928.
 
-| Archivo | Tamano (GiB) | Tiers A / B / C (gate_up) | PPL 64-ch | KLD vs BF16 | Same Top-1 | Deriva routing media / peor visita vs Q8_0 | VRAM pico @ 64K |
-|---|---:|---|---:|---:|---:|---:|---:|
-| BF16 (padre) | 48,64 | BF16 | 6,8928 | 0,00000 | 100,00% | — | — |
-| Q8_0 ref | 25,91 | Q8_0 | 6,8965 | 0,00320 ± 0,00007 | 97,57% | 0,00% / 0,00% | 29,26 GiB |
-| IQ4_NL ref | 16,42 | IQ4_NL | 6,9225 | 0,00901 ± 0,00015 | 95,73% | 7,03% / 11,85% | 19,73 GiB |
-| Atlas-12G | 12,60 | IQ3_XXS / IQ3_S / IQ4_NL | 6,9860 | 0,01989 ± 0,00036 | 94,16% | 9,19% / 14,94% | 15,92 GiB |
-| Atlas-11G | 11,85 | IQ2_S / IQ3_XXS / IQ4_XS | 7,0093 | 0,02862 ± 0,00059 | 93,05% | 10,32% / 16,47% | ~15,2 GiB |
-| Atlas-10G | 11,22 | IQ2_XS / IQ2_S / IQ4_XS | 7,0815 | 0,04349 ± 0,00078 | 91,27% | 12,00% / 19,05% | 14,54 GiB |
-| Atlas-9G | 10,46 | IQ2_XXS / IQ2_XS / IQ3_S | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) |
+| Fichero | Tamano (GiB) | Tiers (gate_up) | PPL 64-ch | KLD vs BF16 | Same Top-1 | VRAM pico @ 64K |
+|---|---:|---|---:|---:|---:|---:|
+| BF16 (padre) | 48,64 | BF16 | 6,8928 | 0,00000 | 100,00% | no disponible |
+| Q8_0 (ref) | 25,91 | Q8_0 | 6,8965 | 0,00320 | 97,57% | 29,26 GiB |
+| IQ4_NL (ref) | 16,42 | IQ4_NL | 6,9225 | 0,00901 | 95,73% | 19,73 GiB |
+| Atlas-12G | 12,60 | IQ3_XXS / IQ3_S / IQ4_NL | 6,9860 | 0,01989 | 94,16% | 15,92 GiB |
+| Atlas-11G | 11,85 | IQ2_S / IQ3_XXS / IQ4_XS | 7,0093 | 0,02862 | 93,05% | ~15,2 GiB |
+| Atlas-10G | 11,22 | IQ2_XS / IQ2_S / IQ4_XS | 7,0815 | 0,04349 | 91,27% | 14,54 GiB |
+| Atlas-9G | 10,46 | IQ2_XXS / IQ2_XS / IQ3_S | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado resultados en la información disponible para benchmarks de tarea estándar (MMLU, HumanEval, GSM8K). Los datos anteriores son métricas de fidelidad de cuantización, no de capacidad del modelo.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada a 64K de contexto (KV híbrida): 11,33 GiB (`Atlas-8G-Q20Down`), 13,11 GiB (`Atlas-8G`), 14,54 GiB (`Atlas-10G`), 15,92 GiB (`Atlas-12G`), 19,73 GiB (IQ4_NL), 29,26 GiB (Q8_0).
-- GPUs recomendadas: RTX 4090/3090 (24 GB) para el pack de 12G con margen; RTX 4080/4070 Ti Super (16 GB) para 10G/11G; RTX 3060 12 GB para el pack `Atlas-8G-Q20Down` a 64K.
-- Cabe en GPU consumer: sí, desde 12 GB de VRAM con el pack de 7,90 GiB.
-- Opciones de despliegue: `llama.cpp` y Atlas Engine v7 (fork de Atlas3D); los packs `atlas-ingine` están orientados a CUDA con decodificación especulativa DSpark y contexto hasta 1M.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: entre 11,33 GiB (Atlas-8G-Q20Down a 64K) y 15,92 GiB (Atlas-12G a 64K). El fichero Q8_0 de referencia requiere 29,26 GiB y el BF16 original 48,64 GiB.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para el pack Atlas-12G con maxima calidad; RTX 4080 / 4070 Ti Super (16 GB) para Atlas-10G u Atlas-11G; RTX 4070 / 3060 de 12 GB para Atlas-8G-Q20Down a contexto completo de 64K.
+- Cabe en GPU consumer: si, desde tarjetas de 12 GB con el fichero mas pequeno, y en 16-24 GB con los packs de mayor calidad.
+- Opciones de despliegue: llama.cpp (backend de referencia), Atlas Engine v7 (fork con soporte de contexto de 1M y decodificacion especulativa DSpark, solo en packs CUDA `atlas-ingine`), y endpoints compatibles. Ollama, vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor menciona que los packs CUDA `atlas-ingine` ofrecen mayor velocidad de decodificacion que los GGUF puros, pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini-Atlas-Elastic-GGUF (este) | 26,07B MoE looped | 1.048.576 tokens | Apache 2.0 | GGUF 7,90-12,60 GiB para llama.cpp |
-| thinkingmachines/Inkling-2-Mini (base) | 26,07B MoE looped | 1.048.576 tokens | no disponible en la informacion | BF16 safetensors (48,64 GiB) |
-| Q8_0 del mismo modelo (referencia interna) | 26,07B MoE looped | 1.048.576 tokens | Apache 2.0 | GGUF 25,91 GiB, VRAM pico 29,26 GiB |
-| IQ4_NL del mismo modelo (referencia interna) | 26,07B MoE looped | 1.048.576 tokens | Apache 2.0 | GGUF 16,42 GiB, VRAM pico 19,73 GiB |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini (BF16) | 26,07B MoE | 1.048.576 | Apache 2.0 | safetensors | Referencia sin cuantizar, 48,64 GiB |
+| Inkling-2-Mini-Atlas-12G (esta ficha) | 26,07B MoE | 64K validado (1M nativo) | Apache 2.0 | GGUF | 12,60 GiB, KLD 0,01989 |
+| Inkling-2-Mini Q8_0 | 26,07B MoE | 64K validado | Apache 2.0 | GGUF | 25,91 GiB, KLD 0,00320 |
+| Inkling-2-Mini IQ4_NL | 26,07B MoE | 64K validado | Apache 2.0 | GGUF | 16,42 GiB, KLD 0,00901 |
 
-No se dispone de información sobre modelos de otros desarrolladores comparables en la documentación proporcionada.
+No se dispone de datos sobre modelos alternativos de otros autores (mismo tamano o misma tarea) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones de 2-3 bits (Atlas-9G, 10G, 11G) degradan la fidelidad: la KLD frente a BF16 sube hasta 0,04349 en el pack de 10G, con una deriva de routing media del 12% y peor visita del 19,05% frente a Q8_0.
-- El pack de menor tamaño (`Atlas-8G-Q20Down`) aplica un "Q20Down" adicional que no está cuantificado en la tabla de benchmarks publicada; su calidad real no está documentada en la información disponible.
-- El rendimiento depende del fork Atlas Engine v7; no se garantiza paridad funcional con `llama.cpp` upstream.
-- Riesgo de alucinación: no cuantificado en la información disponible; esperable en un modelo base sin datos de alineación publicados.
-- Sesgos conocidos: no disponibles; el dataset de entrenamiento del modelo base no se documenta en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, que no figura en la información disponible.
-- El contexto de 1M de tokens solo se valida en los packs `atlas-ingine`; en GGUF las pruebas publicadas llegan a 64K.
-- El repositorio ocupa 77,8 GB, por lo que la descarga selectiva de un único archivo es imprescindible.
+- Las cuantizaciones de 2 y 3 bits (Atlas-9G, Atlas-10G, Atlas-11G) degradan la fidelidad de routing de forma notable: el drift medio por visita frente a Q8_0 alcanza el 12,00% en Atlas-10G, con un peor caso del 19,05%. Esto puede traducirse en respuestas menos consistentes en tareas de razonamiento complejo.
+- El contexto validado en los ficheros GGUF es de 64K, no el millon de tokens nativo del modelo base; este ultimo solo se alcanza con los packs CUDA `atlas-ingine` segun el autor.
+- No hay informacion sobre sesgos, idiomas soportados ni tasas de alucinacion del modelo base. Al ser un modelo conversacional de 26B, es previsible el riesgo de alucinacion en dominios especializados, pero no se aportan datos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini` de forma independiente.
+- El ecosistema esta ligado a Atlas Engine v7, un fork de llama.cpp mantenido por el propio autor; la compatibilidad con versiones upstream de llama.cpp no esta garantizada.
+- El repositorio tiene 0 likes y 4.054 descargas: es una publicacion reciente (creada en noviembre de 2026) sin validacion independiente de las metricas reportadas.
+- Las metricas de calidad se basan en WikiText-2 y en drift de routing, no en benchmarks de tareas reales; el rendimiento en codigo, matematicas o instrucciones no esta documentado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Atlas3D/Inkling-2-Mini-Atlas-Elastic-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Colección completa (6 GB a 96 GB): https://huggingface.co/collections/Atlas3D/inkling-2-mini-atlas-3d-6-gb-to-96-gb-6b054702b9c8001bb2b06675
+- Coleccion completa (6 GB a 96 GB): https://huggingface.co/collections/Atlas3D/inkling-2-mini-atlas-3d-6-gb-to-96-gb-6b054702b9c8001bb2b06675
 - Atlas Engine v7 (fork de llama.cpp): https://github.com/Atlas3DSS/atlas-engine
-- Pack atlas-exl3-9g-ingine: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-exl3-9g-ingine
-- Pack atlas-10g-ingine: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-10g-ingine
-- Pack atlas-12g-ingine: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-12g-ingine
+- Pack CUDA atlas-exl3-9g: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-exl3-9g-ingine
+- Pack CUDA atlas-10g: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-10g-ingine
+- Pack CUDA atlas-12g: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-12g-ingine

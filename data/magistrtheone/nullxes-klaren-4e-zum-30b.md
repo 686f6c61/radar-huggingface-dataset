@@ -2,94 +2,110 @@
 
 ## Resumen
 
-NULLXES KLAREN 4E — ZUM 30B es un checkpoint de tipo mixture-of-experts (MoE) compatible con la arquitectura GPT-OSS, desarrollado por NULLXES GROUP dentro de su familia KLAREN 4E (ORBITAL AI). El modelo parte del checkpoint consolidado KLAREN 4E 20B y aplica una expansión arquitectónica conocida como expert upcycling: se preservan los 32 expertos originales por capa y se añaden 16 expertos adicionales por capa inicializados copiando los pesos de expertos existentes, ampliando también el router de 32 a 48 salidas por capa. El resultado es un modelo de 30.474.330.048 parámetros en precisión BF16.
+NULLXES KLAREN 4E ZUM 30B (nombre comercial "ZUM 2.0 — ITALIAN DROP") es un modelo de lenguaje de tipo Mixture-of-Experts desarrollado por NULLXES GROUP, un colectivo independiente. Se presenta como la evolucion de la familia KLAREN 4E y deriva de la arquitectura GPT-OSS, empaquetada bajo la clase `GptOssForCausalLM` de transformers. Cuenta con 30.474.330.048 parametros totales distribuidos en 24 capas transformer con 48 expertos por capa MoE y 4 expertos activos por token y capa.
 
-Es relevante ahora porque ejemplifica una técnica de escalado estructural (aumentar el número de expertos sin reentrenar desde cero) que permite crecer en capacidad manteniendo el coste de activación bajo: solo 4 de los 48 expertos por capa se activan por token. No obstante, el propio autor advierte de que los expertos añadidos no han recibido preentrenamiento continuado dedicado, por lo que la expansión no implica por sí misma mejoras en razonamiento, código o resultados de benchmarks.
+El modelo esta afinado mediante LoRA (rango 32, alpha 64) sobre el checkpoint R32 FULL STEP 74 y posteriormente consolidado en pesos BF16 independientes, de modo que no requiere un adaptador activo en inferencia. Su orientacion declarada es conversacional, con identidad propia ("ZUM"), protocolo nativo Harmony y comportamiento bilingue ruso-ingles, aderezado con una personalidad de inspiracion italiana.
 
-El modelo está orientado a conversación, programación, discusiones de ingeniería y robótica, y explicaciones técnicas generales, con soporte declarado de ruso e inglés. Se distribuye en formato safetensors para la librería transformers, con un repositorio de 118,8 GB.
+Es relevante ahora por dos motivos: primero, porque ejemplifica la practica de consolidar adaptadores LoRA en un checkpoint autónomo para eliminar la sobrecarga en tiempo de ejecucion (el autor reporta una mejora de 3,72x en velocidad de generacion); segundo, porque su model card es inusualmente transparente sobre el proceso de verificacion numerica, incluyendo el reconocimiento de que la puerta estricta de equivalencia logit no se supero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE compatible con GPT-OSS |
+| Arquitectura | GptOssForCausalLM (transformer Mixture-of-Experts) |
 | Parametros totales | 30.474.330.048 |
-| Parametros activos | 4 expertos de 48 por capa (número exacto de parámetros activos no disponible) |
+| Parametros activos | 4 expertos de 48 por capa y token (parametros activos exactos no disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | ruso, inglés |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; el repo no documenta GGUF ni otras cuantizaciones) |
+| Idiomas soportados | Ruso (ru) e ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Capas del transformer | 24 |
-| Expertos por capa | 48 |
-| Expertos activos por token | 4 |
-| Hidden size | 2880 |
-| Precision | BF16 |
+| Formato de pesos | safetensors (25 shards, BF16) |
+| Capas transformer | 24 |
+| Dimension oculta | 2880 |
+| Precision de entrenamiento/inferencia | BF16 |
+| Protocolo | Harmony nativo |
+| Tamano del repo | 181,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE de 24 capas con hidden size 2880 y 48 expertos por capa, de los cuales se activan 4 por token. Deriva del checkpoint consolidado KLAREN 4E 20B: se conservaron los 32 expertos originales por capa y se añadieron 16 nuevos expertos por capa inicializados mediante copia de pesos de expertos existentes, expandiendo el router de 32 a 48 salidas por capa. Se trata, por tanto, de un checkpoint con expert upcycling, no de un modelo entrenado desde cero.
+La arquitectura es un transformer de tipo Mixture-of-Experts derivado de GPT-OSS y "expandido" dentro del programa KLAREN 4E. Cada una de las 24 capas contiene 48 expertos, de los cuales 4 se activan por token. La dimension oculta es 2880 y el modelo se distribuye en BF16 a traves de 25 shards de safetensors. El protocolo de generacion es Harmony nativo, lo que implica un formato estructurado de mensajes y canales (incluido el canal de razonamiento con etiquetas think).
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. El autor indica explícitamente que los expertos adicionales no han pasado por un preentrenamiento continuado dedicado y que se planean entrenamiento y evaluación posteriores. No se documentan innovaciones de inferencia como decodificación especulativa o atención lineal.
+El entrenamiento consistio en un ajuste LoRA de rango 32 y alpha 64 sobre 96 matrices de atencion y 48 matrices MoE (144 matrices objetivo en total), con 546.766.848 parametros de adaptador, 74 pasos de optimizador y 2 epocas sobre 145 dialogos de entrenamiento, 25 de validacion y 16 de test sellado. Posteriormente, el adaptador se consolido en los pesos base: el autor verifica la reconstruccion del delta LoRA en 144/144 matrices con coincidencia exacta en BF16, y confirma que los 267 tensores no objetivo permanecieron inalterados. La innovacion principal no es arquitectonica sino de despliegue: la consolidacion elimina las ramas LoRA de atencion y MoE en tiempo de ejecucion. El propio autor advierte que la puerta estricta de equivalencia logit no se supero (MAE de logits original 0,255265, similitud coseno 0,99311455, coincidencia Top-1 del 92,1875%, 13/36 respuestas finales identicas) y que la publicacion se aprobo tras una evaluacion separada de reconstruccion de pesos y comportamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en ruso e inglés.
-- Asistencia en programación (el autor declara capacidad de programación, sin benchmarks que la respalden).
-- Discusiones de ingeniería y robótica.
-- Explicaciones técnicas generales.
-- Identidad declarada ORBITAL AI (comportamiento de personaje/identidad del modelo).
-- Razonamiento: la model card incluye la etiqueta "reasoning", pero no se documenta un modo de pensamiento explícito ni etiquetas think.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional multi-turno en ruso e ingles.
+- Generacion nativa bajo el protocolo Harmony, con canales estructurados de mensaje y razonamiento (etiquetas think).
+- Identidad conversacional propia ("ZUM") con tono expresivo, humor y personalidad de inspiracion italiana.
+- Capacidad de razonamiento estructurado en fase de desarrollo segun la hoja de ruta del autor (modos INSTANT, THINK y MAX planificados, no confirmados en esta version).
+- Generacion de codigo y matematicas: listadas como objetivos de desarrollo futuro, no como capacidades verificadas de esta release.
+- Tool calling / function calling: no documentado de forma explicita en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multimodales (vision, audio): planificadas en la hoja de ruta, no presentes en esta version.
+- Capacidades roboticas y de inteligencia encarnada: unicamente planificadas.
 
 ## Casos de uso
 
-- Asistente conversacional técnico en ruso e inglés: el modelo puede mantener diálogos multi-turno sobre temas de ingeniería y explicaciones generales, aprovechando su naturaleza MoE para activar solo 4 expertos por token y reducir el coste de cómputo por inferencia frente a un modelo denso de tamaño comparable.
-- Prototipado de chatbots de dominio técnico: útil como base para experimentar con respuestas sobre robótica e ingeniería antes de invertir en un modelo entrenado y evaluado, dado que su licencia y rendimiento aún no están documentados.
-- Investigación sobre expert upcycling: sirve como caso de estudio reproducible para analizar cómo se comporta un MoE tras duplicar expertos y expandir el router sin preentrenamiento continuado.
-- Generación de código en entornos de desarrollo internos: el autor declara capacidad de programación; puede integrarse en asistentes de IDE o revisión de parches, aunque requiere validación empírica previa por la ausencia de benchmarks.
-- Base para fine-tuning específico: al estar en BF16 y formato transformers/safetensors, puede servir de punto de partida para ajuste supervisado en dominios concretos (soporte técnico, documentación de ingeniería).
-- Experimentación con despliegue MoE: permite probar infraestructuras de servicio (vLLM, TGI) con modelos de 30B y 4 expertos activos, midiendo latencia y throughput reales antes de adoptar un MoE en producción.
+- Asistente conversacional bilingue ruso-ingles: el modelo esta afinado especificamente para dialogos en ambos idiomas con identidad propia, por lo que encaja en productos de chat donde se requiera un tono marcado y coherente entre turnos.
+- Prototipado de agentes con protocolo Harmony: al generar de forma nativa en formato Harmony, puede integrarse en pipelines que esperan mensajes estructurados con canales separados de razonamiento y respuesta final.
+- Experimentacion academica con consolidacion de LoRA: el checkpoint consolidado y la verificacion numerica publicada lo convierten en un caso de estudio util para investigadores que quieran reproducir el proceso de fusion de adaptadores en modelos MoE.
+- Chatbot de marca con personalidad definida: la identidad "ZUM" y el tono expresivo permiten desplegarlo como personaje conversacional en aplicaciones de entretenimiento o acompañamiento digital.
+- Base para fine-tuning posterior: al ser un checkpoint BF16 independiente sin adaptador activo, sirve como punto de partida limpio para nuevos ajustes LoRA sobre atencion y expertos.
+- Evaluacion de robustez de protocolo: la model card reporta 36/36 finales validos en Harmony, 25/25 aciertos Top-1 en MESSAGE y cero omisiones, lo que lo hace apto para probar parsers y validadores de protocolo en entornos de desarrollo.
+- Investigacion sobre eficiencia de inferencia: la mejora reportada de 2,088 a 7,773 tok/s en A100-80GB tras la consolidacion permite estudiar el impacto real de eliminar ramas LoRA en modelos MoE de 30B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El propio autor indica que la expansión arquitectónica no establece por sí misma mejoras en razonamiento, código o rendimiento en benchmarks, y que la evaluación está pendiente.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo reporta diagnosticos internos de desarrollo, que no constituyen medidas de precision en benchmarks:
+
+| Metrica interna | Antes de consolidar | ZUM 2.0 |
+|---|---:|---:|
+| Validation loss | 2,745866 | 2,763980 |
+| Finales Harmony validos | 36/36 | 36/36 |
+| MESSAGE Top-1 | 25/25 | 25/25 |
+| Probabilidad media MESSAGE | 99,085% | 98,811% |
+| Omisiones MESSAGE | 0 | 0 |
+| Respuestas truncadas | 0 | 0 |
+| Avisos de repeticion | 0 | 0 |
+| Velocidad media de generacion | 2,088 tok/s | 7,773 tok/s |
+
+Las mediciones de velocidad se realizaron en una NVIDIA A100-SXM4-80GB con BF16 y decodificacion greedy sobre el mismo conjunto diagnostico de 36 preguntas. El autor subraya que estos resultados son diagnosticos internos de desarrollo y no miden inteligencia general ni precision en benchmarks estandarizados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 61 GB solo para pesos (30,47 mil millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda disponibilidad de 70-80 GB o más.
-- Cuantización: no se han publicado versiones GGUF, AWQ ni GPTQ; la cuantización a 8 bits o 4 bits requeriría conversión propia (por ejemplo, con llama.cpp o herramientas de cuantización de transformers), sin garantía de soporte para esta arquitectura expandida.
-- GPU recomendadas: para BF16, una A100 80 GB o H100 80 GB; en configuraciones multi-GPU, varias RTX 4090 (24 GB) o A6000 (48 GB) con tensor parallelism.
-- Cabe en GPU de consumo: no en BF16 en una sola GPU; solo tras cuantización agresiva (4 bits) podría aproximarse a 16-18 GB, condicionado a que la arquitectura sea compatible con los motores de cuantización.
-- Opciones de despliegue: transformers (soporte declarado); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada para esta variante expandida.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 61 GB solo para pesos (30,47 mil millones de parametros x 2 bytes), mas overhead de activaciones, cache KV y contexto; en la practica se necesita al menos una GPU de 80 GB para contexto moderado.
+- GPU recomendadas: NVIDIA A100-SXM4-80GB (configuracion usada por el autor), H100 80GB, o configuraciones multi-GPU con tensor parallelism para repartir los 25 shards.
+- GPU de consumo: no cabe en tarjetas consumer de 24 GB (RTX 4090) ni de 48 GB en BF16. Seria necesario cuantizar a 4 bits (aproximadamente 15-16 GB) para intentar encajarlo en una RTX 4090, pero no se documentan cuantizaciones oficiales ni GGUF en el repo.
+- Opciones de despliegue: transformers con `GptOssForCausalLM`; vLLM, llama.cpp, Ollama y TGI no estan documentados como soportados en la informacion disponible, aunque la compatibilidad con endpoints (`endpoints_compatible`) sugiere integracion con Inference Endpoints de Hugging Face.
+- Latencia y throughput: 7,773 tok/s en A100-80GB con BF16 y decodificacion greedy segun la medicion interna del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NULLXES KLAREN 4E — ZUM 30B | 30,47 B (MoE, 4/48 activos) | no disponible | no disponible | Hugging Face, 0 descargas |
-| KLAREN 4E 20B (modelo base) | ~20 B (MoE, 32 expertos) | no disponible | no disponible | Referenciado en la model card |
-| GPT-OSS (arquitectura de referencia) | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks estandarizados del modelo, por lo que la comparacion se limita a caracteristicas estructurales. Los modelos comparables serian otros MoE de clase 30B derivados de GPT-OSS o de arquitecturas abiertas similares; no se dispone de informacion verificada sobre sus especificaciones en esta ficha.
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables para establecer una comparación cuantitativa.
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NULLXES KLAREN 4E ZUM 30B | 30.474.330.048 | no disponible | no disponible | Pesos publicos en Hugging Face |
+| Alternativas de clase 30B MoE | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen modelos comparables con datos verificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los 16 expertos añadidos por capa no han recibido preentrenamiento continuado; su utilidad es incierta y la expansión no garantiza mejoras de calidad.
-- No hay benchmarks publicados; no debe asumirse rendimiento superior al modelo base de 20 B.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Idiomas limitados a ruso e inglés; no se documenta soporte de castellano.
-- Longitud de contexto no documentada, lo que dificulta planificar casos de uso con contexto largo.
-- Riesgo de alucinación y sesgos: no hay información sobre datos de entrenamiento ni sobre procesos de alineación, por lo que no se pueden evaluar sesgos conocidos.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
-- Repositorio de 118,8 GB: requiere almacenamiento y ancho de banda considerables para su descarga.
-- La etiqueta "reasoning" de la model card no está respaldada por evaluación publicada.
+- La licencia no esta disponible en la informacion proporcionada; no se puede confirmar si permite uso comercial. Verificar antes de cualquier despliegue en produccion.
+- El autor reconoce que la puerta estricta de equivalencia logit no se supero tras la consolidacion: MAE de logits 0,255265, coincidencia Top-1 del 92,1875% y solo 13/36 respuestas finales identicas al modelo original. Esto implica divergencias de comportamiento respecto al checkpoint previo.
+- La validation loss aumento un 0,6597% tras la consolidacion (de 2,745866 a 2,763980).
+- El conjunto de entrenamiento es muy reducido: 145 dialogos de entrenamiento, 25 de validacion y 16 de test. El riesgo de sobreajuste a ese dominio conversacional es alto.
+- Cobertura linguistica limitada a ruso e ingles; no hay soporte documentado de castellano ni de otros idiomas.
+- Longitud de contexto no documentada, lo que impide planificar casos de uso con ventanas largas.
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de factualidad.
+- Las capacidades de razonamiento, codigo, matematicas, vision, audio y robotica figuran como hoja de ruta futura, no como funcionalidades de esta release.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad o alineacion.
+- El modelo pertenece a un colectivo independiente sin publicaciones revisadas por pares; los resultados reportados son diagnosticos internos de desarrollo.
+- El repo ocupa 181,9 GB, lo que exige infraestructura de almacenamiento y ancho de banda considerables para su descarga y despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MagistrTheOne/NULLXES-KLAREN-4E-ZUM-30B
-- Model card del autor: incluida en el repositorio de Hugging Face (sección README)
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/MagistrTheOne/NULLXES-KLAREN-4E-ZUM-30B
+- Modelo base: https://huggingface.co/MagistrTheOne/NULLXES-KLAREN-4E
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.

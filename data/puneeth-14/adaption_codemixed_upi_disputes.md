@@ -2,93 +2,97 @@
 
 ## Resumen
 
-`adaption_codemixed_upi_disputes` es un adaptador LoRA (PEFT) entrenado mediante SFT sobre el modelo base Qwen/Qwen3-4B-Base. Lo publica el usuario Puneeth-14 en Hugging Face y ha sido generado con AutoScientist, la herramienta de entrenamiento automatizado de Adaption Labs. El adaptador está especializado en un dominio muy concreto: disputas de UPI (Unified Payments Interface, el sistema de pagos instantáneos indio) con texto code-mixed, es decir, mezcla de inglés con otras lenguas en una misma conversación.
+Qwen3-4B-UPI-Dispute-Assistant es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3-4B-Base, desarrollado por Puneeth-14 en el marco del Adaptive Intelligence Challenge de Adaption Labs. El modelo está especializado en la resolución de disputas de pagos UPI y códigos QR minoristas en la India, un dominio donde los usuarios plantean reclamaciones en inglés, hinglish, tenglish y tanglish (mezclas de inglés con hindi, telugu y tamil respectivamente). Su función principal es clasificar la intención de la disputa, extraer entidades como el identificador de transacción o el importe, y determinar el plazo de resolución aplicable según las políticas NPCI/RBI (T+1 para persona a persona, T+5 para persona a comercio).
 
-El modelo no es un modelo fundacional, sino un ajuste fino de bajo rango (LoRA con r=32, alpha=64) que modifica las proyecciones de atención y MLP del transformer Qwen3 de 4.000 millones de parámetros. Su relevancia es acotada: sirve como ejemplo de adaptación de dominio sobre un modelo pequeño y abierto, orientada a un caso de uso de atención al cliente financiera en un contexto lingüístico muy específico (India, pagos digitales, reclamaciones).
+La propuesta diferencial del modelo es la generación de una salida JSON determinista de seis claves que combina clasificación de idioma, intención, entidades extraídas, cronograma SLA, indicador de seguridad anti-phishing y una respuesta al cliente. Esto lo orienta a sistemas de triaje automatizado en atención al cliente fintech, donde la consistencia estructural de la salida es tan importante como la calidad del texto generado.
 
-La información pública es escasa: cero descargas, cero likes, sin pipeline declarado y con una model card mínima que no detalla el dataset de entrenamiento más allá de una distribución por dominios. Cualquier evaluación de calidad debe tomarse con cautela, ya que los únicos datos de rendimiento son un win rate del 70 % frente al modelo base en un test interno de dominio general.
+El modelo parte de la arquitectura Qwen3 de 4.000 millones de parámetros, un tamaño que permite despliegue en hardware de gama alta de consumo con cuantización. Se distribuye bajo licencia Apache 2.0 y el repositorio ocupa 0,3 GB, lo que sugiere que contiene únicamente los adaptadores LoRA y no los pesos completos del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3) |
-| Parametros totales | ~4.000 millones (modelo base Qwen3-4B-Base) + adaptador LoRA (r=32) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B-Base) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | en (declarado); datos code-mixed no especificados |
-| Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el base Qwen3-4B-Base |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste mediante LoRA |
+| Parametros totales | 4.000 millones (modelo base Qwen3-4B-Base); el repositorio contiene adaptadores LoRA de 0,3 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el modelo base Qwen3 admite cuantizaciones estandar de la comunidad, pero no se especifican en la model card) |
+| Idiomas soportados | Ingles, hinglish (hindi-ingles), tenglish (telugu-ingles), tanglish (tamil-ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptadores LoRA, libreria PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3-4B-Base, un transformer decoder-only de aproximadamente 4.000 millones de parámetros. El ajuste es un LoRA con rango 32, alpha 64, dropout 0 y módulos entrenables en `k_proj, q_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`, es decir, todas las proyecciones lineales de atención y del bloque MLP. El entrenamiento es SFT (supervised fine-tuning) con formato de datos de chat, 3 épocas, learning rate 1e-5, scheduler coseno con warmup del 5 %, weight decay 0.01, grad clipping 1.0 y `train_on_inputs=false` (solo se calcula la pérdida sobre las respuestas del asistente).
+El modelo es un ajuste fino por LoRA sobre Qwen3-4B-Base, un transformer decoder-only de 4.000 millones de parámetros. Los hiperparámetros del adaptador son r=32, alpha=64 y dropout=0. El entrenamiento se realizó durante 3 épocas con tasa de aprendizaje 1e-5, planificador coseno y 5 evaluaciones intermedias, sobre una única GPU NVIDIA H100 de 80 GB.
 
-Los datos de entrenamiento suman 19.477 filas adaptadas, con una distribución por dominios muy sesgada hacia finanzas personales (30 %), seguida de tecnología (12 %), legal (11 %) y gobernanza (10 %). El resto de dominios son minoritarios y muchos aparecen con 0 %. No se especifica el número total de tokens, la composición lingüística exacta del corpus code-mixed ni si hubo etapas de RLHF o DPO posteriores al SFT. La innovación técnica destacable es el uso de AutoScientist de Adaption Labs para automatizar la configuración y el entrenamiento, no una innovación arquitectónica propia.
+El conjunto de datos partió de 1.000 filas semilla que se ampliaron a 19.890 filas mediante expansión de dominio y diversidad. La model card reporta una mejora del 80,4 % sobre la línea base, con pérdida de entrenamiento que descendió de 1,46 a 1,159 y pérdida de validación de 1,31 a 1,20. No se detalla la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; el proceso descrito es exclusivamente SFT (supervised fine-tuning) con LoRA.
+
+La innovación técnica principal no reside en la arquitectura sino en el formato de salida: un esquema JSON determinista de seis claves (detected_language, intent, extracted_entities, sla_timeline, safety_flag y customer_reply) que fuerza al modelo a producir respuestas estructuradas y verificables, adecuadas para integración en pipelines de atención al cliente.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formato de chat (roles user/assistant).
-- Respuestas especializadas en disputas de pagos UPI y finanzas personales, presumiblemente con mezcla de inglés y lenguas indias en la entrada.
-- Razonamiento de dominio limitado al corpus de entrenamiento (finanzas, legal, gobernanza, tecnología).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explícito de agentes ni razonamiento multi-paso.
-- Capacidades multilingües no verificadas: la model card solo declara `en`, aunque el nombre del adaptador sugiere entrada code-mixed.
-- No se documenta modo thinking, visión ni audio.
+- Clasificación de idioma y de mezcla de códigos en entradas que combinan inglés con hindi, telugu o tamil.
+- Clasificación de intención de disputas de pago UPI y QR minoristas.
+- Extracción de entidades: identificador de transacción, importe, UTR y otros campos relevantes.
+- Determinación del plazo SLA aplicable según políticas NPCI/RBI (T+1 para P2P, T+5 para P2M).
+- Evaluación de riesgo anti-phishing mediante el campo safety_flag.
+- Generación de respuestas al cliente en formato de texto libre dentro del esquema JSON.
+- Producción de salida estructurada determinista de seis claves, apta para consumo programático.
+- Comprensión de entradas multilingües code-mixed, un caso poco cubierto por modelos generalistas.
 
 ## Casos de uso
 
-- Clasificación y triaje de reclamaciones UPI: el adaptador puede recibir un mensaje de usuario con una disputa de pago y generar una respuesta o categoría inicial, aprovechando el ajuste sobre el dominio financiero del corpus.
-- Asistencia a agentes de soporte en banca digital: generación de borradores de respuesta para reclamaciones de pagos instantáneos, con terminología específica de UPI y finanzas personales.
-- Normalización de texto code-mixed: al haberse entrenado sobre datos con mezcla de idiomas, puede usarse para reformular consultas de usuarios indios en un inglés más estándar antes de pasarlas a otro sistema.
-- Extracción de información de conversaciones financieras: identificación de importes, entidades y motivos de disputa en transcripciones de atención al cliente, siempre que se valide con un conjunto propio.
-- Prototipado rápido de asistentes verticales: al ser un adaptador LoRA sobre un base de 4B, permite iterar con bajo coste de cómputo en entornos de investigación o pruebas de concepto.
-- Base para nuevos ajustes de dominio: el adaptador puede servir como punto de partida (o comparación) para otros experimentos de SFT sobre Qwen3-4B en dominios financieros regulados.
+- Triaje automatizado de reclamaciones UPI en centros de atención: el modelo recibe el mensaje del usuario en hinglish, tenglish o tanglish y devuelve intención, entidades y plazo SLA, lo que permite enrutar el caso al equipo correcto sin intervención humana inicial.
+- Extracción de datos estructurados para sistemas de ticketing: la salida JSON de seis claves se puede insertar directamente en una base de datos o en un CRM, eliminando el parseo manual de mensajes informales.
+- Detección temprana de phishing en reclamaciones: el campo safety_flag permite marcar conversaciones con indicios de fraude y derivarlas al helpline 1930 de ciberdelincuencia.
+- Generación de respuestas iniciales al cliente: el campo customer_reply ofrece un borrador de respuesta con el plazo aplicable, que un agente humano puede revisar antes de enviar.
+- Soporte multilingüe en fintech india: el modelo cubre cuatro combinaciones lingüísticas frecuentes en el mercado minorista indio, reduciendo la dependencia de traductores intermedios.
+- Análisis de tendencias de disputas: al procesar lotes de reclamaciones, la clasificación de intención y las entidades extraídas permiten agregar métricas sobre tipos de disputa y plazos más frecuentes.
+- Formación y educación del usuario: la respuesta generada puede explicar la diferencia entre plazos T+1 y T+5 según el tipo de transacción, con fines divulgativos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Win rate vs. modelo base (dominio general) | 70 % | Test interno de dominio general, según la model card |
-| MMLU | no disponible | No publicado |
-| HumanEval | no disponible | No publicado |
-| GSM8K | no disponible | No publicado |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card únicamente reporta métricas de entrenamiento:
 
-No se han publicado resultados de benchmarks estándar en la información disponible. El único dato es el win rate del 70 % frente al base en un test interno, sin detalle del tamaño de la muestra ni del protocolo de evaluación.
+| Metrica | Linea base | Tras ajuste |
+|---|---|---|
+| Perdida de entrenamiento | 1,46 | 1,159 |
+| Perdida de validacion | 1,31 | 1,20 |
+| Mejora reportada | — | +80,4 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: ~8-9 GB para el modelo base de 4B más el adaptador fusionado; en cuantización de 8 bits, ~5-6 GB; en 4 bits, ~3-4 GB.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 para inferencia cómoda en precisión completa; RTX 3090/4080 suficientes para 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB (4-8 bits), RTX 4070/4080 y superiores.
-- Opciones de despliegue: transformers + peft (como indica la model card), vLLM o TGI tras fusionar el adaptador con `merge_and_unload()`, llama.cpp/Ollama si se convierte el modelo fusionado a GGUF.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- El repositorio contiene solo adaptadores LoRA (0,3 GB); es necesario descargar el modelo base Qwen3-4B-Base para la inferencia.
+- VRAM estimada para el modelo base en precisión completa (fp16): aproximadamente 8 GB, más el espacio de activaciones y caché KV.
+- En cuantización de 4 bits, el modelo base puede ocupar alrededor de 2,5-3 GB de VRAM, lo que permite ejecución en GPUs de consumo como RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090.
+- Para entrenamiento o ajuste adicional se recomienda una GPU de 80 GB como la H100 empleada por el autor, aunque el ajuste LoRA con r=32 podría realizarse en GPUs de 24 GB con técnicas de ahorro de memoria.
+- Opciones de despliegue: transformers con PEFT para cargar los adaptadores, vLLM y TGI para servir el modelo fusionado, llama.cpp u Ollama si se convierte a GGUF.
+- No se dispone de datos de latencia ni throughput medidos en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Tipo | Disponibilidad |
-|---|---|---|---|---|---|
-| adaption_codemixed_upi_disputes | ~4B (base) + LoRA | no disponible | other | Adaptador LoRA de dominio | Hugging Face (0 descargas) |
-| Qwen/Qwen3-4B-Base | ~4B | no disponible en esta ficha | según Qwen3 | Modelo base | Hugging Face |
-| Qwen/Qwen3-4B (instruct) | ~4B | no disponible en esta ficha | según Qwen3 | Modelo instructivo general | Hugging Face |
-| Adaptadores LoRA de dominio comparables | variable | variable | variable | LoRA | Hugging Face |
+| Modelo | Parametros | Contexto | Especializacion | Licencia |
+|---|---|---|---|---|
+| Qwen3-4B-UPI-Dispute-Assistant | 4.000 M (base) + LoRA | No disponible | Disputas UPI code-mixed | Apache 2.0 |
+| Qwen3-4B-Base | 4.000 M | No disponible | Proposito general | Apache 2.0 |
+| Modelos fintech generalistas | No disponible | No disponible | Atencion al cliente financiero | Variable |
 
-No se dispone de datos de rendimiento comparables publicados para este adaptador frente a alternativas; la comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de información sobre otros modelos especializados en disputas UPI code-mixed con los que comparar directamente. El modelo base Qwen3-4B-Base sirve como referencia de partida, pero no se han publicado comparaciones de rendimiento frente a alternativas en el dominio específico.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio severo: el 30 % de los datos son de finanzas personales y muchos dominios tienen 0 %, lo que puede degradar el rendimiento fuera de ese ámbito.
-- Riesgo de alucinación en respuestas financieras y legales: no hay validación publicada ni mecanismos de verificación de hechos.
-- Idiomas: la model card solo declara `en`; el comportamiento real con texto code-mixed no está documentado ni evaluado de forma independiente.
-- Licencia `other`: es necesario revisar los términos exactos antes de cualquier uso comercial; no se garantiza permiso explícito.
-- Dependencia del modelo base: requiere Qwen3-4B-Base y hereda sus limitaciones de contexto y sesgos.
-- Sin tracción ni validación externa: 0 descargas y 0 likes; no hay evidencia de uso en producción.
-- El win rate del 70 % proviene de un test interno del propio autor, sin protocolo detallado ni comparación con modelos de referencia.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de esas capacidades sin validación previa.
+- El modelo está diseñado exclusivamente para triaje de soporte y educación; no sustituye asesoramiento legal ni la resolución oficial de disputas.
+- La model card indica que para reportar fraude debe contactarse el helpline 1930 de ciberdelincuencia; el modelo no tramita denuncias.
+- El entrenamiento se realizó sobre 19.890 filas, un volumen relativamente pequeño que puede limitar la generalización a casos atípicos o a variantes dialectales no cubiertas.
+- No se especifica la longitud de contexto soportada, lo que impide garantizar el manejo de conversaciones multi-turno extensas.
+- El esquema de salida es determinista, pero no se documenta el mecanismo de validación ni la tasa de conformidad del JSON en producción.
+- Riesgo de alucinación en la extracción de entidades (identificadores de transacción o importes) si la entrada es ambigua o contiene errores tipográficos.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la exactitud de los plazos SLA generados.
+- No se han publicado evaluaciones de sesgo; el dominio fintech indio puede presentar sesgos lingüísticos o regionales no documentados.
+- El modelo no ha sido evaluado con benchmarks estandar, por lo que su calidad relativa frente a alternativas generalistas en tareas fuera del dominio es desconocida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Puneeth-14/adaption_codemixed_upi_disputes
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Adaption Labs: https://adaptionlabs.ai
+- Modelo en Hugging Face: https://huggingface.co/Puneeth-14/adaption_codemixed_upi_disputes
+- Modelo base Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios o demos adicionales.

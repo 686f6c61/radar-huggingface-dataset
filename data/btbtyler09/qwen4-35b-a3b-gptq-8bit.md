@@ -2,103 +2,84 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GPTQ-8bit es una cuantizacion GPTQ de 8 bits del modelo multimodal Qwen/Qwen4-35B-A3B, un Mixture-of-Experts (MoE) de aproximadamente 35 mil millones de parametros que activa unos 3 mil millones por token. La cuantizacion la ha realizado el usuario btbtyler09 y se distribuye con licencia Apache 2.0, heredada del modelo base desarrollado por el equipo Qwen (Alibaba). El modelo procesa texto e imagen (pipeline image-text-to-text) y esta pensado para servir en vLLM, en particular sobre GPUs AMD Instinct MI100 mediante un fork especifico.
+Qwen4-35B-A3B-GPTQ-8bit es una cuantizacion GPTQ de 8 bits del modelo multimodal Qwen4-35B-A3B desarrollado por el equipo Qwen (Alibaba). Se trata de un transformer de tipo mixture-of-experts (MoE) con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text), disenado para tareas de generacion de texto, razonamiento, codigo y comprension visual. La cuantizacion la ha realizado el usuario btbtyler09 y mantiene en BF16 los componentes mas sensibles: el codificador visual, el modulo MTP (multi-token prediction), las capas de atencion lineal y la tabla de embeddings n-gram.
 
-La relevancia de esta version radica en que reduce el peso en disco de 114 GB (BF16) a 84 GB manteniendo una calidad practicamente identica: la perplejidad varia menos de un 0,2% en los conjuntos de prueba reportados y el GSM8K 8-shot alcanza el 89,6%. La reduccion es menor de lo habitual porque la tabla de embeddings n-gram de aproximadamente 41 GB se mantiene en BF16, al igual que el codificador de vision, el modulo MTP y las capas de atencion lineal.
+El modelo base declara 35B de parametros en su denominacion comercial, pero los pesos safetensors del repositorio cuantizado suman 56.823.261.843 parametros totales (incluyendo el codificador visual y los componentes no cuantizados). Al ser un MoE con 3B de parametros activos por token, ofrece un equilibrio entre capacidad y coste de inferencia que lo hace atractivo para despliegues con requisitos de razonamiento y vision.
 
-El modelo base combina 40 capas con un patron 3:1 de atencion lineal y atencion completa, 256 expertos por capa mas un experto compartido, y soporta tool calling y parsing de razonamiento mediante los parsers `qwen4` de vLLM. Es una opcion interesante para despliegues multimodales con contexto largo (hasta 65.536 tokens en la configuracion de referencia) en hardware AMD de generacion anterior.
+Su relevancia actual radica en que permite ejecutar un modelo multimodal MoE de gran tamano en configuraciones multi-GPU con memoria moderada gracias a la cuantizacion de 8 bits, con soporte explicito para vLLM (incluido un fork para AMD MI100 gfx908) y con parsers de tool calling y razonamiento integrados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (transformer MoE multimodal, texto + vision) |
-| Parametros totales | 56.823.261.843 (segun safetensors); ~35B segun la model card |
-| Parametros activos | ~3B por token (8 de 256 expertos por token) |
-| Longitud de contexto | 65.536 tokens (configuracion usada en las pruebas de vLLM) |
-| Tipos de cuantizacion | GPTQ INT8 (8 bits), grupo 32, simetrica, desc_act desactivado; componentes en BF16 |
+| Arquitectura | Transformer MoE con atencion lineal y modulo MTP (multi-token prediction), multimodal (vision + texto) |
+| Parametros totales | 56.823.261.843 (segun safetensors del repo cuantizado) |
+| Parametros activos | 3B (denominacion A3B del modelo base) |
+| Longitud de contexto | 65.536 tokens (configurado en `--max-model-len 65536`) |
+| Tipos de cuantizacion | GPTQ 8-bit, group size 32, simetrica; vision encoder, MTP, capas de atencion lineal y tabla n-gram en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers; servido con vLLM) |
+| Formato de pesos | safetensors (GPTQ), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con 40 capas que alternan atencion lineal y atencion completa en un patron 3:1 (30 capas de atencion lineal y 10 de atencion completa). Cada capa contiene 256 expertos mas un experto compartido, y enrutamiento top-8 por token, lo que resulta en unos 3B parametros activos sobre un total de aproximadamente 35B. Incluye un codificador de vision, un modulo MTP (Multi-Token Prediction) de una capa para decodificacion especulativa y una tabla de embeddings n-gram de gran tamano (unos 41 GB en BF16).
+El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts con 35B de parametros totales y 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente. Incorpora capas de atencion lineal (que en esta cuantizacion se mantienen en BF16 por su sensibilidad numerica) y un modulo MTP (multi-token prediction), una tecnica de decodificacion especulativa que permite predecir varios tokens por paso y aumentar el throughput. Tambien incluye un codificador visual para entrada image-text-to-text y una tabla de embeddings n-gram que en el despliegue vLLM se mantiene en memoria host fijada (pinned host memory), aproximadamente 9,5 GiB por GPU.
 
-La cuantizacion GPTQ se aplico con GPTQModel v7.15.0 sobre 2.048 muestras de calibracion mezclando evol-codealpaca-v1 (codigo) y C4 (texto general). Se cuantizaron a INT8 los expertos MoE (30.720 modulos), los expertos compartidos (120 modulos) y las proyecciones de atencion completa (40 modulos); el resto (atencion lineal, embeddings n-gram, vision, MTP, router, LM head y normas) permanece en BF16. Se uso true_sequential, act_group_aware, damping 0,05 y busqueda de clipping MSE de 2,0. Para 2.178 de 30.880 modulos (aproximadamente el 7,1%) con baja cobertura de calibracion se aplico un failsafe RTN. Los pesos de atencion lineal se cuantizaron durante la calibracion y despues se restauraron a BF16. No se dispone de informacion sobre el dataset de preentrenamiento del modelo base ni sobre fases de RLHF o DPO.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion se realizo con GPTQModel v7.15.0 aplicando GPTQ de 8 bits con group size 32 y simetria, dejando en BF16 los modulos criticos para preservar la calidad en vision, atencion lineal y decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con soporte de modo de razonamiento (reasoning parser `qwen4` en vLLM).
-- Comprension de imagenes (pipeline image-text-to-text) mediante codificador de vision en BF16.
-- Tool calling / function calling nativo, con parser `qwen4` en vLLM (`--enable-auto-tool-choice`).
-- Razonamiento matematico: 89,6% en GSM8K 8-shot greedy.
-- Generacion de codigo, respaldada por calibracion con datos de codigo y perplejidad de 2,2853 en el conjunto de codigo.
-- Contexto largo de hasta 65.536 tokens, util para documentos extensos o conversaciones multi-turno.
-- Decodificacion especulativa mediante modulo MTP (Multi-Token Prediction).
-- Capacidades multilingues: no disponible (no se especifican idiomas en la informacion).
+- Generacion de texto y razonamiento multi-paso, con parser de razonamiento dedicado (`--reasoning-parser qwen4`) que separa los tokens de pensamiento de la respuesta final.
+- Comprension de imagen y texto (pipeline image-text-to-text): el codificador visual se mantiene en BF16, por lo que conserva la calidad de representacion visual.
+- Tool calling / function calling nativo, con `--enable-auto-tool-choice` y `--tool-call-parser qwen4` en vLLM.
+- Soporte de agentes y razonamiento multi-paso gracias al modulo MTP y al parser de razonamiento.
+- Generacion de codigo y matematicas (capacidad esperada del modelo base Qwen4; no se detalla en la informacion disponible).
+- Capacidades multilingues: no disponible (no se especifican idiomas).
+- Modo thinking con etiquetas think gestionado por el parser de razonamiento de vLLM.
+- Decodificacion especulativa mediante MTP, que acelera la generacion manteniendo la calidad.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede procesar capturas de pantalla o fotos enviadas por el usuario junto con texto y mantener conversaciones multi-turno gracias a su ventana de 65.536 tokens.
-- Analisis de documentos e imagenes tecnicas: extraccion de informacion de manuales, diagramas o facturas combinando vision y contexto largo en una sola pasada.
-- Asistentes de codigo en produccion: el soporte de tool calling y el 89,6% en GSM8K lo hacen adecuado para pipelines que requieren ejecutar funciones y resolver tareas de logica; se integra en vLLM con parsers dedicados.
-- Agentes autonomos multi-paso: el modo de razonamiento y el parser `qwen4` permiten separar el razonamiento de la respuesta final en flujos agenticos con llamadas a herramientas.
-- Despliegue en infraestructura AMD existente: al funcionar sobre 4x MI100 con tensor parallel 4, es una opcion para organizaciones con GPUs AMD Instinct que quieran servir un MoE multimodal sin migrar a NVIDIA.
-- Generacion aumentada por recuperacion (RAG) sobre corpus extensos: la ventana de 65.536 tokens permite inyectar muchos fragmentos recuperados sin truncar.
-- Prototipado e investigacion: al ser una cuantizacion de 8 bits con perdida minima de calidad (<0,2% de perplejidad), sirve para experimentar con un MoE multimodal de 35B en hardware mas modesto que el BF16 original.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 65.536 tokens e interpretar imagenes enviadas por el usuario (capturas, fotos de productos) junto al texto, lo que permite resolver incidencias que requieren comprension visual.
+- Generacion de codigo en produccion: el soporte de tool calling y el parser qwen4 permiten integrarlo en pipelines de CI/CD y asistentes de IDE que invocan herramientas externas (compiladores, linters, APIs) de forma estructurada.
+- Agentes autonomos multi-paso: la combinacion de razonamiento con etiquetas think, MTP y function calling lo hace adecuado para orquestar tareas que requieren planificacion y ejecucion de herramientas en varios pasos.
+- Analisis de documentos con imagenes: extraccion y razonamiento sobre graficos, tablas e infografias en informes, con contexto largo para documentos extensos.
+- Asistencia tecnica especializada: con 3B de parametros activos por token, el coste de inferencia por consulta es contenido, lo que permite desplegarlo en servidores multi-GPU para dar servicio a equipos de soporte tecnico con requisitos de razonamiento profundo.
+- Despliegue en infraestructura AMD MI100: el repositorio incluye una imagen Docker de vLLM para ROCm gfx908, lo que permite reutilizar hardware AMD MI100 existente en lugar de migrar a NVIDIA, con tensor-parallel de 4 GPUs.
+- Procesamiento por lotes de imagenes y texto: la cuantizacion de 8 bits reduce la huella de pesos y permite servir lotes grandes con `--max-num-batched-tokens 8192`.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor, ejecutados con vLLM sobre 4x AMD Instinct MI100 (tensor parallel 4), una peticion a la vez:
-
-| Prueba | BF16 | GPTQ 8-bit | Cambio |
-|---|---|---|---|
-| Perplejidad wikitext-2 (64 ventanas x 2048 tokens) | 6,6201 | 6,6173 | -0,04% |
-| Perplejidad codigo (32 ventanas x 2048 tokens) | 2,2884 | 2,2853 | -0,14% |
-| Perplejidad wikitext-2 largo (8 ventanas x 4096 tokens) | 5,5160 | 5,5067 | -0,17% |
-| GSM8K, 8-shot, greedy (500 preguntas) | no disponible | 89,6% | no disponible |
-| Coincidencia top-1 con BF16 (wikitext-2) | - | 94,3% | - |
-| Coincidencia top-1 con BF16 (codigo) | - | 98,0% | - |
-| Coincidencia top-1 con BF16 (largo) | - | 94,3% | - |
-
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 84,3 GB; con `--gpu-memory-utilization 0.90` y tensor parallel 4 sobre MI100, cada GPU asume una fraccion de los pesos mas la cache KV.
-- La tabla de embeddings n-gram (unos 41 GB en BF16) se mantiene en memoria de host fijada (pinned), aproximadamente 9,5 GiB por GPU; se recomienda planificar unos 100 GB de RAM de host para un servidor de 4 GPUs.
-- GPUs probadas: 4x AMD Instinct MI100 (gfx908) con tensor parallel 4. No hay datos de despliegue en NVIDIA (A100, H100, RTX 4090) en la informacion disponible.
-- No cabe en una GPU de consumo individual: el peso total de 84 GB supera la VRAM de cualquier RTX consumer actual.
-- Opciones de despliegue: vLLM (fork especifico para MI100 gfx908; la imagen publica para Qwen4 esta en desarrollo). No se confirma soporte en llama.cpp, Ollama ni TGI.
-- Configuracion recomendada de vLLM: `--dtype bfloat16`, `--attention-backend TRITON_ATTN` (obligatorio en MI100; la eleccion automatica es unas 10 veces mas lenta), `--enforce-eager`, `--max-model-len 65536`, `--max-num-batched-tokens 8192`, `--trust-remote-code`, `--enable-auto-tool-choice --tool-call-parser qwen4`, `--reasoning-parser qwen4`.
-- Latencia y throughput: no disponibles (las pruebas se hicieron con una sola peticion a la vez).
+- VRAM estimada para inferencia: el repo ocupa 84,3 GB en disco; con GPTQ 8-bit y componentes en BF16, el despliegue de referencia usa 4 GPUs con `--gpu-memory-utilization 0.90`. La tabla de embeddings n-gram se mantiene en memoria host fijada (~9,5 GiB por GPU), por lo que se recomienda planificar unos 100 GB de RAM host para un servidor de 4 GPUs.
+- GPUs recomendadas: el autor valida el despliegue en 4x AMD MI100 (gfx908) con ROCm; para NVIDIA se puede usar vLLM estandar con tensor-parallel, aunque no se detalla configuracion validada.
+- GPU de consumo: no disponible; el modelo completo no cabe en una GPU consumer de 24 GB ni con cuantizacion de 8 bits (los pesos superan los 50 GB).
+- Opciones de despliegue: vLLM (fork ROCm gfx908 del autor, imagen `docker.io/btbtyler09/vllm-rocm-gfx908:v0.35.0rc0.dev-qwen4-r6-serve`), transformers con `--trust-remote-code`. No se menciona soporte de llama.cpp, Ollama ni TGI.
+- Ajustes de rendimiento documentados: `--attention-backend TRITON_ATTN` es obligatorio en MI100 (la eleccion automatica es ~10x mas lenta); `--compilation-config '{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY"}'` activa grafos de decodificacion sin compilacion con salida identica al modo eager; `--max-num-batched-tokens 8192` para el prefill.
+- Latencia y throughput: no disponible (no se publican numeros).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-GPTQ-8bit (este) | ~35B (56,8B en safetensors) | ~3B | 65.536 | Apache 2.0 | Cuantizacion INT8, vision, MTP; probado en 4x MI100 |
-| Qwen/Qwen4-35B-A3B (BF16) | ~35B | ~3B | no disponible | Apache 2.0 | Modelo base sin cuantizar, 114 GB |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion |
-
-No se dispone de informacion sobre otros modelos comparables (por ejemplo, otros MoE multimodales de tamano similar) en la documentacion proporcionada.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoria (MoE multimodal de ~35B con 3B activos).
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una divergencia top-1 de hasta el 5,7% respecto a BF16 (wikitext-2), aunque la perplejidad apenas cambia.
-- El 7,1% de los modulos MoE (2.178 de 30.880) se cuantizaron con failsafe RTN por baja cobertura de calibracion, lo que puede degradar la calidad en dominios poco representados en el dataset de calibracion (codigo y C4).
-- El despliegue esta atado a un fork de vLLM para AMD MI100; la imagen publica para Qwen4 esta en desarrollo, lo que limita la portabilidad.
-- Requiere `--enforce-eager` y `--attention-backend TRITON_ATTN` en MI100; la eleccion automatica de backend es aproximadamente 10 veces mas lenta.
-- El modelo hereda los sesgos y riesgos de alucinacion del modelo base, no evaluados en la informacion disponible.
-- Idiomas soportados no especificados; no se garantiza cobertura multilingue.
-- El gran consumo de RAM de host (unos 100 GB para 4 GPUs) puede ser un cuello de botella en servidores con poca memoria.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base y de los datos de calibracion.
-- No hay resultados de benchmarks estandar (MMLU, HumanEval) que permitan una evaluacion independiente.
+- La cuantizacion GPTQ de 8 bits puede introducir degradacion numerica frente al modelo base en BF16, especialmente en tareas de razonamiento matematico y codigo; no se han publicado evaluaciones comparativas.
+- Los componentes en BF16 (vision, MTP, atencion lineal, tabla n-gram) requieren memoria adicional y hacen que el despliegue dependa de un fork especifico de vLLM para ROCm gfx908; la imagen Docker se describe como "work in progress".
+- La tabla de embeddings n-gram en memoria host fijada implica un consumo de RAM host significativo (~100 GB para 4 GPUs) que debe planificarse.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas en la model card.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible, lo que impide garantizar calidad multilingue en produccion.
+- Restricciones de licencia: Apache 2.0, que permite uso comercial, pero se hereda del modelo base y conviene verificar los terminos del repositorio original Qwen/Qwen4-35B-A3B.
+- El repositorio tiene muy pocas descargas (85) y cero likes, y fue creado recientemente; no hay evidencia de validacion por parte de la comunidad.
+- Requiere `--trust-remote-code` para cargar el tokenizer y processor de Qwen4, lo que implica ejecutar codigo del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/btbtyler09/Qwen4-35B-A3B-GPTQ-8bit
+- Repositorio Hugging Face: https://huggingface.co/btbtyler09/Qwen4-35B-A3B-GPTQ-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
 - GPTQModel: https://github.com/modelcloud/gptqmodel

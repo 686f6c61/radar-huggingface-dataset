@@ -5,7 +5,7 @@
   "author": "DavidAU",
   "url": "https://huggingface.co/DavidAU/GLM-4.7-Flash-30B-A3B-Hellfire-Turbo-Brilliance-50x-AGI-NEO-GGUF",
   "created_at": "2026-11-17T03:20:30.000Z",
-  "updated_at": "2026-11-19T00:29:22.000Z",
+  "updated_at": "2026-12-08T22:28:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -56,7 +56,7 @@
     "conversational"
   ],
   "likes": 41,
-  "downloads_30d": 24136,
+  "downloads_30d": 25014,
   "trending_score": 10,
   "parameters": 31221488576,
   "parameters_human": "31.22B",
@@ -73,8 +73,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DavidAU/GLM-4.7-Flash-30B-A3B-Hellfire-Turbo-Brilliance-2.0-50x-NEO-GGUF",
+  "renamed_at": "2026-12-09T02:52:53.010Z",
   "benchmarks": [],
   "sources": []
 }

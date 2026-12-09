@@ -2,78 +2,83 @@
 
 ## Resumen
 
-FrogNano-4B-2609-oQ6e-mtp-MLX es una version cuantizada del modelo microsoft/FrogNano-4B-2609, publicada por el usuario dicksondickson. Se trata de un checkpoint preparado especificamente para ejecucion en Apple Silicon mediante MLX, la libreria de aprendizaje automatico de Apple, y cuantizado con la herramienta oMLX 0.7.0 con matriz de importancia (imatrix) activada. El objetivo es ofrecer un modelo de aproximadamente 4,66 mil millones de parametros en formato de 6 bits que pueda ejecutarse de forma local en equipos Mac con memoria unificada, reduciendo el peso respecto al modelo original en bf16.
+FrogNano-4B-2609-oQ6e-mtp-MLX es una cuantización de 6 bits del modelo base microsoft/FrogNano-4B-2609, publicada por el usuario dicksondickson. El checkpoint se ha generado con la herramienta oMLX 0.7.3, con matriz de importancia (imatrix) activada y dejando las capas consideradas críticas en bf16, un formato pensado para chips Apple M3 y posteriores. El resultado es un modelo de aproximadamente 4.660 millones de parámetros en formato MLX, listo para ejecutarse en Apple Silicon mediante la librería oMLX.
 
-El modelo base pertenece segun las etiquetas del repositorio a la familia Qwen (qwen, qwen3_5, qwen3.8), aunque la model card no aporta detalles adicionales sobre la arquitectura interna, el dataset de entrenamiento ni la longitud de contexto. La denominacion incluye el sufijo "mtp", cuyo significado no se explica en la informacion disponible. Los tensores considerados criticos por el autor se mantienen en bf16, lo que segun la model card esta pensado para chips Apple M3 y posteriores.
+El modelo hereda la arquitectura del base, etiquetada en el repositorio como familia Qwen (tags qwen3_5, qwen3.8), aunque la model card no detalla la configuración interna ni la longitud de contexto. Su interés práctico está en ofrecer una versión compacta y de baja precisión que reduce el peso del repositorio a 12,9 GB y permite inferencia local en hardware Apple, algo relevante para desarrolladores que quieren desplegar un modelo de 4B sin depender de GPU dedicadas.
 
-Se trata de un repositorio muy reciente y con traccion practicamente nula (0 descargas y 1 like en el momento de la consulta), por lo que debe considerarse un experimento de cuantizacion mas que una version de referencia. Su interes radica en servir como ejemplo de flujo de cuantizacion con oMLX y en permitir probar el modelo base en hardware Apple sin necesidad de GPUs dedicadas. La licencia MIT declarada facilita su reutilizacion, aunque conviene verificar que el modelo original mantenga esa misma licencia.
+La licencia MIT del checkpoint facilita su uso comercial y su redistribución, siempre que se respeten las condiciones del modelo base. Al tratarse de una cuantización comunitaria con pocas descargas (25) y un solo like, conviene tratarla como un artefacto experimental y validar su calidad antes de integrarla en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer, familia Qwen (segun etiquetas del repositorio); detalles no disponibles |
-| Parametros totales | 4.659.865.088 (~4,66 mil millones) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 6 bits (oQ6e); tensores importantes en bf16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de la familia Qwen (tags qwen3_5, qwen3.8); configuración detallada no disponible |
+| Parametros totales | 4.659.865.088 (aprox. 4,66 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 6 bits (oQe) con tensores críticos en bf16; imatrix activada |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors en formato MLX (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-La informacion publicada no describe la arquitectura interna del modelo base microsoft/FrogNano-4B-2609 mas alla de las etiquetas del repositorio, que lo asocian a la familia Qwen. No se detallan el tipo de atencion, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se especifica si el modelo emplea atencion lineal, decodificacion especulativa u otra innovacion tecnica.
+El checkpoint es una cuantización del modelo microsoft/FrogNano-4B-2609, del que no se proporcionan detalles de arquitectura interna, composición del dataset ni proceso de alineación (RLHF/DPO). Los tags del repositorio apuntan a la familia Qwen (qwen3_5, qwen3.8), lo que sugiere un transformer decoder-only con atención estándar, pero no hay información que confirme variantes como MoE, atención lineal o decodificación especulativa.
 
-Lo unico documentado es el proceso de cuantizacion: el autor genero este checkpoint con oMLX 0.7.0 usando imatrix, un metodo que pondera la importancia de cada capa durante la cuantizacion para preservar mejor la calidad. Los tensores relevantes se conservan en bf16, mientras que el resto se cuantiza a 6 bits, una estrategia habitual para mantener precision en las capas mas sensibles. El resultado ocupa 4,3 GB en el repositorio.
+El proceso de cuantización sí está documentado: se ha usado oMLX 0.7.3 con cuantización oQe mejorada y oQ de baja precisión, aplicando una matriz de importancia (imatrix) para decidir qué tensores degradar. Las capas sensibles se mantienen en bf16, un formato que requiere chips Apple M3 o posteriores para aprovechar las instrucciones nativas. El sufijo "mtp" del nombre no se explica en la model card y no se puede confirmar su significado.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card mas alla de la generacion de texto propia de un modelo de lenguaje.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
-- El sufijo "mtp" del nombre no se explica en la informacion proporcionada.
+- Generación de texto y razonamiento general, heredadas del modelo base de 4B; el alcance exacto no está documentado.
+- Ejecución local en Apple Silicon mediante la librería MLX y la herramienta oMLX.
+- Cuantización de 6 bits con tensores críticos en bf16, orientada a preservar calidad con menor huella de memoria.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible.
+- Cobertura multilingüe: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac: el modelo esta pensado para ejecutarse con oMLX en equipos Apple Silicon, permitiendo generar texto sin conexion y sin GPUs dedicadas gracias a su formato MLX de 6 bits.
-- Prototipado rapido en portatiles: al ocupar 4,3 GB, cabe en la memoria unificada de un MacBook reciente, lo que facilita experimentar con un modelo de ~4,7 mil millones de parametros en local.
-- Pruebas de cuantizacion: sirve como referencia para evaluar el efecto de la cuantizacion a 6 bits con imatrix frente al modelo base en bf16.
-- Desarrollo de asistentes de texto offline: puede integrarse en aplicaciones de escritorio para Mac que requieran generacion de texto sin depender de servicios en la nube.
-- Evaluacion comparativa de checkpoints: util para equipos que comparen distintas recetas de cuantizacion (oQ6e, oQ4, etc.) sobre el mismo modelo base.
-- Educacion e investigacion: permite estudiar el comportamiento de un transformer de escala media en hardware de consumo dentro del ecosistema MLX.
+- Prototipado local en Mac: desarrolladores con un equipo Apple M3 o superior pueden cargar el checkpoint con oMLX y probar un modelo de 4B sin GPU dedicada, gracias al formato MLX y a los 12,9 GB del repositorio.
+- Asistentes de escritorio offline: integración en aplicaciones macOS que necesiten generación de texto sin conexión, aprovechando la licencia MIT y el bajo consumo de una cuantización de 6 bits.
+- Evaluación de cuantizaciones: útil como referencia para comparar la calidad de oQe con imatrix frente a otras cuantizaciones del mismo modelo base (GGUF, AWQ) en tareas de generación.
+- Generación de texto en pipelines de CI para documentación: el modelo puede producir borradores de READMEs o comentarios de código en entornos de integración con hardware Apple, siempre que se valide la salida.
+- Experimentación académica: investigadores que estudien el impacto de dejar tensores críticos en bf16 pueden usar este checkpoint como caso de estudio reproducible con oMLX 0.7.3.
+- Base para fine-tuning ligero en local: al estar en safetensors MLX, puede servir como punto de partida para ajustes con LoRA en Apple Silicon, aunque requiere verificar compatibilidad con las herramientas de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada para inferencia: en torno a 5-7 GB considerando los 4,3 GB de pesos en 6 bits mas el overhead de activaciones y cache KV (estimacion derivada del tamano del repositorio, no un dato oficial).
-- GPUs recomendadas: no aplica directamente; el formato MLX esta optimizado para Apple Silicon (M1/M2/M3/M4 y posteriores).
-- El autor indica que los tensores en bf16 estan pensados para chips Apple M3 y posteriores.
-- Cabe en GPU de consumo: no aplica en el sentido tradicional (CUDA); el publico objetivo son equipos Mac con memoria unificada suficiente (recomendable 16 GB o mas).
-- Opciones de despliegue: oMLX (https://github.com/jundot/omlx). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/unified memory estimada: al tratarse de una cuantización de 6 bits con tensores en bf16, se puede estimar un consumo en torno a 5-6 GB de memoria unificada, aunque el dato exacto no está publicado.
+- GPU recomendadas: chips Apple M3 o posteriores (requisito explícito para los tensores bf16); no se indica soporte para GPU NVIDIA o AMD.
+- ¿Cabe en GPU de consumo? Sí, en equipos Apple Silicon con al menos 16 GB de memoria unificada; en GPU NVIDIA no hay soporte documentado por el formato MLX.
+- Opciones de despliegue: oMLX (https://github.com/jundot/omlx) y la librería MLX de Apple; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparaciones con otros modelos, y no se dispone de datos de rendimiento del modelo base ni de sus alternativas para establecer una comparacion rigurosa.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FrogNano-4B-2609-oQ6e-mtp-MLX | 4,66 B | no disponible | MLX safetensors 6-bit | MIT | Hugging Face, 25 descargas |
+| microsoft/FrogNano-4B-2609 (base) | ~4 B | no disponible | safetensors bf16 | no disponible | Hugging Face |
+| Otras cuantizaciones del mismo base (GGUF, AWQ) | ~4 B | no disponible | GGUF / otros | según autor | no disponible en la información |
+
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se ha publicado informacion sobre el entrenamiento ni la alineacion del modelo base.
-- Riesgo de alucinacion: inherente a cualquier modelo de lenguaje de esta escala; no se han publicado evaluaciones especificas.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados, lo que impide garantizar un comportamiento adecuado en produccion.
-- Restricciones de licencia: la licencia declarada es MIT, pero conviene verificar que el modelo base microsoft/FrogNano-4B-2609 mantenga la misma licencia, ya que la cuantizacion no puede ampliar los derechos del original.
-- La cuantizacion a 6 bits puede degradar ligeramente la calidad respecto al modelo base en bf16, especialmente en tareas de razonamiento o codigo.
-- Repositorio con 0 descargas y 1 like: no existe validacion por parte de la comunidad, por lo que su fiabilidad en produccion no esta contrastada.
-- La model card es minima y no aporta informacion sobre el pipeline, los idiomas ni las capacidades reales del modelo.
+- La cuantización de 6 bits puede degradar la calidad respecto al modelo base, especialmente en tareas de razonamiento matemático o código; no hay evaluaciones publicadas que lo confirmen.
+- Los tensores en bf16 exigen chips Apple M3 o posteriores; en hardware anterior el modelo puede no ejecutarse correctamente.
+- El repositorio tiene muy poca tracción (25 descargas, 1 like) y fue actualizado en noviembre de 2026; no hay garantía de mantenimiento.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos; se heredan los del modelo base, que tampoco están descritos.
+- La licencia MIT del checkpoint no exime de revisar las condiciones del modelo base microsoft/FrogNano-4B-2609 antes de un uso comercial.
+- El sufijo "mtp" y el tag "qwen3.8" no están explicados; conviene verificar la arquitectura real antes de asumir compatibilidad con herramientas Qwen.
+- El formato MLX limita el despliegue a ecosistema Apple; no es portable a servidores NVIDIA sin conversión.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/dicksondickson/FrogNano-4B-2609-oQ6e-mtp-MLX
 - Modelo base: https://huggingface.co/microsoft/FrogNano-4B-2609
-- Herramienta de cuantizacion oMLX: https://github.com/jundot/omlx
+- Herramienta oMLX: https://github.com/jundot/omlx

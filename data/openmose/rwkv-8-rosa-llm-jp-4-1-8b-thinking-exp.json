@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenMOSE/RWKV-7-ROSA-llm-jp-4.1-8b-thinking-exp",
+  "renamed_at": "2026-12-09T04:24:14.010Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,126 +2,115 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-35B-A3B-NVFP4 es una cuantización experimental en NVFP4 (coma flotante de 4 bits) del modelo multimodal openbmb/MiniCPM-V-4.7-35B-A3B, publicada por el usuario sambit9238. El modelo base es un transformer multimodal de tipo mezcla de expertos (MoE) con 35.212.875.824 parámetros totales, torre de visión y capas de atención lineal, capaz de procesar imágenes y texto (pipeline image-text-to-text). La cuantización se generó con llm-compressor y está diseñada para GPUs NVIDIA Blackwell, donde las multiplicaciones de matrices pueden ejecutarse en los tensor cores FP4 nativos.
+MiniCPM-V-4.7-35B-A3B-NVFP4 es una cuantizacion NVFP4 (4 bits en coma flotante, W4A4) del modelo multimodal openbmb/MiniCPM-V-4.7-35B-A3B, publicada por el usuario sambit9238. El modelo base es un transformer multimodal de tipo Mixture-of-Experts (MoE) con 35.212.875.824 parametros totales y aproximadamente 3.000 millones de parametros activos por token, disenado para tareas de imagen-a-texto (image-text-to-text). Esta version cuantizada reduce el peso en memoria de 65,7 GiB (BF16) a 22,0 GiB y esta pensada para GPUs NVIDIA Blackwell, como la DGX Spark.
 
-El objetivo es cuantizar tanto los pesos como las activaciones a 4 bits (W4A4) para aumentar el rendimiento en cargas limitadas por cómputo, como prompts largos, prefill con muchas imágenes y servicio por lotes. Frente a las cuantizaciones oficiales de 4 bits (AWQ, GPTQ, int4), que son weight-only (W4A16), esta versión también cuantiza las activaciones. El repositorio ocupa 23,6 GB, frente a los 70,4 GB del BF16 original.
+La cuantizacion se ha realizado con llm-compressor y el formato compressed-tensors, y es de tipo W4A4: tanto los pesos como las activaciones se cuantizan a 4 bits, de modo que las multiplicaciones de matrices se ejecutan en los tensor cores FP4 nativos de Blackwell. Esto se traduce, segun el autor, en una velocidad de generacion 1,37 veces mayor para un usuario y 2,09 veces mayor con 8 usuarios concurrentes respecto a BF16, manteniendo una calidad practicamente identica en tool calling (97,1 % de exact match) y OCR (85,5 frente a 86,1 en OCRBench).
 
-Es importante señalar que el propio autor la marca como experimental: la perplejidad en Wikitext sube un 3,70 % respecto a BF16 y la recuperación de información en contextos largos se degrada de forma notable (1/5 aciertos a ~120.000 tokens frente a 3/5 en BF16). Los benchmarks de texto estándar y todos los de visión no se han ejecutado.
+El interes actual de esta ficha radica en que permite servir un modelo multimodal MoE de 35B en hardware de consumo profesional (una unica DGX Spark) con una ventana de contexto validada de hasta 32k tokens y una cache KV de 3,43 millones de tokens, lo que lo hace atractivo para backends de agentes y procesamiento de documentos a coste reducido. La licencia del modelo base es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoE con capas de atencion lineal y torre de vision (base MiniCPM-V 4.7) |
-| Parametros totales | 35.212.875.824 (35,2B) |
-| Parametros activos | no disponible (la nomenclatura "A3B" del modelo base sugiere del orden de 3.000 millones, sin confirmar) |
-| Longitud de contexto | no disponible (el autor probo recuperacion tipo needle hasta ~120.000 tokens) |
-| Tipos de cuantizacion | NVFP4 (W4A4, grupo de 16, escalas FP8 E4M3); el modelo base ofrece BF16, FP8, AWQ, GPTQ e int4 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal MoE (image-text-to-text) con capas de atencion lineal; cuantizacion NVFP4 W4A4 |
+| Parametros totales | 35.212.875.824 |
+| Parametros activos | Aproximadamente 3.000 millones (variante A3B) |
+| Longitud de contexto | Validado hasta 32k tokens (recuperacion 5/5 a 8k y 32k); a 64k baja a 4/5 |
+| Tipos de cuantizacion | NVFP4 (4 bits float, W4A4, group size 16, escalas FP8 E4M3); torre de vision, router MoE y capas de atencion lineal en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, esquema compressed-tensors (nvfp4-pack-quantized) |
-| Tamaño del repositorio | 23,6 GB |
-| Libreria | transformers (tambien compatible con vLLM, imagen nocturna) |
-| Version de compressed-tensors | 0.19.1a20261009 |
-| Pipeline | image-text-to-text |
+| Formato de pesos | Safetensors (repo de 23,6 GB); compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, openbmb/MiniCPM-V-4.7-35B-A3B, es un transformer multimodal con arquitectura de mezcla de expertos y capas de atención lineal, con una torre de visión independiente. Esta ficha no describe el entrenamiento del modelo base (no disponible en la información proporcionada); lo que documenta es el proceso de cuantización.
+El modelo base es un transformer multimodal con arquitectura Mixture-of-Experts: de los 35.212 millones de parametros totales, solo unos 3.000 millones se activan por token (variante A3B), lo que reduce el coste computacional de la inferencia. Incluye una torre de vision para el procesamiento de imagenes, un router MoE con compuerta de expertos compartidos y capas de atencion lineal, ademas de atencion estandar. El pipeline declarado es image-text-to-text y la libreria de referencia es transformers.
 
-La cuantización se realizó con llm-compressor y afecta a todas las capas `Linear` del modelo de lenguaje, incluidos los expertos enrutados de la MoE, que se convierten a NVFP4 (W4A4). Se mantienen en BF16 la torre de visión completa (`model-vision-bf16.safetensors`), `lm_head`, los embeddings, el router de la MoE (`mlp.gate`), el `shared_expert_gate` y las capas de atención lineal. La calibración usó 512 muestras truncadas a 2.048 tokens cada una (70 % de HuggingFaceH4/ultrachat_200k con la plantilla de chat del modelo y 30 % de glaiveai/glaive-function-calling-v2 como texto sin plantilla), con semilla de barajado 42 y calibración de todos los expertos MoE (`moe_calibrate_all_experts=True`), solo texto. El proceso se dividió en dos pasos: cuantizar únicamente el modelo de lenguaje y después ensamblar el checkpoint copiando la torre de visión sin modificaciones y añadiendo sus patrones de exclusión al `config.json`.
-
-Un aspecto relevante es que la cabeza de predicción multi-token (MTP) no se incluye. El `config.json` conserva `mtp_num_hidden_layers: 1` heredado del modelo base, pero el checkpoint BF16 original no incluye pesos MTP, por lo que la decodificación especulativa basada en MTP no funcionará con este checkpoint.
+Esta version cuantizada aplica NVFP4 a todas las capas `Linear` del modelo de lenguaje, incluidos los expertos enrutados del MoE. Se mantienen en BF16 la torre de vision completa, `lm_head`, los embeddings, el router MoE (`mlp.gate`), la compuerta de expertos compartidos (`shared_expert_gate`) y las capas de atencion lineal, con el objetivo de preservar la calidad. La calibracion se realizo con 512 muestras truncadas a 2.048 tokens: un 70 % procedente de HuggingFaceH4/ultrachat_200k formateado con la plantilla de chat del modelo y un 30 % de glaiveai/glaive-function-calling-v2. El proceso se llevo a cabo con llm-compressor y se valido de extremo a extremo en una DGX Spark.
 
 ## Capacidades
 
-- Generación de texto e interacción conversacional multi-turno, con plantilla de chat propia del modelo base.
-- Procesamiento de imagen y texto (image-text-to-text); la vía de visión se validó únicamente con una prueba de humo de una imagen, que describió correctamente.
-- Razonamiento sobre entradas mixtas (texto e imagen), aunque sin benchmarks de visión ejecutados en esta cuantización.
-- Llamada a herramientas (tool calling / function calling): verificado con una suite de 150 casos, con tasas idénticas a BF16 en temperatura 0.
-- Capacidad de decidir no invocar una herramienta cuando no procede (45 casos, 100 % en ambos modelos).
-- Recuperación de información en contexto: verificado con pruebas needle en 8k, 32k, 64k y ~120k tokens.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y conversacion multi-turno con contexto de hasta 32k tokens validados.
+- Comprension de imagenes: OCR, VQA sobre documentos y extraccion de informacion clave, con la torre de vision en precision BF16.
+- Tool calling y function calling: 97,1 % de exact match a temperatura 0 y 96,8 % a temperatura 0,7, identico al modelo BF16; rechaza correctamente llamar a herramientas cuando no son necesarias (100 %).
+- Razonamiento matematico: 93,67 % de exact match en GSM8K (subconjunto de 300 preguntas, 8-shot CoT).
+- Seguimiento de instrucciones: 88,0 % de precision estricta a nivel de prompt en IFEval (subconjunto de 300 prompts).
+- Razonamiento de conocimiento general: 56,57 % de exact match en MMLU-Pro (300 preguntas por asignatura, 5-shot).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se documentan modos especiales como thinking mode, audio o video en la informacion disponible.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal por lotes en GPUs Blackwell: al cuantizar también las activaciones, las matmuls pueden ejecutarse en tensor cores FP4, lo que resulta adecuado para cargas limitadas por cómputo como prefill de prompts largos o con muchas imágenes.
-- Atención al cliente con entradas mixtas: el modelo puede gestionar conversaciones multi-turno e interpretar capturas o imágenes adjuntas, apoyándose en su formato de chat nativo.
-- Asistentes con function calling: dado que la tasa de coincidencia exacta de llamadas a herramientas iguala a BF16 (97,1 % a temperatura 0) y el parseo JSON llega al 100 %, es apto para flujos de agente que invocan APIs.
-- Pipelines de RAG en contexto corto o medio: es viable para recuperación por debajo de 32k tokens, donde las pruebas needle dieron 5/5 tanto en BF16 como en NVFP4.
-- Procesamiento de documentos con imágenes (OCR o VQA): la torre de visión permanece en BF16, aunque el autor solo realizó una prueba de humo y no ejecutó OCRBench, ChartQA, DocVQA ni MMMU.
-- Prototipado en un DGX Spark: el checkpoint se construyó y probó en este equipo, lo que lo hace idóneo para validación local antes de desplegar en producción.
-- Investigación sobre cuantización: sirve como referencia para estudiar el impacto de W4A4 frente a W4A16 en un modelo multimodal MoE, con ficheros de resultados sin procesar en `eval/`.
+- Backend de agentes y tool calling: el modelo mantiene la precision de tool calling del BF16 (97,1 % de exact match) y rechaza llamadas innecesarias, por lo que es adecuado para orquestadores de agentes que necesitan decidir cuando invocar una herramienta externa.
+- Procesamiento de documentos y facturas: con OCRBench de 85,5 y VQA sobre documentos, puede extraer campos clave de imagenes y PDFs escaneados, manteniendo la torre de vision en BF16 para no degradar la lectura.
+- Atencion al cliente multimodal: la ventana de 32k tokens validados y la cache KV de 3,43 millones de tokens en una DGX Spark permiten gestionar muchas conversaciones concurrentes con historial largo y capturas de pantalla adjuntas.
+- Servicio economico de inferencia multimodal: al ocupar 22,0 GiB de pesos en lugar de 65,7 GiB, cabe en una unica DGX Spark y deja espacio para el doble de cache KV, lo que reduce el coste por usuario concurrente.
+- Automatizacion de tareas de razonamiento matematico: con 93,67 % en GSM8K puede resolver problemas aritmeticos de varios pasos en pipelines de validacion o tutoria automatizada.
+- Generacion de codigo asistida por imagen: puede interpretar diagramas o capturas de pantalla y producir explicaciones o fragmentos de codigo, integrable en herramientas de desarrollo que ya usan tool calling.
+- Despliegue en produccion con vLLM: el formato compressed-tensors y la compatibilidad declarada con vLLM permiten servirlo con batching continuo y aprovechar los tensor cores FP4 de Blackwell.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras son ejecuciones propias del autor sobre un único DGX Spark, con ambos modelos servidos por vLLM (imagen nocturna) y los mismos parámetros.
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Prueba | BF16 | NVFP4 | Notas |
-|---|---|---|---|
-| Perplejidad Wikitext | 9,520 | 9,872 (+3,70 %) | |
-| KL media frente a BF16 (50.618 posiciones) | — | 0,0710 | p99 KL 0,735 |
-| Coincidencia top-1 con BF16 | — | 88,57 % | |
-| Parseo JSON de llamadas a herramienta (T=0) | 100 % | 100 % | 105 casos |
-| Coincidencia exacta de llamada (T=0) | 97,1 % | 97,1 % | Mismos fallos en ambos |
-| Coincidencia exacta de llamada (T=0,7, 3 ejecuciones) | no ejecutado | 96,8 % | Sin línea base BF16 |
-| No invocar herramienta cuando no procede | 100 % | 100 % | 45 casos |
-| Needle @8k / @32k | 5/5, 5/5 | 5/5, 5/5 | |
-| Needle @64k | 5/5 | 4/5 | |
-| Needle @~120k | 3/5 | 1/5 | BF16 también es poco fiable aquí |
-| GSM8K, IFEval, MMLU-Pro, GPQA-Diamond | no ejecutado | no ejecutado | |
-| OCRBench, ChartQA, DocVQA, MMMU, MathVista | no ejecutado | no ejecutado | |
+| Benchmark | BF16 (original) | NVFP4 (este repo) |
+|---|---|---|
+| GSM8K (300 preguntas, 8-shot CoT, exact match flexible) | 95,0 % | 93,7 % |
+| IFEval (300 prompts, precision estricta a nivel de prompt) | 86,0 % | 88,0 % |
+| MMLU-Pro (300 preguntas por asignatura, 5-shot, solo campo de respuesta) | 63,1 % | 56,6 % |
+| OCRBench (puntuacion final /100) | 86,1 | 85,5 |
+| Tool-call exact match (T=0) | 97,1 % | 97,1 % |
+| Tool-call exact match (T=0,7) | No disponible | 96,8 % |
+| Comparacion ciega chat/codigo (114 prompts) | 43 victorias | 49 victorias (22 empates) |
 
-Advertencias sobre la lectura de estos datos: los tamaños de muestra son pequeños (5 ensayos por longitud de contexto en needle y 150 casos en la suite de herramientas), por lo que un único fallo altera mucho el resultado. La vía de visión solo se comprobó con una prueba de humo y todas las comprobaciones de visión usaron `downsample_mode="16x"`; el modo más fino `"4x"` no se ha probado con este checkpoint.
+Nota del autor sobre MMLU-Pro: la diferencia se atribuye a un efecto de formato y no a perdida de conocimiento; en las preguntas en las que ambos modelos rellenaron el campo de respuesta, la precision fue practicamente identica (83,6 % frente a 83,7 %).
+
+Metricas de rendimiento en DGX Spark (segun el autor):
+
+| Metrica | BF16 | NVFP4 |
+|---|---|---|
+| Pesos en memoria | 65,7 GiB | 22,0 GiB |
+| Velocidad de generacion, 1 usuario | 30,2 tok/s | 41,2 tok/s |
+| Throughput, 8 usuarios concurrentes | 105 tok/s | 219 tok/s |
+| Tiempo hasta el primer token, 1 usuario | 450 ms | 209 ms |
+| Capacidad de cache KV (util. 0,85) | 1,53 M tokens | 3,43 M tokens |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan 23,6 GB en safetensors; a ello hay que sumar la caché KV y las activaciones, cuyo consumo depende de la longitud de contexto y del tamaño de lote (no cuantificado en la información disponible).
-- GPU objetivo: NVIDIA Blackwell, ya que el formato NVFP4 W4A4 aprovecha los tensor cores FP4 nativos. El autor lo construyó y probó en un DGX Spark.
-- GPU de consumo: una RTX 5090 (32 GB, Blackwell) podría alojar los pesos con margen limitado para caché KV en contexto corto o medio; una RTX 4090 (24 GB, Ada Lovelace) no dispone de soporte FP4 nativo y su comportamiento no está documentado.
-- Otros aceleradores Blackwell: B200 (192 GB) y RTX PRO 6000 Blackwell (96 GB) serían holgados para despliegues con lotes grandes y contexto largo.
-- Opciones de despliegue: vLLM (imagen nocturna, la usada por el autor) para inferencia con soporte de compressed-tensors; el repositorio también se etiqueta como compatible con transformers mediante compressed-tensors.
-- Latencia y throughput: no disponible. El autor no ha medido throughput ni calidad frente a las cuantizaciones oficiales, por lo que el beneficio de rendimiento es una expectativa motivada, no un resultado medido.
-- Decodificación especulativa MTP: no compatible con este checkpoint, al no incluir los pesos de la cabeza MTP.
+- VRAM estimada para inferencia: 22,0 GiB solo para pesos en NVFP4; el repo completo ocupa 23,6 GB. Hay que sumar la cache KV, que en una DGX Spark con utilizacion 0,85 admite 3,43 millones de tokens.
+- GPU recomendadas: NVIDIA Blackwell, en particular DGX Spark, que es el hardware donde el autor valido el modelo. El uso de tensor cores FP4 requiere arquitectura Blackwell.
+- Cabe en GPU de consumo: no hay datos que confirmen su funcionamiento en GPUs consumer; la cuantizacion NVFP4 esta orientada a Blackwell y no se documenta soporte en RTX 4090 (Ada Lovelace) ni en generaciones anteriores.
+- Opciones de despliegue: transformers y vLLM (formato compressed-tensors). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 41,2 tok/s y 209 ms hasta el primer token para un usuario; 219 tok/s con 8 usuarios concurrentes, segun mediciones del autor en DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Variante (mismo modelo base) | Pesos | Activaciones | Tamaño safetensors | Naturaleza |
-|---|---|---|---|---|
-| BF16 (original) | BF16 | BF16 | 70,4 GB | Referencia sin pérdida |
-| FP8 oficial | 8 bits | — | 38,0 GB | Cuantización oficial |
-| AWQ / GPTQ / int4 oficiales | 4 bits entero | 16 bits | 22,6 GB | Weight-only (W4A16) |
-| NVFP4 (este repositorio) | 4 bits flotante | 4 bits flotante | 23,6 GB | W4A4 para Blackwell |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM-V-4.7-35B-A3B-NVFP4 (este repo) | 35,2 B totales, ~3 B activos | 32k validados | NVFP4 W4A4 | Apache 2.0 | Hugging Face (23,6 GB) |
+| MiniCPM-V-4.7-35B-A3B (BF16) | 35,2 B totales, ~3 B activos | 32k validados | BF16 | Apache 2.0 | Hugging Face (70,4 GB) |
+| MiniCPM-V-4.7-35B-A3B-FP8 | 35,2 B totales, ~3 B activos | No disponible | FP8 | Apache 2.0 | Hugging Face (38,0 GB) |
+| MiniCPM-V-4.7-35B-A3B-AWQ / GPTQ / int4 | 35,2 B totales, ~3 B activos | No disponible | W4A16 (int4) | Apache 2.0 | Hugging Face (22,6 GB) |
 
-Este repositorio pesa aproximadamente 1 GB más que las cuantizaciones oficiales de 4 bits porque conserva más capas en BF16 (torre de visión, embeddings, router MoE y capas de atención lineal). No se han publicado comparativas de rendimiento o calidad de esta variante frente a AWQ, GPTQ, int4 o FP8 oficiales en la información disponible.
+La diferencia clave frente a las cuantizaciones oficiales de 4 bits es que estas son W4A16 (solo pesos), mientras que NVFP4 es W4A4 y aprovecha los tensor cores FP4 de Blackwell, lo que explica la mejora de velocidad y la mayor capacidad de cache KV.
 
 ## Limitaciones y advertencias
 
-- Rendimiento degradado en contexto largo: la recuperación needle cae de 5/5 a 4/5 a 64k tokens y de 3/5 a 1/5 a ~120k. El autor recomienda usar BF16 si se depende de recuperación más allá de ~32k tokens.
-- Perplejidad superior: 9,872 frente a 9,520 en Wikitext, un incremento del 3,70 %.
-- Divergencia frente a BF16: KL media de 0,0710 y p99 de 0,735, con una coincidencia top-1 del 88,57 %.
-- Validación incompleta: no se han ejecutado benchmarks de texto estándar (GSM8K, MMLU-Pro, IFEval, GPQA-Diamond) ni de visión (OCRBench, ChartQA, DocVQA, MMMU, MathVista). La calidad en tareas no probadas es desconocida.
-- Visión sin verificar: la vía de visión solo superó una prueba de humo de una imagen; los pesos de visión se mantienen en BF16 sin pasar por llm-compressor.
-- Muestras pequeñas en la evaluación: 5 ensayos por longitud de contexto y 150 casos de herramienta, con alta varianza potencial.
-- Sin decodificación especulativa MTP: la cabeza MTP no está incluida pese a figurar en el `config.json`.
-- Calibración solo de texto: los datos de calibración no incluyeron imágenes ni el formato nativo de llamada a herramientas para la parte de glaive, lo que puede afectar al comportamiento fuera de distribución.
-- Dependencia de hardware: el beneficio principal requiere GPUs NVIDIA Blackwell; en otras arquitecturas el comportamiento no está documentado.
-- Madurez baja: repositorio con 0 descargas y 0 "likes" en el momento de la consulta, publicado por un autor individual y marcado explícitamente como experimental.
-- Licencia: Apache 2.0, heredada del modelo base, sin restricciones comerciales adicionales indicadas en la información disponible.
-- Riesgo de alucinación y sesgos: no documentado específicamente para esta cuantización; el autor no publica análisis al respecto.
+- La cuantizacion NVFP4 esta disenada para GPUs NVIDIA Blackwell; no se documenta su funcionamiento en arquitecturas anteriores ni en GPUs consumer.
+- El contexto validado es de hasta 32k tokens; mas alla, la recuperacion de informacion es menos fiable (4/5 a 64k frente a 5/5 en BF16).
+- MMLU-Pro cae de 63,1 % a 56,6 %; el autor lo atribuye a un efecto de formato, pero es una diferencia de 6,5 puntos que conviene verificar en el caso de uso concreto.
+- Los resultados de benchmarks estan declarados por el autor y no han sido verificados de forma independiente.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion especifico ni idiomas soportados.
+- El rendimiento en tool calling y OCR se ha medido en una DGX Spark; puede variar en otro hardware.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datasets de calibracion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sambit9238/MiniCPM-V-4.7-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B
-- Cuantización oficial FP8: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-FP8
-- Cuantización oficial AWQ: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-AWQ
-- Cuantización oficial GPTQ: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-GPTQ
-- Cuantización oficial int4: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-int4
-- Herramienta de cuantización llm-compressor: https://github.com/vllm-project/llm-compressor
-- Dataset de calibración (texto): https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Dataset de calibración (function calling): https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2
-- Receta de cuantización: recipe.yaml (dentro del repositorio)
-- Scripts de cuantización y ensamblado: scripts/quantize_nvfp4.py y scripts/assemble_checkpoint.py (dentro del repositorio)
-- Resultados sin procesar de evaluación: eval/ (dentro del repositorio)
-- Casos de prueba de herramientas: eval/cases.jsonl y eval/tools.json (dentro del repositorio)
+- Version FP8 oficial: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-FP8
+- Version AWQ oficial: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-AWQ
+- Version GPTQ oficial: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-GPTQ
+- Version int4 oficial: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-int4
+- Herramienta de cuantizacion llm-compressor: https://github.com/vllm-project/llm-compressor
+- Dataset de calibracion ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset de calibracion glaive-function-calling-v2: https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2

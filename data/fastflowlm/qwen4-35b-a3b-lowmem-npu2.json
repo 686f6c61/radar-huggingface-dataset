@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "FastFlowLM/Qwen4-35B-A3B-lowmem-NPU2",
+  "slug": "fastflowlm-qwen4-35b-a3b-lowmem-npu2",
+  "author": "FastFlowLM",
+  "url": "https://huggingface.co/FastFlowLM/Qwen4-35B-A3B-lowmem-NPU2",
+  "created_at": "2026-12-08T21:50:11.000Z",
+  "updated_at": "2026-12-08T21:51:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "flm",
+  "languages": [],
+  "tags": [
+    "flm",
+    "qwen4_moe",
+    "conversational",
+    "moe",
+    "tool-calling",
+    "npu",
+    "fastflowlm",
+    "q4nx",
+    "image-text-to-text",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 38440269556,
+  "storage_human": "38.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "FastFlowLM · FastFlowLM",
+      "url": "https://fastflowlm.com/",
+      "snippet": "FastFlowLM (FLM) delivers a familiar single-command developer experience built exclusively for AMD Ryzen™ AI. Run LLMs with …Read more"
+    },
+    {
+      "title": "GitHub - ROCm/FastFlowLM: Run LLMs on AMD Ryzen™ AI NPUs in …",
+      "url": "https://github.com/ROCm/FastFlowLM",
+      "snippet": "FastFlowLM runs LLMs with Vision, Audio, Embedding, and MoE support on AMD Ryzen™ AI, on both the NPU and the iGPU for full …Read more"
+    },
+    {
+      "title": "Overview · FastFlowLM",
+      "url": "https://fastflowlm.com/docs/",
+      "snippet": "⚡ FastFlowLM (FLM) FLM is the only out-of-box runtime built exclusively for AMD Ryzen™ AI, with both NPU and iGPU support. …Read more"
+    },
+    {
+      "title": "Releases · ROCm/FastFlowLM · GitHub",
+      "url": "https://github.com/ROCm/FastFlowLM/releases",
+      "snippet": "Run LLMs on AMD Ryzen™ AI NPUs in minutes; purpose-built and deeply optimized for the AMD NPUs. - Releases · …Read more"
+    },
+    {
+      "title": "FastFlowLM Joins AMD to Advance AI Inference",
+      "url": "https://www.amd.com/en/blogs/2026/fastflowlm-joins-amd-to-advance-ai-inference.html",
+      "snippet": "Jul 17, 2026 · FastFlowLM developed a lightweight, highly optimized inference software flow that delivers fast, efficient large …Read more"
+    }
+  ]
+}

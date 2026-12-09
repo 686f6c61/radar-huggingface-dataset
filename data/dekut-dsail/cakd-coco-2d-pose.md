@@ -2,103 +2,94 @@
 
 ## Resumen
 
-`cakd-coco-2d-pose` es una familia de modelos ligeros de estimación de pose humana 2D en imágenes, desarrollada por DeKUT-DSAIL. Combina un backbone convolucional propio (`CustomSmallCNN`, con bloques residuales invertidos y atención de canal Squeeze-and-Excitation) con una cabeza `RTMCCHead` que formula la localización de keypoints como una clasificación 1D mediante SimCC (Simulated Coordinate Classification). El resultado es un estimador top-down que recibe un recorte de persona de 192x256 píxeles y devuelve los 17 keypoints del esqueleto COCO.
+cakd-coco-2d-pose es una familia de modelos de estimación de pose 2D en imágenes (detección de keypoints) publicada por DeKUT-DSAIL en Hugging Face. Se compone de tres variantes (`small`, `medium` y `large`) que combinan un backbone convolucional propio (`CustomSmallCNN`) con una cabeza de regresión de keypoints `RTMCCHead`, siguiendo el enfoque top-down característico de la familia RTMPose. El modelo detecta los 17 keypoints del esqueleto COCO (nariz, ojos, orejas, hombros, codos, muñecas, caderas, rodillas y tobillos) sobre un recorte RGB de 192x256 píxeles.
 
-El modelo se publica en tres variantes de capacidad (`small`, `medium` y `large`) que comparten la misma arquitectura PyTorch, con 2,30M, 4,15M y 6,69M de parámetros respectivamente y un coste computacional de entre 0,194 y 0,689 GFLOPs. La variante por defecto, `medium`, alcanza un 69,05% de AP en el split `val2017` de COCO con solo 0,402 GFLOPs, lo que la sitúa en un régimen de eficiencia muy agresivo para su precisión.
+La relevancia de esta publicación reside en su extrema ligereza: la variante por defecto (`medium`) tiene solo 4,15 millones de parámetros y 0,402 GFLOPs, y la mayor (`large`) no supera los 6,69 millones de parámetros con 0,689 GFLOPs. A pesar de ello, alcanza un AP de 69,05 % en COCO para la variante media y 71,51 % para la grande, lo que la sitúa en un rango competitivo para despliegues en dispositivos con recursos limitados. El repositorio ocupa 0,1 GB y los pesos se distribuyen en formato safetensors.
 
-Su relevancia práctica reside en la ausencia de dependencias del ecosistema MMPose: la inferencia funciona con PyTorch, NumPy, OpenCV o Pillow y `safetensors`, sin necesidad de `mmpose`, `mmcv`, `mmengine` ni `transformers`. Esto simplifica el despliegue en entornos de producción y en hardware modesto. Los pesos se distribuyen en formato `safetensors` bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas, y se acompaña de un script de inferencia en PyTorch puro (`pose.py`) que no depende de frameworks de pose externos. No se han publicado datos sobre idiomas ni sobre el proceso de entrenamiento más allá del dataset COCO.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (backbone `CustomSmallCNN` con bloques residuales invertidos y SE) + cabeza `RTMCCHead` con SimCC |
-| Parámetros totales | 2,30M (`small`) / 4,15M (`medium`) / 6,69M (`large`) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 192x256 px) |
-| Tipos de cuantización | no disponible (solo se publican pesos en `safetensors`, presumiblemente fp32/fp16) |
-| Idiomas soportados | no aplica (modelo de visión, sin capacidades lingüísticas) |
+| Arquitectura | CNN personalizada (`CustomSmallCNN`) + cabeza `RTMCCHead` (top-down) |
+| Parametros totales | 2,30 M (`small`), 4,15 M (`medium`), 6,69 M (`large`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 192x256 RGB) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` |
-| Tarea | Estimación de pose humana 2D top-down (17 keypoints COCO) |
-| Entrada | Recorte RGB de 192x256 (ancho x alto), normalización ImageNet |
-| GFLOPs | 0,194 (`small`) / 0,402 (`medium`) / 0,689 (`large`) |
-| Tamaño de fichero | 8,85 MB / 15,93 MB / 25,65 MB |
-| Dataset de evaluación | COCO `val2017` |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El backbone `CustomSmallCNN` es una CNN de cuatro etapas con `depths=(2, 2, 3, 2)`, factor de expansión 3,0 y reducción de canales en los módulos SE de 4. Cada bloque es un residual invertido con atención de canal, un diseño heredado de MobileNetV2 pero con ajustes propios de capacidad. Sobre el backbone se sitúa un `RTMCCHead` con `hidden_dims=256` y `s=128`, que proyecta los mapas de características a dos clasificaciones 1D (eje X y eje Y) con un ratio de división SimCC de 2,0. No hay cuello (neck) intermedio: la cabeza consume directamente la salida del backbone.
+La arquitectura es un pipeline top-down de dos etapas: primero se recorta la región de la persona y después se estiman los keypoints sobre ese recorte de 192x256 píxeles. El backbone es una CNN propia denominada `CustomSmallCNN`, a la que se añade la cabeza `RTMCCHead`, un diseño de regresión de keypoints con atención espacial y ramas de clasificación y regresión coordinadas, habitual en la familia RTMPose. La normalización de entrada usa media `[123.675, 116.28, 103.53]` y desviación típica `[58.395, 57.12, 57.375]`.
 
-La formulación SimCC convierte la regresión de coordenadas en una clasificación sobre bins discretos a lo largo de cada eje, lo que evita el sesgo de cuantización de los mapas de calor tradicionales y reduce el coste de la cabeza. El modelo es top-down: requiere un detector de personas externo que proporcione el recorte, o bien un `bbox` explícito pasado a `predict()`. La model card no detalla el número de tokens ni la composición exacta del dataset de entrenamiento más allá de indicar COCO; tampoco menciona RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión puro.
+El entrenamiento se realizó sobre el dataset COCO, según declara la model card. No se especifican el número de tokens (no aplica), el volumen exacto de imágenes, la composición del dataset ni si hubo fases de ajuste fino, RLHF o DPO. Tampoco se detalla la estrategia de aumento de datos ni la función de pérdida. La innovación técnica destacable es la relación entre precisión y coste computacional: la variante `large` logra 71,51 % de AP con solo 0,689 GFLOPs, lo que la hace apta para inferencia en tiempo real en hardware modesto.
 
 ## Capacidades
 
-- Detección de 17 keypoints del esqueleto COCO: nariz, ojos, orejas, hombros, codos, muñecas, caderas, rodillas y tobillos.
-- Estimación de pose 2D top-down sobre recortes de persona de 192x256 píxeles.
-- Salida de coordenadas y puntuaciones de confianza por keypoint, con opción de visualización superpuesta (`return_vis=True`).
-- Inferencia standalone sin MMPose: solo PyTorch, NumPy, OpenCV/Pillow y `safetensors`.
-- Tres variantes de capacidad intercambiables mediante el parámetro `variant`.
-- Aceptación de un `bbox` externo para integración con detectores de persona de terceros.
+- Estimación de pose 2D de una persona sobre recortes RGB de 192x256 píxeles.
+- Detección de los 17 keypoints del esqueleto COCO: nariz, ojos, orejas, hombros, codos, muñecas, caderas, rodillas y tobillos.
+- Salida de coordenadas de keypoints y puntuaciones de confianza por punto.
+- Tres variantes de tamaño (`small`, `medium`, `large`) seleccionables en tiempo de carga.
+- Función auxiliar `draw_pose` para renderizar el esqueleto COCO con paleta de colores sobre la imagen original.
+- Inferencia en PyTorch puro sin dependencias de frameworks de pose de terceros.
 - No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Análisis deportivo automatizado: el modelo procesa recortes de atletas extraídos por un detector y devuelve la pose por fotograma para calcular ángulos articulares, simetría y trayectorias en vídeo. La variante `medium` ofrece un equilibrio adecuado entre precisión (69,05% AP) y coste (0,402 GFLOPs) para pipelines en tiempo casi real.
-- Monitorización de ergonomía en puestos de trabajo: con una cámara fija y un detector de personas, el modelo estima la postura de los empleados y permite alertar sobre posiciones de riesgo (flexión de tronco, elevación de hombros) sin enviar vídeo a la nube, dado que la inferencia cabe en CPU.
-- Control de calidad en gimnasios y entrenamiento personal: la variante `large` (71,51% AP) se usa para validar la ejecución de ejercicios (sentadillas, flexiones) comparando keypoints contra plantillas de referencia.
-- Animación y captura de movimiento de bajo coste: el modelo alimenta rigs 2D en herramientas de animación o avatares en tiempo real a partir de webcam, gracias a los 15,93 MB de pesos de la variante por defecto y a la ausencia de dependencias pesadas.
-- Robótica e interacción humano-robot: la pose estimada sirve para que un brazo robótico o un sistema de seguimiento ajuste su comportamiento respecto a la posición de las personas en el entorno, con latencia baja al ejecutarse en GPU de gama media o incluso en CPU.
-- Investigación en visión por computador: las tres variantes con la misma arquitectura permiten estudiar el compromiso precisión/coste de forma controlada, y el código `pose.py` autocontenido facilita la experimentación y el fine-tuning sobre otros datasets de keypoints.
-- Análisis de vídeo de vigilancia o aforo: combinado con un detector, el modelo extrae poses para estimar orientación, gestos o caídas en entornos controlados, con despliegue en edge gracias al reducido tamaño de los pesos.
+- Análisis deportivo automatizado: el modelo puede estimar la postura de un atleta en cada fotograma de un vídeo de entrenamiento y calcular ángulos articulares para evaluar la técnica, gracias a su bajo coste (0,402 GFLOPs en la variante media) que permite procesar secuencias a alta frecuencia.
+- Seguridad y ergonomía en el puesto de trabajo: integrado en una cámara fija, detecta posturas forzadas o repetitivas de los trabajadores y genera alertas cuando los ángulos de hombros, codos o rodillas superan umbrales ergonómicos.
+- Rehabilitación y fisioterapia: el modelo registra la ejecución de ejercicios por parte del paciente y compara los keypoints con una plantilla de referencia para dar retroalimentación correctiva en tiempo real.
+- Animación y captura de movimiento de bajo coste: a partir de una webcam o de vídeo grabado con un móvil, se extraen los keypoints y se trasladan a un rig 2D o 3D para animación de personajes sin necesidad de trajes de captura.
+- Control de calidad en fabricación: verificación de la postura de operarios en líneas de montaje para detectar gestos inseguros o incumplimientos de protocolo, desplegando la variante `small` en dispositivos embebidos.
+- Investigación en visión por computador: modelo de referencia ligero para experimentos de estimación de pose con recursos limitados, útil para ablaciones y comparaciones con RTMPose u otros modelos top-down.
+- Aplicaciones de realidad aumentada: superposición de efectos o filtros que siguen el esqueleto del usuario en tiempo real en dispositivos móviles, donde el reducido tamaño del modelo (2,30 M de parámetros en `small`) facilita la ejecución en el dispositivo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre COCO `val2017` con entrada 256x192:
+Resultados publicados en la model card sobre COCO (entrada 192x256):
 
-| Variante | Params | GFLOPs | AP | AP50 | AP75 | AP (M) | AP (L) | AR |
-|---|---|---|---|---|---|---|---|---|
-| `small` | 2,30M | 0,194 | 63,62% | 88,47% | 71,17% | 60,80% | 67,90% | 66,62% |
-| `medium` (por defecto) | 4,15M | 0,402 | 69,05% | 90,62% | 76,57% | 65,96% | 73,99% | 71,96% |
-| `large` | 6,69M | 0,689 | 71,51% | 91,58% | 78,58% | 68,23% | 76,65% | 74,27% |
+| Variante | Parametros | GFLOPs | AP | AP50 | AP75 | AR |
+|---|---|---|---|---|---|---|
+| `small` | 2,30 M | 0,194 | 63,62 % | 88,47 % | 71,17 % | 66,62 % |
+| `medium` (por defecto) | 4,15 M | 0,402 | 69,05 % | 90,62 % | 76,57 % | 71,96 % |
+| `large` | 6,69 M | 0,689 | 71,51 % | 91,58 % | 78,58 % | 74,27 % |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, en otros datasets como MPII o CrowdPose) en la información disponible.
+No se han publicado en la información disponible resultados comparativos con otros modelos (RTMPose, YOLO-Pose, etc.) ni métricas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para cualquiera de las tres variantes, dado el reducido número de parámetros (máximo 6,69M) y la entrada de 192x256. En la práctica, el cuello de botella es el detector de personas externo, no este modelo.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. Para lotes grandes, una GPU de gama media ya satura el rendimiento.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU y en CPU, gracias al bajo coste computacional (0,194-0,689 GFLOPs por recorte).
-- Opciones de despliegue: PyTorch nativo (recomendado por el autor), exportación a ONNX o TorchScript para servir con ONNX Runtime o TensorRT, y ejecución en CPU con OpenCV DNN si se exporta. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no se publican cifras concretas. Por el orden de GFLOPs, se espera un throughput de miles de recortes por segundo en GPU moderna y de decenas a centenares por segundo en CPU, pero son estimaciones no confirmadas por el autor.
+- VRAM estimada para inferencia: inferior a 1 GB en todas las variantes; el modelo completo en safetensors ocupa 0,1 GB en disco.
+- GPU recomendadas: cualquier GPU moderna es suficiente; una NVIDIA T4, RTX 3060 o superior ofrece holgura para procesar vídeo en tiempo real.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1650, RTX 2050 y similares, e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: inferencia nativa en PyTorch mediante el script `pose.py` del repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; los GFLOPs (0,194 a 0,689) sugieren latencias de milisegundos en GPU de gama media, pero no se confirma con mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Entrada | AP COCO val2017 | Licencia | Dependencias |
-|---|---|---|---|---|---|
-| `cakd-coco-2d-pose` medium | 4,15M | 192x256 | 69,05% | Apache 2.0 | PyTorch + safetensors |
-| `cakd-coco-2d-pose` large | 6,69M | 192x256 | 71,51% | Apache 2.0 | PyTorch + safetensors |
-| RTMPose-m (referencia MMPose) | ~13,6M | 256x192 | ~75,8% | Apache 2.0 | MMPose/mmcv/mmengine |
-| RTMPose-s (referencia MMPose) | ~5,5M | 256x192 | ~72,2% | Apache 2.0 | MMPose/mmcv/mmengine |
+No se dispone de datos comparativos publicados en la información proporcionada. Como referencia cualitativa, la familia se sitúa en la categoría de estimadores top-down ligeros, comparable en filosofía a RTMPose (de la que toma la cabeza `RTMCCHead`), pero no se dispone de cifras de parámetros, contexto ni rendimiento de esos modelos en esta ficha, por lo que no se incluye tabla comparativa.
 
-Los datos de RTMPose provienen de la documentación pública de MMPose y se incluyen como referencia de categoría; no forman parte de la información proporcionada por el autor de este modelo. La comparativa directa no está disponible en la model card.
+| Modelo | Parametros | Contexto | AP (COCO) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cakd-coco-2d-pose (large) | 6,69 M | no aplica | 71,51 % | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo top-down: requiere un detector de personas externo o un `bbox` explícito; no detecta personas por sí mismo.
-- Solo reconoce las 17 articulaciones del esqueleto COCO; no cubre keypoints de manos, cara detallada ni cuerpo completo con mayor granularidad.
-- Rendimiento dependiente de la calidad del recorte: oclusiones, personas truncadas o recortes mal ajustados degradan la precisión de forma notable.
-- Entrenado y evaluado únicamente en COCO; el rendimiento en dominios distintos (vigilancia aérea, deportes extremos, imágenes térmicas) no está documentado y puede ser inferior.
-- No se han publicado análisis de sesgos por género, tono de piel, edad o complexión; es un riesgo conocido en modelos de pose entrenados con COCO.
-- Riesgo de falsos positivos en keypoints ocluidos: la formulación SimCC siempre devuelve una posición por articulación, por lo que conviene filtrar por la puntuación de confianza.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero no se documentan garantías ni soporte del autor.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin validación comunitaria ni issues públicos conocidos.
-- Fecha de creación indicada como 2026-12-03: conviene verificar la integridad y procedencia de los pesos antes de usarlos en producción.
+- Modelo top-down: requiere que la región de la persona haya sido recortada previamente; no detecta personas por sí mismo ni gestiona escenas con múltiples personas sin un detector externo.
+- Entrenado exclusivamente sobre COCO; puede degradarse en dominios distintos (imágenes médicas, deportes extremos, iluminación no convencional) sin ajuste fino.
+- Resolución de entrada fija de 192x256 píxeles: keypoints en personas muy pequeñas o muy grandes respecto al recorte pueden perder precisión.
+- No se han documentado sesgos demográficos ni análisis de equidad; como todo modelo entrenado en COCO, puede presentar diferencias de precisión según complexión, ropa o etnia.
+- Riesgo de falsos positivos en keypoints ocluidos: las puntuaciones de confianza deben usarse para filtrar detecciones poco fiables en producción.
+- No hay información sobre cuantización ni sobre optimizaciones para despliegue en dispositivos móviles.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la fecha de creación del repositorio (2026-12-03) y el reducido número de descargas (37) indican que se trata de una publicación reciente y poco validada por la comunidad.
+- No se han publicado resultados de benchmarks frente a alternativas, por lo que la comparación de rendimiento debe hacerse con cautela.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DeKUT-DSAIL/cakd-coco-2d-pose
-- Código de inferencia (`pose.py`): https://huggingface.co/DeKUT-DSAIL/cakd-coco-2d-pose/blob/main/pose.py
-- Pesos: https://huggingface.co/DeKUT-DSAIL/cakd-coco-2d-pose/tree/main/models
+- Repositorio de pesos y script de inferencia: incluido en el propio repositorio de Hugging Face (carpeta `models/` y archivo `pose.py`)
 - Dataset COCO: https://cocodataset.org
-- Repositorio de referencia RTMPose (MMPose): https://github.com/open-mmlab/mmpose
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web realizada.

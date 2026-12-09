@@ -5,7 +5,7 @@
   "author": "DavidAU",
   "url": "https://huggingface.co/DavidAU/Inkling-2-Mini-26B-A1.5B-Warp-Speed-DECKARD-Heretic-Turbo-Brilliance-50X-V2-AGI-gguf",
   "created_at": "2026-12-02T02:36:07.000Z",
-  "updated_at": "2026-12-04T01:27:21.000Z",
+  "updated_at": "2026-12-08T22:33:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -58,8 +58,8 @@
     "region:us",
     "conversational"
   ],
-  "likes": 18,
-  "downloads_30d": 7638,
+  "likes": 19,
+  "downloads_30d": 7948,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
@@ -76,8 +76,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DavidAU/Inkling-2-Mini-26B-A1.5B-Warp-Speed-DECKARD-Heretic-Turbo-Brilliance-V2.0-50X-GGUF",
+  "renamed_at": "2026-12-09T02:53:01.077Z",
   "benchmarks": [],
   "sources": []
 }

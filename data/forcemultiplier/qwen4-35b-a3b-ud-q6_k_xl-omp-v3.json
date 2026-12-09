@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "forcemultiplier/Qwen4-35B-A3B-UD-Q6_K_XL-omp-v3",
+  "slug": "forcemultiplier-qwen4-35b-a3b-ud-q6_k_xl-omp-v3",
+  "author": "forcemultiplier",
+  "url": "https://huggingface.co/forcemultiplier/Qwen4-35B-A3B-UD-Q6_K_XL-omp-v3",
+  "created_at": "2026-12-09T04:14:58.000Z",
+  "updated_at": "2026-12-09T04:16:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 35037607040,
+  "parameters_human": "35.04B",
+  "storage_bytes": 29535837312,
+  "storage_human": "29.5 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

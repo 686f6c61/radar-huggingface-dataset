@@ -1,0 +1,89 @@
+{
+  "schema": 2,
+  "id": "atlantica/atlantica-asr-1.0",
+  "slug": "atlantica-atlantica-asr-1-0",
+  "author": "atlantica",
+  "url": "https://huggingface.co/atlantica/atlantica-asr-1.0",
+  "created_at": "2026-12-09T01:53:26.000Z",
+  "updated_at": "2026-12-09T01:53:27.000Z",
+  "license": "atlantica-terms",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ary",
+    "zgh",
+    "tzm",
+    "shi",
+    "rif",
+    "ar",
+    "fr",
+    "en"
+  ],
+  "tags": [
+    "morocco",
+    "darija",
+    "tamazight",
+    "amazigh",
+    "tifinagh",
+    "arabic",
+    "speech-to-text",
+    "asr",
+    "realtime",
+    "streaming",
+    "code-switching",
+    "atlantica",
+    "automatic-speech-recognition",
+    "ary",
+    "zgh",
+    "tzm",
+    "shi",
+    "rif",
+    "ar",
+    "fr",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Salon Atlantica - Les 12, 13 et 14 octobre 2027 à Niort",
+      "url": "https://www.salon-atlantica.fr/",
+      "snippet": "Pour vivre la meilleure expérience possible sur le salon Atlantica, ne restez pas sans réponses à vos questions. Nos équipes sont là …"
+    },
+    {
+      "title": "Atlantica - Powering the energy transition",
+      "url": "https://atlantica.com/",
+      "snippet": "Atlantica is a sustainable infrastructure company, engaged across the entire project lifecycle, from origination and development to …"
+    },
+    {
+      "title": "Les exposants - Salon Atlantica",
+      "url": "https://www.salon-atlantica.fr/liste-des-exposants/",
+      "snippet": "Les exposants Les exposants 2025 Retrouvez prochainement les exposants de l’édition 2025 et leurs produits"
+    },
+    {
+      "title": "Atlantica Europe sur Steam",
+      "url": "https://store.steampowered.com/app/1563940/Atlantica_Europe/?l=french",
+      "snippet": "Atlantica Europe est un jeu de rôle en ligne massivement multijoueur, de type free-to-play, doté d'un système de combat tactique. …"
+    }
+  ]
+}

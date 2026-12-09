@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenRAL/rskill-rtdetr_v2_r50vd-any-coco",
+  "renamed_at": "2026-12-09T04:24:50.634Z",
   "benchmarks": [],
   "sources": []
 }

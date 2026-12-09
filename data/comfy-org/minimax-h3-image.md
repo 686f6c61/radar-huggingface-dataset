@@ -2,49 +2,50 @@
 
 ## Resumen
 
-MiniMax-H3-Image es un modelo de difusion texto-a-imagen desarrollado por MiniMax y reempaquetado por Comfy-Org en formato de archivo unico para su uso directo en ComfyUI. El repositorio que nos ocupa no contiene los pesos originales en su formato nativo, sino una conversion lista para cargar en el nodo de modelos de difusion de ComfyUI, junto con los codificadores de texto y el VAE necesarios para completar el pipeline. El modelo resuelve la generacion de imagenes a partir de descripciones textuales, ademas de tareas derivadas como edicion de imagen y sustitucion de personajes, segun los flujos de trabajo oficiales publicados por Comfy-Org.
+MiniMax-H3-Image es un modelo de difusion texto-a-imagen desarrollado por MiniMax y reempaquetado por Comfy-Org para su uso directo en ComfyUI. Este repositorio no contiene el modelo original, sino los pesos convertidos al formato de archivo unico que consume el nodo de difusion de ComfyUI, junto con los codificadores de texto y el VAE necesarios para completar el pipeline. El modelo base es `MiniMaxAI/MiniMax-H3-Image`, y existe un repositorio complementario de prompt enhancer (`MiniMaxAI/MiniMax-H3-Image-PE`) que aporta un modelo Qwen afinado para reescribir prompts antes de la generacion.
 
-La relevancia de esta ficha radica en que el repositorio acumula mas de cuatro millones de descargas y 781 likes, lo que lo situa entre los recursos de generacion de imagen mas utilizados del ecosistema ComfyUI. El paquete incluye componentes auxiliares especificos: un codificador de texto basado en la familia Qwen (variantes de 9B y 27B, esta ultima orientada a la mejora de prompts) y un codificador visual Qwen3-VL de 32B para el modo de edicion. El VAE se distribuye en fp16.
+La relevancia practica del repositorio radica en que elimina la friccion de integracion: los archivos ya estan podados y cuantizados en cuatro variantes (bf16, int8 con convrot, nvfp4 y w4a8), de modo que el usuario elige el equilibrio entre fidelidad y huella de VRAM sin tener que convertir pesos. El repo pesa 172,8 GB e incluye tambien codificadores de texto Qwen en varias cuantizaciones, lo que refleja un pipeline completo de generacion y edicion de imagenes.
 
-La licencia es una licencia comunitaria propia de MiniMax para H3 Image, distinta de la del modelo MiniMax H3 original, e introduce umbrales de facturacion anual y restricciones para servicios alojados a terceros. El tamano total del repositorio es de 160,3 GB, lo que refleja la presencia de multiples variantes de codificadores de texto en distintas cuantizaciones.
+No se dispone de informacion publica en esta ficha sobre el numero de parametros del difusor, la longitud de contexto textual soportada ni los idiomas, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para texto-a-imagen (detalles internos no disponibles) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Incluye variantes int8, w4a8 GPTQ, nvfp4 AWQ y fp16 segun los nombres de archivo del repositorio |
-| Idiomas soportados | No disponible |
-| Licencia | minimax-h3-image-community-license-agreement (licencia propia, distinta de la de MiniMax H3) |
-| Formato de pesos | safetensors (archivo unico de difusion, codificadores de texto y VAE por separado) |
+| Arquitectura | modelo de difusion (diffusion-single-file) para texto-a-imagen; detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16, int8 (convrot), nvfp4, w4a8 |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-image-community-license-agreement |
+| Formato de pesos | safetensors (archivo unico para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo de difusion en la informacion proporcionada. El repositorio se distribuye como `diffusion-single-file`, es decir, un unico archivo de pesos del modelo de difusion (`minimax_h3_image_pruned_int8_convrot.safetensors`) que incorpora una version podada y cuantizada a int8. El pipeline declarado es `text-to-image`, y el modelo base de referencia es `MiniMaxAI/MiniMax-H3-Image`, del que este repositorio es un reempaquetado.
+El repositorio es un reempaquetado para ComfyUI del modelo MiniMax-H3-Image, un difusor texto-a-imagen. La model card no describe la arquitectura interna (tipo de backbone, mecanismo de atencion, uso de transformers o hibridos), el volumen de datos de entrenamiento ni si hubo etapas de alineacion como RLHF o DPO. Lo que si se documenta es la estructura del pipeline: un difusor principal, un VAE en fp16 y varios codificadores de texto basados en la familia Qwen (Qwen3.5 de 9B en w4a8, Qwen3-VL de 32B en int8 convrot y nvfp4 AWQ, y un Qwen3.8 de 27B especifico del prompt enhancer).
 
-El ecosistema de componentes que acompana al modelo sugiere una arquitectura compuesta: un modelo de difusion principal, un VAE en fp16 (`minimax_h3_image_vae_fp16.safetensors`) y varios codificadores de texto de la familia Qwen. Para la generacion texto-a-imagen se emplea `qwen3.5_9b_w4a8_gptq.safetensors` como codificador de texto, mientras que para la mejora de prompts se recomienda `qwen3.8_27b_minimax_h3_image_pe_w4a8_gptq.safetensors`. Para tareas de edicion de imagen se incluyen codificadores visuales Qwen3-VL de 32B en dos variantes (`int8_convrot` y `nvfp4_awq`). No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La innovacion operativa destacable es la disponibilidad de pesos podados y cuantizados de fabrica en cuatro precisiones, incluida nvfp4, orientada a GPUs Blackwell, y w4a8, que reduce el peso del difusor manteniendo activaciones en 8 bits. El repositorio incluye ademas flujos de trabajo oficiales para edicion de imagen, texto-a-imagen y character swap, lo que sugiere que el modelo soporta tanto generacion pura como edicion condicionada por imagen de referencia.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto (text-to-image), con soporte de mejora de prompt mediante un modelo Qwen dedicado y prompts de sistema oficiales.
-- Edicion de imagen (image edit), segun el flujo de trabajo oficial `image_minimax_h3_image_edit.json`.
-- Sustitucion de personajes (character swap), segun el flujo de trabajo oficial `image_minimax_h3_image_character_swap.json`, que permite reemplazar un personaje en una imagen existente por otro.
-- Integracion nativa con ComfyUI mediante nodos de carga de modelos de difusion, codificadores de texto y VAE.
-- Soporte de multiples cuantizaciones para adaptar el consumo de memoria: int8, w4a8 GPTQ, nvfp4 AWQ y fp16.
-- No se dispone de informacion sobre soporte de tool calling, capacidades de agente, razonamiento multi-paso ni capacidades multilingues, al tratarse de un modelo de generacion de imagen.
+- Generacion de imagenes a partir de descripciones textuales (text-to-image).
+- Edicion de imagen guiada por prompt, segun el workflow oficial "Image Edit".
+- Intercambio de personajes (character swap) manteniendo la identidad del sujeto, segun el workflow oficial.
+- Mejora de prompts mediante un modelo dedicado (prompt enhancer) con system prompts oficiales para T2I.
+- Soporte de multiples codificadores de texto de la familia Qwen, incluido un modelo vision-lenguaje (Qwen3-VL 32B), lo que sugiere capacidad de condicionamiento multimodal en el pipeline.
+- Integracion nativa con ComfyUI mediante archivos de difusion de formato unico.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, por tratarse de un modelo generativo de imagenes.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para articulos y blogs: el modelo recibe un prompt descriptivo y produce una imagen coherente con el texto, lo que permite automatizar la creacion de cabeceras y material grafico sin intervencion manual.
-- Creacion de assets para videojuegos y prototipado visual: los flujos de trabajo de ComfyUI permiten iterar rapidamente sobre conceptos de personajes y entornos, usando la mejora de prompt con el modelo Qwen de 27B para obtener descripciones mas ricas.
-- Edicion de imagenes existentes: el flujo `image_minimax_h3_image_edit.json` permite modificar imagenes ya generadas o aportadas por el usuario, util para retoques y variaciones sobre un diseno base.
-- Sustitucion de personajes en material grafico: el flujo `character_swap` permite reemplazar un personaje por otro en una imagen, adecuado para campanas de marketing con variaciones de modelo o para pruebas de vestuario y estilo.
-- Generacion de imagenes de producto para comercio electronico: a partir de descripciones textuales se pueden producir imagenes de catalogo, y el modo de edicion permite ajustar fondos o detalles sin rehacer la composicion.
-- Automatizacion de pipelines creativos en ComfyUI: al tratarse de un archivo unico de difusion con codificadores y VAE separados, se puede integrar en flujos de trabajo por lotes que generen cientos de imagenes con distintos prompts y semillas.
-- Experimentacion e investigacion en generacion de imagen: la disponibilidad de varias cuantizaciones (int8, w4a8, nvfp4) permite comparar calidad y consumo de memoria en distintos entornos de hardware.
+- Generacion de ilustraciones para articulos y documentacion tecnica: el workflow T2I permite producir imagenes coherentes con descripciones detalladas, y el prompt enhancer reescribe la entrada para mejorar la fidelidad del resultado.
+- Edicion de imagenes en produccion editorial: el workflow "Image Edit" permite modificar una imagen existente mediante instrucciones en lenguaje natural, util para retoques sin salir de ComfyUI.
+- Creacion de personajes consistentes en series de contenido: el workflow "Character Swap" sustituye la identidad de un personaje manteniendo composicion y estilo, adecuado para comics, storyboards o campanas.
+- Prototipado rapido de conceptos visuales en estudios de diseno: con la variante nvfp4 o w4a8 se reduce la VRAM necesaria, lo que permite iterar en estaciones de trabajo con GPUs de gama alta consumer.
+- Generacion de material grafico para videojuegos indie: assets de concepto, iconos y variaciones de personaje a partir de prompts, integrados en un pipeline de ComfyUI con nodos de postproceso.
+- Automatizacion de contenido para marketing: generacion por lotes de variantes de una imagen base usando el mismo pipeline y el prompt enhancer para mantener calidad consistente entre ejecuciones.
+- Investigacion en difusion: al ofrecer pesos en bf16, int8, nvfp4 y w4a8 del mismo modelo, sirve para estudiar el impacto de la cuantizacion en la calidad visual con una base controlada.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 160,3 GB, pero no es necesario descargar todos los archivos: el modelo de difusion principal, un codificador de texto y el VAE son suficientes para texto-a-imagen.
-- El modelo de difusion se distribuye en una variante podada y cuantizada a int8 (`minimax_h3_image_pruned_int8_convrot.safetensors`), lo que reduce el consumo de VRAM respecto a una version en fp16, aunque no se especifica el tamano exacto de este archivo.
-- El VAE se distribuye en fp16 (`minimax_h3_image_vae_fp16.safetensors`).
-- El codificador de texto para texto-a-imagen es `qwen3.5_9b_w4a8_gptq.safetensors`, una cuantizacion w4a8 GPTQ de un modelo de 9B, lo que sugiere un consumo de memoria moderado para este componente.
-- Para edicion de imagen se requiere ademas un codificador visual Qwen3-VL de 32B, disponible en int8 y en nvfp4 AWQ; la variante nvfp4 esta pensada para GPUs con soporte de ese formato.
-- No se dispone de informacion sobre VRAM total estimada, GPUs recomendadas, latencia ni throughput.
-- Opciones de despliegue: ComfyUI es el entorno de referencia, con flujos de trabajo oficiales publicados en el repositorio de plantillas de Comfy-Org. No se indica soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de difusion de este tipo.
+- VRAM estimada para inferencia: no disponible de forma oficial. El repo completo ocupa 172,8 GB, pero ese tamano incluye todas las variantes de difusor, codificadores y VAE; la huella real depende de la variante elegida.
+- Variante bf16: mayor fidelidad y mayor consumo de VRAM; requiere GPUs de datacenter o workstation (A100, H100, L40S) o GPUs consumer de gama alta con suficiente memoria.
+- Variante int8 (convrot): compromiso entre calidad y memoria, apta para GPUs con soporte de kernels int8.
+- Variante nvfp4: pensada para GPUs Blackwell con soporte nativo de FP4; en arquitecturas anteriores puede no ser utilizable.
+- Variante w4a8: la mas ligera de las documentadas, orientada a reducir el peso del difusor y facilitar el despliegue en GPUs consumer.
+- Codificadores de texto: Qwen3.5 9B (w4a8), Qwen3-VL 32B (int8 y nvfp4) y Qwen3.8 27B para el prompt enhancer; el codificador de 32B es el que mas VRAM exige y condiciona el requisito total del pipeline.
+- Opciones de despliegue: ComfyUI es el entorno soportado de forma nativa; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones tecnicas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia de categoria, este modelo compite con otros modelos de difusion texto-a-imagen disponibles en ComfyUI, pero no se aportan parametros, contexto ni rendimiento de alternativas concretas.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MiniMax-H3-Image (este repositorio) | No disponible | No disponible | Licencia comunitaria MiniMax H3 Image | Hugging Face (Comfy-Org) |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoria, por lo que no es posible establecer una comparacion rigurosa sin inventar cifras.
 
 ## Limitaciones y advertencias
 
-- La licencia `minimax-h3-image-community-license-agreement` es distinta de la del modelo MiniMax H3 original y exige autorizacion previa por escrito de MiniMax si los ingresos anualizados del usuario o sus filiales superan 1 millon de USD, o si se ofrecen servicios alojados a terceros.
-- Es necesario solicitar autorizacion a traves de https://platform.minimax.io/license en los supuestos anteriores; el uso comercial por encima de ese umbral no esta cubierto por la licencia por defecto.
-- No se dispone de informacion sobre sesgos conocidos del modelo.
-- No se dispone de informacion sobre la tasa de alucinacion o fidelidad al prompt.
-- No se dispone de informacion sobre limitaciones de idioma; el campo de idiomas no esta disponible en la model card.
-- El repositorio es un reempaquetado para ComfyUI; para detalles tecnicos completos, condiciones de uso y posibles actualizaciones debe consultarse el repositorio original de MiniMax.
-- El tamano total del repositorio (160,3 GB) puede suponer un coste de almacenamiento y descarga considerable si se clonan todos los archivos.
-- La calidad de los resultados depende en buena medida de la mejora de prompt con el modelo Qwen de 27B y de los prompts de sistema oficiales; omitir este paso puede degradar la fidelidad de la imagen generada.
+- La licencia `minimax-h3-image-community-license-agreement` es distinta de la licencia del MiniMax H3 original y exige autorizacion previa por escrito de MiniMax si los ingresos anualizados del usuario o sus afiliados superan 1 millon de USD, o si se ofrece un servicio alojado a terceros.
+- El uso comercial por encima de ese umbral o como servicio gestionado requiere solicitud a traves de https://platform.minimax.io/license.
+- No se documentan sesgos conocidos del modelo ni evaluaciones de sesgo en la informacion disponible.
+- Riesgo de alucinacion visual: como todo difusor texto-a-imagen, puede generar detalles incoherentes, anatomia incorrecta o texto ilegible en las imagenes; no hay datos publicados de tasas de error.
+- No se dispone de informacion sobre idiomas soportados ni sobre el comportamiento del codificador de texto con prompts en castellano.
+- Las variantes nvfp4 requieren hardware Blackwell; usarlas en GPUs sin soporte FP4 puede degradar el rendimiento o impedir la ejecucion.
+- El tamano del repositorio (172,8 GB) implica un coste de almacenamiento y descarga considerable; conviene descargar solo los archivos de la variante elegida.
+- El prompt enhancer es un componente separado; omitirlo puede reducir la calidad de los resultados, segun la recomendacion del autor.
 
 ## Enlaces
 
 - Repositorio de Hugging Face: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
-- Repositorio original del modelo: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Repositorio del Prompt Enhancer: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image-PE
-- Prompts de sistema oficiales para T2I: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image-PE/tree/main/prompt
+- Modelo original: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
+- Prompt enhancer: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image-PE
+- System prompts oficiales para T2I: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image-PE/tree/main/prompt
 - Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
-- Solicitud de autorizacion de licencia: https://platform.minimax.io/license
-- Flujo de trabajo Image Edit: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_minimax_h3_image_edit.json
-- Flujo de trabajo Text to Image: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_minimax_h3_image_t2i.json
-- Flujo de trabajo Character Swap: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_minimax_h3_image_character_swap.json
+- Solicitud de licencia comercial: https://platform.minimax.io/license
+- Workflow Image Edit: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_minimax_h3_image_edit.json
+- Workflow Text to Image: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_minimax_h3_image_t2i.json
+- Workflow Character Swap: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_minimax_h3_image_character_swap.json

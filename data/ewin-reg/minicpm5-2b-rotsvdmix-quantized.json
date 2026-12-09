@@ -72,32 +72,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Gestion des voyages d'affaires | Amadeus Cytric: Plateforme de gestion ...",
-      "url": "https://amadeus.com/fr/cytric/overview",
-      "snippet": "Simplifiez la gestion des voyages d'affaires avec Amadeus Cytric. Gagnez du temps et améliorez la satisfaction des employés grâce …"
+      "task": "Language Modeling",
+      "dataset": "WikiText-2 (Test Split)",
+      "metric": "Perplexity (PPL)",
+      "value": 20.92
     },
     {
-      "title": "Amadeus Cytric",
-      "url": "https://swp-cyt-prd01-app01.cytric.net/",
-      "snippet": "Amadeus Cytric is a platform that requires JavaScript to operate."
+      "task": "Language Modeling",
+      "dataset": "WikiText-2 (Test Split)",
+      "metric": "Logit Cosine Similarity",
+      "value": 0.987
     },
     {
-      "title": "Corporate Travel Solutions | Amadeus Cytric: Travel & Expense Software",
-      "url": "https://amadeus.com/en/cytric/overview",
-      "snippet": "Aug 12, 2026 · Simplify corporate travel, expense and invoice management with Amadeus Cytric. Save time, reduce cost, and …"
+      "task": "Language Modeling",
+      "dataset": "WikiText-2 (Test Split)",
+      "metric": "Top-1 Token Match",
+      "value": 0.96
     },
     {
-      "title": "Sytric Website",
-      "url": "http://www.sytric.free.fr/",
-      "snippet": "Sytric Website ... Sytric Website"
-    },
-    {
-      "title": "Sytric - Inodesign group",
-      "url": "https://inodesign-group.com/sytric/",
-      "snippet": "Une expertise de pointe dans l’électronique Étude – Optimisation R&D Notre équipe spécialisée dans les défis technologiques vous …"
+      "task": "Language Modeling",
+      "dataset": "WikiText-2 (Test Split)",
+      "metric": "Top-5 Token Overlap",
+      "value": 1
     }
-  ]
+  ],
+  "sources": []
 }

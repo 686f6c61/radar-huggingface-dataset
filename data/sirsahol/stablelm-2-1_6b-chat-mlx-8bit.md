@@ -2,117 +2,105 @@
 
 ## Resumen
 
-SirSahOl/stablelm-2-1_6b-chat-mlx-8bit es una conversion a formato MLX con cuantizacion de 8 bits del modelo stabilityai/stablelm-2-1_6b, publicada por el usuario SirSahOl para su ejecucion en Apple Silicon. No se trata de un modelo nuevo ni de un ajuste fino: es una conversion weight-only de 1.644.515.328 parametros (~1,6 B) que conserva la arquitectura y el comportamiento del modelo base y solo cambia la representacion numerica de los pesos para reducir el uso de memoria unificada.
+stablelm-2-1_6b-chat-mlx-8bit es una conversion cuantizada a 8 bits del modelo StableLM 2 1.6B Chat de Stability AI, realizada por el usuario SirSahOl y publicada en formato MLX, el framework de inferencia nativo de Apple para sus chips de la serie M. El modelo original es un transformer causal de 1.644.515.328 parametros (aproximadamente 1.6B) con una ventana de contexto de 4096 tokens, disenado para generacion de texto y conversacion multilingue. Esta version concreta empaqueta los pesos en safetensors con cuantizacion de 8 bits (8.25 bits por peso de media) para ejecutarse de forma nativa en la GPU unificada de los Apple Silicon.
 
-El problema que resuelve es practico: el modelo original en precision completa ocupa aproximadamente 3,2 GB de pesos, mientras que esta version de 8 bits ocupa alrededor de 1,6 GB (el repositorio pesa 1,7 GB), lo que permite ejecutarlo en Macs con 16-32 GB de memoria unificada manteniendo una calidad cercana a la original. La conversion se realizo con mlx-lm 0.31.3 en 8,31 segundos y esta pensada para el ecosistema MLX de Apple, no para CUDA.
+La relevancia de esta ficha es practica: permite ejecutar un modelo conversacional de 1.6B en un portatil o Mac mini con tan solo 8 GB de memoria unificada, con un footprint activo de aproximadamente 2.1 GB. Al estar cuantizado a 8 bits en lugar de 4, conserva mejor la calidad de razonamiento y generacion de codigo, a costa de duplicar el uso de memoria respecto a la variante de 4 bits del mismo autor. Es una opcion sensata para desarrolladores que trabajan en macOS y quieren un asistente local sin depender de la nube.
 
-Su relevancia es la de un artefacto de infraestructura mas que la de un modelo de vanguardia: permite disponer de un modelo de ~1,6 B ejecutable en local, sin conexion y sin enviar datos a terceros, con latencias medidas de 33,52 ms hasta el primer token y 29,85 tokens por segundo sobre un Apple M1 con 8 GB. El repositorio no tiene descargas ni likes y no incluye datos de benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que debe tratarse como una conversion reciente y sin validacion comunitaria.
+El modelo base pertenece a la familia StableLM 2, entrenada sobre una mezcla de datasets abiertos (Falcon-RefinedWeb, RedPajama-Data-1T, CulturaX, Pile v2, StarCoderData) y con datos verificados comercialmente. La licencia del modelo base es "other" (Stability AI Community License), lo que condiciona el uso comercial segun el tamano de la organizacion. Esta conversion hereda esa licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only heredada de stabilityai/stablelm-2-1_6b; no detallada en la model card de esta conversion |
-| Parametros totales | 1.644.515.328 (~1,6 B) |
-| Longitud de contexto | no disponible; la model card advierte de degradacion con contextos superiores a 8K tokens |
-| Tipos de cuantizacion | 8 bits (esta conversion); el mismo autor publica variantes de 4 y 16 bits |
-| Idiomas soportados | no disponible |
-| Licencia | other (heredada del modelo base; consultar la model card de stabilityai/stablelm-2-1_6b) |
-| Formato de pesos | safetensors en formato MLX (conversion weight-only) |
-| Tamano del repositorio | 1,7 GB (salida de la conversion: 1,6 GB) |
-| Framework de inferencia | MLX (mlx-lm) |
-| Version de mlx-lm usada | 0.31.3 |
-| Modelo base | stabilityai/stablelm-2-1_6b (relacion: quantized) |
-| Pipeline | text-generation |
-| Hardware requerido | Apple Silicon (M1 o posterior) |
-| Fecha de conversion | 2026-09-10 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | StableLmForCausalLM (transformer causal decoder-only) |
+| Parametros totales | 1.644.515.328 (aprox. 1.6B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens |
+| Tipos de cuantizacion | 8 bits (media de 8.25 bits por peso); el autor ofrece tambien 4-bit y 16-bit |
+| Idiomas soportados | en, de, es, fr, it, nl, pt (segun tags del modelo base) |
+| Licencia | other (Stability AI Community License, heredada del modelo base) |
+| Formato de pesos | safetensors en formato MLX (no GGUF) |
+| Tamano del repo | 3.5 GB |
+| Footprint de VRAM activo | aprox. 2.1 GB |
+| Memoria unificada minima recomendada | 8 GB |
 
 ## Arquitectura y entrenamiento
 
-Esta ficha no describe un entrenamiento nuevo. Segun la propia model card, se trata de una conversion weight-only: la arquitectura, el tokenizador y el comportamiento se heredan integramente de stabilityai/stablelm-2-1_6b, y la model card de la conversion no documenta ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo RLHF o DPO. Cualquier afirmacion sobre esos extremos debe consultarse en la model card del modelo original.
+El modelo sigue la arquitectura StableLmForCausalLM, un transformer decoder-only con atencion causal estandar, normalizacion RMSNorm y activacion SwiGLU, tal como se describe en el paper de StableLM 2 (arXiv:2402.17834). No emplea mezcla de expertos ni mecanismos de atencion lineal: es un transformer denso convencional de 1.6B parametros. El modelo base fue entrenado por Stability AI sobre una mezcla de datasets abiertos que incluye Falcon-RefinedWeb, RedPajama-Data-1T, CulturaX, Pile v2, StarCoderData y el conjunto Commercially-Verified-Licenses de Data Provenance Initiative. La model card de esta conversion no detalla el numero exacto de tokens de entrenamiento, la composicion porcentual del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base y no se reproducen aqui.
 
-La unica innovacion tecnica del artefacto es el propio proceso de conversion: cuantizacion de pesos a 8 bits mediante `mlx_lm.convert` con `--q-bits 8`, reproducible en 8,31 segundos y con un resultado de 1,6 GB. La model card advierte explicitamente de que la cuantizacion introduce una perdida de calidad pequena respecto al modelo original, y de que a menor numero de bits la perdida es mayor.
+La innovacion tecnica de esta publicacion no esta en el modelo sino en el empaquetado: la conversion a MLX permite que los pesos se carguen directamente en la GPU unificada de Apple Silicon mediante el framework MLX de Apple, sin necesidad de capas de traduccion como llama.cpp o Metal Performance Shaders manuales. La cuantizacion a 8 bits se aplica sobre los pesos lineales, manteniendo las activaciones en mayor precision. El autor documenta plantillas de chat con etiquetas im_start/im_end y tokens de parada especificos para evitar bucles de generacion en runtimes locales.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y modo conversacional a traves de `mlx_lm.chat`; la model card no documenta plantilla de chat ni formato de prompt especifico.
-- Generacion de texto por linea de comandos (`mlx_lm.generate`) y mediante API de Python (`mlx_lm.load` + `mlx_lm.generate`).
-- Inferencia completamente local en Apple Silicon, sin dependencia de servicios en la nube.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: no documentadas; el campo de idiomas aparece como no disponible en los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas.
-- Ajuste del equilibrio calidad/memoria mediante la eleccion de la variante de cuantizacion (4, 8 o 16 bits).
+- Generacion de texto conversacional multi-turno en siete idiomas europeos (ingles, aleman, espanol, frances, italiano, neerlandes y portugues).
+- Razonamiento basico y respuesta a preguntas de conocimiento general, limitado por el tamano de 1.6B parametros.
+- Generacion de codigo y completado de fragmentos, con calidad moderada para un modelo de esta escala.
+- Aritmetica y matematicas simples; no es fiable en problemas de varios pasos.
+- Soporte de plantilla de chat con roles system, user y assistant mediante las etiquetas im_start e im_end.
+- No se documenta soporte nativo de tool calling o function calling en la model card.
+- No se documenta modo thinking, vision ni audio.
+- Capacidad de ejecucion local offline en hardware Apple Silicon, sin llamadas a API externa.
 
 ## Casos de uso
 
-- Prototipado local en Mac: desarrollo de una interfaz de chat que se ejecuta sobre `mlx_lm.chat` en un M1 con 8 GB de memoria unificada, con 29,85 tokens/s y 33,52 ms hasta el primer token en la variante de 8 bits, suficiente para una interaccion conversacional fluida.
-- Asistentes con requisitos de privacidad: al ejecutarse integramente en el equipo, ningun texto del usuario sale de la maquina, lo que lo hace adecuado para borradores con informacion sensible o entornos sin conectividad.
-- Generacion y resumen de texto en herramientas de escritorio: integracion mediante la API de Python de mlx-lm para redactar borradores, resumir documentos cortos o reformular parrafos dentro de una aplicacion nativa de macOS.
-- Procesamiento por lotes de bajo coste: uso de `mlx_lm.generate` en scripts para etiquetar, clasificar o reescribir conjuntos de textos, aprovechando que el modelo cabe holgadamente en memoria y no consume GPU dedicada.
-- Evaluacion comparativa de cuantizacion: banco de pruebas reproducible para medir el compromiso entre calidad, TTFT y memoria entre las variantes de 4, 8 y 16 bits del mismo autor, partiendo de las cifras ya publicadas sobre M1.
-- Demostraciones y formacion: material didactico sobre cuantizacion y despliegue en Apple Silicon, ya que la conversion completa se reproduce con un unico comando de mlx-lm en pocos segundos.
-- Integracion en pipelines de CI para conversiones MLX: el repositorio mlx-foundry y el comando documentado permiten automatizar y verificar la generacion de artefactos de 1,6 GB dentro de un flujo de publicacion.
-- Base para experimentacion posterior (ajuste fino ligero o evaluacion de prompts): al ser una conversion del modelo base, resulta util como punto de partida, aunque requiere verificar en cada caso el soporte de entrenamiento de mlx-lm y la idoneidad de la licencia.
+- Asistente conversacional local en macOS: el modelo se carga con mlx_lm.chat y responde en tiempo real con una latencia de primer token de 10-36 ms segun el chip, adecuado para un asistente personal que no envia datos a la nube.
+- Autocompletado y generacion de texto en editores: con 81-243 tokens por segundo segun el tier de Apple Silicon, se puede integrar en flujos de escritura o documentacion donde se necesiten sugerencias rapidas sin conexion.
+- Prototipado de pipelines de NLP: sirve para validar plantillas de prompt, formateo de chat y logica de parada antes de migrar a modelos mayores, gracias a su bajo footprint de 2.1 GB.
+- Generacion de codigo en entornos con restricciones de privacidad: al ejecutarse totalmente en local, permite completar funciones o generar tests en portatiles corporativos sin exponer el codigo a servicios externos.
+- Traduccion y resumen de documentos cortos en idiomas europeos: el soporte de siete lenguas y el contexto de 4096 tokens permiten resumir articulos o correos de hasta unas pocas paginas.
+- Educacion y demos de IA: su bajo requisito de memoria (8 GB) lo hace util para talleres donde los asistentes usan Macs de gama base y necesitan ejecutar un LLM sin GPU dedicada.
+- Procesamiento por lotes en un Mac Studio o MacBook Pro: con hasta 243 tokens por segundo en chips Ultra, se pueden extraer campos estructurados de lotes de documentos moderados.
 
 ## Benchmarks y rendimiento
 
-La model card publica un unico conjunto de mediciones, realizado sobre un Apple M1 con 8 GB de memoria unificada, con 256 tokens maximos y media de 5 ejecuciones. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ninguna otra prueba de calidad en la informacion disponible.
+La model card de esta conversion no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) para el modelo cuantizado. El autor solo incluye una matriz de rendimiento de inferencia en hardware Apple Silicon, que se reproduce a continuacion como dato de throughput, no de calidad:
 
-| Metrica | 4 bits | 8 bits | 16 bits |
-|---|---|---|---|
-| Tokens por segundo | 47,84 | 29,85 | 16,53 |
-| TTFT (tiempo hasta el primer token) | 20,9 ms | 33,52 ms | 60,49 ms |
-| Memoria maxima | 915,6 MB | 40,4 MB | 43,9 MB |
+| Tier de Apple Silicon | Memoria unificada | VRAM activa | Velocidad estimada | TTFT estimado |
+|---|---|---|---|---|
+| M1/M2/M3/M4 base | 8 GB | ~2.1 GB | ~81 tokens/s | ~36 ms |
+| M1/M2/M3/M4 Pro | 18-36 GB | ~2.1 GB | ~122 tokens/s | ~24 ms |
+| M1/M2/M3/M4 Max | 36-128 GB | ~2.1 GB | ~174 tokens/s | ~15 ms |
+| M1/M2/M3 Ultra | 64-192 GB | ~2.1 GB | ~243 tokens/s | ~10 ms |
 
-Nota de rigor: las cifras de memoria maxima de las variantes de 8 y 16 bits (40,4 MB y 43,9 MB) resultan incoherentes con el tamano real de los pesos de esas variantes y con el propio valor de 4 bits (915,6 MB); es probable que la tabla de la model card este mal formateada o que esas dos celdas correspondan a otra metrica. Deben tomarse con cautela y verificarse antes de usarlas en cualquier decision de despliegue.
+El autor advierte que estas cifras son proyecciones basadas en la saturacion de ancho de banda de memoria de Apple Silicon para pesos de 8 bits, y que la velocidad real varia con la longitud del prompt. No se han publicado resultados de benchmarks de calidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en Apple Silicon exclusivamente (M1 o posterior); MLX no se ejecuta en GPUs NVIDIA ni AMD.
-- Memoria unificada estimada a partir del tamano de los ficheros de pesos: ~0,8 GB en 4 bits, ~1,6 GB en 8 bits y ~3,2 GB en 16 bits, mas el coste del contexto y de las caches de atencion (no cuantificadas en la informacion disponible).
-- Cabe en GPUs de consumo en el sentido de que el modelo entero se ejecuta en Macs de gama base: la model card cita explicitamente M1/M2 con 8 GB (recomendando 4 bits) y M1/M2 Pro/Max con 16-32 GB (recomendando 8 bits).
-- Para 16 bits se recomienda hardware tipo M2/M3/M4 Ultra con 64 GB o mas.
-- Guia del autor: 4 bits si se quiere convivir con otras aplicaciones, 8 bits si hay memoria y se busca mejor calidad, 16 bits para investigacion o evaluacion.
-- Opciones de despliegue: mlx-lm (interfaz de chat, generacion por linea de comandos y API de Python) sobre el framework MLX de Apple. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato de pesos es MLX y no GGUF.
-- Latencia y throughput medidos sobre M1 8 GB: 33,52 ms de TTFT y 29,85 tokens/s en 8 bits; 20,9 ms y 47,84 tokens/s en 4 bits; 60,49 ms y 16,53 tokens/s en 16 bits.
-- GPU dedicadas tipo A100, H100 o RTX 4090: no aplicables, ya que el formato MLX esta pensado para memoria unificada de Apple Silicon.
+- VRAM estimada para inferencia: aproximadamente 2.1 GB con cuantizacion de 8 bits; aproximadamente 1.2 GB con la variante de 4 bits; aproximadamente 4.0 GB con la de 16 bits.
+- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 en sus variantes base, Pro, Max y Ultra). No es compatible con GPU NVIDIA o AMD por estar en formato MLX.
+- Cabe en GPU consumer: si, en cualquier Mac con al menos 8 GB de memoria unificada; se recomienda 16 GB o mas para trabajar con comodidad junto a otras aplicaciones.
+- Opciones de despliegue: mlx-lm (CLI mlx_lm.chat y mlx_lm.generate, o API de Python), y LM Studio con los tokens de parada configurados manualmente. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que requieren formatos distintos (GGUF o safetensors de PyTorch).
+- Latencia y throughput estimados: TTFT de 10-36 ms y 81-243 tokens por segundo segun el chip, segun las proyecciones del autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos verificados en la informacion proporcionada. La tabla siguiente compara unicamente los artefactos de los que hay datos concretos.
-
-| Modelo | Parametros | Contexto | Formato MLX | Licencia | Benchmarks de calidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SirSahOl/stablelm-2-1_6b-chat-mlx-8bit | ~1,6 B | no disponible | si (safetensors MLX) | other | no disponible |
-| SirSahOl/stablelm-2-1_6b-chat-mlx-4bit | ~1,6 B | no disponible | si | other | no disponible |
-| SirSahOl/stablelm-2-1_6b-chat-mlx-16bit | ~1,6 B | no disponible | si | other | no disponible |
-| stabilityai/stablelm-2-1_6b (original) | ~1,6 B | no disponible | no | other | no disponible |
+| stablelm-2-1_6b-chat-mlx-8bit (esta ficha) | 1.6B | 4096 | MLX safetensors 8-bit | other (Stability AI Community) | Hugging Face, solo Apple Silicon |
+| stabilityai/stablelm-2-1_6b (base sin cuantizar) | 1.6B | 4096 | safetensors PyTorch | other (Stability AI Community) | Hugging Face, multiplataforma |
+| stablelm-2-1_6b-chat-mlx-4bit (mismo autor) | 1.6B | 4096 | MLX safetensors 4-bit | other | Hugging Face, solo Apple Silicon |
+| stablelm-2-1_6b-chat-mlx-16bit (mismo autor) | 1.6B | 4096 | MLX safetensors 16-bit | other | Hugging Face, solo Apple Silicon |
 
-En la misma categoria de tamano (modelos densos de aproximadamente 1-2 B ejecutables en portatil) existen otras familias conocidas, pero la informacion proporcionada no incluye mediciones que permitan una comparacion rigurosa, por lo que cualquier cifra comparativa se marca como no disponible.
+No se dispone de datos de benchmarks comparativos de calidad entre estas variantes en la informacion proporcionada. La diferencia principal entre ellas es el equilibrio entre footprint de memoria y fidelidad de los pesos: la variante de 4 bits ocupa 1.2 GB y es la mas rapida, la de 8 bits ocupa 2.1 GB con calidad casi sin perdida, y la de 16 bits ocupa 4.0 GB como referencia sin cuantizar.
 
 ## Limitaciones y advertencias
 
-- La model card reconoce degradacion del rendimiento con contextos muy largos (superiores a 8K tokens) en niveles de cuantizacion bajos.
-- Es una conversion weight-only: cualquier sesgo, riesgo de alucinacion o limitacion linguistica del modelo original se hereda sin cambios; no se documentan evaluaciones de sesgo ni de tasas de alucinacion.
-- La cuantizacion a 8 bits introduce una perdida de calidad respecto al modelo original, mayor cuanto menor sea el numero de bits.
-- La longitud de contexto real, los idiomas soportados y la plantilla de chat no estan documentados en esta ficha; conviene verificarlos en la model card del modelo base antes de usarlo en produccion.
-- Aunque el repositorio se llama "-chat-", el modelo base declarado es stabilityai/stablelm-2-1_6b, que no es una variante instruct; existe riesgo de que el modelo no siga instrucciones ni formatos conversacionales de forma fiable.
-- Requiere Apple Silicon (M1 o posterior): no es ejecutable en GPUs NVIDIA o AMD ni en servidores x86 convencionales.
-- Licencia "other": es una licencia no estandar heredada del modelo base y debe revisarse el texto original antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad, y fue publicado recientemente.
-- Las cifras de memoria maxima publicadas para 8 y 16 bits (40,4 MB y 43,9 MB) son incoherentes con el tamano de los pesos y no deberian usarse como referencia de planificacion.
-- Los benchmarks disponibles se limitan a velocidad y latencia medidas en un unico equipo (M1, 8 GB, 256 tokens, 5 ejecuciones); no son extrapolables a otros Macs ni a otras longitudes de generacion.
-- La busqueda web realizada no devolvio resultados relacionados con el modelo: las referencias obtenidas trataban sobre gestion de color en Windows, plataformas de streaming deportivo y casas de apuestas, por lo que no aportan informacion tecnica util.
+- El modelo tiene solo 1.6B parametros, por lo que su capacidad de razonamiento complejo, matematicas avanzadas y conocimiento factual es limitada en comparacion con modelos de 7B o superiores.
+- Riesgo de alucinacion notable en preguntas factuales, fechas, cifras y referencias; no debe usarse como fuente de verdad sin verificacion.
+- La ventana de contexto de 4096 tokens limita el procesamiento de documentos largos y conversaciones muy extensas.
+- La licencia "other" corresponde a la Stability AI Community License, que impone condiciones al uso comercial (habitualmente gratuita por debajo de un umbral de ingresos anuales y con requisitos de atribucion); es necesario revisar los terminos exactos antes de un despliegue en produccion.
+- El formato MLX solo funciona en Apple Silicon; no es desplegable en servidores Linux con GPU NVIDIA, lo que descarta su uso en infraestructura cloud convencional.
+- No se documenta soporte de tool calling ni de agentes multi-paso, por lo que no es adecuado para pipelines de automatizacion que requieran function calling estructurado.
+- El autor recomienda configurar manualmente los tokens de parada (im_start, im_end, endoftext) en LM Studio para evitar bucles de generacion; sin esta configuracion el modelo puede repetir texto.
+- Las cifras de throughput son proyecciones del autor, no mediciones publicadas de terceros, y pueden no reproducirse en todos los equipos.
+- El repositorio tiene muy pocas descargas (39) y ningun "like", por lo que no cuenta con validacion de la comunidad.
 
 ## Enlaces
 
-- Pagina de Hugging Face del modelo: https://huggingface.co/SirSahOl/stablelm-2-1_6b-chat-mlx-8bit
+- Repositorio Hugging Face: https://huggingface.co/SirSahOl/stablelm-2-1_6b-chat-mlx-8bit
 - Modelo base: https://huggingface.co/stabilityai/stablelm-2-1_6b
-- Variante de 4 bits: https://huggingface.co/SirSahOl/stablelm-2-1_6b-chat-mlx-4bit
-- Variante de 16 bits: https://huggingface.co/SirSahOl/stablelm-2-1_6b-chat-mlx-16bit
+- Variante 4-bit: https://huggingface.co/SirSahOl/stablelm-2-1_6b-chat-mlx-4bit
+- Variante 16-bit: https://huggingface.co/SirSahOl/stablelm-2-1_6b-chat-mlx-16bit
 - Framework MLX de Apple: https://github.com/ml-explore/mlx
-- Pipeline de conversion MLX Foundry: https://github.com/SirSahOl/mlx-foundry
+- Paper de StableLM 2: https://arxiv.org/abs/2402.17834
 - Perfil del autor: https://huggingface.co/SirSahOl
-- Papers, blogs y demos adicionales: no disponible (la busqueda web no devolvio resultados relevantes)

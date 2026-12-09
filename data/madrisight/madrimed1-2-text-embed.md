@@ -2,87 +2,100 @@
 
 ## Resumen
 
-madrimed1.2-text-embed es un modelo de embeddings de texto publicado por el usuario madrisight en Hugging Face, con un total de 1.720.574.976 parámetros (aproximadamente 1,72 mil millones) y un repositorio de 6,9 GB. El tag de arquitectura `qwen3_vl_text` indica que el modelo se construye sobre la torre de texto de la familia Qwen3-VL, reutilizada aquí como codificador para generar representaciones vectoriales en lugar de texto. La licencia declarada es Apache-2.0.
+MadriMed-Text-Embed es un modelo de embeddings de texto clínico derivado del backbone decoder `madrimed1.2`, desarrollado por madrisight. Su función principal es convertir texto biomédico en representaciones vectoriales densas de 2048 dimensiones para tareas de recuperación de información (retrieval) en el ámbito sanitario. Está diseñado como contraparte textual nativa del modelo `madrimed1.2-vision-embed`, lo que permite construir sistemas de GraphRAG médico multimodal que enlazan notas clínicas, informes de patología y consultas con imágenes médicas (TC, RM, rayos X).
 
-El problema que resuelve es el habitual de los modelos de embeddings: convertir texto en vectores densos utilizables para búsqueda semántica, recuperación aumentada (RAG), deduplicación o clustering. El nombre sugiere un enfoque hacia el dominio médico, aunque la model card no contiene ninguna descripción, instrucciones de uso ni datos de evaluación que lo confirmen.
+El modelo opera también de forma independiente como embedder de texto biomédico de largo contexto, con una ventana de 8192 tokens, orientado a búsqueda en historiales clínicos electrónicos (EHR), question answering clínico y recuperación de literatura científica. Su arquitectura se etiqueta como `qwen3_vl_text` en los metadatos de Hugging Face, lo que sugiere un componente textual derivado de un modelo de visión-lenguaje, con 1.267.550.976 parámetros totales según los pesos en safetensors.
 
-La relevancia práctica es limitada por ahora: el repositorio no declara pipeline, no documenta la dimensión del vector de salida, la estrategia de pooling, la longitud de contexto ni los idiomas soportados, y registra 0 descargas y 0 likes. Cualquier evaluación seria requiere inspeccionar los ficheros y ejecutar pruebas propias.
+El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso comercial, y se distribuye en formato safetensors con un repositorio de 12 GB. Es relevante por su enfoque híbrido (dense + BM25) y por su integración con una librería propia (`metalliger`) que expone una configuración detallada de pooling, normalización y fusión léxica.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, torre de texto de Qwen3-VL (según el tag `qwen3_vl_text`); detalles no disponibles |
-| Parametros totales | 1.720.574.976 (≈1,72 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el repositorio solo contiene safetensors, sin variantes GGUF, AWQ ni GPTQ publicadas |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repositorio de 6,9 GB) |
+| Arquitectura | Transformer decoder (etiqueta `qwen3_vl_text`), adaptado a feature-extraction con pooling multicapa |
+| Parámetros totales | 1.267.550.976 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 8192 tokens |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El tag `qwen3_vl_text` sitúa el modelo sobre la torre de texto de Qwen3-VL, un transformer denso. Al tratarse de un modelo de embeddings, lo esperable es una arquitectura de tipo bi-encoder que produce un vector por entrada, pero no hay documentación que confirme la estrategia de agregación (pooling del token CLS, media de tokens, último token u otra), la dimensión del embedding ni si se aplica normalización L2. Tampoco se especifica si requiere `trust_remote_code`.
+El modelo se describe como un encoder de texto clínico extraído y condicionado a partir del backbone decoder `madrimed1.2`. La arquitectura subyacente se etiqueta como `qwen3_vl_text`, lo que indica que el componente textual proviene de un modelo de visión-lenguaje de la familia Qwen3-VL, reutilizado aquí como extractor de características. La generación de embeddings no se realiza sobre la última capa únicamente, sino mediante pooling ponderado de estados ocultos de varias capas (por defecto las capas 8, 18 y 8, con doble peso en la capa 8).
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO, técnicas de contraste (por ejemplo, negativos duros) ni ninguna innovación técnica destacable. La model card se limita a la declaración de licencia Apache-2.0. El tamaño del repositorio (6,9 GB para 1,72 B de parámetros, ≈4 bytes por parámetro) sugiere pesos en fp32, aunque no está confirmado.
+El pipeline de embedding combina pooling de media y de máximo (con pesos configurables), estandarización z-score por dimensión, normalización L2 por token y fusión híbrida con BM25 (peso por defecto del 10 %). La configuración expone también opciones de eliminación de componentes principales ("all-but-the-top"), soft-whitening ZCA, pseudo-relevance feedback de Rocchio, penalización de hubness (CSLS) y temperatura Sinkhorn, todas desactivadas por defecto. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación de información, asumiendo el uso estándar de un modelo `*-embed`; no verificado por falta de documentación.
-- Búsqueda semántica y recuperación densa (dense retrieval) en pipelines RAG, si el modelo expone una función de codificación utilizable.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; un modelo de embeddings no está diseñado para ello.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; el tag indica variante únicamente de texto (`_text`), por lo que la torre visual de Qwen3-VL no estaría incluida.
-- Dimensión del vector, límite de tokens por entrada y formato de instrucción (si lo hubiera): no disponibles.
+- Generación de embeddings de texto biomédico y clínico de 2048 dimensiones para recuperación densa.
+- Recuperación híbrida dense + léxica (BM25 con soporte de bigramas léxicos).
+- Procesamiento de contexto largo de hasta 8192 tokens por documento.
+- Búsqueda cross-modal como contraparte textual del modelo `madrimed1.2-vision-embed` para GraphRAG médico.
+- Recuperación de literatura científica, informes de patología y notas clínicas.
+- Question answering clínico basado en recuperación (retrieval-augmented).
+- Estandarización separada de queries y documentos para compensar diferencias de longitud.
+- Soporte de `endpoints_compatible` según los tags del repositorio.
+- Capacidad multilingüe: no disponible (solo se declara inglés).
 
 ## Casos de uso
 
-- Recuperación en RAG sobre documentación clínica: indexar guías de práctica clínica, protocolos y fichas técnicas en una base vectorial y recuperar fragmentos relevantes para alimentar a un LLM. Adecuado por el tamaño moderado (1,72 B), que permite indexar grandes volúmenes en GPU de gama media, siempre que se valide la calidad de recuperación en español médico.
-- Búsqueda semántica interna en portales corporativos sanitarios: sustituir la búsqueda por palabras clave por similitud vectorial sobre historiales de preguntas, artículos o FAQs, con reindexación periódica.
-- Deduplicación y near-duplicate detection de registros: codificar cada documento y agrupar por umbral de similitud coseno para eliminar duplicados en bases de datos de artículos o informes.
-- Clustering y análisis exploratorio de corpus: generar embeddings de miles de resúmenes o abstracts y aplicar k-means o UMAP para descubrir temáticas latentes.
-- Filtrado previo en pipelines de moderación o triaje: usar la similitud contra un conjunto de ejemplos etiquetados para clasificar consultas entrantes antes de derivarlas a un modelo generativo mayor, reduciendo coste por petición.
-- Evaluación de similitud entre pares de frases: comparar informes, traducciones o resúmenes automáticos mediante distancia vectorial en tareas de control de calidad.
-- Reranking de segundo nivel: si el modelo rinde bien en pares consulta-documento, puede usarse como reordenador sobre los candidatos devueltos por un retriever léxico como BM25.
+- Búsqueda en historiales clínicos electrónicos: indexar notas clínicas de hasta 8192 tokens y recuperar los pasajes más relevantes ante consultas médicas, aprovechando la fusión híbrida dense + BM25 para términos clínicos exactos.
+- GraphRAG médico multimodal: enlazar informes de patología y notas clínicas con imágenes médicas (TC, RM, rayos X) usando conjuntamente este embedder de texto y el modelo `madrimed1.2-vision-embed` como par nativo.
+- Question answering clínico: construir un pipeline RAG que recupere pasajes de guías clínicas o literatura antes de la generación de respuestas, con métricas publicadas en MedicalQARetrieval (nDCG@10 de 49,66 %).
+- Recuperación de literatura científica: indexar corpus biomédicos como TREC-COVID y recuperar artículos relevantes ante consultas de investigación, con nDCG@10 de 52,28 % en dicho benchmark.
+- Sistemas de soporte a la decisión clínica: recuperar protocolos y contraindicaciones farmacológicas (por ejemplo, metformina en insuficiencia renal) a partir de consultas en lenguaje natural.
+- Búsqueda de salud pública: responder consultas sobre salud pública y epidemiología apoyándose en el rendimiento reportado en PublicHealthQA (nDCG@10 de 77,51 %).
+- Deduplicación y clustering de documentos clínicos: usar los embeddings estandarizados y normalizados para agrupar informes similares en repositorios hospitalarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card como embedder independiente:
+
+| Benchmark | Dominio | nDCG@10 (%) | MRR@5 (%) |
+|---|---|---|---|
+| PublicHealthQA | Salud pública y QA clínico | 77,51 | 71,04 |
+| TREC-COVID | Literatura biomédica / COVID-19 | 52,28 | 79,90 |
+| MedicalQARetrieval | QA clínico paciente-médico | 49,66 | 40,75 |
+| ArguAna | Recuperación de contraargumentos biomédicos | 44,42 | 33,57 |
+| NFCorpus | Nutrición | no disponible (truncado en la información) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cálculo a partir del número de parámetros, no confirmado por el autor): ≈6,9 GB en fp32, ≈3,5 GB en bf16/fp16, ≈1,8 GB en int8 y ≈1,0-1,2 GB en 4 bits, en todos los casos más overhead de activaciones y del tokenizador.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); A10G, L4 o A100/H100 para indexación a gran escala en lote.
-- Cabe en GPU de consumo: sí, en fp16 en tarjetas de 8 GB o más; en 4 bits cabría en GPUs de 4-6 GB, aunque no hay cuantizaciones publicadas en el repositorio.
-- Opciones de despliegue: no confirmadas. Al no declararse pipeline ni arquitectura estándar de sentence-transformers, el soporte en vLLM, TGI, llama.cpp, Ollama o Text Embeddings Inference requiere verificación previa; la vía más probable es `transformers` con posible `trust_remote_code`.
-- Latencia y throughput: no disponibles. Como referencia orientativa, un encoder denso de 1,7 B procesa lotes en decenas de milisegundos por lote en una A100, pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 5 GB solo para pesos (1.267 millones de parámetros × 4 bytes), más overhead de activaciones y contexto.
+- VRAM estimada en fp16/bf16: aproximadamente 2,5 GB para pesos, más activaciones; viable en GPUs consumer con 8 GB o más.
+- GPU recomendadas: RTX 4090, A100, H100 para cargas de indexación a gran escala; RTX 3060/4060 Ti (8-16 GB) suficientes para inferencia en bf16.
+- Cabe en GPU consumer: sí, en modelos con al menos 8 GB de VRAM en bf16.
+- Opciones de despliegue: la model card indica instalación vía `pip install git+https://github.com/krrish-v/metalliger.git` y uso con `TextEmbedder`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Datos de rendimiento | Disponibilidad |
-|---|---|---|---|---|---|
-| madrisight/madrimed1.2-text-embed | 1,72 B | No disponible | Apache-2.0 | No disponible | Repositorio con 0 descargas, sin model card util |
-| Qwen3-Embedding-0.6B | 0,6 B | 32 K (según documentación pública del modelo) | Apache-2.0 | MTEB publicado por el autor | Ampliamente disponible y documentado |
-| BGE-M3 | ≈0,57 B | 8 K | MIT | Multilingüe, dense + sparse + multi-vector | Disponible con documentación completa |
-| multilingual-e5-large | ≈0,56 B | 512 tokens | MIT | Publicado en el paper de E5 | Disponible con documentación completa |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| MadriMed-Text-Embed | 1.267 M | 8192 | Apache 2.0 | Embedding clínico híbrido dense + BM25, par multimodal |
+| Modelos de embedding biomédico tipo BioBERT/SapBERT | ~110-340 M | 512 | variable | Embedding biomédico denso, sin fusión léxica |
+| Embedders generalistas de largo contexto (familia Qwen3-Embedding) | variable | 8192+ | variable | Embedding general, no especializado en dominio médico |
 
-La comparación directa no es posible en la dimensión de calidad: el modelo de madrisight carece de evaluación publicada, mientras que las alternativas cuentan con resultados en MTEB y documentación de uso. En parámetros, es aproximadamente tres veces mayor que las alternativas citadas, lo que encarece la indexación sin garantía de mejor calidad.
+No se dispone de datos de benchmarks comparativos directos con alternativas en la información proporcionada; los resultados de la tabla de benchmarks son solo del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: se desconoce la dimensión del embedding, la estrategia de pooling, el límite de tokens por entrada, el formato de instrucción y si requiere `trust_remote_code`.
-- Sin evaluación publicada: no hay MTEB, ni resultados de retrieval, ni comparaciones con baselines; el rendimiento real es desconocido.
-- Sin idiomas declarados: no se puede asumir buen comportamiento en castellano sin pruebas propias.
-- El nombre sugiere un dominio médico, pero no hay evidencia documental de que el entrenamiento se haya especializado; tratarlo como modelo generalista hasta validar.
-- Riesgo de alucinación no aplicable en sentido estricto (no genera texto), pero sí riesgo de recuperaciones irrelevantes si la representación no está bien calibrada.
-- Licencia Apache-2.0 permite uso comercial y modificaciones, pero no hay garantías del autor ni cláusulas de responsabilidad documentadas más allá del texto estándar de la licencia.
-- Repositorio sin descargas ni validación comunitaria (0 descargas, 0 likes): posible modelo experimental o en desarrollo.
-- El tamaño de 6,9 GB en fp32 implica mayor coste de almacenamiento y menor throughput que alternativas de 0,5-0,6 B; valorar la relación coste-calidad antes de adoptarlo en producción.
-- Fecha de creación del repositorio posterior a la mayoría de las referencias del ecosistema: verificar que los pesos cargan correctamente con la versión actual de `transformers`.
+- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Es un modelo de embeddings, no un generador: no produce texto ni respuestas, solo representaciones vectoriales.
+- El uso requiere la librería propietaria `metalliger` instalada desde GitHub, lo que añade una dependencia externa no versionada en PyPI.
+- La configuración por defecto incluye parámetros avanzados desactivados (PRF, CSLS, Sinkhorn); su activación sin ajuste puede degradar el rendimiento.
+- Riesgo de alucinación no aplica directamente al ser un embedder, pero los pipelines RAG que lo usen pueden propagar errores de recuperación.
+- Sesgos clínicos: al entrenarse presumiblemente con literatura y datos clínicos, puede reflejar sesgos de representación poblacional en los corpus biomédicos; no se documenta análisis de sesgo.
+- El repositorio tiene muy pocas descargas (31) y likes (1), por lo que la validación comunitaria es escasa.
+- La model card está parcialmente truncada (NFCorpus sin datos completos) y no detalla el proceso de entrenamiento ni la composición del dataset.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los datos clínicos subyacentes si se redistribuyen embeddings derivados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/madrisight/madrimed1.2-text-embed
-- No se han encontrado otros enlaces (paper, blog, repositorio de código o demo) en la información disponible.
+- Modelo de visión emparejado: https://huggingface.co/madrisight/madrimed1.2-vision-embed
+- Repositorio de la librería: https://github.com/krrish-v/metalliger
+- Imagen de arquitectura: https://raw.githubusercontent.com/krrish-v/metalliger/main/readme_img/text_achitec_diag.png
+- Logo: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/icon/madrisight_logo.png

@@ -2,80 +2,94 @@
 
 ## Resumen
 
-Armiger es un clasificador de metadatos de BitTorrent y DHT distribuido como modelo ONNX cuantizado a INT8, desarrollado por NorviTech. Su funcion principal es tomar cadenas de metadatos tipicas de ficheros torrent (nombre del release, tamano, y metadatos asociados) y clasificarlas en categorias de contenido multimedia. No es un modelo generativo: es un clasificador de texto especializado en un dominio muy concreto, el de los nombres de release del ecosistema BitTorrent.
+Armiger es un clasificador de texto en formato ONNX cuantizado a INT8, publicado por NorviTech bajo licencia Apache-2.0. Su tarea declarada es la clasificación de metadatos (etiqueta `metadata-classification`) y el repositorio contiene un unico fichero `armiger.int8.onnx` de 8,2 MB pensado para ejecutarse en CPU con solo NumPy y ONNX Runtime, sin GPU ni API de pago. Se enmarca en la familia de releases `v4.0.0` (Foundry Gen-4) del ecosistema Armiger, cuya variante completa se distribuye en el repositorio separado `NorviTech/armiger-ultra`.
 
-Tecnicamente se presenta como un tri-encoder destilado de XLM-R, con un vocabulario SentencePiece Unigram de 32K subpalabras, complementado por un codificador de bytes de tipo ConvNeXt, un mecanismo de agregacion File-Set PMA y un encoder de audio aislado denotado como P(x). El modelo se distribuye como un unico fichero `armiger.int8.onnx` de 8.232.221 bytes (7,85 MiB), disenado para inferencia en CPU sin necesidad de GPU, lo que lo hace adecuado para despliegues ligeros y de bajo coste.
+El modelo no es un LLM generativo: es un clasificador que recibe metadatos (por ejemplo, un nombre de fichero y un tamano) y devuelve una prediccion, segun el ejemplo de la model card orientado a nombres de ficheros de tipo `Tears.of.Steel.2012.1080p.BluRay.x264-OPEN`. La model card advierte explicitamente de que Armiger predice a partir de los metadatos suministrados y no inspecciona el contenido multimedia ni certifica la seguridad de una descarga.
 
-El modelo es relevante para quienes construyen herramientas de indexacion, catalogacion o filtrado de contenido en redes P2P, ya que elimina la dependencia de reglas heuristicas sobre titulos de torrent y ofrece una alternativa puramente basada en aprendizaje automatico. La licencia es Apache-2.0 y el repo ocupa 0,2 GB.
+Su relevancia practica esta en el coste de despliegue: un unico fichero de 8,2 MB, dependencias minimas y ejecucion en CPU lo hacen adecuado para clasificacion de metadatos a gran escala en entornos sin acelerador. La informacion publica disponible sobre arquitectura interna, datos de entrenamiento y evaluacion es muy limitada, por lo que varios campos de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tri-encoder destilado de XLM-R (SentencePiece Unigram 32K + Byte ConvNeXt + File-Set PMA + encoder de audio P(x) aislado) |
+| Arquitectura | no disponible (clasificador de texto exportado a ONNX; la model card no detalla la arquitectura interna) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 dinamico (ONNX) |
-| Idiomas soportados | en, ja, fr, de, es, it, ru, ko, zh |
+| Tipos de cuantizacion | INT8 (fichero `armiger.int8.onnx`); no se documentan otras variantes en este repositorio |
+| Idiomas soportados | en; multilingual (declarados en las etiquetas de la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`armiger.int8.onnx`) |
+| Formato de pesos | ONNX (INT8); el quickstart menciona ademas `vocab.json` y `calibration.json` |
+| Tamano del repositorio | 0,2 GB |
+| Tamano del fichero del modelo | 8,2 MB |
+| Libreria | onnx (ONNX Runtime) |
+| Pipeline | text-classification |
+| Dependencias de inferencia | NumPy y ONNX Runtime |
+| Descargas / likes | 138 / 1 |
 
 ## Arquitectura y entrenamiento
 
-Armiger se describe como un tri-encoder destilado de XLM-R. La rama principal procesa texto mediante un vocabulario SentencePiece Unigram de 32K subpalabras; una segunda rama aplica un codificador de bytes de tipo ConvNeXt, presumiblemente para capturar patrones a nivel de byte que los subwords no representan bien (por ejemplo, codificaciones, extensiones o tokens raros frecuentes en nombres de release). Una tercera rama, denominada File-Set PMA (Pooling by Multihead Attention), agrega informacion de conjuntos de ficheros, y existe ademas un encoder de audio aislado denotado como P(x). El modelo se distribuye como ONNX con cuantizacion INT8 dinamica, lo que reduce el peso a menos de 8 MiB y permite inferencia en CPU.
+La model card no describe la arquitectura interna del clasificador (tipo de encoder, numero de capas, dimension del embedding ni vocabulario). Lo que si se documenta es el formato de despliegue: un unico grafo ONNX cuantizado a INT8, acompanado de un `vocab.json` y un `calibration.json` que el quickstart pasa al constructor `ArmigerStandaloneONNX`. La presencia de un fichero de calibracion es coherente con una cuantizacion post-entrenamiento a INT8, aunque el autor no detalla el procedimiento.
 
-La model card indica que la version 3.18.0 es "100% pure ML, zero .pkl, zero PyTorch, zero torrent-title rules", es decir, que no incorpora reglas heuristicas sobre titulos de torrent ni artefactos de serializacion de Python. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el proceso de destilacion ni los datos de calibracion de la cuantizacion, aunque el quickstart referencia un fichero `calibration.json` junto al modelo y el vocabulario.
+Respecto al entrenamiento, no se publican en la informacion disponible el numero de tokens, la composicion del dataset, el uso de RLHF/DPO ni tecnicas de aumento de datos. La model card si menciona, para la variante completa `armiger-ultra`, componentes como un featurizer en Rust, un modelo Potion-128M podado a INT8 y modulos lexicos dispersos, pero esos detalles corresponden al pipeline de 15 ficheros y no al fichero unico de este repositorio. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Clasificacion de metadatos de BitTorrent y DHT: toma un nombre de release y metadatos asociados (por ejemplo, tamano) y devuelve una clasificacion de contenido multimedia.
-- Clasificacion de texto multilingue en nueve idiomas: en, ja, fr, de, es, it, ru, ko y zh.
-- Procesamiento a nivel de byte mediante la rama ConvNeXt, que permite manejar cadenas con codificaciones, extensiones y tokens poco frecuentes.
-- Agregacion de conjuntos de ficheros mediante File-Set PMA, orientada a clasificar contenido a partir de la lista de ficheros de un torrent.
-- Encoder de audio aislado P(x) para senales acusticas asociadas al contenido.
-- Inferencia en CPU sin GPU, gracias al formato ONNX INT8.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling ni agentes.
+- Clasificacion de texto a partir de metadatos suministrados por el usuario (pipeline `text-classification`).
+- Clasificacion de metadatos de ficheros: el ejemplo de la model card recibe un diccionario con `name` y `size` y devuelve una prediccion.
+- Ejecucion en CPU sin GPU ni API de pago, con dependencias limitadas a NumPy y ONNX Runtime.
+- Distribucion en un unico fichero ONNX de 8,2 MB, lo que simplifica el empaquetado y el despliegue.
+- Soporte declarado de ingles y de contenido multilingue en las etiquetas de la model card.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes.
+- No se documenta un modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Catalogacion automatica de contenido P2P: integrar el clasificador en un indexador de torrents para asignar categorias multimedia (video, audio, software, etc.) a cada entrada a partir de su nombre de release, sustituyendo reglas heuristicas fragiles por un modelo entrenado.
-- Filtrado y moderacion de contenido: usar la clasificacion para descartar o marcar entradas segun su categoria antes de indexarlas o mostrarlas, en pipelines de curacion de contenido.
-- Enriquecimiento de metadatos en motores de busqueda de torrents: clasificar resultados en tiempo de indexacion para habilitar facetas y filtros por categoria en la interfaz de busqueda.
-- Procesamiento de metadatos DHT: clasificar registros obtenidos de la red DHT en servicios de monitorizacion o investigacion de trafico P2P.
-- Despliegue en entornos con recursos limitados: al ser un ONNX INT8 de menos de 8 MiB, puede ejecutarse en CPU en contenedores ligeros, funciones serverless o dispositivos de borde sin GPU.
-- Clasificacion multilingue de releases: aprovechar el soporte de nueve idiomas para catalogar releases con titulos en japones, coreano, chino, ruso, etc., en un unico modelo.
-- Investigacion sobre clasificacion de metadatos P2P: servir como linea base reproducible y ligera para experimentos academicos sobre clasificacion de nombres de release y metadatos de redes de intercambio.
+- Clasificacion de nombres de ficheros en bibliotecas locales: el modelo recibe el nombre y el tamano de un fichero y devuelve una categoria, lo que permite ordenar o etiquetar grandes colecciones sin inspeccionar el contenido.
+- Enriquecimiento de catalogos de metadatos: integrado en un pipeline por lotes, puede asignar etiquetas a registros existentes (nombre, tamano y campos asociados) para mejorar la busqueda y el filtrado.
+- Prefiltrado en sistemas de moderacion o revision: al ser un clasificador ligero en CPU, puede actuar como primera etapa que descarta o marca registros antes de un revisor humano o de un modelo mayor.
+- Despliegue en entornos con recursos restringidos: un unico fichero de 8,2 MB que solo requiere NumPy y ONNX Runtime encaja en contenedores pequenos, dispositivos de borde o funciones serverless con poca memoria.
+- Servicio de clasificacion de baja latencia: al no depender de GPU, puede ejecutarse en la misma maquina que el servicio que consume las predicciones, evitando llamadas a APIs externas.
+- Prototipado rapido de flujos de clasificacion: el quickstart de la model card permite instalar el paquete desde el repositorio de GitHub y descargar la variante CPU en dos comandos, lo que facilita validar el comportamiento antes de adoptar el pipeline completo de `armiger-ultra`.
 
 ## Benchmarks y rendimiento
 
-La model card incluye graficos de progresion de precision ("Armiger Ultra v3.18.0 vs Historical Releases Accuracy Progression" y "Armiger Ultra v3.18.0 Live Production Runtime Progression"), pero no se proporcionan en la informacion disponible los valores numericos concretos de dichos graficos ni resultados de benchmarks estandar como MMLU, HumanEval o GSM8K. No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye graficos comparativos entre `armiger-ultra v4.0.0` y `v3.18.0` (precision en holdouts y auditoria en produccion), pero no proporciona cifras numericas en el texto ni resultados para el fichero unico `armiger.int8.onnx` de este repositorio. Tampoco se documentan metricas como MMLU, HumanEval o GSM8K, que no aplican a un clasificador de metadatos.
 
 ## Requisitos de hardware
 
 - VRAM estimada para inferencia: no aplica; el modelo esta disenado para CPU y no requiere GPU.
-- GPU recomendadas: no aplica; no se requiere GPU.
-- Cabe en GPU consumer: si, en cualquier GPU consumer, aunque el modelo no esta pensado para GPU.
-- Opciones de despliegue: ONNX Runtime (requerido por la libreria `armiger`), con el paquete Python `armiger` y el comando `python -m armiger download --variant cpu`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El tamano del fichero (7,85 MiB) y la cuantizacion INT8 sugieren una huella de memoria reducida y adecuada para CPU, pero no se aportan cifras.
+- Memoria del sistema: no se publica una cifra para este fichero; el fichero ONNX ocupa 8,2 MB y el repositorio completo 0,2 GB.
+- GPU recomendadas: no aplica. La model card indica que solo requiere NumPy y ONNX Runtime.
+- Compatibilidad con GPU de consumo: no aplica, al ser una variante CPU INT8.
+- Opciones de despliegue: ONNX Runtime mediante el paquete `armiger` (instalacion desde `git+https://github.com/spencernorton/armiger.git@v4.0.0` y descarga con `python -m armiger download --directory ./models-cpu --variant cpu`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para este fichero. La model card cita 5,93 ms de latencia y 106,2 MiB de RAM para el pipeline completo `armiger-ultra v4.0.0`, cifras que no deben extrapolarse a este modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de modelos comparables de la misma categoria (clasificadores ONNX de metadatos BitTorrent/DHT). La model card menciona una variante superior, Armiger Ultra, que anade coincidencia con autoridades externas, meta-stackers GBDT/MLP en ONNX puro, cribado Policy-2 y estimaciones de swarm, pero no se aportan sus especificaciones numericas ni resultados comparativos. No disponible.
+No se dispone de informacion sobre modelos comparables de la misma categoria (clasificadores de metadatos en ONNX INT8) en la documentacion proporcionada, por lo que la comparativa se marca como no disponible. Como referencia interna del propio autor, existe la variante `NorviTech/armiger-ultra`, que no es un modelo equivalente sino un pipeline de 15 ficheros y 26,1 MB de pesos activos con etapas adicionales (featurizer en Rust, Potion-128M podado a INT8, modulos lexicos dispersos y defensas de seguridad).
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| NorviTech/armiger (este) | no disponible | no disponible | Apache-2.0 | ONNX INT8, 8,2 MB | Clasificador de metadatos en fichero unico para CPU |
+| NorviTech/armiger-ultra | no disponible (26,1 MB de pesos activos en 15 ficheros) | no disponible | no disponible en la informacion | varios | Pipeline completo con etapas adicionales |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se identifican en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo es un clasificador de dominio especifico (metadatos de BitTorrent/DHT); no es un modelo generativo ni un asistente general y no debe usarse fuera de ese ambito.
-- No se documentan los sesgos del modelo ni la composicion del dataset de entrenamiento, lo que dificulta evaluar posibles sesgos en la clasificacion de contenido.
-- Riesgo de alucinacion: al ser un clasificador, el riesgo se traduce en clasificaciones erroneas o etiquetas mal asignadas, especialmente ante nombres de release fuera de distribucion o formatos no vistos durante el entrenamiento.
-- La longitud de contexto no esta documentada, por lo que se desconoce el limite de tokens de entrada que el modelo maneja de forma fiable.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene verificar las dependencias del paquete `armiger` y de ONNX Runtime antes de integrarlo en produccion.
-- El modelo se distribuye como ONNX INT8; la cuantizacion puede introducir una perdida de precision respecto a una version en punto flotante, aunque no se aportan datos de dicha perdida.
-- La model card enlaza a Armiger Ultra como variante mas completa; la version CPU puede no cubrir casos que requieran coincidencia con autoridades externas o estimaciones de swarm.
+- El modelo predice unicamente a partir de los metadatos suministrados; no inspecciona el contenido multimedia ni certifica la seguridad de una descarga, tal como advierte la model card.
+- No se documentan sesgos conocidos, pero tampoco se publica informacion sobre la composicion del dataset que permita evaluarlos.
+- Riesgo de alucinacion: al ser un clasificador y no un modelo generativo, el riesgo se traslada a predicciones erroneas o poco calibradas; no se publican metricas de calibracion ni de error para este fichero.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y el soporte multilingue solo aparece como etiqueta, sin evaluacion publicada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del ecosistema completo (paquete `armiger` y repositorio `armiger-ultra`) antes de integrarlo en produccion.
+- La informacion publica sobre arquitectura, parametros y entrenamiento es insuficiente para una evaluacion tecnica profunda; la documentacion se centra en el pipeline `armiger-ultra`, no en este fichero.
+- El modelo tiene un volumen de adopcion bajo (138 descargas y 1 like en el momento de la consulta), lo que limita la evidencia externa sobre su comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NorviTech/armiger
-- Variante Armiger Ultra: https://huggingface.co/NorviTech/armiger-ultra
+- Variante completa: https://huggingface.co/NorviTech/armiger-ultra
 - Repositorio de software y setup: https://github.com/spencernorton/armiger
 - Vision general de modelos de NorviTech: https://norvitech.com/ai-models/#armiger
+- Grafico comparativo v4.0.0 vs v3.18.0: https://huggingface.co/NorviTech/armiger/resolve/main/assets/chart1_v400_vs_v318_accuracy_and_shadow.png
+- Grafico de huella en produccion: https://huggingface.co/NorviTech/armiger/resolve/main/assets/chart2_v400_live_production_progression.png

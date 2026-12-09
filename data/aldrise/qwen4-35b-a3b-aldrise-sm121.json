@@ -5,7 +5,7 @@
   "author": "ALDRISE",
   "url": "https://huggingface.co/ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121",
   "created_at": "2026-12-08T08:23:48.000Z",
-  "updated_at": "2026-12-08T09:27:20.000Z",
+  "updated_at": "2026-12-08T20:39:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

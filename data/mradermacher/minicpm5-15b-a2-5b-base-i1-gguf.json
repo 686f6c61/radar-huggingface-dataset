@@ -61,11 +61,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - OpenBMB/MiniCPM: MiniCPM5: SOTA on-device LLMs ...",
-      "url": "https://github.com/openbmb/minicpm",
-      "snippet": "docs: add MiniCPM5-15B-A2.5B deployment, fine-tuning and agent skills. 11 ... During base training, the model goes through stable training and decay ..."
-    }
-  ]
+  "sources": []
 }

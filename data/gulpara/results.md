@@ -2,96 +2,90 @@
 
 ## Resumen
 
-`gulpara/results` es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de `google-bert/bert-base-uncased`. Lo publica el usuario `gulpara` en Hugging Face y sigue el formato estándar de los modelos generados automáticamente con `Trainer` de la librería Transformers. Se trata, por tanto, de un ajuste de BERT base sobre un conjunto de datos que el autor no identifica en la model card ("None dataset"), orientado a una tarea de clasificación de texto que tampoco se especifica.
+`gulpara/results` es un modelo de clasificación de texto obtenido mediante fine-tuning de `google-bert/bert-base-uncased`. Lo publica el usuario gulpara en Hugging Face y su model card, generada automáticamente por la librería Trainer, no documenta ni el dataset de entrenamiento ni el propósito concreto del ajuste. Es, por tanto, un checkpoint de resultado sin ficha descriptiva: el autor no ha detallado la tarea, las etiquetas ni la evaluación.
 
-El modelo conserva la arquitectura encoder-only de BERT base, con 109.483.778 parámetros totales (aproximadamente 110 millones) y un repositorio de 0,4 GB en formato safetensors. No incorpora innovaciones arquitectónicas: es un transformer bidireccional estándar con tokenizador WordPiece y vocabulario de 30.522 tokens, pensado para inferencia de clasificación (una etiqueta o distribución de etiquetas por secuencia de entrada).
+Técnicamente es un BERT base en su variante uncased, con 109.483.778 parámetros totales y pesos en safetensors. La arquitectura es un transformer encoder de 12 capas, sin mecanismo de generación: solo produce logits de clasificación sobre la secuencia de entrada. No dispone de ventana de contexto generativa ni de capacidades de razonamiento, tool calling o conversación.
 
-Su relevancia es limitada y de ámbito estrictamente privado o experimental: cero descargas, cero likes, sin métricas de benchmarks declaradas (el `model-index` está vacío) y sin información sobre el dataset, las clases de salida ni los idiomas. Resulta útil únicamente como ejemplo de pipeline de fine-tuning de BERT o como artefacto interno del autor, no como modelo recomendable para producción sin una evaluación previa.
+Su relevancia práctica es limitada y muy acotada: sirve únicamente si se conoce de antemano la tarea de clasificación para la que fue ajustado, algo que la información disponible no aclara. Con 32 descargas y 0 likes, es un artefacto de experimentación personal más que un modelo listo para producción. La licencia Apache 2.0 permite reutilizarlo, pero la ausencia de documentación obliga a validarlo empíricamente antes de cualquier uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (BERT base) |
+| Arquitectura | Transformer encoder (BERT base, variante uncased) |
 | Parametros totales | 109.483.778 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de BERT base; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas, no documentada por el autor) |
-| Idiomas soportados | no disponible (el modelo base es principalmente inglés; el fine-tuning no documenta idiomas) |
+| Longitud de contexto | no disponible (BERT base admite hasta 512 tokens de entrada, dato no declarado por el autor) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de PyTorch, no documentada por el autor) |
+| Idiomas soportados | no disponible (el modelo base es mayoritariamente inglés) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de `bert-base-uncased`: 12 capas de transformer encoder, 768 dimensiones ocultas, 12 cabezas de atención, 110 millones de parámetros y tokenizador WordPiece con vocabulario en minúsculas. Sobre esta base se ha añadido una cabeza de clasificación (pooler + capa lineal) cuyas dimensiones de salida no se detallan en la model card, por lo que se desconoce el número de clases.
+El modelo parte de `bert-base-uncased`, un transformer encoder bidireccional de 12 capas y 768 dimensiones ocultas con 12 cabezas de atención. Sobre esa base se ha añadido una cabeza de clasificación de secuencia, típica de las tareas `text-classification` de la librería Transformers. El fine-tuning se realizó con los siguientes hiperparámetros declarados en la model card: learning rate 2e-05, batch de entrenamiento y evaluación de 16, semilla 42, optimizador AdamW con implementación fused y betas (0.9, 0.999), scheduler lineal y 2 épocas.
 
-El entrenamiento se realizó con el `Trainer` de Transformers 5.21.0 sobre PyTorch 2.11.0+cu130, con los siguientes hiperparámetros: learning rate 2e-05, batch size de 16 en entrenamiento y evaluación, semilla 42, optimizador AdamW fused (betas 0,9 y 0,999, epsilon 1e-08), scheduler lineal y 2 épocas completas (558 pasos, 279 por época). No se documenta el volumen de datos, la composición del dataset, si hubo validación cruzada, ni si se aplicaron técnicas de regularización más allá del early stopping implícito en las 2 épocas. Tampoco consta RLHF, DPO ni ningún tipo de alineación, algo esperable en un encoder de clasificación.
+No hay información sobre el dataset de entrenamiento: la model card indica "None dataset" y deja vacías las secciones de descripción, usos previstos y datos de evaluación. Tampoco se documenta si hubo validación, búsqueda de hiperparámetros o técnicas de regularización adicionales. Las versiones de framework declaradas son Transformers 5.22.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. No se describe ninguna innovación técnica: es un fine-tuning convencional de BERT sin decodificación especulativa, atención lineal ni mecanismos híbridos.
 
 ## Capacidades
 
-- Clasificación de texto por secuencia: produce una etiqueta (o distribución de probabilidad sobre clases) para cada entrada, con la cabeza de clasificación ajustada.
-- Comprensión bidireccional del contexto: al ser un encoder, atiende simultáneamente a izquierda y derecha, lo que favorece tareas de comprensión (sentimiento, tópicos, detección de spam, etc.) frente a la generación.
-- Procesamiento en inglés principalmente, heredado de `bert-base-uncased`; el fine-tuning no documenta soporte multilingüe.
-- No soporta tool calling ni function calling: es un modelo encoder-only sin interfaz de instrucciones.
-- No soporta agentes ni razonamiento multi-step: no genera texto libre ni cadenas de pensamiento.
+- Clasificación de texto por secuencia: el modelo devuelve una distribución de probabilidad sobre las etiquetas de la cabeza de clasificación.
+- Codificación contextual bidireccional de entradas de hasta 512 tokens (límite del modelo base, no declarado por el autor).
+- Extracción de representaciones del token `[CLS]` y de los estados ocultos, útil como encoder para tareas posteriores.
+- No soporta generación de texto: no es un modelo causal ni dispone de decodificador.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- Capacidades multilingües: no disponibles; el modelo base está entrenado principalmente en inglés.
 - No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe: no disponible; el vocabulario en minúsculas y el corpus original de BERT base están sesgados hacia inglés.
 
 ## Casos de uso
 
-- Clasificación de sentimiento en reseñas o tickets: el modelo puede asignar polaridad a textos cortos en inglés; su ventana de 512 tokens cubre la mayoría de reseñas y mensajes de soporte, y la latencia en CPU es baja al tratarse de 110 millones de parámetros.
-- Detección de spam o contenido tóxico: útil como clasificador binario o multiclase en pipelines de moderación, siempre que se reentrene o valide con datos propios, dado que el autor no documenta las clases.
-- Enrutamiento de tickets de soporte: clasificar la categoría de una incidencia entrante para dirigirla al equipo adecuado, aprovechando el bajo coste de inferencia de un BERT base.
-- Etiquetado de documentos en pipelines de ingesta: clasificación de documentos cortos (correos, artículos, descripciones de producto) antes de indexarlos en un buscador o base de datos.
-- Filtrado previo en sistemas de retrieval: usar el clasificador como re-ranker o filtro de candidatos antes de un modelo generativo más costoso.
-- Baseline interno para experimentos de NLP: punto de partida reproducible (semilla 42, hiperparámetros documentados) para comparar futuros fine-tunings sobre el mismo dataset.
-- Clasificación de consultas de formularios o encuestas: asignar categorías a respuestas abiertas cortas en inglés, con despliegue en CPU mediante ONNX o TorchScript.
+- Clasificación de tickets de soporte: si la cabeza de clasificación se ajustó para categorías de incidencia, el modelo puede etiquetar automáticamente tickets entrantes; requiere verificar empíricamente qué etiquetas aprendió, ya que el autor no las documenta.
+- Moderación de contenido en inglés: como encoder BERT, puede clasificar comentarios según criterios de toxicidad o spam si el fine-tuning se orientó a ello; de nuevo, la tarea concreta no está declarada.
+- Análisis de sentimiento en reseñas: uso típico de un BERT fine-tuned para clasificación binaria o multiclase; adecuado por su bajo coste de inferencia en CPU y GPU modesta.
+- Filtrado previo en pipelines de datos: el modelo puede actuar como clasificador rápido para descartar o enrutar documentos antes de pasarlos a un LLM generativo, reduciendo coste.
+- Clasificación de correos o formularios: etiquetado de mensajes por categoría en sistemas internos, siempre que se valide la calidad sobre el dominio objetivo.
+- Extracción de embeddings para búsqueda semántica: reutilizar los estados ocultos como representaciones vectoriales en un sistema de recuperación, aunque existen encoders específicos (Sentence-BERT, E5) con mejor rendimiento para esa tarea.
+- Prototipado e investigación: punto de partida para experimentos de fine-tuning adicionales sobre nuevas taxonomías de etiquetas, dado su bajo coste de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-El `model-index` del autor está vacío (`results: []`), por lo que no se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.). Los únicos datos de evaluación disponibles son los de validación durante el entrenamiento, declarados por el autor:
-
-| Metrica | Epoca 1 (step 279) | Epoca 2 (step 558) |
-|---|---|---|
-| Training loss | 0,0305 | 0,0176 |
-| Validation loss | 0,0502 | 0,0404 |
-| Accuracy | 0,9883 | 0,9910 |
-
-No se especifica el tamaño ni la composición del conjunto de validación, por lo que la accuracy de 0,9910 no es interpretable fuera del contexto del dataset privado del autor.
+El model-index de la model card declara un resultado vacío (`"results": []`). No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,45 GB de pesos (109,5 M parámetros × 4 bytes) más activaciones; en la práctica, menos de 1 GB para batch pequeño.
-- VRAM estimada en FP16/BF16: aproximadamente 0,22 GB de pesos; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia de milisegundos por secuencia corta. En GPU, cualquier modelo desde una GTX 1650 o RTX 3050 en adelante es suficiente; A100/H100 solo tendrían sentido para batches muy grandes.
-- Cabe en GPU consumer: sí, en todas las GPU con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, ONNX Runtime, TorchScript, FastAPI + Uvicorn, o exportación a GGUF para llama.cpp (aunque llama.cpp está orientado a generación y no es la vía natural para un encoder de clasificación).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; en CPU, un BERT base suele procesar decenas de secuencias por segundo con batch pequeño, pero no hay medición oficial.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB para los pesos (109,5 M de parámetros), más memoria de activaciones según longitud de secuencia y batch.
+- VRAM estimada en fp16: aproximadamente 0,22 GB para los pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una T4, RTX 3060 o superior ofrece holgura para batches grandes.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia de baja concurrencia.
+- Opciones de despliegue: vLLM no es adecuado (no es un modelo generativo); usar Hugging Face `pipeline` de Transformers, TorchServe, ONNX Runtime o TGI en modo encoder si se requiere servicio HTTP.
+- Latencia y throughput estimados: no disponibles; al tratarse de un BERT base, la inferencia por secuencia de 128 tokens en GPU moderna se sitúa típicamente en el orden de milisegundos, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gulpara/results | 109,5 M | 512 (estándar BERT) | Clasificación de texto | Apache 2.0 | Hugging Face, 0 descargas |
-| google-bert/bert-base-uncased | 110 M | 512 | Modelo base (MLM) | Apache 2.0 | Hugging Face, ampliamente usado |
-| distilbert-base-uncased | 66 M | 512 | Modelo base (destilado) | Apache 2.0 | Hugging Face, ampliamente usado |
-| roberta-base | 125 M | 512 | Modelo base (MLM) | MIT | Hugging Face, ampliamente usado |
+| gulpara/results | 109,5 M | 512 tokens (límite del base) | Clasificación (tarea no documentada) | Apache 2.0 | Hugging Face, 32 descargas |
+| google-bert/bert-base-uncased | 110 M | 512 tokens | Encoder base, sin cabeza de clasificación | Apache 2.0 | Hugging Face, ampliamente usado |
+| distilbert-base-uncased | 66 M | 512 tokens | Encoder destilado, sin cabeza de clasificación | Apache 2.0 | Hugging Face, ampliamente usado |
+| roberta-base | 125 M | 512 tokens | Encoder base, sin cabeza de clasificación | MIT | Hugging Face, ampliamente usado |
 
-Frente a `bert-base-uncased`, este modelo añade una cabeza de clasificación ajustada, pero carece de la documentación y el ecosistema del original. Frente a `distilbert-base-uncased`, es más pesado (109,5 M frente a 66 M) sin ventajas documentadas de rendimiento. Frente a `roberta-base`, tiene una licencia comparable y un tamaño similar, pero sin métricas públicas que permitan comparar calidad.
+Frente a los modelos base de referencia, `gulpara/results` aporta una cabeza de clasificación ya entrenada, pero sin documentación sobre qué clasifica. Los modelos base citados son genéricos y requieren fine-tuning propio, mientras que este checkpoint ofrece un punto de partida solo si la tarea coincide. No hay datos de rendimiento que permitan comparar calidad.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento no identificado: la model card indica "None dataset", por lo que se desconoce la distribución de clases, el dominio y el idioma real de los datos.
-- Métricas no reproducibles: la accuracy de 0,9910 se ha medido sobre un conjunto de validación no descrito; no es extrapolable a otros datos.
-- Riesgo de alucinación bajo en el sentido generativo (no genera texto libre), pero riesgo de clasificaciones erróneas fuera de la distribución de entrenamiento.
-- Sesgos heredados de `bert-base-uncased`: sesgos de género, raza y dominio presentes en el corpus original (BookCorpus y Wikipedia en inglés).
-- Limitación de contexto: 512 tokens; textos más largos requieren truncamiento o segmentación.
-- Idiomas: no se documenta soporte multilingüe; el tokenizador en minúsculas y el corpus original están orientados al inglés.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni documentación de soporte; conviene auditar el modelo antes de integrarlo en producción.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación externa.
-- Fecha de creación futura (2026-11-02): metadato anómalo que sugiere que el repositorio podría ser de prueba o generado automáticamente; conviene verificarlo antes de confiar en él.
+- La model card está generada automáticamente y no documenta el dataset, las etiquetas, la métrica de evaluación ni los usos previstos; no es posible saber qué clasifica el modelo sin inspeccionar la configuración o probarlo.
+- Riesgo alto de uso indebido: aplicar el modelo a una tarea distinta de la de entrenamiento producirá predicciones sin sentido, y el autor no ofrece garantías.
+- Sesgos conocidos: hereda los sesgos de `bert-base-uncased`, entrenado con texto mayoritariamente inglés de web y libros; no se ha documentado ningún análisis de sesgo.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza en dominios fuera de distribución.
+- Limitación de idioma: el modelo base es principalmente inglés; el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
+- Para producción: no se recomienda desplegarlo sin una validación previa sobre un conjunto de test propio y sin documentar internamente la tarea y las etiquetas.
+- El número de descargas (32) y la ausencia de likes sugieren que no ha sido revisado por la comunidad; no hay garantía de mantenimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gulpara/results
+- Modelo en Hugging Face: https://huggingface.co/gulpara/results
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
+- Paper de BERT: https://arxiv.org/abs/1810.04805
+- Documentación de Transformers para text-classification: https://huggingface.co/docs/transformers/tasks/sequence_classification

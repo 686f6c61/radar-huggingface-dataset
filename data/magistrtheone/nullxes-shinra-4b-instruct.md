@@ -2,104 +2,102 @@
 
 ## Resumen
 
-NULLXES SHINRA-4B-INSTRUCT es un checkpoint de inicializacion (pesos aleatorios) de un Transformer decoder-only de 3.926 millones de parametros desarrollado por NULLXES LLC (autor en Hugging Face: MagistrTheOne). Segun su model card, se trata de una implementacion propia, no de un fine-tune de un modelo fundacional existente, con tokenizer, pipeline de entrenamiento y procesamiento de datos tambien desarrollados internamente. El checkpoint publicado corresponde a la fase de "Training Initialization": el autor confirma que se han completado la implementacion del modelo, la configuracion, la inicializacion aleatoria, la validacion de parametros y una pasada de forward/backward con un paso de optimizador en BF16 sobre una NVIDIA A100 SXM4 de 80 GB.
+NULLXES SHINRA-4B-INSTRUCT es un modelo de lenguaje causal decoder-only de 3.930 millones de parámetros (3,93B) desarrollado por MagistrTheOne bajo la marca NULLXES Research. Se presenta como la "capa de inteligencia lingüística" del sistema NULLXES y está diseñado para comprensión multilingüe, generación de código, seguimiento de instrucciones, salidas estructuradas y preparación para agentes. Es un ajuste fino (SFT y DPO opcional) de un checkpoint base propio, NULLXES SHINRA-4B-BASE.
 
-Es importante subrayarlo con claridad: **el repositorio no contiene un modelo entrenado**. El tokenizer aun no se ha entrenado (la propia model card lista "Tokenizer training" como etapa siguiente), no se ha procesado corpus, no ha habido preentrenamiento, ni instruction tuning, ni alineamiento. Por tanto, el checkpoint no genera lenguaje coherente: produce salidas practicamente aleatorias a partir de los pesos inicializados. El nombre "INSTRUCT" del repositorio no se corresponde con ningun proceso de instruccion ejecutado.
+La arquitectura es propietaria y no deriva de wrappers de Llama, Mistral, Qwen o GPT-NeoX: implementa `ShinraForCausalLM` con atención GQA (24 cabezas de consulta, 8 de clave-valor), MLP SwiGLU, RMSNorm con QK-norm y RoPE con theta de 1e6 preparado para YaRN. Declara 8.192 tokens de contexto de entrenamiento y una ventana nativa de 32.768 tokens. El vocabulario es de 131.072 tokens con SentencePiece Unigram y byte fallback.
 
-La relevancia de esta ficha es, por tanto, arquitectonica y de seguimiento de proyecto mas que funcional. La configuracion declarada (3.926B parametros, 32 capas, hidden size 3072, vocabulario de 131072 tokens, contexto de 32768 tokens, GQA 24Q/8KV, SwiGLU, RMSNorm con QK-Norm y RoPE) es coherente con un diseno de tipo Llama/Qwen moderno. No hay resultados de benchmarks, ni dataset publicado, ni fecha de finalizacion de entrenamiento anunciada.
+Su relevancia es limitada en el ecosistema abierto: la licencia es propietaria (NULLXES Research License), los pesos no son redistribuibles sin autorización escrita, requiere `trust_remote_code=True` y el repositorio acumula 29 descargas y 1 like en el momento de la consulta. Es un modelo de nicho orientado a integración interna del sistema NULLXES, no a uso general por la comunidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Custom Decoder-only Transformer (atencion GQA, SwiGLU, RMSNorm + QK-Norm, RoPE) |
-| Parametros totales | 3.926.076.416 (3,926B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32768 tokens |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos en BF16; no hay versiones GGUF, AWQ, GPTQ ni FP8) |
-| Idiomas soportados | no disponible (el autor no declara idiomas; el tokenizer no esta entrenado) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), con `custom_code` / clases Auto propias de Transformers |
-| Vocabulario | 131072 tokens |
+| Arquitectura | Transformer decoder-only propietaria (`ShinraForCausalLM`) |
+| Parámetros totales | 3.926.076.416 (3,93B, embeddings atados) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens de entrenamiento; 32.768 nativos (extrapolación YaRN) |
+| Tipos de cuantización | No disponible (pesos publicados en BF16) |
+| Idiomas soportados | Inglés, ruso, alemán, francés, español, chino, japonés, coreano y árabe (según model card) |
+| Licencia | NULLXES Research License (propietaria, `license:other`) |
+| Formato de pesos | safetensors (librería transformers, `custom_code`) |
+| Hidden size | 3.072 |
 | Capas | 32 |
-| Hidden size | 3072 |
-| Atencion | GQA 24 cabezas de consulta / 8 de clave-valor, head dimension 128 |
-| Precision de entrenamiento/validacion | BF16 |
-| Estado del checkpoint | Inicializacion aleatoria validada (sin entrenamiento) |
-| Tamano del repositorio | 7,9 GB |
+| Atención | GQA, 24 cabezas de consulta / 8 de clave-valor, dimensión de cabeza 128 |
+| MLP | SwiGLU, dimensión intermedia 9.216 |
+| Normalización | RMSNorm pre-norm con QK-norm |
+| Posiciones | RoPE, theta = 1e6, preparado para YaRN |
+| Vocabulario | 131.072 tokens, SentencePiece Unigram con byte fallback |
+| Precisión | BF16 |
+| Kernels de atención | PyTorch SDPA Flash / FlashAttention-2 |
+| Tamaño del repo | 31,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer decoder-only de implementacion propia, sin atencion lineal ni componentes de estado (SSM) declarados. Usa grouped-query attention con 24 cabezas de consulta y 8 de clave-valor (ratio 3:1), head dimension de 128, activacion SwiGLU en las capas feed-forward, normalizacion RMSNorm complementada con QK-Norm (normalizacion aplicada a consultas y claves antes del producto escalar, tecnica habitual para estabilizar el entrenamiento en precision BF16) y codificacion posicional rotatoria RoPE. La pila tiene 32 capas con hidden size 3072 y un vocabulario de 131072 entradas, disenado para tokenizacion por subpalabras de granularidad fina. El autor afirma que tanto el tokenizer como el pipeline de datos son desarrollados desde cero, no heredados de otro modelo.
+El bloque de cada capa sigue el esquema `RMSNorm → GQA+RoPE → residual → RMSNorm → SwiGLU → residual`, con RMSNorm final y cabeza LM atada a los embeddings. La atención usa GQA con 24 cabezas de consulta y 8 de clave-valor, lo que reduce el coste de memoria del KV cache frente a atención multi-cabeza completa. La inclusión de QK-norm y RoPE con theta de 1e6 apunta a estabilidad en contextos largos, y la model card indica que la ventana nativa de 32.768 tokens se obtiene por extrapolación YaRN sobre un entrenamiento a 8.192.
 
-Respecto al entrenamiento, **no se ha ejecutado ninguno**. La model card enumera como completadas unicamente tareas de infraestructura: implementacion del modelo, configuracion, inicializacion aleatoria, validacion de parametros, validacion en A100 con BF16, forward pass, backward pass, paso de optimizador y serializacion del checkpoint. Las etapas pendientes listadas son, en orden: entrenamiento del tokenizer, preparacion del corpus, pipeline de dataset, piloto de preentrenamiento, instruction tuning y alineamiento. No se especifica el numero de tokens previsto, la composicion del dataset, ni si se aplicaran RLHF, DPO u otras tecnicas de alineamiento. El autor enmarca el modelo dentro de un "NULLXES Intelligence Stack" con cuatro componentes anunciados (SHINRA para lenguaje, RAIDEN para razonamiento, CERBER para vision y AION para inteligencia encarnada), de los cuales solo SHINRA tiene repositorio publico.
+El entrenamiento consta de tres etapas. El preentrenamiento (SHINRA_PRETRAIN_V1, presupuesto de 200B tokens según las limitaciones declaradas) mezcla 40% FineWeb-Edu, 20% código (python-edu y Stack con licencia), 15% matemáticas y ciencia (OpenWebMath, ProofPile-2, peS2o, arXiv completo), 10% libros (PG19 y Gutenberg), 10% Wikipedia en ruso, alemán y francés, y 5% documentación de ingeniería NULLXES (robótica, CUDA). Las cuotas de idioma son 75% inglés, 15% ruso y 10% otros. El pipeline de filtrado incluye ftfy, heurísticas de calidad Gopher/FineWeb, identificación de script e idioma, heurísticas de toxicidad, filtros AST para código y MinHash-LSH con Jaccard 0,80. La etapa SFT usa 30% conversación (Tulu, SmolTalk), 25% código, 20% matemáticas, 15% herramientas/JSON (function calling de Hermes) y 10% general (OpenHermes), empaquetado a 8.192 tokens con pérdida solo en tokens del asistente. La etapa DPO emplea 40% UltraFeedback, 30% preferencias de código Python, 20% mezcla de instrucciones y herramientas, y 10% formato (Orca), con beta = 0,10. El tokenizador se entrenó sobre una muestra representativa de al menos 10.000 millones de caracteres de la misma mezcla.
 
 ## Capacidades
 
-- Generacion de texto: **no operativa en el estado actual**. Los pesos son aleatorios y la salida no es lenguaje coherente.
-- Razonamiento, matematicas y codigo: no disponible; no hay entrenamiento ni evaluacion.
-- Tool calling / function calling: no disponible; no hay plantilla de chat ni formato de herramientas publicado.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el tokenizer aun no ha sido entrenado.
-- Capacidades multimodales (vision, audio): no disponibles en SHINRA; el autor reserva vision para el componente CERBER, sin repositorio.
-- Modo "thinking": no disponible.
-- Infraestructura disponible: forward pass y backward pass verificados en BF16 sobre A100 SXM4 80 GB, con serializacion de checkpoint funcional.
+- Generación de texto y seguimiento de instrucciones en modo conversacional multi-turno mediante plantilla de chat con roles system, user y assistant.
+- Generación de código y asistencia de programación, con soporte de tokens especiales de código.
+- Razonamiento matemático y científico, reforzado por la mezcla de preentrenamiento (OpenWebMath, ProofPile-2, arXiv).
+- Salidas estructuradas en JSON y borradores de llamadas a herramientas mediante los tokens `<|tool_call|>` y `<|tool_response|>`.
+- Preparación para agentes y razonamiento multi-paso, con token de razonamiento dedicado.
+- Capacidades multilingües declaradas en nueve idiomas: inglés, ruso, alemán, francés, español, chino, japonés, coreano y árabe.
+- Procesamiento de documentos largos mediante el token `<|document|>` y ventana nativa de 32.768 tokens.
+- Modo de razonamiento explícito a través de etiquetas think (token `<|reasoning|>`).
+- No se declaran capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-Ninguno de los siguientes casos es aplicable al checkpoint publicado, porque no ha sido entrenado. Se enumeran como escenarios de uso previstos para la arquitectura una vez completadas las etapas de preentrenamiento y ajuste, y como referencia para evaluar si el proyecto merece seguimiento.
-
-- Procesamiento de documentos largos: la ventana de 32768 tokens permite ingerir informes, contratos o articulos cientificos completos en una sola pasada sin chunking ni recuperacion externa, algo util para resumen extractivo y extraccion de entidades en entornos documentales.
-- Asistentes conversacionales multi-turno: con 32 capas y GQA 24Q/8KV, el coste de cache KV por token es contenido, lo que abarata mantener historiales largos en memoria durante sesiones de chat prolongadas.
-- Generacion de codigo asistida: un vocabulario de 131072 tokens reduce el numero de tokens por linea de codigo respecto a vocabularios de 32k, lo que mejora la eficiencia efectiva de contexto en repositorios con identificadores largos.
-- Despliegue en infraestructura propia: la licencia Apache 2.0 y el formato safetensors facilitan el uso comercial y la integracion en pipelines internos sin negociacion de licencia.
-- Servicio de inferencia de alto rendimiento: el diseno GQA es compatible con kernels optimizados tipo FlashAttention y con servidores como vLLM o TGI, pensados para batching continuo.
-- Investigacion en arquitecturas propias: sirve como banco de pruebas para validar decisiones de diseno (QK-Norm, vocabulario grande, RoPE) sin depender de pesos de terceros.
-- Ajuste fino por dominio: si el preentrenamiento se completa, el tamano de 3,9B permite fine-tuning con LoRA en una sola GPU de 80 GB o en configuraciones multi-GPU consumer.
+- Asistente de atención al cliente multilingüe: el modelo puede mantener conversaciones multi-turno en nueve idiomas y aprovechar la ventana de 32.768 tokens para incluir historial extenso o documentación de producto en el contexto, con salidas controladas por la plantilla de chat.
+- Generación de código en pipelines internos: su mezcla de SFT con 25% de código y 30% de preferencias de código Python en DPO lo hace adecuado para autocompletado, revisión y generación de tests en entornos de desarrollo internos, siempre que la licencia propietaria lo permita.
+- Extracción de datos estructurados: los tokens `<|tool_call|>` y `<|tool_response|>` y el entrenamiento con 15% de herramientas/JSON permiten generar objetos JSON validables para integración con APIs internas.
+- Capa lingüística de un sistema de agentes: la model card lo describe explícitamente como la capa de lenguaje detrás de los agentes RAIDEN y AION, encargada de interpretar instrucciones y preparar llamadas a herramientas.
+- Resumen y análisis de documentación técnica: el soporte de documentos largos y la inclusión de arXiv completo y documentación de ingeniería en el preentrenamiento lo orientan a resúmenes técnicos y extracción de información de papers o manuales.
+- Asistencia educativa en matemáticas y ciencia: la mezcla de preentrenamiento con OpenWebMath y ProofPile-2 permite resolver problemas paso a paso con razonamiento explícito, adecuado para entornos de tutoría internos.
+- Prototipado de investigación sobre arquitecturas propias: al no derivar de Llama ni Mistral, sirve como base para estudiar GQA con QK-norm y extrapolación YaRN en un modelo de 4B, siempre dentro de los términos de la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no reporta MMLU, HumanEval, GSM8K, ni ninguna otra metrica, y el estado del checkpoint (inicializacion aleatoria) hace que cualquier evaluacion careciese de sentido. Tampoco hay datos de latencia o throughput publicados.
+No se han publicado resultados de benchmarks en la información disponible. La model card describe la suite de evaluación prevista (ARC-Challenge, HellaSwag, WinoGrande, TruthfulQA, MMLU, GSM8K, HumanEval, MBPP y needle-in-haystack de 2k a 32k) y los comandos para ejecutarla, pero no incluye cifras obtenidas.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16: aproximadamente 7,9 GB de pesos mas overhead. Con el cache KV a contexto completo (32768 tokens) hay que sumar unos 4 GB adicionales, calculados como 8 cabezas KV x 128 de dimension x 2 (K y V) x 32 capas x 2 bytes x 32768 tokens. Presupuesto realista: 13-16 GB.
-- VRAM en cuantizacion INT8/FP8: del orden de 4 GB de pesos, mas cache KV (que en BF16 seguiria siendo ~4 GB a contexto completo). No existen ficheros cuantizados publicados; habria que generarlos.
-- VRAM en cuantizacion de 4 bits: del orden de 2-2,5 GB de pesos, si se llegasen a producir ficheros GGUF.
-- GPU recomendadas: el autor solo ha validado en NVIDIA A100 SXM4 80 GB. Para inferencia, una RTX 4090 (24 GB) o RTX 3090 (24 GB) cubririan BF16 a contexto completo con margen; una RTX 4080 (16 GB) iria justa en BF16 y comoda solo con cuantizacion o contexto reducido.
-- Cabe en GPU consumer: si, en tarjetas de 16 GB o mas en BF16, y en 8-12 GB con cuantizacion de 4-8 bits (pendiente de generar).
-- Opciones de despliegue: Transformers con `trust_remote_code=True` es la unica via garantizada, dado que el modelo usa clases Auto personalizadas. vLLM y TGI requeririan que la implementacion custom sea compatible con sus interfaces. llama.cpp, Ollama y LM Studio no soportan la arquitectura sin que alguien implemente y registre el grafo correspondiente; no hay convertidor oficial disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 8 GB solo para pesos, más KV cache y activaciones; en la práctica se recomienda entre 10 y 12 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 4-5 GB; en 4 bits, alrededor de 2,5-3,5 GB (estimaciones a partir del número de parámetros; no hay cuantizaciones publicadas).
+- GPU recomendadas: A100 80GB o H100 para entrenamiento y despliegue a gran escala; el entrenamiento se realizó con 8 GPU A100 80GB en FSDP FULL_SHARD con BF16 y gradient checkpointing.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB) en BF16 con margen amplio; en GPU de 8-12 GB requiere cuantización.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y `device_map="auto"`; soporte de SDPA Flash y FlashAttention-2. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI, y la arquitectura propietaria y la ausencia de pesos GGUF hacen poco probable el despliegue directo en llama.cpp u Ollama sin conversión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparacion es asimetrica porque SHINRA-4B no ha sido entrenado. Los modelos de la tabla son alternativas reales de tamano equivalente con pesos entrenados y publicados.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| NULLXES SHINRA-4B-INSTRUCT | 3,93B denso | 8.192 entrenamiento / 32.768 nativo | NULLXES Research (propietaria) | Pesos en HF con `trust_remote_code` | Arquitectura propia, benchmarks no publicados |
+| Llama 3.2 3B Instruct | 3,2B denso | 128.000 | Llama 3.2 Community | Pesos abiertos, amplio ecosistema | Arquitectura estándar, soporte en vLLM, llama.cpp y Ollama |
+| Qwen2.5 3B Instruct | 3,1B denso | 32.768 (hasta 131.072 con RoPE) | Apache 2.0 | Pesos abiertos, amplio ecosistema | Multilingüe, benchmarks publicados |
+| Phi-3.5-mini Instruct | 3,8B denso | 128.000 | MIT | Pesos abiertos, amplio ecosistema | Fuerte en razonamiento y código, benchmarks publicados |
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| NULLXES SHINRA-4B-INSTRUCT | 3,926B | 32768 | Apache 2.0 | Checkpoint aleatorio, sin entrenar |
-| Llama 3.2 3B | 3,21B | 128000 | Llama 3.2 Community License | Entrenado y alineado |
-| Qwen2.5 3B | 3,09B | 32768 | Apache 2.0 (segun variante) | Entrenado y alineado |
-| Phi-3.5-mini-instruct | 3,8B | 128000 | MIT | Entrenado y alineado |
-| Gemma 2 4B | 4B | 8192 | Gemma Terms of Use | Entrenado y alineado |
-
-Frente a estas alternativas, SHINRA solo ofrece ventaja en longitud de contexto respecto a Gemma 2 y en permisividad de licencia respecto a Llama 3.2 y Gemma 2. En todo lo demas (rendimiento, disponibilidad de cuantizaciones, soporte en runtimes de inferencia, ecosistema de herramientas) queda por detras mientras no se complete el entrenamiento. Los datos de las alternativas proceden de sus especificaciones publicas; no se incluyen cifras de benchmarks porque la informacion proporcionada no las contiene para SHINRA y una comparacion de rendimiento careceria de base.
+La comparación de rendimiento con estas alternativas no puede establecerse porque SHINRA no publica resultados de benchmarks. En términos de licencia y disponibilidad, SHINRA es el más restrictivo del grupo: no permite redistribución sin autorización escrita y exige código remoto.
 
 ## Limitaciones y advertencias
 
-- **El modelo no es funcional.** Es un checkpoint con pesos aleatorios. Cualquier uso en produccion o en evaluacion producira salidas sin sentido. No debe confundirse con un modelo de instrucciones pese al sufijo "INSTRUCT" del repositorio.
-- **Tokenizer sin entrenar.** No existe vocabulario efectivo, de modo que la tokenizacion de entradas reales no esta definida.
-- **Requiere codigo remoto.** La etiqueta `custom_code` implica que cargar el modelo exige `trust_remote_code=True`, lo que ejecuta codigo Python del autor en la maquina local. Es un riesgo de seguridad que debe evaluarse antes de usarlo.
-- **Sin dataset ni receta de entrenamiento publicados.** No se puede auditar la procedencia de datos futuros ni anticipar sesgos, contaminacion o cumplimiento de derechos de autor.
-- **Sin benchmarks ni evaluaciones de seguridad.** No hay mediciones de alucinacion, toxicidad, sesgo de genero, raza o religion, ni evaluaciones multilingues.
-- **Compatibilidad limitada de runtimes.** Al no existir arquitectura registrada en llama.cpp, vLLM o TGI ni ficheros GGUF, el despliegue eficiente requiere trabajo adicional de ingenieria.
-- **Licencia Apache 2.0.** Permite uso comercial sin restricciones adicionales, pero solo cubre el artefacto publicado; el autor no ofrece garantias de ningun tipo.
-- **Proyecto en fase temprana.** Cero descargas y cero likes en el momento del analisis, repositorio creado y actualizado en septiembre de 2026, y un roadmap de entrenamiento de seis etapas del que ninguna se ha iniciado. El riesgo de abandono del proyecto es alto.
-- **La busqueda web no aporto informacion relevante.** Los resultados devueltos trataban sobre cronica local de Fermo, un club de futbol italiano, un videojuego y un centro educativo; ninguno guarda relacion con el modelo. No se ha podido verificar de forma independiente ninguna afirmacion del autor.
+- Capacidad densa de 3,93B: la propia model card reconoce un rendimiento inferior a modelos de clase 70B en razonamiento multi-paso y en idiomas poco frecuentes.
+- Presupuesto de preentrenamiento de 200B tokens: está sobrentrenado respecto a la referencia Chinchilla de ~80B para este tamaño, pero muy por debajo de los recuentos de tokens de modelos frontera.
+- Contexto largo: por encima de 8.192 tokens depende de extrapolación RoPE con YaRN; la model card recomienda repetir la prueba needle-in-haystack tras cualquier extensión.
+- Seguridad: los filtros de toxicidad son heurísticos más clasificadores opcionales, por lo que puede persistir contenido dañino residual.
+- Licencia: los pesos son un activo propietario de NULLXES; la redistribución de checkpoints requiere autorización escrita, lo que limita el uso comercial y la integración en productos de terceros.
+- Dependencia de código remoto: la carga exige `trust_remote_code=True`, lo que implica ejecutar código del autor y añade riesgo de seguridad en producción.
+- Alucinación: no se publican evaluaciones de TruthfulQA ni de tasas de alucinación, por lo que el riesgo no está cuantificado.
+- Idiomas: aunque declara nueve idiomas, las cuotas de preentrenamiento concentran el 75% en inglés y el 15% en ruso, con solo un 10% para el resto, lo que sugiere un rendimiento desigual fuera de esos dos idiomas.
+- Advertencia de uso: la model card excluye explícitamente decisiones autónomas de alto riesgo, asesoramiento médico o legal y agentes en internet con herramientas sin restricciones.
+- Ecosistema: sin cuantizaciones publicadas ni soporte confirmado en vLLM, llama.cpp, Ollama o TGI, el despliegue eficiente requiere trabajo adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MagistrTheOne/NULLXES-SHINRA-4B-INSTRUCT
-- GitHub del proyecto: https://github.com/MagistrTheOne/NULLXES-SHINRA-4B-INSTRUCT
-- Paper, blog tecnico, demo o documentacion adicional: no disponible
-- Resultados de busqueda web relevantes: no disponible (los resultados obtenidos no guardan relacion con el modelo)
+- Modelo en Hugging Face: https://huggingface.co/MagistrTheOne/NULLXES-SHINRA-4B-INSTRUCT
+- Licencia (referenciada en la model card): LICENSE dentro del repositorio del modelo
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

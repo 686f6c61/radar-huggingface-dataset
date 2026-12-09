@@ -65,31 +65,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3.8-27B | vLLM Recipes",
-      "url": "https://recipes.vllm.ai/Qwen/Qwen3.8-27B",
-      "snippet": "Overview Qwen3.8-27B is the 27-billion-parameter dense member of the Qwen3.8 family, on the same hybrid-attention backbone as the 2.4T MoE flagship. The layer mix is the interesting part. Only 16 of the 64 layers run full attention (full_attention_interval: 4); the other 48 run linear attention with a constant recurrent state."
-    },
-    {
-      "title": "Qwen3.8-27B: The Ultimate Guide to Running It Locally",
-      "url": "https://linas.substack.com/p/qwen3-8-27b-local-guide",
-      "snippet": "The Ultimate Guide to Qwen3.8-27B 🤖 How to run Alibaba&#x27;s 27B open AI model locally: a step-by-step guide to the settings, hardware requirements, & prompts that deliver frontier AI results for founders, builders, and investors."
-    },
-    {
-      "title": "Qwen3.8-27B on Hugging Face: official repo download guide",
-      "url": "https://www.orcarouter.ai/blog/qwen-3-8-27b-huggingface",
-      "snippet": "Qwen3.8 27B is on Hugging Face at Qwen/Qwen3.8-27B, published by the Qwe n org on August 14, 2026 under the Apache 2.0 license. The repo holds 55.6 GB of BF16 safetensors across 18 shards, plus the tokenizer, chat template, and config that go with it — free to download, free to use commercially, and no per-token fee."
-    },
-    {
-      "title": "Qwen3.8 - How to Run Locally | Unsloth Documentation",
-      "url": "https://unsloth.ai/docs/models/qwen3.8",
-      "snippet": "Qwen3.8 is Qwen&#x27;s new model family, featuring Qwen3.8- 27B, Qwen3.8- 2.4T-A95B and Qwen3.8- Max. Qwen3.8-27B has vision and reasoning capabilities, a 256K context window, and runs locally on 17GB RAM/VRAM setups. Qwen3.8 excels at agentic coding, vision and chat tasks, and can now run via Unsloth GGUFs, NVFP4 and Unsloth Desktop."
-    },
-    {
-      "title": "Can I run Qwen 3.8 27B locally? VRAM & hardware",
-      "url": "https://www.canirun.ai/model/qwen3.8-27b",
-      "snippet": "Alibaba · 27B · Dense Flagship dense Qwen 3.8 — native multimodal all-rounder with video understanding Check if your GPU or Mac can run Qwen 3.8 27B locally — 15.1 GB min, 25.1 GB recommended."
-    }
-  ]
+  "sources": []
 }

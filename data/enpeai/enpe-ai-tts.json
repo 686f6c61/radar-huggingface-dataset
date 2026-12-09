@@ -5,7 +5,7 @@
   "author": "Enpeai",
   "url": "https://huggingface.co/Enpeai/enpe-ai-tts",
   "created_at": "2026-11-29T10:29:54.000Z",
-  "updated_at": "2026-11-29T10:57:51.000Z",
+  "updated_at": "2026-12-08T05:40:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",

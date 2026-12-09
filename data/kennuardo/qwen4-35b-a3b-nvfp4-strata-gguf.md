@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Strata-GGUF es una conversión comunitaria a formato GGUF del checkpoint NVFP4 de Qwen4-35B-A3B, publicada por el usuario kennuardo para que el motor de inferencia Strata pueda ejecutarlo en su ruta NVFP4 nativa. El modelo base es Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 35.037.668.480 parámetros totales y aproximadamente 3B activos por token, según indica el sufijo A3B del nombre. La conversión parte del checkpoint RadixArk/Qwen4-35B-A3B-NVFP4, generado con NVIDIA ModelOpt.
+Qwen4-35B-A3B-NVFP4-Strata-GGUF es una conversión no oficial del checkpoint NVFP4 de Qwen4-35B-A3B (publicado originalmente por Qwen y redistribuido por RadixArk bajo formato NVIDIA ModelOpt) a un GGUF compatible con el motor de inferencia Strata. El modelo base es un transformer con mezcla de expertos (MoE) de 35.037.668.480 parámetros totales, del que solo se activa una fracción por token (la nomenclatura A3B indica aproximadamente 3.000 millones de parámetros activos). Lo publica el usuario kennuardo como "placeholder" para cubrir el hueco de builds NVFP4 de este modelo en Strata, que oficialmente solo distribuye sus propios formatos `.strata` y los GGUF de Unsloth.
 
-El interés de esta ficha es doble. Por un lado, documenta un caso práctico de cuantización NVFP4 (FP4 con escalas por grupo de 16) aplicada a los expertos enrutados de un MoE, manteniendo atención, GDN, expertos compartidos, embedding y salida en Q8_0, y routers, proyecciones de hiperconexión e indexer en BF16. Por otro, el propio autor lo declara explícitamente como un placeholder de aficionados, sin afiliación con Qwen, RadixArk, NVIDIA ni el equipo de Strata, y sin mediciones de divergencia frente al modelo BF16.
+La relevancia de esta ficha es doble: por un lado documenta un artefacto de cuantización de bajo nivel (expertos enrutados en NVFP4, resto en Q8_0, routers y proyecciones en BF16) que permite ejecutar un MoE de 35B en una GPU de consumo de 16 GB (RTX 5070 Ti) gracias a la caché de expertos y al uso de la tabla PLE en RAM; por otro, es un ejemplo de model card generada por un agente de IA (Claude Opus 5.5) y de los riesgos de trazabilidad que eso conlleva.
 
-La relevancia actual es que demuestra que un MoE de 35B puede servirse en una única GPU de consumo de 16 GB (RTX 5070 Ti) a 214 tok/s de decodificación con decodificación especulativa MTP, a costa de un proceso de despliegue manual y de una tabla PLE externa de 11,5 GB que se carga desde RAM. No es un artefacto de producción: es una referencia técnica reproducible.
+El repositorio ocupa 23,4 GB e incluye el GGUF principal de 21,5 GB, una capa MTP (multi-token prediction) de 0,96 GB en Q8_0, el tokenizador y un manifiesto de conversión. La licencia declarada es Apache 2.0, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura GGUF `qwen4exp`, 40 bloques); incluye capa de predicción multi-token (MTP) y tabla PLE de n-gramas |
-| Parametros totales | 35.037.668.480 |
-| Parametros activos | Aproximadamente 3B (según el sufijo A3B del nombre; no confirmado en la model card) |
-| Longitud de contexto | 131.072 tokens configurados en el ejemplo de despliegue (128K); `--kv-resident` a 32.768 |
-| Tipos de cuantizacion | Expertos enrutados NVFP4 (grupos de 16); atención, GDN, expertos compartidos, embedding y salida en Q8_0; routers, hiperconexión e indexer en BF16; tabla PLE en IQ4_NL (archivo aparte); capa MTP con expertos en Q8_0 |
+| Arquitectura | Transformer MoE (arquitectura GGUF `qwen4exp`, 40 bloques, con GDN, shared experts, hyper-connection e indexer) |
+| Parámetros totales | 35.037.668.480 |
+| Parámetros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmación en la información) |
+| Longitud de contexto | hasta 131.072 tokens en la configuración de ejemplo (`--max-context 131072`, `--kv-resident 32768`) |
+| Tipos de cuantización | Expertos enrutados NVFP4 (grupos de 16); attention, GDN, shared experts, embedding y output en Q8_0; routers, hyper-connection e indexer en BF16; tabla PLE en IQ4_NL (archivo aparte); MTP en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`Qwen4-35B-A3B-NVFP4-Strata.gguf`, 21,5 GB; `mtp/Qwen4-35B-A3B-MTP-Q8_0.gguf`, 0,96 GB) |
+| Formato de pesos | GGUF (`Qwen4-35B-A3B-NVFP4-Strata.gguf`, `mtp/Qwen4-35B-A3B-MTP-Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el entrenamiento del modelo base Qwen4-35B-A3B: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO. Lo que sí detalla es la política de conversión. Los expertos enrutados se reempaquetan de forma sin pérdida desde los pesos NVFP4 de RadixArk: se conservan los mismos códigos FP4 y las mismas escalas, solo reorganizados en el formato `block_nvfp4` de ggml, con el `weight_scale_2` de cada experto como tensor `.scale` F32 independiente. El resto de componentes se recuantiza a Q8_0 desde el BF16 original de RadixArk, y los routers, proyecciones de hiperconexión e indexer se mantienen en BF16 porque el motor Strata los lee así.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos. La conversión preserva la estructura en 40 bloques con arquitectura GGUF denominada `qwen4exp`, que incluye componentes específicos: capas GDN (probablemente gated delta network u operador lineal similar), expertos compartidos, proyecciones de hyper-connection y un indexer. Los expertos enrutados se empaquetan en `block_nvfp4` de ggml como repack sin pérdida de los pesos FP4 de RadixArk (mismos códigos y escalas, con `weight_scale_2` como tensor `.scale` F32 independiente). El resto de pesos se recuantiza a Q8_0 desde BF16, y los routers y proyecciones se mantienen en BF16 porque el motor Strata los lee así.
 
-La arquitectura incluye elementos que van más allá de un transformer denso convencional: capas GDN (atención lineal de tipo gated delta network), proyecciones de hiperconexión, un indexer de atención y una tabla PLE de n-gramas que Strata carga desde un archivo IQ4_NL separado de 11,5 GB. También se incluye la capa de predicción multi-token (MTP) como draft para decodificación especulativa, empaquetada con la herramienta `tools/mtp_pack.py` de Strata. No se convirtió la torre de visión.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La innovación técnica destacable de esta conversión es la capa MTP (multi-token prediction) empaquetada como draft layer en Q8_0, que actúa como decodificación especulativa: el cabezal MTP propone tokens y el modelo los verifica. Según la model card, en una RTX 5070 Ti el decode pasó de 212-216 a unos 221 tok/s con la nueva versión de pesos MTP (1207), con una tasa de aceptación de borradores del 71 % (antes 76 %). Sin MTP el decode es aproximadamente un 30 % más lento.
 
 ## Capacidades
 
-- Generación de texto conversacional, con modo de razonamiento (thinking) activable; el ejemplo de despliegue lo configura con `"thinking": "on"` y `"effort": "high"`.
-- Decodificación especulativa mediante capa MTP, con `--spec 3` y `--spec-min-p 0.5` en la configuración de referencia.
-- Contexto largo: hasta 131.072 tokens configurados, con KV cache en int8 y 32.768 tokens residentes.
-- Multilingüe: no hay lista de idiomas en la información disponible; las mediciones del autor incluyen inglés y eslovaco (EN / SK), lo que sugiere cobertura al menos de lenguas europeas.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente; el modo thinking y el nivel de esfuerzo configurable apuntan a razonamiento extendido, pero sin detalles.
-- Visión: no incluida; la torre de imagen no se convirtió.
-- Audio: no disponible.
+- Generación de texto conversacional y razonamiento multi-turno, con modo thinking activable (`"thinking": "on"` en la configuración de ejemplo).
+- Razonamiento multi-paso y agentes: la configuración de referencia usa `"effort": "high"`, orientada a tareas de razonamiento extendido.
+- Capacidad de visión: la model card confirma que "vision works", aunque la torre de imagen (`mmproj`) no está incluida en el repositorio y debe generarse con un comando de conversión a partir del checkpoint de RadixArk.
+- Decodificación especulativa mediante capa MTP, con verificación de cada token propuesto.
+- Soporte de contexto largo: hasta 131.072 tokens configurados, con 32.768 tokens de KV residente en el ejemplo.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades de código y matemáticas: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 35B en una GPU de consumo: el caso medido por el autor es una RTX 5070 Ti de 16 GB con 15,3 GB de VRAM ocupada, gracias a expertos NVFP4 y caché de expertos en RAM. Adecuado para laboratorios domésticos y prototipado.
-- Evaluación de cuantización NVFP4 sobre MoE: al ser un reempaquetado sin pérdida de los códigos FP4 de RadixArk, sirve para estudiar cómo se comporta la ruta NVFP4 de Strata frente a los builds `.strata` propios o los GGUF de Unsloth, aunque el autor no midió divergencia frente a BF16.
-- Servicio conversacional con contexto largo: con 128K de contexto y KV en int8, puede mantener conversaciones multi-turno o procesar documentos extensos en una sola pasada, con prefill de 20,8K tokens en 3,1 s.
-- Generación de texto asistida por decodificación especulativa: la capa MTP aporta un 30 % más de velocidad de decodificación (214 frente a 149 tok/s en inglés), útil en cargas interactivas donde la latencia de token importa.
-- Investigación sobre arquitecturas híbridas: al conservar GDN, hiperconexión e indexer en BF16, permite experimentar con estas capas sin la pérdida de precisión que supondría cuantizarlas.
-- Reproducción de pipelines de conversión GGUF: el repositorio incluye `conversion-manifest.json` con la política de conversión y el commit del conversor de llama.cpp, útil como referencia para convertir otros checkpoints ModelOpt a GGUF.
-- Base para builds comunitarios de Strata: el autor lo plantea como placeholder hasta que aparezca un build NVFP4 con mediciones de calidad reales; otros pueden partir de esta conversión y añadir evaluaciones.
+- Inferencia local de un MoE de 35B en GPU de consumo: con una RTX 5070 Ti de 16 GB y la configuración de caché de expertos (`--expert-cache auto`) más la tabla PLE en RAM (`--ple-io ram`), se puede servir el modelo con contexto de 128K, adecuado para prototipado y uso personal en estación de trabajo.
+- Asistente conversacional de contexto largo: la ventana de 131.072 tokens permite mantener conversaciones multi-turno con documentos extensos o historiales largos sin truncar, usando KV en int8 para reducir el consumo de VRAM.
+- Procesamiento de documentos con imágenes: generando el `mmproj` desde el checkpoint de RadixArk, el modelo puede realizar tareas de visión (descripción de imágenes, extracción de información de capturas o escaneos) combinadas con razonamiento textual.
+- Razonamiento en modo thinking para tareas analíticas: con `"thinking": "on"` y `"effort": "high"`, el modelo es adecuado para análisis de problemas complejos, planificación y descomposición de tareas donde se prioriza la calidad sobre la latencia.
+- Servicio local compatible con endpoints: la etiqueta `endpoints_compatible` y el servidor de Strata (`terminal/serve/server.py` en el puerto 8090) permiten exponer el modelo como API compatible con clientes HTTP para integrarlo en herramientas internas.
+- Experimentación con cuantización NVFP4: el repositorio sirve como referencia práctica para quien quiera estudiar el repack de expertos NVFP4 a `block_nvfp4` de ggml, el empaquetado de una capa MTP o la configuración de decodificación especulativa en Strata.
+- Evaluación comparativa de motores de inferencia: útil para medir throughput y latencia de Strata frente a llama.cpp u otros motores con el mismo modelo base, dado que la model card reporta cifras concretas de decode (~221 tok/s en RTX 5070 Ti).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta mediciones de rendimiento de inferencia en su hardware: una RTX 5070 Ti de 16 GB, estación con Ryzen Threadripper y 256 GB de RAM, Linux, CUDA 13.3, Strata 0.2.27 (motor 0.1.74.2), contexto de 128K, KV int8 y decodificación greedy.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento reportados son de velocidad de inferencia en una RTX 5070 Ti de 16 GB:
 
-| Configuracion | Decodificacion EN / SK (tok/s) | Primer token con prompt de 20,8K (s) | VRAM |
-|---|---|---|---|
-| Este build + MTP | 214 / 203 | 3,1 (~6.700 tok/s de prefill) | 15,3 GB |
-| Este build sin MTP | 149 / 158 | 3,1 | 15,3 GB |
-| Este build en 2 GPU (5070 Ti + 5060 Ti), sin MTP | 131 / 136 | 2,9 | 13,2 + 13,6 GB |
+| Métrica | Valor reportado |
+|---|---|
+| Decode con MTP anterior | 212-216 tok/s |
+| Decode con MTP actualizado (1207) | ~221 tok/s |
+| Mejora con nuevo MTP | +2,5 % a +4,5 % |
+| Tasa de aceptación de borradores (nuevo MTP) | ~71 % |
+| Tasa de aceptación de borradores (MTP anterior) | ~76 % |
+| Penalización sin MTP | ~30 % más lento en decode |
 
-La comparación con el build Compact `.strata` propio de Strata aparece truncada en la información disponible.
+No se reporta divergencia medida respecto al modelo BF16 original.
 
 ## Requisitos de hardware
 
-- VRAM medida: 15,3 GB en una RTX 5070 Ti de 16 GB con MTP activo y contexto de 128K. El autor reserva 512 MiB (`--vram-reserve-mib 512`).
-- GPU recomendadas: RTX 5070 Ti (16 GB) es el caso validado. El build se compila con `CMAKE_CUDA_ARCHITECTURES=120` (serie RTX 50); para otras tarjetas hay que usar su arquitectura. En dos GPU (5070 Ti + 5060 Ti) el consumo baja a 13,2 + 13,6 GB, pero el rendimiento cae a 131 tok/s.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB de la serie RTX 50 según la medición del autor. No hay datos para tarjetas de 12 GB u 8 GB.
-- RAM: el sistema de referencia tiene 256 GB; la tabla PLE (11,5 GB) se carga desde RAM con `--ple-io ram`, y la caché de expertos también puede residir en RAM (`--expert-cache auto`).
-- Opciones de despliegue: exclusivamente el motor Strata (0.2.27 / 0.2.28) compilado desde fuente con `STRATA_ENABLE_CUDA=ON`, `STRATA_NATIVE_EXPERTS=ON` y `STRATA_GEOMETRY=q4_lite`. No hay soporte documentado para llama.cpp, vLLM, TGI u Ollama.
-- Ajustes críticos: mantener `STRATA_PREFILL_NVFP4=w4a8`, ya que el valor por defecto `w4a4` en RTX 50 consume unos 6,5 GB de VRAM en prefill y el motor descarta la capa draft. Las flags MTP deben ir en `args` y no debe incluirse `"drafting": "off"`.
-- Latencia y throughput: 214 tok/s de decodificación en inglés con MTP, prefill de aproximadamente 6.700 tok/s. Sin MTP, la decodificación cae alrededor de un 30 %.
+- VRAM estimada: el GGUF principal pesa 21,5 GB, pero el diseño con caché de expertos y PLE en RAM permite ejecutarlo en 16 GB de VRAM (RTX 5070 Ti) según la model card. Se reservan 512 MiB (`--vram-reserve-mib 512`) y el prefill NVFP4 en modo `w4a8` consume unos 6,5 GB en tarjetas RTX 50 (el modo `w4a4` por defecto consume más y puede agotar 16 GB).
+- GPU recomendadas: RTX 5070 Ti (16 GB, caso validado); otras GPUs RTX 50 series (arquitectura CUDA 120); GPUs con más VRAM permitirían mayor caché de expertos y KV en GPU. Para otras arquitecturas hay que recompilar con `-DCMAKE_CUDA_ARCHITECTURES` adecuado.
+- Cabe en GPU de consumo: sí, al menos en RTX 5070 Ti de 16 GB con la configuración descrita.
+- Opciones de despliegue: motor Strata 0.2.27/0.2.28 compilado desde fuente con `STRATA_ENABLE_CUDA=ON`, `STRATA_NATIVE_EXPERTS=ON` y `STRATA_GEOMETRY=q4_lite`; servidor `terminal/serve/server.py`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI para este GGUF concreto (el formato NVFP4 de expertos y la geometría `q4_lite` son específicos de Strata).
+- Latencia y throughput: ~221 tok/s de decode en RTX 5070 Ti con MTP activo; sin MTP, aproximadamente un 30 % menos. No se reporta throughput de prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este build (kennuardo) | 35B totales, ~3B activos | 128K configurados | GGUF con expertos NVFP4 | 214 tok/s decode en RTX 5070 Ti con MTP | Apache 2.0 | Hugging Face, 0 descargas |
-| Strata Compact `.strata` (oficial) | 35B totales, ~3B activos | no disponible | `.strata` propietario | Datos truncados en la información disponible | no disponible | Distribución oficial de Strata |
-| GGUF de Unsloth para Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | GGUF (cuantizaciones estándar) | no disponible | no disponible | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales, ~3B activos | no disponible | Checkpoint ModelOpt NVFP4 | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4-Strata-GGUF (este) | 35,04B (MoE) | hasta 131.072 | GGUF NVFP4/Q8_0/BF16 para Strata | Apache 2.0 | Hugging Face, build no oficial |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35,04B (MoE) | no disponible | Checkpoint ModelOpt NVFP4 (BF16 el resto) | no disponible en la información | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35,04B (MoE) | no disponible | safetensors (BF16) | no disponible en la información | Hugging Face |
+| Builds oficiales de Strata (Compact / Balanced / Ultra) y GGUF de Unsloth | 35,04B (MoE) | no disponible | `.strata` y GGUF | no disponible en la información | Distribuidos por Strata / Unsloth |
 
-La comparación cuantitativa con los builds oficiales de Strata y con los GGUF de Unsloth no puede completarse porque la model card se interrumpe en esa fila de la tabla.
+No se dispone de datos de benchmarks que permitan comparar calidad entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que es un build de aficionados, no oficial, sin afiliación con Qwen, RadixArk, NVIDIA ni Strata, y lo describe como placeholder.
-- No se midió la divergencia respecto al modelo BF16, por lo que no hay garantía cuantificada de calidad.
-- El proceso de despliegue es manual y frágil: compilación desde fuente, herramientas de empaquetado (`iq_pack.py`, `mtp_rt.py`), perfil de expertos generado a mano y dependencia de un archivo PLE externo de 11,5 GB alojado en otro repositorio.
-- La tabla PLE no está incluida en este repositorio; sin ella el modelo no funciona según las instrucciones.
-- Sin visión: la torre de imagen no se convirtió.
-- Sin lista de idiomas documentada; las únicas lenguas verificadas en las mediciones son inglés y eslovaco.
-- Sin datos de benchmarks de calidad, tool calling ni comportamiento en agentes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, sin validación de la comunidad.
-- La licencia Apache 2.0 del artefacto no exime de verificar las condiciones del modelo base Qwen4-35B-A3B para uso comercial.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- El rendimiento medido depende de ajustes concretos (`w4a8`, MTP en `args`, tokenizer del repositorio); configuraciones distintas pueden degradar velocidad o VRAM.
+- Build no oficial y sin afiliación con Strata, Qwen, RadixArk ni NVIDIA; el propio autor lo describe como "placeholder" hasta que exista un build NVFP4 con mediciones de calidad reales.
+- No se ha medido la divergencia respecto al modelo BF16 original; la calidad de la recuantización Q8_0 del resto de pesos no está validada con benchmarks.
+- La model card fue redactada por un agente de IA (Claude Opus 5.5) sin supervisión profesional declarada, lo que añade riesgo de errores en la documentación.
+- La tabla PLE no está incluida en el repositorio: hay que descargar `Qwen4-35B-A3B-PLE-Q4.gguf` (11,5 GB, IQ4_NL) desde otro repositorio, lo que eleva el espacio total en disco muy por encima de los 23,4 GB del repo.
+- La torre de visión (`mmproj`) no está incluida y debe generarse manualmente desde el checkpoint de RadixArk.
+- El despliegue exige compilar Strata desde fuente y ejecutar varios scripts de preparación (empaquetado de expertos, perfil de expertos, runtime MTP); no es un proceso plug-and-play.
+- Configuración frágil: la clave `"drafting": "off"` desactiva silenciosamente el MTP, y `STRATA_PREFILL_NVFP4` debe mantenerse en `w4a8` en GPUs de 16 GB para no agotar la VRAM.
+- Sin datos publicados sobre sesgos, tasas de alucinación, cobertura idiomática ni rendimiento en código o matemáticas.
+- Aunque la licencia declarada es Apache 2.0, al ser una conversión de terceros conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de uso comercial en producción.
+- Solo se ha validado en una RTX 5070 Ti; el comportamiento en otras GPUs o configuraciones no está documentado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kennuardo/Qwen4-35B-A3B-NVFP4-Strata-GGUF
-- Modelo base NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Strata: https://github.com/Niko1221/Strata
-- Tabla PLE y builds oficiales de Strata para Qwen4: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- Modelo base NVFP4 (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Modelo base original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Tabla PLE (strata-engine): https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- Motor Strata (GitHub): https://github.com/Niko1221/Strata

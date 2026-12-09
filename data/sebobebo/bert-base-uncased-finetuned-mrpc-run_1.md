@@ -2,98 +2,103 @@
 
 ## Resumen
 
-`sebobebo/bert-base-uncased-finetuned-mrpc-run_1` es un ajuste fino (fine-tuning) del modelo BERT base de Google sobre la tarea de clasificación de pares de frases MRPC (Microsoft Research Paraphrase Corpus), presumiblemente para determinar si dos oraciones son paráfrasis entre sí. Lo desarrolla el usuario de Hugging Face `sebobebo` y se publicó como un experimento de entrenamiento generado automáticamente con la librería `Trainer` de Transformers, tal como indica la etiqueta `generated_from_trainer`.
+`sebobebo/bert-base-uncased-finetuned-mrpc-run_1` es un ajuste fino de BERT base (versión uncased) sobre la tarea de clasificación de pares de frases MRPC (Microsoft Research Paraphrase Corpus), dentro del conjunto de tareas GLUE. Lo publica el usuario `sebobebo` como artefacto derivado del `Trainer` de Hugging Face, con fines aparentemente experimentales o de aprendizaje: la model card está generada automáticamente y deja sin cubrir secciones clave como descripción, usos previstos y datos de entrenamiento.
 
-Se trata de un modelo BERT base con 109.483.778 parámetros totales, arquitectura transformer encoder-only y tokenizador WordPiece en minúsculas (uncased). El modelo resuelve una tarea concreta de clasificación de texto (pares de frases) y no está pensado como modelo generativo ni como asistente conversacional. Su relevancia es limitada: es un artefacto de experimentación con 2 descargas y 0 likes, sin documentación sustantiva en la model card.
+El modelo es un transformer encoder de tipo BERT con 109.483.778 parámetros, 12 capas y representaciones de 768 dimensiones (arquitectura estándar de `bert-base-uncased`). Su única tarea es clasificar si dos frases son paráfrasis (2 clases). No es un modelo generativo ni soporta tool calling ni razonamiento multi-paso.
 
-La model card está prácticamente vacía (secciones "More information needed") y no declara idiomas soportados ni detalles del dataset de entrenamiento. Los únicos datos objetivos son la métrica de evaluación declarada (accuracy 0,7206 y loss 0,5374) y los hiperparámetros de entrenamiento. El repositorio ocupa 11,4 GB, un tamaño desproporcionado para un modelo de 109 M de parámetros, lo que sugiere la presencia de checkpoints intermedios y artefactos de TensorBoard además de los pesos finales.
+Su relevancia es limitada: se trata de un checkpoint de bajo perfil con 155 descargas y 1 like, útil como referencia de un ajuste fino estándar sobre MRPC o como ejemplo de resultados de entrenamiento (accuracy 0.8015 en validación), pero no como componente de producción. La licencia Apache 2.0 permite uso comercial del artefacto, aunque las limitaciones del modelo base y la falta de documentación desaconsejan su uso directo en sistemas críticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (BERT base) |
+| Arquitectura | Transformer encoder (BERT base, tipo `BertForSequenceClassification`) |
 | Parametros totales | 109.483.778 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de BERT base; no declarado explícitamente en la model card) |
-| Tipos de cuantizacion | no disponible (no se declaran cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (el modelo base es uncased y entrenado mayoritariamente en inglés, pero no se declara) |
+| Longitud de contexto | 512 tokens (límite estándar de `bert-base-uncased`; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar vía herramientas externas) |
+| Idiomas soportados | no disponible (el modelo base es principalmente inglés, pero la model card no lo declara) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (también se menciona tensorboard en las tags) |
+| Formato de pesos | safetensors (repo con `transformers`; también tensorboard) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de BERT base: un transformer encoder-only con 12 capas, 768 dimensiones ocultas y 12 cabezas de atención, adaptado mediante una cabeza de clasificación para la tarea de pares de frases. El modelo base es `google-bert/bert-base-uncased`, preentrenado con los objetivos de masked language modeling y next sentence prediction sobre un corpus mayoritariamente en inglés.
+BERT base es un transformer encoder bidireccional con 12 capas, 768 dimensiones ocultas, 12 cabezas de atención y 110 millones de parámetros. El modelo se ajustó para clasificación de secuencias con dos etiquetas (paráfrasis / no paráfrasis). La model card no documenta el dataset exacto ("unknown dataset"), aunque por el nombre y la métrica (accuracy sobre MRPC) se infiere que se entrenó sobre el split de entrenamiento de MRPC de GLUE.
 
-El ajuste fino se realizó con los siguientes hiperparámetros declarados: learning rate 2e-05, batch de entrenamiento y evaluación de 128, semilla 42, optimizador AdamW (variante fused, betas 0,9/0,999, epsilon 1e-08), scheduler lineal y 2 épocas. El entrenamiento consta de solo 58 pasos totales (29 por época), lo que indica un dataset de ajuste muy pequeño. No se documenta la composición del dataset, el número de tokens de entrenamiento ni si hubo técnicas de alineación (RLHF/DPO); la model card indica "unknown dataset". Las versiones de framework declaradas son Transformers 5.24.0, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+Los hiperparámetros declarados son: learning rate 2e-5, batch size de entrenamiento y evaluación 32, 2 épocas, optimizador AdamW (variante `ADAMW_TORCH_FUSED`, betas 0.9/0.999, epsilon 1e-8), scheduler lineal y semilla 42. El entrenamiento consta de 230 pasos totales (115 por época). No se menciona RLHF, DPO ni ninguna innovación técnica adicional; es un ajuste fino supervisado convencional. Las versiones de framework reportadas son Transformers 5.24.0, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
 
 ## Capacidades
 
-- Clasificación de pares de frases: determina si dos oraciones son paráfrasis (tarea MRPC), devolviendo una etiqueta binaria.
-- Clasificación de texto en general: al ser un BERT ajustado para clasificación, puede adaptarse a otras tareas de clasificación con reentrenamiento.
-- Extracción de representaciones contextuales: los embeddings del encoder pueden reutilizarse para tareas downstream.
-- No soporta generación de texto: es un modelo encoder-only sin cabeza generativa.
+- Clasificación de pares de frases: determina si dos oraciones son paráfrasis (tarea binaria MRPC).
+- Clasificación de texto general: al ser un `BertForSequenceClassification` ajustado, puede adaptarse a otras tareas de clasificación con reentrenamiento.
+- Extracción de representaciones: el encoder subyacente sirve como extractor de embeddings contextuales.
+- No soporta generación de texto.
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no declaradas; el modelo base es uncased y orientado a inglés.
+- Capacidades multilingües: no declaradas; el modelo base es predominantemente inglés.
 - No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Detección de duplicados y paráfrasis en corpus documentales: el modelo puede comparar pares de frases para identificar contenido redundante en bases de conocimiento o tickets de soporte, aprovechando su ajuste específico en MRPC.
-- Deduplicación de preguntas en foros o sistemas de FAQ: comparar la pregunta entrante con las preguntas existentes para redirigir al hilo correcto.
-- Verificación de similitud semántica en pipelines de datos: filtrar pares de oraciones casi idénticas antes de indexar en un motor de búsqueda.
-- Clasificación binaria de pares en tareas de moderación: por ejemplo, detectar si dos mensajes reportados expresan la misma queja.
-- Prototipado rápido de clasificadores de texto: servir como punto de partida para ajustes finos adicionales sobre dominios específicos.
-- Evaluación educativa o de investigación: usar el modelo como baseline en experimentos de clasificación de pares de frases con BERT base.
-
-En todos los casos conviene tener en cuenta que el modelo se ha ajustado con muy pocos pasos (58) y un dataset no documentado, por lo que su rendimiento fuera de MRPC es incierto.
+- Detección de duplicados en bases de datos documentales: el modelo puede comparar pares de frases y marcar candidatos a paráfrasis para deduplicación semántica, aprovechando su ajuste específico sobre MRPC.
+- Preprocesado en pipelines de búsqueda: clasificar pares consulta-resultado como equivalentes semánticos para reranking ligero antes de un modelo mayor.
+- Filtrado de preguntas frecuentes: agrupar preguntas de usuarios que son reformulaciones de una misma consulta, reduciendo entradas redundantes en sistemas de soporte.
+- Etiquetado de similitud en datasets de NLP: generar etiquetas preliminares de paráfrasis para curación de corpus de entrenamiento (con revisión humana posterior).
+- Prototipado académico: servir como línea base reproducible en experimentos de clasificación de pares de frases, dado que documenta hiperparámetros y curvas de validación.
+- Verificación de reformulaciones en generación aumentada: comprobar si una respuesta generada por otro sistema es una paráfrasis de una respuesta de referencia, como señal auxiliar de consistencia.
+- Ejemplo docente de ajuste fino con `Trainer`: útil en cursos y tutoriales para ilustrar el flujo completo de fine-tuning de BERT sobre GLUE.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los declarados por el autor en la model card para el conjunto de evaluación (presumiblemente MRPC):
+El model-index declarado por el autor no incluye resultados (`results: []`). Los únicos datos disponibles son las métricas de validación reportadas en la model card:
 
 | Metrica | Valor |
 |---|---|
-| Loss (evaluacion) | 0,5374 |
-| Accuracy (evaluacion) | 0,7206 |
+| Loss de validacion (epoca 1) | 0.5235 |
+| Accuracy de validacion (epoca 1) | 0.7353 |
+| Loss de validacion (epoca 2) | 0.4840 |
+| Accuracy de validacion (epoca 2) | 0.8015 |
 
-El model-index oficial no contiene resultados (`results: []`). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, y al tratarse de un modelo encoder-only de clasificación, esos benchmarks no serían aplicables.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. No se ofrecen comparaciones oficiales con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en fp32 para los 109 M de parámetros; en fp16 alrededor de 0,25-0,5 GB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 2060, RTX 3060, RTX 4090, A100, H100). Para entrenamiento o ajuste fino se recomienda al menos 8-16 GB.
-- Cabe en GPU consumer: sí, en todas las GPU modernas, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (la tag `text-embeddings-inference` y `endpoints_compatible` lo indican), ONNX Runtime, o exportación a GGUF para llama.cpp/Ollama si se convierte.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; para un BERT base en una GPU moderna se espera un throughput de cientos a miles de pares por segundo, pero no hay medición publicada.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,45 GB solo para pesos (109,5 M de parámetros × 4 bytes), más activaciones y overhead; en la práctica, menos de 2 GB para batch pequeño.
+- VRAM estimada en FP16/BF16: alrededor de 0,22 GB para pesos; menos de 1,5 GB en total con batch moderado.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema (estas últimas sobredimensionadas para este modelo).
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU para inferencia de baja latencia.
+- Opciones de despliegue: `transformers` (Pipeline de text-classification), Text Embeddings Inference (el repo está marcado como `endpoints_compatible` y `text-embeddings-inference`), ONNX Runtime y cuantización dinámica con PyTorch. No se documenta soporte explícito para vLLM, llama.cpp u Ollama (no aplica a encoders de clasificación).
+- Latencia y throughput: no disponible en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos por par en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (BERT base fine-tuned MRPC) | 109,5 M | 512 | Clasificación de pares de frases | apache-2.0 | Hugging Face (2 descargas) |
-| `google-bert/bert-base-uncased` | 110 M | 512 | Modelo base (MLM/NSP) | apache-2.0 | Hugging Face (ampliamente usado) |
-| `textattack/bert-base-uncased-MRPC` | 110 M | 512 | Clasificación MRPC | apache-2.0 | Hugging Face (referencia común en MRPC) |
-| `roberta-base` | 125 M | 514 | Modelo base | MIT | Hugging Face |
+| sebobebo/bert-base-uncased-finetuned-mrpc-run_1 | 109,5 M | 512 (estandar BERT) | Clasificacion de pares (MRPC) | apache-2.0 | Hugging Face, 155 descargas |
+| google-bert/bert-base-uncased | 110 M | 512 | Modelo base (MLM) | apache-2.0 | Hugging Face, ampliamente usado |
+| textattack/bert-base-uncased-MRPC | 110 M | 512 | Clasificacion de pares (MRPC) | apache-2.0 | Hugging Face, checkpoint de referencia de MRPC |
+| roberta-base (fine-tune MRPC) | 125 M | 512 | Clasificacion de pares (MRPC) | mit | Hugging Face, múltiples checkpoints comunitarios |
 
-La comparación se basa en características arquitectónicas y de licencia; no se dispone de datos de rendimiento comparables publicados en la información proporcionada para este modelo frente a las alternativas.
+La comparación cuantitativa de rendimiento no está disponible: este checkpoint no publica comparaciones con alternativas, y las cifras de validación (accuracy 0.8015) no son directamente comparables con otros checkpoints sin ejecutar la misma evaluación. Los modelos alternativos citados son referencias habituales para MRPC, pero sus métricas no se incluyen aquí por no formar parte de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: las secciones de descripción, usos previstos, limitaciones y datos de entrenamiento indican "More information needed".
-- Dataset de entrenamiento desconocido: no se puede verificar la composición ni el sesgo del corpus de ajuste.
-- Entrenamiento muy corto (58 pasos, 2 épocas) sobre un dataset presumiblemente pequeño, lo que limita la fiabilidad del ajuste.
-- Riesgo de alucinación no aplica directamente (no es generativo), pero sí de clasificaciones erróneas fuera de la distribución de MRPC.
-- Idiomas no declarados: el modelo base es uncased y orientado a inglés; el rendimiento en castellano es incierto.
-- Licencia apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de Google.
-- Tamaño del repositorio (11,4 GB) desproporcionado para el número de parámetros, probablemente por checkpoints y logs de TensorBoard; conviene descargar solo los safetensors finales.
-- Sin métricas de benchmarks estándar ni validación externa; no recomendable como componente crítico en producción sin una evaluación propia.
+- Documentación incompleta: la model card está generada automáticamente y deja sin especificar descripción, usos previstos, datos de entrenamiento y limitaciones.
+- Dataset de entrenamiento no declarado: se infiere MRPC por el nombre y la métrica, pero el autor indica "unknown dataset".
+- Sesgos: al derivar de `bert-base-uncased`, hereda los sesgos de su corpus de preentrenamiento (predominantemente inglés y de fuentes web), no documentados ni mitigados.
+- Riesgo de alucinación: no aplica en sentido generativo (es un clasificador), pero puede producir etiquetas erróneas con alta confianza en pares ambiguos o fuera de dominio.
+- Limitación de idioma: no se declaran idiomas soportados; el modelo base es principalmente inglés, por lo que el rendimiento en castellano no está garantizado.
+- Limitación de contexto: 512 tokens máximo (límite estándar de BERT, no confirmado explícitamente en la model card).
+- Uso comercial: la licencia Apache 2.0 lo permite, pero la falta de evaluación y documentación desaconseja su uso en producción sin validación propia.
+- Sobreajuste potencial: 2 épocas sobre un dataset pequeño como MRPC y accuracy de validación de 0.8015 sugieren un margen de mejora limitado; no se reportan métricas de test.
+- Repositorio de 34,2 GB: gran parte del tamaño probablemente corresponde a logs de TensorBoard, lo que complica la descarga y el almacenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sebobebo/bert-base-uncased-finetuned-mrpc-run_1
 - Modelo base: https://huggingface.co/bert-base-uncased
-- Modelo base (organización Google): https://huggingface.co/google-bert/bert-base-uncased
+- Modelo base (organización google-bert): https://huggingface.co/google-bert/bert-base-uncased
 - Paper de BERT: https://arxiv.org/abs/1810.04805
-- Documentación de Transformers: https://huggingface.co/docs/transformers
+- Dataset MRPC (GLUE): https://huggingface.co/datasets/glue
+- Documentación de Transformers (`BertForSequenceClassification`): https://huggingface.co/docs/transformers/model_doc/bert
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

@@ -5,7 +5,7 @@
   "author": "Coldstack",
   "url": "https://huggingface.co/Coldstack/coldvoice-rewrite-v3-9b",
   "created_at": "2026-12-08T06:46:21.000Z",
-  "updated_at": "2026-12-08T06:46:28.000Z",
+  "updated_at": "2026-12-08T06:51:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 8,
   "trending_score": 0,
   "parameters": 32243712,
   "parameters_human": "32.2M",

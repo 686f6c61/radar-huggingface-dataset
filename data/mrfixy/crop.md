@@ -2,75 +2,99 @@
 
 ## Resumen
 
-MrFixy/Crop es un modelo publicado en Hugging Face por el usuario MrFixy bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica, ni informacion sobre arquitectura, tamano, datos de entrenamiento o capacidades. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no se ha publicado pipeline asociado en la plataforma.
+Crop es un modelo de clasificacion de imagenes de hojas de cultivo desarrollado por MrFixy, publicado en Hugging Face bajo licencia MIT. Su tarea es identificar 12 categorias que cubren estados sanos y enfermos en tres cultivos: maiz, arroz y trigo. No es un modelo de lenguaje ni un modelo fundacional generativo, sino un clasificador de vision por computador entrenado mediante aprendizaje por transferencia sobre DenseNet201 con TensorFlow/Keras.
 
-Por la informacion disponible, no es posible determinar que problema resuelve el modelo ni cual es su relevancia practica. El nombre "Crop" sugiere un posible uso relacionado con recorte de imagenes o procesamiento agricola, pero se trata de una especulacion no confirmada por ninguna fuente. No hay metadatos de idioma declarados ni documentacion adicional.
+El modelo parte de una arquitectura convolucional DenseNet201 preentrenada y se ajusta finamente para la tarea de diagnostico foliar. El autor compara dos aproximaciones: un pipeline original de caracteristicas DenseNet201 combinadas con un SVM lineal (serializado en joblib) y un modelo mejorado con fine-tuning, aumento de datos y ponderacion de clases. El modelo mejorado alcanza un 86,60 % de accuracy y un F1 macro de 82,30 %, frente al 81,16 % y 78,18 % del original, respectivamente.
 
-Esta ficha se redacta con los unicos datos verificables del repositorio (ID, autor, licencia, fechas de creacion y actualizacion) y marca explicitamente como "no disponible" cualquier dato tecnico ausente. Se recomienda precaucion antes de evaluar o desplegar este modelo en cualquier entorno de produccion.
+Es relevante para desarrolladores e investigadores que trabajan en agricultura de precision y diagnostico fitosanitario asistido por vision, porque ofrece un artefacto pequeno (0,2 GB), reproducible y con metricas desglosadas por clase, aunque con un alcance limitado a tres cultivos y sin publicacion de pesos en formatos de inferencia estandar fuera de Keras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | DenseNet201 (CNN con conexiones densas) |
+| Parametros totales | no disponible (DenseNet201 base: ~20 M, no confirmado por el autor) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (no se documentan versiones cuantizadas) |
+| Idiomas soportados | no aplica (clasificacion de imagenes) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.keras` (modelo mejorado) y `.joblib` (modelo original DenseNet201 + SVM lineal) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, un modelo MoE, una arquitectura hibrida o cualquier otra variante, asi como el numero de parametros, la longitud de contexto nativa o el vocabulario empleado.
+El modelo se basa en DenseNet201, una red convolucional en la que cada capa recibe como entrada las salidas de todas las capas anteriores mediante concatenacion, lo que favorece la reutilizacion de caracteristicas y reduce el numero de parametros frente a arquitecturas equivalentes en profundidad. La cabeza de clasificacion se adapta a 12 clases de salida. El autor indica que el entrenamiento explora aprendizaje por transferencia, fine-tuning, aumento de datos y ponderacion de clases, aunque no se detalla en la informacion disponible el numero de imagenes, la composicion exacta del dataset ni el numero de epocas.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card se limita a declarar la licencia MIT sin ningun contenido adicional.
+La comparacion interna entre el pipeline original (extraccion de caracteristicas con DenseNet201 y clasificador SVM lineal) y el modelo mejorado sugiere que el ajuste fino de la red completa mas estrategias de regularizacion y balanceo aporta una mejora sustancial en clases minoritarias, reflejada en el salto del F1 macro de 78,18 % a 82,30 %. No se documentan innovaciones como decodificacion especulativa ni mecanismos de atencion lineal, propios de modelos de lenguaje, por lo que no aplican a este artefacto.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No se han declarado idiomas soportados.
-- No se ha confirmado soporte de vision, audio ni modos de razonamiento extendido (thinking mode).
+- Clasificacion multietiqueta de imagenes de hojas en 12 categorias de cultivo y estado sanitario.
+- Deteccion de enfermedades en maiz: mancha gris, tizon norteño y roya, ademas de estado sano.
+- Deteccion de enfermedades en arroz: mancha marron, hispa y anublo foliar, ademas de estado sano.
+- Deteccion de enfermedades en trigo: roya de la hoja, roya del tallo y roya estriada, ademas de estado sano.
+- Inferencia sobre imagenes individuales mediante Keras (`tf.keras.models.load_model`).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades multilingues ni de generacion de texto.
+- No dispone de modo thinking, vision generativa, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Evaluacion exploratoria: dado que no hay documentacion tecnica, el unico uso razonable inmediato es la inspeccion del repositorio para determinar que contiene realmente antes de considerar cualquier integracion.
-- Pruebas de inferencia controladas: si el repositorio incluye pesos utilizables, se podria ejecutar en un entorno aislado para caracterizar su comportamiento, siempre sin garantias de calidad.
-- Prototipado interno con licencia permisiva: la licencia MIT permite uso comercial y modificacion, lo que facilita experimentar en proyectos internos sin restricciones legales, aunque la ausencia de documentacion limita su utilidad practica.
-- Investigacion sobre modelos sin documentar: puede servir como caso de estudio sobre repositorios publicados sin model card ni metadatos, un fenomeno frecuente en Hugging Face.
-- Integracion condicionada a validacion previa: cualquier uso en produccion requeriria primero identificar la tarea, el formato de entrada y el rendimiento real del modelo, ninguno de los cuales esta disponible.
-- Reutilizacion de componentes: si el repositorio contiene artefactos parciales (tokenizador, configuracion, scripts), podrian aprovecharse en otros proyectos, pero esto no esta confirmado.
+- Diagnostico preliminar en campo: una aplicacion movil captura una foto de la hoja y consulta al modelo para obtener una etiqueta entre las 12 clases, orientando al agricultor sobre la posible enfermedad antes de una inspeccion presencial.
+- Triaje en cooperativas agricolas: procesamiento por lotes de imagenes recibidas de socios para priorizar las parcelas con mayor incidencia de roya o anublo y asignar tecnicos de campo.
+- Investigacion agronomica: uso como linea base reproducible (licencia MIT, pesos incluidos) para comparar nuevas arquitecturas o tecnicas de aumento de datos sobre el mismo conjunto de clases.
+- Monitorizacion con drones o robots agricolas: integracion del clasificador en pipelines de vision embebida que analizan capturas de vuelo y generan mapas de incidencia por parcela.
+- Formacion y divulgacion: herramienta didactica para demostrar aprendizaje por transferencia y fine-tuning en cursos de vision por computador aplicada a agricultura.
+- Control de calidad en viveros: verificacion automatica de lotes de plantulas de maiz, arroz o trigo para detectar sintomas compatibles con las enfermedades cubiertas antes de su distribucion.
+- Preetiquetado de datasets: uso del modelo para generar etiquetas iniciales sobre nuevas imagenes que luego se revisan manualmente, acelerando la anotacion de corpus fitosanitarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados comparan el modelo original (DenseNet201 + SVM lineal) con el modelo mejorado sobre el conjunto de evaluacion del autor.
+
+| Metrica | Modelo original | Modelo mejorado |
+|---|---:|---:|
+| Accuracy | 81,16 % | 86,60 % |
+| Balanced accuracy | 78,24 % | 81,66 % |
+| Precision macro | 78,32 % | 83,23 % |
+| Recall macro | 78,24 % | 81,66 % |
+| F1 macro | 78,18 % | 82,30 % |
+| F1 ponderado | 81,18 % | 86,43 % |
+
+No se han publicado resultados comparativos con otros modelos externos ni sobre conjuntos de datos publicos de referencia en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al desconocerse el formato de pesos y la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; DenseNet201 en precision FP32 requiere del orden de 1-2 GB de memoria en funcion del tamano de lote y de la resolucion de entrada.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia por lotes pequenos; GPU de datacenter (A100, H100) solo justificables para procesamiento masivo.
+- Cabe en GPU de consumo: si, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores, siempre que se ajuste el tamano de lote.
+- Opciones de despliegue: TensorFlow Serving, Keras nativo en Python, exportacion a TensorFlow Lite o ONNX para entornos embebidos (no documentada por el autor).
+- Latencia y throughput: no disponibles; dependen de la GPU, del tamano de imagen de entrada y del lote.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoria, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables con rigor.
+| Modelo | Arquitectura | Clases | Accuracy reportada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MrFixy/Crop | DenseNet201 | 12 (maiz, arroz, trigo) | 86,60 % | MIT | Pesos `.keras` y `.joblib` en Hugging Face |
+| Modelos PlantVillage tipicos (p. ej. ResNet50, EfficientNet) | CNN | variable (decenas) | no disponible de forma agregada | variable | Multiples repositorios |
+| Modelos fitosanitarios comerciales | no disponible | variable | no disponible | propietaria | APIs de pago |
+
+La comparacion cuantitativa con alternativas publicas no es posible con la informacion disponible, ya que no se han publicado evaluaciones cruzadas sobre el mismo conjunto de datos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion.
-- Riesgo de sesgos y alucinaciones: imposible de evaluar sin documentacion ni pruebas.
-- Idiomas soportados desconocidos: no se puede garantizar un comportamiento correcto en castellano ni en ningun otro idioma.
-- Cero adopcion registrada (0 descargas, 0 likes): no hay evidencia de uso comunitario ni de validacion externa.
-- Fechas de creacion y actualizacion identicas (2026-11-25): no se han publicado revisiones posteriores.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, pero no exime al usuario de verificar la procedencia y legalidad de los datos de entrenamiento, que se desconocen.
-- No apto para produccion sin una evaluacion previa exhaustiva: la falta de especificaciones impide estimar costes de inferencia, latencia o calidad.
+- Las predicciones dependen fuertemente de la calidad de la imagen y de su similitud con los datos de entrenamiento; el propio autor advierte que el rendimiento en entornos distintos requiere evaluacion adicional.
+- Los resultados no deben tratarse como diagnosticos agricolas definitivos; se recomienda validacion por un experto fitosanitario.
+- El modelo solo cubre tres cultivos y doce clases; no reconoce otras especies ni enfermedades fuera de ese conjunto.
+- No se documenta el dataset de entrenamiento (tamano, procedencia, balance), lo que dificulta evaluar sesgos y generalizacion.
+- Riesgo de alucinacion en el sentido de falsos positivos o negativos: una imagen ambigua puede asignarse a una clase incorrecta con alta confianza; no se publican curvas de calibracion.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- No se proporcionan pesos en formatos estandar de inferencia (GGUF, ONNX, TFLite) ni scripts de preprocesado completos; el usuario debe replicar la configuracion de normalizacion y dimensiones de entrada del pipeline de entrenamiento.
+- El repositorio tiene un numero muy bajo de descargas y likes, por lo que no cuenta con validacion comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MrFixy/Crop
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/MrFixy/Crop
+- Perfil del autor en Hugging Face: https://huggingface.co/MrFixy
+- GitHub del autor: https://github.com/MrFixy

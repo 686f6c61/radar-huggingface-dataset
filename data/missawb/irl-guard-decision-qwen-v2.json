@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Fortnite - jeuxvideo.com",
-      "url": "https://www.jeuxvideo.com/jeux/jeu-77986/",
-      "snippet": "Fortnite : retrouvez toutes les informations et actualités du jeu sur tous ses supports. Fortnite est un Tower-Defense orienté sandbox. …"
-    },
-    {
-      "title": "Forum Fortnite - jeuxvideo.com",
-      "url": "https://www.jeuxvideo.com/forums/0-27759-0-1-0-1-0-fortnite.htm",
-      "snippet": "Bienvenue sur la page d'accueil du forum Fortnite de jeuxvideo.com Voici la liste des topics du forum. Venez rejoindre notre …"
-    },
-    {
-      "title": "Vogelfeder - tutorials.de",
-      "url": "https://www.tutorials.de/threads/vogelfeder.354343/",
-      "snippet": "Hallo ich benutze c4d R10 und habe ein problem mit den federn... fang ich mal an die federerstellung ist nicht das große problem …"
-    },
-    {
-      "title": "Webcam-Problem bei ACER Aspire 7530G - tutorials.de",
-      "url": "https://www.tutorials.de/threads/webcam-problem-bei-acer-aspire-7530g.345029/",
-      "snippet": "Hi, ich hoffe hier ist der richtige Bereich für dies Frage: Meine Kamera funktioniert zwar tadellos, aber nur dann wenn ch im Haus bin. …"
-    },
-    {
-      "title": "Fortnite Battle Royale : guide complet, astuces, cartes, défis, mises à ...",
-      "url": "https://www.jeuxvideo.com/wikis-soluce-astuces/367228/wiki-de-fortnite.htm",
-      "snippet": "Vous débutez sur le jeu Fortnite ? Venez découvrir tout ce qu'il faut savoir sur ce jeu grâce à toutes les soluces que propose notre wiki."
-    }
-  ]
+  "sources": []
 }

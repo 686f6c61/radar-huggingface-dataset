@@ -2,103 +2,86 @@
 
 ## Resumen
 
-ClimateNet es un modelo de segmentación semántica a nivel de píxel, desarrollado para detectar y delimitar dos fenómenos meteorológicos extremos: ciclones tropicales (TC, por sus siglas en inglés) y ríos atmosféricos (AR). El modelo se apoya en la arquitectura DeepLabv3+ y se entrenó con campos de cuatro canales procedentes de simulaciones CAM5.1, junto con máscaras de segmentación etiquetadas por expertos. El trabajo original fue propuesto por equipos de LBNL, UC Berkeley, ETH Zurich, NVIDIA, NCAR y colaboradores, y se publicó en la revista Geoscientific Model Development (GMD) en 2021.
+ClimateNet es un modelo de segmentación semántica a nivel de píxel diseñado para la detección de fenómenos meteorológicos extremos en datos climáticos: ciclones tropicales (TC) y ríos atmosféricos (AR). Fue propuesto originalmente por equipos de LBNL, UC Berkeley, ETH Zurich, NVIDIA y NCAR, y publicado en *Geoscientific Model Development* (2021). El repositorio de Hugging Face, mantenido por OneScience-Group, es una reproducción de ingeniería independiente de las especificaciones públicas del modelo, no los pesos oficiales.
 
-El repositorio analizado, OneScience-Group/ClimateNet, es una reproducción de ingeniería independiente de las especificaciones públicas del ClimateNet original. No incluye pesos entrenados en el directorio `weight/`; los autores remiten a los modelos y datos oficiales alojados en el portal de NERSC. El paquete se distribuye con licencia Apache 2.0, está orientado a ejecución en GPU o DCU y expone scripts de validación de datos, entrenamiento (incluido multi-GPU vía `torchrun`), inferencia y cálculo de métricas de segmentación.
+El modelo emplea una arquitectura DeepLabv3+ adaptada a campos atmosféricos de cuatro canales procedentes del modelo CAM5.1, junto con máscaras de segmentación etiquetadas por expertos. Su salida es una clasificación por píxel en tres clases: fondo, ciclón tropical y río atmosférico. Esto permite analizar eventos extremos en simulaciones climáticas y experimentos de calentamiento, así como extraer estadísticas de precipitación condicionadas a la ocurrencia de dichos eventos.
 
-El modelo es relevante para la comunidad de ciencias de la Tierra porque automatiza una tarea de etiquetado que tradicionalmente requiere expertos, y porque permite transferir la segmentación a experimentos de calentamiento climático y extraer estadísticas de precipitación condicionadas por evento. No es un modelo de lenguaje: opera sobre rejillas de campos atmosféricos, no sobre texto.
+Es relevante porque cubre una tarea de nicho con impacto directo en la investigación climática: la identificación objetiva y reproducible de eventos extremos en grandes volúmenes de datos de reanálisis y simulaciones. El repositorio no incluye pesos entrenados; remite al portal de NERSC para obtenerlos. La licencia del repositorio es Apache 2.0, mientras que el paper original se publica bajo CC BY 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepLabv3+ (segmentación semántica a nivel de píxel) |
-| Parametros totales | no disponible (la model card no especifica backbone ni número de parámetros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación sobre campos meteorológicos, no un LLM) |
+| Arquitectura | DeepLabv3+ (segmentación semántica, encoder-decoder con ASPP) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión/segmentación, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta del repositorio; el modelo procesa campos atmosféricos, no texto) |
-| Licencia | Apache 2.0 (el paper original se publica bajo CC BY 4.0; modelos, código y datos oficiales mantienen sus propios términos) |
-| Formato de pesos | no disponible (no se incluyen pesos en el repositorio) |
-| Framework | PyTorch |
-| Entrada | Campos CAM5.1 de cuatro canales |
-| Salida | Probabilidades de clase por píxel (background, TC, AR) y métricas IoU por clase y media |
-| Año de publicación del paper | 2021 |
+| Idiomas soportados | en (inglés, en documentación y metadatos) |
+| Licencia | Apache 2.0 (repositorio); paper original CC BY 4.0 |
+| Formato de pesos | no disponible (no se incluyen pesos en el repositorio; se remite a portal NERSC) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es DeepLabv3+, un esquema de segmentación semántica que combina convoluciones atroces (dilatadas) en el encoder con un módulo decoder que recupera resolución espacial para refinar los límites de los objetos segmentados. En este caso, la entrada son campos de cuatro canales derivados de simulaciones CAM5.1, y la salida es una máscara de tres clases: fondo, ciclón tropical y río atmosférico. La model card no especifica el backbone concreto (por ejemplo, ResNet) ni el número de parámetros.
+La arquitectura es DeepLabv3+, una red de segmentación semántica que combina un backbone convolucional con un módulo ASPP (Atrous Spatial Pyramid Pooling) para capturar contexto multiescala, y un decodificador que refina los bordes de la segmentación. En este caso, la entrada son campos atmosféricos de cuatro canales derivados de CAM5.1 (modelo atmosférico del sistema CESM), y la salida es una máscara por píxel con tres clases: fondo, ciclón tropical y río atmosférico.
 
-El entrenamiento utiliza entropía cruzada ponderada, presumiblemente para compensar el desequilibrio entre clases, ya que los píxeles de TC y AR son una fracción pequeña del total. Los datos de entrenamiento son el conjunto ClimateNet, un dataset abierto etiquetado por expertos con máscaras de segmentación sobre los campos CAM5.1. La model card no detalla el número de tokens, el volumen exacto de muestras ni si se aplicaron técnicas de ajuste posteriores como RLHF o DPO, algo por otra parte poco habitual en este tipo de modelos de visión/segmentación científica. La inferencia devuelve probabilidades de clase finitas junto con un informe de evaluación con IoU por clase y media.
+El entrenamiento se realizó con máscaras de segmentación etiquetadas por expertos sobre dichos campos. La función de pérdida empleada es entropía cruzada ponderada, lo que compensa el desequilibrio entre clases (los píxeles de fondo son mayoritarios frente a los de TC y AR). El repositorio de OneScience-Group describe el flujo de entrenamiento reproducible mediante scripts (`fake_data.py`, `train.py`, `inference.py`, `result.py`) y soporte para entrenamiento multi-GPU con `torchrun`. No se especifican en la información disponible el número de tokens ni la composición exacta del dataset más allá de los campos CAM5.1 y las máscaras expertas. No se menciona RLHF ni DPO, al no ser un modelo generativo de lenguaje.
 
 ## Capacidades
 
-- Segmentación semántica a nivel de píxel de tres clases: fondo, ciclón tropical y río atmosférico.
-- Detección de ciclones tropicales en campos atmosféricos simulados.
-- Detección de ríos atmosféricos en campos atmosféricos simulados.
-- Análisis de precipitación condicionada por evento, extrayendo estadísticas de precipitación asociadas a TC y AR.
-- Transferencia de la segmentación a experimentos de calentamiento climático.
-- Validación de datos, entrenamiento, inferencia, métricas de segmentación y visualización en el entorno ModelScope/OneCode.
-- Entrenamiento multi-GPU y multi-proceso mediante `torchrun`.
-- Cálculo de métricas de evaluación de segmentación (IoU por clase y media).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes o multimodalidad de propósito general.
+- Segmentación semántica por píxel en tres clases: fondo, ciclón tropical (TC) y río atmosférico (AR).
+- Detección de eventos meteorológicos extremos en campos atmosféricos de cuatro canales (CAM5.1).
+- Transferencia de segmentación a experimentos de calentamiento climático (climate scenarios).
+- Análisis de precipitación condicionada a eventos (conditional precipitation): extracción de estadísticas de precipitación asociadas a TC y AR.
+- Evaluación con métricas de segmentación: IoU por clase e IoU medio.
+- Entrenamiento multi-GPU mediante `torchrun`.
+- Ejecución en GPU, DCU (con DTK 25.04.2) o CPU para validación de conectividad con configuración de muestra pequeña.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
+- Capacidades multilingües: no aplica; la documentación está en inglés y chino, pero el modelo no procesa texto.
 
 ## Casos de uso
 
-- Investigación climática sobre eventos extremos: el modelo segmenta automáticamente ciclones tropicales y ríos atmosféricos en grandes volúmenes de campos CAM5.1, sustituyendo el etiquetado manual por expertos y reduciendo el coste de análisis a escala de simulación.
-- Análisis de precipitación condicionada por evento: a partir de las máscaras predichas se pueden extraer estadísticas de precipitación asociadas exclusivamente a píxeles de TC o AR, lo que permite separar la contribución del evento extremo del fondo climático.
-- Experimentos de calentamiento climático: el modelo permite transferir la segmentación entrenada en un clima base a simulaciones de escenarios más cálidos, facilitando estudiar cómo cambian la frecuencia e intensidad de TC y AR.
-- Validación y benchmarking de pipelines de segmentación: dado que el repositorio incluye scripts de métricas (IoU por clase y media), sirve como banco de pruebas para comparar arquitecturas o hiperparámetros sobre el dataset ClimateNet.
-- Reproducibilidad de resultados científicos: al ser una reproducción independiente de las especificaciones públicas del paper, permite verificar y reejecutar el flujo completo de datos, entrenamiento e inferencia en un entorno controlado con GPU o DCU.
-- Formación y docencia en ciencia de datos aplicada al clima: el flujo `fake_data.py` → `train.py` → `inference.py` → `result.py` facilita prácticas reproducibles con datos sintéticos antes de escalar a datos reales.
-- Integración en infraestructura de computación científica: el soporte de `torchrun` con `--nproc_per_node` permite lanzar entrenamiento distribuido en clústeres con múltiples GPU, útil para reentrenar sobre datasets ampliados.
-- Automatización de catalogación de eventos extremos: el modelo puede generar máscaras de TC/AR sobre archivos históricos de simulaciones para construir catálogos de eventos etiquetados de forma consistente.
+- **Detección de ciclones tropicales en simulaciones climáticas**: el modelo clasifica cada píxel de los campos CAM5.1 como TC, AR o fondo, permitiendo identificar y rastrear ciclones en grandes volúmenes de salida de modelos climáticos sin intervención manual.
+- **Identificación de ríos atmosféricos en reanálisis y simulaciones**: se usa para marcar regiones de río atmosférico en campos de humedad y viento, facilitando el estudio de eventos de precipitación extrema asociados.
+- **Análisis de precipitación condicionada a eventos**: combinando la máscara de segmentación con campos de precipitación, se pueden extraer distribuciones de precipitación únicamente en píxeles de TC o AR, útil para estudios de atribución y extremos.
+- **Transferencia a experimentos de calentamiento**: el modelo entrenado en clima histórico puede aplicarse a simulaciones de escenarios futuros (warming experiments) para evaluar cambios en la frecuencia e intensidad de eventos extremos.
+- **Validación y benchmarking de modelos climáticos**: sirve como herramienta de evaluación objetiva de la representación de TC y AR en distintos modelos atmosféricos, comparando sus salidas segmentadas.
+- **Pipeline de investigación reproducible con ModelScope/OneCode**: los scripts permiten validar datos, entrenamiento, inferencia, métricas de segmentación y visualización en un flujo reproducible, adecuado para equipos de investigación que necesitan replicar resultados.
+- **Entrenamiento multi-GPU en clústeres**: mediante `torchrun` se puede escalar el entrenamiento a múltiples procesos, útil para reentrenar con datasets más grandes o ajustar el modelo a nuevos dominios climáticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la inferencia genera un informe de evaluación con IoU por clase y media, pero no incluye cifras concretas, ni comparaciones con otros modelos en el repositorio analizado.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- La model card recomienda una GPU o una DCU para el uso normal.
-- Es posible usar CPU para validación de conectividad con la configuración de muestra pequeña por defecto.
-- Los usuarios de DCU deben instalar primero DTK 25.04.2 o una versión compatible recomendada por OneScience.
-- VRAM estimada para inferencia: no disponible (no se publican cifras en la model card).
-- GPU recomendadas concretas (A100, H100, RTX 4090, etc.): no disponible.
-- ¿Cabe en GPU de consumo? no disponible.
-- Entorno de referencia: Python 3.11 mediante Conda; en GPU se instalan `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`.
-- Instalación GPU: `pip install onescience[earth-gpu] -i http://mirrors.onescience.ai:3141/pypi/simple/ --trusted-host mirrors.onescience.ai`.
-- Instalación DCU: `pip install onescience[earth-dcu] -i http://mirrors.onescience.ai:3141/pypi/simple/ --trusted-host mirrors.onescience.ai`.
-- Despliegue: PyTorch nativo; entrenamiento distribuido con `torchrun --standalone --nproc_per_node=2 scripts/train.py`.
-- Opciones tipo vLLM, llama.cpp, Ollama o TGI: no aplicables, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponible.
+- Se recomienda GPU o DCU para entrenamiento e inferencia; la CPU solo se aconseja para validación de conectividad con la configuración de muestra pequeña por defecto.
+- Usuarios de DCU deben instalar DTK 25.04.2 o una versión compatible recomendada por OneScience.
+- Entorno GPU: se sugiere crear un entorno Conda con Python 3.11 y librerías `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12`, `gxx_linux-64=12`, e instalar `onescience[earth-gpu]`.
+- Entorno DCU: instalar `onescience[earth-dcu]` tras activar DTK y Conda.
+- No se especifican modelos de GPU concretos (A100, H100, RTX 4090) ni VRAM estimada en la información disponible.
+- Despliegue: scripts de PyTorch (`train.py`, `inference.py`) y entrenamiento multi-GPU con `torchrun`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| OneScience-Group/ClimateNet | Segmentación semántica de eventos extremos | DeepLabv3+ | no disponible | no aplica | Apache 2.0 | Hugging Face, sin pesos incluidos |
-| ClimateNet oficial (LBNL, UC Berkeley, ETH Zurich, NVIDIA, NCAR) | Segmentación semántica de eventos extremos | DeepLabv3+ | no disponible | no aplica | CC BY 4.0 (paper); modelos, código y datos con sus propios términos | Portal de NERSC |
-| U-Net (implementación genérica de segmentación) | Segmentación semántica | Encoder-decoder con skip connections | no disponible | no aplica | según implementación | Amplia disponibilidad en librerías de visión |
-
-La model card no ofrece métricas ni comparaciones cuantitativas frente a alternativas, por lo que no es posible establecer una comparación de rendimiento con datos verificables.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (segmentación de eventos climáticos extremos) con parámetros, contexto o rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- No se incluyen pesos entrenados en el repositorio (`weight/` está vacío); hay que obtener los modelos oficiales desde el portal de NERSC para un uso real.
-- El repositorio se declara como una reproducción de ingeniería independiente de las especificaciones públicas; no es el lanzamiento oficial del consorcio autor.
-- La licencia Apache 2.0 de este repositorio no cubre necesariamente los modelos, datos y código oficiales del proyecto original, que mantienen sus propios términos.
-- El paper original se publica bajo CC BY 4.0, con condiciones distintas a las del repositorio.
-- El modelo está pensado para campos CAM5.1 de cuatro canales; su aplicación a otras fuentes de datos (por ejemplo, reanálisis ERA5 u otros modelos climáticos) requeriría validación adicional y no está documentada.
-- No se documentan sesgos específicos, pero al tratarse de un modelo entrenado con un dataset concreto, su generalización a regímenes climáticos no representados en el entrenamiento es incierta.
-- No hay información sobre el desequilibrio de clases final, el rendimiento en regiones oceánicas concretas ni la sensibilidad a la resolución espacial.
-- No se publican cifras de benchmarks, por lo que no es posible estimar el riesgo de falsos positivos o negativos en producción.
-- La única lengua etiquetada es el inglés, aunque en la práctica el modelo no procesa texto.
-- No hay garantías documentadas de mantenimiento del repositorio (0 descargas y 0 likes en el momento de la consulta).
+- El repositorio no incluye pesos entrenados (`weight/` vacío); para usar el modelo es necesario obtener los pesos oficiales en el portal de NERSC, lo que añade un paso externo y posibles dependencias de acceso.
+- Es una reproducción de ingeniería independiente, no los pesos ni el código oficiales; los resultados pueden diferir de los publicados en el paper original.
+- El modelo está entrenado con campos CAM5.1 de cuatro canales; su aplicación a otros modelos atmosféricos o variables de entrada distintas puede requerir reentrenamiento o ajuste fino.
+- Solo distingue tres clases (fondo, TC, AR); no detecta otros fenómenos extremos (por ejemplo, olas de calor, sequías o ciclones extratropicales) salvo que se reentrene.
+- Riesgo de falsos positivos y negativos en regiones con patrones atmosféricos ambiguos; la evaluación debe hacerse con IoU por clase y revisión experta.
+- La licencia Apache 2.0 aplica al repositorio; el paper original es CC BY 4.0, pero los modelos, código y datos oficiales conservan sus propios términos, que deben verificarse antes de uso comercial.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling ni agentes; cualquier uso en esos contextos es inadecuado.
+- La documentación está en inglés y chino; no hay soporte oficial en castellano.
+- No se especifican sesgos conocidos más allá del desequilibrio de clases inherente al problema, mitigado con entropía cruzada ponderada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/ClimateNet
-- Paper original (GMD, 2021): https://doi.org/10.5194/gmd-14-107-2021
-- Modelos y datos oficiales del proyecto ClimateNet: https://portal.nersc.gov/project/ClimateNet/
-- No se han encontrado enlaces adicionales relevantes en los resultados de búsqueda web proporcionados (los resultados recibidos corresponden a servicios de correo y no guardan relación con el modelo).
+- Hugging Face: https://huggingface.co/OneScience-Group/ClimateNet
+- Paper original (GMD): https://doi.org/10.5194/gmd-14-107-2021
+- Portal de pesos y datos oficiales (NERSC): https://portal.nersc.gov/project/ClimateNet/
+- Repositorio de paquetes OneScience (índice pip): http://mirrors.onescience.ai:3141/pypi/simple/

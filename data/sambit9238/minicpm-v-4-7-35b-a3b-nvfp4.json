@@ -59,6 +59,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (300-question subset, 8-shot CoT)",
+      "metric": "exact match (flexible-extract)",
+      "value": 93.67
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (300-prompt subset)",
+      "metric": "prompt-level strict accuracy",
+      "value": 88
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (300 questions per subject, 5-shot, answer field only)",
+      "metric": "exact match",
+      "value": 56.57
+    },
+    {
+      "task": null,
+      "dataset": "OCRBench",
+      "metric": "final score (/100)",
+      "value": 85.5
+    }
+  ],
   "sources": []
 }

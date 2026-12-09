@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-CQ-4bit es una cuantizacion a 4 bits del modelo multimodal Qwen4-35B-A3B, desarrollado por el equipo Qwen y distribuido en este formato por thousandml mediante su tecnica propietaria CQ (quantization sin datos de calibracion). El modelo base es un mixture of experts (MoE) multimodal con 35B parametros nominales (3B activos por token) y una tabla de embeddings n-gram de 20B parametros adicionales. Esta version cuantizada ocupa aproximadamente 61 GB en disco y unos 22 GB de VRAM en inferencia, lo que la hace desplegable en una unica GPU de 48 GB como una A40.
+Qwen4-35B-A3B-CQ-4bit es una versión cuantizada a 4 bits del modelo Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen y cuantizado por thousandml mediante su esquema propietario CQ (CQ quantization), que no requiere datos de calibración. El modelo base es un mixture of experts multimodal de 35B parámetros con 3B activos por token, más una tabla de embeddings n-gram de 20B parámetros. Esta release empaqueta el modelo en aproximadamente 61 GB (57 GiB) y está pensada para servir y ajustar el modelo en una única GPU de 48 GB.
 
-La relevancia de esta ficha radica en que permite ejecutar y ajustar finamente un modelo MoE multimodal de gran tamano en hardware de gama profesional, sin necesidad de calibracion previa, gracias al esquema CQ de thousandml y a sus kernels nativos compilados. El checkpoint mantiene en 16 bits las capas de normalizacion, los routers, los embeddings principales, la capa de salida y el codificador de vision, mientras que las capas lineales y los expertos enrutados se cuantizan a 4 bits.
+La relevancia de esta ficha radica en que permite ejecutar un MoE multimodal de gran tamaño con un consumo de VRAM en GPU de unos 22 GB, manteniendo en RAM de sistema la tabla n-gram (unos 38 GiB en BF16). Está orientada a desarrolladores que quieran probar o ajustar Qwen4 sin disponer de un clúster multi-GPU, aunque con limitaciones claras de rendimiento y de soporte de infraestructura (vLLM aún no soporta Qwen4 en release).
 
-El modelo esta pensado para experimentacion, ajuste fino con adaptadores GCMP y despliegue en entornos controlados. La tabla n-gram de 20B permanece en 16 bits y reside en RAM del sistema (unos 38 GiB), por lo que se requieren al menos 64 GB de memoria del sistema. La licencia de los pesos es Apache 2.0, aunque las herramientas de thousandml (Training Factory, kernels CQ y GCMP) tienen su propia licencia.
+La cuantización aplica CQ 4-bit a las capas lineales y a los expertos enrutados, mientras que normas, routers, embeddings principales, capa de salida y encoder de visión permanecen en 16-bit. Cualquier matriz cuyo error tras cuantizar supere los -22 dB (NMSE) se mantiene automáticamente en 16-bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) multimodal con tabla de embeddings n-gram |
-| Parametros totales | 21.645.255.315 (segun safetensors del checkpoint cuantizado); el modelo base declara 35B nominales con 3B activos |
-| Parametros activos | 3B por token (modelo base) |
+| Arquitectura | Mixture of experts multimodal (qwen4_moe) con tabla de embeddings n-gram |
+| Parametros totales | 21.645.255.315 (safetensors); el autor declara 35B en el modelo base más 20B de tabla n-gram |
+| Parametros activos | 3B por token (según model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | CQ 4-bit (capas lineales y expertos enrutados); 16-bit para normas, routers, embeddings principales, capa de salida y codificador de vision; tabla n-gram en 16-bit en esta version |
+| Tipos de cuantizacion | CQ 4-bit (lineales y expertos enrutados); resto en 16-bit (BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos); Training Factory y componentes CQ/GCMP bajo licencia propia de thousandml |
+| Licencia | apache-2.0 (pesos); componentes CQ/GCMP bajo licencia de Training Factory |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mixture of experts con capacidades multimodales (incluye un codificador de vision). Cuenta con 35B parametros nominales de los cuales 3B se activan por token, mas una tabla de embeddings n-gram de 20B parametros que, segun la model card, se mantiene en RAM del sistema igual que hace Transformers, y no en la GPU. Esta tabla aporta informacion de contexto estadistico de n-gramas al proceso de generacion.
+El modelo base Qwen4-35B-A3B es un mixture of experts multimodal: combina un transformer con expertos enrutados (3B activos de 35B totales) y un encoder de visión, e incorpora además una tabla de embeddings n-gram de 20B parámetros que se consulta en CPU y reside en RAM de sistema. Esta release no entrena el modelo desde cero: aplica cuantización CQ 4-bit sobre las capas lineales y los expertos enrutados, dejando en 16-bit las normas, routers, embeddings principales, capa de salida y encoder de visión. El proceso incluye una verificación por matriz: si el error normalizado (NMSE) supera -22 dB, esa matriz se conserva en 16-bit y se carga automáticamente.
 
-La cuantizacion CQ de thousandml no requiere datos de calibracion. Tras cuantizar cada matriz, se verifica su error: cualquier matriz cuyo error normalizado de error cuadratico medio supere -22 dB se mantiene automaticamente en 16 bits y se carga asi. Esta verificacion por matriz es una innovacion destacable frente a esquemas de cuantizacion estaticos que aplican el mismo formato a todas las capas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La model card menciona que Qwen4 "piensa antes de responder" (modo de razonamiento con etiquetas think), y que el tokenizer es código personalizado que requiere `tiktoken` y `--trust-remote-code`. La innovación técnica destacable de esta release es el esquema CQ sin calibración y la conservación deliberada de la tabla n-gram en BF16, ya que los errores en ella se propagan directamente a las salidas y pueden amplificarse con fine-tuning.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo "piensa antes de responder" y la respuesta incluye el razonamiento previo a la respuesta final (etiquetas think), por lo que conviene reservar suficientes tokens de salida.
-- Capacidades multimodales: incluye codificador de vision en 16 bits, lo que sugiere soporte de entrada de imagenes (no se detalla en la model card).
-- Generacion de codigo: la model card muestra ejemplos de peticiones de funciones en Python.
-- Ajuste fino con adaptadores GCMP sobre la base cuantizada a 4 bits, manteniendo la base congelada.
-- Despliegue con endpoint compatible con OpenAI a traves de `serve_cq_hf.py`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento con modo de pensamiento previo a la respuesta (etiquetas think).
+- Capacidades multimodales: incluye encoder de visión en 16-bit.
+- Generación de código (el ejemplo de la model card pide una función Python para comprobar palíndromos).
+- Fine-tuning mediante adaptadores GCMP sobre la base cuantizada a 4-bit, con la base congelada.
+- Servicio mediante endpoint compatible con OpenAI a través de `serve_cq_hf.py`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Experimentacion con modelos MoE multimodales en una sola GPU: gracias a los ~22 GB de VRAM en inferencia, se puede probar un MoE de 35B nominales en una A40 de 48 GB sin infraestructura multi-GPU.
-- Ajuste fino de dominio con adaptadores GCMP: la base permanece congelada en CQ 4-bit y solo entrena el adaptador, lo que permite adaptar el modelo a un corpus JSONL propio (texto plano o mensajes de chat) en un unico equipo.
-- Prototipado de asistentes conversacionales con razonamiento: el modelo genera razonamiento previo a la respuesta, util para tareas de analisis o explicacion donde interesa el proceso, no solo el resultado.
-- Generacion de codigo asistida: la model card incluye ejemplos de generacion de funciones Python; el modelo puede integrarse en un endpoint OpenAI-compatible para pruebas de generacion de codigo.
-- Evaluacion de tecnicas de cuantizacion: util para investigadores que quieran comparar el esquema CQ 4-bit frente a otras cuantizaciones sobre el mismo modelo base.
-- Despliegue en entornos con RAM abundante y GPU unica: escenarios donde se dispone de 64 GB o mas de RAM del sistema y una GPU de 48 GB, como laboratorios o estaciones de trabajo de investigacion.
+- Pruebas de concepto de un MoE multimodal de gran tamaño en una sola GPU de 48 GB (por ejemplo, A40), sirviendo el modelo mediante el endpoint compatible con OpenAI que ofrece `serve_cq_hf.py`, adecuado para evaluación y no para tráfico de producción.
+- Fine-tuning de dominio específico con adaptadores GCMP: se entrena únicamente el adaptador sobre la base congelada en CQ 4-bit, lo que permite adaptar el modelo a datos propios (JSONL con texto plano o mensajes de chat) sin reentrenar los pesos completos.
+- Generación de código asistida en entornos con VRAM limitada: el modelo puede producir funciones y fragmentos de código (el ejemplo de la model card es una función Python), con la ventaja de que el checkpoint ocupa unos 22 GB de VRAM en GPU.
+- Experimentación con razonamiento explícito: al incluir el pensamiento previo a la respuesta, es útil para estudiar cadenas de razonamiento y ajustar `max_tokens` en consecuencia.
+- Evaluación de la cuantización CQ: investigadores que quieran comparar la calidad del modelo base frente a la versión 4-bit con verificación por matriz a -22 dB de NMSE.
+- Despliegue en Docker sin instalación manual: la imagen `thousandml/cq:4bit-hf` permite arrancar el servicio con un solo comando, útil para demos y entornos reproducibles.
+- Prototipado de asistentes conversacionales multimodales: el encoder de visión en 16-bit permite procesar entradas de imagen junto con texto, aunque la model card solo documenta el servicio de chat de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 22 GB de GPU para el modelo (excluyendo la tabla n-gram).
-- RAM del sistema: al menos 64 GB, ya que la tabla n-gram de 20B en 16 bits ocupa unos 38 GiB en RAM.
-- GPU probada por el autor: una A40 de 48 GB, suficiente para cuantizar, servir, ajustar finamente y servir el adaptador resultante.
-- GPU recomendadas: A40 (48 GB) validada por el autor; cualquier GPU con 24 GB o mas de VRAM podria ser suficiente para la parte del modelo en GPU, aunque no esta confirmado en la informacion disponible.
-- Cabe en GPU de consumo: no confirmado; con ~22 GB de VRAM para el modelo, una RTX 4090 de 24 GB podria ser justa y no esta validada por el autor.
-- Opciones de despliegue: `serve_cq_hf.py` de Training Factory (endpoint compatible con OpenAI, una peticion a la vez, no para produccion); imagen Docker `thousandml/cq:4bit-hf`; vLLM no probado aun con el plugin CQ para Qwen4.
-- Latencia y throughput: no disponibles; el autor indica que el ajuste fino tarda unos 15 segundos por ejemplo en una A40 por las consultas a la tabla n-gram en CPU.
+- VRAM estimada para inferencia: unos 22 GB de GPU para el modelo (el resto, la tabla n-gram de unos 20B parámetros en BF16, reside en RAM de sistema).
+- RAM de sistema: mínimo 64 GB para alojar la tabla n-gram (unos 38 GiB).
+- GPU recomendadas: una única GPU de 48 GB (el autor probó una A40) para cuantizar, servir, ajustar y servir el adaptador. No se documenta compatibilidad con GPUs de consumo.
+- ¿Cabe en GPU de consumo? No disponible; la model card no lo confirma y el requisito de 64 GB de RAM de sistema más 22 GB de VRAM lo hace inviable en configuraciones consumer típicas.
+- Opciones de despliegue: `serve_cq_hf.py` de Training Factory (endpoint compatible con OpenAI, una petición a la vez), imagen Docker `thousandml/cq:4bit-hf`, y Transformers 5.26 o superior con `tiktoken` y `--trust-remote-code`. vLLM: el soporte de Qwen4 no está en release y el plugin CQ para vLLM aún no soporta Qwen4.
+- Latencia y throughput: no disponibles para inferencia; en entrenamiento, unos 15 segundos por ejemplo en una A40 (las consultas a la tabla n-gram se ejecutan en CPU).
+- Multi-GPU: `--split-model` no soporta todavía la tabla n-gram residente en RAM, por lo que se recomienda una sola GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-CQ-4bit | 35B nominales (3B activos) + 20B n-gram; checkpoint de 21,6B en safetensors | no disponible | Apache 2.0 (pesos) | Hugging Face, requiere Training Factory y licencia de kernels |
-| Qwen4-35B-A3B (base) | 35B nominales (3B activos) + 20B n-gram | no disponible | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones 4-bit del mismo base | no disponible | no disponible | depende del autor | no disponible |
+| Qwen4-35B-A3B-CQ-4bit (esta ficha) | 35B totales / 3B activos (+20B n-gram) | no disponible | apache-2.0 (pesos) | Hugging Face, 48 descargas |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos (+20B n-gram) | no disponible | apache-2.0 | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo con modelos alternativos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint cuantizado declara 21,6B parametros en safetensors, inferior a los 35B nominales del modelo base; conviene verificar la equivalencia funcional con el original.
-- La tabla n-gram de 20B en 16 bits domina el tamano del checkpoint y exige al menos 64 GB de RAM del sistema; una version con esa tabla en CQ 4-bit esta planificada pero no disponible.
-- El servidor `serve_cq_hf.py` procesa una peticion a la vez y no esta pensado para trafico de produccion.
-- vLLM no esta probado con el plugin CQ para Qwen4; la version de Transformers requerida (5.26 o superior) entra en conflicto con la que fija el instalador de Training Factory para vLLM.
-- Los kernels nativos compilados requieren una verificacion de licencia de ThousandML (gratuita durante el acceso anticipado); no es software completamente abierto.
-- `--split-model` (reparto entre varias GPU) no soporta la tabla n-gram en RAM, por lo que de momento solo se puede usar una GPU.
-- El ajuste fino es lento (~15 s por ejemplo en A40) por las consultas a la tabla n-gram en CPU.
-- El tokenizer es codigo personalizado y requiere `tiktoken` y `--trust-remote-code`, lo que implica ejecutar codigo del repositorio.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma del modelo base.
-- La licencia Apache 2.0 cubre los pesos, pero Training Factory, los kernels CQ y GCMP tienen su propia licencia; revisar antes de uso comercial.
+- El servicio mediante `serve_cq_hf.py` procesa una petición a la vez y está pensado para probar el modelo, no para tráfico de producción.
+- vLLM no soporta Qwen4 en release y el plugin CQ para vLLM aún no lo cubre, lo que limita el despliegue a alto throughput.
+- Requiere Transformers 5.26 o superior, mientras el instalador de Training Factory fija una versión anterior para vLLM; es necesario un entorno separado.
+- El tokenizer es código personalizado y exige `tiktoken` y `--trust-remote-code`, con el riesgo de seguridad asociado a ejecutar código remoto.
+- Los kernels nativos de CQ vienen compilados y requieren verificación de licencia de ThousandML (gratuita durante el early access), lo que introduce una dependencia propietaria.
+- El entrenamiento es lento (unos 15 segundos por ejemplo en A40) porque las consultas a la tabla n-gram se ejecutan en CPU.
+- La tabla n-gram se mantiene en BF16 a propósito, lo que eleva el tamaño del checkpoint a unos 61 GB y exige al menos 64 GB de RAM de sistema.
+- `--split-model` no soporta la tabla n-gram residente en RAM, por lo que el despliegue multi-GPU queda limitado.
+- El número de parámetros reportado en safetensors (21.645.255.315) difiere del declarado en la model card (35B + 20B); conviene verificar el inventario real de pesos.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0 de los pesos.
 
 ## Enlaces
 

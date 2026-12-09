@@ -2,91 +2,89 @@
 
 ## Resumen
 
-`lzc-camera-crying-detect-assets` es un repositorio de artefactos inmutables publicado por el desarrollador manateelazycat para un flujo de trabajo experimental de deteccion de llanto infantil a partir de audio de camara a 8 kHz. No se trata de un modelo de lenguaje ni de un modelo entrenado por el autor: el nucleo es YAMNet de Google, un clasificador de eventos de audio basado en AudioSet, redistribuido sin modificaciones en formato TensorFlow Lite. El repositorio empaqueta ademas un runtime de Python 3.12 para Linux x86_64 con NumPy y OpenVINO, junto con hashes SHA-256 para verificar la integridad de los binarios.
+LZC Camera crying detection assets es un repositorio de artefactos inmutables para un flujo de deteccion de llanto en camaras domesticas que operan a 8 kHz. No se trata de un modelo de lenguaje, sino de un paquete de activos de inferencia que incluye un clasificador de audio basado en BEATs convertido a OpenVINO, un modelo YAMNet heredado en formato TFLite y un archivo con wheels de Python para el runtime. Lo desarrolla el autor manateelazycat y esta pensado para integrarse en un plugin de camara (version 0.2.0) que analiza ventanas de audio de 2 segundos cada 0,48 segundos.
 
-El modelo resuelve una tarea concreta de clasificacion de audio: detectar la clase 20 de YAMNet (llanto de bebe) y aplicar una regla de ventana sostenida para reducir falsos positivos. Esta pensado para integrarse en un plugin de camara de vigilancia domestica que emita notificaciones al movil. Su relevancia practica es limitada pero clara: ofrece un pipeline reproducible y verificable para inferencia de audio en local, sin depender de servicios en la nube, con licencia Apache 2.0 y artefactos con hash publico.
+El componente principal es un clasificador BEATs fine-tuneado sobre AudioSet (variante iter3+ AS2M cpt2 de Microsoft), trazado desde la salida de fbank y convertido a un modelo IR de OpenVINO 2026.0.0 para CPU, con cuantizacion post-entrenamiento INT8 mixta mediante NNCF 2.19.0. El modelo devuelve la puntuacion maxima de AudioSet para tres clases relacionadas con el llanto: Whimper (81), Baby cry (395) y Crying,sobbing (498). El plugin acepta audio A-law de 8 kHz procedente de la camara y lo remuestrea a 16 kHz antes de extraer el fbank, aunque esto no recupera frecuencias por encima de 4 kHz.
 
-La informacion disponible es escasa en cuanto a arquitectura detallada, datos de entrenamiento y benchmarks propios. El repositorio pesa aproximadamente 0,1 GB y no incluye grabaciones de camara, datos de usuario ni muestras de ESC-50, segun declara el autor. Las descargas y los likes son cero en el momento de la consulta, lo que indica que es un proyecto reciente y de nicho.
+La relevancia de este repositorio es acotada: sirve como ejemplo de despliegue de un clasificador de audio en produccion embebida (CPU, OpenVINO, INT8) y como referencia de empaquetado reproducible con hashes SHA-256 verificables. No es un modelo generalista ni un LLM, y el propio autor advierte que los artefactos por si solos no garantizan fiabilidad de deteccion en el hogar ni la entrega de notificaciones al telefono.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YAMNet (red neuronal convolucional tipo MobileNet sobre espectrogramas Mel de AudioSet), exportada a TensorFlow Lite |
-| Parametros totales | no disponible (el fichero `1.tflite` ocupa 4.126.810 bytes; el numero exacto de parametros no se declara) |
+| Arquitectura | Transformer BEATs (iter3+ AS2M fine-tuned cpt2) trazado y convertido a OpenVINO IR; YAMNet TFLite heredado |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion de audio; entrada de 15.600 muestras float32 mono a 16 kHz, equivalente a 0,975 s por ventana) |
-| Tipos de cuantizacion | no disponible (el artefacto es un `.tflite` ya exportado; no se documentan variantes de cuantizacion) |
-| Idiomas soportados | no disponible (clasificacion de eventos sonoros, no de habla; las etiquetas de clase de YAMNet estan en ingles) |
-| Licencia | Apache 2.0 (modelo YAMNet y metadatos del repositorio); cada componente del runtime conserva su propia licencia en su directorio `.dist-info` |
-| Formato de pesos | TensorFlow Lite (`.tflite`); runtime empaquetado como `.tar.gz` con wheels de CPython 3.12 Linux x86_64 |
+| Longitud de contexto | no aplica; entrada de audio de 2 s mono a 16 kHz, fbank `[1,198,128]` |
+| Tipos de cuantizacion | INT8 post-entrenamiento mixta (NNCF 2.19.0) |
+| Idiomas soportados | no disponible (clasificacion de audio, sin idioma) |
+| Licencia | other (BEATs bajo licencia MIT de Microsoft incluida en `BEATS-LICENSE.txt`; YAMNet bajo Apache 2.0) |
+| Formato de pesos | OpenVINO IR (`.xml` + `.bin`) y TFLite (`.tflite`) |
 
 ## Arquitectura y entrenamiento
 
-El componente de modelo es YAMNet en su version `classification-tflite/1` de Kaggle, redistribuida sin modificacion. YAMNet es una red convolucional profunda basada en la arquitectura MobileNetV1 que opera sobre espectrogramas Mel y produce puntuaciones para 521 clases de eventos de audio derivadas de AudioSet. La entrada es audio mono a 16 kHz con 15.600 muestras float32 por ventana. El autor advierte explicitamente que el flujo de trabajo parte de una fuente a 8 kHz y que el remuestreo a 16 kHz no restaura las frecuencias por encima de 4 kHz, lo que limita la informacion disponible para la clasificacion.
+El clasificador principal parte del checkpoint BEATs iter3+ AS2M fine-tuneado cpt2 de Microsoft (SHA-256 `e5815275a04b6885e7b8af63d120b29bffae2cd2225cf4915e1ec6d819d3022c`). El transformer y el clasificador se trazaron desde la salida de fbank del checkpoint y se convirtieron con `openvino.convert_model`. La cuantizacion INT8 mixta se realizo con NNCF 2.19.0 usando 96 ventanas de 2 segundos extraidas de 24 clips publicos, balanceadas entre llanto infantil, llanto adulto, sonidos ambientales y otros sonidos humanos. La implementacion de fbank de la aplicacion se comparo numericamente con el preprocesado TorchAudio del checkpoint; el trazado original sobre la forma de onda completa daba puntuaciones distintas y no se utiliza.
 
-No se documentan en la informacion proporcionada los detalles del entrenamiento original de YAMNet (numero de tokens, composicion exacta del dataset, uso de RLHF o DPO). Tampoco se documenta ningun ajuste fino por parte de manateelazycat: el plugin se limita a clasificar la clase 20 de YAMNet y a aplicar una regla de ventana sostenida. La innovacion tecnica del repositorio no esta en el modelo, sino en el empaquetado reproducible: hashes SHA-256 publicados para el `.tflite` (`10c95ea3...c317de`) y para el archivo de runtime (`ac6aa446...6072c0`), con instrucciones de fijar las descargas a un commit concreto y verificar los hashes antes de cargar codigo ejecutable.
+El plugin analiza ventanas de 2 segundos cada 0,48 segundos y, por defecto, confirma un evento cuando 2 de las 3 ventanas mas recientes superan el umbral estandar de 0,24 para su clase. El autor advierte explicitamente que ese umbral se selecciono sobre los mismos datos exploratorios usados para la evaluacion y que no constituye una calibracion para el hogar. El repositorio tambien incluye `1.tflite`, la version classification-tflite/1 de YAMNet de Google, redistribuida sin modificaciones bajo Apache 2.0; el plugin nuevo no carga este archivo.
 
 ## Capacidades
 
-- Clasificacion de eventos de audio sobre 521 clases de AudioSet, con enfasis operativo en la clase 20 (llanto de bebe).
-- Deteccion con regla de ventana sostenida para filtrar detecciones aisladas y reducir falsos positivos.
-- Inferencia local en CPU x86_64 mediante OpenVINO 2026.0.0 y NumPy 2.2.6, sin dependencia de servicios en la nube.
-- Ejecucion sobre audio remuestreado desde fuentes de 8 kHz, con la limitacion de ancho de banda ya senalada.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues en el sentido de procesamiento de lenguaje; las etiquetas de salida estan en ingles.
-- No dispone de modo thinking, vision ni audio generativo.
+- Clasificacion de audio: detecta llanto infantil, llanto adulto y sollozos mediante las clases de AudioSet Whimper (81), Baby cry (395) y Crying,sobbing (498).
+- Inferencia en CPU: el modelo IR de OpenVINO 2026.0.0 esta optimizado para ejecucion en CPU sin GPU.
+- Procesamiento de audio de camara: acepta audio A-law de 8 kHz y lo remuestrea a 16 kHz antes de la extraccion de fbank.
+- Ventaneo con solapamiento: analiza ventanas de 2 s cada 0,48 s y aplica una regla de confirmacion de 2 de 3 ventanas.
+- Cuantizacion INT8: reduce el peso del modelo a un binario de 91.187.634 bytes.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio generativo ni capacidades multilingues; es un clasificador de audio cerrado.
 
 ## Casos de uso
 
-- Vigilancia infantil domestica: el plugin clasifica ventanas de audio de la camara y aplica la regla de ventana sostenida para emitir una notificacion al movil cuando detecta llanto mantenido, reduciendo avisos por ruidos puntuales.
-- Monitorizacion de guarderia o habitacion de bebe en local: al ejecutarse con OpenVINO en CPU x86_64, permite desplegar la inferencia en un mini-PC o NAS domestico sin enviar audio a terceros.
-- Filtrado previo en pipelines de audio: la salida de YAMNet sobre 521 clases puede usarse como etapa de etiquetado para segmentar grabaciones y descartar fragmentos sin eventos de interes antes de un analisis mas costoso.
-- Prototipado de aplicaciones de domotica: integracion del clasificador en un plugin de camara para disparar automatizaciones (encender luz, activar altavoz) cuando se detecta llanto sostenido.
-- Verificacion de cadena de suministro en despliegues de borde: los hashes SHA-256 publicados permiten auditar que el `.tflite` y el runtime cargados son exactamente los distribuidos, util en entornos con requisitos de reproducibilidad.
-- Experimentacion academica o docente con AudioSet: servir de base para comparar el rendimiento de YAMNet en audio de baja frecuencia de muestreo frente a fuentes nativas a 16 kHz.
-- Deteccion de eventos sonoros genericos en el hogar: reutilizar el mismo artefacto para otras clases de YAMNet (cristales rotos, timbres, electrodomesticos) cambiando la clase objetivo del plugin.
+- Deteccion de llanto en camaras de vigilancia domestica: el plugin procesa el audio de la camara a 8 kHz, lo remuestrea a 16 kHz y evalua ventanas de 2 s para disparar alertas cuando se confirma llanto en 2 de 3 ventanas.
+- Alertas de cuidado infantil en dispositivos embebidos: al ejecutarse en CPU con OpenVINO e INT8, puede desplegarse en mini-PC o NAS domesticos sin GPU dedicada.
+- Monitorizacion de personas mayores o dependientes: la clase Crying,sobbing (498) permite detectar episodios de llanto o sollozo en entornos asistidos, con la cautela de que el umbral no esta calibrado por hogar.
+- Filtrado previo en pipelines de audio: usar el clasificador como primera etapa para descartar segmentos sin llanto antes de enviarlos a un modelo de audio mas costoso.
+- Evaluacion de tecnicas de compresion: sirve como caso de referencia para comparar el rendimiento de un checkpoint BEATs original frente a su version trazada y cuantizada a INT8 en OpenVINO.
+- Reproducibilidad de despliegues: el repositorio incluye hashes SHA-256 de cada artefacto y wheels con sus hashes originales, lo que permite fijar versiones y verificar la integridad en pipelines de CI/CD.
+- Integracion en plugins de terceros: el formato IR de OpenVINO y el runtime empaquetado para CPython 3.12 Linux x86_64 facilitan incorporar el clasificador en aplicaciones Python existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de precision, recall ni F1 para la deteccion de llanto, y advierte que los artefactos por si solos no establecen la fiabilidad de deteccion en el hogar ni la entrega de notificaciones al telefono.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, F1 ni comparaciones cuantitativas con otros clasificadores; solo menciona que el umbral de 0,24 se selecciono sobre los mismos datos exploratorios usados para la evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el artefacto es un `.tflite` de 4,1 MB pensado para ejecucion en CPU mediante OpenVINO.
-- GPU recomendadas: no se documentan; el runtime empaquetado es para CPython 3.12 Linux x86_64 y no incluye dependencias de GPU.
-- Cabe en cualquier CPU x86_64 moderna; el consumo de memoria del modelo es minimo (unos pocos MB) y el del runtime de OpenVINO es moderado.
-- Opciones de despliegue: OpenVINO 2026.0.0 con el runtime empaquetado, o el interprete de TensorFlow Lite estandar para cargar `1.tflite`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles. La ventana de entrada es de 0,975 s de audio, pero no se publican tiempos de inferencia medidos.
+- VRAM estimada para inferencia: no aplica; el modelo IR esta disenado para CPU y no requiere GPU.
+- GPU recomendadas: no aplica; el artefacto es un IR de OpenVINO 2026.0.0 para CPU.
+- Cabe en GPU consumer: no aplica, al ser un modelo de CPU.
+- Opciones de despliegue: OpenVINO 2026.0.0 con el runtime empaquetado para CPython 3.12 Linux x86_64 (NumPy 2.2.6, OpenVINO 2026.0.0, openvino-telemetry 2025.2.0); el archivo `runtime-cp312-x86_64.tar.gz` incluye los wheels y `wheels.sha256`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Tamano en disco: XML de 1.453.311 bytes y BIN de 91.187.634 bytes; el runtime comprimido ocupa 69.256.922 bytes; el repositorio completo, 0,2 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Cuantizacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| lzc-camera-crying-detect-assets (YAMNet) | CNN sobre espectrograma Mel, TFLite | 521 (AudioSet) | 15.600 muestras float32 a 16 kHz | Apache 2.0 | Hugging Face, Kaggle |
-| YAMNet original (Google) | CNN MobileNetV1, TFLite/TF | 521 (AudioSet) | 15.600 muestras float32 a 16 kHz | Apache 2.0 | Kaggle, TensorFlow Hub |
-| PANNs (Qiu et al.) | CNN sobre espectrograma log-Mel | 527 (AudioSet) | variable, tipicamente 10 s | MIT (implementacion) | GitHub, Zenodo |
-| AST (Audio Spectrogram Transformer) | Transformer sobre espectrograma | 527 (AudioSet) | 10 s a 16 kHz | BSD-3 (implementacion) | GitHub, Hugging Face |
+| LZC Camera crying detection (BEATs OpenVINO) | no disponible | Audio 2 s, fbank `[1,198,128]` | INT8 mixta (NNCF) | other (BEATs MIT) | OpenVINO IR |
+| YAMNet classification-tflite/1 (Google) | no disponible | Audio, clasificacion AudioSet completa | float TFLite | Apache 2.0 | TFLite |
+| BEATs iter3+ AS2M cpt2 (Microsoft, original) | no disponible | Audio, fbank | sin cuantizar | MIT | checkpoint PyTorch |
 
-La comparativa se limita a la familia de clasificadores de eventos de audio de AudioSet; no se dispone de datos de rendimiento comparativo en la informacion proporcionada. La diferencia principal de este repositorio frente al YAMNet original es el empaquetado del runtime y los hashes de integridad, no el modelo en si.
+La comparativa se limita a los artefactos citados en la propia model card; no se dispone de datos de rendimiento para establecer diferencias cuantitativas entre ellos.
 
 ## Limitaciones y advertencias
 
-- El modelo subyacente es YAMNet sin ajuste fino; la precision especifica para llanto infantil en audio domestico no esta medida ni documentada.
-- El flujo de trabajo parte de audio a 8 kHz; el remuestreo a 16 kHz no recupera frecuencias por encima de 4 kHz, lo que puede degradar la clasificacion respecto a fuentes nativas a 16 kHz.
-- El autor advierte que los artefactos por si solos no establecen la fiabilidad de deteccion en el hogar ni la entrega efectiva de notificaciones al telefono.
-- Riesgo de falsos positivos y negativos en entornos con ruido de fondo, television, otros ninos o electrodomesticos; la regla de ventana sostenida mitiga pero no elimina este riesgo.
-- Las etiquetas de clase estan en ingles; no hay soporte multilingue ni localizacion de mensajes.
-- Licencia Apache 2.0 para el modelo YAMNet y los metadatos del repositorio; cada componente del runtime (NumPy, OpenVINO, openvino-telemetry) conserva su propia licencia, que debe revisarse por separado para uso comercial.
-- El repositorio no incluye grabaciones de camara, datos de usuario ni muestras de ESC-50, pero tampoco incluye un conjunto de evaluacion propio.
-- Proyecto con cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en produccion ni de mantenimiento a largo plazo.
-- No debe tratarse como dispositivo medico ni como sistema de seguridad para el cuidado infantil; es una herramienta experimental de notificacion.
+- El audio de entrada de la camara es de 8 kHz; el remuestreo a 16 kHz no recupera frecuencias por encima de 4 kHz, lo que puede degradar la deteccion de llanto con componentes de alta frecuencia.
+- El umbral de 0,24 se selecciono sobre los mismos datos exploratorios usados para la evaluacion, por lo que no es una calibracion valida para un hogar concreto.
+- El autor advierte que los artefactos por si solos no establecen la fiabilidad de deteccion en el hogar ni la entrega de notificaciones al telefono.
+- La licencia es "other": el uso comercial del clasificador BEATs queda sujeto a los terminos de la licencia MIT de Microsoft incluida en `BEATS-LICENSE.txt`; conviene revisarla antes de produccion.
+- El repositorio no incluye grabaciones de camaras, datos de usuario, grabaciones de ESC-50 ni de OpenSLR, lo que limita la reproducibilidad de la evaluacion.
+- No hay datos publicados de sesgos, tasas de alucinacion (no aplica a un clasificador) ni cobertura multilingue.
+- Los archivos ejecutables deben fijarse a un commit del repositorio y verificarse contra los hashes SHA-256 listados antes de cargarse.
+- El modelo YAMNet incluido (`1.tflite`) no lo carga el plugin nuevo, por lo que su presencia es solo de compatibilidad heredada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/manateelazycat/lzc-camera-crying-detect-assets
-- Modelo YAMNet original en Kaggle: https://www.kaggle.com/models/google/yamnet/tfLite/classification-tflite/1
+- Checkpoint BEATs de Microsoft: https://github.com/microsoft/unilm/tree/31c5b904ca1bf2afb4c234a6675c683a4e5fc7cd/beats
+- YAMNet classification-tflite/1 en Kaggle: https://www.kaggle.com/models/google/yamnet/tfLite/classification-tflite/1
 - Implementacion de YAMNet en TensorFlow Models: https://github.com/tensorflow/models/tree/master/research/audioset/yamnet
 - NumPy 2.2.6 en PyPI: https://pypi.org/project/numpy/2.2.6/
 - OpenVINO 2026.0.0 en PyPI: https://pypi.org/project/openvino/2026.0.0/

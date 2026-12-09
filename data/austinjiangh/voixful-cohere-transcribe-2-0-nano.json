@@ -5,7 +5,7 @@
   "author": "AustinJiangH",
   "url": "https://huggingface.co/AustinJiangH/voixful-cohere-transcribe-2.0-nano",
   "created_at": "2026-12-08T19:37:35.000Z",
-  "updated_at": "2026-12-08T19:37:59.000Z",
+  "updated_at": "2026-12-08T20:09:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

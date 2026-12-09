@@ -2,111 +2,106 @@
 
 ## Resumen
 
-Soma-1X-lite-MLX-8bit es una cuantizacion de 8 bits del modelo vision-lenguaje Soma-1X-lite de Amini (2B parametros), empaquetada en formato MLX para Apple Silicon por el usuario VisualInference. El modelo base es un fine-tune de Qwen3.5-2B bajo licencia Apache 2.0, especializado en una unica tarea: convertir la imagen de una pagina en bloques de layout en orden de lectura, con etiquetas, cajas delimitadoras, tablas en HTML y ecuaciones en LaTeX. No es un modelo de proposito general: ante peticiones de codigo o conversacion general, declina y solicita una pagina.
+Soma-1X-lite-MLX-8bit es una compilación cuantizada a 8 bits del modelo visión-lenguaje Soma-1X-lite de Amini (VisualInference es el publicador de la build), un modelo de 2.213.241.664 parámetros (aproximadamente 2B) especializado en el análisis de documentos. Convierte la imagen de una página en bloques de maquetación en orden de lectura, con etiquetas, cajas delimitadoras, tablas en HTML y ecuaciones en LaTeX. Es un ajuste fino de Qwen3.5-2B bajo licencia Apache 2.0.
 
-La relevancia de esta build concreta esta en el compromiso entre fidelidad y coste. Con 2,48 GiB de pesos, el modelo cabe en cualquier Mac con 8 GB de memoria o mas, y segun las mediciones del autor devuelve exactamente el mismo texto que la version bf16 en las nueve paginas de prueba, con una perdida adicional de solo +0,0002 nats por token (dentro del ruido). El tower de vision se mantiene en bf16 porque la lectura de letra pequena depende de el.
+La relevancia de esta build concreta es su formato: está empaquetada para Apple Silicon en mlx-vlm, con el modelo de lenguaje cuantizado a 8 bits afines por grupos de 64 y la torre de visión mantenida en bf16 para preservar la lectura de texto pequeño. Ocupa 2,48 GiB de pesos y está pensada para cualquier Mac con 8 GB de memoria o más, lo que la hace ejecutable en hardware de consumo.
 
-El contexto de uso es el procesamiento de documentos en local sobre hardware Apple: OCR estructurado, analisis de layout, reconocimiento de tablas y escritura manuscrita, con soporte declarado para catorce idiomas, incluidos varios africanos (suajili, yoruba, hausa, wolof, xhosa, afrikaans, kinyarwanda, chichewa, sango). La build esta pensada para mlx-vlm y no para Transformers.
+El modelo está orientado exclusivamente al parseo de documentos, con soporte declarado para trece idiomas, incluidos varios africanos (suajili, yoruba, hausa, wolof, lingala, xhosa, afrikáans, kinyarwanda, chichewa y sotho). No es un modelo de chat general: ante peticiones de código o conversación libre, declina y solicita una página.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en Qwen3.5-2B (transformer) con tower de vision en bf16 |
-| Parametros totales | 2.213.241.664 (2,21B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 8-bit affine con grupos de 64 en el modelo de lenguaje; tower de vision en bf16 |
+| Arquitectura | Vision-lenguaje basada en Qwen3.5-2B (transformer multimodal); pesos en formato MLX |
+| Parametros totales | 2.213.241.664 (aproximadamente 2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits afines, grupos de 64 (modelo de lenguaje); torre de visión en bf16 |
 | Idiomas soportados | en, fr, es, sw, yo, ha, wo, ln, xh, af, rw, ny, sg |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (mlx-vlm) |
-| Tamano de pesos | 2,48 GiB (8,5 bits por peso incluyendo escalas de grupo) |
-| Tamano del repo | 2,7 GB |
-| Pipeline | image-text-to-text |
-| Libreria | mlx |
+| Formato de pesos | safetensors en formato MLX (mlx-vlm); 2,48 GiB |
+| Tamano del repositorio | 2,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Soma-1X-lite es un fine-tune de Qwen3.5-2B que combina un tower de vision con un modelo de lenguaje transformer. Esta build concreta no reentrena nada: cuantiza unicamente el modelo de lenguaje a 8 bits afines con grupos de 64, y conserva el tower de vision en bf16 tal como venia en el original, decision justificada por el autor porque la lectura de letra pequena depende de la precision del tower. El chat template, el tokenizer y los ficheros de prompt son los del modelo original, byte a byte.
+El modelo base es Soma-1X-lite de Amini, un ajuste fino de Qwen3.5-2B con torre de visión, diseñado para el parseo de documentos. La build aquí descrita no reentrena el modelo: aplica cuantización afín de 8 bits con grupos de 64 sobre el modelo de lenguaje y conserva la torre de visión en bf16, tal como en el original, porque la lectura de texto pequeño depende de ella. El chat template, el tokenizer y los ficheros de prompt son los originales, byte a byte.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El modelo no incluye pesos de prediccion multi-token, por lo que no dispone de drafter para decodificacion especulativa. La salida sigue un formato estricto de un bloque por elemento de pagina: `<block label="..." box="x0 y0 x1 y1">texto</block>`, con coordenadas en una rejilla de 0 a 1000 sobre la imagen.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada. La model card del original no detalla estos aspectos en los extractos disponibles. La build cuantizada se validó comparando su salida codiciosa con la del original en bf16 sobre nueve páginas A4 sintéticas (prosa en inglés, francés, suajili, afrikáans y yoruba, una factura, resultados de laboratorio, tablas y cinco tipografías), con una pérdida media de +0,0002 ± 0,0008 nats por token frente a bf16 y texto idéntico carácter a carácter.
 
 ## Capacidades
 
-- Conversion de imagen de pagina a bloques de layout en orden de lectura, con etiquetas semanticas y cajas delimitadoras.
-- OCR de texto impreso, incluida la transcripcion de letra pequena gracias al tower de vision en bf16.
-- Reconocimiento de tablas y serializacion a HTML.
-- Reconocimiento de ecuaciones y conversion a LaTeX.
-- Lectura de escritura manuscrita.
-- Descripcion de imagenes: en las pruebas leyo y describio correctamente una imagen con el texto "MLX 42", un circulo rojo y un cuadrado azul.
-- Soporte multilingue en catorce idiomas, con atencion especial a lenguas africanas (yoruba con marcas de tono y puntos inferiores, hausa, suajili).
-- No soporta tool calling ni function calling segun la informacion disponible.
-- No esta disenado para razonamiento multi-paso ni para agentes: rechaza peticiones de codigo o chat general y solicita una pagina.
-- El template de chat solo anade bloque de razonamiento con etiquetas think si se activa `enable_thinking`; se recomienda dejarlo desactivado, como hace el original.
+- Parseo de documentos: convierte una imagen de página en bloques de maquetación en orden de lectura, con etiquetas y cajas delimitadoras sobre una rejilla de 0-1000.
+- OCR y reconocimiento de texto impreso y manuscrito.
+- Análisis de maquetación: identificación de encabezados, títulos, prosa, tablas y numeración de página.
+- Reconocimiento de tablas con salida en HTML.
+- Reconocimiento de ecuaciones con salida en LaTeX.
+- Descripción de imágenes: lee y describe correctamente una imagen con texto y formas geométricas.
+- Capacidades multilingües en trece idiomas, con atención especial a lenguas africanas (yoruba con marcas tonales y puntos inferiores, hausa, suajili, afrikáans, entre otras).
+- Soporte de modo thinking mediante la etiqueta enable_thinking del chat template, aunque la recomendación del autor es dejarlo desactivado, como hace el original.
+- No soporta tool calling ni function calling según la información disponible.
+- No está orientado a agentes ni a razonamiento multi-paso general: declina peticiones de código o chat y solicita una página.
 
 ## Casos de uso
 
-- Digitalizacion de archivos administrativos en local: el modelo convierte cada pagina escaneada en bloques estructurados con etiquetas y coordenadas, lo que permite reconstruir el orden de lectura y alimentar un pipeline de indexacion sin enviar documentos a la nube. Es adecuado porque toda la inferencia ocurre en el Mac con 3,82 GiB de pico de memoria por pagina A4.
-- Extraccion de tablas de facturas y resultados de laboratorio: la salida HTML de tablas permite parsear importes y valores clinicos directamente. El autor verifico en sus pruebas una tabla de 3 x 4 y los valores de una factura y unos resultados de laboratorio.
-- OCR de documentos multilingues africanos: con soporte declarado de yoruba, hausa, suajili, wolof, xhosa y otros, cubre un nicho que la mayoria de modelos de OCR no atiende. Util para ONGs, administraciones y proyectos de digitalizacion en esos idiomas.
-- Conversion de articulos cientificos a Markdown estructurado: la combinacion de bloques de layout, tablas HTML y ecuaciones LaTeX permite reconstruir papers completos para alimentar un RAG o un repositorio documental.
-- Procesamiento por lotes en un portatil: con 161 tok/s de decodificacion y 5.124 tok/s de prompt en un M5 Max, un MacBook puede procesar lotes de paginas durante la noche sin GPU dedicada.
-- Preprocesado para pipelines de datos de entrenamiento: generar layout y transcripcion anotada de corpus de imagenes de documentos para luego entrenar otros modelos.
-- Lectura de formularios manuscritos: la capacidad de handwriting permite extraer respuestas manuscritas de cuestionarios y formularios escaneados.
+- Digitalización de archivos administrativos: el modelo convierte facturas, formularios y resultados de laboratorio en bloques estructurados con etiquetas y coordenadas, lo que permite reconstruir el flujo de lectura y alimentar sistemas de gestión documental.
+- Extracción de tablas a HTML: en informes financieros o científicos, reconoce tablas y las devuelve en HTML, listas para su integración en pipelines de datos o visores web.
+- Conversión de ecuaciones a LaTeX: en artículos académicos o apuntes técnicos, traduce fórmulas manuscritas o impresas a LaTeX para su uso en editores científicos.
+- Procesamiento de documentos multilingües africanos: con soporte para yoruba, hausa, suajili, wolof, lingala, xhosa y otros, resulta adecuado para digitalizar corpus en lenguas con poca representación en herramientas OCR convencionales.
+- Digitalización de manuscritos: el reconocimiento de escritura manual permite transcribir notas y documentos históricos en las lenguas soportadas.
+- Procesamiento local en Mac: al ocupar 2,48 GiB de pesos y requerir unos 3,82 GiB de memoria pico por página A4, puede ejecutarse en un MacBook con 8 GB o más para tareas de OCR y maquetación sin conexión, lo que es útil en entornos con requisitos de privacidad.
+- Análisis de maquetación para sistemas de recuperación documental: los bloques con etiquetas y cajas permiten segmentar páginas antes de indexar su contenido en motores de búsqueda o sistemas RAG.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de fidelidad frente a bf16 y de velocidad, no benchmarks de calidad tipo olmOCR-Bench (que quedan pendientes). Estas son las cifras declaradas:
+La model card proporciona mediciones comparativas entre las builds cuantizadas y el original en bf16, realizadas en un MacBook Pro M5 Max de 36 GB con mlx 0.32.5 y decodificación codiciosa sobre una página A4 sintética de 1240 x 1754 (3.297 tokens de prompt, unos 320 tokens de salida):
 
-| Build | Pesos | Bits/peso (LM) | Decode | Prompt | Memoria pico, una pagina A4 | Perdida vs bf16 (nats/token) | Texto vs bf16 |
+| Build | Pesos (GiB) | Bits por peso (LM) | Decodificacion (tok/s) | Prompt (tok/s) | Memoria pico, una pagina A4 (GiB) | Perdida vs bf16 (nats/token) | Texto vs bf16 |
 |---|---|---|---|---|---|---|---|
-| original bf16 en MLX | 4,12 GiB | 16 | 99 tok/s | 3.366 tok/s | 5,24 GiB | referencia (0,0364) | referencia |
-| 4bit | 1,60 GiB | 4,5 | 249 tok/s | 4.822 tok/s | 3,04 GiB | +0,021 ± 0,008 | 0,34% de caracteres distintos |
-| 8bit (esta build) | 2,48 GiB | 8,5 | 161 tok/s | 5.124 tok/s | 3,82 GiB | +0,0002 ± 0,0008 | identico |
-| 6bit | en construccion | 6,5 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Original bf16 | 4,12 | 16 | 99 | 3.366 | 5,24 | referencia (0,0364) | referencia |
+| 4bit | 1,60 | 4,5 | 249 | 4.822 | 3,04 | +0,021 ± 0,008 | 0,34 % de caracteres difieren |
+| 6bit | 2,04 | 6,5 | 197 | 5.099 | 3,39 | +0,0009 ± 0,0014 | identico |
+| 8bit (esta build) | 2,48 | 8,5 | 161 | 5.124 | 3,82 | +0,0002 ± 0,0008 | identico |
 
-Medido en un MacBook Pro M5 Max de 36 GB, mlx 0.32.5, commit `bb224121` de mlx-vlm, decodificacion greedy. Velocidad y memoria sobre una pagina A4 sintetica renderizada a 1240 x 1754 (3.297 tokens de prompt, unos 320 de salida). Perdida y texto sobre nueve paginas sinteticas A4 (prosa en ingles, frances, suajili, afrikaans y yoruba, una factura, resultados de laboratorio, tablas y cinco tipografias; 2.759 tokens en total).
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, olmOCR-Bench, OmniParse-Bench) en la informacion disponible para esta build. El autor indica explicitamente que la comparacion con la referencia de Transformers, olmOCR-Bench, OmniParse-Bench y el conjunto CER de lenguas africanas esta pendiente.
+No se han publicado resultados de benchmarks estándar (olmOCR-Bench, OmniParse-Bench, CER en lenguas africanas) para estas builds en la información disponible; el autor indica que están pendientes.
 
 ## Requisitos de hardware
 
-- Memoria pico medida: 3,82 GiB para una pagina A4 en esta build de 8 bits.
-- Cabe en cualquier Mac con 8 GB de memoria o mas, segun la guia del autor, aunque la medicion se hizo en un M5 Max de 36 GB y no se ejecuto en un Mac de 8 GB.
-- Pesos en disco: 2,48 GiB (repo de 2,7 GB).
-- Despliegue exclusivamente via mlx-vlm (`pip install -U mlx-vlm`); no es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Rendimiento medido en M5 Max: 161 tok/s de decodificacion, 5.124 tok/s de prefill.
-- La longitud de prompt y la memoria crecen con el numero de pixeles de la pagina; el original evalua con 1.792 pixeles de lado largo (olmOCR-Bench: 400 DPI, tope de 5 MP).
-- No hay drafter de decodificacion especulativa disponible.
+- VRAM/memoria unificada estimada: 3,82 GiB de memoria pico para procesar una página A4, según medición en M5 Max.
+- Hardware recomendado: cualquier Mac con Apple Silicon y 8 GB de memoria o más, según el autor. La medición se realizó en un MacBook Pro M5 Max de 36 GB; la guía de 8 GB se deriva del pico medido y no se probó en un Mac de 8 GB.
+- No está pensado para GPU NVIDIA ni para despliegue en CUDA: el formato es MLX y la librería es mlx-vlm.
+- Opciones de despliegue: mlx-vlm (CLI y API de Python), con descarga de pesos vía huggingface_hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta build.
+- Rendimiento medido: 161 tok/s en decodificación y 5.124 tok/s en procesamiento de prompt en M5 Max, con decodificación codiciosa.
+- No hay drafter de decodificación especulativa: el original no incluye pesos de predicción multi-token.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Soma-1X-lite-MLX-8bit (esta build) | 2,21B | no disponible | Document parsing, MLX 8-bit | Apache 2.0 | Hugging Face |
-| Soma-1X-lite (original bf16) | 2,21B | no disponible | Document parsing | Apache 2.0 | Hugging Face |
-| Soma-1X-lite-MLX-4bit | 2,21B | no disponible | Document parsing, MLX 4-bit | Apache 2.0 | Hugging Face |
-| Qwen3.5-2B (modelo base) | 2B aprox. | no disponible | Vision-lenguaje general | Apache 2.0 | Hugging Face |
+| Soma-1X-lite-MLX-8bit (esta build) | 2,2B | no disponible | Parseo de documentos, 13 idiomas | Apache 2.0 | MLX para Apple Silicon |
+| Soma-1X-lite original (bf16) | 2,2B | no disponible | Parseo de documentos | Apache 2.0 | MLX y Transformers |
+| Soma-1X-lite-MLX-4bit | 2,2B | no disponible | Parseo de documentos | Apache 2.0 | MLX, 1,60 GiB |
+| Soma-1X-lite-MLX-6bit | 2,2B | no disponible | Parseo de documentos | Apache 2.0 | MLX, 2,04 GiB |
 
-La comparativa con otros modelos de document parsing de la misma categoria (por ejemplo, olmOCR o Nougat) no esta disponible en la informacion proporcionada, y el autor no ha publicado aun resultados en olmOCR-Bench que permitan una comparacion objetiva.
+Las alternativas directamente comparables en la información disponible son las otras builds del mismo modelo base. No se dispone de datos sobre modelos competidores de otros autores en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Solo procesa documentos: ante peticiones de codigo o chat general declina y pide una pagina. No es un asistente conversacional.
-- El formato de bloques solo esta garantizado si se usan el system prompt y el user prompt incluidos en el repositorio (`system_prompt.txt` y `user_prompt.txt`). Sin ellos transcribe, pero no se asegura el formato.
-- En las pruebas del autor, el modelo (incluida la version bf16) pierde las letras hausa con gancho ɓ y ƙ en una de las tipografias probadas; es un fallo del modelo base, no de la cuantizacion.
-- La guia de 8 GB de memoria no se valido en un Mac de 8 GB; solo se midio en un M5 Max de 36 GB.
-- La longitud de contexto no se especifica en la informacion disponible; paginas de resolucion alta incrementan prompt y memoria de forma proporcional al numero de pixeles.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks de fidelidad de transcripcion (CER/WER) publicados para esta build.
-- Sesgos conocidos no documentados en la informacion disponible.
-- Uso comercial permitido por la licencia Apache 2.0, pero conviene verificar la licencia del modelo base y de los datos de entrenamiento antes de un despliegue en produccion.
-- Dependencia exclusiva del ecosistema MLX y Apple Silicon: no hay pesos GGUF ni safetensors estandar para otras plataformas en este repositorio.
-- Las cifras de benchmark del modelo original se midieron con Transformers en bf16 y no son extrapolables a esta build.
+- El modelo está entrenado exclusivamente para documentos: ante peticiones de código o conversación general, declina y solicita una página. No es adecuado como asistente conversacional.
+- Sin los ficheros system_prompt.txt y user_prompt.txt, el modelo aún transcribe, pero el formato de bloques no está garantizado.
+- El modo thinking debe dejarse desactivado, como en el original.
+- La longitud de prompt y la memoria crecen con el número de píxeles de la página; los benchmarks del original usan 1.792 píxeles de lado mayor (olmOCR-Bench: 400 DPI, límite de 5 MP).
+- En una página de prueba, todas las builds, incluida bf16, omiten las letras hausa ɓ y ƙ en esa tipografía concreta (ɗ sí se conserva); es un comportamiento del modelo, no de la cuantización.
+- La guía de 8 GB de memoria no se validó en un Mac de 8 GB; solo se midió en un M5 Max de 36 GB.
+- No hay drafter para decodificación especulativa, lo que limita la velocidad de generación.
+- Los benchmarks estándar (olmOCR-Bench, OmniParse-Bench, CER en lenguas africanas) no se han medido aún en estas builds.
+- Riesgo de alucinación y sesgos: no se proporciona información específica en la documentación disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-2B y del original AminiTech/Soma-1X-lite.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/VisualInference/Soma-1X-lite-MLX-8bit
-- Modelo base: https://huggingface.co/AminiTech/Soma-1X-lite
+- Modelo en Hugging Face: https://huggingface.co/VisualInference/Soma-1X-lite-MLX-8bit
+- Modelo base original: https://huggingface.co/AminiTech/Soma-1X-lite
 - Build de 4 bits: https://huggingface.co/VisualInference/Soma-1X-lite-MLX-4bit
-- Libreria mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
+- Build de 6 bits: https://huggingface.co/VisualInference/Soma-1X-lite-MLX-6bit
+- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,77 +2,90 @@
 
 ## Resumen
 
-KielGen-Pro es un modelo de lenguaje multimodal desarrollado por el usuario kiel2, publicado en Hugging Face como un adaptador PEFT (LoRA) sobre el modelo base deepseek-ai/Janus-Pro-7B. El modelo está diseñado para tareas de generación de texto y, según las etiquetas del repositorio, soporta multimodalidad (visión y lenguaje). El repositorio contiene los pesos en formato safetensors y tiene un total de 7.420.434.059 parámetros, lo que lo sitúa en la categoría de modelos de 7B.
+KielGen-Pro (publicado internamente como Kiel-2.1-Omni) es un modelo multimodal de 2.089 millones de parametros derivado de `deepseek-ai/Janus-Pro-1B` mediante un ajuste fino con curriculum propio y posterior fusion de adaptadores LoRA. Lo desarrolla el usuario independiente kiel2 y esta pensado para cubrir dos tareas en un unico checkpoint: comprension de imagenes con conversacion multi-turno y generacion de imagenes texto-a-imagen.
 
-La información disponible sobre KielGen-Pro es muy limitada: la model card no incluye detalles sobre el proceso de entrenamiento, los datos utilizados, las capacidades específicas ni los resultados de evaluación. Tampoco se especifica la licencia ni los idiomas soportados. Por tanto, su relevancia actual es difícil de evaluar sin documentación adicional. Su principal interés radica en ser un fine-tuning de un modelo multimodal de DeepSeek, lo que podría aprovecharse para aplicaciones de visión-lenguaje, pero se requiere información adicional para confirmar su rendimiento y utilidad.
+La relevancia practica del modelo radica en su tamano contenido: al partir de Janus-Pro-1B, puede ejecutarse en una unica GPU de consumo con cuantizacion de 4 bits, algo poco habitual en modelos que combinan entendimiento visual y sintesis de imagen. El repositorio ocupa 49,7 GB, lo que sugiere que almacena varias precisiones (16 bits y 4 bits) del mismo modelo.
+
+La informacion publicada es escasa: la model card describe el uso pero no detalla el dataset de entrenamiento, el numero de tokens vistos, la licencia ni los idiomas soportados. Cualquier evaluacion en produccion deberia hacerse con mediciones propias antes de adoptarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo base: deepseek-ai/Janus-Pro-7B) |
-| Parametros totales | 7.420.434.059 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer multimodal derivado de Janus-Pro-1B (decodificador autorregresivo con torre visual y cabecera de generacion de imagen) |
+| Parametros totales | 2.089.297.547 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | 16 bits (float16) y 4 bits NF4 con doble cuantizacion (bitsandbytes) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | Safetensors (adaptadores PEFT/LoRA) |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-KielGen-Pro es un adaptador LoRA (Low-Rank Adaptation) construido sobre el modelo base deepseek-ai/Janus-Pro-7B, un modelo multimodal de DeepSeek. La arquitectura resultante es un transformer que combina procesamiento de texto e imágenes, tal como indica la etiqueta `multi_modality` del repositorio. El adaptador se ha entrenado con la librería PEFT 0.20.0, lo que permite modificar el comportamiento del modelo base sin reentrenar todos sus parámetros.
+El modelo hereda la arquitectura de Janus-Pro-1B, un transformer multimodal que separa la codificacion visual para comprension de la codificacion de tokens visuales para generacion. En la practica, el checkpoint expone una clase `MultiModalityCausalLM` con un `language_model` interno, un procesador `VLChatProcessor` y utilidades como `prepare_multimodal_embeds` para inyectar caracteristicas de imagen en la secuencia de texto. La generacion de imagen es autorregresiva sobre tokens visuales, no mediante un modulo de difusion.
 
-No se dispone de información sobre los datos de entrenamiento utilizados, el número de tokens, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. Tampoco se documentan innovaciones técnicas destacables en la model card. El único dato técnico adicional es que el tamaño del repositorio es de 14.9 GB, lo que sugiere que los pesos completos del modelo adaptado están almacenados en formato safetensors, probablemente en precisión fp16 o bf16.
+El autor indica un ajuste fino sobre un curriculum propio y una fusion posterior de LoRA (`lora-merged`), pero no publica el volumen de datos, la composicion del dataset, si hubo RLHF o DPO ni la receta de hiperparametros. Tampoco se documenta ninguna innovacion tecnica adicional respecto al modelo base. El tag `endpoints_compatible` sugiere compatibilidad con el despliegue gestionado de Hugging Face.
 
 ## Capacidades
 
-- Generación de texto: el modelo está configurado con el pipeline `text-generation` de Hugging Face.
-- Multimodalidad: la etiqueta `multi_modality` indica soporte para entrada de imágenes y texto, heredado del modelo base Janus-Pro-7B.
-- No se dispone de información sobre soporte de tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni modos especiales de razonamiento.
-- No hay documentación sobre capacidades de visión específicas (generación de imágenes, VQA, etc.) en el contexto de este adaptador concreto.
+- Generacion de texto y conversacion multi-turno con plantilla de roles `User` y `Assistant`.
+- Comprension de imagenes: descripcion de escenas, analisis de estilo arquitectonico, iluminacion y otros atributos visuales.
+- Generacion de imagenes texto-a-imagen mediante decodificacion autorregresiva de tokens visuales.
+- Entrada multimodal combinada: imagen mas consulta en texto en el mismo turno.
+- Cuantizacion en 4 bits documentada por el autor para reducir huella de memoria.
+- Compatibilidad con `transformers` y con el codigo remoto del paquete `janus`.
+
+No hay evidencia publicada sobre soporte de tool calling, razonamiento multi-paso con agentes, modo de razonamiento explicito (etiquetas think), audio ni cobertura multilingue verificada.
 
 ## Casos de uso
 
-Dado que la documentación de KielGen-Pro no detalla casos de uso específicos, las siguientes aplicaciones son potenciales, basadas en la naturaleza multimodal del modelo base, pero no están verificadas:
-
-- Descripción de imágenes: el modelo podría generar descripciones textuales de imágenes si conserva las capacidades de Janus-Pro-7B, aunque no hay evidencia publicada.
-- Preguntas y respuestas visuales (VQA): podría responder preguntas sobre el contenido de imágenes en un formato conversacional.
-- Generación de texto a partir de instrucciones: al ser un adaptador sobre un modelo de 7B, podría utilizarse para tareas de instrucción general, sin confirmación de su calidad.
-- Asistentes conversacionales multimodales: en un entorno controlado, podría integrarse en chatbots que acepten imágenes como entrada.
-- Análisis de documentos con contenido visual: podría procesar capturas de pantalla o gráficos, sujeto a verificación.
-- Investigación académica: como modelo fine-tuned de acceso libre, puede ser útil para estudiar técnicas de adaptación LoRA en modelos multimodales.
-
-Se recomienda encarecidamente consultar la documentación del modelo base para comprender el alcance real de las capacidades.
+- Descripcion automatizada de imagenes para catalogos de producto: se envia la fotografia y una consulta de atributos concretos (material, color, iluminacion) y el modelo devuelve texto estructurado para nutrir el CMS.
+- Generacion de ilustraciones de concepto en fases tempranas de diseno: el modelo produce imagenes a partir de prompts descriptivos en una sola GPU, lo que permite iterar bocetos sin depender de servicios externos.
+- Moderacion asistida de contenido visual: combinacion de comprension de imagen y respuesta textual para clasificar escenas y justificar la decision en un informe.
+- Prototipado de asistentes de accesibilidad: descripcion de escenas para usuarios con discapacidad visual, con la ventaja de que el modelo cabe en hardware modesto y puede ejecutarse en local.
+- Enriquecimiento de datasets: generacion de imagenes sinteticas con prompts controlados para aumentar la variedad de conjuntos de entrenamiento de otros modelos.
+- Investigacion en modelos multimodales pequenos: al ser un ajuste fusionado de Janus-Pro-1B, sirve como punto de partida reproducible para estudiar el efecto del ajuste fino en tareas duales de vision y generacion.
+- Educacion y demostraciones: despliegue en un portatil con GPU de consumo para mostrar en directo comprension y sintesis de imagen con un unico checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni otras métricas de evaluación. Tampoco se proporcionan comparaciones con modelos similares en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, GenEval, DPG-Bench ni comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de ~7.4B parámetros en precisión fp16, se requieren aproximadamente 15 GB de VRAM. Esta es una estimación orientativa basada en el tamaño del modelo, no un dato publicado.
-- GPU recomendadas: se necesitan GPUs con al menos 16 GB de memoria, como RTX 4080, RTX 4090, A100 40GB o H100. Para consumo doméstico, una RTX 4090 sería adecuada.
-- Si se utilizan cuantizaciones (no documentadas), los requisitos de VRAM podrían reducirse, pero no hay información al respecto.
-- Opciones de despliegue: al ser un modelo PEFT/LoRA, puede cargarse con la librería `transformers` y `peft`. También podría integrarse en frameworks como vLLM o llama.cpp si se convierten los pesos, aunque no hay documentación que lo confirme.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en 16 bits: en torno a 4,2 GB solo para pesos (2,09 mil millones de parametros), mas activaciones y cache de atencion; en la practica conviene reservar 8-10 GB.
+- VRAM estimada en 4 bits NF4: aproximadamente 1,1-1,5 GB para pesos, con un consumo total tipico de 4-6 GB segun longitud de contexto y resolucion de imagen.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A10G, L4 o superiores. Cabe en GPU de consumo con 8 GB en 4 bits.
+- Despliegue: el autor documenta `transformers` con `trust_remote_code=True` y bitsandbytes para 4 bits. No hay instrucciones ni plantillas publicadas para vLLM, llama.cpp, Ollama o TGI; la generacion de imagen autorregresiva tampoco encaja en los servidores de texto habituales.
+- Latencia y throughput: no disponibles. La generacion de imagen por tokens visuales suele ser sensiblemente mas lenta que la generacion de texto y depende del numero de tokens de imagen configurado.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa. El modelo base deepseek-ai/Janus-Pro-7B es el único punto de referencia claro, pero no se han publicado especificaciones detalladas de KielGen-Pro que permitan comparar con alternativas como LLaVA, Qwen-VL u otros modelos multimodales de 7B. La licencia y los datos de rendimiento no están disponibles.
+| Modelo | Parametros | Contexto | Capacidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KielGen-Pro | 2,09 mil millones | no disponible | Texto, comprension de imagen, generacion de imagen | no disponible | Hugging Face, 27 descargas |
+| Janus-Pro-1B (modelo base) | 1 mil millones aproximadamente | no disponible | Texto, comprension de imagen, generacion de imagen | licencia del autor original | Hugging Face, ampliamente usado |
+| Modelos de vision-lenguaje de 2-3 mil millones (familia Qwen-VL o similar) | 2-3 mil millones | variable, habitualmente 32k o mas | Texto y comprension de imagen; sin generacion de imagen nativa | licencias permisivas en varias variantes | Hugging Face |
+
+La comparacion directa con el modelo base es la mas informativa, pero no se dispone de metricas del ajuste para cuantificar la mejora. Frente a los modelos de vision-lenguaje de tamano similar, la diferencia es la generacion de imagen integrada; frente a modelos de difusion dedicados, la calidad de sintesis es previsiblemente inferior.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía en la mayoría de los campos, lo que impide conocer los sesgos, riesgos y limitaciones del modelo.
-- No se especifica la licencia, por lo que el uso comercial puede estar restringido o ser ambiguo.
-- No hay información sobre los datos de entrenamiento, lo que dificulta evaluar posibles sesgos o problemas de alucinación.
-- El modelo tiene un número de descargas y likes igual a 0, lo que indica que no ha sido probado ni validado por la comunidad.
-- Al ser un adaptador creado por un usuario individual, no hay garantías de calidad, seguridad ni mantenimiento.
-- El tamaño del repositorio (14.9 GB) sugiere que los pesos completos están incluidos, pero no se documentan instrucciones de uso ni ejemplos de código.
+- Ausencia de licencia declarada: no se puede asumir permiso para uso comercial; hay que contactar con el autor o tratar el modelo como no apto para produccion.
+- Sin datos de entrenamiento publicados: imposible evaluar sesgos, composicion del corpus ni riesgo de contaminacion.
+- Riesgo de alucinacion en descripciones visuales y en texto generado, agravado por el tamano reducido del modelo.
+- Idiomas no declarados: no hay garantia de calidad en castellano ni en lenguas distintas del ingles.
+- Contexto no documentado: no se puede planificar el uso con documentos o conversaciones largas.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de desplegarlo.
+- El identificador del repositorio (`kiel2/KielGen-Pro`) no coincide con el nombre de la model card (`Kiel-2.1-Omni`), lo que puede generar confusion en integraciones y scripts.
+- La generacion de imagen autorregresiva es mas lenta y menos fiable que los pipelines de difusion; no se han publicado evaluaciones de fidelidad al prompt.
+- Repositorio con 27 descargas y 1 like: sin validacion de la comunidad, sin issues ni informes de terceros.
+- El tamano del repositorio (49,7 GB) implica una descarga considerable para un modelo de 2 mil millones de parametros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kiel2/KielGen-Pro
-- Modelo relacionado del autor: https://huggingface.co/kiel2/KielGen-Fast
-- Modelo relacionado del autor: https://huggingface.co/kiel2/KielMind-pro
-- Modelo base: https://huggingface.co/deepseek-ai/Janus-Pro-7B
+- Modelo base: https://huggingface.co/deepseek-ai/Janus-Pro-1B
+- Repositorio Janus (codigo de referencia): https://github.com/deepseek-ai/Janus
+- Paper de Janus-Pro: https://arxiv.org/abs/2501.17811

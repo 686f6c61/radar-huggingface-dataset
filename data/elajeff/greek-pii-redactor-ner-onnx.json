@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "elajeff/greek-pii-redactor-ner-onnx",
+  "slug": "elajeff-greek-pii-redactor-ner-onnx",
+  "author": "elajeff",
+  "url": "https://huggingface.co/elajeff/greek-pii-redactor-ner-onnx",
+  "created_at": "2026-12-08T23:55:54.000Z",
+  "updated_at": "2026-12-09T00:05:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "el"
+  ],
+  "tags": [
+    "onnx",
+    "xlm-roberta",
+    "ner",
+    "pii",
+    "greek",
+    "token-classification",
+    "el",
+    "base_model:elajeff/greek-pii-redactor-ner",
+    "base_model:quantized:elajeff/greek-pii-redactor-ner",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 577807019,
+  "storage_human": "578 MB",
+  "context_length": null,
+  "base_model": "elajeff/greek-pii-redactor-ner",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

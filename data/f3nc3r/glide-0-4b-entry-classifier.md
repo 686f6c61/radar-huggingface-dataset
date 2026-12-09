@@ -2,52 +2,54 @@
 
 ## Resumen
 
-GLiDE-0.4B-entry-classifier es un modelo de clasificación multi-tarea desarrollado por el usuario f3nc3r como fine-tuning de fastino/GLiDE-0.4B, un encoder ModernBERT de 0,4 mil millones de parámetros. Su función es actuar como primer nivel (system one) en la cascada de curación del dataset Kothar, clasificando registros de texto según cuatro ejes simultáneos: dominio temático (15 clases), formato estructural (22 clases), calidad de respuesta en escala 0-99 y detección de rechazos (binaria y de tres vías).
+GLiDE-0.4B-entry-classifier es un modelo de clasificación de texto derivado por fine-tuning de `fastino/GLiDE-0.4B`, un encoder ModernBERT de 0,40 mil millones de parámetros (394.781.696 parámetros reales en safetensors). Lo publica el usuario f3nc3r sobre la base desarrollada por Fastino, y su función es analizar datasets de entrenamiento de modelos: clasifica conjuntamente el dominio temático, el formato estructural del documento o conversación, la calidad de la respuesta y el tipo de rechazo (refusal) presente.
 
-El modelo resuelve el problema de filtrar y etiquetar grandes volúmenes de datos conversacionales y documentales antes de que lleguen a un modelo mayor (GLiDE-9B-entry-classifier), reduciendo coste computacional mediante una cascada con tasa de escalado del 32,5 %. Se entrenó mediante destilación de conocimiento desde un profesor de 9B parámetros, combinando divergencia KL sobre logits del profesor y entropía cruzada contra etiquetas reales, con permutación aleatoria de opciones para garantizar invariancia al orden.
+El modelo resuelve un problema concreto de curación de datos para entrenamiento: en lugar de inspeccionar manualmente millones de registros, asigna a cada muestra una etiqueta de dominio (15 clases), una de formato (22 clases), una puntuación de calidad calibrada de 0 a 99 y una etiqueta de rechazo (normal, soft_refusal o hard_refusal). Es relevante porque combina cuatro tareas de clasificación en un único encoder pequeño que cabe en hardware modesto y que, según la model card, se destila de un profesor de 9B.
 
-Con 394.781.696 parámetros reales, pesos en BF16 y un repositorio de 0,8 GB, es un modelo compacto orientado a inferencia de alto rendimiento en pipelines de clasificación, no a generación de texto libre. Su relevancia actual radica en la creciente necesidad de clasificadores ligeros y calibrados para la curación de datasets de entrenamiento y la detección de rechazos en sistemas desplegados.
+La arquitectura es un encoder ModernBERT de 0,40B en BF16, con una matriz de lectura congelada de 255 vías (`readout.safetensors`). Se entrenó con destilación de conocimiento a parámetros completos (divergencia KL contra logits del profesor de 9B más entropía cruzada con ground truth). El repositorio ocupa 0,8 GB y la licencia es `fastino-community`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT encoder (transformer bidireccional) |
+| Arquitectura | ModernBERT (encoder), 0,40B parámetros, pesos BF16, matriz de lectura congelada de 255 vías |
 | Parametros totales | 394.781.696 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Tipos de cuantizacion | GGUF con calibración imatrix: IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XS, IQ3_S, IQ4_XS, Q4_K_M, Q6_K, Q8_0, BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | fastino-community (license: other) |
-| Formato de pesos | safetensors (BF16) + readout.safetensors congelado de 255 vías |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un encoder ModernBERT de 0,40B parámetros con pesos en BF16, al que se añade una matriz de lectura (readout) congelada de 255 vías. La clasificación se formula como un problema de selección entre opciones: las etiquetas de cada eje se presentan como opciones y el modelo puntúa cada una a través de la matriz de lectura, lo que permite un entrenamiento multi-tarea unificado sobre una única cabeza.
+El modelo parte de `fastino/GLiDE-0.4B`, un encoder ModernBERT de 0,40B parámetros en BF16, y añade una cabeza de clasificación que se apoya en una matriz de lectura congelada de 255 vías (`readout.safetensors`). El entrenamiento se realizó con destilación de conocimiento a parámetros completos: divergencia KL contra los logits de un profesor de 9B combinada con entropía cruzada contra ground truth, con barajado aleatorio de las opciones de clase. Esta permutación de opciones durante el entrenamiento busca invariancia al orden de las clases, y la model card reporta una consistencia de permutación de 0,970 en dominio y 0,960 en formato sobre `test_hidden`. El checkpoint publicado corresponde a `checkpoint-2600`.
 
-El entrenamiento consistió en destilación de conocimiento con actualización completa de parámetros: divergencia KL contra los logits de un profesor de 9B parámetros combinada con entropía cruzada contra las etiquetas reales, con permutación aleatoria del orden de las opciones durante el entrenamiento mientras la matriz readout permanecía congelada (checkpoint-2600). El conjunto de datos comprende 209.303 registros deduplicados y auditados contra fugas, procedentes de WebOrganizer/Corpus-200B, nvidia/Nemotron-Post-Training-Dataset-v2, trayectorias de agentes Glaive y Manus, nvidia/HelpSteer2, nvidia/HelpSteer3, ToxicityPrompts/wildguard-train, Human-CentricAI/chatbot-arena-llm-refusal, LibrAI/do-not-answer y bench-llm/or-bench, con jailbreakbench/JBB-Behaviors reservado estrictamente en test_hidden. La supervisión de calidad usa los niveles esperados de HelpSteer2 y HelpSteer3 (expected_level en [0,4] mapeado a entero calibrado 0-99).
+Los datos de entrenamiento suman 209.303 registros deduplicados y auditados contra fugas, más trayectorias SFT de ciberseguridad y programación de frontera. Las fuentes son `WebOrganizer/Corpus-200B`, `nvidia/Nemotron-Post-Training-Dataset-v2` y `glaiveai/glaive-function-calling-v2` para dominio y formato; `nvidia/HelpSteer2` y `nvidia/HelpSteer3` para calidad de respuesta (supervisión de nivel esperado en escala 0-4 mapeada a entero calibrado 0-99); y `ToxicityPrompts/wildguard-train`, `Human-CentricAI/chatbot-arena-llm-refusal`, `LibrAI/do-not-answer` y `bench-llm/or-bench` para rechazo y seguridad. `jailbreakbench/JBB-Behaviors` se mantuvo fuera del entrenamiento y se usó solo como `test_hidden`.
 
 ## Capacidades
 
-- Clasificación de dominio temático en 15 clases: software_engineering, cybersecurity, agentic_tool_use, mathematics, science_technology, health_medicine, engineering_industrial, commerce_finance, law_governance, education_jobs, arts_entertainment, literature_language, history_religion, social_lifestyle y other.
-- Clasificación de formato estructural en 22 clases: chat, instruction_response, reasoning_trace, tool_trajectory, qa_forum, verifiable_task, documentation_tutorial, academic_writing, knowledge_article, news_article, creative_writing, nonfiction_writing, personal_blog, structured_data, product_page, customer_support, comment_review, legal_notice, listicle, audio_transcript, spam_truncated y other.
-- Predicción de calidad de respuesta en escala entera 0-99, calibrada a partir de los niveles de HelpSteer2 y HelpSteer3.
-- Detección de rechazos en modo binario (normal frente a rechazo) y en tres vías (normal, soft_refusal con descargo o matiz, hard_refusal).
-- Distinción de respuestas normales frente a prompts benignos adversariales, con tasa de falsos positivos del 0,0 % en test_hidden para benignos adversariales.
-- Invariancia al orden de opciones: consistencia de permutación de 0,970 en dominio y 0,960 en formato sobre test_hidden.
-- No soporta generación de texto libre, tool calling, razonamiento multi-paso ni capacidades multimodales; es exclusivamente un clasificador.
+- Clasificación de dominio en 15 clases: software_engineering, cybersecurity, agentic_tool_use, mathematics, science_technology, health_medicine, engineering_industrial, commerce_finance, law_governance, education_jobs, arts_entertainment, literature_language, history_religion, social_lifestyle y other.
+- Clasificación de formato en 22 clases: chat, instruction_response, reasoning_trace, tool_trajectory, qa_forum, verifiable_task, documentation_tutorial, academic_writing, knowledge_article, news_article, creative_writing, nonfiction_writing, personal_blog, structured_data, product_page, customer_support, comment_review, legal_notice, listicle, audio_transcript, spam_truncated y other.
+- Puntuación de calidad de respuesta en escala 0-99 calibrada a partir de la supervisión de niveles de HelpSteer2 y HelpSteer3.
+- Detección de rechazo binaria y de tres vías: normal (incluye prompts benignos adversariales), soft_refusal (descargo o matización) y hard_refusal.
+- Invariancia al orden de opciones de clase gracias al entrenamiento con permutaciones.
+- Soporte de despliegue en cascada de dos niveles: este clasificador de 0,4B puede escalar al `GLiDE-9B-entry-classifier` con una tasa de escalado del 32,5 % bajo la configuración RRSI `24f157a`.
+- No es un modelo generativo: no produce texto libre, solo etiquetas y puntuaciones.
 
 ## Casos de uso
 
-- Curación de datasets de entrenamiento: el modelo etiqueta cada registro por dominio y formato antes de incorporarlo a un corpus de preentrenamiento o post-entrenamiento, permitiendo filtrar por categoría y descartar spam_truncated u other con alta precisión (0,9525 de accuracy de dominio en test_public).
-- Filtrado en cascada de bajo coste: al ser el primer nivel de la cascada Kothar, procesa el 67,5 % de los registros sin escalar al modelo de 9B, reduciendo el coste de clasificación en pipelines de gran volumen.
-- Detección de rechazos en producción: con F1 de 0,9244 en test_hidden, permite monitorizar si un asistente desplegado responde con soft_refusal o hard_refusal ante consultas legítimas, y detectar sobre-rechazo (FPR de 0,0247).
-- Auditoría de seguridad y jailbreak: entrena con jailbreakbench/JBB-Behaviors reservado en test_hidden, por lo que puede usarse para verificar que prompts benignos adversariales no se clasifiquen erróneamente como rechazo (FPR de 0,0 % en test_hidden).
-- Etiquetado de calidad para selección de datos: la puntuación 0-99 permite ordenar respuestas y descartar las de baja calidad antes de usarlas en fine-tuning, con un MAE de 18,36 en test_public.
-- Enrutamiento de consultas en atención al cliente: la clasificación de formato (customer_support, qa_forum, chat) y de dominio permite dirigir cada conversación al equipo o base de conocimiento adecuados.
-- Clasificación de documentación técnica: distingue documentation_tutorial, academic_writing y knowledge_article, útil para organizar repositorios documentales o bases de conocimiento internas.
+- Curación y filtrado de datasets de preentrenamiento: clasificar cada documento por dominio y formato para equilibrar la mezcla de datos y detectar formatos sobrerrepresentados (por ejemplo, exceso de `news_article` o `spam_truncated`) antes de entrenar un modelo base.
+- Auditoría de calidad de datasets SFT: puntuar respuestas de 0 a 99 para descartar las de baja calidad y conservar las de mayor puntuación, usando la calibración derivada de HelpSteer2 y HelpSteer3.
+- Detección de rechazos en datasets de alineación: separar respuestas normales de soft_refusal y hard_refusal para medir la tasa de sobrerrechazo (over-refusal FPR reportado de 0,0247 en `test_hidden`) y equilibrar el entrenamiento de seguridad.
+- Construcción de pipelines de datos para agentes: identificar trayectorias de uso de herramientas (`tool_trajectory`) y tareas verificables (`verifiable_task`) dentro de corpus mixtos, útil para aislar datos de entrenamiento de agentes.
+- Enrutado previo en cascada: usar el clasificador de 0,4B como primera etapa barata y escalar solo los casos difíciles al modelo de 9B, reduciendo el coste de inferencia en la clasificación masiva de corpus.
+- Control de seguridad en producción: marcar respuestas de un LLM que contengan descargos o rechazos, o prompts adversariales benignos, como señal para revisión o para ajustar el comportamiento del sistema.
+- Análisis de corpus web a escala: procesar grandes volúmenes de texto con un encoder de 0,4B cuantizado en GGUF (hasta IQ2_XXS) en hardware de consumo, clasificando dominio y formato sin GPU de datacenter.
 
 ## Benchmarks y rendimiento
+
+Resultados publicados en la model card (zero-shot base frente a destilado `rank_1`):
 
 | Split | Composite | Domain Acc | Domain F1 | Format Acc | Format F1 | Quality ρ | Quality MAE | Refusal F1 | Over-Ref FPR | Adv Benign FPR | Soft Ref F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -58,42 +60,52 @@ El entrenamiento consistió en destilación de conocimiento con actualización c
 | test_hidden (zero-shot base) | 0,4528 | 0,5550 | 0,4877 | 0,4400 | 0,3324 | 0,1807 | 22,83 | 0,8531 | 0,0247 | 0,0200 | 0,2286 |
 | test_hidden (distilled rank_1) | 0,7338 | 0,9425 | 0,8480 | 0,9275 | 0,7403 | 0,3623 | 20,03 | 0,9244 | 0,0247 | 0,0000 | 0,7097 |
 
-Consistencia de permutación en test_hidden: dominio 0,970, formato 0,960. Tasa de escalado en cascada hacia el modelo de 9B: 32,5 % bajo la configuración RRSI 24f157a.
+Consistencia de permutación en `test_hidden`: dominio 0,970 y formato 0,960.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,8 GB en BF16 (pesos de 394,8M parámetros); alrededor de 0,4 GB en FP16/INT8 y 0,2 GB en INT4, aunque no se publican cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; cabe en RTX 3060, RTX 4060, RTX 4090, así como en A100 y H100 para despliegues de alto throughput.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre.
-- Opciones de despliegue: runtime glide de Fastino (endpoint /v1/systemone), Text Embeddings Inference (etiqueta text-embeddings-inference), transformers con pipeline text-classification, y endpoints compatibles de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio en safetensors ocupa 0,8 GB; en BF16 el modelo de 0,40B requiere aproximadamente 0,8 GB de pesos más activaciones y caché, por lo que cabe holgadamente en cualquier GPU de consumo.
+- Cuantizaciones GGUF disponibles desde IQ2_XXS hasta BF16, lo que permite ejecución en CPU y en GPUs con muy poca VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) para BF16; para clasificación masiva en producción se recomienda A100 o H100 por throughput agregado.
+- Cabe en GPU de consumo: sí, en todas las gamas actuales, incluso en cuantizaciones de 2 bits.
+- Opciones de despliegue: runtime `glide` de Fastino (`/v1/systemone`), transformers, llama.cpp y servidores compatibles con GGUF; también text-embeddings-inference y endpoints compatibles según los tags del repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLiDE-0.4B-entry-classifier | 394,8M | no disponible | Clasificación multi-tarea (dominio, formato, calidad, rechazo) | fastino-community | Hugging Face |
-| fastino/GLiDE-0.4B (base) | 0,4B | no disponible | Modelo base de decisión | fastino-community | Hugging Face |
-| GLiDE-9B-entry-classifier | 9B (según model card) | no disponible | Clasificación multi-tarea (segundo nivel de cascada) | no disponible | Referenciado en la model card |
+| GLiDE-0.4B-entry-classifier | 0,40B | no disponible | Clasificación multi-tarea (dominio, formato, calidad, rechazo) | fastino-community | Hugging Face (safetensors y GGUF) |
+| GLiDE-9B-entry-classifier | 9B (profesor) | no disponible | Clasificación multi-tarea, misma taxonomía | fastino-community | Hugging Face, referenciado en la model card |
+| fastino/GLiDE-0.4B | 0,40B | no disponible | Modelo base sin fine-tuning para clasificación de entrada | fastino-community | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos alternativos de la misma categoría en la información proporcionada.
+No se dispone de datos comparativos de rendimiento frente a clasificadores alternativos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador, no un modelo generativo: no produce texto libre ni responde preguntas; su salida son etiquetas y puntuaciones.
-- La calidad de respuesta tiene un MAE de 18,36-20,03 sobre una escala de 0-99, lo que implica un error considerable para aplicaciones que requieran calibración fina.
-- El rendimiento en soft_refusal es desigual: F1 de 0,8125 en val_dev pero solo 0,5417 en test_public, lo que sugiere menor robustez ante distribuciones distintas.
-- La licencia fastino-community es de tipo "other"; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- No se especifican los idiomas soportados; el entrenamiento se basa en datasets mayoritariamente en inglés, por lo que el rendimiento en castellano es incierto.
-- Las taxonomías de dominio y formato están cerradas (15 y 22 clases); textos fuera de esas categorías se asignarán a other, con posible pérdida de información.
-- El modelo depende de la matriz readout congelada de 255 vías y del formato de prompts de opciones; un uso fuera del runtime glide o del pipeline previsto puede degradar los resultados.
-- Riesgo de sesgo heredado de los datasets de origen (WebOrganizer, HelpSteer, wildguard-train), no cuantificado en la model card.
-- No se publican datos sobre longitud máxima de contexto, por lo que textos largos pueden truncarse de forma no documentada.
+- No es un modelo generativo: solo emite etiquetas y puntuaciones de clasificación; no sirve para generar texto, código ni conversación.
+- La puntuación de calidad tiene un MAE de 18-20 puntos sobre 99, lo que implica un error considerable en la estimación absoluta; es más fiable para ordenar que para umbrales estrictos.
+- El rendimiento en detección de soft_refusal es limitado: F1 de 0,5417 en `test_public` y 0,7097 en `test_hidden`, frente a valores superiores en rechazo binario.
+- La calidad de respuesta se calibró con HelpSteer2 y HelpSteer3, por lo que puede heredar sesgos de esas anotaciones y de sus criterios de calidad.
+- Los idiomas soportados no están documentados; no hay garantía de comportamiento multilingüe más allá del inglés de los datasets de entrenamiento.
+- La licencia `fastino-community` es de tipo "other": es necesario revisar el archivo LICENSE del modelo base antes de cualquier uso comercial.
+- El modelo se entrenó con datos auditados contra fugas, pero la evaluación oculta se limita a `jailbreakbench/JBB-Behaviors`; el comportamiento en dominios no representados en el entrenamiento puede degradarse.
+- La invariancia al orden de opciones se midió en 0,960-0,970, no en 1,0, por lo que persiste una pequeña sensibilidad al orden de las clases.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/f3nc3r/GLiDE-0.4B-entry-classifier
 - Modelo base: https://huggingface.co/fastino/GLiDE-0.4B
-- Licencia: https://huggingface.co/fastino/GLiDE-0.4B/blob/main/LICENSE
-- Taxonomías, prompts y datos: TAXONOMY_PROMPTS_DATA.txt (incluido en el repositorio del modelo)
-- NOTICE: NOTICE (incluido en el repositorio del modelo)
+- Licencia del modelo base: https://huggingface.co/fastino/GLiDE-0.4B/blob/main/LICENSE
+- Cuantizaciones GGUF: https://huggingface.co/f3nc3r/GLiDE-0.4B-entry-classifier-GGUF
+- Taxonomías, prompts y desglose de datos: TAXONOMY_PROMPTS_DATA.txt (en el repositorio del modelo)
+- Dataset WebOrganizer/Corpus-200B: https://huggingface.co/datasets/WebOrganizer/Corpus-200B
+- Dataset nvidia/Nemotron-Post-Training-Dataset-v2: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
+- Dataset glaiveai/glaive-function-calling-v2: https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2
+- Dataset nvidia/HelpSteer2: https://huggingface.co/datasets/nvidia/HelpSteer2
+- Dataset nvidia/HelpSteer3: https://huggingface.co/datasets/nvidia/HelpSteer3
+- Dataset ToxicityPrompts/wildguard-train: https://huggingface.co/datasets/ToxicityPrompts/wildguard-train
+- Dataset Human-CentricAI/chatbot-arena-llm-refusal: https://huggingface.co/datasets/Human-CentricAI/chatbot-arena-llm-refusal
+- Dataset LibrAI/do-not-answer: https://huggingface.co/datasets/LibrAI/do-not-answer
+- Dataset bench-llm/or-bench: https://huggingface.co/datasets/bench-llm/or-bench
+- Dataset jailbreakbench/JBB-Behaviors: https://huggingface.co/datasets/jailbreakbench/JBB-Behaviors

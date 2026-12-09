@@ -2,111 +2,87 @@
 
 ## Resumen
 
-`Jongbin-kr/exaone-luna-medium-fullft-sft-r20-e15-lr5e-6-seed42-20261021` es un ajuste fino supervisado (SFT) completo del modelo `LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct` de LG AI Research. El autor es el usuario de Hugging Face `Jongbin-kr` y el checkpoint se ha entrenado sobre el dataset `DanielJeongsooLee/VeriReason-Luna-Medium-16K`, un corpus orientado a razonamiento y verificación. El nombre del repositorio codifica la configuración experimental completa (proporción de entrenamiento del 20 %, 15 epochs, learning rate 5e-6, semilla 42, fecha 2026-10-21), lo que lo convierte en un artefacto de investigación reproducible más que en un modelo de producto.
+exaone-luna-medium-fullft-sft-r20-e15-lr5e-6-seed42-20261021 es un ajuste fino completo (full fine-tuning) del modelo LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct, publicado por el usuario Jongbin-kr en Hugging Face. El modelo parte de la arquitectura EXAONE 3.5 de LG AI Research, un transformer decoder-only de 7.818.448.896 parametros, y ha sido entrenado mediante SFT (supervised fine-tuning) sobre un subconjunto del dataset DanielJeongsooLee/VeriReason-Luna-Medium-16K.
 
-El modelo conserva los 7.818.448.896 parámetros del base (un transformer denso decoder-only, sin mezcla de expertos) y no introduce cambios arquitectónicos conocidos: es un fine-tuning completo de todos los pesos, no un adaptador LoRA. Su relevancia es acotada pero clara: sirve como referencia (baseline) para estudiar cómo afecta el SFT de larga duración (15 epochs sobre el 20 % de un dataset de 16K ejemplos) al comportamiento de razonamiento de un modelo instruct de 7-8B, y como material de partida para ablaciones sobre recetas de ajuste.
+El nombre del repositorio codifica la configuracion experimental: ratio de entrenamiento del 20% del dataset, 15 epochs, learning rate de 5e-06 y semilla 42. El checkpoint publicado corresponde al paso 4830 y se selecciono por perdida de validacion (best loss = 0,4084 en el checkpoint-644). Es, por tanto, un artefacto de investigacion orientado a experimentos de razonamiento verificado (tag verireason), no un modelo de proposito general listo para produccion.
 
-En el momento de redactar esta ficha el repositorio acumula 0 descargas y 0 likes, no declara licencia ni idiomas soportados, no publica resultados de benchmarks y ocupa 1172,8 GB (aproximadamente 1,17 TB) debido al archivado de un checkpoint independiente cada 0,2 epochs. Todo ello recomienda tratarlo como un experimento de laboratorio: la información pública disponible es la model card mínima del autor y los metadatos de Hugging Face.
+La relevancia de esta ficha es acotada: se trata de un fine-tune de nicho con 22 descargas y sin model card extendida, sin datos de benchmarks ni licencia declarada en el Hub. Resulta util como referencia para quienes replican pipelines de SFT sobre EXAONE 3.5 o investigan el efecto del ajuste completo sobre datasets de razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; hereda la del modelo base `LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct` (familia EXAONE, tag `exaone`). No se declara MoE ni arquitectura híbrida; 7.818.448.896 parámetros totales sugieren un modelo denso |
-| Parametros totales | 7.818.448.896 (dato real de los pesos en safetensors) |
-| Parametros activos | No aplica: no se declara arquitectura de mezcla de expertos (MoE) |
-| Longitud de contexto | No disponible en la información proporcionada; depende de la model card del modelo base, no verificada aquí |
-| Tipos de cuantizacion | No disponible. El repositorio solo publica pesos en safetensors; no se ofrecen variantes GGUF, AWQ, GPTQ ni cuantizaciones precalculadas |
-| Idiomas soportados | No disponibles (el campo `language` del repositorio está vacío) |
-| Licencia | No disponible: la model card no declara licencia, por lo que no puede asumirse reutilización comercial |
-| Formato de pesos | safetensors (tag `safetensors`), junto con tokenizer y metadatos; el tag `custom_code` indica que la carga puede requerir `trust_remote_code=True` |
-| Modelo base | LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct, revisión `553ea250b9a5317231459279d5847d6cf955b9aa` |
-| Dataset de entrenamiento | DanielJeongsooLee/VeriReason-Luna-Medium-16K, revisión `f3f79a4c8ba376eb5dd0545582f2a53c6cc8366e` |
-| Etapa y receta | SFT (fine-tuning completo); train ratio 20 %, 15 epochs, lr 5e-6, semilla 42 |
-| Paso guardado / progreso | Paso 4830, progreso 15,000000 epochs |
-| Checkpoint seleccionado | `checkpoint-644`, elegido por pérdida de validación: 0,4084305167198181 |
-| Tamano del repositorio | 1172,8 GB (aprox. 1,17 TB) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion / actualizacion | 2026-10-23 / 2026-10-24 |
+| Arquitectura | Transformer decoder-only (heredada de EXAONE 3.5-7.8B-Instruct) |
+| Parametros totales | 7.818.448.896 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base EXAONE 3.5-7.8B-Instruct soporta 32K, dato no confirmado para este fine-tune) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se han subido variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (heredados del modelo base, sin confirmacion en la model card) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (repo de 234,6 GB, incluye multiples checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna: solo indica que el punto de partida es `LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct` en la revisión `553ea250b9a5317231459279d5847d6cf955b9aa`. Por tanto, las características arquitectónicas (tipo de atención, posición de las capas, tokenizer, ventana de contexto efectiva) deben consultarse en la ficha del modelo base. Lo que sí está documentado es el procedimiento de ajuste: un fine-tuning completo (tag `full-finetuning`, no LoRA ni adaptadores) sobre el dataset `DanielJeongsooLee/VeriReason-Luna-Medium-16K` en su revisión `f3f79a4c8ba376eb5dd0545582f2a53c6cc8366e`, con una proporción de entrenamiento del 20 % del corpus, 15 epochs y un learning rate de 5e-6 bajo la semilla 42.
+El modelo conserva la arquitectura del EXAONE 3.5-7.8B-Instruct original: un transformer decoder-only con atencion por ventanas deslizantes y atencion global alternadas, disenado por LG AI Research para contextos largos. El ajuste realizado es un full fine-tuning, es decir, se actualizan todos los parametros del modelo base y no solo adaptadores tipo LoRA.
 
-El entrenamiento alcanzó el paso 4830 (15 epochs completos) y el autor seleccionó como modelo final el `checkpoint-644`, con pérdida de validación de 0,4084305167198181. Ese checkpoint corresponde a aproximadamente 2 de los 15 epochs si se reparten linealmente los 4830 pasos (cálculo derivado, no declarado explícitamente), lo que sugiere un sobreajuste temprano en las epochs posteriores y explica que la selección por pérdida de validación se quede en la fase inicial. No se documenta ningún uso de RLHF, DPO, verificación con ejecución de código ni técnicas de decodificación especulativa; la única innovación reseñable es de infraestructura: se genera un directorio y un commit de Hub independientes cada 0,2 epochs, mientras que el estado del optimizador se conserva en local para permitir la reanudación. Esa política de archivado es la causa del tamaño de 1,17 TB del repositorio.
+El entrenamiento se ejecuto en una sola etapa (stage=sft) sobre el dataset VeriReason-Luna-Medium-16K, usando un 20% de las muestras, 15 epochs y learning rate 5e-06 con semilla 42. Se guardaron checkpoints cada 0,2 epochs (cada uno con su propio commit en el Hub), y el modelo final publicado es el que obtuvo menor perdida de validacion (checkpoint-644, loss 0,4084305167198181). El estado del optimizador se conservo localmente y no se subio al Hub, por lo que el repo contiene unicamente pesos, tokenizador y metadatos. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto instructiva y conversación multiturno: heredadas del base `EXAONE-3.5-7.8B-Instruct`, aunque no se documenta ninguna evaluación específica tras el ajuste.
-- Razonamiento y verificación: el corpus de entrenamiento (`VeriReason-Luna-Medium-16K`) está orientado a tareas de razonamiento con verificación, que es el objetivo declarado del ajuste por el tag `verireason`.
-- Razonamiento paso a paso y producción de justificaciones: plausible por el dominio del dataset, pero sin métricas publicadas que lo cuantifiquen.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada para este checkpoint; dependería de lo que conserve del base y no se ha verificado.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se documentan pruebas en entornos agénticos.
-- Capacidades multilingües: no disponibles; el repositorio no declara el campo de idiomas y la ficha no aporta ninguna evaluación por idioma.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles. No se declara ninguna y el tamaño de pesos corresponde a un modelo de texto de 7,8B.
-- Reproducibilidad experimental: la semilla, la proporción de datos, el learning rate y el número de epochs están codificados de forma explícita, lo que facilita replicar o contrastar el experimento.
+- Generacion de texto y razonamiento: hereda las capacidades del modelo base EXAONE 3.5-7.8B-Instruct, potencialmente reforzadas en tareas de razonamiento verificado por el dataset VeriReason.
+- Razonamiento multi-paso: el tag verireason sugiere entrenamiento orientado a cadenas de razonamiento con verificacion, aunque no se detalla el formato exacto.
+- Codigo y matematicas: capacidades presumibles del modelo base, no verificadas para este fine-tune.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponible en la informacion proporcionada.
+- Multilingue: no disponible; el modelo base EXAONE 3.5 soporta coreano e ingles principalmente, pero no se confirma para este ajuste.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Verificación de cadenas de razonamiento en investigación: usar el modelo como generador de justificaciones que otro sistema (o un verificador formal) valida después, aprovechando que el SFT se ha hecho sobre un corpus de razonamiento verificado. Adecuado porque el dominio del ajuste coincide exactamente con la tarea.
-- Baseline en ablaciones de SFT: comparar recetas (proporción de datos, epochs, learning rate) contra este punto de referencia, ya que el nombre del repositorio documenta la configuración completa y la pérdida de validación del checkpoint elegido.
-- Análisis del efecto del sobreajuste en modelos instruct: estudiar por qué el mejor checkpoint (644) se selecciona en la fase temprana de 15 epochs, sirviéndose de los checkpoints intermedios publicados cada 0,2 epochs.
-- Generación de datos sintéticos de razonamiento para destilación: producir trazas de razonamiento que luego se filtran por consistencia; el modelo es suficientemente pequeño (7,8B) para generar a escala en una GPU de 80 GB.
-- Evaluación de robustez en dominios de cola larga: el nombre del directorio de salida del autor (`lg_longtail`) sugiere experimentación con distribuciones de cola larga; el checkpoint sirve para medir degradación en subdominios poco representados.
-- Asistente interno de resolución de problemas técnicos con justificación: desplegado en un entorno controlado, respondiendo con pasos intermedios auditables; requiere validación humana porque no hay benchmarks publicados.
-- Réplica de experimentos docentes: reproducir un pipeline completo de fine-tuning (entrenamiento, selección por validación, publicación en el Hub) con un modelo de 7,8B en hardware de gama alta para ilustrar buenas prácticas de versionado de checkpoints.
+- Investigacion en razonamiento verificado: el modelo sirve como punto de comparacion en experimentos que evaluan como el SFT sobre datasets de razonamiento (VeriReason) afecta a la precision en tareas de logica y matematicas.
+- Replicacion de pipelines de full fine-tuning: dado que la model card documenta hiperparametros, semilla, checkpoints y perdida de validacion, es util para reproducir el proceso sobre EXAONE 3.5 o modelos similares.
+- Generacion de explicaciones paso a paso en dominios tecnicos: puede emplearse para producir cadenas de razonamiento en tareas de analisis, siempre que se valide la correccion de las conclusiones.
+- Baseline en evaluaciones internas: util como referencia frente a otros fine-tunes del mismo modelo base en pruebas de calidad de razonamiento.
+- Estudio del efecto del learning rate y epochs: la nomenclatura del repo permite comparar configuraciones (lr5e-6, e15, r20) frente a otros experimentos del mismo autor.
+- Prototipado de asistentes de dominio acotado: con la debida validacion, puede probarse en tareas de respuesta a preguntas tecnicas donde el contexto no supere la ventana efectiva del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no incluye MMLU, HumanEval, GSM8K ni ninguna otra evaluación estandarizada, y el repositorio no cuenta con descargas ni discusión pública que aporte mediciones independientes.
-
-La única métrica documentada es la pérdida de validación usada para la selección del checkpoint:
-
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Perdida de validacion (mejor checkpoint) | 0,4084305167198181 | `checkpoint-644`, seleccionado como modelo final |
-| Pasos totales de entrenamiento | 4830 | 15 epochs completos sobre el 20 % del dataset |
-| Epochs | 15 | Learning rate 5e-6, semilla 42 |
-
-No se dispone de comparaciones numéricas con el modelo base ni con alternativas, por lo que no es posible afirmar si el ajuste mejora o degrada el rendimiento del `EXAONE-3.5-7.8B-Instruct` en tareas de razonamiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica documentada es la perdida de validacion del mejor checkpoint (0,4084305167198181 en el paso 644), que no es comparable directamente con metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de los 7.818.448.896 parámetros, no medida): en bf16/fp16 los pesos ocupan unos 15,6 GB y el uso realista con contexto moderado se sitúa en 18-22 GB; en 8 bits, unos 7,8-9 GB de pesos; en 4 bits, unos 4,5-5,5 GB de pesos y 8-10 GB con caché KV.
-- GPU de datacenter: A100 40 GB y 80 GB, H100 80 GB y L40S 48 GB admiten bf16 sin problema y permiten lotes mayores para servir en producción.
-- GPU de consumo: RTX 4090 y RTX 3090 (24 GB) pueden ejecutar el modelo en bf16, pero con poco margen para contextos largos; RTX 4080/4070 Ti Super (16 GB) quedan limitadas a 8 bits o 4 bits.
-- Despliegue: vLLM, TGI, SGLang y Transformers son las vías naturales para los pesos safetensors; llama.cpp y Ollama requieren convertir previamente a GGUF, ya que el repositorio no publica cuantizaciones. El tag `custom_code` obliga a revisar si la carga necesita `trust_remote_code=True` y a auditar el código remoto antes de usarlo en producción.
-- Almacenamiento: el repositorio completo ocupa 1172,8 GB; conviene descargar solo los ficheros del checkpoint deseado (por ejemplo, `checkpoint-644`) en lugar de clonar el repositorio entero.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia por petición.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15,6 GB solo para pesos (7,818 mil millones de parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica se recomiendan 20-24 GB.
+- Cuantizacion a 8 bits: unos 8 GB de pesos; a 4 bits: unos 4 GB, aunque no se han publicado pesos cuantizados oficiales y habria que generarlos.
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090 (24 GB) similar.
+- GPU de consumo: cabe en RTX 4090/3090 en FP16 con contexto limitado; en GPUs de 12-16 GB seria necesario cuantizar.
+- Opciones de despliegue: vLLM o TGI para safetensors en FP16; llama.cpp u Ollama requeririan conversion previa a GGUF, no disponible en el repo.
+- Latencia y throughput: no disponible.
+- Nota: el repo ocupa 234,6 GB por incluir multiples checkpoints; para inferencia solo es necesario descargar los pesos del modelo final.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este checkpoint (`exaone-luna-medium-fullft-sft-r20-e15-lr5e-6-seed42-20261021`) | 7.818.448.896 | No disponible | No disponible | Pública en HF, 0 descargas | SFT completo sobre VeriReason-Luna-Medium-16K; solo pérdida de validación (0,4084) como métrica |
-| `LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct` (modelo base) | 7,8B | No disponible en esta ficha | No disponible en esta ficha (consultar su model card) | Pública en HF | Punto de partida del ajuste; no se han comparado resultados frente a él |
-| Otras alternativas de ~7-8B (por ejemplo, familias Llama 3.1 8B Instruct o Qwen2.5 7B Instruct) | No disponible | No disponible | No disponible | No disponible | No se han evaluado con datos en la información proporcionada; cualquier comparación numérica sería especulativa |
-
-La comparación cuantitativa no es posible con los datos disponibles: no hay benchmarks del checkpoint ni del base en esta ficha, de modo que la única diferencia verificable frente al `EXAONE-3.5-7.8B-Instruct` es la receta de ajuste y el dataset empleado.
+| Este modelo (exaone-luna-medium-fullft-sft) | 7,82B | no disponible | no disponible | Hugging Face, 22 descargas | Fine-tune de investigacion sobre EXAONE 3.5 |
+| LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct | 7,8B | 32K (segun model card del base) | EXAONE AI Model License (no comercial en algunos casos) | Hugging Face, ampliamente usado | Modelo base oficial, con model card completa y benchmarks |
+| Qwen2.5-7B-Instruct | 7,6B | 128K | Apache 2.0 | Hugging Face, muy extendido | Alternativa open source con licencia permisiva |
+| Llama-3.1-8B-Instruct | 8B | 128K | Llama 3.1 Community License | Hugging Face, muy extendido | Referencia habitual en tareas de razonamiento e instrucciones |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste mejore al modelo base; la pérdida de validación de 0,4084 no es comparable con métricas de tarea.
-- Licencia no declarada: sin licencia explícita no puede asumirse uso comercial, y la licencia del modelo base (EXAONE AI Model License u otra) puede imponer condiciones adicionales que deben verificarse en su propia ficha antes de cualquier despliegue.
-- Artefacto de investigación: 0 descargas y 0 likes, sin revisión comunitaria; el nombre del repositorio apunta a un experimento de laboratorio más que a un modelo mantenido.
-- Riesgo de sobreajuste: con 15 epochs sobre el 20 % de un dataset de 16K ejemplos y un mejor checkpoint en la fase temprana, es probable que los checkpoints tardíos hayan memorizado el corpus de entrenamiento; el autor ya selecciona por pérdida de validación, pero no publica curvas.
-- Riesgo de alucinación: inherente a un modelo de 7,8B ajustado con SFT; no se documenta ningún mecanismo de verificación en inferencia ni entrenamiento con RLHF/DPO que lo mitigue.
-- Idiomas limitados o desconocidos: el campo de idiomas está vacío y no se ha evaluado el rendimiento en castellano; el comportamiento multilingüe dependerá del base y no está verificado.
-- Contexto desconocido: al no documentarse la ventana de contexto efectiva tras el ajuste, no debe asumirse la del modelo base sin comprobarla empíricamente.
-- Dependencia de `custom_code`: la carga puede requerir ejecutar código del repositorio, lo que introduce un riesgo de seguridad en entornos de producción.
-- Coste de infraestructura: 1172,8 GB de repositorio hacen inviable una descarga completa en la mayoría de entornos; hay que seleccionar ficheros y prever espacio en disco.
-- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad o seguridad, ni filtrado del dataset de SFT.
+- Ausencia de licencia declarada: no se especifica la licencia del fine-tune; ademas, el modelo base EXAONE 3.5 tiene su propia licencia con restricciones, por lo que el uso comercial no esta garantizado.
+- Sin model card extendida: no hay informacion sobre sesgos, datos de entrenamiento completos, evaluaciones ni limitaciones declaradas por el autor.
+- Riesgo de alucinacion: como cualquier LLM de 7-8B, puede generar contenido plausible pero incorrecto, especialmente en tareas de razonamiento multi-paso.
+- Sobreajuste potencial: 15 epochs sobre un 20% de un dataset de 16K puede provocar sobreajuste; la perdida de validacion seleccionada no garantiza generalizacion.
+- Contexto e idiomas no confirmados: no se documenta la ventana efectiva tras el fine-tuning ni los idiomas soportados.
+- Artefacto de investigacion: con 22 descargas y sin pipeline declarado, no hay evidencia de uso en produccion ni validacion externa.
+- Repo de gran tamano: 234,6 GB por los multiples checkpoints; conviene descargar solo los archivos necesarios.
+- Fecha de creacion futura en los metadatos (2026-10-23): conviene verificar la integridad del repositorio antes de usarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jongbin-kr/exaone-luna-medium-fullft-sft-r20-e15-lr5e-6-seed42-20261021
 - Modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct
-- Revisión concreta del modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct/tree/553ea250b9a5317231459279d5847d6cf955b9aa
 - Dataset de entrenamiento: https://huggingface.co/datasets/DanielJeongsooLee/VeriReason-Luna-Medium-16K
-- Revisión concreta del dataset: https://huggingface.co/datasets/DanielJeongsooLee/VeriReason-Luna-Medium-16K/tree/f3f79a4c8ba376eb5dd0545582f2a53c6cc8366e
-- Papers, blogs, repositorios o demos adicionales: no disponibles en la información proporcionada.
+- Repositorio EXAONE de LG AI Research: https://github.com/LG-AI-EXAONE/EXAONE-3.5

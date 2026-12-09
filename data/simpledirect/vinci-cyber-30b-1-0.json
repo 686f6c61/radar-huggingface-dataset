@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vinci Cyber 30B 1.0 · SimpleDirect®",
-      "url": "https://www.getsimpledirect.com/models/cyber-30b-1-0",
-      "snippet": "An open-weight defensive infrastructure-as-code specialization of IBM Granite 4.1 30B by SimpleDirect®."
-    },
-    {
-      "title": "Vinci-Cyber-30B-1.0 API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/simpledirect/Vinci-Cyber-30B-1.0",
-      "snippet": "Deploy Vinci-Cyber-30B-1. with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    },
-    {
-      "title": "Software | Vinci by SimpleDirect®",
-      "url": "https://www.getsimpledirect.com/software",
-      "snippet": "Vinci Chat A general AI interface designed to be read, hosted yourself, and pointed at whichever provider you want — including a model running on your own machine."
-    },
-    {
-      "title": "Vinci by SimpleDirect · GitHub",
-      "url": "https://github.com/getsimpledirect",
-      "snippet": "Python 6 MIT 1 0 3 Updated on Jul 13 flash-1-mini Public Developer companion for flash-1-mini — bilingual Canadian legal AI model. Code, examples, and docs. Model weights on Hugging Face."
-    },
-    {
-      "title": "Vinci™",
-      "url": "https://vinci.getsimpledirect.com/",
-      "snippet": "Vinci™ — a direct, honest, open-weight AI. Your chats stay on your device and are not stored on Vinci servers."
-    }
-  ]
+  "sources": []
 }

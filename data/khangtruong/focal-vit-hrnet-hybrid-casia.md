@@ -2,113 +2,112 @@
 
 ## Resumen
 
-focal-vit-hrnet-hybrid-casia es un modelo de segmentación de imágenes orientado a la detección de imágenes sintéticas generadas por difusión y a la localización de regiones manipuladas (image forgery localization). Lo publica el usuario KhangTruong en Hugging Face bajo licencia Apache 2.0 y se distribuye como un checkpoint de PyTorch (`.pt`) para la librería `sid-unet`, con un tamaño de repositorio de 2,7 GB. El pipeline declarado es `image-segmentation`: el modelo produce una máscara a nivel de píxel que indica qué zonas de la imagen han sido generadas o alteradas.
+focal-vit-hrnet-hybrid-casia es un modelo de segmentación de imágenes orientado a la detección de imágenes sintéticas y manipuladas (synthetic-image-detection y diffusion-detection). Lo publica el usuario KhangTruong en Hugging Face bajo licencia Apache 2.0 y se distribuye como un checkpoint de PyTorch para la librería sid-unet. El nombre sugiere una arquitectura híbrida que combina un backbone de tipo Vision Transformer con un cabezal de segmentación HRNet, aunque la model card no detalla la composición exacta de la red.
 
-El nombre sugiere una arquitectura híbrida que combina un backbone ViT con una cabeza de segmentación tipo HRNet, aunque la model card no detalla la composición exacta ni el número de parámetros. El checkpoint se ha entrenado únicamente 3 épocas y se evalúa sobre el protocolo `MVSS-v1` con el dataset `KhangTruong/Tampered-Images-Combined-Dataset-Fake` (1676 muestras de test cruzado). Su relevancia actual radica en la creciente necesidad de detectar contenido sintético a nivel forense, un problema donde los detectores binarios a nivel de imagen resultan insuficientes y se requiere localización espacial de la manipulación.
+El modelo resuelve una tarea de segmentación binaria a nivel de píxel: localizar las regiones de una imagen que han sido generadas o manipuladas digitalmente. Se entrenó y evaluó sobre el dataset Tampered-Images-Combined-Dataset-Fake y se validó con el protocolo MVSS-v1 sobre un conjunto de 17.929 muestras. El checkpoint activo es la versión v1, con solo 3 épocas de entrenamiento y un mejor score de validación de 0,5373.
 
-Los resultados son muy dispares según el sub-dataset: rinde muy bien en manipulaciones clásicas (CASIA V1/V2, Columbia Gray) pero falla casi por completo en inpainting moderno (COCO_Inpaint, IMD2020), lo que indica un sesgo hacia artefactos de manipulación tradicional y una generalización limitada frente a generadores por difusión.
+Es relevante ahora porque la detección de contenido sintético es un problema creciente en verificación de medios, moderación de plataformas y análisis forense digital. Aun así, sus métricas agregadas son modestas (IoU medio de 0,2639) y el rendimiento es muy desigual entre subconjuntos, lo que limita su uso en producción sin un reentrenamiento o ajuste adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida ViT + HRNet (según nombre; no detallada en la model card) |
+| Arquitectura | Híbrida ViT + HRNet con cabezal sid-unet (según nomenclatura del repo; detalles no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch `.pt` en fp32/fp16 presumiblemente) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch .pt; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` (`checkpoint_best_s035.pt`) |
+| Formato de pesos | PyTorch (.pt), checkpoint_best.pt |
+| Tarea | Segmentación de imágenes (image-segmentation) |
+| Tamaño del repositorio | 2,7 GB |
+| Descargas | 36 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna más allá del nombre `focal-vit-hrnet-hybrid-casia` y la etiqueta `sid-unet`. Por la denominación se infiere una combinación de un backbone Vision Transformer (ViT) con una cabeza de segmentación HRNet, y probablemente una función de pérdida focal (focal loss) para manejar el desequilibrio entre píxeles manipulados y no manipulados. La etiqueta `sid-unet` sugiere un framework de segmentación basado en U-Net para detección de imágenes sintéticas. No se dispone de información sobre el número de parámetros, la resolución de entrada ni la composición exacta del dataset de entrenamiento.
+La model card no describe en detalle la arquitectura interna. El nombre del modelo indica una combinación de un backbone de tipo Vision Transformer (ViT) con un módulo HRNet, ensamblados bajo la librería sid-unet, orientada a segmentación. El checkpoint publicado corresponde a `outputs/RUN/default/checkpoints/checkpoint_best.pt` y se entrenó durante un total de 3 épocas, seleccionándose el mejor modelo en la época 3 con un score de validación de 0,5373.
 
-El entrenamiento reportado es de solo 3 épocas, con un mejor score de validación de 0,5373 en la época 3. Esta cifra, junto con el bajo número de épocas, sugiere un entrenamiento corto o parcial. No se documenta el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión. Tampoco se detalla el número de tokens de entrenamiento ni la composición del dataset, más allá de que la evaluación se realiza sobre `Tampered-Images-Combined-Dataset-Fake`.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF, DPO o aumentación específica. La evaluación se realizó con el protocolo MVSS-v1 sobre el dataset KhangTruong/Tampered-Images-Combined-Dataset-Fake, que agrega subconjuntos como CASIA_V1, CASIA_V2, COCO_Inpaint, CocoGlide, Columbia_Gray, Coverage, HiFi_IFDL e IMD2020. El entrenamiento tan corto (3 épocas) sugiere un modelo en fase temprana de desarrollo más que un artefacto listo para producción.
 
 ## Capacidades
 
-- Segmentación a nivel de píxel de regiones manipuladas o generadas en imágenes.
-- Detección de imágenes sintéticas generadas por difusión (etiqueta `diffusion-detection`).
-- Localización de manipulaciones clásicas de tipo copy-move y splicing, con buen rendimiento en CASIA V1/V2 y Columbia Gray.
-- Salida de máscara binaria o probabilística compatible con el pipeline `image-segmentation`.
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multilingües, de audio ni de visión multimodal más allá de la segmentación.
-- No se documenta modo de razonamiento (thinking mode) ni decodificación especulativa.
+- Segmentación de imágenes a nivel de píxel para localizar regiones manipuladas o generadas sintéticamente.
+- Detección de manipulaciones de tipo inpainting y de imágenes generadas por difusión (según los tags del repo).
+- Evaluación sobre datasets forenses clásicos (CASIA, Columbia, Coverage, IMD2020).
+- Salida de máscara de segmentación binaria compatible con el pipeline `image-segmentation`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad texto-imagen.
+- No se documentan capacidades multilingües (no es un modelo de lenguaje).
+- No se documenta modo thinking ni decodificación especulativa.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas: el modelo puede generar máscaras que señalen qué regiones de una imagen han sido generadas o alteradas, permitiendo a los moderadores priorizar la revisión de zonas concretas en lugar de la imagen completa.
-- Forense digital y peritaje: útil para localizar manipulaciones en imágenes aportadas como prueba, especialmente en manipulaciones clásicas (CASIA, Columbia) donde el modelo alcanza IoU de 0,76-0,94.
-- Verificación de integridad en medios de comunicación: detección de imágenes retocadas o generadas en flujos de publicación, con la salvedad de que su rendimiento en inpainting moderno es bajo.
-- Investigación en detección de deepfakes y contenido sintético: como baseline o componente de un ensemble para localización de artefactos de difusión.
-- Preprocesado en pipelines de autenticación documental: detección de alteraciones en documentos escaneados o imágenes de identidad, apoyándose en su buen rendimiento en manipulaciones de tipo splicing.
-- Análisis de datasets de entrenamiento: cribado de imágenes sintéticas dentro de corpus de entrenamiento para modelos de visión, usando la máscara para identificar regiones generadas.
+- Verificación de medios en redacción: usar el modelo para generar una máscara de las zonas sospechosas de una imagen y que un periodista revise manualmente las regiones marcadas antes de publicar. Adecuado por su salida a nivel de píxel, aunque requiere validación humana por su IoU moderado.
+- Análisis forense digital: integrar el modelo como primer filtro en un pipeline que priorice imágenes sospechosas para análisis pericial posterior. Su AUROC de 0,6332 lo hace útil solo como señal preliminar.
+- Moderación de contenido en plataformas: detectar imágenes manipuladas subidas por usuarios y derivarlas a revisión. La especificidad de 0,8835 reduce falsos positivos en regiones limpias, lo que ayuda a no saturar la cola de revisión.
+- Investigación académica en detección de deepfakes e imágenes sintéticas: servir como baseline reproducible para comparar nuevas arquitecturas sobre el protocolo MVSS-v1.
+- Detección de inpainting en imágenes de producto: identificar retoques en fotos de catálogo o marketplace, usando la máscara para señalar zonas alteradas.
+- Dataset curation y etiquetado asistido: generar máscaras preliminares sobre grandes colecciones de imágenes para acelerar el etiquetado humano en proyectos de forense visual.
+- Pruebas de robustez de detectores: emplear el checkpoint como referencia en experimentos de adversarial robustness frente a nuevas técnicas de generación.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el protocolo `eval_mvss_v1_protocol` con el dataset `KhangTruong/Tampered-Images-Combined-Dataset-Fake` (split `cross_test`, 1676 muestras):
+Resultados de la evaluación cruzada sobre el protocolo eval_mvss_v1_protocol (17.929 muestras):
 
 | Metrica | Valor |
 |---|---|
-| Loss | 0,5357 |
-| IoU | 0,3980 (IC 95%: [0,3787, 0,4174], ±0,0194) |
-| Dice / F1 | 0,4584 |
-| AUROC (pixel) | 0,7153 |
-| Pixel Accuracy | 0,8584 |
-| Precision | 0,4674 |
-| Recall | 0,5622 |
-| Specificity | 0,9086 |
+| Loss | 0,6320 |
+| IoU medio | 0,2639 (IC 95%: 0,2587–0,2692) |
+| Dice / F1 | 0,3206 |
+| AUROC a nivel de píxel | 0,6332 |
+| Pixel accuracy | 0,8274 |
+| Precision | 0,3317 |
+| Recall | 0,4307 |
+| Specificity | 0,8835 |
 
-Desglose por sub-dataset:
+Desglose por subconjunto:
 
-| Sub-dataset | IoU | Dice/F1 | AUROC | Pixel Acc | Precision | Recall | Specificity | Muestras |
+| Sub-dataset | IoU | Dice/F1 | AUROC | Pixel acc | Precision | Recall | Specificity | Muestras |
 |---|---|---|---|---|---|---|---|---|
-| CASIA_V1 | 0,7597 | 0,8322 | 0,9594 | 0,9706 | 0,7805 | 0,9451 | 0,9737 | 120 |
-| CASIA_V2 | 0,8050 | 0,8597 | 0,9673 | 0,9714 | 0,8304 | 0,9548 | 0,9798 | 120 |
-| COCO_Inpaint | 0,0224 | 0,0405 | 0,5006 | 0,8667 | 0,0371 | 0,0976 | 0,9036 | 120 |
-| CocoGlide | 0,4024 | 0,4837 | 0,6932 | 0,7505 | 0,6006 | 0,5057 | 0,8807 | 120 |
-| Columbia_Gray | 0,9421 | 0,9574 | 0,9692 | 0,9716 | 0,9543 | 0,9623 | 0,9760 | 120 |
-| Coverage | 0,5021 | 0,5867 | 0,8330 | 0,8934 | 0,5374 | 0,7504 | 0,9157 | 100 |
-| HiFi_IFDL | 0,3463 | 0,4235 | 0,6874 | 0,7230 | 0,5088 | 0,5372 | 0,8377 | 120 |
-| IMD2020 | 0,0384 | 0,0610 | 0,5633 | 0,8759 | 0,0447 | 0,2424 | 0,8842 | 120 |
-| IMD2020_RealLife | 0,4666 | 0,5633 | 0,8933 | 0,9224 | 0,4902 | 0,8534 | 0,9331 | no disponible |
+| CASIA_V1 | 0,7135 | 0,7845 | 0,9376 | 0,9563 | 0,7324 | 0,9144 | 0,9607 | 920 |
+| CASIA_V2 | 0,8074 | 0,8675 | 0,9780 | 0,9792 | 0,8218 | 0,9734 | 0,9827 | 1000 |
+| COCO_Inpaint | 0,0285 | 0,0488 | 0,4942 | 0,8498 | 0,0482 | 0,0952 | 0,8932 | 2000 |
+| CocoGlide | 0,4342 | 0,5284 | 0,7256 | 0,7880 | 0,5904 | 0,5700 | 0,8811 | 507 |
+| Columbia_Gray | 0,9516 | 0,9666 | 0,9764 | 0,9787 | 0,9642 | 0,9703 | 0,9825 | 180 |
+| Coverage | 0,5010 | 0,5834 | 0,8276 | 0,8903 | 0,5359 | 0,7421 | 0,9131 | 100 |
+| HiFi_IFDL | 0,3219 | 0,3918 | 0,6699 | 0,6963 | 0,4579 | 0,5338 | 0,8060 | 2000 |
+| IMD2020 | 0,0301 | 0,0507 | 0,5515 | 0,8525 | 0,0330 | 0,2424 | 0,8605 | 2000 |
+| IMD2020_RealLife | 0,4906 | 0,5895 | 0,8963 | 0,9165 | 0,5150 | 0,8667 | 0,9259 | 1000 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión al desconocerse el número de parámetros. Para un checkpoint de 2,7 GB en fp32, una estimación razonable es de 3-6 GB de VRAM en fp32 y 2-3 GB en fp16, pero es una inferencia, no un dato del autor.
-- GPU recomendadas: no disponibles. Por el tamaño del checkpoint, cabría esperar ejecución en GPUs consumer (RTX 3060 12 GB, RTX 4090) y en A100/H100 para lotes grandes.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repositorio (2,7 GB), pero no confirmado por el autor.
-- Opciones de despliegue: PyTorch nativo con la librería `sid-unet`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 2,7 GB, lo que sugiere un checkpoint de ese orden; la VRAM necesaria dependerá del tamaño de imagen de entrada y del batch, no documentados.
+- GPU recomendadas: no disponible. Por el tipo de arquitectura (ViT + HRNet para segmentación), una GPU con al menos 8–16 GB de VRAM es un punto de partida razonable, pero no está confirmado por el autor.
+- Compatibilidad con GPU de consumo: probable en GPUs tipo RTX 3060/4060 en adelante, aunque no verificado.
+- Opciones de despliegue: al ser un checkpoint PyTorch para sid-unet, el despliegue natural es mediante PyTorch nativo y la propia librería sid-unet. No se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp ni Ollama (no aplica a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada. Como alternativas de la misma categoría (detección y localización de imágenes manipuladas o sintéticas) pueden citarse familias como TruFor, PSCC-Net o MVSS-Net, pero no se han incluido métricas comparables en la model card, por lo que no es posible establecer una comparación cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos comparativos |
-|---|---|---|---|---|---|
-| focal-vit-hrnet-hybrid-casia | no disponible | no aplica | Apache 2.0 | Hugging Face | IoU 0,398 / Dice 0,458 / AUROC 0,715 (MVSS-v1) |
-| TruFor | no disponible | no aplica | no disponible | no disponible | no disponible |
-| PSCC-Net | no disponible | no aplica | no disponible | no disponible | no disponible |
-| MVSS-Net | no disponible | no aplica | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye comparaciones con otros detectores de imágenes sintéticas (por ejemplo, TruFor, PSCC-Net u otros segmentadores forenses), ni sus métricas sobre el mismo protocolo.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento de solo 3 épocas: el modelo está claramente infraentrenado, con un score de validación de 0,5373 y métricas de segmentación moderadas (IoU global 0,398).
-- Fuerte sesgo hacia manipulaciones clásicas: rinde muy bien en CASIA V1/V2 y Columbia Gray (IoU 0,76-0,94) pero falla en inpainting moderno como COCO_Inpaint (IoU 0,0224) e IMD2020 (IoU 0,0384), lo que indica escasa generalización a generadores por difusión.
-- AUROC en COCO_Inpaint de 0,5006: equivalente a azar, por lo que el modelo no distingue regiones generadas de regiones reales en ese sub-dataset.
-- Riesgo de falsos positivos y negativos: precisión global de 0,4674 y recall de 0,5622, con una accuracy a nivel de píxel de 0,8584 que puede estar inflada por el gran desequilibrio entre píxeles manipulados y no manipulados.
-- No se documentan sesgos demográficos ni de dominio, pero al ser un modelo de visión entrenado sobre datasets forenses clásicos, es probable que presente sesgos hacia tipos de imagen y artefactos de compresión concretos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni documentación sobre el origen de los datos de entrenamiento, lo que puede plantear dudas de cumplimiento en producción.
-- Ausencia de información sobre resolución de entrada, preprocesado y normalización: dificulta la reproducibilidad y la integración en pipelines existentes.
-- No apto para uso forense pericial sin validación adicional: las métricas por sub-dataset muestran un comportamiento errático que desaconseja su uso como única fuente de decisión.
+- Rendimiento muy desigual: el IoU cae a 0,0285 en COCO_Inpaint y a 0,0301 en IMD2020, lo que indica fallo casi total en esos dominios pese al buen resultado en CASIA_V1/V2 y Columbia_Gray.
+- Solo 3 épocas de entrenamiento: el modelo parece estar en una fase temprana; no hay garantía de convergencia ni de robustez fuera del protocolo evaluado.
+- Métricas agregadas modestas: IoU medio de 0,2639 y Dice de 0,3206; la precisión de 0,3317 implica una proporción alta de falsos positivos a nivel de píxel.
+- Riesgo de sobreajuste a los datasets de entrenamiento (CASIA, Columbia) y bajo rendimiento en inpainting moderno y difusión.
+- No se documentan sesgos conocidos, pero al ser un detector visual puede heredar sesgos de los datasets forenses empleados.
+- Licencia Apache 2.0 permite uso comercial, pero el estado del modelo (3 épocas, métricas bajas) desaconseja su uso en producción sin validación adicional.
+- No se documentan límites de resolución de imagen, idiomas ni requisitos de preprocesado.
+- Ausencia de model card detallada: no hay información sobre composición del dataset, hiperparámetros ni proceso de entrenamiento, lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KhangTruong/focal-vit-hrnet-hybrid-casia
 - Dataset de evaluación: https://huggingface.co/datasets/KhangTruong/Tampered-Images-Combined-Dataset-Fake
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Librería sid-unet: no disponible (no se proporciona enlace en la información)
+- Paper, blog o demo: no disponible

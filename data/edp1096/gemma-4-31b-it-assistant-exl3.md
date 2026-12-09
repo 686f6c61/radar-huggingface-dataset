@@ -2,94 +2,85 @@
 
 ## Resumen
 
-`edp1096/gemma-4-31B-it-assistant-exl3` es una cuantizacion en formato EXL3 del modelo `google/gemma-4-31B-it-assistant`, publicada por el usuario edp1096. EXL3 es el formato de pesos de ExLlamaV3, orientado a inferencia eficiente en GPU mediante pesos de baja precision. La model card indica que los pesos lineales del asistente se cuantizan a 4 bits y la cabeza de salida a 6 bits, y que se requiere ExLlamaV3 1.5.4 o superior.
+Gemma 4 31B IT Assistant EXL3 es un modelo auxiliar de decodificacion especulativa (MTP assistant) derivado de google/gemma-4-31B-it-assistant, publicado por el usuario edp1096. No es un modelo de lenguaje autonomo: se trata de un cabezal de prediccion multi-token (MTP) cuantizado en formato EXL3, con pesos lineales en 4 bits y un cabezal de salida en 6 bits, disenado para acelerar la inferencia del modelo objetivo Gemma 4 31B mediante decodificacion especulativa.
 
-El artefacto se distribuye bajo licencia Apache 2.0 y declara como modelo base `google/gemma-4-31B-it-assistant` con relacion `quantized`. Las etiquetas del repositorio incluyen `speculative-decoding` y `mtp` (multi-token prediction), lo que sugiere que el componente esta pensado para acelerar la generacion, presumiblemente como parte de un esquema de decodificacion especulativa sobre el modelo grande.
+El repositorio contiene 151.430.148 parametros reales (segun los safetensors publicados) y ocupa 0,3 GB, lo que confirma que se trata de un modulo auxiliar muy compacto en comparacion con el modelo base de 31B al que acompana. Su funcion es proponer tokens candidatos que el modelo grande verifica en paralelo, reduciendo el coste por token generado en despliegues de alto throughput.
 
-Existe una discrepancia relevante que conviene senalar: el nombre del repositorio referencia un modelo de 31B, pero los metadatos de safetensors declaran 151.430.148 parametros y el repositorio ocupa tan solo 0,3 GB. Esto es incompatible con los pesos completos de un modelo de 31B incluso a 4 bits (que rondarian los 16-18 GB), por lo que el repositorio parece contener unicamente un subconjunto de pesos (por ejemplo, una cabeza auxiliar o un modulo asociado), o bien los metadatos son incompletos. La model card no aclara este punto.
-
-La informacion publica es muy escasa: no hay pipeline declarado, no se indican idiomas y no se aportan benchmarks. La busqueda web no devolvio resultados relacionados con este modelo, por lo que la ficha se limita a lo verificable.
+Su relevancia es practica y acotada: solo es util en pipelines que ya sirven Gemma 4 31B y que incorporan un loader personalizado de SGLang (publicado por el mismo autor en GitHub). No sustituye al modelo principal ni puede ejecutarse de forma independiente. La licencia declarada es Apache 2.0, heredada del modelo de origen de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Gemma 4); detalles especificos no disponibles |
-| Parametros totales | 151.430.148 segun metadatos de safetensors (el nombre referencia 31B; discrepancia no aclarada) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3: pesos lineales a 4 bits, cabeza de salida a 6 bits |
+| Arquitectura | MTP assistant (prediccion multi-token) para decodificacion especulativa sobre Gemma 4 31B |
+| Parametros totales | 151.430.148 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (depende del modelo objetivo Gemma 4 31B) |
+| Tipos de cuantizacion | EXL3: pesos lineales en 4 bits, cabezal de salida en 6 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato EXL3; requiere ExLlamaV3 1.5.4+) |
+| Formato de pesos | safetensors (EXL3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion, no un entrenamiento nuevo. Deriva del modelo `google/gemma-4-31B-it-assistant` (revision original `627c5ec1458b9086b841a91e0512fd31fd2fbbf1`), desarrollado por Google DeepMind y distribuido bajo Apache 2.0. La model card no describe la arquitectura interna del modelo base ni aporta datos sobre el conjunto de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo es un modulo MTP (multi-token prediction) asociado a Gemma 4 31B IT Assistant. Su arquitectura interna no se detalla en la model card; lo que si se especifica es su esquema de cuantizacion EXL3, con capas lineales a 4 bits y un cabezal de salida a 6 bits, lo que reduce drasticamente el espacio en disco (0,3 GB) y el coste de memoria frente a una version sin cuantizar del mismo modulo.
 
-La innovacion del artefacto se limita al proceso de cuantizacion EXL3. Las etiquetas `speculative-decoding` y `mtp` apuntan a un uso dentro de esquemas de decodificacion especulativa y de prediccion multi-token, tecnicas que persiguen aumentar el throughput de generacion sin cambiar la calidad del modelo objetivo. No se documenta en la model card ningun detalle tecnico adicional sobre estos mecanismos.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO para este modulo auxiliar. Tampoco se documenta ninguna innovacion adicional mas alla de su rol como predictor especulativo dentro de un esquema de decodificacion especulativa con verificacion por parte del modelo objetivo.
 
 ## Capacidades
 
-- Generacion de texto y modo asistente: el modelo base es una variante "it" (instruction-tuned), por lo que se espera capacidad de seguir instrucciones y mantener conversaciones. No obstante, la model card no enumera capacidades concretas.
-- Razonamiento, codigo y matematicas: no disponible; no se documenta ninguna capacidad especifica.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible. Las etiquetas `speculative-decoding` y `mtp` sugieren un rol auxiliar de aceleracion, no capacidades funcionales propias.
-- Cualquier capacidad declarada en la model card se hereda del modelo base; este repositorio, por si mismo, solo documenta el formato de cuantizacion y el requisito de runtime.
+- Prediccion multi-token (MTP) para decodificacion especulativa: propone varios tokens candidatos por paso que el modelo Gemma 4 31B verifica.
+- Aceleracion de inferencia: su unico proposito es aumentar el throughput del modelo objetivo sin alterar la distribucion de salida verificada.
+- Integracion con SGLang: requiere el loader personalizado del autor para funcionar.
+- No es un modelo conversacional autonomo: no genera respuestas por si mismo fuera del pipeline especulativo.
+- No dispone de tool calling, agentes, vision ni capacidades multilingues propias documentadas; estas dependen del modelo objetivo.
+- No se documenta modo thinking ni ninguna capacidad especial adicional en la model card.
 
 ## Casos de uso
 
-- Inferencia local en GPU con ExLlamaV3: el artefacto esta disenado para ejecutarse con ExLlamaV3 1.5.4 o superior, aprovechando la cuantizacion de 4 bits para reducir el consumo de VRAM frente a los pesos en alta precision.
-- Aceleracion mediante decodificacion especulativa: dado el etiquetado `speculative-decoding`, el componente puede emplearse como borrador o modulo auxiliar que proponga tokens para que el modelo grande los verifique, aumentando el throughput.
-- Prediccion multi-token (MTP): la etiqueta `mtp` indica un posible uso como cabeza de prediccion de varios tokens por paso, util para reducir el numero de pasos de decodificacion.
-- Reduccion de huella de memoria en servidores: la cuantizacion a 4 bits de los pesos lineales permite desplegar el modelo en GPUs con menos VRAM que la version original.
-- Despliegue de asistente conversacional autoalojado: si el artefacto corresponde efectivamente al asistente completo, podria servir para atender conversaciones multi-turno en infraestructura propia, sujeto a la licencia Apache 2.0.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de EXL3 4-bit frente a los pesos originales del modelo base.
-- Investigacion sobre decodificacion especulativa: sirve como material para reproducir y medir ganancias de velocidad en pipelines propios.
-
-Nota: la idoneidad real de estos casos depende de que el repositorio contenga los pesos completos, extremo que los metadatos no confirman.
+- Servicio de inferencia de alto throughput con Gemma 4 31B: desplegar el modelo objetivo junto con este asistente MTP en SGLang para reducir la latencia por token en cargas concurrentes.
+- Reduccion de coste en GPU para APIs internas: al proponer tokens candidatos, el modelo grande verifica en bloque y se aprovecha mejor el ancho de banda de memoria, lo que abarata el coste por peticion.
+- Despliegue en hardware con memoria limitada: el modulo ocupa solo 0,3 GB, por lo que el overhead de memoria respecto al modelo de 31B es minimo.
+- Experimentacion en investigacion sobre decodificacion especulativa: sirve como referencia para medir la tasa de aceptacion de tokens en un esquema MTP con cuantizacion EXL3.
+- Pipelines de generacion por lotes (batch): en escenarios de resumen o generacion masiva, la decodificacion especulativa mejora la utilizacion de la GPU.
+- Evaluacion comparativa de tecnicas de aceleracion: util para contrastar el rendimiento de MTP frente a otras estrategias de decodificacion especulativa sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas (MMLU, HumanEval, GSM8K ni ninguna otra) y la busqueda web no devolvio ningun resultado relacionado con este modelo: los unicos resultados obtenidos corresponden a ChatGPT y OpenAI, sin relacion con el artefacto. No se dispone de datos de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Runtime obligatorio: ExLlamaV3 1.5.4 o superior. El formato EXL3 no es compatible con llama.cpp, Ollama ni, en principio, con vLLM o TGI sin conversion.
-- Tamano del repositorio: 0,3 GB. Segun los metadatos de safetensors (151,4M parametros), esta cifra seria coherente con un componente pequeno, no con un modelo de 31B.
-- VRAM estimada (escenario de componente pequeno): si el artefacto corresponde realmente a los 151,4M parametros declarados, cabria en practicamente cualquier GPU de consumo reciente, incluso con pocos GB de VRAM.
-- VRAM estimada (escenario de cuantizacion 4 bits de un modelo de 31B): los pesos ocuparian del orden de 16-18 GB, mas el consumo adicional de la cache KV segun la longitud de contexto. Esta cifra es una estimacion derivada del tamano nominal, no un dato confirmado.
-- GPUs recomendadas: no disponible en la model card. En funcion del escenario, irian desde GPUs de consumo (RTX 3060/4070/4090) hasta aceleradores de centro de datos (A100, H100).
-- Opciones de despliegue: exclusivamente ExLlamaV3 1.5.4+ segun la model card; no se menciona ningun otro runtime.
-- Latencia y throughput: no disponible.
+- VRAM del modulo auxiliar: aproximadamente 0,3 GB en disco; en memoria, el peso en EXL3 es reducido, aunque el consumo real depende del runtime.
+- VRAM total: la determina el modelo objetivo Gemma 4 31B, no este asistente. Con cuantizacion de 4 bits del objetivo se puede estimar en torno a 16-20 GB, pero no se dispone de cifras oficiales en la informacion proporcionada.
+- GPU recomendadas: no disponible en la model card; el autor publica un repositorio orientado a despliegues tipo DGX Spark con SGLang.
+- GPU de consumo: no confirmado; depende de si el modelo objetivo de 31B cabe en la GPU concreta y del soporte EXL3 en el runtime.
+- Opciones de despliegue: SGLang con el loader personalizado del autor (obligatorio). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| edp1096/gemma-4-31B-it-assistant-exl3 | 151,4M segun safetensors (nombre: 31B) | no disponible | EXL3 (safetensors) | Apache 2.0 | Hugging Face |
-| google/gemma-4-31B-it-assistant (base) | 31B (nominal) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones EXL3 del mismo modelo base | no disponible | no disponible | EXL3 | Apache 2.0 | no disponible |
+| edp1096/gemma-4-31B-it-assistant-exl3 | 151,4 M (modulo MTP) | no disponible | Aceleracion especulativa de Gemma 4 31B | Apache 2.0 | Hugging Face, requiere loader propio |
+| google/gemma-4-31B-it-assistant | no disponible en la informacion | no disponible | Modulo MTP de referencia para Gemma 4 31B | Apache 2.0 | Hugging Face |
+| Modulos MTP de otras familias (p. ej. variantes EAGLE/Medusa) | variable | no disponible | Decodificacion especulativa | variable | variable |
 
-No se dispone de informacion suficiente sobre otras alternativas de la misma categoria (mismo tamano o misma tarea) para establecer una comparacion con datos de rendimiento. La unica referencia verificable es el modelo base del que deriva.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: el nombre indica 31B, pero safetensors declara 151,4M parametros y el repositorio ocupa 0,3 GB. Conviene verificar el contenido real del repositorio antes de asumir que contiene el modelo completo.
-- Ausencia de benchmarks: no hay ninguna medicion publicada de calidad, por lo que se desconoce la degradacion introducida por la cuantizacion 4 bits.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no cuantificado ni documentado para este artefacto.
-- Sesgos: no disponibles; no se documenta ninguna evaluacion de sesgo.
-- Limitaciones de idioma y contexto: no disponibles; la model card no especifica idiomas ni longitud de contexto.
-- Restricciones de licencia: el artefacto se publica bajo Apache 2.0, lo que en principio permite uso comercial. Debe respetarse asimismo la licencia y los terminos del modelo base (`google/gemma-4-31B-it-assistant`, tambien Apache 2.0 segun la model card).
-- Dependencia de runtime: requiere ExLlamaV3 1.5.4 o superior; no funciona con otros motores de inferencia sin conversion.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion por parte de la comunidad.
-- Verificacion de procedencia: la model card referencia una revision concreta del modelo base (`627c5ec1...`), pero no aporta hashes ni pruebas de integridad del proceso de cuantizacion.
+- No es un LLM autonomo: sin el modelo objetivo Gemma 4 31B y el loader de SGLang del autor, el modulo no produce respuestas utiles.
+- Dependencia de un runtime no estandar: el loader personalizado no forma parte del ecosistema SGLang principal, lo que complica el mantenimiento y las actualizaciones.
+- Cuantizacion agresiva: los pesos lineales en 4 bits y el cabezal en 6 bits pueden reducir la tasa de aceptacion de tokens especulativos frente a una version sin cuantizar.
+- Sin datos de evaluacion: no hay benchmarks publicados que permitan estimar la ganancia real de throughput ni la degradacion de calidad.
+- Idiomas no documentados: al depender del modelo objetivo, el soporte linguistico efectivo es el de Gemma 4 31B, no el de este modulo.
+- Licencia Apache 2.0 declarada, pero conviene verificar las condiciones del modelo base de Google antes de un uso comercial en produccion.
+- Riesgo de alucinacion: no aplica de forma directa al modulo, pero la verificacion del modelo objetivo no elimina los sesgos ni las alucinaciones del modelo grande.
+- Comunidad muy reducida (36 descargas, 1 like en el momento de la consulta): menor probabilidad de soporte y de correccion de errores.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/edp1096/gemma-4-31B-it-assistant-exl3
+- Hugging Face: https://huggingface.co/edp1096/gemma-4-31B-it-assistant-exl3
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it-assistant
-- ExLlamaV3 (runtime requerido): no disponible en la informacion proporcionada
-- Papers, blogs o demos adicionales: no disponible; la busqueda web no devolvio resultados relevantes para este modelo.
+- Loader SGLang del autor: https://github.com/edp1096/dgx_spark_init/tree/main/compose_yaml/zzz_not_use/gemma4_31b_sglang

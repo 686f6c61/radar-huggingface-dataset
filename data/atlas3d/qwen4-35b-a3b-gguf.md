@@ -2,94 +2,103 @@
 
 ## Resumen
 
-`Atlas3D/Qwen4-35B-A3B-GGUF` es una colección de cuantizaciones GGUF "zero-cleaved" del modelo `Qwen/Qwen4-35B-A3B`, publicada por Atlas3D en Hugging Face. El modelo base es un MoE multimodal (image-text-to-text) de aproximadamente 35,9 mil millones de parámetros totales, con 256 expertos enrutados por capa de los que 8 se activan por token, y una tabla de embebidos por capa (PLE) de 20,5 mil millones de parámetros que puede descargarse a RAM de CPU para reducir el consumo de VRAM a cero en ese componente.
+Atlas3D/Qwen4-35B-A3B-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Atlas3D. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35.896.231.808 parametros totales, 40 capas, 256 expertos enrutados por capa y 8 activos por token. Incluye ademas una tabla de embeddings por capa (PLE, per-layer embedding) de 20.5B parametros que el autor distribuye como archivos independientes para cargar en RAM de CPU.
 
-La relevancia de esta ficha reside en el enfoque de ingeniería del release: todas las cuantizaciones mantienen los 256 expertos vivos por capa, imponen un suelo mínimo de 3 bits en los expertos MoE para evitar la "cliff" de INT2, y protegen en alta precisión la atención, el gated delta-net (GDN), los expertos compartidos, los routers y las proyecciones de salida. Según la model card, cada fichero fue verificado en GPU real antes de la publicación (perplejidad, recall factual, código Python ejecutable, cumplimiento de JSON, recuperación de agujas en contexto largo y ajuste exacto de VRAM). La licencia es Apache-2.0, heredada del modelo base, lo que permite uso comercial.
+La relevancia de esta publicacion es que ofrece cuantizaciones "zero-cleaved" calibradas por activacion, con un minimo estricto de 3 bits para el suelo MoE (evitando el cliff de fase INT2), protegiendo en alta precision la atencion, las gated delta-net (GDN), los expertos compartidos, los routers y las proyecciones de salida. El autor afirma haber verificado cada archivo en GPU real para perplejidad, recall factual, codigo Python ejecutable, cumplimiento de JSON y recuperacion needle en contexto largo.
+
+El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales. La licencia es Apache-2.0 y el repositorio ocupa 116.8 GB. La fecha de creacion es el 4 de diciembre de 2026 y la ultima actualizacion el 8 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con gated delta-net (GDN), 40 capas, 256 expertos enrutados por capa, 8 activos por token, expertos compartidos, tabla PLE por capa |
-| Parametros totales | 35.896.231.808 (≈ 35,9 B, dato safetensors) |
-| Parametros activos | no disponible (8 expertos enrutados activos por token; total activo por token no publicado) |
-| Longitud de contexto | no disponible en la ficha base (los ejemplos usan 32.768 y 16.384 tokens; atlas-ingine hasta 49.152) |
-| Tipos de cuantizacion | Atlas-Q4_K_M, Atlas-IQ4_XS, Atlas-Q3_K_M, Atlas-IQ3_M; tablas PLE en IQ4_NL y Q8_0; MTP en Q8_0; variante FP8 sin cuantizar vía atlas-ingine |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer MoE (Mixture of Experts) con gated delta-net (GDN) y tabla PLE por capa |
+| Parametros totales | 35.896.231.808 (35.9B) |
+| Parametros activos | 8 expertos de 256 por token; tamano activo no disponible con exactitud |
+| Longitud de contexto | 32.768 tokens (ejemplo de llama-server); 49.152 tokens en ejemplo atlas-ingine; maximo no confirmado |
+| Tipos de cuantizacion | Atlas-Q4_K_M, Atlas-IQ4_XS, Atlas-Q3_K_M, Atlas-IQ3_M; PLE en IQ4_NL y Q8_0; FP8 nativo en atlas-ingine |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (trunks y tablas PLE); checkpoint origen en BF16; variante FP8 para atlas-ingine |
+| Formato de pesos | GGUF (safetensors en el modelo base; el repo es GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un transformer MoE con 40 capas y 256 expertos enrutados por capa (8 activos por token) junto a un componente gated delta-net (GDN), lo que sugiere un diseño híbrido attention/SSM. Un elemento distintivo es la tabla de embebidos de tokens por capa (PLE, per-layer token embedding) de 20,5 mil millones de parámetros, que en este release se distribuye como ficheros independientes ("split PLE") que se cargan en RAM de CPU con 0 B de VRAM, separando así el trunk cuantizado del modelo.
+El modelo base Qwen4-35B-A3B es un transformer MoE de 40 capas con 256 expertos enrutados por capa y 8 activos por token, lo que da un ratio de activacion bajo (3.125% de expertos por token). Incorpora gated delta-net (GDN), un mecanismo de atencion lineal con estado recurrente, y una tabla de embeddings por capa (PLE) de 20.5B parametros que en esta publicacion se separa en archivos independientes para cargar en RAM de CPU (0 B de VRAM en GPU). El pipeline declarado es image-text-to-text, por lo que el modelo base tiene capacidad multimodal.
 
-Sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no hay datos publicados en la información disponible. El trabajo de Atlas3D se centra en la posproducción: cuantización activación-calibrada con imatrix, conversión desde el checkpoint BF16 lossless con un commit fijado de `ggml-org/llama.cpp` (`c3e91d61a2`), y verificación en GPU de cada fichero antes del release. El motor `atlas-ingine` añade atención query-sparse (QSA) con un calendario de ensanchamiento (`128,512,2048,dense`) y recibos criptográficos "Verified Ledger".
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en la informacion proporcionada. El autor de la cuantizacion indica que la conversion se hizo directamente desde el checkpoint BF16 sin perdidas usando llama.cpp fijado en el commit c3e91d61a2, con calibracion por activacion (imatrix) y verificacion en GPU de cada archivo. La innovacion tecnica destacable de esta publicacion es la separacion de la tabla PLE en archivos intercambiables (swap-in) que se cargan en RAM de CPU, permitiendo que el trunk del modelo quepa en VRAM de GPU de consumo.
 
 ## Capacidades
 
-- Pipeline image-text-to-text: procesamiento de entrada multimodal (imagen + texto) y generación de texto conversacional.
-- Generación de texto y código Python ejecutable (verificado en GPU según la model card).
-- Cumplimiento estricto de formato JSON (raw JSON compliance), útil para salidas estructuradas.
-- Recall factual y perplejidad validados por cuantización.
-- Recuperación de información en contexto largo (needle retrieval) verificada.
-- Compatibilidad con el motor `atlas-ingine` (atención query-sparse, QSA) y con el motor `Strata` de Niko1221 de forma drop-in.
-- Módulo MTP (multi-token prediction) en Q8_0 para decodificación especulativa, incluido como fichero complementario.
-- Soporte de tool calling / agentes: no disponible explícitamente en la información proporcionada (el tag "conversational" y el uso de `--jinja` en llama-server sugieren plantillas de chat estándar).
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Generacion de codigo: el autor verifica "executable Python coding" en cada cuantizacion.
+- Cumplimiento estricto de JSON (raw JSON compliance), util para tool calling y salidas estructuradas.
+- Recuperacion en contexto largo (long-context needle retrieval) verificado por el autor.
+- Capacidades multimodales imagen-texto (pipeline image-text-to-text).
+- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion, aunque el cumplimiento JSON lo sugiere.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
+- Compatibilidad con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Chatbot local en GPU de consumo: con `Atlas-Q4_K_M` en una RTX 3090/4090 (24 GB), el trunk queda 100 % residente en VRAM y la tabla PLE en RAM de CPU, permitiendo conversaciones multimodales sin servidores en la nube.
-- Despliegue en GPU de 12 GB: `Atlas-IQ3_M` con offload de expertos MoE de capas superiores a CPU mantiene el pico de VRAM por debajo de 12 GiB, viable en una RTX 3060.
-- Portátiles con 8 GB de VRAM: `Atlas-IQ3_M` con offload ampliado de expertos (o el modo nativo FP8 LRU de atlas-ingine con mmap a NVMe) permite inferencia local en hardware muy limitado.
-- Agentes que exigen JSON estricto: la verificación de "raw JSON compliance" hace adecuado el modelo para pipelines que parsean salidas estructuradas sin postproceso tolerante.
-- Búsqueda en documentos largos (RAG / needle retrieval): la verificación de recuperación en contexto largo lo hace apto para pregunta-respuesta sobre corpus extensos.
-- Servidores de inferencia autosuficientes: `llama-server` con `--ple`, `Strata` o `atlas-ingine` permiten exponer endpoints OpenAI-compatibles en Linux o WSL2.
-- Entornos con RAM de host restringida: `atlas-ingine` Stage-2A ofrece los pesos FP8 completos (56,03 GiB) con un RSS de host acotado a 1,80 GiB y recibos verificables, útil para auditoría de integridad.
+- Despliegue en GPU de consumo de 24 GB (RTX 3090, RTX 4090): usar Atlas-Q4_K_M como trunk residente en VRAM y PLE-Q8_0 o PLE-IQ4_NL en RAM de CPU, con contexto de 32K. Adecuado para asistentes locales de codigo y conversacion.
+- Despliegue en GPU de 16 GB (RTX 4060 Ti 16G, RTX 5070 Ti): usar Atlas-IQ4_XS o Atlas-Q3_K_M con PLE-IQ4_NL para residencia casi total en VRAM.
+- Despliegue en GPU de 12 GB (RTX 3060 12G, RTX 4070): usar Atlas-IQ3_M con offload de expertos MoE superiores a CPU (`-ot`), manteniendo los 256 expertos vivos y un pico de VRAM inferior a 12 GiB.
+- Despliegue en GPU de 8 GB (RTX 4060 Laptop): usar Atlas-IQ3_M con offload mas agresivo o FP8 nativo con atlas-ingine y mmap sobre NVMe; el autor lo marca como estimado, no medido en vivo.
+- Generacion de codigo en pipelines locales: el modelo soporta salida JSON estricta y codigo Python ejecutable verificado, lo que permite integrarlo en flujos de validacion automatizada sin depender de la nube.
+- Recuperacion aumentada (RAG) con contexto largo: la ventana de 32K y la recuperacion needle verificada permiten ingerir documentos extensos en local.
+- Procesamiento multimodal imagen-texto en local: util para descripcion de imagenes, OCR asistido o QA sobre capturas, en entornos con requisitos de privacidad.
+- Inferencia con atlas-ingine en FP8 completo (56.03 GiB) con 1.80 GiB de RSS de host y atencion query-sparse (QSA) en GPU de 8, 12 o 24 GB, con recibos criptograficos Verified Ledger.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta verificaciones cualitativas por fichero (perplejidad, recall factual, código Python ejecutable, JSON raw, needle retrieval de contexto largo y ajuste de VRAM), sin números concretos ni comparativas con otros modelos.
+No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor menciona verificacion en GPU de perplejidad, recall factual, codigo Python ejecutable, cumplimiento JSON y recuperacion needle, pero no proporciona cifras.
 
 ## Requisitos de hardware
 
-- 24 GB de VRAM (RTX 3090, RTX 4090): `Atlas-Q4_K_M` (21,58 GiB, flagship) o `Atlas-IQ4_XS` (19,27 GiB, mejor para contexto largo); PLE en RAM de CPU (`PLE-Q8_0` con 64 GB de host o `PLE-IQ4_NL` con 32 GB).
-- 16 GB de VRAM (RTX 4060 Ti 16G, RTX 5070 Ti): `Atlas-IQ4_XS` o `Atlas-Q3_K_M`, con `PLE-IQ4_NL` en CPU.
-- 12 GB de VRAM (RTX 3060 12G, RTX 4070): `Atlas-IQ3_M` o `Atlas-Q3_K_M`, con offload de expertos MoE de las capas 18-39 a CPU (`-ot`), verificado ≤ 12 GiB de pico.
-- 8 GB de VRAM (RTX 4060 Laptop 8G): `Atlas-IQ3_M` con offload ampliado (estimado ≤ 7,5 GiB, no medido en vivo) o modo nativo FP8 LRU de `atlas-ingine` con mmap a NVMe.
-- RAM de host: 16-32 GB para `PLE-IQ4_NL` (10,73 GiB); 32-64+ GB para `PLE-Q8_0` (20,27 GiB).
-- Despliegue: `llama.cpp` (Linux y Windows 10/11 vía WSL2, build con soporte `qwen4exp` y `--ple`), motor `Strata` de Niko1221, y `atlas-ingine` Stage-2A (FP8 completo, Linux y WSL2 verificados en sm_86 y sm_89; builds MSVC nativos de Windows no probados).
-- Latencia y throughput: no disponibles (no se publican tokens/s ni métricas de latencia).
-- Recomendaciones prácticas: en WSL2, guardar los modelos en ext4 nativo (`~/models/...`) y nunca en el montaje 9P de `C:`; en GPU de 12 GB con compositor de escritorio, reservar 1 GiB (`--pp-vram-cap-mb 11264`).
+- VRAM estimada para inferencia (segun el autor):
+  - 24 GB: Atlas-Q4_K_M (flagship) o Atlas-IQ4_XS; PLE en RAM de CPU.
+  - 16 GB: Atlas-IQ4_XS o Atlas-Q3_K_M; PLE en RAM de CPU.
+  - 12 GB: Atlas-IQ3_M o Atlas-Q3_K_M con offload de expertos superiores a CPU; verificado <= 12 GB.
+  - 8 GB: Atlas-IQ3_M con offload ampliado (estimado <= 7.5 GiB, no medido en vivo) o FP8 nativo con atlas-ingine.
+- GPU recomendadas: RTX 3090, RTX 4090 (24 GB); RTX 4060 Ti 16G, RTX 5070 Ti (16 GB); RTX 3060 12G, RTX 4070 (12 GB); RTX 4060 Laptop 8G (8 GB). Arquitecturas verificadas: sm_86 y sm_89 en Linux y WSL2.
+- Cabe en GPU de consumo: si, con la combinacion de trunk cuantizado y PLE en RAM de CPU.
+- RAM de host: 16-32 GB para PLE-IQ4_NL (10.73 GiB); 32-64+ GB para PLE-Q8_0 (20.27 GiB).
+- Opciones de despliegue:
+  - llama.cpp (rama master con soporte nativo qwen4exp y `--ple`).
+  - Strata (builds de Niko1221 compatibles con Qwen4-35B-A3B).
+  - atlas-ingine (Stage-2A, FP8 completo con QSA y Verified Ledger).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Caracteristica | Atlas3D/Qwen4-35B-A3B-GGUF | Qwen/Qwen4-35B-A3B (base) | Alternativas comparables |
-|---|---|---|---|
-| Parametros totales | ≈ 35,9 B (35.896.231.808) | ≈ 35,9 B | no disponible |
-| Arquitectura | MoE 256 expertos/capa, 8 activos, GDN, PLE por capa | MoE 256 expertos/capa, 8 activos, GDN, PLE por capa | no disponible |
-| Formato | GGUF cuantizado (3-4 bits) + PLE split + FP8 (atlas-ingine) | BF16 lossless (safetensors) | no disponible |
-| Longitud de contexto | 16K-49K según configuración de despliegue | no disponible | no disponible |
-| Licencia | Apache-2.0 | Apache-2.0 | no disponible |
-| Diferencia clave | Cuantizaciones verificadas para GPUs de 8-24 GB, expertos 256/256 vivos, suelo 3-bit | Checkpoint original sin cuantizar | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Atlas3D/Qwen4-35B-A3B-GGUF | 35.9B totales (MoE, 8/256 activos) | 32K-49K (segun config) | Apache-2.0 | GGUF en HF, 116.8 GB |
+| Qwen/Qwen4-35B-A3B (base) | 35.9B totales | no disponible | Apache-2.0 | safetensors en HF |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible |
 
-Nota: no se dispone de datos suficientes para comparar con alternativas concretas de la misma categoría (rendimiento, benchmarks); los datos comparables no están disponibles.
+No se dispone de datos de benchmarks ni de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La configuración de 8 GB de VRAM es estimada, no medida en vivo en este release; puede requerir ajustar el índice de capa inicial del offload si el compositor de escritorio reserva VRAM adicional.
-- En Windows, los builds nativos MSVC CUDA de `atlas-ingine` no fueron probados; los caminos verificados son Linux y WSL2 con sm_86 y sm_89.
-- El uso de WSL2 sobre el montaje 9P de `C:` degrada gravemente la carga de modelos; debe usarse ext4 nativo.
-- Sesgos conocidos: no disponibles (no se documentan en la model card).
-- Riesgo de alucinación: no se cuantifica en la información disponible; solo se reportan verificaciones de recall factual por fichero cuantizado.
-- Idiomas soportados: no disponibles; no hay garantía explícita de rendimiento en castellano.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `Qwen/Qwen4-35B-A3B`.
-- La variante FP8 completa requiere 56,03 GiB de pesos: sin `atlas-ingine` con streaming/LRU, no es viable en GPUs de consumo.
-- Los trunks Q3/IQ3 imponen un suelo de 3 bits para evitar la degradación INT2, pero la pérdida de calidad respecto a Q4_K_M no está cuantificada numéricamente en la información disponible.
+- La cuantizacion a 3-4 bits puede degradar la calidad respecto al checkpoint BF16 original, especialmente en tareas de razonamiento complejo o matematicas.
+- El autor mantiene un suelo estricto de 3 bits para evitar el cliff INT2, pero no publica cifras de perplejidad que permitan cuantificar la perdida.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual.
+- Idiomas soportados no disponibles; no se puede garantizar calidad en castellano.
+- El soporte de tool calling y agentes no esta confirmado explicitamente en la model card.
+- La compatibilidad con llama.cpp requiere builds recientes con soporte `qwen4exp` y `--ple`; versiones antiguas no cargaran el modelo.
+- En WSL2, el autor advierte de no almacenar los modelos en el montaje 9P de Windows (`C:`), sino en `~/models/...` sobre ext4.
+- El despliegue en 8 GB esta marcado como estimado y no medido en vivo por el autor.
+- Los builds nativos de Windows MSVC CUDA de atlas-ingine no fueron probados; solo Linux y WSL2 estan verificados.
+- La fecha de creacion (diciembre de 2026) y la existencia de Qwen4-35B-A3B deben verificarse contra el repositorio oficial de Qwen antes de usarlo en produccion.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Qwen4-35B-A3B.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Atlas3D/Qwen4-35B-A3B-GGUF
+- Hugging Face: https://huggingface.co/Atlas3D/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor compatible Strata: https://huggingface.co/Niko1221/Strata
-- llama.cpp (referencia upstream usada, commit `c3e91d61a2`): https://github.com/ggml-org/llama.cpp
-- Paper, blog o demos adicionales: no disponibles
+- llama.cpp (upstream): https://github.com/ggml-org/llama.cpp
+- Strata (Niko1221): https://github.com/Niko1221/Strata (referencia citada en la model card; no verificada)
+- atlas-ingine: no disponible como enlace directo en la informacion proporcionada

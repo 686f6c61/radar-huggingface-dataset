@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-31B-Looping-Transformer es un ajuste fino experimental publicado por DavidAU sobre el modelo base Qwen/Qwen3.8-27B. El autor describe la intervención como una "expansión" del modelo en ubicaciones concretas de la red para crear secciones que "re-piensen" y generen planes más detallados, seguida de un entrenamiento muy ligero para corregir los defectos introducidos por el proceso manual. El resultado es un modelo de 30.825.577.520 parámetros (unos 31B, de ahí el nombre) frente a los 27B del base, empaquetado en safetensors y bfloat16 con un repositorio de 61,7 GB.
+Qwen3.8-31B-Looping-Transformer es un fine-tune experimental publicado por DavidAU sobre el modelo base Qwen/Qwen3.8-27B. Su particularidad es una expansión manual de la arquitectura hasta los 30.825.577.520 parámetros (unos 30,8 mil millones, de ahí el nombre comercial "31B") mediante la inserción de secciones adicionales de cómputo en puntos concretos de la red, lo que el autor denomina "looping transformer": la idea es crear zonas donde el modelo pueda "re-pensar" y profundizar en planes y detalles críticos antes de generar la respuesta final.
 
-La ficha del autor lo etiqueta como "looping-transformer", "abliterated", "heretic", "uncensored" y "ARA", y lo presenta como un prototipo funcional pero experimental: el propio autor advierte de que hay que probarlo con cuidado para cada caso de uso y de que el modelo tiene "un punto de vista diferente" sobre las cosas. La pipeline declarada es image-text-to-text, aunque la model card no documenta ninguna capacidad de visión real; el uso descrito es exclusivamente conversacional y de generación de texto.
+El modelo se distribuye como un fine-tune multietapa con un tune muy ligero para corregir los defectos introducidos por la manipulación estructural, y se ofrece en dos ramas: una base y otra "abliterated/heretic/uncensored" (sin rechazos de contenido). Incorpora además un sistema propietario de instrucciones y modos de razonamiento (27 modos de razonamiento, 27 modos instruct, 15 "AI Constructs" y 5 "Super AI Constructs") que se activan escribiendo `help` en el chat.
 
-Su relevancia es acotada: no es un modelo de referencia ni compite en benchmarks públicos, sino una variante de nicho orientada a generación creativa sin filtros, roleplay y razonamiento extendido, con un sistema propietario de "constructos" (prompts de sistema preconfigurados) que el autor denomina Turbo Brilliance 50X. La licencia declarada es Apache 2.0.
+Es relevante ahora por dos motivos: primero, porque explora una vía poco habitual (modificar el grafo del transformer en lugar de solo reentrenar) para mejorar el razonamiento sin disparar el coste de inferencia de forma lineal; segundo, porque su pipeline declarado es `image-text-to-text` sobre una familia Qwen3.8, lo que sugiere capacidades multimodales heredadas del base. El autor advierte explícitamente que es un prototipo "funcional pero experimental" y recomienda probarlo con cuidado antes de llevarlo a producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso derivado de Qwen3.8-27B con expansión manual de capas/secciones ("looping transformer"); detalles exactos no disponibles |
-| Parametros totales | 30.825.577.520 (unos 31B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256k máximo según el autor; mínimo recomendado 32k, sugerido 64k-128k |
-| Tipos de cuantizacion | bfloat16 en el repo principal; el autor menciona GGUF Q4_K_S y cuantizaciones publicadas en el árbol del repositorio, sin listado completo disponible |
+| Arquitectura | Transformer denso (Qwen3.8) con expansión estructural "looping transformer" (secciones insertadas para re-cómputo); pipeline declarado image-text-to-text |
+| Parámetros totales | 30.825.577.520 (≈30,8B) |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 256k máximo según el autor; mínimo recomendado 32k, óptimo 64k–128k |
+| Tipos de cuantización | GGUF (quants publicados en el árbol del modelo, p. ej. Q4KS mencionado); pesos base en bfloat16 |
 | Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (16 idiomas declarados en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF en repos derivados |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 61,7 GB); GGUF para los quants |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B, un transformer denso, y según las notas de desarrollo del autor se le aplicó una expansión estructural en puntos concretos de la red para insertar secciones adicionales de "ponderación" que permiten al modelo repensar y producir planes y salidas más detalladas. Ese proceso manual introduce defectos, que el autor corrige con un "entrenamiento muy ligero" de una sola etapa (Stage 1), descrito como multi-stage tuning con técnicas etiquetadas como "Cold Fusion" y "GAIN Training", sin que la model card detalle hiperparámetros, número de tokens de entrenamiento ni composición del dataset.
+La base es un transformer denso de la familia Qwen3.8 (27B en origen). El autor expande manualmente el modelo hasta ~30,8B parámetros insertando secciones adicionales en ubicaciones específicas de la red para que el modelo pueda "ponderar" y "re-ponderar" información, generando planes más detallados y respuestas más profundas. Según las notas de desarrollo, el efecto observado en pruebas es un razonamiento más profundo y respuestas más verbosas, aunque con glitches menores en la versión sin entrenar (repetición de palabras, salidas complejas que requieren "continuar").
 
-Existen dos ramas: una base sin entrenar y una rama "ablit/heretic/uncensored" entrenada, que es la que el autor está desarrollando de forma prioritaria. La técnica de abliteration elimina direcciones de activación asociadas al rechazo, y el etiquetado "heretic" y "ARA" apunta al mismo objetivo de reducir los filtros de seguridad del modelo base. No se documenta el uso de RLHF o DPO, ni innovaciones como decodificación especulativa o atención lineal. El autor reporta que la expansión produce efectos positivos en pruebas internas: respuestas más profundas, mayor utilidad en contexto y razonamiento más verboso, aunque también repeticiones de palabras y fallos menores en la versión sin entrenar.
+El entrenamiento es deliberadamente muy ligero ("very light tune") y multietapa: la etapa 1 corrige los defectos causados por la manipulación estructural manteniendo la funcionalidad, e incluye una variante "abliterated" (eliminación de la dirección de rechazo) sobre la rama heretic/uncensored. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO. El autor menciona técnicas propias como "Cold Fusion", "GAIN Training" y "Multi-stage tuning", y el uso de Unsloth en el pipeline, aunque sin detallar su funcionamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto largo (hasta 256k tokens).
-- Razonamiento extendido con modos de "thinking": el autor declara 27 modos de razonamiento, 27 modos instruct y 9 modos de razonamiento "xhigh".
-- Generación de código y tareas de agente, a través del constructo "Coder AI Construct" y del "Agent AI Construct".
-- Escritura creativa en todos los géneros: ficción, relato, roleplay y escritura creativa en general.
-- Sistema de "AI Constructs" (15 declarados, 5 de ellos "Super AI Constructs"): prompts de sistema preconfigurados que se activan escribiendo `help` en el chat; incluyen Brainstorm, Brainstorm Business, Universal Teacher, Agent y Coder.
-- Capacidades multilingües en 16 idiomas declarados (árabe, chino, inglés, francés, alemán, hindi, indonesio, italiano, japonés, coreano, polaco, portugués, ruso, español, tailandés y vietnamita).
-- Salidas sin filtros de rechazo en la rama abliterated/uncensored.
-- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible, aunque el autor recomienda temperatura 0,6-0,7 para herramientas y agentes.
-- Capacidad de visión: no disponible pese a la pipeline image-text-to-text declarada.
+- Generación de texto y razonamiento profundo, con modo "thinking" y 27 modos de razonamiento preconfigurados (incluidos 9 modos "Xhigh reasoning").
+- 27 modos instruct y un sistema de "AI Constructs" (15 generales + 5 "Super AI Constructs": Brainstorm, Brainstorm Business, Universal Teacher, Agent y Coder) activables escribiendo `help` en el chat.
+- Generación de código y tareas de programación a través del construct "Coder".
+- Capacidades multimodales heredadas: el pipeline declarado es image-text-to-text (entrada de imagen y texto), aunque el autor no detalla el alcance exacto de la visión en la información disponible.
+- Escritura creativa, ficción, roleplaying y todos los géneros literarios, con énfasis explícito en la rama uncensored.
+- Soporte multilingüe en 16 idiomas (árabe, chino, inglés, francés, alemán, hindi, indonesio, italiano, japonés, coreano, polaco, portugués, ruso, español, tailandés y vietnamita).
+- Comportamiento sin rechazos (abliterated/uncensored) en la rama heretic.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible, aunque el construct "Agent" y los ajustes recomendados para tools/agents (temp 0,6–0,7) apuntan a uso agéntico.
 
 ## Casos de uso
 
-- Escritura creativa y ficción larga: con 256k tokens de contexto y modos de razonamiento extendido, el modelo puede mantener arcos narrativos y consistencia de personajes en novelas o series de relatos, que es el uso principal que promociona el autor.
-- Roleplay y simulación de personajes: la rama uncensored y los constructos de personalidad permiten diálogos sin las restricciones del modelo base, adecuado para prototipos de videojuegos o entrenamiento de guionistas.
-- Ideación de negocio y planificación estratégica: el constructo "Brainstorm Business" genera planes de negocio con tablas y estructura, como muestra el ejemplo de plan para un food truck en Las Vegas incluido en la model card.
-- Generación de código asistida: el "Coder AI Construct" y la temperatura recomendada de 0,6-0,7 para agentes permiten integrarlo en asistentes de programación, aunque sin benchmarks que respalden su calidad frente al base.
-- Docencia y explicación de conceptos: el "Universal Teacher AI Construct" está pensado para generar material explicativo y desglosar temas complejos en varios idiomas.
-- Agentes multi-paso: el "Agent AI Construct" y el contexto de 128k permiten encadenar tareas con historial largo, útil para automatizaciones internas donde no se requiere cumplimiento estricto.
-- Experimentación en investigación sobre arquitecturas: al ser un prototipo de "looping transformer" con pesos abiertos, sirve para estudiar el efecto de expandir capas de un transformer denso sobre el razonamiento.
+- Razonamiento multi-paso y planificación: las secciones "looping" permiten al modelo re-ponderar planes complejos antes de responder, lo que encaja en tareas de descomposición de problemas y generación de planes detallados con contexto de 64k–128k tokens.
+- Generación de código en producción: el construct "Coder" y los 27 modos instruct permiten adaptar el estilo de salida a pipelines de CI/CD, revisión de código o generación de tests, con temperatura recomendada de 0,6–0,7 para uso con herramientas.
+- Agentes autónomos: el construct "Agent" y la ventana de hasta 256k tokens facilitan conversaciones multi-turno con historial largo y llamadas a herramientas en flujos de automatización.
+- Escritura creativa y ficción: la rama uncensored y los modos de escritura por géneros están pensados para generación de relatos, novelas y roleplaying sin filtros de contenido, con respuestas más detalladas gracias a la expansión estructural.
+- Asistencia educativa: el construct "Universal Teacher" permite configurar el modelo como tutor que explica conceptos con distintos niveles de profundidad, apoyándose en los modos de razonamiento para adaptar la explicación.
+- Brainstorming de negocio: el construct "Brainstorm Business" está orientado a generar ideas, análisis y propuestas en contextos empresariales, con el modo de razonamiento profundo para evaluar alternativas.
+- Investigación sobre arquitecturas: al ser un prototipo abierto (Apache 2.0) con pesos safetensors, sirve como banco de pruebas para estudiar el efecto de insertar secciones de re-cómputo en transformers densos.
+- Procesamiento multimodal: al declarar pipeline image-text-to-text, puede emplearse en tareas de descripción de imágenes o razonamiento sobre documentos con figuras, aunque el alcance real debe validarse.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona pruebas internas de generación y comparaciones cualitativas entre la versión sin entrenar y la entrenada, pero no aporta cifras de MMLU, HumanEval, GSM8K ni de ningún otro conjunto estándar.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona que está "benching changes" y que las pruebas iniciales muestran efectos positivos (ejemplos más profundos, respuestas más útiles en contexto, mayor verbosidad), pero no aporta cifras de MMLU, HumanEval, GSM8K ni comparativas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM para bfloat16: aproximadamente 62 GB solo para pesos, más KV cache; requiere 80 GB o más para contexto largo (A100 80GB, H100 80GB, o dos GPU de 48 GB).
-- Cuantización Q4_K_S en GGUF: alrededor de 17-18 GB de pesos, viable en una RTX 4090 de 24 GB con contexto moderado; con 64k-128k de contexto el KV cache puede exceder la VRAM disponible.
-- Cuantizaciones Q8: unos 33 GB, necesitan 48 GB de VRAM (A6000, A100 40GB justo, L40S).
-- Consumer GPU: cabe en RTX 4090, RTX 3090 y RTX 5090 solo en cuantizaciones de 4-5 bits; no cabe en GPU de 16 GB o menos.
-- Despliegue: transformers para bfloat16; llama.cpp u Ollama para GGUF; vLLM y TGI no están documentados para esta arquitectura modificada y podrían no soportarla.
-- Latencia y throughput: no disponibles. El autor advierte de que las cuantizaciones Q4 limitan la calidad y que el modo de razonamiento "medium" es el usado en sus ejemplos, no el "xhigh".
+- VRAM estimada para inferencia en bfloat16: ~61,7 GB solo para pesos (30,8B × 2 bytes), más overhead de KV cache; requiere GPUs de 80 GB (A100, H100) o multi-GPU.
+- Cuantización Q8: ~31 GB, cabe en una RTX 5090 (32 GB) o A100 40 GB con contexto moderado.
+- Cuantización Q4 (p. ej. Q4KS): ~16–18 GB, cabe en RTX 4090 (24 GB) y en GPUs consumer de 16 GB con contexto reducido; el autor confirma que algunos prompts funcionan "perfectamente incluso en Q4KS".
+- Contexto: a 64k–128k tokens el KV cache crece de forma significativa; para contexto completo de 256k se recomienda hardware de datacenter con memoria abundante.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp/Ollama/LM Studio para GGUF, y potencialmente vLLM/TGI si la arquitectura modificada es compatible (no confirmado).
+- Ajustes recomendados por el autor: temp 1 (0,6–0,7 para tools/agents), top_k 64, top_p 0,95, min_p 0,05, repetition penalty desactivada.
+- Latencia y throughput: no disponibles; la expansión estructural añade cómputo extra por token, por lo que se espera un throughput inferior al del Qwen3.8-27B base, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3.8-31B-Looping-Transformer | 30,8B | 256k | Apache 2.0 | Prototipo experimental, sin benchmarks, rama uncensored |
-| Qwen3.8-27B (base) | 27B | No disponible en la informacion | Apache 2.0 | Modelo original, con filtros de seguridad y sin expansión |
-| Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x | 27B | No disponible en la informacion | Apache 2.0 | Variante del mismo autor sin expansión, con el sistema Turbo Brilliance 50X completo |
-| Qwen3.8-40B-Ultimate | 40B | No disponible en la informacion | Apache 2.0 | Proyecto en desarrollo del mismo autor, mayor tamaño |
+| Qwen3.8-31B-Looping-Transformer | 30,8B | 256k | Apache 2.0 | Expansión estructural experimental, rama uncensored, 27 modos de razonamiento |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible en la información | Apache 2.0 (según base) | Modelo original sin modificar; referencia directa de comparación |
+| Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x | 27B | no disponible | Apache 2.0 | Otro fine-tune del mismo autor con sistema Turbo Brilliance y 21 constructs AGI |
+| Qwen4-35B-A3B-Turbo-Brilliance-V2.0 | 35B totales (A3B, MoE) | no disponible | no disponible | Alternativa MoE del mismo autor, con solo ~3B activos |
 
-La comparación con modelos de otros autores no está disponible en la información proporcionada; no se aportan datos de rendimiento que permitan situarlo frente a alternativas de la misma categoría.
+La comparación numérica de rendimiento entre estos modelos no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor pide probarlo con cuidado y advierte de fallos menores, repeticiones y glitches en algunas salidas complejas, incluso en la versión entrenada.
-- Sin benchmarks: no hay evidencia cuantitativa de calidad; no debe asumirse que supera al Qwen3.8-27B base en tareas estándar.
-- Rama abliterated/uncensored: elimina deliberadamente los mecanismos de rechazo, lo que implica riesgo alto de generar contenido ofensivo, ilegal o dañino; no es apto para aplicaciones de cara al público sin capas de moderación externas.
-- Sesgos: no documentados por el autor; al derivar de Qwen3.8-27B hereda los sesgos del base y los amplifica al eliminar los filtros.
-- Riesgo de alucinación: elevado en un modelo ajustado para ser más verboso y "repensar" en secciones expandidas, sin datos de evaluación que lo acoten.
-- Contexto: el máximo de 256k es una declaración del autor; no hay verificación independiente ni pruebas de recuperación en contexto largo.
-- Idiomas: la model card declara 16 idiomas, pero la metadata de Hugging Face solo lista inglés; el rendimiento real en español u otros idiomas no está verificado.
-- Licencia: Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado sin filtros.
-- Compatibilidad: la modificación arquitectónica puede romper herramientas estándar (vLLM, TGI); conviene validar el despliegue antes de producción.
+- Modelo explícitamente experimental: el autor advierte de glitches menores (repetición de palabras, salidas complejas que requieren "continuar") incluso tras el tune ligero; probar a fondo antes de producción.
+- La rama abliterated/uncensored elimina los rechazos de contenido, lo que implica riesgos de generar material inapropiado, dañino o no alineado con políticas de uso; no apta para aplicaciones dirigidas al público general sin filtros adicionales.
+- Sesgos: al derivar de Qwen3.8 y entrenarse con tune ligero, hereda los sesgos del base y no se documenta ningún proceso de mitigación específico.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; la mayor verbosidad y profundidad de razonamiento puede aumentar la confianza en respuestas incorrectas.
+- La arquitectura modificada ("looping") puede no ser compatible con todos los frameworks de inferencia y herramientas de cuantización estándar; verificar compatibilidad con vLLM, TGI o llama.cpp antes de desplegar.
+- El pipeline declarado image-text-to-text no está detallado en la model card; las capacidades de visión deben validarse empíricamente.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y recomienda leer las notas del proyecto antes de usar.
+- El sistema de constructs y modos se activa con comandos de chat (`help`), lo que añade complejidad operativa y puede no ser adecuado para APIs programáticas sin adaptación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DavidAU/Qwen3.8-31B-Looping-Transformer
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Documentación de uso y Turbo Brilliance 50X V2: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
+- Proyecto Qwen3.8-27B-Ultimate: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate
 - Perfil del autor: https://huggingface.co/DavidAU
 - Colecciones del autor: https://huggingface.co/DavidAU/collections
-- Documentación de uso y sistema Turbo Brilliance 50X: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
-- Colección Turbo Brilliance AI Constructs 50X: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
-- Proyecto Qwen3.8-27B-Ultimate: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate
-- Proyecto Qwen3.8-40B-Ultimate: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- FAQs y soporte: https://huggingface.co/DavidAU/support
+- Colección Turbo Brilliance AI Constructs: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct

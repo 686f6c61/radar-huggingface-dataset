@@ -59,19 +59,19 @@
   "benchmarks": [
     {
       "task": "Dictation cleanup",
-      "dataset": "Petal cleanup held-out set (200 transcripts)",
-      "metric": "Word similarity to reference (all)",
-      "value": 0.834
+      "dataset": "Petal real dictations, held out (120)",
+      "metric": "Error-free outputs (judged)",
+      "value": 0.47
     },
     {
       "task": "Dictation cleanup",
-      "dataset": "Petal cleanup held-out set (200 transcripts)",
-      "metric": "Word similarity to reference (rambles, 80+ words)",
-      "value": 0.704
+      "dataset": "Petal real dictations, held out (120)",
+      "metric": "Output length on rambles of 80+ words",
+      "value": 0.55
     },
     {
       "task": "Dictation cleanup",
-      "dataset": "Petal cleanup held-out set (200 transcripts)",
+      "dataset": "Petal real dictations, held out (120)",
       "metric": "Replies instead of cleanup",
       "value": 0
     }

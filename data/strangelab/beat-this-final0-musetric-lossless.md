@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Beat This! final0 es un modelo de seguimiento de pulsos y tiempos fuertes (beat tracking y downbeat tracking) para audio musical, empaquetado en formato ONNX para inferencia offline. El modelo original fue entrenado por el grupo de investigación en Computer Perception and Intelligent Music Processing de la JKU Linz (Universidad Johannes Kepler de Linz) y exportado a ONNX por el proyecto Musetric para su motor de ritmo basado en WebGPU. Este repositorio concreto, publicado por el usuario strangelab, no contiene un modelo nuevo: es un reempaquetado de los tres ficheros de ritmo que Musetric descarga habitualmente (grafo ONNX, banco de filtros mel y configuración), comprimidos en un archivo tar.xz de 89,81 MB frente a los 190,91 MB originales.
+Beat This! final0 es un modelo de seguimiento de pulso y downbeat (beat tracking y downbeat tracking) para audio musical, empaquetado por el usuario Strange Lab a partir del modelo ONNX original de Musetric, que a su vez deriva del trabajo de investigacion del grupo CPJKU de la Universidad Johannes Kepler de Linz. El modelo resuelve la tarea de detectar la posicion temporal de los pulsos musicales y de los acentos de compas (downbeats) en una grabacion, una tarea clasica de recuperacion de informacion musical (MIR) con aplicaciones en sincronizacion, edicion y analisis automatico.
 
-La relevancia de este artefacto es logística, no algorítmica. Reduce en 101,10 MB (53,0 %) la transferencia inicial necesaria para una instalación limpia de la aplicación de escritorio Musetric, manteniendo intactos los hashes SHA-256 fijados por la aplicación. No se publican en la información disponible datos sobre arquitectura interna, número de parámetros, longitud de contexto (concepto poco aplicable a un modelo de clasificación de audio por tramas) ni composición del conjunto de entrenamiento.
+Este repositorio no contiene pesos nuevos ni un reentrenamiento: es un paquete de distribucion que agrupa los tres ficheros de ritmo que la aplicacion de escritorio Musetric descarga habitualmente (el grafo ONNX, el banco de filtros mel y la configuracion) en un unico archivo tar.xz de 89,81 MB, frente a los 190,91 MB de la descarga original, con un ahorro del 53,0% en la primera transferencia. Los tres ficheros extraidos coinciden con los hashes SHA-256 fijados por Musetric.
 
-El modelo es de tipo audio-classification con pipeline_tag `audio-classification` y etiquetas de beat-tracking, downbeat-tracking y music-information-retrieval. Su función es analizar una señal de audio y producir instantes de pulso y de tiempo fuerte, tarea clásica de MIR (Music Information Retrieval) útil para alineación rítmica, edición musical asistida y análisis estructural de grabaciones.
+La relevancia es practica: facilita la instalacion offline de Musetric en macOS, Linux y Windows sin depender de la descarga remota, y sirve como ejemplo de empaquetado reproducible de un modelo ONNX para inferencia en el navegador mediante WebGPU. La arquitectura subyacente es la del modelo original Beat This!, exportada a ONNX, no documentada en detalle en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (grafo ONNX; el autor no detalla la topología interna) |
+| Arquitectura | Red neuronal para beat/downbeat tracking exportada a ONNX (detalles internos no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de clasificación por tramas de audio, no generativo) |
-| Tipos de cuantizacion | no disponible (se distribuye el grafo ONNX original sin recuantizar) |
-| Idiomas soportados | no disponible (la tarea es sobre audio musical, independiente del idioma) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa ventanas de audio; sin contexto de texto) |
+| Tipos de cuantizacion | no disponible (se distribuye el grafo ONNX original sin cuantizar) |
+| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (grafo `beat_this.onnx`), más banco de filtros mel y fichero de configuración |
-| Tamano del artefacto | 89,81 MB comprimido (tar.xz); 190,91 MB expandido |
-| SHA-256 del archivo | `ddc2aa610bfe99f20d8ef52e87e8c16e849898727cfef6071c75b9718ddf2898` |
-| Modelo base | musetric/beat-this-onnx (revisión `25308706dda545c0d5950065bb0604ad71bcf1f5`) |
+| Formato de pesos | ONNX (beat_this.onnx), mas banco de filtros mel y fichero de configuracion |
+| Tamano del paquete | 89,81 MB comprimido (tar.xz); 190,91 MB extraido |
+| SHA-256 del archivo | ddc2aa610bfe99f20d8ef52e87e8c16e849898727cfef6071c75b9718ddf2898 |
+| Modelo base | musetric/beat-this-onnx (revision 25308706dda545c0d5950065bb0604ad71bcf1f5) |
 | Pipeline | audio-classification |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo. Se sabe que el artefacto es un grafo ONNX exportado por Musetric desde el modelo original de JKU Linz, acompañado de un banco de filtros mel y un fichero de configuración que forman el contrato de ejecución del motor de ritmo. El modelo se ejecuta mediante un motor nativo en Rust y, en el caso de la aplicación de escritorio, a través de un motor WebGPU para Chrome. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de ajuste fino con refuerzo o preferencias; tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
+La arquitectura interna del modelo no se detalla en la informacion disponible. Lo que si se documenta es el contrato de ejecucion: el paquete contiene un grafo ONNX (`beat_this.onnx`), un banco de filtros mel y un fichero de configuracion, que Musetric ejecuta mediante su motor de ritmo basado en Chrome WebGPU. El modelo original fue entrenado por los investigadores de Beat This! en la Universidad Johannes Kepler de Linz (repositorio CPJKU/beat_this); Musetric lo exporto a ONNX para WebGPU y Strange Lab lo reempaqueto para su transferencia.
 
-El reempaquetado no altera el grafo: según la model card, los tres ficheros extraídos coinciden con los hashes SHA-256 fijados por Musetric, de modo que las predicciones de beat y downbeat son idénticas a las del modelo original. La verificación reportada cubre macOS: extracción en unos siete segundos en un Apple M4 y reproducción exacta de todos los tiempos de beat y downbeat del modelo original en tres grabaciones de 25, 46 y 120 segundos, con la red desactivada.
+No hay informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino especificas. El autor declara que el paquete no modifica el modelo: las predicciones de beat y downbeat y el coste de inferencia son los del grafo original. La innovacion destacable de este repositorio es de empaquetado y verificacion, no de modelado: compresion sin perdida de los tres ficheros, comprobacion de hashes SHA-256 contra la revision fijada por la aplicacion y validacion de que el cargador nativo en Rust acepta los ficheros con la red desactivada.
 
 ## Capacidades
 
-- Seguimiento de pulsos (beat tracking) sobre audio musical: identifica los instantes de pulso rítmico.
-- Seguimiento de tiempos fuertes (downbeat tracking): marca el primer pulso de cada compás.
-- Inferencia offline: el paquete está pensado para ejecutarse sin conexión de red una vez extraído.
-- Ejecución en WebGPU mediante el motor de ritmo de Musetric en Chrome.
-- Integración con el cargador de caché nativo en Rust de la aplicación, que valida los ficheros antes de usarlos.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo, por tratarse de un modelo de clasificación de audio.
+- Seguimiento de pulso (beat tracking) sobre audio musical: devuelve las marcas temporales de los pulsos.
+- Seguimiento de downbeat (downbeat tracking): identifica los acentos de compas dentro de la metrica.
+- Inferencia offline: el paquete esta pensado para funcionar sin conexion de red una vez extraido en el directorio de modelos de Musetric.
+- Ejecucion en navegador mediante WebGPU a traves del motor de ritmo de Musetric.
+- Procesamiento de grabaciones de distinta duracion; la validacion documentada cubre pistas de 25, 46 y 120 segundos.
+- No soporta generacion de texto, codigo, matematicas, vision, tool calling ni razonamiento multi-paso: es un clasificador de audio especializado.
 
 ## Casos de uso
 
-- Análisis rítmico en producción musical asistida: extraer pulsos y tiempos fuertes de una grabación para alinear bucles, cuantizar tomas o generar mapas de tempo; el modelo está entrenado específicamente para esta tarea y se ejecuta offline.
-- Instalación limpia de Musetric en macOS: descargar el archivo comprimido y extraerlo en `~/Library/Application Support/Musetric/models`, reduciendo la transferencia inicial de 190,91 MB a 89,81 MB.
-- Despliegue en Linux: extraer en `${XDG_DATA_HOME:-$HOME/.local/share}/Musetric/models` siguiendo la ruta documentada por la aplicación.
-- Despliegue en Windows: extraer en `%LOCALAPPDATA%\Musetric\models` con un descompresor compatible con XZ, dejando el grafo en `models/beat-this-onnx/beat_this.onnx`.
-- Sincronización audiovisual: usar los tiempos de beat y downbeat para cortar vídeo o animaciones al ritmo de la música en herramientas de edición que consuman el grafo ONNX.
-- Análisis estructural de catálogos musicales: procesar lotes de grabaciones en local para obtener mapas rítmicos sin enviar audio a servicios externos, algo relevante por privacidad y por coste de ancho de banda.
-- Investigación en MIR: servir como referencia reproducible del modelo Beat This! de JKU Linz en experimentos que requieran el grafo ONNX original con hashes verificados.
+- Instalacion offline de Musetric: extraer el archivo en el directorio de modelos de la aplicacion (`~/Library/Application Support/Musetric/models` en macOS, `${XDG_DATA_HOME:-$HOME/.local/share}/Musetric/models` en Linux, `%LOCALAPPDATA%\Musetric\models` en Windows) permite analizar el ritmo de grabaciones sin descargar los 190,91 MB originales.
+- Despliegue en entornos con ancho de banda limitado: el ahorro del 53,0% en la primera transferencia reduce el coste de distribucion en instalaciones masivas o en redes restringidas.
+- Verificacion de integridad en pipelines de CI: el SHA-256 publicado y los hashes fijados por la aplicacion permiten comprobar de forma automatizada que los artefactos desplegados son los esperados.
+- Analisis ritmico en aplicaciones de escritorio de edicion musical: el modelo proporciona las marcas de beat y downbeat que la aplicacion usa para alinear, cuantizar o sincronizar material de audio.
+- Prototipado de herramientas MIR en el navegador: al ejecutarse sobre WebGPU, sirve para experimentar con deteccion de pulso en aplicaciones web sin backend de inferencia.
+- Reproducibilidad de experimentos: al fijar la revision del modelo base y los hashes, investigadores pueden replicar exactamente las predicciones de un estudio previo.
+- Referencia de empaquetado de modelos ONNX: el repositorio documenta un patron replicable para comprimir, verificar y distribuir artefactos de inferencia junto a una aplicacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una verificación funcional: reproducción exacta de todos los tiempos de beat y downbeat del modelo original en tres grabaciones de 25, 46 y 120 segundos, y una extracción de unos siete segundos en un Apple M4. No se aportan cifras de F-measure, accuracy ni latencia de inferencia.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente documenta una validacion funcional: con la red desactivada, el motor de ritmo WebGPU de Musetric reprodujo todas las marcas de beat y downbeat del modelo original en tres grabaciones de 25, 46 y 120 segundos. La extraccion del archivo en un directorio vacio tardo unos siete segundos en un Apple M4. No se aportan cifras de precision (F-measure, CMLt, AMLt) ni de latencia o throughput de inferencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de un grafo ONNX de clasificación de audio, el consumo depende del tamaño del grafo y de la longitud de las ventanas de audio procesadas, datos que no se publican.
-- GPU recomendadas: no disponible. La model card solo menciona ejecución mediante WebGPU en Chrome y mediante el motor nativo en Rust de Musetric.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; la verificación reportada se hizo en un Apple M4.
-- Opciones de despliegue: ONNX Runtime a través de la aplicación Musetric (motor nativo en Rust y motor WebGPU en Chrome). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. Solo se indica que la extracción del archivo tardó unos siete segundos en un Apple M4.
-- Espacio en disco: reservar espacio para el archivo comprimido y para los 190,91 MB de ficheros extraídos durante la instalación.
+- VRAM estimada: no disponible; el modelo se ejecuta como grafo ONNX y su huella de memoria no se documenta.
+- GPU recomendadas: no disponible; el motor de referencia usa Chrome WebGPU, por lo que se apoya en la GPU del sistema a traves del navegador.
+- Compatibilidad con GPU de consumo: no confirmada de forma explicita; la validacion se realizo en un Apple M4, lo que sugiere que el modelo es ligero, pero no se detallan requisitos minimos.
+- Opciones de despliegue: el cargador nativo en Rust de Musetric (cache loader) y el motor de ritmo WebGPU de la propia aplicacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. Solo se documenta el tiempo de extraccion del archivo (unos siete segundos en Apple M4) y la duracion de las pistas de validacion (25, 46 y 120 segundos).
+- Espacio en disco: prever espacio para el archivo comprimido y para los 190,91 MB de ficheros extraidos durante la instalacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano | Tarea | Licencia | Notas |
+| Modelo | Tipo | Formato | Tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| strangelab/beat-this-final0-musetric-lossless | ONNX empaquetado en tar.xz | 89,81 MB comprimido / 190,91 MB expandido | Beat y downbeat tracking | MIT | Reempaquetado de musetric/beat-this-onnx con hashes verificados |
-| musetric/beat-this-onnx | ONNX | 190,91 MB (tres ficheros) | Beat y downbeat tracking | MIT | Exportación original a ONNX; modelo base de este repositorio |
-| Modelo original Beat This! de JKU Linz | no disponible en la información proporcionada | no disponible | Beat y downbeat tracking | MIT (según la model card) | Entrenado por el grupo de JKU Linz; referencia algorítmica del paquete |
+| strangelab/beat-this-final0-musetric-lossless | Beat/downbeat tracking | ONNX empaquetado | 89,81 MB comprimido / 190,91 MB extraido | MIT | Paquete de distribucion verificado con hashes |
+| musetric/beat-this-onnx | Beat/downbeat tracking | ONNX | no disponible | MIT (segun modelo base) | Modelo base directo de este repositorio |
+| CPJKU/beat_this | Beat/downbeat tracking | no disponible | no disponible | MIT (segun aviso incluido) | Implementacion y entrenamiento originales de los investigadores de JKU Linz |
 
-No se dispone de datos de rendimiento comparado entre estas variantes más allá de la equivalencia funcional declarada (mismos tiempos de beat y downbeat en las tres grabaciones de prueba).
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; las tres comparten el mismo grafo subyacente y, por tanto, las mismas predicciones segun el autor.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un ajuste fino: es un reempaquetado de ficheros existentes; el tamaño instalado, las predicciones y el coste de inferencia son los del grafo original.
-- La verificación funcional reportada cubre únicamente macOS; las rutas de Windows y Linux provienen de la documentación de la aplicación, no de pruebas del autor del paquete.
-- Una futura versión de Musetric puede fijar ficheros distintos, lo que invalidaría la utilidad de este paquete para esa versión.
-- El paquete está atado a una revisión concreta del modelo base (`25308706dda545c0d5950065bb0604ad71bcf1f5`); no se garantiza compatibilidad con otras revisiones.
-- No se documentan sesgos, tasas de alucinación ni comportamiento en géneros musicales concretos; al ser un modelo de clasificación de audio, el riesgo de alucinación en el sentido de los modelos generativos no aplica, pero sí el de predicciones erróneas en música con tempo ambiguo o compases irregulares.
-- No hay información sobre rendimiento en idiomas ni sobre sesgos culturales en la definición de pulso y compás.
-- La licencia MIT permite uso comercial, pero deben conservarse los avisos de copyright incluidos en el archivo (los de JKU Linz y los de Musetric).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- El repositorio no aporta ninguna mejora de calidad: el tamano instalado, las predicciones de beat y el trabajo de inferencia son identicos a los del grafo original.
+- Una futura version de Musetric puede fijar ficheros distintos, en cuyo caso este paquete dejaria de coincidir con la revision esperada por la aplicacion.
+- La validacion documentada cubre unicamente macOS; las rutas de Windows y Linux provienen de la documentacion de la aplicacion y no se han verificado en este paquete.
+- No hay informacion sobre sesgos del modelo, riesgo de alucinacion (no aplica a generacion de texto, pero si a falsos positivos o negativos en la deteccion de pulsos) ni sobre el rendimiento en generos musicales concretos.
+- No se documentan limitaciones de duracion de audio, tempo, metrica ni calidad de grabacion.
+- La licencia MIT permite uso comercial, pero se deben conservar los dos avisos MIT incluidos en el archivo (modelo original y empaquetado).
+- Es imprescindible cerrar la aplicacion antes de extraer los ficheros y disponer de un extractor compatible con XZ en Windows.
+- No debe confundirse este repositorio con un modelo entrenado por Strange Lab: es un artefacto de distribucion de terceros sobre el trabajo de JKU Linz y Musetric.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/strangelab/beat-this-final0-musetric-lossless
 - Modelo base en Hugging Face: https://huggingface.co/musetric/beat-this-onnx/tree/25308706dda545c0d5950065bb0604ad71bcf1f5
-- Pin verificado de la aplicación Musetric: https://github.com/popelenkow/musetric/blob/3009c082df39a533a327b527c7885bc239d19f3f/packages/ai/src/runtime/rhythm/pin.json
-- Directorios de datos de la aplicación de escritorio: https://github.com/popelenkow/musetric/blob/3009c082df39a533a327b527c7885bc239d19f3f/packages/app/readme.md#data
-- Verificación de caché de la aplicación: https://github.com/popelenkow/musetric/blob/3009c082df39a533a327b527c7885bc239d19f3f/packages/server/crates/gpu/src/cache.rs#L303
-- Modelo y autores originales (JKU Linz): https://github.com/CPJKU/beat_this
+- Revision fijada por la aplicacion (pin.json): https://github.com/popelenkow/musetric/blob/3009c082df39a533a327b527c7885bc239d19f3f/packages/ai/src/runtime/rhythm/pin.json
+- Directorios de datos de la aplicacion de escritorio: https://github.com/popelenkow/musetric/blob/3009c082df39a533a327b527c7885bc239d19f3f/packages/app/readme.md#data
+- Verificacion de cache de la aplicacion: https://github.com/popelenkow/musetric/blob/3009c082df39a533a327b527c7885bc239d19f3f/packages/server/crates/gpu/src/cache.rs#L303
 - Avisos de terceros de Musetric: https://github.com/popelenkow/musetric/blob/3009c082df39a533a327b527c7885bc239d19f3f/thirdPartyNotices.md
+- Modelo y autores originales (CPJKU): https://github.com/CPJKU/beat_this

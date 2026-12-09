@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Übersetzer herunterladen und verwenden - Computer - Google ...",
-      "url": "https://support.google.com/translate/answer/6350850?hl=de&co=GENIE.Platform%3DDesktop",
-      "snippet": "Mit der Google Übersetzer App können Sie Text, Handschrift, Fotos und Spracheingaben in mehr als 200 Sprachen übersetzen. …"
-    },
-    {
-      "title": "hdv250202/Qwen3-8b-Text2SQL at main - Hugging Face",
-      "url": "https://huggingface.co/hdv250202/Qwen3-8b-Text2SQL/tree/main",
-      "snippet": "hdv250202 / Qwen3-8b-Text2SQL like 0 Transformers GGUF English qwen2 text-generation-inference unsloth conversational License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Use this model"
-    },
-    {
-      "title": "Sprache und Text auf dem Google Pixel Smartphone oder Google Pixel ...",
-      "url": "https://support.google.com/pixelphone/answer/11209263?hl=de",
-      "snippet": "In diesem Artikel werden verschiedene Übersetzungsfunktionen zusammengefasst, die auf deinem Gerät verfügbar sind. …"
-    },
-    {
-      "title": "Qwen3 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/html/2505.09388v1",
-      "snippet": "The Qwen3 series includes models of both dense and Mixture-of-Expert (MoE) architectures, with parameter scales ranging from 0.6 to 235 billion. A key innovation in Qwen3 is the integration of thinking mode (for complex, multi-step reasoning) and non-thinking mode (for rapid, context-driven responses) into a unified framework."
-    },
-    {
-      "title": "Seiten übersetzen und die Chrome-Sprache ändern - Android - Google ...",
-      "url": "https://support.google.com/chrome/answer/173424?hl=de&co=GENIE.Platform%3DAndroid",
-      "snippet": "Öffnen Sie auf Ihrem Android-Gerät Chrome . Öffnen Sie die Seite, auf der etwas übersetzt werden soll. Tippen Sie in der …"
-    }
-  ]
+  "sources": []
 }

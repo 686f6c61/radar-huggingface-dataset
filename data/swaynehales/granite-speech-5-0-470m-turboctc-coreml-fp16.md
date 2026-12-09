@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Granite Speech 5.0 470M TurboCTC CoreML fp16 es una conversión no oficial del modelo de reconocimiento automático del habla (ASR) `ibm-granite/granite-speech-5.0-470m-turboctc` de IBM, publicada por el usuario `swaynehales`. El objetivo es ejecutar ASR multilingüe íntegramente en dispositivo (on-device) sobre Macs con Apple Silicon, aprovechando el formato Core ML ML Program y la precisión fp16. El modelo base se publicó el 21 de octubre de 2026 como release multilingüe de IBM Granite.
+Granite Speech 5.0 470M TurboCTC CoreML fp16 es una conversión no oficial a formato Core ML del modelo de reconocimiento automático del habla (ASR) `ibm-granite/granite-speech-5.0-470m-turboctc` de IBM, publicada por el usuario swaynehales. El objetivo es ejecutar ASR multilingüe en local sobre Macs con Apple Silicon, sin depender de servicios en la nube ni de frameworks de Python en tiempo de inferencia. Se distribuye como un paquete Core ML (`GraniteSpeech.mlpackage`) con pesos en fp16 sin compresión, pensado para macOS 15 o superior.
 
-El modelo original es un sistema CTC de 470 millones de parámetros construido sobre 16 bloques conformer, con un cabezal BPE multilingüe de 16.384 tokens y un factor de subsampling temporal de 8x (de 100 Hz a 12,5 Hz). Soporta inglés, francés, alemán, español, portugués, italiano y japonés con puntuación y capitalización nativas. Esta conversión cambia únicamente el formato (Core ML de forma fija, sin máscara de atención), la precisión numérica (pesos bf16 almacenados como fp16) y un ajuste del tokenizador.
+El modelo base es un sistema CTC de 470 millones de parámetros construido sobre 16 bloques conformer, con una cabeza BPE multilingüe de 16.384 tokens y un factor de subsampling temporal de 8× (de 100 Hz a 12,5 Hz). La conversión mantiene la precisión fp16 sobre los pesos originales en bf16 y expone una interfaz de forma fija: entrada de features log-mel apiladas de forma `[1, 16384, 320]` y salida de IDs de token `[1, 4096]` por argmax dentro del grafo.
 
-La relevancia actual radica en la posibilidad de desplegar ASR multilingüe de calidad en portátiles y estaciones de trabajo Apple sin depender de la nube ni de GPU dedicadas, con un paquete de aproximadamente 1 GB. La licencia Apache 2.0 del modelo original permite la redistribución de obras derivadas, lo que hace viable su uso comercial con las obligaciones de atribución correspondientes.
+La relevancia de esta ficha es doble: por un lado, documenta una alternativa práctica para ASR on-device en el ecosistema Apple; por otro, sirve como caso de estudio de conversión Core ML con licencia Apache 2.0, con trazabilidad de cambios y verificación numérica frente a la implementación oficial de transformers.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer CTC (16 bloques conformer, atención por bloques de 128 frames, self-conditioned CTC desde la capa intermedia) |
-| Parámetros totales | 470 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 frames de features (327,68 s de audio a 50 frames/s), ventana fija |
-| Tipos de cuantización | fp16 (sin compresión de pesos); no se ofrecen otras variantes en este repo |
-| Idiomas soportados | multilingüe: en, fr, de, es, pt, it, ja |
+| Arquitectura | Conformer CTC (16 bloques conformer, subsampling temporal 8×, block attention de 128 frames, self-conditioned CTC) |
+| Parametros totales | 470M (modelo base); pesos fp16 en el paquete Core ML |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 327,68 s de audio por inferencia (16.384 frames de features a 50 fps); salida de 4.096 frames a 80 ms |
+| Tipos de cuantizacion | fp16 sin compresión de pesos (activa en fp16); no se distribuyen variantes int8/int4 |
+| Idiomas soportados | multilingüe: inglés, francés, alemán, español, portugués, italiano y japonés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML ML Program (`GraniteSpeech.mlpackage`, `weight.bin`), fp16 |
+| Formato de pesos | Core ML ML Program (`.mlpackage`), pesos en `weight.bin` fp16; tokenizer y configs en JSON |
+| Libreria | coreml |
+| Tamano del repo | 1,0 GB |
+| Modelo base | ibm-granite/granite-speech-5.0-470m-turboctc (revision 91dcb06) |
+| Unidades de computo recomendadas | CPU y GPU (`cpu-gpu`); Neural Engine no medido |
 
 ## Arquitectura y entrenamiento
 
-El modelo base de IBM emplea una arquitectura conformer con 16 bloques y entrenamiento CTC (Connectionist Temporal Classification). Aplica un subsampling temporal de 8x que reduce la tasa de frames de 100 Hz a 12,5 Hz, utiliza atención por bloques sobre ventanas de 128 frames y aplica self-conditioned CTC desde la capa intermedia, una técnica que introduce supervisión auxiliar en capas internas para estabilizar y mejorar el entrenamiento CTC. El cabezal de salida es un vocabulario BPE multilingüe de 16.384 tokens que cubre los siete idiomas soportados, con puntuación y capitalización nativas generadas por el propio modelo.
+El modelo base es un sistema de reconocimiento del habla end-to-end basado en CTC, no un modelo generativo autorregresivo. La arquitectura consta de 16 bloques conformer que procesan features log-mel con deltas, con un subsampling temporal de 8× que reduce la tasa de frames de 100 Hz a 12,5 Hz, y atención por bloques sobre ventanas de 128 frames. La cabeza de salida es una proyección sobre un vocabulario BPE multilingüe de 16.384 tokens, y el entrenamiento emplea self-conditioned CTC desde la capa intermedia, una técnica que añade supervisión auxiliar en profundidades intermedias para estabilizar el entrenamiento CTC profundo.
 
-La conversión a Core ML se realizó con `coremltools 9.0` y `torch 2.7.0` mediante el script `convert_granite_coreml.py` del proyecto Granite-MLX, en modo `argmax` (el argmax CTC se calcula dentro del grafo) y con `--feature-frames 16384`. El proceso traza una reimplementación en PyTorch de operaciones explícitas que carga estrictamente el state dict original; sobre features idénticas con padding a cero, esa reimplementación coincidió con la inferencia oficial de transformers sin máscara con una diferencia máxima absoluta de logits entre 8,0e-5 y 1,24e-3 en tres clips de prueba, y una coincidencia de frames del 100%. El frontend de features (log-mel más deltas, con frame-stacking) no está incluido en el grafo: debe calcularse con el procesador de Hugging Face en Python o con `GraniteFeatureExtractor` de Granite-MLX en Swift.
+La conversión a Core ML no reentrena ni modifica los pesos: parte del state dict oficial en bf16, lo almacena en fp16 y traza una reimplementación en PyTorch con operaciones explícitas que se carga de forma estricta. Según la model card, esa reimplementación coincide con la inferencia oficial de transformers sin máscara de atención con una diferencia máxima absoluta en logits de 8,0e-5 a 1,24e-3 en tres clips de prueba (11 s de habla, 30 s de habla y 5 s de silencio) y un 100 % de acuerdo a nivel de frame. La herramienta de conversión es `convert_granite_coreml.py` del repositorio Granite-MLX (commit 7ad6b19), ejecutada sin modificaciones con coremltools 9.0 y torch 2.7.0. No se documentan en esta información los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos detalles deben consultarse en la model card de IBM.
 
 ## Capacidades
 
 - Reconocimiento automático del habla multilingüe en siete idiomas: inglés, francés, alemán, español, portugués, italiano y japonés.
-- Generación nativa de puntuación y capitalización, sin postprocesado externo.
-- Salida CTC por frame con resolución de 80 ms (12,5 Hz de salida), lo que permite alineamientos temporales a nivel de token.
-- Entrada de audio de hasta 327,68 segundos por inferencia con padding a cero (forma fija de 16.384 frames).
-- Ejecución on-device en Apple Silicon con unidades de cómputo CPU y GPU (`cpu-gpu`); la colocación en Neural Engine no fue medida por el autor.
-- Integración con el reconocedor Core ML de Granite-MLX mediante el esquema `coreml_config.json`.
-- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: es un modelo puramente ASR.
-- No dispone de modo thinking, visión ni audio generativo.
+- Puntuación y capitalización nativas en la salida, según la model card del autor.
+- Salida CTC por frame con argmax dentro del grafo Core ML, lo que simplifica el postprocesado en el cliente.
+- Ejecución on-device en Apple Silicon con Core ML, sin dependencia de Python en tiempo de inferencia (el frontend de features sí debe calcularse aparte).
+- Entrada de audio de hasta 327,68 s por inferencia con padding a cero.
+- Compatibilidad con el reconocedor Core ML de Granite-MLX mediante el esquema `coreml_config.json`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No soporta visión, audio generativo ni modo thinking.
 
 ## Casos de uso
 
-- Transcripción de reuniones en local: el modelo procesa hasta 327,68 s de audio por pasada y genera puntuación y mayúsculas, lo que permite transcribir actas y notas de voz sin enviar datos a la nube, algo crítico en entornos con requisitos de privacidad.
-- Subtitulado automático de vídeo: la salida CTC por frame a 12,5 Hz facilita la alineación temporal de subtítulos, y el soporte de siete idiomas cubre la localización de contenido para audiencias europeas y japonesas.
-- Dictado por voz en aplicaciones macOS: al ser un paquete Core ML de ~1 GB ejecutable en CPU/GPU de Apple Silicon, se puede integrar en apps nativas con latencia baja y sin dependencia de red.
-- Transcripción de atención al cliente: procesamiento por lotes de grabaciones de llamadas en varios idiomas para análisis de calidad, con datos que no abandonan la infraestructura propia.
-- Investigación en ASR: el formato Core ML y la reproducibilidad documentada (hashes SHA-256, `CONVERSION.json`) permiten estudiar el comportamiento de modelos conformer CTC en hardware Apple y comparar con la inferencia oficial de transformers.
-- Accesibilidad: dictado y transcripción en tiempo casi real para usuarios con discapacidad motora o auditiva en Macs, sin coste de API y con funcionamiento offline.
-- Pipeline de datos para entrenamiento de modelos de lenguaje: transcripción masiva de corpus de audio multilingüe en estaciones Apple para generar datos etiquetados.
+- Transcripción de reuniones en local: el modelo acepta hasta 327,68 s de audio por inferencia, suficiente para la mayoría de intervenciones y bloques de reunión, y se ejecuta en CPU/GPU de Apple Silicon sin enviar audio a la nube.
+- Subtitulado de vídeo en macOS: la salida por frame a 80 ms permite alinear subtítulos con precisión de decenas de milisegundos y aplicar puntuación y capitalización nativas sin postprocesado adicional.
+- Dictado por voz en aplicaciones nativas de macOS: al ser un `.mlpackage` con entrada y salida de forma fija, se integra en apps Swift mediante Core ML y el `GraniteFeatureExtractor` de Granite-MLX para el frontend de features.
+- Transcripción multilingüe de atención al cliente: cubre inglés, francés, alemán, español, portugués, italiano y japonés, útil para entornos de soporte con clientes de varios países.
+- Archivado y búsqueda de audio en dispositivos personales: al no requerir conexión, encaja en flujos de indexación de notas de voz o grabaciones locales con requisitos de privacidad.
+- Prototipado de ASR en el ecosistema Apple: sirve como base para comparar latencia y precisión frente a otros backends (whisper.cpp, MLX) en un mismo Mac, dado que el paquete es autónomo y verificable por SHA-256.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de la conversión remite a la model card de IBM en la revisión fijada (`91dcb06`) para benchmarks y el informe técnico, pero no reproduce cifras. El único dato de rendimiento verificable es la equivalencia numérica con la inferencia oficial: diferencia máxima absoluta de logits entre 8,0e-5 y 1,24e-3 y coincidencia de frames del 100% en tres clips de prueba (11 s de habla, 30 s de habla y 5 s de silencio).
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta la verificación numérica de la conversión frente a la inferencia oficial de transformers (diferencia máxima absoluta en logits de 8,0e-5 a 1,24e-3 y 100 % de acuerdo por frame en tres clips), no métricas de WER/CER por idioma ni comparativas con otros sistemas ASR.
 
 ## Requisitos de hardware
 
-- VRAM/espacio: el paquete de pesos ocupa 1.008.734.720 bytes (~1 GB) en fp16; el repo completo mide 1,0 GB.
-- Hardware objetivo: Apple Silicon (el autor ejecutó la conversión y las pruebas en un Apple M2 Max con macOS 27.0.1).
-- Requisito de sistema: macOS 15 como mínimo (`--minimum-target macos15`).
+- VRAM/espacio en disco: el paquete ocupa aproximadamente 1,0 GB (pesos fp16 de 1.008.734.720 bytes más metadatos); la memoria en ejecución no se detalla en la información disponible.
+- Plataforma: macOS 15 o superior, con Core ML ML Program.
+- GPU recomendadas: Apple Silicon (la conversión se validó en un Apple M2 Max); no se documentan pruebas en GPUs NVIDIA ni AMD.
+- Cabe en hardware de consumo Apple Silicon; no aplica a GPUs de consumo tipo RTX por el formato Core ML.
 - Unidades de cómputo recomendadas: CPU y GPU (`cpu-gpu`); la colocación en Neural Engine no fue medida.
-- No está pensado para GPU NVIDIA ni para CUDA; para esos entornos debe usarse el modelo original de IBM con transformers, vLLM u otros runtimes.
-- Opciones de despliegue: Core ML a través del reconocedor de Granite-MLX (esquema `coreml_config.json`); el frontend de features requiere el procesador de Hugging Face en Python o `GraniteFeatureExtractor` en Swift.
+- Opciones de despliegue: Core ML nativo; integración con Granite-MLX (reconocedor Core ML); el frontend de features debe calcularse con el processor de Hugging Face en Python o con `GraniteFeatureExtractor` en Swift.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / audio maximo | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Granite Speech 5.0 470M TurboCTC CoreML fp16 (esta ficha) | 470 M | 327,68 s (16.384 frames) | 7 (en, fr, de, es, pt, it, ja) | Apache 2.0 | Core ML fp16 |
-| ibm-granite/granite-speech-5.0-470m-turboctc | 470 M | 327,68 s (16.384 frames) | 7 (en, fr, de, es, pt, it, ja) | Apache 2.0 | safetensors (transformers) |
-| ibm-granite/granite-speech-5.0-470m-turboctc-nc | 470 M | no disponible | inglés | CC-BY-NC-SA-4.0 | safetensors (transformers) |
+| Granite Speech 5.0 470M TurboCTC CoreML fp16 (esta ficha) | 470M | 327,68 s por inferencia | 7 idiomas | Apache 2.0 | Core ML fp16 |
+| ibm-granite/granite-speech-5.0-470m-turboctc | 470M | no disponible en esta ficha | 7 idiomas | Apache 2.0 | safetensors (bf16) |
+| ibm-granite/granite-speech-5.0-470m-turboctc-nc | 470M | no disponible en esta ficha | inglés | CC-BY-NC-SA-4.0 | safetensors |
+| Whisper (variantes pequeñas/medianas) | no disponible en esta ficha | no disponible en esta ficha | multilingüe | MIT (según variante) | múltiples |
 
-La diferencia principal frente al modelo original es el formato y el runtime: la versión Core ML elimina la dependencia de PyTorch y transformers en inferencia, a costa de una forma fija de entrada y de un comportamiento ligeramente distinto al no usar máscara de atención. La variante `-nc` es un modelo distinto, solo en inglés y con licencia no comercial, que no debe confundirse con este.
+La comparación con Whisper u otros ASR queda limitada porque la información proporcionada no incluye sus especificaciones ni métricas de WER en esta ficha; se indica como referencia cualitativa y no como comparación numérica.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: IBM no ha revisado ni respaldado esta conversión; los créditos del modelo pertenecen a IBM Granite.
-- Forma fija de entrada: el grafo Core ML no tiene máscara de atención y espera siempre 16.384 frames con padding a cero, lo que puede producir un comportamiento ligeramente distinto al de la inferencia oficial de IBM, especialmente en audios cortos o con silencio.
-- Precisión: los pesos bf16 originales se almacenan como fp16, lo que introduce una pérdida numérica adicional respecto al modelo de referencia.
-- Tokenizador modificado: `tokenizer_config.json` añade `"clean_up_tokenization_spaces": false` y una clave `_modification_notice`, lo que puede alterar el postprocesado de texto respecto al original.
-- Frontend no incluido: es obligatorio calcular las features log-mel más deltas con el procesador de Hugging Face o con `GraniteFeatureExtractor`; usar otro frontend degradará la transcripción.
-- Plataforma: solo macOS 15 o superior en Apple Silicon; no es desplegable en GPU NVIDIA, CUDA ni en servidores Linux convencionales.
-- Idiomas: cubre siete idiomas; no se documenta soporte para otras lenguas ni code-switching.
-- Sesgos y alucinación: no se documentan sesgos específicos en la información disponible; como todo modelo ASR, puede producir transcripciones erróneas en audio ruidoso, acentos no representados en el entrenamiento o vocabulario técnico poco frecuente.
-- Licencia: Apache 2.0 permite uso comercial, pero la redistribución exige incluir una copia de la licencia y un aviso de cambios (sección 4); el repo incluye `LICENSE` y `MODIFICATIONS.md` a tal efecto.
-- Verificación de integridad: conviene comprobar los hashes con `shasum -a 256 -c SHA256SUMS` antes de desplegar.
+- Conversión no oficial: IBM no ha revisado ni respaldado este paquete; todos los créditos del modelo pertenecen a IBM Granite.
+- El grafo Core ML usa forma fija y no incluye máscara de atención, por lo que el comportamiento puede diferir ligeramente de la inferencia oficial de transformers (la model card reporta diferencias de logits de hasta 1,24e-3).
+- El frontend de features (log-mel + deltas) no está en el grafo: debe calcularse con el processor de Hugging Face o con `GraniteFeatureExtractor`; un frontend distinto puede degradar la precisión.
+- Entrada limitada a 327,68 s por inferencia con padding a cero; audios más largos requieren segmentación manual.
+- No es un modelo generativo: no soporta tool calling, agentes, visión ni razonamiento; su uso fuera de ASR no está previsto.
+- La model card no reporta métricas de sesgo, WER por idioma ni robustez ante ruido o acentos; no hay datos para evaluar sesgos conocidos.
+- Riesgo de alucinación en el sentido de errores de transcripción (sustituciones, omisiones) inherente a CTC; no se documenta una evaluación específica.
+- La licencia Apache 2.0 permite uso comercial, pero exige conservar el aviso de licencia y las notas de cambios (sección 4); el paquete incluye `LICENSE` y `MODIFICATIONS.md` a tal efecto.
+- No confundir con `ibm-granite/granite-speech-5.0-470m-turboctc-nc`, que es inglés y tiene licencia CC-BY-NC-SA-4.0 (no comercial); no se usó en esta conversión.
+- La colocación en Neural Engine no se midió; el rendimiento en ese hardware es desconocido.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversión: https://huggingface.co/swaynehales/granite-speech-5.0-470m-turboctc-coreml-fp16
-- Modelo base de IBM: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
-- Revisión fijada del modelo base: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc/tree/91dcb0605daf65f88dbb04fef015c423241d941d
-- Model card del modelo base en la revisión fijada: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc/blob/91dcb0605daf65f88dbb04fef015c423241d941d/README.md
-- Variante no comercial solo en inglés (no usada en esta conversión): https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc-nc
-- Proyecto Granite-MLX (script de conversión y reconocedor Core ML): https://github.com/kylehowells/Granite-MLX
+- Modelo en Hugging Face: https://huggingface.co/swaynehales/granite-speech-5.0-470m-turboctc-coreml-fp16
+- Modelo base en Hugging Face: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
+- Model card del modelo base (revision fijada): https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc/blob/91dcb0605daf65f88dbb04fef015c423241d941d/README.md
+- Repositorio Granite-MLX: https://github.com/kylehowells/Granite-MLX
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,97 +2,100 @@
 
 ## Resumen
 
-sd-turbo-phi-lattice-v2 es un ajuste (fine-tune) del modelo de difusion texto-a-imagen stabilityai/sd-turbo, publicado por el usuario ununununununununununununununununununun en Hugging Face. No se trata de un modelo nuevo entrenado desde cero, sino de una version del backbone UNet de sd-turbo (865.910.724 parametros) procesada mediante una tecnica de optimizacion post-entrenamiento denominada phi-lattice-v2, que combina una pasada de calibracion de escalas ponderada por importancia con un esquema de cuantizacion multi-dimensional. El objetivo declarado es reducir drasticamente el tamano del UNet manteniendo la calidad visual, orientado a despliegue en dispositivos con recursos limitados (el autor menciona Android en sus metricas).
+sd-turbo-phi-lattice-v2 es una compilación cuantizada a 4 bits del UNet de 866 millones de parámetros (865.910.724 exactos) del modelo de difusión stabilityai/sd-turbo, publicada por el usuario ununununununununununununununununununun. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de compresión: aplica un esquema propio de cuantización denominado phi-lattice v2 sobre los 686 tensores del UNet, empaquetándolos en un archivo de 459,9 MiB que reduce el peso del UNet en VRAM hasta 3,59 veces frente a FP16 y 7,18 veces frente a FP32.
 
-El modelo hereda la arquitectura de sd-turbo: un pipeline Stable Diffusion con UNet, VAE y text encoder, disenado para generacion en muy pocos pasos (2 pasos de inferencia con guidance_scale=0.0 en el ejemplo de uso). La innovacion del repositorio no esta en la arquitectura ni en los datos de entrenamiento, sino en el empaquetado de pesos: se incluye tanto el UNet estandar en float16 (1,65 GB) para uso directo con diffusers, como un archivo empaquetado en 4 bits (459,4 MB) que reduce el tamano 7,18 veces respecto a FP32.
+El problema que resuelve es el despliegue de un modelo de generación de imágenes texto-a-imagen en GPUs con poca memoria: el UNet original en FP16 ocupa 1.651,6 MiB, mientras que esta versión empaquetada ocupa 460,0 MiB, manteniendo el resto de componentes (text encoder, VAE, scheduler y tokenizer) del pipeline original de sd-turbo. El modelo conserva la naturaleza de sd-turbo: un modelo de difusión latente destilado para generar imágenes en 1-4 pasos de inferencia con guidance_scale=0.0.
 
-Es relevante ahora por dos motivos: por un lado, la presion creciente por desplegar modelos generativos en hardware de consumo y movil; por otro, la aparicion de tecnicas de cuantizacion post-entrenamiento especificas para modelos de difusion, un area menos madura que la cuantizacion de LLM. No obstante, el repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha, lo que limita cualquier evaluacion independiente de sus resultados.
+La relevancia de esta ficha es acotada: se trata de una publicación con 11 descargas y 0 likes, sin model card convencional sobre capacidades ni idiomas, y con licencia "other" heredada del modelo base. Su interés técnico reside en el método de cuantización phi-lattice v2 y en las métricas de fidelidad de pesos (SQNR, sparsity estructural, SSIM) que el autor reporta frente a cuantización uniforme y a la versión phi-lattice v1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion (UNet + VAE + text encoder), pipeline text-to-image |
-| Parametros totales | 865.910.724 |
+| Arquitectura | UNet de difusión latente (Stable Diffusion / sd-turbo), backbone de 866M parámetros |
+| Parametros totales | 865.910.724 (UNet); el pipeline completo incluye además text encoder, VAE y scheduler de sd-turbo |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a difusion; el text encoder hereda el limite de sd-turbo) |
-| Tipos de cuantizacion | 4 bits empaquetado (uint8, 459,4 MB), float16 estandar (1,65 GB), FP32 de referencia (3.303 MB) |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | safetensors (float16), .pt empaquetado 4 bits (unet_phi_v2_packed_4bit.pt) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica ventana de contexto de tokens) |
+| Tipos de cuantizacion | 4 bits empaquetado (low_vram_4bit, archivo .pt de 459,9 MiB); fallback FP16 desenrollado (safetensors de 1.651,6 MiB); el autor reporta también resultados de 3 bits (356 MiB) en la tabla de benchmarks |
+| Idiomas soportados | no disponible (el prompt de texto se procesa con el text encoder de sd-turbo, que es en inglés) |
+| Licencia | other (heredada de stabilityai/sd-turbo; requiere revisar los términos del modelo base para uso comercial) |
+| Formato de pesos | safetensors (FP16 fallback), .pt empaquetado 4-bit (unet_phi_v2_packed_4bit.pt), config.json, phi_loader.py |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de stabilityai/sd-turbo: un modelo de difusion latente con UNet como backbone, entrenado originalmente por Stability AI con destilacion adversarial para permitir generacion en uno o pocos pasos. El repositorio no documenta datos de entrenamiento propios ni un proceso de fine-tuning generativo; lo que se describe es una optimizacion post-entrenamiento sobre los pesos existentes del UNet de sd-turbo. En concreto, la model card menciona una "importancia ponderada por importancia" (importance-weighted scale calibration pass) y una tecnica multi-dimensional phi-lattice-v2 que asigna escalas de cuantizacion de forma no uniforme.
+El modelo es un artefacto de cuantización, no un modelo entrenado. La arquitectura subyacente es el UNet de sd-turbo, un modelo de difusión latente derivado de Stable Diffusion 2.1 y destilado por Stability AI para inferencia en pocos pasos. El autor no aporta información sobre el dataset de entrenamiento, el número de tokens ni sobre si hubo RLHF o DPO, porque no ha entrenado el modelo: solo ha recomprimido los pesos.
 
-Segun los datos del autor, phi-lattice-v2 logra un 10,45 % de esparsidad en pesos de 4 bits (89 millones de parametros puestos a cero) y un SQNR de 18,67 dB en 4 bits, frente a 18,43 dB de la cuantizacion uniforme estandar y 18,66 dB de la version v1. En 3 bits el SQNR es de 14,79 dB, ligeramente por debajo de los 14,88 dB de v1, aunque el SSIM en Android mejora a 0,4032 frente a 0,3812 de v1 y 0,3520 de la cuantizacion uniforme. No se documentan innovaciones a nivel de atencion, decodificacion especulativa ni cambios en el scheduler.
+La innovación técnica es el esquema phi-lattice v2, una cuantización de 4 bits con estructura de retícula basada en la proporción áurea que introduce sparsity estructural: el autor reporta un 10,45 % de ceros exactos (89,0 M de pesos a cero) en la representación de 4 bits. El repositorio incluye un cargador independiente, phi_loader.py, con dos modos: low_vram_4bit, que mantiene los pesos de capas Linear y Conv2d empaquetados en uint8 de 4 bits en VRAM (460,0 MiB), y unrolled_fp16, que descomprime los 686 tensores al cargar (1.651,6 MiB). El pipeline se construye con AutoPipelineForText2Image de diffusers usando el UNet cuantizado junto al resto de componentes de stabilityai/sd-turbo. No se documentan técnicas de decodificación especulativa ni atención lineal.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen en 2 pasos de inferencia con guidance_scale=0.0, segun el ejemplo oficial.
-- Compatible con el pipeline AutoPipelineForText2Image de diffusers, lo que permite su uso directo sin codigo personalizado.
-- Distribucion en dos formatos: float16 listo para plug-and-play y un archivo empaquetado en 4 bits orientado a despliegue de bajo consumo.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusion).
-- No se documentan capacidades multilingues especificas ni modos especiales como thinking mode, vision o audio.
-- No se documenta soporte de image-to-image, inpainting ni control adicional mas alla del pipeline base de sd-turbo.
+- Generación de imágenes texto-a-imagen con el pipeline de difusión de sd-turbo, en 1-4 pasos de inferencia y guidance_scale=0.0 (el ejemplo de la model card usa num_inference_steps=2).
+- Compresión del UNet para despliegue en VRAM reducida: 460,0 MiB en modo low_vram_4bit frente a 1.651,6 MiB en FP16.
+- Carga mediante diffusers estándar con el fallback safetensors en FP16 (Option B de la model card) o mediante phi_loader.py con el archivo empaquetado 4-bit (Option A).
+- Compatibilidad con endpoints (tag endpoints_compatible) y con el pipeline AutoPipelineForText2Image.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de código: es un modelo de imagen.
+- Capacidades multilingües: no disponible; el text encoder de sd-turbo está orientado a prompts en inglés.
+- No dispone de modo thinking, visión de entrada ni audio.
 
 ## Casos de uso
 
-- Prototipado rapido de generacion de imagenes en local: con 2 pasos de inferencia y pesos float16 de 1,65 GB, el modelo permite iterar prompts en una GPU de consumo sin esperas largas, adecuado para exploracion creativa.
-- Despliegue en dispositivos moviles o edge: el archivo empaquetado en 4 bits (459,4 MB) reduce el peso del UNet 7,18 veces respecto a FP32, lo que facilita su inclusion en aplicaciones Android o entornos con almacenamiento limitado, tal como sugiere la metrica SSIM en Android del autor.
-- Generacion de miniaturas y assets para aplicaciones web: la inferencia en 2 pasos y el tamano reducido permiten servir imagenes de baja latencia en un backend con GPU modesta.
-- Experimentacion con cuantizacion de modelos de difusion: el repositorio incluye comparativas de SQNR y esparsidad entre cuantizacion uniforme y phi-lattice v1/v2, lo que lo convierte en material de referencia para investigar tecnicas de compresion post-entrenamiento.
-- Integracion en pipelines de difusion existentes: al ser compatible con diffusers y con el pipeline de sd-turbo, puede sustituir al modelo base en flujos ya construidos sin reescribir codigo.
-- Generacion de imagenes de concepto en estudios de diseno: el ejemplo de la model card (retrato de androide de porcelana con filigrana geometrica) ilustra su uso para bocetos conceptuales con iluminacion de estudio.
+- Generación de imágenes en GPUs de consumo con poca VRAM: el UNet empaquetado a 460,0 MiB permite ejecutar el pipeline de sd-turbo en tarjetas donde el UNet en FP16 (1.651,6 MiB) dejaría poco margen para el text encoder, el VAE y las activaciones.
+- Prototipado rápido de prompts visuales: con 2 pasos de inferencia y guidance_scale=0.0, el modelo sirve para iterar sobre descripciones de imagen (por ejemplo, retratos de androides de porcelana con filigrana geométrica, como en el ejemplo de la model card) sin esperar decenas de pasos.
+- Servicios de generación de imágenes de bajo coste: al reducir el peso del UNet 3,59 veces frente a FP16, se pueden alojar más instancias por GPU en un endpoint compatible con diffusers.
+- Integración en aplicaciones de escritorio o edge con GPU modesta: el modo low_vram_4bit mantiene los pesos empaquetados en VRAM, lo que encaja en entornos con presupuesto de memoria ajustado.
+- Evaluación de técnicas de cuantización: el repositorio incluye una hoja comparativa de cuatro vías (baseline, uniforme, phi-lattice v1 y v2) útil para estudiar el impacto de la cuantización en la calidad visual.
+- Pruebas de fidelidad de pesos en pipelines de difusión: las métricas de SQNR (18,67 dB a 4 bits), sparsity exacta (10,45 %) y SSIM estructural (0,4032 a 3 bits) permiten comparar esquemas de compresión antes de desplegar un modelo propio.
+- Base para experimentos de compresión extrema: el autor reporta una variante de 3 bits (356 MiB) en la tabla de benchmarks, lo que permite explorar el límite de compresión aceptable para sd-turbo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los publicados por el autor en la model card, centrados en metricas de cuantizacion y no en benchmarks estandar de calidad de imagen (FID, CLIP score, etc.).
+Los únicos datos publicados son los de la tabla de cuantización del autor, que comparan fidelidad de pesos y calidad estructural, no benchmarks estándar de generación de imágenes (FID, CLIP score, etc.):
 
-| Metodo de cuantizacion | Tamano UNet empaquetado | SQNR 4 bits | Esparsidad 4 bits | SQNR 3 bits | SSIM Android 3 bits |
-|---|---|---|---|---|---|
-| Baseline FP32 / FP16 | 3.303 MB / 1.651 MB | Referencia | 0,00 % | Referencia | 1,0000 |
-| Uniforme estandar | 459,4 MB (4b) / 356 MB (3b) | 18,43 dB | 0,00 % | 11,20 dB | 0,3520 |
-| phi-lattice v1 | 459,4 MB (4b) / 356 MB (3b) | 18,66 dB | 10,45 % | 14,88 dB | 0,3812 |
-| phi-lattice v2 (este repo) | 459,4 MB (4b) | 18,67 dB | 10,45 % (89M a cero) | 14,79 dB | 0,4032 |
+| Metodo de cuantizacion | Memoria UNet (low_vram_4bit) | SQNR pesos 4-bit | Sparsity exacta 4-bit | SQNR pesos 3-bit | SSIM estructural 3-bit |
+|---|---:|---:|---:|---:|---:|
+| Baseline (FP32 / FP16) | 3.303 MiB / 1.652 MiB | Referencia | 0,00 % | Referencia | 1,0000 |
+| Uniforme estandar | 460,0 MiB (4b) / 356 MiB (3b) | 18,43 dB | 0,00 % | 11,20 dB | 0,3520 |
+| phi-lattice v1 | 460,0 MiB (4b) / 356 MiB (3b) | 18,66 dB | 10,45 % | 14,88 dB | 0,3812 |
+| phi-lattice v2 (este repo) | 460,0 MiB (4b) / 356 MiB (3b) | 18,67 dB | 10,45 % (89,0 M ceros) | 14,79 dB | 0,4032 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo de difusion. Tampoco hay datos de FID ni de evaluacion humana independiente.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIP score) en la informacion disponible. La comparación visual se limita a la imagen comparison_v2_grid.png incluida en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, sd-turbo en float16 suele requerir del orden de 4-6 GB de VRAM en GPU; el formato empaquetado en 4 bits reduce el peso del UNet a 459,4 MB, aunque el VAE y el text encoder siguen en precision estandar.
-- GPU recomendadas: no especificadas por el autor. Por herencia de sd-turbo, una RTX 3060 o superior con 8 GB de VRAM deberia ser suficiente para el formato float16; el formato 4 bits apunta a hardware movil o GPUs de gama baja.
-- Cabe en GPU de consumo: si, segun el pipeline base de sd-turbo; el autor menciona explicitamente Android para el formato de 3 bits.
-- Opciones de despliegue: diffusers (soporte confirmado en la model card), y por compatibilidad con sd-turbo, potencialmente otras herramientas que acepten pipelines de Stable Diffusion. No se documenta soporte explicito de vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion).
-- Latencia y throughput: no disponibles. El modelo usa 2 pasos de inferencia, lo que reduce el coste frente a los 20-50 pasos de Stable Diffusion clasico.
+- VRAM estimada del UNet: 460,0 MiB en modo low_vram_4bit; 1.651,6 MiB en modo unrolled_fp16; 3.303,2 MiB si se usa el UNet en FP32.
+- VRAM total del pipeline: no disponible de forma explícita; hay que sumar al UNet el text encoder, el VAE y las activaciones del pipeline de sd-turbo, que el autor no cuantifica.
+- GPU recomendadas: no disponible en la información proporcionada. El ejemplo de la model card usa CUDA si está disponible y, en su defecto, CPU con dtype bfloat16.
+- Cabe en GPU de consumo: el UNet empaquetado a 460,0 MiB está diseñado precisamente para ese escenario, aunque el autor no especifica modelos concretos de tarjeta.
+- Opciones de despliegue: diffusers (AutoPipelineForText2Image), phi_loader.py para el modo 4-bit, y compatibilidad con endpoints según el tag endpoints_compatible. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión).
+- Latencia y throughput: no disponibles; el autor solo indica que el ejemplo usa 2 pasos de inferencia con guidance_scale=0.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / pasos | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros (UNet) | Memoria UNet | Contexto / pasos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sd-turbo-phi-lattice-v2 | 865,9 M (UNet) | 2 pasos de inferencia | 4 bits empaquetado, float16 | other | Hugging Face, diffusers |
-| stabilityai/sd-turbo | 865,9 M (UNet) | 1-4 pasos de inferencia | float16, FP32 | other (Stability AI) | Hugging Face, diffusers |
-| stabilityai/sdxl-turbo | no disponible en la informacion | 1-4 pasos de inferencia | float16, FP32 | other (Stability AI) | Hugging Face, diffusers |
-| Modelos de difusion cuantizados a 4 bits (genericos) | variable | variable | 4 bits | variable | variable |
+| sd-turbo-phi-lattice-v2 (este repo) | 865.910.724 | 460,0 MiB (4-bit) / 1.651,6 MiB (FP16) | 1-4 pasos de inferencia (ejemplo con 2) | other | Hugging Face, 11 descargas |
+| stabilityai/sd-turbo (base) | 865.910.724 | 1.651,6 MiB (FP16) / 3.303,2 MiB (FP32) | 1-4 pasos de inferencia | other (Stability AI) | Hugging Face, ampliamente usado |
+| phi-lattice v1 (referencia interna del autor) | 865.910.724 | 460,0 MiB (4-bit) | 1-4 pasos | no disponible | no disponible como repo separado en la información |
+| Cuantización uniforme 4-bit (referencia interna del autor) | 865.910.724 | 460,0 MiB (4-bit) | 1-4 pasos | no disponible | no disponible |
 
-La comparacion con sdxl-turbo y con otros modelos cuantizados es cualitativa: no hay datos de rendimiento comparables en la informacion disponible. La ventaja principal de este repositorio frente a sd-turbo es el tamano reducido del UNet en 4 bits; la desventaja es la ausencia de evaluacion independiente y de benchmarks estandar de calidad de imagen.
+La comparativa con alternativas externas de la misma categoría (por ejemplo, otros UNets cuantizados de sd-turbo o modelos de difusión destilados de tamaño similar) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado en el mismo minuto (2026-11-04), lo que sugiere una publicacion reciente sin validacion comunitaria.
-- No hay benchmarks estandar de calidad de imagen (FID, CLIP score) ni evaluacion humana; las metricas presentadas son de cuantizacion (SQNR, SSIM), no de calidad generativa global.
-- La licencia es "other", sin texto de licencia visible en la informacion proporcionada; es imprescindible revisar los terminos antes de cualquier uso comercial, especialmente por la herencia de la licencia de sd-turbo.
-- El modelo hereda los sesgos y limitaciones de sd-turbo, incluyendo posibles sesgos de representacion en personas y culturas, y riesgo de generar contenido inapropiado o inexacto.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar detalles incoherentes, anatomia incorrecta o texto ilegible en las imagenes.
-- El formato empaquetado en 4 bits no es un formato estandar de diffusers; requiere codigo de despaquetado especifico que no se documenta en la model card.
-- No se documentan idiomas soportados ni el comportamiento del text encoder con prompts en castellano.
-- La cuantizacion a 3 bits muestra un SQNR de 14,79 dB, inferior al de v1 (14,88 dB), por lo que la mejora de v2 se limita al SSIM en Android y al 4 bits.
-- No hay garantias de soporte a largo plazo ni mantenimiento del repositorio por parte del autor.
+- Es un artefacto de cuantización, no un modelo entrenado: hereda todas las limitaciones de sd-turbo, incluidas sus sesgos visuales y de representación.
+- La cuantización a 4 bits introduce pérdida de fidelidad de pesos: el autor reporta 18,67 dB de SQNR frente a la referencia FP32/FP16, lo que puede degradar detalles finos en las imágenes generadas.
+- La variante de 3 bits (356 MiB) muestra una caída notable de calidad estructural (SSIM de 0,4032 frente a 1,0000 del baseline), por lo que no es adecuada para producción sin validación.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomías incorrectas, texto ilegible y artefactos, especialmente con prompts ambiguos.
+- Idiomas: no hay información sobre soporte multilingüe; el text encoder de sd-turbo está orientado al inglés, por lo que los prompts en castellano pueden rendir peor.
+- Licencia "other" heredada de stabilityai/sd-turbo: es imprescindible revisar los términos del modelo base antes de cualquier uso comercial; el repositorio no aclara restricciones adicionales.
+- El autor no documenta el pipeline completo cuantizado: solo el UNet está comprimido, por lo que el ahorro total de VRAM es menor que el 7,18x que se anuncia para el UNet aislado.
+- Publicación con muy poca tracción (11 descargas, 0 likes) y sin revisión externa: no hay garantía de mantenimiento ni de compatibilidad futura con versiones de diffusers.
+- El uso del modo low_vram_4bit requiere cargar phi_loader.py desde el repositorio, lo que añade una dependencia de código no auditado al pipeline.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ununununununununununununununununununun/sd-turbo-phi-lattice-v2
 - Modelo base: https://huggingface.co/stabilityai/sd-turbo
-- Documentacion de diffusers: https://huggingface.co/docs/diffusers
-- Imagen de comparativa incluida en el repo: comparison_v2_grid.png (referenciada en la model card)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Documentación de diffusers (AutoPipelineForText2Image): https://huggingface.co/docs/diffusers
+- Repositorio de diffusers: https://github.com/huggingface/diffusers
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

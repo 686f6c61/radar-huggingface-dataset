@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Yanmo Correct 4B CoT V14 (MLX 8-bit) es un modelo de lenguaje especializado en el pulido de texto dictado (text polishing) y en la extracción de términos corregidos para un léxico personal. Lo desarrolla el autor independiente Happenmasss y se distribuye como un fine-tuning del modelo base Qwen/Qwen3.5-4B, empaquetado con la librería MLX para su ejecución nativa en Apple Silicon. Resuelve un problema muy concreto: tomar transcripciones ASR (reconocimiento automático del habla) y convertirlas en texto limpio y coherente según distintos estilos de salida, además de aislar las correcciones terminológicas para alimentar un diccionario personal.
+Yanmo Correct 4B CoT V17 es un modelo derivado de Qwen/Qwen3.5-4B, ajustado por el autor Happenmasss para una tarea muy concreta: el pulido de texto dictado (text polishing) y la extraccion de terminos corregidos para un lexico personal. El modelo toma transcripciones de voz (potencialmente ruidosas o con errores de ASR) y las reescribe en distintos estilos de salida (mensaje instantaneo, organizacion natural, parrafo de documento o instrucciones personalizadas), ademas de devolver los terminos corregidos para alimentar un diccionario del usuario.
 
-El modelo parte de una arquitectura transformer (familia Qwen3.5) con 4.205.751.296 parámetros totales y una ventana de contexto que no se detalla en la información disponible. Su valor diferencial no está en el rendimiento generalista, sino en el ajuste fino con 10.453 ejemplos orientados a la tarea, incluyendo alineación con un pipeline dual-ASR de producción (Qwen3-ASR + SenseVoice Small) y ejemplos de extracción de términos con trampas de abstención negativa.
+La distribucion publica es una cuantizacion MLX affine de 8 bits (group size 64) pensada para Apple Silicon, empaquetada junto con una cabeza nativa de Multi-Token Prediction (MTP) entrenada en BF16 que actua como decodificacion especulativa. El modelo base tiene 4.205.751.296 parametros (4B) y se distribuye bajo licencia Apache 2.0, con soporte declarado de chino, ingles y japones (aunque los tags de Hugging Face solo listan zh y en).
 
-Es relevante ahora porque demuestra un patrón de especialización vertical sobre modelos pequeños: un modelo de 4B cuantizado a 8 bits que corre en un Mac con latencias de primera pasada inferiores a un segundo (p50 < 1,0 s) y que reporta métricas de tarea muy ajustadas (F1 de 0,9790 en extracción de términos, 86,67% de cumplimiento de restricciones en el holdout val210). Es, en la práctica, un componente de infraestructura para aplicaciones de dictado por voz en el ecosistema Apple.
+Es relevante porque combina un caso de uso de productividad personal (dictado asistido) con una tecnica de inferencia eficiente (MTP especulativo nativo de Qwen3.5) optimizada para hardware de consumo Apple. El autor reporta 87,62% de precision en un conjunto de validacion held-out de 210 casos y una tasa de aceptacion de borradores del 79,16% en su banco de pruebas MTP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5), fine-tuning LoRA de 32 capas |
-| Parametros totales | 4.205.751.296 |
+| Arquitectura | Transformer decoder-only (Qwen3.5) con cabeza MTP nativa para decodificacion especulativa |
+| Parametros totales | 4.205.751.296 (4B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine 8-bit, group size 64 (bfloat16) |
-| Idiomas soportados | zh, en (la model card declara ademas ja en el campo language) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 8-bit |
+| Tipos de cuantizacion | MLX affine 8 bits, group size 64 (backbone); BF16 (cabeza MTP) |
+| Idiomas soportados | chino, ingles, japones (segun model card; tags de HF solo listan zh y en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX); backbone `model.safetensors` 4.469.632.533 bytes; cabeza MTP `mtp/model.safetensors` 241.200.736 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de la familia Qwen3.5 con 4B de parámetros, ajustado mediante LoRA completo sobre las 32 capas con rango 16 (21,2 millones de parámetros entrenables), programación de learning rate coseno a 1 época y cálculo de la pérdida únicamente sobre los tokens del asistente. El entrenamiento supervisado empleó 10.453 ejemplos: 9.371 de pulido ASR alineados con el orden de candidatos del pipeline dual `[Qwen3-ASR, SenseVoice Small]` (con re-inferencia local en CPU mediante ONNX de SenseVoice Small sobre clips reales y 14 shards de calidad/estilo auditados por varios revisores), 82 ejemplos de pulido editados por usuarios y 1.000 ejemplos de extracción de términos de léxico con trampas de abstención negativa.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only de 32 capas. El entrenamiento se realizo en dos etapas. La etapa 1 consistio en un SFT del backbone completo con LoRA de rango 16 y alpha 32 sobre las 32 capas, con schedule coseno, learning rate 1.5e-4 y 3.297 pasos, usando 13.185 ejemplos de entrenamiento y 452 de validacion. El corpus se denomina `thinking-expand-30-50` e incorpora 444 parches auditados de tipo conservador/desambiguacion. La etapa 2 entreno la cabeza MTP nativa de Qwen3.5 sobre el backbone V17 ya fusionado y congelado, durante 1.649 pasos, con `mtp_num_steps=1`, `mtp_loss_type="kl_div"` y `mtp_label_source="teacher"`, exportando la cabeza en BF16.
 
-La innovación técnica destacable es la alineación directa con las salidas reales de un segundo flujo ASR en el orden de producción (~83% dual-stream, ~11% solo Qwen, ~6% fallback solo SenseVoice), lo que hace que el modelo aprenda a corregir exactamente el tipo de errores que genera el pipeline en vivo. La plantilla de chat soporta modo de razonamiento (etiquetas think), lo que permite a `AcpmRuntime` separar el razonamiento interno de la salida final pulida. El release se distribuye con cuantización MLX affine de 8 bits y group size 64, con un tamaño de pesos de 4.469.632.533 bytes.
+La innovacion tecnica destacable es la inclusion de una cabeza MTP entrenada especificamente para decodificacion especulativa, en lugar de usar la cabeza base sin ajustar. El autor reporta que esta cabeza mejora la tasa de aceptacion de borradores en 5,31 puntos porcentuales respecto a la MTP base sobre el mismo backbone V17, alcanzando 1,781 tokens por verificacion. El modelo usa etiquetas think para el razonamiento encadenado (CoT) y se distribuye con prompts separados para pulido (`engine/polish.txt`) y para extraccion de terminos de correccion (`engine/correction-terms.txt`).
 
 ## Capacidades
 
-- Pulido de texto dictado en cuatro estilos de salida: `即时消息` (mensaje instantáneo), `自然整理` (organización natural), `文档段落` (párrafo de documento) e instrucciones personalizadas.
-- Extracción de términos corregidos para un léxico personal, comparando el texto original con el editado.
-- Modo de razonamiento (thinking mode) con etiquetas think, que separa el razonamiento del resultado final.
-- Abstención negativa: el modelo está entrenado para no inventar términos cuando no hay correcciones reales (0/19 falsos positivos en trampas negativas).
-- Retención de adverbios en estilo de mensajería instantánea (100% en los conjuntos coverage-120 y consecutive-30).
-- Generación de texto conversacional en chino e inglés (y japonés declarado en la model card).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generacion de texto y reescritura controlada por estilo: produce salidas en formato de mensaje instantaneo, organizacion natural, parrafo de documento o segun instrucciones personalizadas.
+- Pulido de transcripciones de dictado: corrige errores de ASR, normaliza puntuacion y reformula manteniendo el significado.
+- Extraccion de terminos corregidos: compara texto original y editado para devolver pares de terminos destinados a un lexico personal.
+- Razonamiento encadenado (CoT) con etiquetas think, orientado a la estabilidad en tareas de correccion y desambiguacion.
+- Decodificacion especulativa nativa mediante cabeza MTP entrenada, con soporte de verificacion multi-token.
+- Capacidades multilingues limitadas a chino, ingles y japones segun la model card.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes multi-paso ni de vision o audio.
 
 ## Casos de uso
 
-- Dictado por voz en macOS: el modelo recibe la transcripción ASR y devuelve texto pulido en el estilo elegido; su latencia de primera pasada (p50 < 1,0 s en un Mac con batch=1) lo hace apto para corrección casi en tiempo real mientras el usuario habla.
-- Mensajería instantánea: con el estilo `即时消息` y la retención de adverbios al 100%, es adecuado para convertir dictados rápidos en mensajes de chat naturales sin perder matices como "muy" o "bastante".
-- Redacción de documentos: el estilo `文档段落` permite transformar notas habladas en párrafos estructurados para informes o correos, manteniendo coherencia y puntuación.
-- Mantenimiento de un léxico personal: el prompt de extracción de términos compara original y editado para alimentar un diccionario de correcciones (nombres propios, jerga, siglas) que mejora las transcripciones futuras; el F1 de 0,9790 en coincidencia estricta respalda esta tarea.
-- Integración en pipelines de accesibilidad: personas con movilidad reducida que dictan texto pueden beneficiarse de un post-procesado local en su propio Mac, sin enviar audio ni transcripciones a la nube.
-- Aplicaciones de notas por voz: grabaciones transcritas por Qwen3-ASR o SenseVoice Small se convierten en notas limpias y con términos corregidos, ejecutándose íntegramente en Apple Silicon.
-- Prototipado de asistentes de escritura en chino e inglés: al ser un modelo de 4B con licencia Apache 2.0, sirve como base para experimentar con estilos de salida personalizados mediante instrucciones.
+- Dictado asistido en movil o escritorio: el modelo recibe la transcripcion cruda de un motor ASR y la reescribe en el estilo elegido por el usuario; su entrenamiento especifico en pulido y su tamano de 4B lo hacen viable en un Mac con Apple Silicon.
+- Mensajeria instantanea: convierte notas de voz transcritas en mensajes concisos y naturales para chats, usando el estilo `即时消息` entrenado explicitamente.
+- Redaccion de documentos: transforma dictados largos en parrafos estructurados y legibles, adecuado para actas, correos o borradores.
+- Construccion de un lexico personal: mediante el prompt de extraccion de terminos, compara original y editado para generar entradas de diccionario que mejoren futuras transcripciones del usuario.
+- Correccion de nombres propios y terminos especializados: el modelo fue entrenado con parches de desambiguacion y proteccion contra falsos reemplazos, lo que lo hace util en dominios con jerga (medico, legal, tecnico) donde el ASR falla sistematicamente.
+- Postprocesado en pipelines de ASR: puede integrarse como etapa posterior a un motor de reconocimiento de voz para normalizar salida antes de almacenarla o mostrarla.
+- Prototipado local en Apple Silicon: la cuantizacion MLX 8 bits y la cabeza MTP permiten ejecutar el modelo en un Mac sin GPU dedicada, util para demos y pruebas de concepto de asistentes de voz.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, comparando V12 frente a V14 con MLX 8-bit, `max_tokens = 768` y arneses de evaluación idénticos en un Mac15,11:
-
-| Metrica | V12 | V14 |
-|---|---:|---:|
-| Copia de contexto moat (`regression-*` + `holdout` + `coverage` + `single-real`) | 0/218 | 0/226 |
-| Retención de adverbios en mensajería (`coverage-120`) | 97,94% (95/97) | 100,0% (97/97) |
-| Retención de adverbios en mensajería (`consecutive-30`) | 100,0% (53/53) | 100,0% (53/53) |
-| Extracción de términos, coincidencia estricta (60 casos) | 56/60 (F1 0,9714) | 58/60 (F1 0,9790) |
-| Falsos positivos en trampas negativas (19 casos) | 0/19 | 0/19 |
-| Tasa de cumplimiento de restricciones en `val210` (210 casos) | 79,52% (167/210) | 86,67% (182/210) |
-| Primera pasada en producción single-stream (401 casos) | 401/401 | 401/401 (p50=22, p90=26) |
-| Primera pasada en producción dual-stream con ONNX SenseVoice Small (401 casos) | — | 401/401 (p50=22, p90=26) |
-
-No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
+| Prueba | Resultado | Contexto |
+|---|---|---|
+| Estabilidad de razonamiento (`401-single` y `401-dual`) | 401/401 completados en ambas suites | Elimina el bucle infinito con etiquetas think de V16 en el caso `data-3269` "薄力" y corrige regresiones dual-ASR "鳌鱼" / "voxt" |
+| Proteccion contra falsos reemplazos (`ab2` single-stream) | 0/15 (0,00%) | Mejor resultado entre V14 y V17 |
+| Precision multi-facet held-out (`val210`) | 87,62% (184/210) | 91,33% en shards 01-10; superior al 86,67% de V14 |
+| Decodificacion especulativa MTP (`mtp_bench`, 40 casos, blockSize=2, temp=0) | 79,16% de aceptacion ponderada de borradores | +5,31 pp sobre la MTP base sin entrenar en el mismo backbone V17; 1,781 tokens por verificacion |
+| Aceptacion en runtime en vivo (`AcpmRuntime`, prefill de dos niveles, SSE de 5 muestras, temp=0) | 82,25% (139/169) | Sin fallbacks de passthrough |
+| Correccion positiva single-stream (`ab2`) | 11/15 | Inferior a V14 (13/15) por el mayor peso de los parches conservadores |
+| Coincidencia exacta `hotwords-60` | 55/60, F1 0,9362, 0/19 falsos positivos | — |
+| Retencion IM `coverage-120` | 96,91% | Inferior al 100% de V14 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los pesos 8-bit ocupan 4.469.632.533 bytes (~4,47 GB), por lo que se requiere memoria unificada suficiente para pesos, KV cache y overhead del runtime MLX.
-- GPU recomendadas: Apple Silicon (el autor evalúa en un Mac15,11); la librería MLX es específica de Apple, por lo que no está pensada para GPUs NVIDIA.
-- Cabe en Apple Silicon consumer: sí, dado el tamaño de pesos de ~4,47 GB en 8-bit; no se documentan requisitos mínimos de memoria unificada.
-- Opciones de despliegue: MLX (librería nativa), con runtime propio `AcpmRuntime`; el autor no menciona vLLM, llama.cpp, Ollama ni TGI, y el formato MLX no es directamente compatible con ellos.
-- Latencia y throughput: primera pasada con `batch=1` en Mac con p50 < 1,0 s; en los benchmarks de 401 casos, p50 = 22 y p90 = 26 (unidades no especificadas en la model card, presumiblemente número de tokens de razonamiento).
+- VRAM/unificada estimada: el backbone en MLX 8 bits ocupa aproximadamente 4,47 GB en disco; la cabeza MTP en BF16 anade unos 0,24 GB. En memoria unificada de Apple Silicon se debe prever margen adicional para el contexto y el runtime MLX.
+- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) por el formato MLX. No es ejecutable directamente en CUDA sin conversion.
+- Cabe en GPU de consumo: si, en cualquier Mac con al menos 8 GB de memoria unificada, aunque se recomienda 16 GB o mas para contextos largos.
+- Opciones de despliegue: libreria MLX (`mlx-lm`), runtime propio `AcpmRuntime` mencionado por el autor con prefill de dos niveles y SSE. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas de latencia; la tasa de aceptacion MTP del 79-82% implica una reduccion del numero de pasos de verificacion respecto a decodificacion autoregresiva estandar, con 1,781 tokens aceptados por verificacion en el banco de pruebas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Yanmo Correct 4B CoT V14 (MLX 8-bit) | 4,2B | no disponible | Pulido de dictado y extracción de términos | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Modelo generalista | no disponible | Hugging Face |
-| Alternativas especializadas en corrección ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Yanmo Correct 4B CoT V17 (este) | 4B | no disponible | Pulido de dictado + extraccion de terminos, MLX 8 bits con MTP | Apache 2.0 | Hugging Face, solo Apple Silicon |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Modelo generalista multilingue | Apache 2.0 (segun modelo base) | Hugging Face, multiplataforma |
+| Modelos de pulido de texto genericos (p. ej. variantes de Qwen2.5 instruct) | 1,5B-7B | variable | Reescritura general, sin extraccion de lexico | variable | Hugging Face, GGUF/MLX |
 
-No se dispone de datos de benchmarks comparables con otros modelos de la misma categoría en la información proporcionada.
+La comparativa con alternativas especializadas en pulido de dictado es limitada porque no se dispone de datos publicos de benchmarks comparables en la informacion proporcionada. El modelo base Qwen3.5-4B es la referencia natural, pero no se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para esta variante.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: su rendimiento fuera de las tareas de pulido de dictado y extracción de términos no está evaluado y probablemente sea limitado frente a un modelo generalista del mismo tamaño.
-- Sesgos conocidos: no se documentan en la model card; al entrenarse con datos de audio y ediciones de usuarios concretos, puede heredar sesgos de ese corpus.
-- Riesgo de alucinación: el modelo está entrenado con trampas de abstención negativa para minimizar invenciones en la extracción de términos, pero no se han publicado evaluaciones de alucinación en generación libre.
-- Limitaciones de idioma: los idiomas declarados son chino e inglés (y japonés en la model card), sin datos de cobertura ni calidad por idioma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-4B, que no se detalla en la información disponible.
-- Dependencia de Apple Silicon: al usar MLX, el despliegue queda restringido al ecosistema Apple; no hay pesos GGUF ni compatibilidad documentada con runtimes de GPU NVIDIA.
-- Dependencia del pipeline ASR: el ajuste está alineado con el orden de candidatos de `[Qwen3-ASR, SenseVoice Small]`; usarlo con otro motor ASR puede degradar el rendimiento.
-- Madurez: el repositorio tiene 99 descargas y 0 likes, y el autor es independiente; no hay evidencia de validación externa más allá de las métricas propias.
+- El modelo esta especializado en pulido de dictado y extraccion de terminos; su rendimiento en tareas generales de razonamiento, codigo o matematicas no se ha evaluado y probablemente sea inferior al del Qwen3.5-4B original.
+- El autor reconoce un sesgo conservador derivado del mayor peso de los parches durante el SFT: en correcciones positivas de nombres en single-stream obtiene 11/15 frente a 13/15 de V14, y en retencion IM 96,91% frente al 100% de V14.
+- Riesgo de alucinacion en la reescritura: al reformular texto dictado puede introducir terminos o estructuras no presentes en el original, especialmente con entradas ambiguas o ruidosas.
+- Idiomas: solo se declaran chino, ingles y japones; el rendimiento en castellano no esta documentado y no deberia asumirse.
+- Formato exclusivo MLX: no es directamente utilizable en CUDA, ROCm ni CPU sin conversion, lo que limita su despliegue en servidores tradicionales.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B debe verificarse por separado para confirmar compatibilidad.
+- El repo ocupa 27,1 GB, muy por encima del peso de los safetensors principales, probablemente por artefactos de entrenamiento o copias adicionales; conviene revisar el contenido antes de descargar.
+- No se documentan resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que la comparacion con otros modelos se limita a las metricas internas del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Happenmasss/yanmo-correct-4b-cot-mlx-8bit
-- ModelScope: https://modelscope.cn/models/Happenmass/yanmo-correct-4b-cot-mlx-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio TRL (usado en la etapa 1): https://github.com/huggingface/trl
+- Repositorio Unsloth (usado en la etapa 2, `UnslothMTPTrainer`): https://github.com/unslothai/unsloth
+- Libreria MLX: https://github.com/ml-explore/mlx
+- No se han encontrado en la informacion disponible papers, blogs ni demos adicionales del autor.

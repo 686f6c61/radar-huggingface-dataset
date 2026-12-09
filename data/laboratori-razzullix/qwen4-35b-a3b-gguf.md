@@ -2,93 +2,95 @@
 
 ## Resumen
 
-RAZ-Qwen4-35B-A3B es una cuantizacion en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por LABORATORI-RAZZULLIX. Se trata de una conversión orientada a inferencia local con llama.cpp, pensada para ejecutar un modelo de tipo mixture of experts (MoE) con 35 mil millones de parametros totales y 3 mil millones de parametros activos por token. El formato GGUF y el comando de referencia incluido en la model card (llama-server con `-fa on` y `--jinja`) indican que el objetivo es el despliegue en hardware de consumo o en servidores modestos sin necesidad de infraestructura de datacenter.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por el equipo Qwen (Alibaba). La ficha que nos ocupa, sin embargo, no es el modelo original sino una cuantización GGUF publicada por LABORATORI-RAZZULLIX bajo el identificador `LABORATORI-RAZZULLIX/Qwen4-35B-A3B-GGUF`, orientada a su ejecución en llama.cpp. El nombre comercial indica 35B de parámetros totales con 3B activos por token, aunque los pesos en safetensors del modelo base declaran 56.376.690.560 parámetros totales, una discrepancia que conviene tener en cuenta.
 
-El modelo base, Qwen4-35B-A3B, pertenece a la familia Qwen4 y sigue el patron de eficiencia de los MoE con pocos parametros activos, lo que reduce el coste computacional por token manteniendo una capacidad de representacion asociada a los 35B totales. La model card reporta evaluaciones en tareas de razonamiento matematico y de codigo (GSM8K, MATH-500, CRUXEval-O, MMLU-Pro) con el modo de razonamiento activado y `reasoning_effort=high`.
+El modelo resuelve el problema de desplegar un MoE de gran tamaño en hardware de consumo: los ficheros cuantizados reducen el peso desde los 105,77 GB en BF16 hasta 12,96 GB (IQ2_XXS) o 26,14 GB (IQ4_XS), manteniendo según el autor una precisión muy alta en tareas de razonamiento, matemáticas y código. La model card reporta un rendimiento medio del 95,00 % (IQ2_XXS) y del 96,67 % (IQ4_XS) frente al 95,33 % del BF16 de referencia en un conjunto de cuatro benchmarks.
 
-La relevancia de esta ficha es doble: por un lado documenta una cuantizacion concreta con muy poca traccion (0 descargas, 0 likes en el momento de la consulta), y por otro permite evaluar el rendimiento del modelo base a traves de las cifras de referencia BF16 publicadas. La licencia Apache 2.0 facilita el uso comercial, aunque la informacion disponible sobre el modelo base es limitada.
+La relevancia actual radica en que permite ejecutar un modelo con modo de razonamiento explícito y decodificación especulativa MTP en una única GPU de 16 GB, con velocidades de 98-120 tokens por segundo. La licencia Apache 2.0 facilita el uso comercial. La información disponible no detalla la longitud de contexto nativa del modelo base ni la composición del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) tipo transformer, segun nomenclatura A3B del modelo base |
-| Parametros totales | 35B (aproximado, segun nombre del modelo) |
-| Parametros activos | 3B (aproximado, segun sufijo A3B) |
-| Longitud de contexto | no disponible (el ejemplo de uso fija `-c 16384`) |
-| Tipos de cuantizacion | GGUF cuantizado (niveles concretos no especificados en la model card) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); referencia BF16 de 105,77 GB |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, según nomenclatura A3B (3B parámetros activos) |
+| Parametros totales | 56.376.690.560 (pesos safetensors del modelo base); la nomenclatura comercial indica 35B |
+| Parametros activos | 3B (según el sufijo A3B del nombre) |
+| Longitud de contexto | no disponible (la model card usa `-c 16384` en los ejemplos de llama.cpp, pero no confirma el máximo nativo) |
+| Tipos de cuantizacion | IQ2_XXS (12,96 GB), IQ4_XS (26,14 GB); referencia BF16 (105,77 GB); sidecar MTP en Q4_K_M |
+| Idiomas soportados | en (inglés) según la model card; el modelo base podría soportar más, no confirmado |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), con sidecar MTP separado en GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base mas alla de la nomenclatura Qwen4-35B-A3B, que en la convencion de la familia Qwen indica un transformer con mezcla de expertos de 35B parametros totales y 3B activos por token. No se especifican el numero de capas, la dimension oculta, el numero de expertos ni la estrategia de enrutamiento. Tampoco se documentan los datos de entrenamiento: numero de tokens, composicion del corpus, fases de preentrenamiento, ajuste supervisado o tecnicas de alineacion como RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts: el sufijo A3B indica 3B de parámetros activos por token sobre un total que la nomenclatura comercial cifra en 35B y los safetensors publicados en 56,38B. La model card de la cuantización menciona un sidecar MTP (Multi-Token Prediction) que actúa como modelo borrador para decodificación especulativa, lo que sugiere que el modelo base incorpora cabezas de predicción multi-token entrenadas de forma nativa.
 
-La informacion tecnica disponible se centra en la evaluacion. La model card indica que las pruebas se realizaron con 75 preguntas y 4 muestras por tarea, con el modo de razonamiento activado (`reasoning_effort=high`), temperatura 1.0, top_p 0.95 y top_k 20, usando prompts, ajustes y parser identicos en todas las filas. La correccion de MATH-500 se hizo con `math_verify` mediante equivalencia LaTeX/sympy. La unica innovacion documentada de la cuantizacion es el uso de llama.cpp con atencion Flash (`-fa on`) y plantilla Jinja (`--jinja`).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. La model card de la cuantización solo documenta el proceso de cuantización (con ficheros `imatrix` como tag, lo que indica uso de matrices de importancia para cuantización de baja precisión) y la evaluación. El modo de razonamiento se activa mediante `reasoning_effort=high`, lo que confirma que el modelo base soporta un modo de pensamiento configurable.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de varios pasos, con modo de razonamiento activable y control de esfuerzo (`reasoning_effort=high`).
-- Razonamiento matematico, evaluado en GSM8K y MATH-500 con verificacion simbolica.
-- Razonamiento sobre codigo, evaluado en CRUXEval-O (prediccion de salida de ejecucion).
-- Conocimiento general y razonamiento multidisciplinar, evaluado en MMLU-Pro.
-- Inferencia local mediante llama.cpp y llama-server, con soporte de plantillas Jinja.
-- Capacidades multilingues limitadas al ingles segun el campo `language` de la model card.
-- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada.
+- Generación de texto conversacional y razonamiento multi-paso con modo de pensamiento explícito (`reasoning_effort=high`).
+- Razonamiento matemático de alto nivel: la model card reporta 97,33 % en MATH-500 con IQ4_XS.
+- Razonamiento sobre código y evaluación de expresiones: 94,67 % en CRUXEval-O con ambas cuantizaciones.
+- Conocimiento general y profesional: 94,67-97,33 % en MMLU-Pro según cuantización.
+- Decodificación especulativa mediante sidecar MTP (`--spec-type draft-mtp`), que acelera la inferencia.
+- Compatibilidad con el endpoint de Hugging Face (`endpoints_compatible` en los tags).
+- Capacidades multilingües: la model card solo declara inglés (`en`); no hay confirmación de otros idiomas.
+- No se documentan capacidades de visión, audio ni tool calling en la información disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo puede resolver problemas de nivel escolar y competicion (GSM8K, MATH-500) con el modo de razonamiento activado, util para herramientas educativas o de verificacion de calculos.
-- Generacion y analisis de codigo: con buen rendimiento en CRUXEval-O, encaja en tareas de prediccion de salida de fragmentos de codigo, revision de parches o generacion de tests en pipelines de integracion continua.
-- Despliegue en estaciones de trabajo con GPU de consumo: al ser un MoE de 3B activos en GGUF, permite ejecucion local con llama.cpp sin depender de servicios en la nube, adecuado para prototipado y entornos con requisitos de privacidad.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad de la cuantizacion frente al BF16 en tareas de matemticas y codigo, usando el mismo arnes de evaluacion publicado.
-- Asistente de razonamiento en ingles para documentacion tecnica: con contexto configurable (el ejemplo usa 16k tokens) puede resumir y razonar sobre documentacion extensa en ingles.
-- Investigacion sobre eficiencia de MoE: el modelo permite estudiar el equilibrio entre parametros totales y activos en cargas de trabajo reales con llama.cpp, comparando latencia y calidad.
-- Filtrado y clasificacion de contenido tecnico en ingles: tareas de etiquetado o verificacion que se beneficien de razonamiento multi-paso con moderado coste computacional.
+- Razonamiento matemático asistido: el modelo mantiene un 96-97 % en MATH-500 tras cuantización IQ4_XS, por lo que puede emplearse en entornos educativos o de verificación de cálculos donde se necesite resolución paso a paso con justificación explícita.
+- Evaluación y generación de código en local: con 94,67 % en CRUXEval-O, es adecuado para pipelines de revisión de código o generación de tests que se ejecuten en una estación de trabajo con GPU de 16 GB, sin depender de APIs externas.
+- Despliegue en hardware de consumo: el fichero IQ2_XXS (12,96 GB) cabe en una RTX 5060 Ti de 16 GB y alcanza 98-120 t/s, lo que permite servir un asistente conversacional local con latencia baja.
+- Prototipado de agentes con razonamiento: el modo `reasoning_effort=high` y la decodificación especulativa MTP permiten construir bucles de razonamiento multi-paso en local para investigación, sin coste por token.
+- Servicio de chat con contexto medio: los ejemplos de llama.cpp usan `-c 16384`, suficiente para conversaciones multi-turno con documentos adjuntos de tamaño moderado.
+- Inferencia por lotes en CPU/GPU mixta: al ser GGUF, puede desplegarse con llama.cpp en servidores sin GPUs de gama alta, repartiendo capas entre CPU y GPU (`-ngl`), útil para procesar grandes volúmenes de preguntas de evaluación.
+- Investigación en cuantización: los ficheros IQ2_XXS e IQ4_XS con matrices de importancia sirven como referencia para estudiar la degradación de precisión en MoE de baja precisión frente a BF16.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla con los resultados de referencia en BF16. La fila correspondiente al archivo GGUF cuantizado aparece con valores sin rellenar (`xx.xx`), por lo que no hay datos publicados del rendimiento de la cuantizacion.
+Resultados publicados en la model card (75 preguntas × 4 muestras por tarea, thinking activado, temperature 1.0, top_p 0.95, top_k 20):
 
-| Tarea | BF16 (referencia) |
-|---|---|
-| GSM8K | 95,00% |
-| MATH-500 | 99,70% |
-| CRUXEval-O | 95,30% |
-| MMLU-Pro | 91,30% |
-| Media | 95,33% |
+| Modelo / fichero | GSM8K | MATH-500 | CRUXEval-O | MMLU-Pro | Media |
+|---|---|---|---|---|---|
+| IQ2_XXS (12,96 GB) | 94,67 % | 96,00 % | 94,67 % | 94,67 % | 95,00 % |
+| IQ4_XS (26,14 GB) | 97,33 % | 97,33 % | 94,67 % | 97,33 % | 96,67 % |
+| BF16 (referencia, 105,77 GB) | 95,00 % | 99,70 % | 95,30 % | 91,30 % | 95,33 % |
 
-Condiciones de evaluacion: 75 preguntas y 4 muestras por tarea, razonamiento activado, temperatura 1.0, top_p 0.95, top_k 20, parser y prompts identicos. No se han publicado resultados de benchmarks de la cuantizacion GGUF en la informacion disponible.
+Rendimiento de inferencia reportado por el autor en una RTX 5060 Ti (16 GB), decodificaciones de 256-512 tokens, mediana de 3 ejecuciones: 120 t/s con sidecar MTP y 98 t/s sin él; repartir el mismo fichero entre tres GPUs resulta más lento (95-114 t/s) que usar una sola.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el BF16 de referencia ocupa 105,77 GB, por lo que la cuantizacion GGUF debe reducir sustancialmente ese tamano, pero la model card no indica el tamano del archivo ni el nivel de cuantizacion.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el perfil MoE de 3B activos, es plausible su ejecucion en GPU de consumo con suficiente VRAM para el peso cuantizado, pero no hay datos confirmados.
-- Cabe en GPU de consumo: no confirmado; depende del nivel de cuantizacion y del contexto configurado.
-- Opciones de despliegue: llama.cpp y llama-server, segun el comando de la model card (`llama-server -m RAZ-Qwen4-35B-A3B.gguf -c 16384 -ngl 999 -fa on --jinja`). No se documentan otras opciones como vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 12,96 GB para IQ2_XXS y 26,14 GB para IQ4_XS (más overhead de contexto KV); el BF16 de referencia requiere 105,77 GB.
+- GPU recomendadas: RTX 5060 Ti 16 GB para IQ2_XXS (validado por el autor); para IQ4_XS se necesita una GPU de 32 GB o superior (A100 40 GB, RTX 5090, etc.) o reparto entre varias.
+- Cabe en GPU de consumo: sí, IQ2_XXS en tarjetas de 16 GB; IQ4_XS requiere 24-32 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de `-ngl`, `-fa on` (flash attention) y `--jinja`; el formato GGUF también es compatible con Ollama y otros frontends basados en llama.cpp. No se documenta soporte de vLLM o TGI para esta cuantización.
+- Latencia y throughput: 98 t/s sin MTP y 120 t/s con MTP en RTX 5060 Ti para IQ2_XXS; el reparto multi-GPU degrada el rendimiento a 95-114 t/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| RAZ-Qwen4-35B-A3B (esta ficha) | 35B | 3B | no disponible | Apache 2.0 | GGUF | Cuantizacion de Qwen4-35B-A3B; benchmarks solo en BF16 |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | safetensors/BF16 | Modelo original del que deriva esta cuantizacion |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos equivalentes en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (este, GGUF) | 35B nominales / 56,38B safetensors, 3B activos | no disponible | Apache 2.0 | GGUF | Cuantizaciones IQ2_XXS e IQ4_XS con MTP |
+| Qwen4-35B-A3B (BF16 original) | 56,38B, 3B activos | no disponible | Apache 2.0 | safetensors | Referencia de precisión; 105,77 GB |
+| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+
+No se han publicado en la información disponible datos de otros modelos comparables (DeepSeek, Mixtral u otros MoE) que permitan una comparación rigurosa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base ni de la cuantizacion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones de factualidad publicadas.
-- Cobertura linguistica limitada al ingles segun el campo `language`; no se garantiza calidad en castellano ni en otros idiomas.
-- La cuantizacion GGUF puede degradar el rendimiento respecto al BF16; la model card no publica las cifras del archivo cuantizado, solo la referencia BF16.
-- El ejemplo de uso fija el contexto en 16384 tokens; no se especifica la longitud maxima real soportada por el modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- No se documentan niveles de cuantizacion disponibles ni el tamano exacto del archivo, lo que dificulta planificar el despliegue.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B antes de un uso comercial.
+- La model card solo declara soporte de inglés; el uso en castellano u otros idiomas no está validado y puede degradar la calidad.
+- Los benchmarks se basan en 75 preguntas × 4 muestras por tarea, un tamaño muestral reducido que limita la significación estadística de las diferencias entre cuantizaciones (por ejemplo, IQ4_XS supera al BF16 en MMLU-Pro, lo que sugiere ruido de evaluación).
+- La cuantización IQ2_XXS, aunque reporta buena precisión media, puede degradar tareas no cubiertas por los benchmarks (generación creativa, instrucciones largas, idiomas distintos del inglés).
+- Existe una discrepancia entre el nombre comercial (35B) y los parámetros reales en safetensors (56,38B); conviene verificar el modelo base antes de asumir requisitos de memoria.
+- Riesgo de alucinación inherente a los modelos de lenguaje; el modo de razonamiento alto no elimina este riesgo y aumenta el consumo de tokens.
+- No se documenta la longitud de contexto nativa; los ejemplos usan 16 384 tokens, pero no se confirma el máximo soportado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantización no ofrece garantías sobre el comportamiento del modelo en producción.
+- El sidecar MTP es un fichero adicional necesario para la decodificación especulativa; sin él, el rendimiento cae de 120 a 98 t/s.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/LABORATORI-RAZZULLIX/Qwen4-35B-A3B-GGUF
+- Repositorio de la cuantización: https://huggingface.co/LABORATORI-RAZZULLIX/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- llama.cpp (repositorio del runtime): https://github.com/ggml-org/llama.cpp

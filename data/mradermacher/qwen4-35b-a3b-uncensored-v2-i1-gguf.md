@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-v2-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo InterpreticAI/Qwen4-35B-A3B-Uncensored-v2. No se trata de un modelo entrenado por mradermacher, sino de una distribucion de pesos cuantizados en formato GGUF pensada para su uso con llama.cpp y derivados (Ollama, LM Studio, etc.). El nombre sugiere una arquitectura Qwen de tipo MoE con 35.000 millones de parametros totales y 3.000 millones activos, y la etiqueta "Uncensored" indica que el modelo base ha sido modificado para eliminar o reducir los mecanismos de rechazo.
+Qwen4-35B-A3B-Uncensored-v2-i1-GGUF es una cuantizacion GGUF del modelo InterpreticAI/Qwen4-35B-A3B-Uncensored-v2, un fine-tune sin censura (uncensored) de la familia Qwen4 de Alibaba. El modelo original emplea una arquitectura Mixture of Experts (MoE) con 35 mil millones de parametros totales y 3 mil millones activos por token (de ahi el sufijo A3B), lo que permite una inferencia mucho mas rapida que un modelo denso de tamano equivalente. Segun los safetensors del modelo base, el recuento real de parametros asciende a 56.376.690.560, un dato que conviene tener en cuenta frente al "35B" del nombre comercial.
 
-El repositorio contiene unicamente los ficheros cuantizados (26 GB en total), con variantes que van desde IQ1_S hasta Q6_K, generadas mediante cuantizacion con matriz de importancia (imatrix o weighted quants). La metadata real de safetensors del repositorio informa de 56.376.690.560 parametros totales, un dato que no coincide con el "35B" del nombre y que conviene tratar con cautela.
+El trabajo de mradermacher consiste en generar cuantizaciones con imatrix (importance matrix) a partir del modelo base, ofreciendo un abanico muy amplio de niveles de compresion, desde IQ1_S (20,8 GB) hasta Q6_K (52,0 GB). Esto permite desplegar el modelo en hardware muy diverso, incluido equipo de consumo, manteniendo en los niveles altos una calidad practicamente identica al original.
 
-La relevancia de esta ficha es limitada: el modelo se publico el 5 de diciembre de 2026, no tiene descargas registradas y la model card no aporta informacion sobre arquitectura, licencia, idiomas ni datos de entrenamiento. Todo lo que sigue se basa en los metadatos disponibles y en las convenciones de nomenclatura; los campos no confirmados se marcan como "no disponible".
+La relevancia de esta ficha radica en que combina tres caracteristicas poco habituales: licencia Apache 2.0 (permisiva para uso comercial), capacidades multimodales (el autor indica que es un modelo de vision) y un ajuste orientado a eliminar la censura politica y de contenido. Esta ultima caracteristica condiciona fuertemente su uso responsable y su idoneidad para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer MoE, sin confirmar) |
-| Parametros totales | 56.376.690.560 (metadata de safetensors); el nombre indica 35B |
-| Parametros activos | 3B segun el sufijo A3B del nombre (no confirmado) |
+| Arquitectura | Mixture of Experts (MoE), transformer; modelo multimodal (vision) segun la model card |
+| Parametros totales | 56.376.690.560 (segun safetensors del modelo base); el nombre comercial indica 35B |
+| Parametros activos | 3B (sufijo A3B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_L, IQ4_XS, IQ4_NL (small), Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado); el modelo original en safetensors no se incluye en este repo |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado con imatrix); repositorio original en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura del modelo base. El sufijo "A3B" en el nombre es la convencion habitual de Qwen para modelos Mixture of Experts con 3.000 millones de parametros activos, y "35B" indicaria los parametros totales, pero la metadata de safetensors del repo declara 56.376.690.560 parametros, lo que contradice esa lectura. Sin acceso al modelo original de InterpreticAI no es posible resolver la discrepancia.
+El modelo base es un transformer con arquitectura Mixture of Experts: de los aproximadamente 56.400 millones de parametros totales, solo unos 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia de forma notable. La model card del cuantizador indica que se trata de un modelo de vision, por lo que el repositorio estatico asociado incluiria los ficheros mmproj necesarios para el procesamiento de imagenes (este repositorio i1 solo contiene los pesos cuantizados).
 
-Tampoco se documentan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo fases de RLHF, DPO o ajuste fino adicional. La unica informacion tecnica concreta es el proceso de cuantizacion: el autor indica que se trata de cuantizaciones con imatrix (weighted quants) del modelo InterpreticAI/Qwen4-35B-A3B-Uncensored-v2, con convert_type hf y quantize_version 2, lo que implica conversion desde pesos Hugging Face y uso de una matriz de importancia para mejorar la calidad de las cuantizaciones de baja precision.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo original. El fine-tune de InterpreticAI se presenta explicitamente como "uncensored" y etiquetado con "political-censorship", lo que sugiere un ajuste deliberado para eliminar los filtros de rechazo y la censura politica presentes en el Qwen4 original. Las cuantizaciones i1 de mradermacher usan matrices de importancia (imatrix) calculadas sobre el propio modelo, lo que mejora la calidad de los niveles bajos frente a las cuantizaciones estaticas tradicionales.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repo y el pipeline de chat indican uso previsto para dialogo multi-turno.
-- Razonamiento y generacion general: capacidades heredadas del modelo base Qwen, sin detalle verificado.
-- Codigo y matematicas: previsible en la familia Qwen, pero no confirmado en esta publicacion.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (los idiomas no estan declarados).
-- Modo "uncensored": el modelo base ha sido modificado para reducir rechazos, lo que implica una politica de seguridad relajada.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto conversacional multi-turno (tag "conversational").
+- Procesamiento de vision: la model card del cuantizador lo describe como modelo de vision, con ficheros mmproj en el repositorio estatico.
+- Razonamiento y generacion de codigo heredados del Qwen4 base (no verificado con benchmarks en la informacion disponible).
+- Modo sin censura: responde a peticiones que el modelo original rechazaria, incluidos temas politicos.
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Multilingue: la model card solo declara ingles (en).
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs de consumo con 24 GB de VRAM, aunque el tamano real de los pesos determina el limite; util para prototipado sin depender de APIs.
-- Experimentacion con modelos sin filtros: investigadores que estudian el comportamiento de modelos "uncensored" pueden comparar respuestas frente al modelo base con alineamiento estandar.
-- Generacion de texto creativo sin restricciones tematicas: narrativa, guiones o contenido que los modelos alineados suelen rechazar, siempre que el uso cumpla la legislacion aplicable.
-- Evaluacion de cuantizaciones: el repositorio ofrece 25 variantes del mismo modelo, lo que permite medir la degradacion de calidad entre IQ1_S y Q6_K en tareas concretas.
-- Integracion en llama.cpp u Ollama: el formato GGUF es directamente compatible con estos motores, lo que facilita montar un endpoint local compatible con la API de OpenAI.
-- Fine-tuning ligero sobre pesos cuantizados: no es el flujo recomendado (conviene partir del safetensors original), pero puede servir para pruebas de concepto con LoRA sobre versiones Q4/Q5 en hardware limitado.
+- Investigacion sobre alineacion y censura: permite estudiar empiricamente como cambia el comportamiento de un modelo al eliminar los filtros de rechazo, comparando respuestas con el Qwen4 original en el mismo prompt.
+- Analisis de discurso politico: util para proyectos de investigacion que necesitan que el modelo no eluda temas politicos sensibles, con la debida supervision humana y revision etica.
+- Despliegue local en estaciones de trabajo: los cuants Q4_K_M (37,0 GB) o Q4_K_S (35,3 GB) permiten ejecutar el modelo en equipos con 48 GB de VRAM o con offloading parcial a RAM, usando llama.cpp u Ollama.
+- Prototipado de asistentes conversacionales: el tag "conversational" y la licencia Apache 2.0 facilitan iterar sobre productos internos sin restricciones de licencia.
+- Procesamiento de documentos con imagenes: al ser un modelo multimodal, puede emplearse para extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados (requiere los ficheros mmproj del repositorio estatico).
+- Evaluacion comparativa de cuantizaciones: el amplio abanico de niveles (de IQ1_S a Q6_K) sirve para medir la degradacion de calidad por nivel de compresion en tareas concretas.
+- Fine-tuning posterior sobre dominio: el modelo base en safetensors (Apache 2.0) puede reentrenarse para dominios especializados sin obligaciones de copyleft.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion elegida y del tamano real de los pesos. Con 56.376 millones de parametros, una cuantizacion de 4 bits ronda los 28-32 GB; una de 2 bits, los 14-16 GB. Si el modelo real fuese de 35B totales, las cifras serian aproximadamente un 40 % menores. No hay ficheros individuales listados, por lo que no se puede dar un desglose exacto.
-- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones altas (Q5_K_M, Q6_K) sin offload; RTX 4090 (24 GB) para Q4_K_M o IQ4_XS con offload parcial a RAM; RTX 3090/4080 para cuantizaciones de 3 bits o inferiores.
-- GPU de consumo: si, en el rango de 12-24 GB con cuantizaciones IQ2/IQ3/Q4 y offload de capas a memoria del sistema.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI no cargan GGUF de forma nativa en todas sus versiones, por lo que requeririan el modelo en safetensors.
-- Latencia y throughput: no disponibles. Al ser un supuesto MoE con 3B activos, la velocidad de decodificacion seria alta en relacion al tamano total, pero no hay mediciones publicadas.
+- VRAM estimada segun cuantizacion (tamano de fichero, mas overhead de contexto y cache KV):
+  - IQ1_S: 20,8 GB; IQ2_M: 25,0 GB; IQ3_M: 28,2 GB.
+  - Q4_K_S: 35,3 GB; Q4_K_M: 37,0 GB (recomendado por el autor).
+  - Q5_K_M: 41,9 GB; Q6_K: 52,0 GB.
+- GPU recomendadas: A100 80 GB o H100 para los cuants altos sin offloading; RTX 6000 Ada / L40S (48 GB) para Q4_K_M; RTX 4090 (24 GB) solo con offloading parcial a RAM para cuants bajos o mediante ejecucion hibrida CPU+GPU.
+- En GPU de consumo: posible con IQ1/IQ2 en 24 GB con offloading, y Q4_K_M en 48 GB. El caracter MoE (3B activos) reduce el coste de computo, aunque la memoria necesaria sigue determinada por los parametros totales.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF e imatrix; vLLM y TGI requeririan los pesos safetensors del modelo base, no el GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-v2 (este, GGUF) | 35B nominales / 56,4B en metadata | no disponible | no disponible | GGUF | Cuantizaciones de terceros, sin benchmarks |
-| InterpreticAI/Qwen4-35B-A3B-Uncensored-v2 | 35B nominales | no disponible | no disponible | safetensors | Modelo original del que deriva este repo |
-| Familia Qwen MoE de referencia (p. ej. Qwen3-30B-A3B) | 30B totales / 3B activos | variable segun version | Apache 2.0 en versiones abiertas | safetensors, GGUF | Alternativa con licencia y benchmarks publicos |
-| Mistral Small 3 / Mixtral 8x7B | 24B / 46B | 32K-128K | Apache 2.0 | safetensors, GGUF | Referencia de MoE abiertos con documentacion completa |
+| Qwen4-35B-A3B-Uncensored-v2 (i1-GGUF) | ~56,4B | 3B | no disponible | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B (original, sin uncensor) | ~56,4B | 3B | no disponible | Apache 2.0 (segun familia) | safetensors |
+| Cuantizaciones estaticas del mismo modelo (mradermacher/Qwen4-35B-A3B-Uncensored-v2-GGUF) | ~56,4B | 3B | no disponible | Apache 2.0 | GGUF |
 
-La comparativa es aproximada: no hay datos verificados de rendimiento para este modelo y la discrepancia entre el nombre y la metadata impide una comparacion rigurosa de parametros.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, ni licencia, ni idiomas declarados, ni resultados de evaluacion.
-- Discrepancia de parametros: el nombre indica 35B y la metadata de safetensors 56,4B; conviene verificar el modelo original antes de dimensionar hardware.
-- Modelo "uncensored": la reduccion de rechazos implica mayor probabilidad de contenido toxico, ilegal o danino; no es apto para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion: no evaluado; al no haber benchmarks, no se puede estimar su fiabilidad en tareas factuais.
-- Licencia incierta: al no declararse, no se puede garantizar el uso comercial; hay que consultar la licencia del modelo original de InterpreticAI.
-- Contexto desconocido: sin longitud de contexto declarada, no se puede planificar su uso en tareas de contexto largo.
-- Repositorio sin traccion: cero descargas y un solo "like" en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion por la comunidad.
-- Cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS): degradacion notable de calidad; no recomendadas para tareas sensibles.
-- Fecha de publicacion futura (diciembre de 2026): los metadatos pueden ser inconsistentes o provisionales.
+- El ajuste "uncensored" elimina deliberadamente los filtros de rechazo: puede generar contenido ofensivo, politicamente sesgado o inseguro. No es apto para produccion orientada al publico sin una capa de moderacion adicional.
+- Riesgo elevado de alucinacion en temas donde el modelo original rechazaria responder; la ausencia de filtros no implica mayor veracidad.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que complica el dimensionamiento de la cache KV en produccion.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin censura conlleva riesgos reputacionales y de cumplimiento normativo (por ejemplo, en la UE respecto a contenidos ilicitos).
+- El recuento real de parametros (~56,4B) difiere del "35B" del nombre; planificar la memoria en funcion del dato real.
+- Los cuants por debajo de Q3 degradan la calidad de forma notable; el propio autor desaconseja IQ1 salvo como ultimo recurso.
+- Los ficheros mmproj para vision no estan en este repositorio i1, sino en el estatico.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-v2-i1-GGUF
-- Modelo original: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- llama.cpp (motor compatible con GGUF): https://github.com/ggml-org/llama.cpp
-- Ollama (despliegue local de GGUF): https://ollama.com
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-v2-i1-GGUF
+- Modelo base: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-v2-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Uncensored-v2-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc

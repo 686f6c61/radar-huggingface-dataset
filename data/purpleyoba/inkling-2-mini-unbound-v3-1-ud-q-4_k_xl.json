@@ -5,7 +5,7 @@
   "author": "PurpleYoba",
   "url": "https://huggingface.co/PurpleYoba/inkling-2-mini-unbound-v3.1-ud-q-4_k_xl",
   "created_at": "2026-12-02T01:40:36.000Z",
-  "updated_at": "2026-12-07T22:04:59.000Z",
+  "updated_at": "2026-12-08T13:12:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Horoscope gratuit du jour : prévisions quotidiennes par signe",
-      "url": "https://madame.lefigaro.fr/astro/horoscope/quotidien",
-      "snippet": "23 hours ago · Horoscope du jour : amour, travail, santé, argent, famille et foyer… Pour connaître ce que vous réserve votre journée, …"
-    },
-    {
-      "title": "Horoscope Bélier du jour, le 25 octobre 2026 - Madame Figaro",
-      "url": "https://madame.lefigaro.fr/astro/horoscope/quotidien/belier",
-      "snippet": "23 hours ago · Découvrez notre horoscope Bélier et toutes nos prévisions pour ce dimanche 25 octobre 2026. Qu'allez-vous faire …"
-    },
-    {
-      "title": "Madame Figaro - Horoscope du jour",
-      "url": "https://static.lefigaro.fr/newsletters/madame/astro/previsualisation.html",
-      "snippet": "23 hours ago · Célibataire, votre fâcheuse tendance à vous dénigrer enlève de votre charme... Vous aimeriez évoluer dans le …"
-    },
-    {
-      "title": "Christine Haas sur le Figaro",
-      "url": "https://www.lefigaro.fr/auteur/christine-haas?msockid=24a14e522bb36daa299b59af2a046cc4",
-      "snippet": "VIDÉO - Voici vos prévisions de la semaine, pour chaque signe du zodiaque. L’astrologue vous livre vos perspectives en amour, …"
-    },
-    {
-      "title": "horoscope : Suivez les dernières actualités et infos - Le Figaro",
-      "url": "https://www.lefigaro.fr/tag/horoscope?msockid=24a14e522bb36daa299b59af2a046cc4",
-      "snippet": "2 days ago · Découvrez toutes les actualités et articles récents autour de horoscope. Ne manquez rien des infos et événements à …"
-    }
-  ]
+  "sources": []
 }

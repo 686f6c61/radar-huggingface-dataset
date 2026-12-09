@@ -5,7 +5,7 @@
   "author": "BroomAI",
   "url": "https://huggingface.co/BroomAI/Qwen4-35B-A3B-1.58-Bitnet-CPU",
   "created_at": "2026-12-08T11:04:35.000Z",
-  "updated_at": "2026-12-08T11:21:33.000Z",
+  "updated_at": "2026-12-08T11:52:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

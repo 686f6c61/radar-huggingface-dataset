@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "India Cricket Team Schedule, Results & Timetable - ESPNcricinfo",
-      "url": "https://www.cricinfo.com/team/india-6/match-schedule-fixtures-and-results",
-      "snippet": "Stay updated with the India cricket team schedules, fixtures, and results. Find live cricket scores and upcoming matches on Cricinfo."
-    },
-    {
-      "title": "India Cricket Team Schedule Fixtures - NDTV Sports",
-      "url": "https://sports.ndtv.com/cricket/teams/6-india-teamprofile/schedules-fixtures",
-      "snippet": "2 days ago · Sunday, Sep 27 2026 Upcoming India vs West Indies 1st ODI,West Indies in India, 3 ODI Series, 2026 India vs West …"
-    },
-    {
-      "title": "Fixtures, Schedule | India Cricket | Cricinfo.com",
-      "url": "https://www.cricinfo.com/india/content/match/fixtures.html",
-      "snippet": "CPL 2026 WCPL 2026 ETPL 2026 India vs Afghanistan England vs Sri Lanka Japan vs India IND Women A vs AUS Women A"
-    },
-    {
-      "title": "Cricket Schedule - International, domestic and T20 matches - Cricbuzz",
-      "url": "https://www.cricbuzz.com/cricket-schedule/upcoming-series/all",
-      "snippet": "13 hours ago · Schedule of International, T20 League, Indian, Australian and English domestic cricket matches on Cricbuzz."
-    },
-    {
-      "title": "India Cricket Team Scores, Matches, Schedule, News, Players - ESPN",
-      "url": "https://www.espn.com/cricket/team/_/id/6/india",
-      "snippet": "With the next ODI World Cup just over a year away, India have a lot of issues to think about, and the hectic calendar won't help …"
-    }
-  ]
+  "sources": []
 }

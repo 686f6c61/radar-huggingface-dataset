@@ -2,123 +2,105 @@
 
 ## Resumen
 
-CyberZorro-35B-A3B-NVFP4 es un empaquetado en formato `.basalt` del modelo Cyber-Frost-35B-NVFP4 de Blackfrost AI, un ajuste fino de Qwen/Qwen4-35B-A3B, un MoE híbrido de 35B parámetros totales y 3B activos con atención híbrida, tabla de embeddings por capa (PLE) y torre de visión dinámica. Lo publica Zosma AI para el motor de inferencia Basalt, y no constituye un nuevo ajuste fino: son los mismos pesos en otro contenedor, con una cabeza drafter DFlash 2 añadida.
+CyberZorro-35B-A3B-NVFP4 es un empaquetado en un unico fichero `.basalt` del modelo Cyber-Frost-35B-NVFP4 de Blackfrost AI, a su vez un fine-tune Apache 2.0 de Qwen/Qwen4-35B-A3B. Lo publica Zosma AI con el objetivo de hacer ejecutable un MoE de 35B parametros totales y 3B activos en una sola GPU de consumo (RTX 5090 de 32 GB), cuando la version upstream requiere vLLM o SGLang y, segun su model card, entre dos y cuatro aceleradores B300 de centro de datos. No es un nuevo fine-tune: son los mismos pesos en otro contenedor, mas una cabeza de borrador DFlash 2 para decodificacion especulativa.
 
-El problema que resuelve es de despliegue. El checkpoint NVFP4 original requiere vLLM o SGLang y, según su model card, entre dos y cuatro B300 de centro de datos. Este pack ejecuta los mismos pesos en una única RTX 5090 de 32 GB, con ocho sesiones concurrentes de 262.144 tokens y KV en int8, a 397 tok/s en decodificación de prosa y 1.020 tok/s en salida estructurada JSON.
+La arquitectura subyacente es un transformer MoE de atencion hibrida con 35B parametros totales y 3B activos por token, tabla de embeddings n-gram por capa (Per-Layer Embedding), hyper-connections y una torre de vision dinamica. El contexto declarado es de 262.144 tokens por sesion, con hasta 8 slots concurrentes que suman 2M de tokens en pool. El pack ocupa 46,2 GB en disco y se ejecuta con unos 19 GiB de VRAM residente en la RTX 5090.
 
-La relevancia radica en que demuestra que un MoE de 35B con cuantización NVFP4 de 4 bits y decodificación especulativa puede caber en hardware consumer Blackwell (compute capability 12.0), manteniendo contexto largo y visión. El contenedor único ocupa 46.176.597.700 bytes y contiene 18 secciones.
+La relevancia actual es doble: por un lado demuestra que un MoE de esta escala puede servirse en hardware de consumo con cuantizacion NVFP4 de 4 bits y decodificacion especulativa; por otro, el modelo esta especializado en ciberseguridad y red-team, un nicho donde la mayoria de los pesos abiertos de gran tamano no ofrecen fine-tunes especificos. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido (atención híbrida + hyper-connections + PLE n-gram table + torre de visión dinámica) |
-| Parámetros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parámetros activos | 3B |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | NVFP4 (expertos MoE, 4 bits), Q6_K (tensores densos), Q8_0 (tabla PLE), int8 (hyper-connections y KV cache) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.basalt` (contenedor único, 18 secciones; internamente GGUF + expertos NVFP4 + drafter DFlash 2) |
+| Arquitectura | Transformer MoE con atencion hibrida, Per-Layer Embedding n-gram, hyper-connections y torre de vision dinamica |
+| Parametros totales | 35B |
+| Parametros activos | 3B (MoE) |
+| Longitud de contexto | 262.144 tokens por sesion; 8 slots concurrentes (2M tokens en pool) |
+| Tipos de cuantizacion | NVFP4 (4 bits, punto flotante) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.basalt` (single-file pack, 18 secciones, 46,2 GB) |
+| Motor de inferencia | Basalt (libreria `basalt`) |
+| Modelo base | Blackfrost-AI/Cyber-Frost-35B-NVFP4, Qwen/Qwen4-35B-A3B |
+| Cabeza de borrador | DFlash 2 (decodificacion especulativa) |
+| Vision | Si (torre de vision dinamica) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con atención híbrida, 40 capas y 256 expertos enrutados por capa, con 3B parámetros activos sobre 35B totales. Incorpora una tabla de embeddings por capa (Per-Layer Embedding, PLE) de 128 dimensiones por 160.003.584 filas, hyper-connections y una torre de visión dinámica con proyector `qwen3vl_merger`. Cyber-Frost es un ajuste fino de Blackfrost AI orientado a ciberseguridad y red team, con un desplazamiento real de distribución respecto al base: la divergencia KL media es 0.262, con un p99 de 2.199, y solo el 83,7 % de los tokens top-1 coinciden con el modelo base.
+El modelo hereda la arquitectura de Qwen4-35B-A3B: un MoE de 35B parametros totales con 3B activos por token. Incorpora atencion hibrida (combinacion de mecanismos de atencion), una tabla de embeddings n-gram por capa (Per-Layer Embedding) que actua como memoria asociativa ligera, hyper-connections para mejorar el flujo de gradiente entre capas y una torre de vision dinamica que adapta la resolucion de procesamiento segun la imagen de entrada. Sobre esta base, Blackfrost AI aplico un fine-tune orientado a ciberseguridad y red-team, del que no se detallan en la informacion disponible el volumen de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-El empaquetado no recuantiza el MoE: los códigos y escalas de los expertos se copian bit a bit del checkpoint NVFP4 original. Los tensores densos se cuantizan una vez a Q6_K y la tabla PLE a Q8_0. Sobre esta base se añade una cabeza drafter DFlash 2 (z-lab, `RadixArk/Qwen4-35B-A3B-Dflash2`) de 0,74 GiB para decodificación especulativa, y se conserva la cabeza MTP propia del checkpoint como drafter alternativo. La conversión completa tarda 527 segundos con 8 workers; la unión del drafter, 2,5 segundos.
+El trabajo de Zosma AI no modifica los pesos: reempaqueta el checkpoint NVFP4 en un unico fichero `.basalt` de 18 secciones y anade una cabeza de borrador DFlash 2 para decodificacion especulativa, ademas de soporte MTP (multi-token prediction). La cuantizacion NVFP4 mantiene 4 bits en formato de punto flotante, lo que segun la model card permite conservar fidelidad respecto al checkpoint original. El resultado es un pack de 46,2 GB que se sirve con unos 19 GiB de VRAM en una RTX 5090, sin spill a RAM del sistema.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y chat multi-turno con contexto de hasta 262.144 tokens.
-- Generación de código y salida estructurada (JSON), donde el drafter DFlash 2 alcanza 1.020 tok/s.
-- Visión: torre de visión dinámica con proyector integrado en el contenedor.
-- Especialización en ciberseguridad y red team (ajuste fino Cyber-Frost).
-- Decodificación especulativa con dos drafters intercambiables (DFlash 2 y MTP).
-- Recuperación exacta de información en prompts largos (needle retrieval verificado en mitad de prompt).
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de texto en ingles con modo de razonamiento configurable (`reasoning_effort`, incluido `"none"`).
+- Razonamiento multi-paso y cadenas de pensamiento (etiquetas think) cuando se activa el modo de razonamiento.
+- Generacion de codigo, con velocidad de decodificacion especifica medida en la model card (636 tok/s en modo codigo).
+- Salida estructurada de alta velocidad (1.020 tok/s en la clase "structured"), adecuada para JSON, YAML y formatos con esquema.
+- Vision: procesamiento de imagenes mediante la torre de vision dinamica heredada de Qwen4.
+- Especializacion en ciberseguridad y red-team: el fine-tune de Blackfrost AI esta orientado a tareas ofensivas y de analisis de seguridad.
+- Contexto largo: 262.144 tokens por sesion, con 8 sesiones concurrentes y 2M de tokens en pool.
+- Decodificacion especulativa mediante cabeza DFlash 2 y soporte MTP, que acelera la generacion.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Análisis de seguridad y red team: el ajuste fino Cyber-Frost está orientado a tareas ofensivas y defensivas, y el contexto de 262.144 tokens permite cargar logs completos o informes de auditoría en una sola sesión.
-- Generación de salida estructurada en producción: con 1.020 tok/s en JSON y una aceptación del drafter del 81-89 %, es adecuado para pipelines que emiten objetos JSON validables a alta velocidad.
-- Asistencia de código en IDE: 636 tok/s en decodificación de código permiten completado interactivo con contexto de repositorio largo.
-- Procesamiento de documentos extensos con visión: la torre de visión y el contexto largo permiten analizar PDFs escaneados o capturas junto a texto de referencia.
-- Atención al cliente automatizada: ocho sesiones concurrentes de 262.144 tokens con KV elástico (0,6 GiB en reposo) hacen viable mantener conversaciones largas con coste de memoria bajo.
-- Despliegue en estación de trabajo única: al caber en una RTX 5090, permite prototipar y servir localmente sin acceso a clústeres B300.
-- Evaluación de modelos y red teaming de LLM: la fidelidad medida frente al base (KLD 0.262) permite comparar comportamientos de seguridad en un entorno controlado.
+- Analisis de seguridad y red-team: el modelo puede redactar informes de vulnerabilidades, analizar trazas de ataque y proponer vectores de prueba en entornos controlados, gracias a su fine-tune especifico en ciberseguridad y a su contexto de 262K tokens para ingerir logs extensos.
+- Revision de codigo con salida estructurada: su throughput de 1.020 tok/s en modo estructurado permite generar parches, hallazgos en JSON o resultados de linters en pipelines de CI/CD sin cuello de botella en la generacion.
+- Asistente de triaje de alertas SOC: con 8 slots concurrentes y 2M de tokens en pool, un unico servidor en una RTX 5090 puede atender a varios analistas simultaneamente procesando alertas y contexto de incidentes.
+- Procesamiento de documentacion tecnica de seguridad: el contexto de 262K tokens permite cargar manuales, RFCs o informes completos y hacer preguntas sobre ellos en una sola sesion.
+- Analisis de imagenes tecnicas: la torre de vision permite interpretar capturas de pantalla, diagramas de red o interfaces de herramientas de seguridad dentro del flujo de analisis.
+- Generacion de codigo de explotacion y pruebas de concepto en laboratorio: el modelo puede producir scripts de validacion para entornos de pentesting autorizados, con la velocidad de decodificacion medida en la model card.
+- Despliegue en estaciones de trabajo de investigacion: al caber en una RTX 5090 con 19 GiB de VRAM, permite a un investigador individual ejecutar un MoE de 35B especializado sin acceso a clúster.
 
 ## Benchmarks y rendimiento
 
-Decodificación en RTX 5090, un solo stream (tok/s):
+La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). Lo que si publica son mediciones de velocidad de decodificacion del motor Basalt, con `reasoning_effort: "none"`, respuestas de 600 tokens y servidor recien arrancado:
 
-| Clase de prompt | DFlash 2 | MTP | Delta |
-|---|---:|---:|---:|
-| Prosa | 397 | 408 | — |
-| Estructurado (JSON) | 1.020 | 680 | +50 % |
-| Código | 636 | 531 | +20 % |
-| Chat de prosa | 437 | 424 | — |
-| 8 concurrentes (agregado) | 938 | 956 | — |
+| Configuracion | Prosa (tok/s) | Estructurado (tok/s) | Codigo (tok/s) | Chat (tok/s) | Agregado 8 sesiones |
+|---|---|---|---|---|---|
+| 1x RTX 5090 32 GB | 397 | 1.020 | 636 | 437 | 938 |
+| 3 GPU (5090 + 2x 5060 Ti, MTP) | 196 | 324 | 257 | 208 | no disponible |
 
-Aceptación del drafter: DFlash 2, 81-89 % a 5,6-6,2 tokens/ventana en salida estructurada; MTP, 64-71 % a 3,2-3,8.
-
-Rendimiento por hardware (tok/s, decodificación single stream prosa/estructurado/código/chat; agregado 8 concurrentes):
-
-| Hardware | Prosa | Estructurado | Código | Chat | Agregado |
-|---|---:|---:|---:|---:|---:|
-| 1× RTX 5090 32 GB | 397 | 1.020 | 636 | 437 | 938 |
-| 3 GPU (5090 + 2× 5060 Ti, MTP) | 196 | 324 | 257 | 208 | 514 |
-| 1× RTX 5060 Ti 16 GB | 153 | 362 | 237 | 155 | 327 |
-| 2× RTX 5060 Ti 16 GB | 87 | 111 | 87 | 79 | 111 |
-
-Prefill en 5090: 17.184 tok/s sobre un prompt de 126.062 tokens (7,4 s hasta el primer token).
-
-Carga y memoria:
-
-| | 5090 | 1× 5060 Ti | 2× 5060 Ti | Split 3 GPU |
-|---|---|---|---|---|
-| Tiempo de carga | 64 s | 50 s | 40 s | 60 s |
-| VRAM | 18,9 GiB | 12,6 GiB | 4,8 + 1,8 GiB | 11,3 + 4,3 + 4,8 GiB |
-| RAM host | 0,5 GiB | 6,8 GiB | 14,4 GiB | 8,1 GiB |
-
-Fidelidad frente al base (wikitext-2, 8 × 512 tokens, 4.088 filas): KLD media/mediana/p99 de 0.262/0.110/2.199; 83,7 % de tokens top-1 idénticos; perplejidad 15.381 (base) frente a 14.210 (este modelo), una mejora del 7,6 %.
+No se han publicado resultados de benchmarks de calidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 18,9 GiB en RTX 5090 (todo en tarjeta); 12,6 GiB en una 5060 Ti con expertos en RAM host; 4,8 + 1,8 GiB en dos 5060 Ti.
-- GPU recomendadas: RTX 5090 32 GB para rendimiento completo; RTX 5060 Ti 16 GB para despliegue de menor coste con expertos en host.
-- Solo admite GPUs con compute capability 12.0 (Blackwell); las tarjetas sm_89/sm_86 son rechazadas por el motor.
-- Cabe en GPU consumer: sí, en RTX 5090 y RTX 5060 Ti.
-- Despliegue: exclusivamente mediante el motor Basalt (versión ≥ `95ff7677`, compilado con `-DCMAKE_CUDA_ARCHITECTURES=120`); no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Comando de servicio: `basalt serve --model CyberZorro-35B-A3B-NVFP4.basalt --gpu 0 --max-context 262144 --kv int8 --max-running 8`.
-- Latencia: 7,4 s TTFT con prompt de 126.062 tokens; throughput agregado de hasta 938 tok/s con 8 sesiones.
+- VRAM en inferencia: aproximadamente 19 GiB con el pack NVFP4 en la RTX 5090, sin spill a RAM del sistema.
+- GPU recomendada: RTX 5090 de 32 GB (Blackwell) como configuracion de referencia; la model card menciona tambien una configuracion de 3 GPU con una 5090 y dos 5060 Ti.
+- Cabe en GPU de consumo: si, en RTX 5090. No hay datos sobre su comportamiento en GPU con menos de 32 GB.
+- Despliegue: motor Basalt (libreria `basalt`, repositorio en GitHub). No se indica soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Throughput medido: 397 tok/s en prosa, 1.020 tok/s en estructurado, 636 tok/s en codigo, 437 tok/s en chat, 938 tok/s agregados con 8 sesiones concurrentes de 262K.
+- Almacenamiento: 46,2 GB para el fichero `.basalt`.
+- La version upstream NVFP4 requeria, segun su model card, entre dos y cuatro B300 de centro de datos; este pack reduce el requisito a una sola GPU de consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| CyberZorro-35B-A3B-NVFP4 | 35B totales / 3B activos | 262.144 | apache-2.0 | Hugging Face, motor Basalt |
-| Blackfrost-AI/Cyber-Frost-35B-NVFP4 (base) | 35B totales / 3B activos | no disponible | apache-2.0 | Hugging Face, requiere vLLM/SGLang y 2-4 B300 |
-| Qwen/Qwen4-35B-A3B (base original) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Hardware de referencia |
+|---|---|---|---|---|---|---|
+| CyberZorro-35B-A3B-NVFP4 | 35B | 3B | 262.144 | `.basalt` NVFP4 | Apache 2.0 | 1x RTX 5090 (19 GiB) |
+| Cyber-Frost-35B-NVFP4 (upstream) | 35B | 3B | no disponible | NVFP4 | Apache 2.0 | 2-4x B300 |
+| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | safetensors | no disponible | no disponible |
 
-La diferencia clave frente al checkpoint de Blackfrost AI es el contenedor y el hardware objetivo: mismos pesos, pero ejecutables en una sola GPU consumer en lugar de un clúster de centro de datos. Frente al Qwen4-35B-A3B original, Cyber-Frost introduce un desplazamiento de distribución orientado a ciberseguridad, con perplejidad ligeramente mejor en wikitext-2.
+La comparativa se limita a los modelos citados en la informacion disponible. No se dispone de datos de rendimiento de calidad para establecer comparaciones con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara únicamente `en`; el rendimiento en castellano u otros idiomas no está evaluado.
-- Riesgo de alucinación: es un ajuste fino de dominio (ciberseguridad) con divergencia real respecto al base (p99 de KLD 2.199), por lo que el comportamiento en dominios generales puede desviarse.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la información disponible.
-- Licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4 y del ajuste Cyber-Frost.
-- Dependencia total del motor Basalt: no hay soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- Restricción de hardware: solo GPUs Blackwell (compute capability 12.0); las tarjetas anteriores son rechazadas.
-- En configuraciones multi-GPU con enlaces PCIe x4 el rendimiento se reduce a la mitad; dos 5060 Ti son más lentas que una sola.
-- El uso en red team conlleva responsabilidad legal y ética; no se documentan salvaguardas específicas en la información disponible.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Es un reempaquetado, no un nuevo fine-tune: hereda los sesgos y limitaciones de Cyber-Frost-35B y de Qwen4-35B-A3B.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual.
+- La especializacion en red-team y ciberseguridad implica que el modelo puede generar contenido ofensivo; su uso debe limitarse a entornos autorizados y con supervision.
+- Requiere el motor Basalt, un runtime especifico con soporte limitado fuera de su ecosistema; no hay confirmacion de compatibilidad con vLLM, llama.cpp u otros motores.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B y el fine-tune de Blackfrost AI deben verificarse por separado para confirmar que mantienen la misma licencia.
+- El contexto de 262K tokens por sesion y 8 slots concurrentes depende del motor Basalt; no se garantiza en otros runtimes.
+- No hay datos publicados sobre latencia en primera token ni sobre comportamiento con cuantizaciones distintas de NVFP4.
+- El repositorio tiene 129 descargas y 3 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zosmaai/CyberZorro-35B-A3B-NVFP4
-- Modelo base (ajuste fino): https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-NVFP4
+- Variante Basalt: https://huggingface.co/zosmaai/CyberZorro-35B-A3B-NVFP4-Basalt
+- Modelo base (fine-tune): https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-NVFP4
 - Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Basalt: https://github.com/jesdga/basalt
-- Perfil de Zosma AI: https://huggingface.co/zosmaai
+- Licencia: https://huggingface.co/zosmaai/CyberZorro-35B-A3B-NVFP4-Basalt/blob/main/LICENSE

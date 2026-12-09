@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FlagRelease/Qwen3.8-2.4T-A95B-FP8-enflame-FlagOS · Hugging Face",
-      "url": "https://huggingface.co/FlagRelease/Qwen3.8-2.4T-A95B-FP8-enflame-FlagOS",
-      "snippet": "Introduction Alibaba open-sources the ultra-large-scale MoE model Qwen3.8-2.4T-A95B, with the FlagOS Community simultaneously completing Day0 multi-chip adaptation. Qwen3.8-2.4T-A95B has completed multi-chip adaptation, precision alignment, and deployment verification based on the FlagOS unified open-source technology stack on 10 AI chips including Alibaba T-Head, NVIDIA, Moore Threads, Huawei ..."
-    },
-    {
-      "title": "FlagRelease/Qwen3.8-2.4T-A95B-FP8-mthreads-FlagOS · Hugging Face",
-      "url": "https://huggingface.co/FlagRelease/Qwen3.8-2.4T-A95B-FP8-mthreads-FlagOS",
-      "snippet": "Introduction Alibaba open-sources the ultra-large-scale MoE model Qwen3.8-2.4T-A95B, with the FlagOS Community simultaneously completing Day0 multi-chip adaptation. Qwen3.8-2.4T-A95B has completed multi-chip adaptation, precision alignment, and deployment verification based on the FlagOS unified open-source technology stack on 10 AI chips including Alibaba T-Head, NVIDIA, Moore Threads, Huawei ..."
-    },
-    {
-      "title": "Qwen3.8 | OpenLM.ai",
-      "url": "https://openlm.ai/qwen3.8/",
-      "snippet": "We are officially releasing Qwen 3.8-Max, the most capable model in the Qwen family to date. This also marks the first time we will open-source the weights of a Qwen-Max-class model. Built upon the architectural foundation of Qwen 3.5, Qwen 3.8-Max scales to 2.4 trillion parameters, delivering comprehensive improvements across coding, work, research, and long-horizon tasks."
-    },
-    {
-      "title": "Model releases - QwenCloud",
-      "url": "https://docs.qwencloud.com/changelog/models",
-      "snippet": "The Qwen3.8 native vision-language Max series model is Qwen&#x27;s most capable flagship model to date, featuring 2.4 trillion parameters with a Mixture-of-Experts architecture."
-    },
-    {
-      "title": "Qwen 3.8 & Qwen 3.8 27B Open Source: Official Alibaba Benchmarks & SME ...",
-      "url": "https://ia4pymes.tech/en/blog/qwen-3-8-official-benchmarks-open-weights-27b-sme-guide",
-      "snippet": "Alongside the large MoE flagship, Alibaba confirmed the upcoming release of Qwen3.8-27B, a dense 27-billion parameter model optimized for local enterprise servers without requiring massive datacenter clusters."
-    }
-  ]
+  "sources": []
 }

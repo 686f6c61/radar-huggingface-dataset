@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Raon-1 mini (NVFP4) es la versión cuantizada a NVFP4 del modelo Raon-1 mini de KRAFTON AI, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) entrenado desde cero por el laboratorio de IA de la editora surcoreana KRAFTON. El modelo original es un MoE híbrido de 28,8B parámetros totales con 4,3B parámetros activos por token, diseñado específicamente para conversación en coreano y tareas agénticas, y publicado bajo licencia Apache 2.0.
+Raon-1 mini NVFP4 es la versión cuantizada a 4 bits en formato NVFP4 del modelo Raon-1 mini, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado desde cero por KRAFTON AI. El modelo base cuenta con 28,8 mil millones de parámetros totales y 4,3 mil millones de parámetros activos por token, y está diseñado específicamente para destacar en conversación en coreano y en tareas agénticas. Esta variante NVFP4 está pensada para su ejecución en vLLM sobre una única GPU.
 
-Esta variante concreta del repositorio contiene los pesos cuantizados a NVFP4 (formato de 4 bits de NVIDIA) pensados para su ejecución en vLLM sobre una única GPU. Según la model card, el formato NVFP4 permite inferencia con la ventana de contexto completa de 256K tokens en tan solo 20 GiB de VRAM, lo que reduce de forma drástica los requisitos de hardware respecto a los pesos en BF16.
+La arquitectura es híbrida: combina 18 capas de Raon Delta Attention (RDA), una atención lineal de estado fijo, con 7 capas de Gated MLA que mantienen caché KV. Esta disposición reduce drásticamente el coste de memoria del contexto largo, permitiendo soportar de forma nativa hasta 262.144 tokens. La cuantización NVFP4 permite ejecutar el modelo con la ventana de contexto completa de 256K en aproximadamente 20 GiB de VRAM.
 
-La relevancia del modelo radica en su combinación de arquitectura híbrida de atención (18 capas de Raon Delta Attention con estado fijo y 7 capas MLA con KV cache), soporte nativo de contexto largo de 262.144 tokens, seis niveles de esfuerzo de razonamiento configurables por petición y compatibilidad con decodificación especulativa mediante un modelo draft DFlash2.
+El modelo es relevante ahora porque ofrece un equilibrio poco habitual entre tamaño total, parámetros activos y eficiencia de memoria, con licencia Apache 2.0, soporte de decodificación especulativa mediante un modelo draft DFlash2 y seis niveles de esfuerzo de razonamiento configurables por petición. El repositorio tiene acceso restringido mediante solicitud (gated) y los pesos se distribuyen en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida (Raon Delta Attention + Gated MLA), transformer con 25 capas |
-| Parametros totales | 28,8B (modelo base); 15.084.118.242 parametros reales en los safetensors de esta variante NVFP4 |
+| Arquitectura | MoE híbrida (18 capas Raon Delta Attention + 7 capas Gated MLA), sin codificación posicional (NoPE) |
+| Parametros totales | 28,8B (según model card); 15.084.118.242 parámetros en los safetensors del repo cuantizado |
 | Parametros activos | 4,3B (6 expertos enrutados + 1 compartido de 128) |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato modelopt_fp4); el modelo base tambien ofrece MXFP8 |
-| Idiomas soportados | Coreano, ingles, japones, chino, espanol, frances y thai (según model card) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato modelopt_fp4, etiquetado como 8-bit en los tags); el modelo base también ofrece MXFP8 |
+| Idiomas soportados | Coreano, inglés, japonés, chino, español, francés y tailandés (idiomas de entrenamiento) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (NVFP4), optimizado para vLLM |
+| Formato de pesos | safetensors (NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-Raon-1 mini emplea una arquitectura MoE híbrida de 25 capas en la que 18 son capas de Raon Delta Attention (RDA) con estado de tamano fijo y 7 son capas de Gated MLA que mantienen KV cache (aproximadamente 8 KiB por token en BF16). La atención RDA desacopla las puertas de borrado y escritura de Kimi Delta Attention, lo que según el autor mejora el rendimiento en contexto largo respecto a KDA. La conexión residual utiliza Raon-mHC con 4 streams, una variante que reduce el coste computacional de las manifold-constrained hyper-connections de DeepSeek. El modelo usa codificación posicional NoPE (sin codificación posicional), activación SiTU-GLU, vocabulario de 259.840 tokens y LM head no atada.
+Raon-1 mini emplea una arquitectura transformer híbrida de 25 capas con 2.560 de dimensión oculta, 40 cabezas de atención y un vocabulario de 259.840 tokens con LM head no atada. De las 25 capas, 18 son de Raon Delta Attention (RDA), una variante que desacopla las compuertas de borrado y escritura de Kimi Delta Attention para mejorar el rendimiento en contexto largo, y solo 7 son capas Gated MLA que mantienen caché KV (unos 8 KiB por token en BF16). La capa de alimentación directa del primer nivel tiene un tamaño intermedio de 12.032, mientras que cada experto tiene 1.088. La función de activación es SiTU-GLU y las conexiones residuales usan Raon-mHC con 4 flujos, una optimización computacional de las hyper-connections con restricción de variedad de DeepSeek. El modelo no usa codificación posicional (NoPE).
 
-El modelo fue entrenado desde cero por KRAFTON AI con datos multilingües en siete idiomas, con especial énfasis en coreano e inglés. La model card no detalla el número exacto de tokens de entrenamiento ni la composición del dataset, ni confirma el uso de RLHF o DPO. Sí se documenta un modo de razonamiento integrado con seis niveles de esfuerzo (`none`, `low`, `medium`, `high`, `xhigh`, `max`) seleccionables por petición, y se proporciona un modelo draft DFlash2 para decodificación especulativa.
+El modelo fue entrenado desde cero por KRAFTON AI, con datos multilingües en coreano, inglés, japonés, chino, español, francés y tailandés, con especial énfasis en coreano. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, ni especifica si se aplicaron fases de RLHF o DPO. Sí se documenta un modo de razonamiento integrado con seis niveles de esfuerzo (`none`, `low`, `medium`, `high`, `xhigh`, `max`) seleccionables por petición, y se proporciona un modelo draft DFlash2 para decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con contexto de hasta 262.144 tokens.
-- Razonamiento con modo thinking integrado y seis niveles de esfuerzo configurables por petición.
-- Capacidades matemáticas avanzadas (resultados reportados en AIME 2026 y HMMT Feb 2026).
-- Razonamiento científico y de conocimiento general (GPQA Diamond).
-- Tool calling / function calling para flujos agénticos, con soporte declarado para Hermes Agent, Pi y OpenCode.
-- Ejecución de agentes y razonamiento multi-paso (resultados en BrowseComp Plus y SWE-Verified).
-- Capacidades multilingües en coreano, inglés, japonés, chino, español, francés y tailandés, con rendimiento destacado en coreano.
-- Decodificación especulativa acelerada mediante el modelo draft DFlash2.
-- No se documentan capacidades de visión ni audio en la información disponible.
+- Generación de texto y conversación multi-turno, con especial rendimiento en coreano y capacidades sólidas en inglés.
+- Razonamiento con modo de pensamiento integrado y seis niveles de esfuerzo configurables por petición.
+- Razonamiento matemático y científico de alto nivel (resultados destacados en AIME 2026, HMMT Feb 2026 y GPQA Diamond).
+- Ejecución de agentes y tool calling, con soporte declarado para Hermes Agent, Pi y OpenCode.
+- Búsqueda y navegación multi-turno (benchmark BrowseComp Plus).
+- Capacidades multilingües en siete idiomas: coreano, inglés, japonés, chino, español, francés y tailandés.
+- Contexto largo nativo de hasta 262.144 tokens, viable en memoria gracias a la atención lineal híbrida.
+- Decodificación especulativa acelerada mediante el draft model DFlash2.
+- No se documentan capacidades de visión ni de audio en la información disponible.
 
 ## Casos de uso
 
-- Atención al cliente en coreano: el modelo está entrenado específicamente para conversación en coreano y lidera benchmarks de conversación multi-turno (MultiChallenge 64,9), lo que lo hace adecuado para asistentes que mantienen contexto durante sesiones largas.
-- Agentes de búsqueda web: con 55,9 en BrowseComp Plus y soporte de tool calling, puede integrarse en pipelines de búsqueda aumentada donde el modelo decide consultas, interpreta resultados y sintetiza respuestas.
-- Asistencia de programación en producción: su rendimiento en SWE-Verified y la integración con OpenCode permiten usarlo como backend de agentes de código en entornos de desarrollo.
-- Razonamiento matemático y científico: los seis niveles de esfuerzo permiten ajustar el coste computacional según la dificultad; útil en tutoría o verificación de cálculos con presupuestos de latencia variables.
-- Despliegue en una sola GPU: gracias a NVFP4 y sus 20 GiB de VRAM para contexto completo, encaja en servidores con una GPU de 24 GB para servicios de inferencia con vLLM.
-- Procesamiento de documentos largos: con 256K tokens de contexto, puede resumir o extraer información de contratos, informes o bases de código extensas sin fragmentación.
-- Asistentes multilingües para el mercado asiático: cubre coreano, japonés, chino y tailandés, lo que permite un único modelo para atención regional en esos idiomas.
+- Atención al cliente en coreano: el modelo puede mantener conversaciones multi-turno extensas con contexto de hasta 262K tokens, lo que permite arrastrar historiales completos de cliente y documentación de producto sin truncar, con un rendimiento en coreano específicamente optimizado.
+- Asistentes agénticos de automatización: gracias al soporte de tool calling y a la integración con Hermes Agent, Pi y OpenCode, se puede desplegar como núcleo de agentes que encadenan llamadas a herramientas en flujos de varios pasos.
+- Razonamiento matemático y científico asistido: con los niveles de esfuerzo `high` o `max` y sus resultados en AIME y GPQA, es adecuado para tutores técnicos, verificación de cálculos y generación de explicaciones paso a paso.
+- Análisis de documentos largos: la ventana de 262K tokens y la caché KV reducida permiten procesar contratos, informes o bases de código extensas en una sola pasada, con un coste de memoria contenido incluso en NVFP4.
+- Búsqueda aumentada multi-turno: su rendimiento en BrowseComp Plus lo hace apto para pipelines de investigación que alternan consultas, lectura de fuentes y síntesis en varias rondas.
+- Despliegue en una sola GPU con vLLM: la variante NVFP4 permite servir el modelo con contexto completo en aproximadamente 20 GiB de VRAM, lo que facilita entornos de producción con hardware limitado.
+- Evaluación e investigación multilingüe: al cubrir siete idiomas y publicarse bajo Apache 2.0, sirve para experimentos comparativos de calidad lingüística entre coreano, inglés y lenguas europeas como el español.
 
 ## Benchmarks y rendimiento
-
-Datos reportados en la model card del modelo base (no verificados de forma independiente):
 
 | Benchmark | Raon-1 mini |
 |---|---|
@@ -61,48 +59,49 @@ Datos reportados en la model card del modelo base (no verificados de forma indep
 | MultiChallenge | 64,9 |
 | BrowseComp Plus | 55,9 |
 
-La model card menciona comparaciones con Qwen3.6 35B-A3B, Gemma 4 26B-A4B, Flint (40B-A2.5B) e Inkling 2 Mini en las gráficas de highlights (AA-Omniscience, IFBench, SWE-Verified, GDPVal y Chatbot Korean interno), pero los valores numéricos de esas comparaciones no están disponibles en el texto extraído. No se han publicado resultados de benchmarks específicos para esta variante NVFP4 en la información disponible.
+La model card menciona comparaciones con Qwen3.6 35B-A3B, Gemma 4 26B-A4B, Flint (40B-A2.5B) e Inkling 2 Mini en los gráficos de highlights (AA-Omniscience, GPQA Diamond, IFBench, MultiChallenge, BrowseComp Plus, SWE-Verified, GDPVal y Chatbot Korean interno), pero los valores numéricos de esos modelos no están disponibles en la información proporcionada. Tampoco se detallan resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 20 GiB para inferencia con contexto completo de 256K en NVFP4, según la model card.
-- El repositorio ocupa 17,6 GB en safetensors NVFP4.
-- GPU recomendadas: el formato NVFP4 está optimizado para hardware NVIDIA con soporte de FP4 (arquitecturas Blackwell, como B200 o RTX 50xx). No se confirma compatibilidad con generaciones anteriores en la información disponible.
-- Cabe en GPU de consumo con 24 GB de VRAM (por ejemplo, RTX 5090) según el dato de 20 GiB, aunque la compatibilidad exacta con NVFP4 en esas tarjetas no está detallada.
-- Despliegue: vLLM es el motor indicado explícitamente por el autor. No se mencionan llama.cpp, Ollama ni TGI para esta variante.
-- Decodificación especulativa disponible con el modelo draft DFlash2 para mejorar el throughput.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: aproximadamente 20 GiB para inferencia con la ventana completa de 256K tokens en NVFP4, según la model card.
+- El tamaño del repositorio es de 17,6 GB, lo que orienta el requisito mínimo de memoria para cargar los pesos cuantizados.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica ejecución en una única GPU compatible con NVFP4 en vLLM.
+- Encaje en GPU de consumo: no confirmado en la información disponible; 20 GiB de VRAM supera la capacidad de la mayoría de tarjetas de consumo actuales de 16 GB, por lo que encajaría en tarjetas de 24 GB o superiores solo si el soporte NVFP4 de vLLM lo permite.
+- Opciones de despliegue: vLLM es el runtime documentado para esta variante NVFP4; el modelo base ofrece también MXFP8. No se documenta soporte de llama.cpp, Ollama ni TGI.
+- Aceleración: se proporciona un draft model DFlash2 para decodificación especulativa, que reduce la latencia de generación.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Raon-1 mini (NVFP4) | 28,8B | 4,3B | 262.144 | Apache 2.0 | Foco en coreano y agentes; cuantización NVFP4 para vLLM |
-| Qwen3.6 35B-A3B | 35B (MoE) | 3B | no disponible | no disponible | Comparado en la model card de Raon-1 mini |
-| Gemma 4 26B-A4B | 26B (MoE) | 4B | no disponible | no disponible | Comparado en la model card de Raon-1 mini |
-| Flint | 40B (MoE) | 2,5B | no disponible | no disponible | Comparado en la model card de Raon-1 mini |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Raon-1 mini (NVFP4) | 28,8B / 4,3B | 262.144 | Apache 2.0 | Hugging Face, acceso bajo solicitud |
+| Qwen3.6 35B-A3B | 35B / 3B (según nomenclatura) | no disponible | no disponible | no disponible |
+| Gemma 4 26B-A4B | 26B / 4B (según nomenclatura) | no disponible | no disponible | no disponible |
+| Flint | 40B / 2,5B (según nomenclatura) | no disponible | no disponible | no disponible |
+| Inkling 2 Mini | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de rendimiento comparativo entre estos modelos solo están disponibles en forma de gráficas en la model card original y no se han podido extraer numéricamente. Los detalles de contexto y licencia de los modelos comparables no están disponibles en la información proporcionada.
+Los modelos comparables se citan en los gráficos de la model card, pero no se dispone de sus especificaciones detalladas ni de los valores numéricos de la comparación en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El acceso al modelo requiere aprobación mediante formulario (gated model), aunque la licencia sea Apache 2.0.
-- Los benchmarks reportados provienen del propio autor y no se han verificado de forma independiente.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan medidas específicas de mitigación.
-- La información sobre sesgos conocidos no está disponible en la model card.
-- El rendimiento multilingüe es desigual: el autor destaca coreano como idioma fuerte e inglés como sólido, sin garantías equivalentes para español, francés o tailandés.
-- Esta variante NVFP4 depende de hardware NVIDIA con soporte FP4 y del motor vLLM; no es portable a otros stacks de inferencia sin reconversión.
-- La cuantización a 4 bits puede degradar la precisión respecto a los pesos BF16 del modelo base; no se documentan evaluaciones de la pérdida de calidad.
-- El modelo está pensado para texto; no se documentan capacidades multimodales.
+- El repositorio está sujeto a acceso restringido (gated): es necesario solicitar permiso y facilitar nombre, afiliación, puesto, país y uso previsto antes de descargar los pesos.
+- La model card no documenta sesgos conocidos; al estar entrenado con énfasis en coreano, el comportamiento en otros idiomas puede ser desigual pese a cubrir siete lenguas.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones específicas de factualidad más allá de AA-Omniscience en los gráficos comparativos.
+- Los benchmarks de razonamiento (AIME, HMMT, GPQA) se obtuvieron presumiblemente con el nivel de esfuerzo máximo, por lo que el rendimiento en modos `none` o `low` será inferior; no se detallan por nivel.
+- La cuantización NVFP4 puede introducir degradación de calidad frente al modelo base en BF16 o MXFP8; no se han publicado métricas de esa pérdida.
+- El soporte de NVFP4 depende de vLLM y de hardware compatible; no se garantiza su funcionamiento en otros runtimes.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del acceso gated y las obligaciones de atribución en uso comercial.
+- No se dispone de información sobre el volumen ni la composición del dataset de entrenamiento, lo que limita la evaluación de riesgos de contaminación de benchmarks.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/KRAFTON/Raon-1-mini-nvfp4
+- Modelo en Hugging Face: https://huggingface.co/KRAFTON/Raon-1-mini-nvfp4
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
-- Organización KRAFTON en Hugging Face: https://huggingface.co/KRAFTON
-- Página corporativa de KRAFTON AI: https://krafton.ai/en/
-- Playground de Raon-1 mini: https://raon-console.krafton.ai/playground/guest
+- Página de KRAFTON AI: https://krafton.ai/en/
+- Organización en Hugging Face: https://huggingface.co/KRAFTON
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- X (Twitter) de KRAFTON AI: https://x.com/Krafton_AI
+- X de KRAFTON AI: https://x.com/Krafton_AI
 - Discord de la comunidad: https://discord.gg/sDG7mmZPnc
-- Wikipedia de KRAFTON: https://en.wikipedia.org/wiki/Krafton
+- Playground de Raon-1 mini: https://raon-console.krafton.ai/playground/guest
+- Web corporativa de KRAFTON: https://www.krafton.com/en/

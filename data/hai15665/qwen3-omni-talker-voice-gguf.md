@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo completo, sino dos componentes GGUF extraídos del modelo multimodal Qwen3-Omni-30B-A3B-Instruct de Alibaba Qwen: el módulo Talker (el "modelo de lenguaje que habla") y el módulo Voice (proyección de texto, cabecera MTP, códec Code2Wav y embeddings especiales de códec). El objetivo es permitir que llama.cpp ejecute la cadena nativa de síntesis de voz de Omni (Thinker → Talker → MTP → Code2Wav) sin Python, sin PyTorch y sin transformers en tiempo de ejecución.
+`hai15665/qwen3-omni-talker-voice-gguf` es un repositorio de pesos GGUF derivados de Qwen3-Omni-30B-A3B-Instruct, el modelo omni-modal de Alibaba Qwen. Concretamente, contiene dos componentes extraídos del modelo unificado que implementan la mitad "hablante" de la cadena de síntesis de voz nativa de Omni: el Talker (el modelo de lenguaje que genera tokens de codec) y el módulo Voice (proyección de texto, cabecera MTP y vocoder Code2Wav). El objetivo es permitir que llama.cpp ejecute la ruta Thinker → Talker → MTP → Code2Wav sin Python, PyTorch ni transformers en tiempo de ejecución.
 
-El Talker es un transformer con atención estilo Qwen3 (head_dim explícito de 128, normalización q/k, GQA 16:2, RoPE NEOX con theta 1e6) y FFN estilo Qwen2-MoE (128 expertos enrutados con top-6, `norm_topk_prob` y un experto compartido con puerta sigmoide). No consume tokens de texto directamente: cada fotograma combina la suma de una proyección del estado oculto del Thinker (2048→2048→1024) y el embedding del código códec del fotograma anterior. La síntesis se realiza a 24 kHz mono en ventanas de 72 fotogramas de 80 ms.
+El Talker es un transformer de 3.170.437.120 parámetros con atención estilo Qwen3 (head_dim 128, normalización q/k, GQA 16:2, rope NEOX, theta 1e6) y FFN estilo Qwen2-MoE (128 expertos enrutados con top-6, más un experto compartido con puerta sigmoide). El módulo Voice, de 0,76 GB, empaqueta la proyección de estados ocultos del Thinker a 1024 dimensiones, la cabecera MTP que expande un código cb0 en 16 códigos RVQ por trama, y el vocoder Code2Wav que convierte ventanas de 72 tramas en audio mono a 24 kHz.
 
-Es relevante porque demuestra que la mitad "de habla" de un modelo omni de 30B puede ejecutarse en local sobre una GPU de consumo (16 GB) con cuantización Q8_0, abriendo la puerta a pipelines de TTS integrados en llama.cpp sin dependencias pesadas. El Thinker no está incluido: debe aportarse cualquier GGUF de Qwen3-Omni-30B-A3B-Instruct.
+La relevancia de este repositorio es práctica: ofrece una vía de despliegue de TTS nativo de Qwen3-Omni en hardware de consumo (16 GB de VRAM), con latencias medidas (primer token 0,24 s, primer audio 1,59 s, ~4,4 caracteres por segundo) y una licencia Apache-2.0 heredada. No incluye el Thinker, que debe aportarse por separado con cualquier GGUF de Qwen3-Omni-30B-A3B-Instruct.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Talker: transformer con atención Qwen3 (GQA 16:2, q/k norm, RoPE NEOX theta 1e6) y FFN Qwen2-MoE (128 expertos, top-6, experto compartido con puerta sigmoide); Voice: proyección lineal + cabecera MTP + vocoder Code2Wav |
-| Parametros totales | 367.036.353 (según safetensors del repo); Talker Q8_0 ~3,14 GB y Voice ~0,76 GB |
-| Parametros activos | 6 de 128 expertos enrutados por token en el FFN del Talker (top-6) más experto compartido |
-| Longitud de contexto | No disponible (síntesis por ventanas de 72 fotogramas de 80 ms; `--max-frames 600` ≈ 48 s por generación) |
-| Tipos de cuantizacion | Talker en Q8_0; vocoder/MTP en F16; el Thinker externo puede ser Q2_K, Q4, Q5, etc. |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer con atención Qwen3 y FFN MoE estilo Qwen2-MoE (Talker); Code2Wav + MTP en el módulo Voice |
+| Parametros totales | 3.170.437.120 (Talker, segun safetensors); el modulo Voice suma 0,76 GB en F16 |
+| Parametros activos | 6 de 128 expertos enrutados por token, mas experto compartido (MoE del Talker) |
+| Longitud de contexto | No disponible (el repositorio no declara ventana de contexto del Talker) |
+| Tipos de cuantizacion | Q8_0 (Talker y Voice); el Thinker admite la cuantizacion del GGUF que se aporte (referencia Q2_K) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (arch `qwen3omnitalker` para Talker; mmproj para Voice) |
+| Formato de pesos | GGUF (llama.cpp); arch `qwen3omnitalker` |
 
 ## Arquitectura y entrenamiento
 
-El Talker es un modelo autorregresivo que genera códigos de códec RVQ en lugar de tokens de texto. En cada fotograma, la entrada es la suma de dos embeddings: el estado oculto del Thinker proyectado a 1024 dimensiones mediante `text_projection` (2048→2048→1024 con activación SiLU) y el embedding del código cb0 del fotograma anterior. La atención sigue el esquema Qwen3 (head_dim 128, q/k normalization, GQA con ratio 16:2, RoPE NEOX con theta 1e6) y el FFN es un MoE estilo Qwen2 con 128 expertos enrutados, top-6 y `norm_topk_prob`, más un experto compartido con puerta sigmoide.
+El Talker es un modelo de lenguaje autoregresivo que nunca consume tokens de texto directamente: cada trama se construye sumando dos embeddings, el flujo de texto (estados ocultos del Thinker proyectados por `text_projection` a 1024 dimensiones) y el flujo de codec (embedding del código de la trama anterior). La atención sigue el esquema Qwen3 con `head_dim` explícito de 128, normalización de q/k, GQA con ratio 16:2, rope NEOX y theta de 1e6. La FFN emplea 128 expertos enrutados con selección top-6, `norm_topk_prob` y un experto compartido con puerta sigmoide.
 
-El módulo Voice empaqueta tres piezas: la matriz de proyección del estado del Thinker al espacio del Talker, la cabecera MTP que expande cada código cb0 en 16 códigos RVQ por fotograma, y el vocoder Code2Wav que convierte ventanas de 72 fotogramas en audio de 24 kHz mono. El códec utiliza una tabla plana `[n_embd, 16*2048]` con reducción por media en las 16 filas, distinta del esquema RVQ de Qwen3-TTS. Los pesos se obtuvieron extrayéndolos de un GGUF unificado ya cuantizado mediante los scripts `extract_talker_from_unified.py` y `extract_voice_from_unified.py` de `tc-mb/llama.cpp-omni`; no hubo reentrenamiento ni ajuste fino, solo recuantización a Q8_0 y reempaquetado. La validación se hizo comparando la secuencia cb0 del primer fotograma (`1049, 196, 1914`) con la traza de OmniLlama en una RTX 3090 y reconociendo el audio sintetizado con faster-whisper.
+El módulo Voice concentra tres piezas: la proyección 2048→2048→1024 con activación SiLU, la cabecera MTP (multi-token prediction) que expande cada código cb0 en 16 códigos RVQ, y el vocoder Code2Wav que sintetiza ventanas de 72 tramas a 24 kHz mono. El códec de Omni usa una tabla plana de forma `[n_embd, 16*2048]` con reducción por media sobre las 16 filas, distinta de la proyección RVQ de Qwen3-TTS. Los códigos especiales de codec ocupan las filas 0-8 de `codec_special_embd`: nothink 2155, think_bos 2156, think_eos 2157, pad 2148, bos 2149, eos 2150, y los identificadores de voz chelsie 2301, ethan 2302 y aiden 2303.
+
+No hubo reentrenamiento ni ajuste fino: los pesos se extrajeron del GGUF unificado ya cuantizado mediante los scripts `extract_talker_from_unified.py` y `extract_voice_from_unified.py` del repositorio `tc-mb/llama.cpp-omni`, y solo se recuantizaron a Q8_0 y se reempaquetaron. La validación consistió en comprobar que la secuencia cb0 de la primera trama (1049, 196, 1914) coincide con la trayectoria registrada por OmniLlama en una RTX 3090, y en verificar por reconocimiento con faster-whisper que el audio chino sintetizado transcribe prácticamente palabra por palabra.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en chino e inglés a partir de texto procesado por un Thinker externo.
-- Tres voces predefinidas: `chelsie`, `ethan` y `aiden` (IDs 2301, 2302 y 2303 en `codec_special_embd`).
-- Generación de audio a 24 kHz mono en ventanas de 72 fotogramas de 80 ms.
-- Control de parada por EOS de códec (id 2150) en lugar de por longitud fija.
-- Códigos especiales de códec: `nothink` (2155), `think_bos` (2156), `think_eos` (2157), `pad` (2148), `bos` (2149), `eos` (2150).
-- Cadena completa Thinker → Talker → MTP → Code2Wav ejecutable en llama.cpp sin Python, PyTorch ni transformers.
-- No soporta tool calling, function calling ni razonamiento multi-paso por sí mismo: esas capacidades dependen del Thinker que se le acople.
-- No acepta entrada de visión ni audio: solo la ruta de texto está conectada al Talker.
+- Síntesis de voz (text-to-speech) nativa a partir de la salida del Thinker de Qwen3-Omni, con audio mono a 24 kHz.
+- Tres voces predefinidas seleccionables por identificador de codec: `chelsie`, `ethan` y `aiden`.
+- Generación de habla en chino e inglés.
+- Reproducción determinista: misma configuración y misma entrada producen salida byte a byte idéntica, tanto con `top_k=1` como con `top_k=0` y semilla fija.
+- Control de parada por EOS de codec (id 2150) además del límite por número de tramas (`--max-frames`, con 600 tramas ≈ 48 s).
+- Funcionamiento sin Python, PyTorch ni transformers en tiempo de ejecución, mediante el binario `llama-omni-tts` del proyecto `haiyingxunge/qwen3-omni-voice`.
+- No incluye el Thinker: requiere un GGUF de Qwen3-Omni-30B-A3B-Instruct aportado por el usuario para la parte de comprensión.
+- No soporta entrada de visión ni de audio hacia el Talker; solo la ruta de texto.
 
 ## Casos de uso
 
-- Síntesis de voz local en aplicaciones de escritorio: integrar el binario `llama-omni-tts` en una app nativa para leer texto en chino o inglés sin depender de servicios en la nube, aprovechando que el Talker Q8_0 (~3,1 GB) cabe en 16 GB de VRAM junto con el vocoder.
-- Asistentes conversacionales embebidos: acoplar el Talker a un Thinker GGUF de Qwen3-Omni-30B-A3B-Instruct para construir un asistente de voz completamente offline, con la latencia medida de 0,24 s al primer token y 1,59 s al primer audio en una RTX 5060 Ti.
-- Lectura de documentos y accesibilidad: convertir artículos o texto largo a audio por lotes usando `--max-frames 600` (~48 s por generación) y concatenando segmentos por puntuación.
-- Prototipado de voces en investigación: las tres voces predefinidas permiten comparar estilos sin entrenar modelos; útil para evaluar calidad de códecs neuronales en entornos de laboratorio.
-- Integración en pipelines de CI para pruebas de regresión de audio: la verificación con faster-whisper descrita en la model card sirve como base para tests automáticos de inteligibilidad.
-- Educación y demostraciones de TTS en llama.cpp: mostrar la cadena Thinker → Talker → MTP → Code2Wav en charlas o talleres sin instalar el stack de PyTorch.
-- Generación de audiolibros o narraciones en chino: el soporte nativo de zh y la velocidad de ~4,4 caracteres por segundo son adecuados para narración continua con segmentación por frases.
+- Síntesis de voz local en escritorio: con el Talker en Q8_0 (unos 3,1 GB) y el vocoder en F16 (0,76 GB) cabe en 16 GB de VRAM, lo que permite integrar TTS en aplicaciones de escritorio sin depender de servicios en la nube.
+- Lectura de documentos en chino e inglés: la cadena segmenta por puntuación y sintetiza por frases, adecuada para convertir artículos o informes en audio con una voz consistente entre ejecuciones.
+- Asistentes conversacionales con respuesta hablada: al combinarse con un Thinker de Qwen3-Omni, se obtiene un pipeline completo de comprensión y respuesta oral en local, con primer audio en torno a 1,59 s en una RTX 5060 Ti.
+- Pruebas de regresión de audio en CI: la naturaleza determinista de la salida (byte a byte idéntica con la misma configuración) permite usar comparaciones de ficheros como test automatizado de la cadena TTS.
+- Generación de audiolibros o contenido narrado por lotes: el límite de 48 s por generación y la concatenación por ventanas de 72 tramas facilitan el procesado por párrafos con una de las tres voces fijas.
+- Investigación en TTS y evaluación de cuantización: el repositorio documenta un experimento controlado sobre el efecto de la precisión de los embeddings en prosodia y duración, útil como base para estudiar la sensibilidad de cadenas autoregresivas discretas.
+- Integración vía HTTP: el proyecto de referencia incluye un servicio HTTP, lo que permite exponer la síntesis como API interna en una máquina con GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta métricas de rendimiento en inferencia:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El repositorio sí aporta mediciones de latencia y un experimento controlado de calidad de audio:
 
-| Metrica | Valor (RTX 5060 Ti 16 GB + Ryzen 9 5900X) |
+| Metrica | Valor |
 |---|---|
+| Entorno de medida | RTX 5060 Ti 16 GB + Ryzen 9 5900X |
 | Arranque en frio del Talker (carga + precalentamiento) | 3,8 s |
 | Tiempo hasta el primer token | 0,24 s |
 | Tiempo hasta el primer audio | 1,59 s |
-| Velocidad de sintesis | ~4,4 caracteres/s |
-| Duracion por generacion con `--max-frames 600` | ~48 s |
-| Variabilidad de longitud entre ejecuciones | 0,3–0,4 s |
+| Velocidad de habla | ~4,4 caracteres/s |
+| Duracion, chino largo (greedy, Q2_K) | 9,04 s |
+| Duracion, chino largo (greedy, Q8_0) | 7,76 s |
+| Duracion, ingles (greedy, Q8_0) | 4,96 s |
+| Duracion, chino corto (greedy) | 72,00 s (fallo de EOS, sin recorte) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: Talker Q8_0 (~3,14 GB) más vocoder/MTP F16 (~0,76 GB) suman unos 4 GB; el Thinker GGUF externo añade su propio consumo (la referencia usó Q2_K).
-- GPU probada: RTX 5060 Ti de 16 GB; el conjunto cabe holgadamente en GPUs de consumo con 8 GB o más si el Thinker se cuantiza agresivamente.
-- GPUs recomendadas: RTX 4090, RTX 3090, RTX 5060 Ti 16 GB, A100 o H100 para despliegues con mayor concurrencia; cualquier GPU con al menos 6–8 GB para la cadena Talker+Voice sola.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 5060 Ti 16 GB y similares, siempre que el Thinker se ajuste al presupuesto restante.
-- Opciones de despliegue: exclusivamente llama.cpp con el fork `haiyingxunge/qwen3-omni-voice`, que aporta el arch `qwen3omnitalker` y el driver `llama-omni-tts`; no hay soporte en vLLM, TGI, Ollama ni llama.cpp upstream.
-- Latencia y throughput: 0,24 s al primer token, 1,59 s al primer audio y ~4,4 caracteres/s en la configuración de referencia; no se han publicado datos de throughput con concurrencia.
+- VRAM estimada: el Talker en Q8_0 ocupa unos 3,1 GB y el vocoder/MTP 0,76 GB en F16; con el Thinker (cuantizado, referencia Q2_K) el conjunto medido cabe en 16 GB de VRAM.
+- GPU recomendadas: RTX 5060 Ti 16 GB (entorno de referencia), RTX 3090 (verificación de trayectoria cb0), y por capacidad cualquier GPU con 16 GB o más; no se han publicado medidas en A100 o H100.
+- Cabe en GPU de consumo con 16 GB; con menos VRAM no hay datos publicados sobre el comportamiento del Thinker junto al Talker.
+- Opciones de despliegue: llama.cpp con el parche y el driver `llama-omni-tts` del repositorio `haiyingxunge/qwen3-omni-voice`; también existen las bases `tc-mb/llama.cpp-omni` y `dgracey01/OmniLlama`. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: ver tabla de benchmarks; el rendimiento medido es de 4,4 caracteres por segundo con primer audio en 1,59 s en la configuración de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
-|---|---|---|---|---|---|
-| hai15665/qwen3-omni-talker-voice-gguf (este repo) | 367 M (Talker+Voice) | No disponible (ventanas de 72 fotogramas) | zh, en | Apache-2.0 | GGUF, llama.cpp con fork específico |
-| Qwen/Qwen3-Omni-30B-A3B-Instruct (modelo base completo) | 30B totales, 3B activos (MoE) | No disponible | Multilingüe | Apache-2.0 | Safetensors, transformers/vLLM |
-| Qwen3-TTS (referencia de TTS de Qwen) | No disponible | No disponible | zh, en | No disponible | No disponible |
-| OmniLlama (implementación de referencia) | Depende del modelo base | No disponible | zh, en | No disponible | Código de referencia en Python |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| hai15665/qwen3-omni-talker-voice-gguf | 3,17 B (Talker) + 0,76 GB (Voice) | no disponible | zh, en | Apache-2.0 | GGUF | Requiere Thinker externo; 3 voces fijas; determinista |
+| Qwen/Qwen3-Omni-30B-A3B-Instruct | 30 B totales (3 B activos) | no disponible en esta ficha | multilingue | Apache-2.0 | safetensors | Modelo completo omni-modal; este repositorio es un derivado parcial |
+| Qwen3-TTS | no disponible | no disponible | no disponible | no disponible | no disponible | Esquema RVQ distinto; el repositorio lo cita como referencia de contraste |
 
-La comparativa con alternativas de TTS puro (por ejemplo, modelos dedicados de síntesis de voz) no está disponible en la información proporcionada. La diferencia clave frente al modelo base completo es que este repo solo incluye la mitad de síntesis de voz y requiere un Thinker GGUF externo, a cambio de un consumo de VRAM mucho menor y de eliminar la dependencia de PyTorch.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El MTP interno muestrea: la misma frase puede variar entre 0,3 y 0,4 s de duración entre ejecuciones; con frases largas puede degradarse (cb0 bloqueado o audio casi silencioso), lo que requiere reintentar o fijar `top_k=1` para decodificación voraz.
-- La síntesis es por frases; las frases muy largas se concatenan mediante ventanas de 72 fotogramas y los límites entre frases no están estrictamente alineados.
-- Solo está conectada la ruta de texto: no hay entrada de visión ni de audio hacia el Talker, pese a que el modelo base es omni.
-- La segmentación depende de la puntuación; los textos largos sin puntuación final se acumulan hasta 90 caracteres antes de cortarse.
-- Idiomas limitados a chino e inglés; no hay soporte declarado de castellano ni de otras lenguas.
-- Requiere un fork específico de llama.cpp (`haiyingxunge/qwen3-omni-voice`) con el arch `qwen3omnitalker`; no funciona con llama.cpp upstream ni con otras herramientas estándar.
-- El Thinker no está incluido: sin un GGUF de Qwen3-Omni-30B-A3B-Instruct el repositorio no produce audio.
-- Riesgo de alucinación y artefactos de audio: la model card no documenta sesgos específicos, pero al ser un derivado de Qwen3-Omni hereda los sesgos del modelo base, no evaluados en esta ficha.
-- Licencia Apache-2.0 permite uso comercial, pero al ser pesos derivados conviene revisar la licencia del Thinker que se acople y mantener la atribución a Qwen y a los autores de los scripts de extracción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria independiente.
+- Frases de cinco caracteres o menos pueden no emitir el EOS de codec y agotar el presupuesto de tramas, generando ficheros de 72 s con solo 1-2 s de audio útil. El driver de referencia incorpora una parada por RMS inferior a 0,005 en los últimos 2 s, desactivable con `--silence-stop 0`.
+- La salida es determinista: ante una muestra defectuosa, la única vía de corrección es cambiar el texto, la semilla o el modo de muestreo.
+- La síntesis es por frases y la concatenación por ventanas de 72 tramas no garantiza alineación estricta en las fronteras entre frases.
+- La segmentación depende de la puntuación; textos largos sin puntuación final se acumulan hasta 90 caracteres antes de cortarse.
+- Solo se ha conectado la ruta de texto: no hay entrada de visión ni de audio hacia el Talker.
+- Solo se declaran chino e inglés; no hay evidencia de calidad en otros idiomas.
+- El repositorio no incluye el Thinker, por lo que no es un modelo autónomo: sin un GGUF de Qwen3-Omni-30B-A3B-Instruct no produce habla.
+- El experimento de cuantización de embeddings usa una simulación (recuantización en memoria de filas Q2_K a Q4_K/Q8_0), no embeddings bf16 originales; las conclusiones sobre prosodia no deben extrapolarse sin verificación.
+- Licencia Apache-2.0 heredada del modelo base; el repositorio no está afiliado ni respaldado por el equipo Qwen de Alibaba.
+- Riesgo de alucinación: no aplica en el sentido habitual al ser un componente TTS, pero el contenido hablado depende por completo de la calidad del Thinker aportado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hai15665/qwen3-omni-talker-voice-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
-- Paper técnico: https://arxiv.org/abs/2509.17765
+- Paper: https://arxiv.org/abs/2509.17765
 - Repositorio de código y paper de Qwen3-Omni: https://github.com/QwenLM/Qwen3-Omni
-- Fork de llama.cpp con driver `llama-omni-tts`: https://github.com/haiyingxunge/qwen3-omni-voice
-- Scripts de extracción y layout de tensores del Talker: https://github.com/tc-mb/llama.cpp-omni
-- Implementación de referencia OmniLlama: https://github.com/dgracey01/OmniLlama
+- Driver y parche llama.cpp: https://github.com/haiyingxunge/qwen3-omni-voice
+- Scripts de extraccion: https://github.com/tc-mb/llama.cpp-omni
+- Implementacion de referencia: https://github.com/dgracey01/OmniLlama
+- Benchmark de TTS: https://github.com/haiyingxunge/qwen3-omni-voice/blob/master/docs/tts-benchmark.md

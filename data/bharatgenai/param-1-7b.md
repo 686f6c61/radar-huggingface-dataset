@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Param-1-7B es un modelo de lenguaje causal bilingüe (hindi e inglés) desarrollado por BharatGen, una iniciativa india de IA generativa soberana. A pesar del sufijo "7B" en su nombre, los pesos en safetensors suman 6.672.999.936 parámetros (aproximadamente 6,67 mil millones), por lo que se trata de un modelo denso de escala 7B clásica. Emplea una arquitectura de tipo transformer con atención causal y se distribuye con código personalizado (`custom_code`) dentro de la librería transformers, lo que implica que requiere cargar módulos propios del repositorio para su ejecución.
+Param-1-7B es un modelo de lenguaje causal publicado por BharatGen, una iniciativa india de IA generativa centrada en modelos multilingües para el subcontinente. A pesar del sufijo "7B" en su nombre, los pesos en formato safetensors suman 6.672.999.936 parámetros, por lo que se trata de un modelo de aproximadamente 6,7 mil millones de parámetros. El identificador interno de arquitectura es `param1MoE`, lo que sugiere una arquitectura de mezcla de expertos, aunque la información pública disponible no detalla el número de expertos ni los parámetros activos por token.
 
-El modelo está diseñado específicamente para generación de texto en hindi e inglés, apuntando a cubrir la brecha de modelos de calidad para lenguas indias en el ecosistema open source. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face antes de la descarga.
+El modelo está etiquetado para generación de texto y soporta un conjunto amplio de lenguas indias: hindi, inglés, asamés, bengalí, guyaratí, maithili, canarés, malabar, maratí, nepalí, oriya, sánscrito, sindhi, tamil, telugu y panyabí. Se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-Con 92 descargas y 5 likes en el momento de redactar esta ficha, es un modelo de publicación reciente (diciembre de 2025) y con escasa adopción pública todavía. La información técnica publicada por el autor es limitada: no se detallan la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks, por lo que varios apartados de esta ficha se marcan como "no disponible".
+Su relevancia actual radica en la escasez de modelos abiertos con cobertura real de lenguas indias de bajos recursos y en su encaje dentro del ecosistema BharatGen, orientado a soberanía tecnológica lingüística en India. La información pública sobre entrenamiento, benchmarks y detalles de arquitectura es, sin embargo, muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (causal-lm) con código personalizado (`param1MoE`) |
-| Parametros totales | 6.672.999.936 (≈6,67B) |
-| Parametros activos | no disponible (el tag `param1MoE` sugiere componente MoE, sin datos de activación) |
+| Arquitectura | Transformer causal con arquitectura identificada como `param1MoE` (mezcla de expertos; número de expertos no disponible) |
+| Parametros totales | 6.672.999.936 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones comunitarias no publicadas) |
-| Idiomas soportados | hindi (hi) e inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | hi, en, as, bn, gu, mai, kn, ml, mr, ne, or, sa, sd, ta, te, pa |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta como `causal-lm` y `param1MoE`, lo que indica una arquitectura de transformer causal con algún componente de mezcla de expertos (MoE) según la nomenclatura del autor, aunque no se especifica el número de expertos, el enrutador ni la proporción de parámetros activos por token. El tag `custom_code` y la dependencia de transformers con módulos propios del repositorio sugieren que la implementación no es estándar y requiere confiar en código remoto (`trust_remote_code=True`) para cargar el modelo.
+La etiqueta `param1MoE` y el campo `custom_code` en transformers indican que el modelo requiere código personalizado para cargarse y que su diseño interno se basa en mezcla de expertos. No obstante, no se ha publicado en la información disponible el número de expertos, la estrategia de enrutamiento, la dimensión oculta, el número de capas ni la longitud de contexto nativa. Tampoco se detallan los datos de entrenamiento: número de tokens, composición del corpus, proporción por idioma, ni si se aplicaron fases de ajuste supervisado, RLHF o DPO.
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del corpus (proporción hindi/inglés, fuentes, filtrado), ni si hubo etapas de ajuste supervisado, RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o estrategias de entrenamiento bilingüe específicas. Toda esta información debe considerarse no disponible a partir de la model card pública.
+La innovación principal declarada es la cobertura multilingüe de 16 lenguas indias, un aspecto poco frecuente en modelos abiertos de este tamaño. El repositorio ocupa 13,4 GB, coherente con pesos en precisión bf16/fp16 para ~6,7 mil millones de parámetros. Cualquier detalle adicional sobre tokenizador, atención o decodificación especulativa debe consultarse en la model card del repositorio, que no está incluida en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto causal en hindi e inglés, con enfoque bilingüe declarado en los tags del repositorio.
-- Soporte de conversación multi-turno a través del pipeline `text-generation` de transformers.
-- Razonamiento y generación de contenido general (no se documentan capacidades específicas de código, matemáticas o visión).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo de razonamiento extendido (thinking): no disponible.
+- Generación de texto causal en hindi, inglés y 14 lenguas indias adicionales.
+- Comprensión y generación multilingüe con mezcla de script devanagari, latino y otras escrituras índicas.
+- Etiquetado como `text-generation`, orientado a tareas de continuación y respuesta.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Modo thinking, visión o audio: no disponible en la información.
+- Capacidad de código y matemáticas: no documentada explícitamente.
 
 ## Casos de uso
 
-- Generación de contenido editorial en hindi: redacción de artículos, resúmenes y textos divulgativos para medios digitales indios, aprovechando el soporte nativo del idioma y la licencia Apache 2.0 para uso comercial.
-- Atención al cliente bilingüe hindi-inglés: el modelo puede gestionar conversaciones en ambos idiomas dentro de un mismo flujo, útil para empresas con clientela en India que alterna entre lenguas.
-- Traducción asistida hindi-inglés: generación de borradores de traducción que un revisor humano pule después, dado el entrenamiento bilingüe declarado.
-- Prototipado rápido de aplicaciones NLP en hindi: al ser un modelo de ~6,7B parámetros, se puede desplegar en una sola GPU para experimentación y demos internas.
-- Generación de datos sintéticos en hindi: creación de corpus sintéticos para entrenar o aumentar modelos más pequeños orientados a lenguas indias.
-- Chatbots educativos y de divulgación: asistentes conversacionales para plataformas de aprendizaje en hindi, con la ventaja de la licencia permisiva para productos comerciales.
-- Investigación en modelos bilingües de bajo recurso: base para estudios comparativos sobre calidad hindi-inglés en modelos de escala 7B.
+- Atención al cliente en lenguas indias: el modelo puede gestionar conversaciones en hindi, bengalí, tamil o telugu, lo que permite desplegar un único sistema para varios estados lingüísticos de India sin depender de traducciones intermedias.
+- Generación de contenido editorial regional: redacción de artículos, resúmenes y comunicados en lenguas como maratí, guyaratí o panyabí, aprovechando la cobertura nativa del modelo.
+- Traducción asistida entre inglés y lenguas indias: uso como motor de parafraseo o post-edición en flujos de localización, dado su entrenamiento declarado en ambos extremos del par.
+- Asistentes educativos: generación de explicaciones y material de estudio en lenguas medianas y de bajos recursos como maithili, oriya o sánscrito, donde hay pocos modelos abiertos disponibles.
+- Procesamiento de documentos administrativos: resumen y extracción de información en hindi e inglés para digitalización de trámites, gracias a la licencia Apache 2.0 que permite uso institucional.
+- Investigación en lingüística computacional: banco de pruebas para estudiar el comportamiento de arquitecturas MoE en lenguas morfológicamente ricas y con escasez de corpus.
+- Moderación y clasificación de contenido: generación de etiquetas y respuestas controladas en múltiples lenguas indias dentro de pipelines de contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 13,4 GB solo para pesos (coincide con el tamaño del repo), más overhead de activaciones y KV cache; se recomienda un mínimo de 16-24 GB para inferencia cómoda.
-- VRAM estimada en cuantización de 8 bits: ~7 GB; en 4 bits: ~4 GB (estimaciones teóricas, no verificadas por el autor).
-- GPU recomendadas: A100 40/80 GB o H100 para servicio en producción a plena precisión; RTX 4090 (24 GB) para FP16 en una sola tarjeta; RTX 3090 (24 GB) también viable.
-- GPU de consumo: cabe en RTX 4090/3090 en FP16; en RTX 4080 (16 GB) o RTX 4070 Ti (12 GB) requeriría cuantización.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada; vLLM, llama.cpp, Ollama y TGI no están confirmados por el autor y dependerían de la compatibilidad del código personalizado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16/fp16: en torno a 13-14 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB para comodidad.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 7-8 GB de pesos; en 4 bits, en torno a 4 GB, aunque no se distribuyen GGUF oficiales.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en producción con contexto largo; RTX 4090 (24 GB) viable en bf16 para una sola instancia.
+- GPU de consumo: cabe en RTX 4090 y, con cuantización, en GPUs de 16 GB como RTX 4080 o A4000; en 12 GB requiere cuantización agresiva.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada; vLLM, TGI o llama.cpp requerirían soporte específico de la arquitectura `param1MoE`, no confirmado.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Param-1-7B | ≈6,67B | no disponible | hi, en | Apache 2.0 | Gated en HF |
-| Sarvam-1 (Sarvam AI) | no disponible | no disponible | lenguas indias | no disponible | no disponible en esta busqueda |
-| Llama 3.1 8B | 8B | 128K | multilingüe | Llama Community License | Abierto en HF |
-| Qwen2.5 7B | 7,6B | 128K | multilingüe (incluye hindi) | Apache 2.0 | Abierto en HF |
+| Param-1-7B | 6,67 B | no disponible | 16 lenguas indias + inglés | Apache 2.0 | Gated |
+| Sarvam-1 (Sarvam AI) | no disponible | no disponible | lenguas indias | no disponible | no disponible |
+| OpenHathi (Sarvam AI) | ~7 B | no disponible | hindi + inglés | no disponible | público |
+| Airavata (AI4Bharat) | ~7 B | no disponible | hindi + inglés | no disponible | público |
 
-La comparativa con modelos indios específicos no está disponible a partir de la información proporcionada. Frente a Llama 3.1 8B y Qwen2.5 7B, Param-1-7B ofrece menor tamaño y licencia Apache 2.0, pero carece de datos públicos de contexto y benchmarks que permitan una comparación rigurosa.
+La comparación cuantitativa con alternativas indias equivalentes no está disponible en la información proporcionada; los datos de Sarvam-1, OpenHathi y Airavata deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario solicitar y aceptar condiciones en Hugging Face antes de descargar los pesos, lo que añade fricción a pipelines automatizados.
-- Código personalizado: la carga requiere `trust_remote_code=True`, lo que implica ejecutar código del autor y revisarlo antes de usar en producción.
-- Sesgos desconocidos: no se documentan evaluaciones de sesgo, toxicidad ni alineación.
-- Riesgo de alucinación: sin datos de entrenamiento ni benchmarks publicados, no se puede estimar la fiabilidad factual del modelo.
-- Limitaciones de idioma: solo se declaran hindi e inglés; el rendimiento en castellano u otras lenguas no está garantizado.
-- Contexto desconocido: la ausencia de longitud de contexto publicada impide planificar casos de uso con documentos largos.
-- Adopción escasa: 92 descargas y 5 likes indican poca validación comunitaria; conviene evaluar exhaustivamente antes de desplegar.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede incluir términos adicionales que deben revisarse.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Arquitectura con `custom_code`: la carga exige `trust_remote_code=True`, lo que implica ejecutar código del autor y revisarlo antes de usarlo en producción.
+- Ausencia de benchmarks públicos: no hay evidencia cuantitativa de calidad por idioma ni comparaciones con modelos equivalentes.
+- Riesgo de alucinación: sin datos de evaluación ni de alineación (RLHF/DPO) documentados, el riesgo de generación factual incorrecta es alto, especialmente en lenguas de bajos recursos.
+- Cobertura desigual por idioma: la lista de 16 lenguas no garantiza calidad homogénea; es probable que hindi e inglés estén sobrerrepresentados frente a maithili, sánscrito o sindhi.
+- Longitud de contexto desconocida: limita el diseño de aplicaciones con documentos largos o conversaciones multi-turno extensas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones adicionales del acceso gated y las obligaciones de atribución.
+- Sin variantes GGUF ni cuantizaciones oficiales: el despliegue en hardware de consumo requiere convertir pesos y validar la arquitectura MoE manualmente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bharatgenai/Param-1-7B
-- Organización BharatGen en Hugging Face: https://huggingface.co/bharatgenai
-- Iniciativa BharatGen: no disponible en la información proporcionada.
+- Hugging Face: https://huggingface.co/bharatgenai/Param-1-7B
+- BharatGen (organización): https://huggingface.co/bharatgenai
+- Iniciativa BharatGen: no disponible en la información proporcionada
+- Paper técnico: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

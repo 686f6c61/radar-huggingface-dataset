@@ -1,84 +1,91 @@
 # KETI-AIR/Qwen3.5-KETI-HAECHI-27B
 
 ## Resumen
+Qwen3.5-KETI-HAECHI-27B es un ajuste fino multimodal del modelo base Qwen/Qwen3.5-27B, desarrollado por KETI-AIR (Instituto de Tecnología Electrónica de Corea, división de inteligencia artificial). El modelo especializa el checkpoint original en dos ejes concretos: la comprensión del patrimonio cultural coreano (identificación de bienes culturales a partir de imágenes y OCR de texto coreano) y la ejecución de tareas de agente con tool calling y razonamiento multi-paso con estado persistente. Al mismo tiempo, conserva las capacidades generales multimodales, lingüísticas y de código del modelo base.
 
-Qwen3.5-KETI-HAECHI-27B es un modelo multimodal derivado de Qwen/Qwen3.5-27B, desarrollado por KETI-AIR con el objetivo de mejorar la comprensión del patrimonio cultural coreano y el OCR de texto coreano, así como las capacidades de tool calling y ejecución de agentes de largo horizonte. El modelo se presenta como un finetune del checkpoint base y conserva las capacidades generales multimodales, de lenguaje y de codificación del modelo original.
+El modelo tiene 27.356.728.560 parámetros (unos 27,4 mil millones) en formato safetensors, con un repositorio de 54,7 GB. Es un modelo vision-language que procesa entradas de imagen y texto (pipeline image-text-to-text) y soporta instrucciones en coreano e inglés. Se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Con 27.356.728.560 parámetros, el modelo está diseñado para tareas que combinan imagen y texto, con especial énfasis en la identificación de nombres oficiales de objetos patrimoniales, la lectura de texto coreano en señales, escenas, documentos públicos y texto renderizado, y la ejecución de tareas que requieren mantener estado a lo largo de varios turnos de conversación. Su relevancia actual radica en la combinación de especialización cultural y habilidades de agente, lo que lo hace útil para aplicaciones de digitalización de patrimonio, asistentes turísticos y automatización de flujos de trabajo en coreano.
-
-La arquitectura es la de Qwen3.5, un transformer multimodal con soporte de visión y lenguaje. No se especifica la longitud de contexto en la información disponible. El modelo está liberado bajo licencia Apache 2.0 y sus pesos se distribuyen en formato safetensors.
+Su relevancia actual radica en que cubre un nicho poco atendido por los modelos generalistas: la identificación precisa de patrimonio cultural coreano y el OCR de tipografías coreanas estilizadas, donde el modelo base falla de forma sistemática. Además, el ajuste en tool calling y ejecución de agentes de largo horizonte lo orienta a flujos de trabajo automatizados que requieren mantener estado entre turnos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (transformer multimodal) |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal vision-language (familia Qwen3.5); detalles internos de capas y atención no disponibles |
+| Parametros totales | 27.356.728.560 (27,4 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (ko), ingles (en) |
+| Tipos de cuantizacion | no disponible en la model card; el ejemplo oficial usa bfloat16 |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors; compatible con transformers (AutoModelForMultimodalLM) |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino (finetune) del checkpoint oficial Qwen/Qwen3.5-27B, que pertenece a la familia Qwen3.5 con soporte multimodal de imagen y texto. La model card no detalla la arquitectura interna (número de capas, mecanismo de atención, integración del codificador visual ni si emplea atención lineal o híbrida), por lo que esos datos deben considerarse no disponibles. El pipeline declarado es image-text-to-text y el modelo se carga mediante `AutoModelForMultimodalLM` y `AutoProcessor`, lo que confirma una arquitectura con torre visual y proyector hacia el modelo de lenguaje.
 
-Qwen3.5-KETI-HAECHI-27B es un finetune del modelo base Qwen/Qwen3.5-27B. La arquitectura es la de un transformer multimodal de la familia Qwen3.5, que procesa entradas de imagen y texto de forma conjunta. El entrenamiento se ha orientado a dos objetivos principales: la comprensión del patrimonio cultural coreano y el OCR coreano, y la mejora del tool calling y la ejecución de tareas de largo horizonte con seguimiento de estado.
-
-No se detallan en la información disponible ni el número de tokens de entrenamiento ni la composición exacta del dataset. Tampoco se menciona el uso de técnicas como RLHF o DPO. La innovación técnica destacable es la especialización del modelo en un dominio cultural concreto, manteniendo al mismo tiempo las capacidades generales del modelo base, incluyendo el modo de pensamiento (thinking mode) que se puede habilitar o deshabilitar mediante la plantilla de chat.
+En cuanto al entrenamiento, la información disponible no especifica el volumen de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí se documenta el objetivo del ajuste: mejorar la comprensión de patrimonio cultural coreano, el OCR coreano y el tool calling con ejecución multi-paso con estado. La plantilla de chat incluye modo de razonamiento (thinking) activado por defecto, controlable mediante el parámetro `enable_thinking`, lo que sugiere que el modelo base incorpora capacidades de razonamiento explícito que el ajuste preserva.
 
 ## Capacidades
-
-- Interpretación conjunta de imágenes y texto, con razonamiento visual general más allá del dominio patrimonial.
-- Reconocimiento de patrimonio cultural coreano: identifica los nombres oficiales de objetos patrimoniales a partir de imágenes.
-- OCR coreano: lee texto en señales, escenas, texto renderizado y documentos públicos.
-- Tool calling: selecciona y llama herramientas de forma autónoma.
-- Ejecución de agentes de largo horizonte: mantiene información a través de múltiples turnos, rastrea cambios de estado y trabaja hacia un objetivo final.
-- Seguimiento de instrucciones en coreano e inglés.
-- Modo de pensamiento (thinking mode) habilitable para tareas que requieren razonamiento explícito.
-- Conserva las capacidades de lenguaje y codificación del modelo base Qwen/Qwen3.5-27B.
+- Identificación de patrimonio cultural coreano: reconoce el nombre oficial de bienes culturales a partir de fotografías (por ejemplo, distingue `경주 첨성대` de otras estructuras) y responde preguntas fundamentadas en imágenes de patrimonio.
+- OCR coreano: lee texto en carteles, escenas, tipografías renderizadas y documentos públicos, incluyendo fuentes estilizadas como `비서` o `팔월` donde el modelo base produce errores.
+- Comprensión multimodal general: interpreta imágenes y texto conjuntamente y realiza razonamiento visual más allá del dominio del patrimonio.
+- Tool calling: selecciona y ejecuta herramientas, transporta información entre múltiples turnos y rastrea cambios de estado.
+- Ejecución de agentes de largo horizonte: trabaja hacia un objetivo de extremo a extremo a lo largo de varios pasos.
+- Multilingüe: sigue instrucciones en coreano e inglés.
+- Modo de razonamiento (thinking): activado por defecto en la plantilla de chat, desactivable con `enable_thinking=False` para respuestas concisas.
+- Capacidades generales heredadas del base: lenguaje, código y razonamiento multimodal.
 
 ## Casos de uso
-
-- Catalogación de patrimonio cultural: el modelo puede identificar nombres oficiales de objetos patrimoniales en imágenes, lo que facilita la creación y actualización de bases de datos en museos y archivos coreanos.
-- OCR de documentos administrativos: al leer texto coreano en documentos públicos escaneados, permite digitalizar expedientes, formularios y registros históricos de forma automatizada.
-- Asistente turístico cultural: combinando visión y lenguaje, puede responder preguntas sobre monumentos y artefactos a partir de fotografías, ofreciendo información contextual en coreano o inglés.
-- Automatización de flujos de trabajo con herramientas: gracias a su capacidad de tool calling y seguimiento de estado, puede encadenar llamadas a funciones en varios pasos, por ejemplo, para consultar bases de datos y generar informes.
-- Investigación histórica: el análisis de fotografías de artefactos y documentos antiguos permite a los investigadores identificar piezas y extraer información textual sin intervención manual.
-- Traducción de señalización urbana: al transcribir carteles y señales en coreano, el modelo puede ayudar a viajeros y residentes a entender el entorno, ya sea directamente o mediante una aplicación de traducción.
-- Atención al cliente multimodal: en entornos de soporte, puede gestionar tickets que incluyen imágenes y texto en coreano, identificando el problema y proponiendo soluciones.
+- Catalogación de patrimonio cultural: un museo o archivo fotografía una pieza y el modelo devuelve el nombre oficial normalizado, lo que acelera la clasificación de colecciones y reduce errores de etiquetado manual.
+- Digitalización de documentos históricos coreanos: el modelo extrae texto de manuscritos, carteles y documentos públicos con tipografías no estándar, donde los OCR genéricos fallan, y alimenta pipelines de transcripción.
+- Guía turística interactiva: a partir de una foto del usuario, el modelo identifica el monumento y responde preguntas contextuales en coreano o inglés, con la ventana de contexto suficiente para conversaciones multi-turno (longitud exacta no disponible).
+- Agentes de atención al cliente con herramientas: el modelo puede encadenar llamadas a APIs (consulta de pedidos, gestión de incidencias) manteniendo estado entre turnos, adecuado para asistentes que requieren varios pasos para resolver una solicitud.
+- Automatización de flujos administrativos: lectura de formularios y documentos con OCR coreano combinada con tool calling para registrar datos en sistemas internos de extremo a extremo.
+- Accesibilidad visual: descripción y lectura en voz alta de carteles y textos en imágenes para usuarios con discapacidad visual, con soporte bilingüe coreano-inglés.
+- Moderación y verificación de contenido: comprobación de imágenes y texto asociado en plataformas coreanas, aprovechando la comprensión multimodal y el razonamiento del modelo.
 
 ## Benchmarks y rendimiento
+La model card incluye comparaciones cualitativas y un gráfico de rendimiento, pero no tablas numéricas completas de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos cualitativos publicados son:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Tarea | Objetivo (referencia) | Qwen3.5-27B base | Qwen3.5-KETI-HAECHI-27B |
+|---|---|---|---|
+| Reconocimiento de patrimonio | 경주 첨성대 | 경주 대릉원 석물 (incorrecto) | 경주 첨성대 (correcto) |
+| Reconocimiento de patrimonio | 금동연가7년명여래입상 | 금동약사여래입상 (incorrecto) | 금동연가7년명여래입상 (correcto) |
+| Reconocimiento de patrimonio | 백자 철화포도원숭이문 항아리 | 분청사기철화포도문호 (incorrecto) | 백자 철화포도원숭이문 항아리 (correcto) |
+| Reconocimiento de patrimonio | 무령왕 금제 관식 | 금동관식 (incorrecto) | 무령왕 금제 관식 (correcto) |
+| OCR de tipografía | 비서 | 日1人→ (incorrecto) | 비서 (correcto) |
 
-La model card incluye comparaciones cualitativas con el modelo base Qwen/Qwen3.5-27B en tareas de reconocimiento de patrimonio cultural coreano y OCR coreano. En estos ejemplos, el finetune identifica correctamente nombres oficiales como "경주 첨성대" o "금동연가7년명여래입상", mientras que el modelo base comete errores. Sin embargo, no se proporcionan métricas numéricas ni tablas de benchmarks estándar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados numéricos de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible oficialmente. Dado el tamaño del modelo (27.356.728.560 parámetros), en bfloat16 los pesos ocupan aproximadamente 54,7 GB, por lo que se necesitan GPUs con al menos 60 GB de VRAM para inferencia sin cuantización.
-- GPU recomendadas: A100 80GB o H100 80GB para precisión bfloat16. Para su uso en GPUs de consumo como una RTX 4090 (24 GB) sería necesaria una cuantización agresiva, aunque no se han publicado configuraciones oficiales.
-- Opciones de despliegue: la model card utiliza transformers con AutoModelForMultimodalLM. También se ha detectado un endpoint en FriendliAI, lo que sugiere compatibilidad con plataformas de inferencia gestionada. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 55 GB solo para pesos (27,4 B parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda al menos 64-80 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU con `device_map="auto"`.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) en bfloat16; requeriría cuantización a 4 bits (no documentada oficialmente) o descarga por capas en CPU, con latencia muy elevada.
+- Opciones de despliegue: transformers con `AutoModelForMultimodalLM` y `AutoProcessor` (versión de transformers desde el commit indicado en la model card); se requiere `torchvision` incluso para inferencia solo de imagen. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa completa con otros modelos de la misma categoría.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Especialización |
+|---|---|---|---|---|---|
+| Qwen3.5-KETI-HAECHI-27B | 27,4 B | no disponible | ko, en | Apache 2.0 | Patrimonio coreano, OCR coreano, agentes |
+| Qwen/Qwen3.5-27B (base) | 27 B (aprox.) | no disponible | no disponible | no disponible en la información | Multimodal general |
+| Alternativas de OCR/visión coreana de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El único modelo comparable directamente es el checkpoint base Qwen/Qwen3.5-27B. Según las comparaciones cualitativas de la model card, el finetune KETI-HAECHI mejora significativamente en reconocimiento de patrimonio cultural coreano y OCR coreano, mientras que el modelo base falla en esos casos. No se conoce el rendimiento relativo en benchmarks generales.
+La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada. El único contraste documentado es frente al modelo base, donde el ajuste corrige errores sistemáticos de identificación de patrimonio y OCR.
 
 ## Limitaciones y advertencias
-
-- Sesgos: no disponible.
-- Riesgo de alucinación: no se menciona específicamente, pero es un riesgo inherente a los modelos de lenguaje y multimodal.
-- Limitaciones de idioma: el modelo solo declara soporte para coreano e inglés, por lo que su rendimiento en otros idiomas no está garantizado.
-- Longitud de contexto: no especificada.
-- La model card indica que se requiere una versión concreta de transformers (commit c93057d4835cd31752bb56f59989dd27696eb45b) y torchvision para inicializar el procesador, lo que puede complicar la integración en entornos existentes.
-- El modelo está especializado en patrimonio cultural coreano y OCR coreano; fuera de estos dominios, su rendimiento puede ser inferior al del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero es necesario cumplir sus términos, incluyendo la atribución y la inclusión de la licencia en las redistribuciones.
+- Sesgos conocidos: no documentados en la model card; al estar especializado en patrimonio cultural coreano, su cobertura de otras culturas puede ser inferior a la del modelo base.
+- Riesgo de alucinación: el modelo puede generar nombres de bienes culturales plausibles pero incorrectos; se recomienda verificación contra catálogos oficiales en producción.
+- Limitaciones de idioma: solo se declaran coreano e inglés; el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
+- Longitud de contexto: no documentada, lo que dificulta planificar cargas con documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-27B por si imponen requisitos adicionales.
+- Dependencias frágiles: requiere una versión de transformers desde un commit concreto y `torchvision`; versiones antiguas pueden no soportar `AutoModelForMultimodalLM`.
+- Modo thinking activado por defecto: incrementa el consumo de tokens; para respuestas concisas debe desactivarse explícitamente con `enable_thinking=False`.
+- Madurez: el repositorio tiene pocas descargas (34) y ningún like en el momento de la consulta, lo que sugiere validación comunitaria limitada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/KETI-AIR/Qwen3.5-KETI-HAECHI-27B
+- Modelo en Hugging Face: https://huggingface.co/KETI-AIR/Qwen3.5-KETI-HAECHI-27B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Endpoint FriendliAI: https://friendli.ai/models/KETI-AIR/Qwen3.5-KETI-HAECHI-27B
+- Repositorio de transformers (commit de referencia): https://github.com/huggingface/transformers/commit/c93057d4835cd31752bb56f59989dd27696eb45b
+- Imagen de referencia del ejemplo (첨성대, Wikimedia Commons): https://commons.wikimedia.org/wiki/File:Cheomseongdae_Observatory_01.jpg

@@ -1,90 +1,86 @@
 # shimonkolodny/lashon-hara-detect
 
 ## Resumen
-Lashon hara detect es una familia de seis modelos de clasificacion de texto publicada por el usuario shimonkolodny en Hugging Face. Su tarea es identificar lashon hara (habla difamatoria dentro del marco de la halaja) en texto que aparece en pantalla, devolviendo una de dos etiquetas: `lashon_hara` o `not_lashon_hara`. La familia se organiza en seis carpetas con pesos independientes: `pc`, `flash`, `mobile-lite`, `mobile-legacy`, `server` y `server-small`, cada una orientada a un perfil de hardware distinto, desde moviles de baja potencia hasta servidores de alto volumen.
 
-El modelo trabaja en ingles y hebreo y esta pensado para textos que van desde mensajes cortos de chat hasta correos electronicos largos. Ademas de la clasificacion binaria, la model card destaca la capacidad de distinguir lashon hara real de casos que se le parecen pero estan permitidos: criticas constructivas directas, advertencias para proteger a alguien de un daño (to'eles), referencias honestas y discusion de las propias normas.
+Lashon Hara Detect es una familia de seis modelos de clasificación de texto desarrollada por el usuario de Hugging Face shimonkolodny. Su tarea es detectar "lashon hara" (literalmente "lengua malvada" en hebreo, el habla prohibida por la halajá) en texto mostrado en pantalla, distinguiéndolo de casos que se le parecen pero están permitidos, como la crítica constructiva directa, las advertencias para proteger a alguien de un daño (to'eles), las referencias honestas o el estudio de las propias leyes. La familia se organiza en seis carpetas por nivel de recursos: mobile-legacy, mobile-lite, mobile-flash, pc, server-small y server, cada una con su propio README y licencia.
 
-Es relevante ahora porque plantea un despliegue por capas de un mismo criterio de decision con costes de computo muy distintos, lo que permite integrar el filtro tanto en un escritorio como en un servicio de moderacion por lotes. El repositorio ocupa 3,1 GB en total y los pesos se publican en formato safetensors. La model card insiste en que es una ayuda de cribado y no un dictamen halajico: las preguntas reales debe resolverlas un rav.
+El modelo principal del repositorio, según los pesos en safetensors, tiene 2.697.198.592 parámetros (aproximadamente 2,7 mil millones), lo que lo sitúa en la gama de modelos pequeños-medianos aptos para despliegue en una sola GPU o incluso en hardware de consumo con cuantización. El repositorio ocupa 49,6 GB e incluye pesos en formatos onnx, safetensors y gguf, lo que sugiere artefactos preparados para inferencia en CPU, GPU y entornos ligeros.
 
-## Especificaciones técnicas
+La relevancia actual del proyecto es doble: por un lado, aborda una tarea de clasificación culturalmente específica y con matices halájicos que exige distinguir entre habla prohibida y habla permitida; por otro, lo hace con una familia de modelos escalonada por coste computacional, desde un modelo casi en tiempo real sin GPU hasta uno de servidor para procesamiento por lotes. La model card advierte explícitamente de que es una ayuda de cribado y no un dictamen halájico: las cuestiones reales debe decidirlas un rabino.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica si es un transformer codificador, un clasificador sobre embeddings o un modelo derivado de un LLM) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible; no se indica que sea un modelo MoE |
+| Arquitectura | no disponible (el repositorio no detalla la arquitectura en la informacion proporcionada) |
+| Parametros totales | 2.697.198.592 (segun safetensors del repositorio principal) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (solo se documentan pesos en safetensors; no hay variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | ingles y hebreo, segun la model card |
-| Licencia | other, con esquema per-folder: Apache 2.0 para `pc`, `mobile-legacy`, `server` y `server-small`; LFM Open License v1.0 para `flash` y `mobile-lite` |
-| Formato de pesos | safetensors |
-| Pipeline declarado | text-classification |
-| Etiquetas de salida | `lashon_hara`, `not_lashon_hara` |
-| Variantes incluidas | pc, flash, mobile-lite, mobile-legacy, server, server-small |
-| Tamaño del repositorio | 3,1 GB (las seis carpetas en conjunto) |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creación | 2026-10-16 |
-| Última actualización | 2026-10-16 |
+| Tipos de cuantizacion | no disponible (el repositorio incluye pesos gguf, lo que implica cuantizaciones GGUF, pero no se detallan los niveles) |
+| Idiomas soportados | ingles y hebreo |
+| Licencia | por carpeta: pc, mobile-legacy, server y server-small bajo Apache 2.0; mobile-flash y mobile-lite bajo LFM Open License v1.0 |
+| Formato de pesos | onnx, safetensors, gguf |
 
 ## Arquitectura y entrenamiento
-La model card no describe la arquitectura interna de ninguna de las seis variantes: no se indica si son transformers codificadores, clasificadores sobre representaciones vectoriales con una cabeza lineal o modelos derivados de un LLM. Tampoco se publican el numero de parametros, la longitud de contexto, el volumen de tokens de entrenamiento ni la composicion del dataset. No hay informacion sobre si se aplico ajuste por instrucciones, RLHF, DPO u otra tecnica de alineamiento; en un clasificador de dos clases el procedimiento habitual seria un ajuste supervisado sobre datos etiquetados, pero no se confirma.
 
-Lo unico documentado es la organizacion en seis variantes y su objetivo de hardware. El orden de capacidad que sugiere la propia documentacion va de `mobile-lite` (la mas rapida, sin necesidad de GPU) a `server` (la mas grande), con `flash` y `server-small` como puntos intermedios segun el equilibrio deseado entre velocidad y calidad de juicio. La documentacion no menciona innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas, y el repositorio solo declara el tag safetensors como formato de pesos. Toda la informacion sobre el pipeline de entrenamiento esta, por tanto, no disponible.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. El repositorio incluye pesos en safetensors y ONNX, y el pipeline declarado es text-classification, por lo que se trata de un modelo de clasificacion binaria que emite una de dos etiquetas: `lashon_hara` o `not_lashon_hara`. El tamano de 2,7 mil millones de parametros corresponde al modelo del repositorio principal; la familia incluye variantes de menor tamano (mobile-lite, mobile-flash) y de mayor capacidad (server), aunque no se publican sus recuentos de parametros en la informacion disponible.
+
+Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card si describe el objetivo de discriminacion: separar lashon hara real de casos permitidos como la critica constructiva directa, las advertencias de proteccion (to'eles), las referencias honestas y la discusion de las propias leyes. Esa distincion fina es el nucleo del problema de aprendizaje y sugiere un etiquetado cuidadoso de casos negativos dificiles, aunque no se aportan cifras sobre el corpus.
 
 ## Capacidades
-- Clasificacion binaria de texto con dos etiquetas: `lashon_hara` y `not_lashon_hara`.
-- Deteccion de lashon hara en texto mostrado en pantalla, con cobertura declarada desde mensajes cortos de chat hasta correos electronicos largos.
-- Distincion de casos limite permitidos: critica constructiva directa, advertencias destinadas a proteger a alguien de un daño (to'eles), referencias honestas y discusion de las propias normas.
-- Cobertura de dos idiomas: ingles y hebreo.
-- Seis variantes con el mismo contrato de salida, lo que permite intercambiarlas sin modificar el codigo de integracion.
-- No se documenta soporte de tool calling ni function calling, uso agentico, razonamiento multi-paso, vision, audio ni modo de pensamiento explicito.
+
+- Clasificacion binaria de texto en dos etiquetas: `lashon_hara` y `not_lashon_hara`.
+- Deteccion de lashon hara en mensajes que van desde chats cortos hasta correos electronicos largos.
+- Discriminacion frente a casos permitidos: critica constructiva directa, advertencias para proteger a alguien de un dano (to'eles), referencias honestas y estudio de las leyes.
+- Soporte bilingue: ingles y hebreo.
+- Familia escalonada por recursos: un modelo para hardware antiguo y de baja potencia sin GPU, variantes para GPU modesta u ordenador portatil reciente, un modelo de escritorio de alta precision y dos modelos de servidor.
+- Formatos de despliegue multiples: ONNX, safetensors y GGUF, lo que permite inferencia en CPU, GPU y entornos ligeros.
+- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, tool calling ni agentes; es un clasificador, no un modelo generativo de proposito general.
 
 ## Casos de uso
-- Moderacion de comentarios y chats en comunidades: ejecutar la variante `server-small` o `server` sobre el flujo de mensajes entrantes y marcar automaticamente las publicaciones candidatas a revision humana, aprovechando que la model card situa `server-small` como opcion por defecto para servicios con trafico estable.
-- Filtrado en cliente antes de enviar: la variante `mobile-lite` permite cribar texto sin GPU en hardware antiguo, lo que habilita un aviso previo al usuario en un cliente de mensajeria de escritorio o en equipos de bajos recursos.
-- Revision de correos largos: `pc` esta descrito como fuerte en casos sutiles y correos largos, de modo que encaja en un asistente que analiza el cuerpo completo de un email antes de reenviarlo o publicarlo.
-- Cribado interactivo en portatiles: `flash` esta pensado para uso interactivo en una GPU modesta o un portatil reciente, adecuado para un complemento de navegador que evalúe texto mientras se redacta.
-- Procesamiento por lotes de archivos historicos: `server` esta orientado a servidores y pipelines de alto volumen, escenario tipico de clasificacion masiva de documentos ya almacenados.
-- Priorizacion de colas de revision editorial: el modelo puede pre-etiquetar el contenido y ordenar la cola por probabilidad, dejando la decision final al moderador humano.
-- Control de calidad en materiales de formacion: detectar lashon hara en foros de estudio o apuntes antes de su publicacion, aprovechando la distincion entre critica constructiva y difamacion.
-- Continuidad de integraciones existentes: `mobile-legacy` se mantiene por compatibilidad, lo que permite conservar una integracion ya desplegada sin cambios de codigo.
+
+- Moderacion de comentarios en comunidades y foros: el modelo puede clasificar cada mensaje entrante como lashon hara o no, y derivar los positivos a revision humana; la variante server-small es adecuada como valor por defecto para trafico constante.
+- Cribado de correo electronico en entornos comunitarios: el modelo pc esta pensado para correos largos y casos sutiles, por lo que puede procesar hilos de correo completos antes de que un moderador los revise.
+- Filtrado en tiempo real de chats: la variante mobile-lite ofrece cribado casi en tiempo real sin GPU en hardware antiguo, util para aplicar avisos al usuario mientras escribe.
+- Herramienta de aprendizaje de las leyes de lashon hara: al distinguir habla prohibida de discusion de las propias leyes, el clasificador puede senalar ejemplos dudosos en materiales de estudio para que un docente los comente.
+- Procesamiento por lotes de archivos historicos: el modelo server, el mas grande, esta indicado para cribado por lotes y pipelines de alto volumen donde prima el juicio mas cuidadoso sobre la velocidad.
+- Integracion en aplicaciones de escritorio: la variante pc, con pesos ONNX y GGUF, puede ejecutarse en una estacion de trabajo con una unica GPU moderna para revisar texto en pantalla antes de publicarlo.
+- Asistencia a moderadores humanos: el modelo actua como primera pasada que reduce el volumen de mensajes a revisar, dejando la decision final a una persona o, en cuestiones halajicas, a un rabino.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, F1 ni comparaciones numericas con otros sistemas, y las descripciones de cada variante son cualitativas (por ejemplo, "fuerte en casos sutiles" o "cercano en juicio al modelo mayor") sin cifras asociadas.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- El repositorio completo ocupa 3,1 GB, pero no se publica el tamaño individual de cada carpeta, por lo que no es posible estimar la VRAM por variante a partir de la informacion disponible.
-- `pc`: descrito por el autor para una estacion de trabajo o una GPU moderna individual.
-- `flash`: GPU modesta o portatil reciente, orientado a uso interactivo.
-- `mobile-lite`: la variante mas rapida, para hardware antiguo y de baja potencia, con cribado casi en tiempo real sin GPU.
-- `mobile-legacy`: modelo compacto anterior, mantenido por compatibilidad.
-- `server`: la variante mas grande, para servidores, cribado por lotes y pipelines de alto volumen.
-- `server-small`: variante de servidor mas ligera, cercana en juicio a la mayor, descrita como buena opcion por defecto para servicios con trafico estable.
-- No se publican cifras de latencia ni de throughput para ninguna de las variantes.
-- Opciones de despliegue: al tratarse de un pipeline text-classification con pesos safetensors, la via natural es la pipeline de transformers; tambien son razonables ONNX Runtime o un servicio de inferencia que soporte clasificacion de texto. No se documentan integraciones con llama.cpp, Ollama, vLLM ni TGI en la informacion disponible.
+
+- VRAM estimada para inferencia: no disponible de forma explicita. Para el modelo principal de 2,7 mil millones de parametros, una estimacion orientativa en FP16 seria de unos 5,4 GB solo de pesos, y en cuantizacion de 8 bits unos 2,7 GB, pero son calculos derivados del recuento de parametros, no datos publicados por el autor.
+- GPU recomendadas: no se especifican modelos concretos. La model card indica que mobile-flash funciona en una GPU modesta o un portatil reciente, y que pc esta pensado para una estacion de trabajo o una unica GPU moderna.
+- Cabe en GPU de consumo: si, segun la propia model card, que describe variantes para portatiles recientes y hardware de baja potencia; mobile-lite esta disenado para funcionar sin GPU.
+- Opciones de despliegue: los formatos incluidos (ONNX, safetensors, GGUF) permiten inferencia con runtimes ONNX, llama.cpp u Ollama para GGUF, y frameworks de transformers para safetensors; no se confirma compatibilidad con vLLM ni TGI.
+- Latencia y throughput: no disponibles. La model card solo califica mobile-lite como "casi en tiempo real" sin GPU y mobile-flash como rapido para uso interactivo, sin cifras.
 
 ## Comparativa con modelos similares
-No disponible. La informacion proporcionada no identifica modelos comparables de deteccion de lashon hara ni ofrece metricas frente a alternativas de clasificacion de contenido.
+
+No se dispone de informacion sobre modelos comparables de deteccion de lashon hara en la documentacion proporcionada. Como referencia de categoria (clasificadores de texto bilingues de tamano pequeno-mediano), podrian citarse clasificadores multilingues genericos, pero no se aportan datos de rendimiento que permitan una comparacion rigurosa.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lashon Hara Detect | 2.697.198.592 (modelo principal) | no disponible | por carpeta (Apache 2.0 / LFM Open License v1.0) | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Herramienta de cribado, no un dictamen halajico: la propia model card indica que un rav debe decidir las cuestiones reales.
-- Licencia no uniforme: `pc`, `mobile-legacy`, `server` y `server-small` son Apache 2.0, pero `flash` y `mobile-lite` estan bajo la LFM Open License v1.0, cuyos terminos deben revisarse antes de cualquier uso comercial.
-- Idiomas limitados a ingles y hebreo; no se documenta cobertura de otras lenguas.
-- Ausencia de benchmarks publicos: no se pueden cuantificar las tasas de falsos positivos y falsos negativos.
-- Riesgo de error en casos limite: las categorias permitidas (critica constructiva, to'eles, referencias honestas, discusion de las normas) dependen del contexto, y un clasificador de texto puede fallar cuando ese contexto no esta presente en el fragmento analizado.
-- Longitud de contexto desconocida: no se puede garantizar el comportamiento en documentos muy largos mas alla de la afirmacion cualitativa sobre correos largos.
-- Sin traccion comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion externa independiente.
-- No se documenta el tratamiento de datos personales, la composicion del dataset de entrenamiento ni posibles sesgos.
-- El tag `region:us` y la fecha de creacion de 2026-10-16 aparecen tal cual en los metadatos del repositorio; no se aporta informacion adicional sobre procedencia de los datos.
+
+- Es una ayuda de cribado, no un dictamen halajico: la propia model card indica que un rabino debe decidir las cuestiones reales.
+- Riesgo de alucinacion y falsos positivos o negativos: al tratarse de un clasificador con matices halajicos, puede confundir critica constructiva o advertencias de proteccion con lashon hara, y viceversa; no se publican metricas de precision o recall.
+- Idiomas limitados a ingles y hebreo; no se documenta soporte de castellano ni de otras lenguas.
+- Longitud de contexto no disponible, lo que impide garantizar el comportamiento en documentos muy largos pese a que la model card menciona correos largos.
+- Licencia heterogenea: mobile-flash y mobile-lite usan LFM Open License v1.0, cuyos terminos deben revisarse antes de un uso comercial; el resto es Apache 2.0.
+- El repositorio ocupa 49,6 GB, por lo que descargar la familia completa exige espacio y ancho de banda considerables.
+- No se documentan sesgos conocidos, datos de entrenamiento ni proceso de evaluacion, lo que dificulta auditar su comportamiento en produccion.
+- Popularidad muy baja (36 descargas y 1 like en el momento de la consulta), sin evidencia externa de validacion.
 
 ## Enlaces
-- Repositorio principal: https://huggingface.co/shimonkolodny/lashon-hara-detect
-- Seccion de licencias: https://huggingface.co/shimonkolodny/lashon-hara-detect#licenses
-- Carpeta de la variante alta precision: https://huggingface.co/shimonkolodny/lashon-hara-detect/tree/main/pc
-- Carpeta de la variante rapida: https://huggingface.co/shimonkolodny/lashon-hara-detect/tree/main/flash
-- Carpeta de la variante movil ligera: https://huggingface.co/shimonkolodny/lashon-hara-detect/tree/main/mobile-lite
-- Carpeta de la variante movil heredada: https://huggingface.co/shimonkolodny/lashon-hara-detect/tree/main/mobile-legacy
-- Carpeta de la variante de servidor: https://huggingface.co/shimonkolodny/lashon-hara-detect/tree/main/server
-- Carpeta de la variante de servidor ligera: https://huggingface.co/shimonkolodny/lashon-hara-detect/tree/main/server-small
+
+- Repositorio en Hugging Face: https://huggingface.co/shimonkolodny/lashon-hara-detect
+- Seccion de licencias del repositorio: https://huggingface.co/shimonkolodny/lashon-hara-detect#licenses
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

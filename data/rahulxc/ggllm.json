@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "rahulxc/ggllm",
+  "slug": "rahulxc-ggllm",
+  "author": "rahulxc",
+  "url": "https://huggingface.co/rahulxc/ggllm",
+  "created_at": "2026-12-09T00:40:55.000Z",
+  "updated_at": "2026-12-09T00:41:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "ggllm",
+    "code",
+    "r",
+    "ggplot2",
+    "tidyverse",
+    "data-visualization",
+    "small-language-model",
+    "text-generation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13822720,
+  "parameters_human": "13.8M",
+  "storage_bytes": 55566666,
+  "storage_human": "56 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

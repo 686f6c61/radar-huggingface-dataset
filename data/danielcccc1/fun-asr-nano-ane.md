@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Fun-ASR-Nano-ANE es una conversión comunitaria a Core ML del codificador y el adaptador del modelo de reconocimiento de voz Fun-ASR-Nano, publicado originalmente por Tongyi Lab / FunAudioLLM. El paquete no contiene el modelo completo: únicamente exporta la parte del encoder que se ejecuta sobre la Apple Neural Engine (ANE) de los chips Apple Silicon, mientras que el decodificador Qwen3 de 0,6 mil millones de parámetros en cuantización Q4_K_M sigue ejecutándose mediante llama.cpp sobre Metal. Está pensado para integrarse en Stet, una implementación de transcripción local, y no funciona como reconocedor de voz autónomo.
+Fun-ASR-Nano-ANE es una conversión comunitaria a Core ML del codificador (encoder) y el adaptador del modelo de reconocimiento de voz Fun-ASR-Nano, desarrollado originalmente por Tongyi Lab / FunAudioLLM y distribuido en formato GGUF. Esta versión, publicada por el usuario DanielCCCC1, no es un reconocedor de voz autónomo: contiene únicamente el encoder y el adaptador exportados para ejecutarse sobre la Apple Neural Engine (ANE) de los chips Apple Silicon, y se integra en la aplicación de transcripción Stet, que gestiona el decodificador Qwen3 a través de llama.cpp con backend Metal.
 
-La relevancia del artefacto es de ingeniería más que de modelado: demuestra cómo desacoplar el codificador acústico de un ASR moderno para acelerarlo por hardware en equipos de consumo, manteniendo el decodificador en un runtime GGUF ya existente. El repositorio distribuye los `.mlpackage` de origen (sin `.mlmodelc` específicos de dispositivo), un `manifest.json` con hashes SHA-256 por fichero y cuatro buckets de longitud (64, 128, 256 y 512 frames) que Stet compila localmente en el momento de la instalación.
+El modelo resuelve un problema muy concreto: acelerar la parte de codificación acústica de Fun-ASR-Nano en hardware Apple sin renunciar al decodificador existente. La conversión emplea coremltools 9.0 con cuantización de paleta uniforme de 8 bits (LUT8) sobre los pesos elegibles, lo que reduce la memoria neural atribuida de 1303 MiB (versión FP16) a 612 MiB en un M4 Pro, según la validación del autor. El paquete fuente LUT8 ocupa 235.801.560 bytes y el repositorio completo 0,7 GB.
 
-No se realizó entrenamiento ni ajuste fino alguno: la conversión solo cambia el formato de ejecución y la disposición del grafo. El paquete ocupa aproximadamente 0,5 GB y está validado de forma limitada en un M4 Pro con macOS 27.2, sin pruebas de precisión sobre corpus amplios ni despliegue en otras variantes de chip.
+La relevancia actual reside en que permite ejecutar ASR de calidad en portátiles y equipos de sobremesa Apple sin GPU dedicada, manteniendo el decodificador en GGUF Q4_K_M. No se realizó ningún entrenamiento ni ajuste fino: la conversión cambia el formato de ejecución y la disposición del grafo, pero no los pesos preentrenados. Soporta chino, inglés y japonés, y se distribuye bajo licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder y adaptador de Fun-ASR-Nano exportados a Core ML; decodificador Qwen3-0.6B separado (GGUF Q4_K_M) |
-| Parámetros totales | No disponible (el encoder no declara recuento; el decodificador asociado es de 0,6 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Buckets de frames de audio de 64, 128, 256 y 512 |
-| Tipos de cuantización | Decodificador en Q4_K_M (GGUF); encoder exportado en Core ML sin cuantización declarada |
-| Idiomas soportados | Chino (zh), inglés (en), japonés (ja) |
+| Arquitectura | Encoder y adaptador de Fun-ASR-Nano exportados a Core ML (ML Program, LUT8); decodificador Qwen3-0.6B en GGUF |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (buckets de frames: 64, 128, 256, 512) |
+| Tipos de cuantizacion | LUT8 (paleta uniforme de 8 bits, umbral de peso 2048) en el encoder; Q4_K_M en el decodificador Qwen3-0.6B |
+| Idiomas soportados | chino (zh), ingles (en), japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.mlpackage` (Core ML) para el encoder; GGUF para el decodificador |
+| Formato de pesos | Core ML `.mlpackage` (encoder y adaptador) + GGUF (decodificador Qwen3-0.6B Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El encoder emplea proyecciones channel-first, convolución depthwise FSMN (Feedforward Sequential Memory Network) y atención por cabeza, según la descripción del autor de la conversión. La interfaz expone tres entradas (`positioned_features`, `valid_mask`, `attention_bias`) y una salida `audio_embeds` con forma `[1, 1024, 1, frames]`. El host asume la responsabilidad del frontend de features, la codificación posicional, las máscaras y el recorte de longitud; el grafo no es intercambiable con un encoder CTC de SenseVoice. El contrato de integración se denomina `nano-gguf-ane-v1-buckets`.
+La arquitectura subyacente corresponde a Fun-ASR-Nano, un sistema ASR compuesto por un encoder acústico y un decodificador basado en Qwen3-0.6B. En esta conversión solo se exporta el encoder y el adaptador a formato Core ML, con un contrato de interfaz denominado `nano-gguf-ane-v1-buckets`. El grafo recibe tres entradas (`positioned_features`, `valid_mask`, `attention_bias`) y produce `audio_embeds` con forma `[1, 1024, 1, frames]`. El host (la aplicación Stet) se encarga de las características de frontend, la codificación posicional, las máscaras y el recorte de longitud. El grafo no es intercambiable con un encoder CTC de SenseVoice.
 
-No hubo entrenamiento ni fine-tuning: los pesos provienen de Fun-ASR-Nano-2512 a través de la versión GGUF de FunAudioLLM. La exportación se realizó con coremltools 9.0, torch 2.15.0, gguf 0.19.0 y numpy 2.5.4, con el código de conversión anclado al commit `8a485b4` de Stet. Coremltools advirtió que la versión de torch era más reciente que su rango probado; el autor indica que se ejecutaron comprobaciones de salida real y de runtime tras la exportación. El encoder de origen aceptado tiene SHA-256 `f92f91d0…68de8a2` y el decodificador emparejado `qwen3-0.6b-q4km.gguf` tiene SHA-256 `cc505755…c1e856f22`.
+No hubo entrenamiento ni ajuste fino. La exportación se realizó con coremltools 9.0, torch 2.9.0, gguf 0.19.0 y numpy 2.5.5, usando los scripts de conversión de Stet. Tras la exportación, coremltools aplicó una cuantización de paleta uniforme de 8 bits sobre los pesos elegibles con umbral 2048, sin modificar la precisión de las activaciones ni la interfaz del modelo. El repositorio distribuye intencionadamente solo el `.mlpackage` fuente, sin `.mlmodelc` específicos de dispositivo: Stet compila localmente en el equipo del usuario y prepara los cuatro buckets de longitud en la ruta de instalación final.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en chino, inglés y japonés, heredado del modelo base Fun-ASR-Nano.
-- Extracción de embeddings acústicos para su consumo por un decodificador Qwen3 externo.
-- Ejecución del encoder sobre la Apple Neural Engine, con validación de plan de ejecución que exige al menos el 95 % del coste computacional estimado en ANE cuando hay estimaciones disponibles.
-- Preparación por buckets de longitud (64, 128, 256, 512 frames) para adaptar la latencia al tamaño del audio.
-- Integración con VAD y con un encoder de respaldo en CPU mediante assets GGUF separados.
-- No soporta tool calling, function calling, agentes, visión ni audio más allá del propio pipeline ASR.
-- No dispone de API independiente de transcripción ni de diarización de hablantes.
+- Reconocimiento automático de voz (ASR) en chino, inglés y japonés, como parte del pipeline Fun-ASR-Nano.
+- Codificación acústica acelerada por la Apple Neural Engine mediante Core ML.
+- Integración con el decodificador Qwen3-0.6B Q4_K_M a través de llama.cpp con backend Metal.
+- Procesamiento por buckets de frames (64, 128, 256, 512) para adaptar la longitud de la entrada.
+- Verificación de integridad mediante SHA-256 de cada archivo del manifiesto y del encoder fuente.
+- No soporta tool calling, function calling ni razonamiento multi-paso por sí mismo: es un componente de un pipeline ASR.
+- No incluye VAD ni encoder de fallback CPU; estos siguen siendo descargas GGUF separadas.
 
 ## Casos de uso
 
-- Transcripción local en macOS sobre Apple Silicon: Stet usa el encoder en ANE y el decodificador Qwen3 en llama.cpp Metal, de modo que el usuario obtiene ASR sin enviar audio a la nube. Adecuado por el requisito de macOS 15+ y chip Apple Silicon.
-- Reuniones y notas de voz en chino, inglés o japonés: los buckets de 256 y 512 frames cubren segmentos más largos, aunque el autor advierte que las reuniones reales largas no han pasado pruebas de aceptación.
-- Integración en pipelines de subtitulado offline: el paquete se importa desde el directorio raíz en la configuración de transcripción de Stet, que verifica hashes, compila el `.mlpackage` y activa el encoder solo cuando la transcripción está inactiva.
-- Evaluación de aceleración por ANE en proyectos de ASR: sirve como referencia para medir el reparto de cómputo entre encoder (ANE) y decodificador (Metal) en un mismo equipo.
-- Desarrollo de builds compatibles de Stet: el PR 236 del repositorio de Stet constituye el punto de integración para quien quiera reproducir o extender la conversión.
-- Pruebas de regresión de conversión Core ML: el `manifest.json` con SHA-256 por fichero y el contrato `nano-gguf-ane-v1-buckets` permiten verificar que una recompilación local produce el mismo grafo esperado.
+- Transcripción local en portátiles Apple Silicon: el encoder se ejecuta en la ANE y el decodificador en Metal, permitiendo dictado y transcripción sin conexión en equipos M1/M2/M3/M4 con macOS 15 o superior.
+- Subtitulado de reuniones y clases en chino, inglés o japonés: el pipeline completo permite transcribir audio de forma privada, sin enviar datos a servicios en la nube, aprovechando los buckets de 64 a 512 frames para distintas duraciones.
+- Integración en la aplicación Stet: los usuarios de esta herramienta pueden importar el repositorio en los ajustes de transcripción y activar la aceleración por ANE manteniendo los assets GGUF estándar de CPU como respaldo.
+- Investigación sobre eficiencia energética en ASR: la reducción de 1303 MiB a 612 MiB de memoria neural en M4 Pro permite medir el impacto de la cuantización LUT8 en el consumo y la latencia frente a la versión FP16.
+- Desarrollo de asistentes de voz embebidos: al ejecutarse localmente y con licencia Apache-2.0, puede integrarse en aplicaciones de escritorio macOS que requieran transcripción en tiempo real sin dependencias externas.
+- Evaluación comparativa de backends: útil para comparar la precisión y latencia de la ANE frente a CPU/GPU en el mismo modelo base, dado que el autor reporta transcripciones idénticas en 12 clips cortos de mandarín con ambos encoders.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta comprobaciones de ingeniería: seis entradas cortas o derivadas produjeron transcripciones idénticas entre CPU y ANE en el experimento original de runtime, y el candidato final superó instalación local, preparación de los cuatro buckets, comparación de transcripción en chino a través del decodificador sin cambios, desactivación y repreparación. La preparación tardó unos 90 segundos en M4 Pro con macOS 27.2.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta una validación cualitativa: en un M4 Pro con macOS 27.2.1, el encoder caliente consume 612 MiB de memoria neural frente a 1303 MiB de la versión FP16, y ambos encoders produjeron transcripciones idénticas en 12 clips cortos de mandarín (11 sintetizados y una grabación original). No hay datos de WER, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- Chip Apple Silicon obligatorio; macOS 15 o superior.
-- El encoder se ejecuta en la Apple Neural Engine; el decodificador Qwen3-0.6B Q4_K_M se ejecuta en Metal mediante llama.cpp.
-- VRAM unificada: el paquete fuente ocupa 468 789 111 bytes (aproximadamente 0,44 GiB) y el repositorio completo unos 0,5 GB, sin contar los assets GGUF de VAD y del encoder de respaldo en CPU, que deben permanecer instalados.
-- No está pensado para GPU NVIDIA, AMD ni para CPU x86; no se documentan requisitos para A100, H100 o RTX 4090.
-- Despliegue únicamente a través de Stet con la implementación ANE compatible (PR 236); no se contemplan vLLM, TGI, Ollama ni llama.cpp para el encoder.
-- La primera preparación puede tardar varios minutos y depende del dispositivo y de las cachés del sistema; no se publican cifras de latencia ni de throughput por frame.
+- Hardware obligatorio: Apple Silicon (M1 o superior); requiere macOS 15 o superior.
+- Memoria neural: aproximadamente 612 MiB para el encoder LUT8 caliente en M4 Pro (frente a 1303 MiB en FP16).
+- Almacenamiento: repositorio de 0,7 GB; el paquete fuente LUT8 ocupa 235.801.560 bytes.
+- Decodificador: Qwen3-0.6B en GGUF Q4_K_M, ejecutado mediante llama.cpp con Metal.
+- No cabe en GPU consumer NVIDIA ni en CPU x86: es exclusivo de Apple Silicon.
+- Despliegue: aplicación Stet con la implementación ANE compatible (PR #236 del repositorio de Stet); no se distribuye `.mlmodelc` precompilado.
+- La primera preparación (compilación local del `.mlpackage` y generación de los cuatro buckets) puede tardar varios minutos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Fun-ASR-Nano-ANE (este) | No disponible (decoder 0,6 B) | Buckets de 64–512 frames | zh, en, ja | Apache-2.0 | Core ML + GGUF | Solo encoder; requiere Stet y Apple Silicon |
-| FunAudioLLM/Fun-ASR-Nano-GGUF | No disponible (decoder 0,6 B) | No disponible | zh, en, ja | Apache-2.0 | GGUF | Modelo base completo, ejecutable en CPU/GPU vía llama.cpp |
-| FunAudioLLM/Fun-ASR-Nano-2512 | No disponible | No disponible | zh, en, ja | Apache-2.0 | No disponible | Release original de Tongyi Lab / FunAudioLLM |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / hardware |
+|---|---|---|---|---|---|
+| Fun-ASR-Nano-ANE (esta ficha) | no disponible | no disponible (buckets 64-512 frames) | zh, en, ja | Apache-2.0 | Core ML + GGUF / Apple Silicon |
+| Fun-ASR-Nano-GGUF (modelo base) | no disponible | no disponible | zh, en, ja | Apache-2.0 | GGUF / CPU, GPU |
+| Fun-ASR-Nano-2512 (upstream) | no disponible | no disponible | zh, en, ja | Apache-2.0 | pesos originales / varios |
+| Whisper (variantes) | 39M-1.55B | 30 s de audio | multilingue | MIT | varios / CPU, GPU, ANE via conversiones |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
+La comparación con Whisper es orientativa: no se dispone de datos de rendimiento de Fun-ASR-Nano en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No es un reconocedor de voz autónomo: sin el decodificador Qwen3 y los assets GGUF de VAD y encoder CPU no produce transcripciones.
-- No es una release oficial de FunAudioLLM; es una conversión comunitaria sin entrenamiento ni ajuste fino.
-- Requiere una implementación de Stet aún en revisión (PR 236); las versiones públicas existentes pueden no soportar el paquete.
-- Validación limitada: solo M4 Pro con macOS 27.2, seis entradas cortas o derivadas y una comparación de transcripción en chino. No hay pruebas en otras variantes de chip, en la versión mínima de macOS, en instalación por GUI, en reuniones largas reales ni de precisión multilingüe amplia.
-- El grafo no es intercambiable con un encoder CTC de SenseVoice, lo que impide reutilizarlo en pipelines ASR distintos de Stet.
-- No incluye API de diarización de hablantes ni de transcripción independiente.
-- Riesgo de alucinación y sesgos del modelo base no evaluados en esta conversión; no se documentan análisis al respecto.
-- La licencia Apache-2.0 permite uso comercial, pero debe conservarse la atribución a Tongyi Lab / FunAudioLLM según `LICENSE` y `NOTICE`.
-- El autor no reclama preparación universal para producción; el paquete se publica como candidato para builds compatibles de Stet.
+- No es un reconocedor de voz autónomo: solo contiene encoder y adaptador; requiere el decodificador Qwen3 y la aplicación Stet.
+- No es una versión oficial de FunAudioLLM; es una conversión comunitaria sin entrenamiento ni ajuste fino.
+- Validación limitada: solo se probaron 12 clips cortos de mandarín en un M4 Pro; otros chips, grabaciones largas y precisión multilingüe requieren evaluación independiente.
+- El grafo no es intercambiable con un encoder CTC de SenseVoice.
+- Requiere macOS 15+ y Apple Silicon; no funciona en otros sistemas.
+- La primera preparación puede tardar varios minutos y debe mantenerse el equipo inactivo en transcripción.
+- Riesgo de alucinación y errores propios del modelo ASR subyacente; no se han publicado evaluaciones de sesgo.
+- Aunque la licencia es Apache-2.0, deben respetarse los avisos de atribución de `LICENSE` y `NOTICE` y el crédito a Tongyi Lab / FunAudioLLM.
+- El repositorio no incluye `.mlmodelc` específicos de dispositivo; la compilación local es obligatoria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/DanielCCCC1/Fun-ASR-Nano-ANE
 - Modelo base GGUF: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF
-- Release original: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
-- Pull request de Stet con la implementación ANE: https://github.com/DengNaichen/Stet/pull/236
-- Código de conversión anclado: https://github.com/DengNaichen/Stet/tree/8a485b448def9d751aaea688be2fbabac3b3b406/scripts/funasr-nano-ane
+- Modelo upstream: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
+- Implementación ANE de Stet (PR #236): https://github.com/DengNaichen/Stet/pull/236
+- Scripts de conversión: https://github.com/DengNaichen/Stet/tree/088ad48/scripts/funasr-nano-ane

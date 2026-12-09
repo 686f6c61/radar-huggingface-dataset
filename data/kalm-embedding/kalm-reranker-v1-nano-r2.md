@@ -2,111 +2,113 @@
 
 ## Resumen
 
-KaLM-Reranker-V1-Nano-R2 es un modelo de reranking (text-ranking) para recuperación de información multilingüe, desarrollado por el equipo KaLM-Embedding. Se trata de la versión revisada (R2) del checkpoint Nano de la familia KaLM-Reranker-V1, construida sobre el modelo base google/t5gemma-2-270m-270m, un transformer encoder-decoder de tipo T5Gemma 2. Con 786 millones de parámetros totales, está diseñado para reordenar documentos candidatos devueltos por un retriever en pipelines RAG y de búsqueda semántica.
+KaLM-Reranker-V1-Nano-R2 es un modelo de reranking (reordenación de documentos candidatos) desarrollado por el equipo KaLM-Embedding, pensado para integrarse en pipelines de recuperación aumentada por generación (RAG) y búsqueda semántica multilingüe. Se construye sobre el checkpoint `google/t5gemma-2-270m-270m`, un modelo encoder-decoder de la familia T5Gemma 2, y emplea la arquitectura propietaria FBNL (fast but not late interaction), que permite comprimir las representaciones de los documentos y ajustar el coste de inferencia en tiempo de ejecución.
 
-Su innovación principal es la arquitectura FBNL ("Fast But Not Late Interaction"), que combina la eficiencia de los modelos bi-encoder con la precisión de los cross-encoder, permitiendo además comprimir las representaciones de los documentos mediante Matryoshka embedding pooling (MEP) en un rango validado de 1x a 128x. Esto permite ajustar el coste computacional en tiempo de inferencia: se pueden cribar todos los candidatos con representaciones muy comprimidas y gastar más cómputo solo en los más prometedores (cascada coarse-to-fine).
+La versión R2 es una revisión sustancialmente mejorada del checkpoint original KaLM-Reranker-V1: mantiene la misma interfaz de inferencia, pero introduce una receta de entrenamiento en tres etapas (SFT supervisado, destilación con etiquetas suaves y model soup) que amplía el rango validado de compresión Matryoshka (MEP) de 32x a 128x y mejora el rendimiento multilingüe de forma notable, con incrementos de hasta +9,03 puntos de nDCG@10 en MIRACL para el tamaño Nano.
 
-La versión R2 mejora sustancialmente sobre la V1 original: amplía el rango de compresión validado de 32x a 128x, introduce una receta de entrenamiento en tres etapas (SFT, destilación con soft-labels y model soup) y mejora el rendimiento multilingüe en MIRACL con incrementos de +9,03, +7,17 y +4,85 puntos de nDCG@10 para los tamaños Nano, Small y Large respectivamente. Es relevante ahora porque ofrece un reranker multilingüe de licencia Apache 2.0 con coste de inferencia ajustable, algo poco habitual en esta categoría.
+Con 786 millones de parámetros totales, licencia Apache 2.0 y soporte multilingüe, el modelo está orientado a entornos de producción donde el coste por consulta importa: permite desde un cribado barato con representaciones muy comprimidas hasta una reordenación fina solo de los candidatos más prometedores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5Gemma 2) con FBNL y Matryoshka embedding pooling |
+| Arquitectura | Encoder-decoder T5Gemma 2 (base `google/t5gemma-2-270m-270m`) con interacción FBNL (fast but not late interaction) y pooling Matryoshka (MEP) |
 | Parametros totales | 786.029.296 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Multilingue (evaluado en los 18 idiomas de MIRACL) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el repositorio no detalla cuantizaciones publicadas) |
+| Idiomas soportados | multilingüe (MIRACL cubre 18 idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/t5gemma-2-270m-270m, un transformer encoder-decoder de la familia T5Gemma 2, y lo adapta a la tarea de reranking mediante la arquitectura FBNL (Fast But Not Late Interaction). Esta aproximación busca evitar el coste del late interaction clásico (tipo ColBERT) manteniendo capacidad de ranking fino, y añade Matryoshka embedding pooling (MEP), que permite truncar las representaciones documentales a distintos ratios de compresión (1x a 128x) sin reentrenar el modelo.
+El modelo parte de T5Gemma 2, una arquitectura encoder-decoder derivada de Gemma 2 que combina un encoder y un decoder con atención completa. Sobre esa base, KaLM aplica su esquema FBNL: en lugar de la interacción tardía clásica (late interaction) típica de los rerankers tipo ColBERT, el modelo comprime las representaciones de los documentos mediante pooling Matryoshka (MEP), de modo que un único checkpoint puede operar con distintos ratios de compresión (de 1x a 128x) y ajustar el equilibrio entre coste y calidad en tiempo de inferencia.
 
-El entrenamiento de la versión R2 sigue una receta de tres etapas: (1) supervised fine-tuning (SFT) de alta calidad; (2) destilación con soft-labels, que produce dos checkpoints intermedios con configuraciones r64-a32 y r96-a48; y (3) model soup, que combina los checkpoints de la etapa 2 para generar el modelo final R2. Los datos de entrenamiento provienen de los conjuntos KaLM-reranker-training-data, KaLM-embedding-finetuning-data y Shitao/bge-m3-data. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
+El entrenamiento de la versión R2 sigue tres etapas: primero un ajuste supervisado (SFT) de alta calidad; después una destilación con etiquetas suaves que genera dos checkpoints intermedios (configuraciones `r64-a32` y `r96-a48`); y finalmente un model soup que combina ambos para producir el modelo final. Los datos de entrenamiento provienen de los conjuntos `KaLM-Embedding/KaLM-reranker-training-data`, `KaLM-Embedding/KaLM-embedding-finetuning-data` y `Shitao/bge-m3-data`; el número exacto de tokens no está disponible en la información proporcionada. La innovación principal es la robustez frente a compresión extrema: incluso a 128x, los tres tamaños conservan al menos el 92 % de su nDCG@10 medio a 2x en BEIR y MIRACL.
 
 ## Capacidades
 
-- Reranking de documentos multilingüe para pipelines de recuperación (retrieval) y RAG.
-- Compresión ajustable de representaciones documentales mediante MEP, de 1x a 128x, permitiendo trade-off entre coste y calidad en tiempo de inferencia.
-- Cascada coarse-to-fine: cribado barato con representaciones muy comprimidas y reranking fino solo sobre los candidatos más prometedores.
-- Ranking multi-dominio (evaluado en BEIR) y multilingüe (evaluado en los 18 idiomas de MIRACL).
-- Compatible con la librería sentence-transformers y con el pipeline text-ranking de transformers.
-- Integración como segunda etapa en arquitecturas de recuperación de dos fases (retriever + reranker).
+- Reordenación de documentos (reranking) para recuperación de información: puntúa pares consulta-documento y reordena los candidatos devueltos por un retriever.
+- Compresión ajustable de representaciones (MEP de 1x a 128x) para escalar el coste de inferencia según la carga.
+- Cascada coarse-to-fine: cribado barato con representaciones muy comprimidas y reordenación fina solo de los candidatos más prometedores.
+- Multilingüe: evaluación sobre los 18 idiomas de MIRACL.
+- Multidominio: evaluación sobre BEIR (conjuntos heterogéneos de dominios).
+- Integración con `sentence-transformers` y `transformers` (pipeline `text-ranking`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (el modelo no es generativo de propósito general, es un reranker).
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- RAG en producción: el modelo reordena los fragmentos recuperados por un retriever vectorial antes de pasarlos al LLM generador, mejorando la precisión del contexto inyectado; la compresión MEP permite ajustar el coste por consulta según el presupuesto de latencia.
-- Búsqueda semántica multilingüe: en catálogos o bases documentales con contenido en varios idiomas (los 18 de MIRACL), el reranker unifica la calidad de ranking sin necesidad de un modelo por idioma.
-- Atención al cliente con base de conocimiento: se recuperan artículos candidatos y el reranker selecciona los más relevantes para respuesta automática, con cascada coarse-to-fine para cribar miles de documentos con bajo coste.
-- Búsqueda en documentación técnica y código: reordenación de resultados en portales de documentación para desarrolladores, donde la precisión del top-k es crítica.
-- Sistemas de preguntas y respuestas sobre corpus legales o científicos: reranking de pasajes largos con representaciones comprimidas para manejar colecciones de gran tamaño con recursos limitados.
-- Evaluación y tuning de pipelines de retrieval: al permitir variar el ratio de compresión en un mismo checkpoint, sirve para medir la curva calidad-coste del sistema de recuperación antes de fijar la configuración de producción.
-- Filtrado previo en motores de búsqueda empresarial: cribado rápido de candidatos con compresión alta (64x o 128x) y reranking fino solo del top reducido.
+- **RAG en producción**: reordenar los documentos recuperados por un retriever vectorial antes de pasarlos al LLM generador; el ratio de compresión ajustable permite mantener latencias bajas en picos de tráfico.
+- **Búsqueda empresarial multilingüe**: ordenar resultados en 18 idiomas con un único modelo, útil en bases documentales con contenido en varias lenguas.
+- **Cascada de bajo coste en buscadores**: cribar miles de candidatos con compresión 128x y reordenar solo los 50-100 mejores con compresión 2x-4x, reduciendo el coste computacional total.
+- **Atención al cliente con base de conocimiento**: mejorar la precisión de las respuestas recuperadas al reordenar artículos de ayuda antes de la generación.
+- **Reordenación en comercio electrónico**: ordenar productos candidatos por relevancia semántica frente a la consulta del usuario, con control del coste por consulta.
+- **Pipelines de evaluación de retrieval**: usar los checkpoints intermedios (Stage 1 y Stage 2) para experimentar con distintas configuraciones de destilación y compresión.
+- **Sistemas de preguntas y respuestas sobre documentación técnica**: reordenar fragmentos de manuales y documentación antes de la síntesis.
 
 ## Benchmarks y rendimiento
 
 Resultados publicados en la model card (nDCG@10, ratio de compresión por defecto r=4):
 
-| Benchmark | Modelo | KaLM-Reranker-V1 | KaLM-Reranker-V1-R2 | Delta |
-|---|---|---|---|---|
-| BEIR (multi-dominio) | Nano | 57,41 | 58,54 | +1,13 |
-| BEIR (multi-dominio) | Small | 60,01 | 61,07 | +1,06 |
-| BEIR (multi-dominio) | Large | 62,87 | 63,53 | +0,66 |
-| MIRACL (multilingüe) | Nano | 62,08 | 71,11 | +9,03 |
-| MIRACL (multilingüe) | Small | 66,89 | 74,06 | +7,17 |
-| MIRACL (multilingüe) | Large | 70,07 | 74,92 | +4,85 |
+| Modelo | BEIR (V1) | BEIR (R2) | Delta | MIRACL (V1) | MIRACL (R2) | Delta |
+|---|---:|---:|---:|---:|---:|---:|
+| Nano | 57,41 | **58,54** | +1,13 | 62,08 | **71,11** | +9,03 |
+| Small | 60,01 | **61,07** | +1,06 | 66,89 | **74,06** | +7,17 |
+| Large | 62,87 | **63,53** | +0,66 | 70,07 | **74,92** | +4,85 |
 
-Robustez a compresión en BEIR (nDCG@10):
+Robustez frente a compresión en BEIR (nDCG@10):
 
 | Modelo | 2x | 4x | 8x | 16x | 32x | 64x | 128x |
-|---|---|---|---|---|---|---|---|
+|---|---:|---:|---:|---:|---:|---:|---:|
 | KaLM-Reranker-V1-Nano | 57,69 | 57,41 | 56,46 | 55,19 | 52,88 | — | — |
+| KaLM-Reranker-V1-Nano-R2 | no disponible en el extracto | 58,54 | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
 
-Según la model card, incluso a 128x de compresión los tres tamaños conservan al menos el 92% de su nDCG@10 medio a 2x en BEIR y MIRACL. Los datos completos de la tabla de robustez a compresión para la versión R2 no están disponibles en la información proporcionada (la tabla aparece truncada).
+La model card indica que, a 128x de compresión, los tres tamaños conservan al menos el 92 % de su nDCG@10 medio a 2x en BEIR y MIRACL. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible, ya que no son tareas propias de un reranker.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada; con 786 millones de parámetros, en fp16 serían aproximadamente 1,6 GB de pesos, más overhead de activaciones y del tokenizador.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: probable por tamaño (menos de 2 GB de pesos en fp16), aunque no se confirma en la documentación disponible.
-- Opciones de despliegue: sentence-transformers y transformers (pipeline text-ranking); otras opciones (vLLM, llama.cpp, Ollama, TGI) no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles; la model card destaca el ajuste de cómputo en inferencia vía ratio de compresión y cascada coarse-to-fine, pero sin cifras concretas.
+- **VRAM estimada**: con 786 M de parámetros en precisión completa (fp32) el modelo ocupa aproximadamente 3,1 GB; en fp16/bf16 unos 1,6 GB; en cuantización de 8 bits alrededor de 0,8 GB y en 4 bits unos 0,4 GB (estimaciones teóricas, no publicadas por el autor).
+- **GPU recomendadas**: para producción en lote, A100 o H100; para desarrollo y despliegues pequeños, RTX 4090, RTX 3090 o incluso GPUs consumer de gama media (RTX 4060 Ti 16 GB, RTX 3060 12 GB).
+- **¿Cabe en GPU consumer?** Sí, con holgura: el tamaño del repositorio es de 1,6 GB y el modelo en fp16 ocupa menos de 2 GB.
+- **Opciones de despliegue**: `sentence-transformers` (librería declarada), `transformers` con pipeline `text-ranking`, y servidores de inferencia compatibles con modelos de ranking; también hay un playground en Replicate.
+- **Latencia y throughput**: no disponibles en la información proporcionada. El coste es proporcional al ratio de compresión elegido (1x a 128x).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KaLM-Reranker-V1-Nano-R2 | 786 M | No disponible | BEIR 58,54; MIRACL 71,11 (r=4) | Apache 2.0 | Hugging Face, Replicate |
-| KaLM-Reranker-V1-Nano (original) | No disponible | No disponible | BEIR 57,41; MIRACL 62,08 (r=4) | Apache 2.0 | Hugging Face |
-| KaLM-Reranker-V1-Small-R2 | No disponible | No disponible | BEIR 61,07; MIRACL 74,06 (r=4) | Apache 2.0 | Hugging Face |
-| KaLM-Reranker-V1-Large-R2 | No disponible | No disponible | BEIR 63,53; MIRACL 74,92 (r=4) | Apache 2.0 | Hugging Face |
+| KaLM-Reranker-V1-Nano-R2 | 786 M | no disponible | Encoder-decoder FBNL con MEP 1x-128x | Apache 2.0 | Hugging Face, Replicate |
+| KaLM-Reranker-V1-Nano (versión original) | 786 M (misma base) | no disponible | FBNL con MEP 1x-32x | Apache 2.0 | Hugging Face |
+| KaLM-Reranker-V1-Small-R2 | no disponible | no disponible | FBNL con MEP 1x-128x | Apache 2.0 | Hugging Face |
+| KaLM-Reranker-V1-Large-R2 | no disponible | no disponible | FBNL con MEP 1x-128x | Apache 2.0 | Hugging Face |
 
-No se dispone en la información proporcionada de comparaciones con rerankers de otros autores (por ejemplo, de la familia BGE o Cohere); esos datos no están disponibles.
+No se dispone de datos de benchmarks de rerankers de terceros (por ejemplo, bge-reranker o modelos ColBERT) en la información proporcionada para una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos en la información proporcionada; al entrenarse con datasets de recuperación multilingüe, es esperable heredar los sesgos de dichos corpus, pero no se cuantifica.
-- Riesgo de alucinación: no aplica en el sentido generativo, ya que el modelo produce puntuaciones de ranking, no texto libre; el riesgo se traslada al pipeline que consume sus resultados.
-- Longitud de contexto no especificada: se desconoce el máximo de tokens por documento o consulta, lo que limita la planificación de despliegues con pasajes largos.
-- El rendimiento a ratios de compresión altos (64x, 128x) se valida como retención relativa respecto a 2x (al menos 92%), no como paridad absoluta; en producción conviene medir la curva calidad-coste sobre el dominio propio.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base google/t5gemma-2-270m-270m, cuyos términos no se detallan en la información disponible.
-- La información de benchmarks de la model card aparece parcialmente truncada; los datos de robustez a compresión de la versión R2 no están completos.
-- El modelo está pensado exclusivamente para reranking; no genera respuestas ni soporta tool calling ni razonamiento multi-paso.
+- **Sesgos**: no se documentan sesgos específicos en la model card; al entrenarse con datos multilingües de recuperación, puede heredar sesgos de las fuentes subyacentes.
+- **Alucinación**: el modelo no genera texto libre, por lo que el riesgo de alucinación se limita a puntuaciones de relevancia incorrectas en dominios alejados de los datos de entrenamiento.
+- **Contexto e idioma**: la longitud máxima de contexto no está publicada; el soporte multilingüe se ha validado en los 18 idiomas de MIRACL, pero el rendimiento en lenguas de bajos recursos puede ser inferior.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `google/t5gemma-2-270m-270m` y de los datasets de entrenamiento.
+- **Producción**: el rendimiento depende del ratio de compresión elegido; ratios muy altos (64x-128x) degradan la precisión y deben reservarse para cribado. Los checkpoints intermedios (Stage 1 y Stage 2) no son modelos finales y no deberían usarse en producción sin validación.
+- **Datos incompletos**: no se publican cifras de latencia, throughput ni requisitos de hardware oficiales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KaLM-Embedding/KaLM-Reranker-V1-Nano-R2
-- Playground en Replicate: https://replicate.com/itsukifujii/kalm-reranker-v1-nano-r2
-- Colección KaLM-Reranker en Hugging Face: https://huggingface.co/collections/KaLM-Embedding/lychee-kalm-reranker-and-jev
-- Paper (arXiv 2606.22807): https://arxiv.org/abs/2606.22807
-- Paper (arXiv 2506.20923): https://arxiv.org/abs/2506.20923
-- Paper (arXiv 2501.01028): https://arxiv.org/abs/2501.01028
-- Repositorio GitHub: https://github.com/KaLM-Embedding
-- Modelo base: https://huggingface.co/google/t5gemma-2-270m-270m
-- Checkpoints intermedios R2 (Stage 1, Stage 2): https://huggingface.co/Yuki131
-- Dataset de entrenamiento del reranker: https://huggingface.co/datasets/KaLM-Embedding/KaLM-reranker-training-data
-- Dataset de fine-tuning de embeddings: https://huggingface.co/datasets/KaLM-Embedding/KaLM-embedding-finetuning-data
-- Dataset BGE-M3: https://huggingface.co/datasets/Shitao/bge-m3-data
+- [Modelo en Hugging Face](https://huggingface.co/KaLM-Embedding/KaLM-Reranker-V1-Nano-R2)
+- [Playground en Replicate](https://replicate.com/itsukifujii/kalm-reranker-v1-nano-r2)
+- [Colección KaLM-Reranker y JEV en Hugging Face](https://huggingface.co/collections/KaLM-Embedding/lychee-kalm-reranker-and-jev)
+- [Paper arXiv 2606.22807](https://arxiv.org/abs/2606.22807)
+- [Paper arXiv 2506.20923](https://arxiv.org/abs/2506.20923)
+- [Paper arXiv 2501.01028](https://arxiv.org/abs/2501.01028)
+- [Repositorio GitHub Lychee-Reranker](https://github.com/HITsz-TMG/Lychee-Reranker)
+- [Licencia Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- [Modelo base google/t5gemma-2-270m-270m](https://huggingface.co/google/t5gemma-2-270m-270m)
+- [Checkpoint Stage 1](https://huggingface.co/Yuki131/KaLM-Reranker-V1-Nano-R2-Stage1)
+- [Checkpoint Stage 2 r64-a32](https://huggingface.co/Yuki131/KaLM-Reranker-V1-Nano-R2-Stage2-r64-a32)
+- [Checkpoint Stage 2 r96-a48](https://huggingface.co/Yuki131/KaLM-Reranker-V1-Nano-R2-Stage2-r96-a48)
+- [Versión Small R2](https://huggingface.co/KaLM-Embedding/KaLM-Reranker-V1-Small-R2)
+- [Versión Large R2](https://huggingface.co/KaLM-Embedding/KaLM-Reranker-V1-Large-R2)

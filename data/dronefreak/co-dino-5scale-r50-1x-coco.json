@@ -60,31 +60,5 @@
       "value": 52.1
     }
   ],
-  "sources": [
-    {
-      "title": "كورة لايف | Koora Live | متابعة مباريات اليوم | Kooora Live",
-      "url": "https://koralivez.com/",
-      "snippet": "تعد منصة كورة لايف Kora Live أحد أهم المصادر الرياضية الموثوقة التي تسعى جاهدة لتلبية احتياجات عشاق الساحرة المستديرة في الوطن العربي."
-    },
-    {
-      "title": "co_dino_5scale_r50_1x_coco.pth · maverickrzw/co-detr-pth at main",
-      "url": "https://huggingface.co/maverickrzw/co-detr-pth/blob/main/co_dino_5scale_r50_1x_coco.pth",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "كورة لايف - koora live - جدول مباريات اليوم kora live",
-      "url": "https://www.getkoora.net/home2/",
-      "snippet": "كورة لايف Koora Live واحدًا من أبرز المواقع التي تقدم بثًا مباشرًا لمباريات اليوم بجودة عالية وبدون تقطيع."
-    },
-    {
-      "title": "Co-DINO Models | Sense-X/Co-DETR | DeepWiki",
-      "url": "https://deepwiki.com/Sense-X/Co-DETR/3.2-co-dino-models",
-      "snippet": "Co-DINO models are an extension of the DINO (DETR with Improved deNoising anchOr boxes) architecture that incorporates the collaborative hybrid assignments training scheme introduced by Co-DETR. These models have achieved state-of-the-art performance in object detection benchmarks, with the highest-performing variant reaching 66.0 AP on COCO test-dev."
-    },
-    {
-      "title": "مباريات اليوم | جدول المباريات والقنوات الناقلة - عبر كورة لايف - Kora Live",
-      "url": "https://kora-en-direct.com/matches-today/",
-      "snippet": "تابع جدول مباريات اليوم عبر كورة لايف - kora live , مواعيد اللقاءات، القنوات الناقلة، والمعلقين في كافة البطولات العالمية بتحديث لحظي سريع"
-    }
-  ]
+  "sources": []
 }

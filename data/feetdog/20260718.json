@@ -12,11 +12,14 @@
   "library": "diffusers",
   "languages": [],
   "tags": [
+    "diffusers",
     "onnx",
+    "safetensors",
+    "gguf",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 512,
+  "downloads_30d": 513,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -26,7 +29,9 @@
   "base_model": null,
   "formats": [
     "diffusers",
-    "onnx"
+    "gguf",
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

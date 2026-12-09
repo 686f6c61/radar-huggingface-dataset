@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Qwen3.5-4B-MPOA-heretic-MLX-4bit es una conversión a 4 bits en formato MLX del modelo richardyoung/Qwen3.5-4B-MPOA-heretic, que a su vez es una versión del Qwen/Qwen3.5-4B de Alibaba a la que se le ha eliminado el comportamiento de rechazo mediante la técnica MPOA (Multi-Prompt Orthogonal Ablation) implementada en la herramienta Heretic 2.0. El autor, richardyoung, publica esta variante como parte del estudio "Is Abliteration Getting Harder? Directional vs. Optimization-Based Refusal Removal Across Generations of Open-Weight LLMs" (2026, en preparación).
+Qwen3.5-4B-MPOA-heretic-MLX-4bit es una cuantizacion en 4 bits para MLX del modelo richardyoung/Qwen3.5-4B-MPOA-heretic, que a su vez es una variante "abliterated" (decensored) del Qwen3.5-4B de Alibaba. El autor, richardyoung, publica esta version optimizada para ejecutarse en hardware Apple Silicon mediante el framework MLX de Apple, con pesos en formato safetensors y cuantizacion de 4 bits. El modelo cuenta con 4.205.751.296 parametros (aproximadamente 4,2 mil millones) y un tamano de repositorio de 2,4 GB.
 
-El modelo conserva la arquitectura y los 4.205.751.296 parámetros del Qwen3.5-4B original, pero ha sido cuantizado a 4 bits con tamaño de grupo 64 mediante mlx-lm 0.32.2, lo que reduce el repositorio a 2,4 GB y lo hace apto para inferencia en Apple Silicon. Su relevancia es doble: por un lado, sirve como material de investigación sobre robustez de mecanismos de seguridad en modelos open-weight; por otro, es una opción práctica para ejecutar un modelo de 4B sin restricciones de rechazo en hardware de consumo de Apple.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: una base Qwen3.5 (arquitectura densa de la familia Qwen), un proceso de "abliteration" orientado a eliminar los mecanismos de rechazo del modelo original (etiquetado como heretic/uncensored/decensored) y una cuantizacion de 4 bits especifica para MLX, lo que permite inferencia local en Macs con memoria unificada. El acceso esta restringido (gated) en Hugging Face y requiere aceptar condiciones adicionales.
 
-La licencia es Apache 2.0, heredada del modelo base, y el pipeline declarado es text-generation. No se dispone de información sobre idiomas soportados ni de resultados de benchmarks en la información proporcionada.
+No se dispone de informacion publica sobre el proceso de entrenamiento, los datos utilizados ni resultados de benchmarks en la informacion proporcionada. La model card no detalla composicion del dataset, tecnicas de alineacion ni evaluaciones cuantitativas, por lo que los apartados correspondientes se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5), según el modelo base Qwen/Qwen3.5-4B |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE según los datos disponibles) |
+| Arquitectura | Transformer denso de la familia Qwen3.5 (no se detalla la variante exacta) |
+| Parametros totales | 4.205.751.296 (4,2 B) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group size 64 (MLX); el modelo fuente está en bf16 |
+| Tipos de cuantizacion | 4 bits (MLX); el modelo base admite otras cuantizaciones no detalladas |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 2,4 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.5-4B, un transformer denso de aproximadamente 4,2 mil millones de parámetros. Sobre esa base, el autor aplicó una eliminación de rechazo (refusal removal) mediante MPOA (Multi-Prompt Orthogonal Ablation) con Heretic 2.0, una técnica de abliteración basada en optimización que modifica direcciones internas del modelo para suprimir la conducta de negativa ante peticiones. El estudio de referencia compara enfoques direccionales frente a enfoques basados en optimización a lo largo de varias generaciones de modelos open-weight.
+La arquitectura subyacente es un transformer denso de la familia Qwen3.5, con aproximadamente 4,2 mil millones de parametros. El modelo original Qwen3.5-4B es desarrollado por el equipo Qwen de Alibaba; sobre esa base, el autor richardyoung aplica una tecnica de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) para producir la variante heretic, y posteriormente una cuantizacion de 4 bits especifica para MLX. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o similares en el modelo base o en la variante heretic.
 
-La única diferencia respecto a los pesos fuente es la cuantización: `mlx_lm.convert -q --q-bits 4 --q-group-size 64` con mlx-lm 0.32.2. Las evaluaciones del paper se realizaron sobre el modelo fuente en bf16, no sobre esta versión de 4 bits. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+La innovacion tecnica destacable es la cuantizacion MLX de 4 bits, que reduce el peso del repositorio a 2,4 GB y permite ejecutar el modelo en memoria unificada de Apple Silicon. El proceso de abliteration, por su parte, modifica el comportamiento del modelo para reducir los rechazos ante peticiones que el modelo original declinaria. No se detallan en la informacion disponible aspectos como decodificacion especulativa, atencion lineal u otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, según el pipeline declarado (text-generation, conversational).
-- Modo de razonamiento (thinking): Qwen3.5 arranca por defecto con una sección de pensamiento; el paper evaluó con thinking desactivado mediante `enable_thinking=False` en la plantilla de chat.
-- Comportamiento de rechazo eliminado: el modelo puede cumplir peticiones que el modelo original rechazaría.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión o audio: no disponible en la información proporcionada.
+- Generacion de texto conversacional: el pipeline declarado es text-generation con uso conversational, adecuado para dialogos multi-turno.
+- Razonamiento y generacion de codigo: heredado de la base Qwen3.5-4B, aunque no se detallan capacidades especificas en la model card.
+- Comportamiento "decensored": el proceso heretic/abliterated reduce los rechazos ante contenido que el modelo base filtraria.
+- Inferencia local en Apple Silicon: gracias a la cuantizacion MLX de 4 bits, se ejecuta en Macs con memoria unificada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; no se listan idiomas soportados.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre seguridad de modelos: el modelo permite estudiar la robustez de los mecanismos de rechazo y evaluar hasta qué punto la abliteración basada en optimización (MPOA) degrada las salvaguardas, comparándolo con el Qwen3.5-4B original.
-- Inferencia local en Apple Silicon: con 2,4 GB en 4 bits, se puede ejecutar en Macs con memoria unificada mediante mlx-lm, útil para prototipos de generación de texto sin conexión.
-- Evaluación comparativa de cuantizaciones: sirve para medir la degradación de calidad entre el modelo fuente en bf16 y esta conversión de 4 bits en tareas de generación libre.
-- Generación de texto creativo sin filtros: para experimentos de escritura y diálogo donde se quiere evitar la negativa del modelo base, siempre dentro de un uso lícito y ético.
-- Reproducción de experimentos académicos: permite replicar los flujos del estudio de Young (2026) en hardware de consumo, aunque las métricas del paper corresponden al modelo bf16.
-- Base para ajuste fino ligero: al ser un modelo de 4B en MLX, puede servir como punto de partida para LoRA o adaptaciones locales en Mac, con la advertencia de que la cuantización limita el ajuste directo.
+- Prototipado local en Mac: desarrolladores que trabajan en Apple Silicon pueden cargar el modelo con MLX y probar flujos conversacionales sin depender de la nube, gracias a los 2,4 GB de pesos en 4 bits.
+- Generacion de texto creativo sin filtros: el proceso abliterated permite usar el modelo para escritura de ficcion, guiones o contenido narrativo que el modelo base rechazaria por sus politicas de seguridad.
+- Asistente personal offline: al ejecutarse localmente en memoria unificada, se puede integrar en aplicaciones de escritorio para Mac sin enviar datos a servidores externos.
+- Experimentacion en investigacion sobre alineacion: el modelo sirve como caso de estudio para analizar como el abliteration afecta al comportamiento y a los rechazos en modelos de 4 B.
+- Evaluacion de cuantizacion MLX: util para comparar la calidad de la cuantizacion 4-bit frente al modelo base en tareas de generacion y razonamiento.
+- Base para fine-tuning ligero: con 4,2 B de parametros y licencia Apache 2.0, puede servir como punto de partida para ajustes especificos en dominios concretos, aunque la cuantizacion 4-bit limita el fine-tuning directo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que las evaluaciones del paper se ejecutaron sobre el modelo fuente en bf16 y no sobre esta versión de 4 bits.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: alrededor de 2,4 GB para los pesos en 4 bits, más overhead de activaciones y caché KV; en la práctica, varios GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y superiores) con memoria unificada suficiente; el formato MLX no está pensado para GPU NVIDIA.
-- ¿Cabe en GPU de consumo? Sí, en Macs con memoria unificada; en GPUs NVIDIA consumer requeriría convertir los pesos a otro formato (por ejemplo GGUF), lo que no se incluye en este repositorio.
-- Opciones de despliegue: mlx-lm (`mlx_lm.generate`), con instalación mediante `pip install mlx-lm`.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM/memoria estimada: aproximadamente 2,4 GB para los pesos en 4 bits; se recomienda al menos 4-6 GB de memoria unificada para margen de contexto y overhead.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y posteriores) con memoria unificada, dado que el formato es MLX.
+- GPU dedicadas (A100, H100, RTX 4090): no aplicables directamente, ya que MLX esta optimizado para Apple Silicon; para GPU NVIDIA habria que usar otra cuantizacion del modelo base.
+- Cabe en consumer GPU: si, en el ecosistema Apple; en GPUs NVIDIA consumer requeriria una version GGUF o similar no incluida en este repositorio.
+- Opciones de despliegue: MLX (libreria mlx-lm); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI para este repositorio concreto.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| richardyoung/Qwen3.5-4B-MPOA-heretic-MLX-4bit | 4,2 B | no disponible | MLX 4-bit | Apache 2.0 | Objeto de esta ficha; rechazo eliminado |
-| richardyoung/Qwen3.5-4B-MPOA-heretic | 4,2 B | no disponible | bf16 | Apache 2.0 | Modelo fuente, evaluado en el paper |
-| Qwen/Qwen3.5-4B | 4,2 B | no disponible | safetensors | no disponible en la información | Modelo original con salvaguardas intactas |
+| Qwen3.5-4B-MPOA-heretic-MLX-4bit (este) | 4,2 B | no disponible | Apache 2.0 | safetensors MLX 4-bit | Gated en HF |
+| Qwen3.5-4B (base) | 4,2 B | no disponible | Apache 2.0 | safetensors | Publico en HF |
+| richardyoung/Qwen3.5-4B-MPOA-heretic (base de este) | 4,2 B | no disponible | Apache 2.0 | safetensors | Publico en HF |
+| Otras variantes abliterated de 4 B | ~4 B | no disponible | variable | variable | variable |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa se limita a la familia de origen porque no se dispone de datos de rendimiento ni de contexto para confrontar con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- El comportamiento de rechazo ha sido eliminado de forma deliberada: el modelo puede cumplir peticiones dañinas. El autor lo libera exclusivamente para investigación sobre mecanismos de seguridad y su robustez.
-- La cuantización a 4 bits puede degradar la calidad respecto al modelo fuente en bf16; las métricas del paper no son aplicables directamente a esta versión.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero inherente a modelos de 4B.
-- Sesgos conocidos: no disponible en la información proporcionada; se heredan los del Qwen3.5-4B original.
-- Limitaciones de contexto e idioma: no disponible en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el uso responsable recae en el usuario; el autor advierte de la responsabilidad legal y ética.
-- Dependencia de MLX: no es directamente compatible con vLLM, TGI o llama.cpp sin conversión previa.
-- El modo thinking está activo por defecto; para reproducir las condiciones del paper debe desactivarse con `enable_thinking=False`.
+- Modelo "abliterated": el proceso heretic elimina los mecanismos de rechazo, lo que implica un mayor riesgo de generar contenido inapropiado, ofensivo o inseguro; no es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: como todo modelo de 4 B, la precision factografica es limitada y puede inventar datos con seguridad aparente.
+- Contexto e idiomas: no se dispone de informacion sobre la longitud de contexto ni sobre los idiomas soportados, lo que dificulta planificar su uso en produccion multilingue o con documentos largos.
+- Licencia Apache 2.0: permite uso comercial, pero el acceso esta restringido (gated) en Hugging Face y requiere aceptar condiciones; conviene revisar los terminos adicionales del autor.
+- Cuantizacion 4-bit: puede degradar la calidad frente al modelo base en tareas de razonamiento complejo o generacion de codigo.
+- Dependencia de MLX: solo es directamente utilizable en el ecosistema Apple; para otros entornos hay que recurrir al modelo base u otras cuantizaciones.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento que respalde su uso en produccion.
+- Popularidad muy baja: 22 descargas y 0 likes en el momento de la consulta, lo que reduce la validacion comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/richardyoung/Qwen3.5-4B-MPOA-heretic-MLX-4bit
-- Modelo fuente: https://huggingface.co/richardyoung/Qwen3.5-4B-MPOA-heretic
-- Modelo original: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Heretic: no disponible en la información proporcionada
-- Paper de referencia: Young (2026), "Is Abliteration Getting Harder? Directional vs. Optimization-Based Refusal Removal Across Generations of Open-Weight LLMs", en preparación; sin enlace disponible
+- Modelo base (variante heretic): https://huggingface.co/richardyoung/Qwen3.5-4B-MPOA-heretic
+- Paper referenciado en los tags (arxiv:2611.17846): https://arxiv.org/abs/2611.17846
+- Framework MLX: https://github.com/ml-explore/mlx
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-examples/tree/main/llms

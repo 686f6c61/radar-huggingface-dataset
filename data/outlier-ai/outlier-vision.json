@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 77,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": 35107181936,
   "parameters_human": "35.11B",
@@ -52,7 +52,17 @@
     {
       "title": "Where experts shape the future of AI | Outlier",
       "url": "https://outlier.ai/",
-      "snippet": "Outlier is an expert network for PhDs, researchers and domain professionals. Bring your expertise to AI training work in your field, on …Read more"
+      "snippet": "What is Outlier AI? Outlier is a platform operated by Scale AI that connects experts with leading AI companies to provide human …Read more"
+    },
+    {
+      "title": "Outlier",
+      "url": "https://app.outlier.ai/login",
+      "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …Read more"
+    },
+    {
+      "title": "Outlier · Europe · Daily rarest-answer game",
+      "url": "https://clipsie.app/play/",
+      "snippet": "Seven prompts a day. Name the thing nobody else will. The rarer your answer, the more it scores."
     },
     {
       "title": "Outlier",
@@ -60,19 +70,9 @@
       "snippet": "General Inbound (Coding) – Join the Outlier Expert Community Highest Pay Highest Pay"
     },
     {
-      "title": "Train the Next Generation of AI as an Expert| Outlier AI",
-      "url": "https://outlier.ai/faq",
-      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community of experts and shape the …Read more"
-    },
-    {
-      "title": "Outlier",
-      "url": "https://app.outlier.ai/opportunities/4749649005",
-      "snippet": "Page not found The page you are looking for does not exist or has been moved. Go back"
-    },
-    {
-      "title": "Outlier",
-      "url": "https://www.outlier.org/",
-      "snippet": "You can work on your Outlier course anywhere in the universe with Wi-Fi and a laptop or desktop computer. A full list of technical …Read more"
+      "title": "OUTLIER · Daily Global Word Game Scored on Rarity",
+      "url": "https://playoutlier.com/",
+      "snippet": "What is OUTLIER? OUTLIER is the rare daily word game sweeping the globe, where the rarest finds win. Players across dozens of …Read more"
     }
   ]
 }

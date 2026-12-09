@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Kvark-Sparkle-2.0-35B-A3B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Kvark-Sparkle-2.0-35B-A3B, publicado por el usuario Egzakta en Hugging Face. Se trata, por tanto, de una distribucion derivada orientada a inferencia local y a despliegues con recursos limitados, no de un modelo entrenado desde cero por el autor del repositorio.
+Kvark-Sparkle-2.0-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Egzakta y cuantizado por mradermacher en formato GGUF. Segun los metadatos del repositorio, se trata de un modelo orientado al razonamiento eficiente, con arquitectura MoE y soporte para decodificacion especulativa mediante multi-token prediction (MTP). El nombre indica 35B parametros totales con aproximadamente 3B parametros activos por token, aunque los safetensors del modelo base reportan 56.376.690.560 parametros totales, una discrepancia que conviene tener en cuenta.
 
-El nombre del modelo sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones de parametros activos por token, si bien la informacion disponible no confirma de forma explicita estas cifras. El dato real de parametros en safetensors asciende a 56.376.690.560, una cifra superior a la que sugiere el nombre, lo que puede deberse a la inclusion de capas de embedding, cabezas de salida o componentes adicionales no contabilizados en la nomenclatura comercial.
+Esta ficha describe concretamente la version cuantizada i1-GGUF publicada por mradermacher, que incluye cuantizaciones con imatrix (importancia matricial) en un rango que va desde IQ1_S (20,8 GB) hasta Q6_K (52 GB). El modelo base esta publicado bajo licencia Apache 2.0 y etiquetado como modelo de vision, con capacidad de razonamiento y orientado principalmente al idioma ingles.
 
-La relevancia de este repositorio radica en que ofrece cuantizaciones con imatrix (matriz de importancia) en un amplio abanico de niveles de compresion, desde IQ1_S hasta Q6_K, lo que permite ejecutar un modelo de gran tamano en hardware de consumo. No obstante, la ausencia de model card detallada, licencia, idiomas y benchmarks limita seriamente la evaluacion de su idoneidad para produccion.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo MoE de gran tamano en hardware de consumo mediante cuantizacion agresiva, manteniendo un equilibrio entre calidad y requisitos de memoria. El repositorio acumula mas de 9.300 descargas, lo que sugiere interes en la comunidad pese al bajo numero de likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del nombre, no confirmada); transformer |
-| Parametros totales | 56.376.690.560 (safetensors); ~35B segun nomenclatura |
-| Parametros activos | ~3B (inferido del sufijo A3B, no confirmado) |
+| Arquitectura | Mixture of Experts (MoE) con multi-token prediction (MTP), segun etiquetas del autor |
+| Parametros totales | 56.376.690.560 (safetensors del modelo base); el nombre comercial indica 35B |
+| Parametros activos | aproximadamente 3B (segun el sufijo A3B del nombre); no confirmado en la informacion disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); modelo base presumiblemente safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | ingles (segun la model card del autor) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no esta documentada en la informacion disponible. El nombre del modelo apunta a un diseno de mezcla de expertos con enrutamiento disperso, con unos 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El recuento real de parametros en safetensors (56.376.690.560) difiere del valor nominal, lo que podria indicar la inclusion de embeddings y capas auxiliares o bien un desajuste entre la nomenclatura comercial y la implementacion.
+La informacion disponible indica que el modelo emplea una arquitectura Mixture of Experts con decodificacion especulativa basada en multi-token prediction (MTP). La etiqueta "qwen4" sugiere una base arquitectonica derivada de la familia Qwen, aunque no se confirma en la documentacion proporcionada. El sufijo A3B del nombre apunta a unos 3.000 millones de parametros activos por token, lo que explicaria su eficiencia computacional en inferencia pese al tamano total.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni innovaciones tecnicas especificas. Las cuantizaciones han sido generadas con el metodo imatrix (matriz de importancia), una tecnica que pondera los pesos en funcion de su impacto en la salida para reducir la perdida de calidad en niveles de compresion agresivos. El repositorio incluye 24 variantes de cuantizacion, desde IQ1_S (la mas comprimida) hasta Q6_K (la de mayor fidelidad).
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similar. La model card del repositorio cuantizado se limita a describir el proceso de cuantizacion (imatrix, quants ponderados) y no incluye informacion sobre el entrenamiento del modelo base. La etiqueta "vision model" en la model card indica soporte multimodal, con ficheros mmproj disponibles en el repositorio estatico del mismo autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" indica que el modelo esta ajustado para dialogos multi-turno.
-- Razonamiento y generacion de texto general: capacidades esperables en un modelo de este tamano, aunque no verificadas con benchmarks.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede desplegarse en infraestructuras de inferencia estandar compatibles con GGUF.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento eficiente (etiquetas "reasoning" y "efficient-reasoning" en la model card).
+- Capacidad multimodal de vision, segun la model card ("This is a vision model").
+- Arquitectura MoE con parametros activos reducidos, lo que permite inferencia mas rapida que un modelo denso del mismo tamano total.
+- Soporte de decodificacion especulativa mediante MTP.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se confirma ingles.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: gracias a las cuantizaciones IQ2/IQ3, el modelo puede ejecutarse en GPUs de consumo con 16-24 GB de VRAM, permitiendo prototipado sin depender de la nube.
-- Despliegue en servidores con llama.cpp: el formato GGUF y la compatibilidad con endpoints facilitan su integracion en servidores de inferencia ligeros con CPU o GPU mixta.
-- Experimentacion con cuantizacion: el amplio abanico de 24 variantes permite estudiar el compromiso entre tamano, velocidad y calidad en un modelo MoE de gran tamano.
-- Chatbot de proposito general en entornos controlados: la etiqueta conversacional sugiere su uso en asistentes de dialogo, siempre que se valide la calidad con pruebas propias.
-- Evaluacion comparativa de tecnicas imatrix: util para investigadores que quieran medir el impacto de distintas cuantizaciones sobre el mismo modelo base.
-- Fine-tuning o destilacion posterior sobre el modelo base: el modelo original en safetensors puede servir como punto de partida para ajustes especificos antes de cuantizar.
+- Razonamiento asistido en local: gracias a las cuantizaciones de 20-37 GB, el modelo puede ejecutarse en una GPU de consumo de 24-48 GB (RTX 4090, RTX 5090 o A6000) para tareas de razonamiento paso a paso en ingles, con la ventaja de la eficiencia MoE.
+- Analisis de imagenes con descripcion textual: al ser un modelo de vision, puede recibir imagenes y generar descripciones o responder preguntas sobre ellas, usando los ficheros mmproj del repositorio estatico.
+- Prototipado de asistentes conversacionales en ingles: su formato GGUF permite integrarlo en llama.cpp u Ollama para iterar rapidamente sobre prompts y flujos de dialogo sin infraestructura dedicada.
+- Investigacion sobre cuantizacion: el repositorio ofrece una gama muy amplia de cuantizaciones (desde IQ1_S hasta Q6_K) con fichero imatrix, lo que lo convierte en un banco de pruebas para estudiar el impacto de la cuantizacion en modelos MoE.
+- Despliegue en entornos con memoria limitada: la variante i1-IQ2_M (25 GB) o i1-Q3_K_M (30,1 GB) permite servir el modelo en GPUs de 24-32 GB con perdida de calidad controlada.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: la inclusion de MTP permite experimentar con tecnicas de aceleracion de inferencia en pipelines de investigacion.
+- Generacion de codigo y matematicas: no confirmado en la informacion disponible; se recomienda validar empiricamente antes de usarlo en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +55,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. Las variantes IQ1_S e IQ2 rondarian los 10-15 GB; las Q4_K_M y Q5_K_M, entre 20 y 30 GB; la Q6_K superaria los 30 GB. El tamano total del repo es de 26 GB, lo que da una idea del orden de magnitud agregado.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4/IQ4; A100 40/80 GB o H100 para Q5/Q6; RTX 3090/4080 para IQ2/IQ3.
-- Cabe en GPU de consumo: si, en las cuantizaciones IQ1 a IQ4, con posible offload parcial a RAM en las variantes mayores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - i1-IQ1_S: 20,8 GB
+  - i1-IQ2_M: 25,0 GB
+  - i1-IQ3_M: 28,2 GB
+  - i1-Q4_K_M: 37,0 GB
+  - i1-Q5_K_M: 41,9 GB
+  - i1-Q6_K: 52,0 GB
+- GPU recomendadas:
+  - Cuantizaciones IQ1-IQ2: RTX 3090/4090 (24 GB) con offload parcial o GPU de 32 GB (A6000, V100 32 GB).
+  - Cuantizaciones Q3-Q4: A6000 48 GB, RTX 6000 Ada, L40S, A100 40 GB.
+  - Cuantizaciones Q5-Q6: A100 80 GB, H100 80 GB.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizaciones IQ1-IQ2 y contexto reducido; en RTX 5090 (32 GB) con IQ3.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI requeririan conversion a safetensors o AWQ/GPTQ, no incluidos en este repositorio.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Kvark-Sparkle-2.0-35B-A3B (este) | ~35B (56,4B reales) | no disponible | no disponible | GGUF |
-| Modelos MoE de ~30-40B con A3B | ~30-40B | variable | variable | safetensors/GGUF |
-| Modelos densos de ~7-13B | 7-13B | variable | variable | GGUF |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Kvark-Sparkle-2.0-35B-A3B (este) | 56,4B (safetensors) | ~3B (segun nombre) | no disponible | Apache 2.0 | GGUF, safetensors |
+| Qwen1.5-MoE-A2.7B | 14,3B | 2,7B | 32K | Apache 2.0 | safetensors, GGUF |
+| Mixtral 8x7B | 46,7B | 12,9B | 32K | Apache 2.0 | safetensors, GGUF |
+| DeepSeek-V2-Lite | 15,7B | 2,4B | 32K | codigo abierto con restricciones | safetensors |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas concretas, dado que no se conocen benchmarks, licencia ni contexto del modelo base.
+La comparativa se ofrece como referencia de categoria MoE; no se dispone de datos de rendimiento del modelo evaluado para establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no se documentan datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad legal y tecnica.
-- Licencia no disponible: no puede confirmarse el uso comercial; se recomienda contactar con el autor del modelo base antes de desplegarlo en produccion.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin benchmarks no puede cuantificarse.
-- Perdida de calidad por cuantizacion: las variantes IQ1/IQ2 pueden degradar notablemente el rendimiento, especialmente en tareas de razonamiento.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no pueden identificarse sesgos especificos.
-- Idiomas no confirmados: no hay garantia de soporte multilingue mas alla del ingles.
-- Repositorio con 0 descargas y 1 like: senal de que el modelo no ha sido validado por la comunidad.
-- Fecha de creacion futura (2026): conviene verificar la autenticidad y vigencia del repositorio.
+- Solo se confirma soporte de ingles; el rendimiento en castellano no esta documentado.
+- No se han publicado benchmarks, por lo que no hay evidencia publica de su calidad en tareas estandar (MMLU, HumanEval, GSM8K).
+- Existe una discrepancia entre el nombre comercial (35B) y los parametros reales en safetensors (56,4B); conviene verificar el modelo base antes de dimensionar infraestructura.
+- Las cuantizaciones IQ1 e IQ2 conllevan perdida de calidad notable; el propio autor las etiqueta como "for the desperate" o "mostly desperate".
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base Egzakta/Kvark-Sparkle-2.0-35B-A3B por si impone restricciones adicionales.
+- El repositorio ocupa 697,8 GB, lo que complica su descarga y almacenamiento; se recomienda descargar solo la cuantizacion necesaria.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento ni procesos de alineacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Kvark-Sparkle-2.0-35B-A3B-i1-GGUF
+- Repositorio Hugging Face (cuantizado): https://huggingface.co/mradermacher/Kvark-Sparkle-2.0-35B-A3B-i1-GGUF
 - Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Kvark-Sparkle-2.0-35B-A3B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Kvark-Sparkle-2.0-35B-A3B-i1-GGUF
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

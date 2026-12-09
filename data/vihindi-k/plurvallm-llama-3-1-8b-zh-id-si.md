@@ -2,81 +2,88 @@
 
 ## Resumen
 
-PlurValLM-Llama-3.1-8B-ZH-ID-SI es un adaptador LoRA (PEFT) desarrollado por Vihindi-K para la tarea compartida PlurVA-LLM 2026, centrada en la alineación de valores pluralistas en tres idiomas: chino, indonesio y cingalés. Se basa en el modelo Llama-3.1-8B-Instruct de Meta y se ha ajustado mediante QLoRA con supervisión específica por idioma a partir de los conjuntos de datos de la tarea. El adaptador está diseñado para predecir respuestas alineadas con valores en tareas de opción múltiple y de preferencia binaria, y se distribuye como un repositorio de 0.2 GB que debe combinarse con el modelo base.
+PlurValLM-Llama-3.1-8B-ZH-ID-SI es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base meta-llama/Llama-3.1-8B-Instruct, desarrollado por Vihindi-K para la tarea compartida PlurVA-LLM 2026. Su objetivo es el alineamiento de valores pluralistas en tres lenguas: chino (ZH), indonesio (ID) y cingalés (SI). No es un modelo autónomo, sino un conjunto de pesos delta que debe cargarse junto al modelo base, lo que reduce el repositorio a unos 0,2 GB.
 
-La relevancia de este modelo radica en su enfoque en la pluralidad de valores culturales, un área poco explorada en los LLM multilingües. Al ser un adaptador ligero, permite personalizar un modelo base potente sin necesidad de reentrenar todos los parámetros, lo que facilita su uso en entornos con recursos limitados. Su licencia llama3.1 y su integración con el ecosistema Hugging Face (transformers, peft) lo hacen accesible para investigadores y desarrolladores interesados en alineación de valores y multilingüismo.
+El modelo está especializado en tareas de elección múltiple y juicios de preferencia con condicionamiento cultural: recibe un valor a evaluar, un escenario y varias opciones, y debe responder con una única línea en formato "Answer: X" (o "Answer: Yes/No" en el caso binario del cingalés). Esta restricción de formato refleja un ajuste fino orientado a la evaluación comparativa de valores, no a la conversación abierta.
+
+Su relevancia radica en abordar un problema poco cubierto: la alineación de valores en modelos multilingües suele estar dominada por perspectivas anglocéntricas, y este adaptador busca calibrar respuestas hacia normas culturales de China, Indonesia y Sri Lanka. La información pública disponible es limitada: no se detallan hiperparámetros de entrenamiento, composición del dataset ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Llama-3.1-8B-Instruct (transformer decoder) |
-| Parametros totales | No disponible (el adaptador pesa 0.2 GB; el base tiene 8.03B) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA/PEFT |
+| Parametros totales | 8 mil millones (modelo base); adaptador LoRA de tamaño no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base) |
-| Tipos de cuantizacion | No especificada (QLoRA implica cuantizacion del base, pero no se detalla) |
-| Idiomas soportados | Chino (zh), indonesio (id), cingales (si) |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Longitud de contexto | 128 000 tokens (heredada del modelo base Llama 3.1 8B Instruct) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite cuantización QLoRA/4-bit) |
+| Idiomas soportados | Chino (zh), indonesio (id), cingalés (si) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) que se acopla al modelo base Llama-3.1-8B-Instruct, una arquitectura transformer decoder con 8.03 mil millones de parámetros y una ventana de contexto de 128.000 tokens. El adaptador se entrenó mediante QLoRA, una técnica que cuantiza el modelo base para reducir el uso de memoria durante el ajuste fino, y se optimizó con supervisión específica por idioma a partir de los conjuntos de datos de la tarea compartida PlurVA-LLM 2026. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de técnicas como RLHF o DPO; la información disponible solo indica que se empleó QLoRA con supervisión lingüística.
+El adaptador se aplica sobre Llama-3.1-8B-Instruct, un transformer decoder-only con atención por grupos (GQA) y ventana de contexto de 128 000 tokens. El ajuste se realizó mediante QLoRA, es decir, cuantización de 4 bits del modelo base con adaptadores de bajo rango entrenados en precisión superior. El entrenamiento utiliza supervisión específica por idioma proveniente de los conjuntos de datos de la tarea compartida PlurVA-LLM 2026.
 
-El adaptador está diseñado para tareas de alineación de valores: dado un valor, un escenario y opciones de respuesta, el modelo debe seleccionar la opción más alineada. Para cingalés, la tarea es binaria (sí/no). El prompt de inferencia debe seguir la estructura utilizada durante el entrenamiento, con un mensaje de sistema fijo y un formato específico para la pregunta y las opciones.
+No se especifican en la información disponible el número de tokens de entrenamiento, el rango de los adaptadores, la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO. La model card indica que el modelo funciona mejor cuando las indicaciones de inferencia replican las plantillas de sistema y usuario usadas durante el ajuste fino, lo que sugiere un entrenamiento muy orientado al formato de la tarea.
 
 ## Capacidades
 
-- Alineación de valores pluralistas: predice respuestas alineadas con valores culturales en chino, indonesio y cingalés, tanto en formato de opción múltiple (A-D) como en juicios binarios (sí/no).
-- Razonamiento de valores en contexto: procesa escenarios y preguntas que requieren considerar normas y valores culturales específicos de cada región.
-- Multilingüismo: soporta tres idiomas con scripts diferentes (chino simplificado, alfabeto latino para indonesio, y escritura cingalesa).
-- Generación de texto conversacional: al heredar las capacidades del modelo base, puede mantener diálogos multi-turno, aunque su uso principal es la tarea de alineación de valores.
-- No se han documentado capacidades de tool calling, agentes, visión ni audio; el adaptador se centra exclusivamente en la tarea de alineación de valores.
+- Generación de texto y razonamiento sobre valores culturales en chino, indonesio y cingalés.
+- Respuesta a tareas de elección múltiple con formato estricto ("Answer: A/B/C/D").
+- Juicios binarios de candidatos en cingalés ("Answer: Yes/No").
+- Comprensión de escenarios y dilemas con condicionamiento por valor a evaluar.
+- Capacidades heredadas del modelo base: generación de código, matemáticas, tool calling y razonamiento multi-paso, aunque no se garantiza su preservación tras el ajuste.
+- Multilingüismo limitado a los tres idiomas de entrenamiento para la tarea objetivo; el base conserva su cobertura multilingüe general.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Evaluación de alineación de valores en sistemas de IA: el modelo puede utilizarse como un evaluador automático para comprobar si las respuestas de otros LLM se alinean con valores culturales específicos de China, Indonesia o Sri Lanka, generando juicios consistentes con el prompt de entrenamiento.
-- Asistentes conversacionales culturalmente conscientes: integrado en un chatbot, el adaptador permite que el sistema adapte sus respuestas a normas y valores locales, mejorando la aceptación en comunidades con sensibilidades culturales distintas.
-- Investigación en pluralismo de valores: los investigadores pueden emplear el modelo para analizar cómo varían las preferencias de valor entre idiomas y regiones, utilizando las respuestas generadas como datos para estudios sociolingüísticos.
-- Filtrado de contenido sensible: en plataformas que operan en estos tres mercados, el adaptador puede ayudar a clasificar respuestas según su alineación con valores comunitarios, reduciendo el riesgo de contenido ofensivo o inapropiado.
-- Generación de datos de entrenamiento: el modelo puede producir ejemplos etiquetados de alineación de valores para ampliar conjuntos de datos existentes, siempre que se valide la calidad de las salidas.
-- Benchmarking de LLM multilingües: sirve como referencia para comparar el rendimiento de otros modelos en tareas de alineación de valores en idiomas de baja representación como el cingalés.
+- Evaluación comparativa de alineamiento cultural: el modelo responde a baterías de preguntas de elección múltiple sobre valores en chino, indonesio y cingalés, permitiendo medir la calibración cultural de LLMs en la tarea PlurVA-LLM.
+- Investigación en pluralismo de valores: sirve como línea base ajustada para estudiar cómo difieren las preferencias normativas entre las tres culturas representadas en el dataset.
+- Anotación asistida de preferencias: en proyectos de anotación de datos multilingües, puede predecir la opción preferida por anotadores de cada región para triaje previo.
+- Auditoría de sesgos culturales: al comparar sus respuestas con las de otros modelos, se pueden identificar desviaciones hacia normas occidentales en escenarios sensibles.
+- Prototipado de asistentes con sensibilidad cultural: en entornos de investigación, puede integrarse en un pipeline que cargue el adaptador para generar respuestas condicionadas por país.
+- Validación de prompts en tareas de alineamiento: útil para comprobar que las plantillas de evaluación producen respuestas parseables en los tres idiomas antes de desplegar un estudio a mayor escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos. El rendimiento del adaptador solo puede evaluarse en el contexto de la tarea compartida PlurVA-LLM 2026, cuyos resultados no se han hecho públicos en este repositorio.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, F1 ni comparaciones numéricas con otros sistemas de la tarea compartida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un adaptador LoRA, se requiere cargar el modelo base Llama-3.1-8B-Instruct. En FP16, el base ocupa aproximadamente 16 GB de VRAM; con cuantización (por ejemplo, 4 bits) puede reducirse a unos 6-8 GB. El adaptador añade un overhead mínimo (0.2 GB en disco).
-- GPU recomendadas: para FP16, una GPU con al menos 16 GB de VRAM (por ejemplo, RTX 4090, A100 40GB, L4). Con cuantización 4 bits, una GPU de 8-10 GB (RTX 3080, RTX 4070) puede ser suficiente.
-- Compatibilidad con GPU de consumo: sí, si se usa cuantización (por ejemplo, bitsandbytes) y se limita la longitud de contexto. En FP16, solo GPUs de gama alta con 16 GB o más.
-- Opciones de despliegue: el adaptador se carga con la librería `peft` de Hugging Face, por lo que puede servirse con vLLM, TGI o llama.cpp (si se convierte a GGUF). También es compatible con Ollama si se empaqueta adecuadamente.
-- Latencia y throughput: no se han publicado datos específicos. Como referencia, el modelo base Llama-3.1-8B en una A100 suele generar entre 50 y 100 tokens por segundo en FP16, pero esto depende del hardware y la configuración.
+- VRAM estimada para inferencia: aproximadamente 16 GB en fp16 para el modelo base de 8B más el adaptador; unos 6-8 GB si se carga el base en 4 bits (QLoRA/bitsandbytes).
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 sin cuantizar; RTX 4090 (24 GB) o RTX 3090 (24 GB) para fp16; RTX 4060 Ti 16 GB o RTX 4070 Ti para cuantización 4-bit.
+- Cabe en GPU de consumo: sí, con cuantización 4-bit en tarjetas de 8-16 GB; en fp16 requiere al menos 16-24 GB.
+- Opciones de despliegue: transformers + peft (flujo documentado), vLLM con soporte de adaptadores LoRA, TGI con adaptadores, llama.cpp/Ollama solo si se fusionan los pesos del adaptador en el base.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y de la cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PlurValLM-Llama-3.1-8B-ZH-ID-SI (este) | 8B (base) + adaptador | 128k | zh, id, si | llama3.1 | PEFT LoRA |
-| Llama-3.1-8B-Instruct (base) | 8.03B | 128k | Multilingue (8 idiomas) | llama3.1 | safetensors |
-| Qwen2.5-7B-Instruct | 7.6B | 128k | Multilingue (29 idiomas) | Apache 2.0 | safetensors |
+| PlurValLM-Llama-3.1-8B-ZH-ID-SI | 8B + LoRA | 128k | zh, id, si | llama3.1 | Hugging Face (adaptador) |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128k | Multilingüe general | llama3.1 | Hugging Face (gated) |
+| Qwen2.5-7B-Instruct | 7B | 128k | Multilingüe (incluye zh) | Apache 2.0 | Hugging Face |
+| SeaLLM-7B-v2 | 7B | 32k | Sudeste asiático (incluye id) | Apache 2.0 | Hugging Face |
 
-No se dispone de comparativas de rendimiento publicadas entre este adaptador y otros modelos. La comparación se limita a características técnicas generales. El adaptador se distingue por su especialización en alineación de valores para tres idiomas concretos, algo que los modelos generalistas no ofrecen de forma nativa.
+La comparación con alternativas es aproximada: no hay datos de rendimiento publicados para este adaptador, y los modelos citados no cubren simultáneamente los tres idiomas con alineamiento de valores. El cingalés sigue siendo un idioma de bajos recursos con escasa cobertura en modelos abiertos.
 
 ## Limitaciones y advertencias
 
-- Dependencia del modelo base: el adaptador requiere cargar Llama-3.1-8B-Instruct, que es un modelo con acceso restringido en Hugging Face; es necesario solicitar permiso y autenticarse.
-- Sesgos culturales: el entrenamiento se basa en los datasets de la tarea PlurVA-LLM, que pueden no representar toda la diversidad de valores dentro de cada país (China, Indonesia, Sri Lanka). Las respuestas pueden reflejar sesgos de los datos de entrenamiento.
-- Riesgo de alucinación: como cualquier LLM, puede generar respuestas plausibles pero incorrectas, especialmente en escenarios complejos o poco representados en el entrenamiento.
-- Limitaciones de idioma: aunque soporta tres idiomas, el cingalés es un idioma de bajos recursos; el rendimiento en este idioma puede ser inferior al de chino o indonesio.
-- Restricciones de licencia: la licencia llama3.1 permite uso comercial, pero impone restricciones (por ejemplo, no usar para mejorar otros modelos grandes sin autorización). Es necesario revisar los términos completos.
-- Formato de prompt rígido: el modelo funciona mejor cuando se respeta exactamente la plantilla de prompt utilizada durante el entrenamiento; desviaciones pueden degradar el rendimiento.
-- Sin garantías de producción: al ser un adaptador de investigación, no se han documentado pruebas de robustez, latencia ni seguridad para entornos de producción a gran escala.
+- Es un adaptador LoRA, no un modelo autónomo: requiere descargar el modelo base gated y aceptar su licencia.
+- El ajuste está orientado a un formato de respuesta muy concreto; fuera de esa plantilla el rendimiento puede degradarse.
+- Riesgo de alucinación y de respuestas no parseables si el prompt no replica el formato de entrenamiento.
+- Cobertura limitada a tres idiomas; no se garantiza un comportamiento adecuado en castellano ni en otras lenguas.
+- Posibles sesgos derivados de los datos de anotación de cada país; el modelo puede sobrerrepresentar normas mayoritarias y omitir minorías.
+- La licencia llama3.1 impone restricciones de uso comercial y obligaciones de atribución; conviene revisar sus cláusulas antes de un despliegue en producción.
+- No hay evidencia publicada de evaluación independiente; el uso en producción sin validación propia no está recomendado.
+- El repositorio tiene pocas descargas (28) y ningún like, lo que indica escasa validación por la comunidad.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/Vihindi-K/PlurValLM-Llama-3.1-8B-ZH-ID-SI
+- Modelo en Hugging Face: https://huggingface.co/Vihindi-K/PlurValLM-Llama-3.1-8B-ZH-ID-SI
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Página de la tarea compartida PlurVA-LLM 2026: https://plurvallm2026.github.io/shared-task.html
-- Documentación de Llama 3.1 (Meta): https://github.com/meta-llama/llama-models
+- Tarea compartida PlurVA-LLM 2026: https://plurvallm2026.github.io/shared-task.html
+- Paper citado (arXiv): https://arxiv.org/abs/2609.32382
+- SinhalaMMLU (EMNLP 2025): https://aclanthology.org/2025.emnlp-main.1673/

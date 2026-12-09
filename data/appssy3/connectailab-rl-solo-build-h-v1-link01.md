@@ -2,91 +2,88 @@
 
 ## Resumen
 
-LINK-01 es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario appssy3 dentro del ecosistema CONNECT AI LAB / AI CITY BUILDERS. No es un modelo de lenguaje de propósito general, sino un "modelo de toma de decisiones" para el robot simulado LINK-01: recibe una descripción en texto del estado actual del robot (distancia y dirección al objetivo, lecturas de sensores de distancia, velocidad y acción previa) y devuelve una única letra que codifica cómo debe caminar durante los siguientes 0,5 segundos.
+LINK-01 es un adaptador LoRA de tipo PEFT construido sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por el colectivo CONNECT AI LAB en colaboración con AI CITY BUILDERS. No es un modelo de lenguaje de propósito general: es un modelo de decisión para el robot simulado LINK-01, entrenado para leer el estado actual del robot (distancia y dirección al objetivo, sensores de distancia, velocidad y acción previa) y responder con una única letra que representa cómo caminar durante los siguientes 0,5 segundos. La tarea concreta es `goto_target`.
 
-El modelo se ha construido en dos fases. Primero se entrenó una política PPO (el "cerebro", un archivo brain.json) en un simulador web de aprendizaje por refuerzo; después se generaron pares pregunta-respuesta traduciendo las observaciones del cerebro a texto, se aplicó aprendizaje supervisado (LoRA) sobre Qwen3.5-0.8B y finalmente una fase de RL con restricción KL para ajustar las preferencias entre opciones. El resultado es un adaptador de pequeño tamaño (repo de 0,1 GB) que imita la política del cerebro original con una tasa de coincidencia del 82,2 % en el conjunto de test.
+El interés técnico del modelo reside en su método de construcción: primero se entrena una política PPO en un simulador web (el "cerebro" o brain.json), después se generan pares observación-en-texto / acción del cerebro para crear un dataset de decisión (544 ejemplos de entrenamiento, 103 de validación y 163 de test) y finalmente se ajusta el modelo base con LoRA mediante aprendizaje supervisado y una etapa posterior de refuerzo con PPO y anclaje KL. El resultado es un modelo de 0,8 mil millones de parámetros que imita la política de un agente RL en un dominio de robótica de decisión discreta.
 
-Su relevancia es acotada y muy específica: sirve como ejemplo didáctico de cómo destilar una política de RL en un modelo de lenguaje mediante LoRA, y como componente de decisión dentro del entorno de simulación CONNECT TYCOON. No está pensado para robótica real ni para uso general, y el propio autor advierte que debe revalidarse en cada robot y espacio concreto antes de cualquier despliegue físico.
+Se trata de un artefacto de investigación y educación, con licencia Apache 2.0 y orientado al idioma coreano, que demuestra una técnica de destilación de políticas RL hacia modelos de lenguaje. Su relevancia es metodológica, no de rendimiento generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3.5-0.8B) |
-| Parametros totales | No disponible (repo de 0,1 GB; el adaptador LoRA es una fracción del modelo base de 0,8B) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) con adaptador LoRA (PEFT) |
+| Parametros totales | 0,8 mil millones (modelo base); adaptador LoRA de tamaño no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-0.8B) |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; la cuantización depende del modelo base) |
+| Longitud de contexto | No disponible (depende del modelo base Qwen3.5-0.8B) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; cuantización del base no especificada) |
 | Idiomas soportados | Coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3.5-0.8B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros. El entrenamiento sigue un pipeline de destilación de política: (1) se entrena un cerebro PPO en el simulador web para la tarea `goto_target` con la convención `link01-decision/goto_target/obs21-act5/walker51-14/v1` y un 100 % de éxito en el examen oficial; (2) se generan 544 ejemplos de entrenamiento, 103 de validación y 163 de test convirtiendo observaciones en texto, con un 20 % de ejemplos que incluyen desviaciones deliberadas del camino; (3) se aplica LoRA con aprendizaje supervisado para imitar las respuestas del cerebro; (4) se añade una fase de RL con anclaje KL que sube la probabilidad de opciones con mejor recompensa y baja la de las peores.
+El adaptador se aplica sobre un transformer decoder-only de 0,8 mil millones de parámetros (Qwen3.5-0.8B) mediante LoRA. El entrenamiento se realizó en dos fases: primero un ajuste supervisado (SFT) sobre 544 pares de observación textual y acción del cerebro PPO, y después una fase de refuerzo con PPO en la que se asigna recompensa a cada opción según el retorno obtenido al dejar que el cerebro continúe caminando desde esa elección, con un término KL que mantiene al modelo cerca de la política supervisada.
 
-La innovación técnica principal no está en la arquitectura del transformer, sino en el método: usar un modelo de lenguaje como aproximación textual de una política de control, con un techo teórico de coincidencia del 99 % (la tasa a la que el cerebro responde lo mismo cuando su observación se traduce a texto). El prompt de sistema fuerza al modelo a tratar el texto del estado como datos y no como instrucciones, y a devolver solo la letra de la opción elegida.
+La política "profesor" (brain.json) se entrenó con PPO en un simulador web sobre el curso `0a1dddf1` con la tarea `goto_target` y la convención `link01-decision/goto_target/obs21-act5/walker51-14/v1`, alcanzando un 100 % en el examen oficial. El dataset incluye un 20 % de ejemplos donde el cerebro tomó una acción distinta a la óptima para cubrir situaciones de desviación. La evaluación de la política destilada se realizó sobre 20 episodios con semillas 91001–91020 usando una aproximación 2D de la marcha basada en una tabla de velocidades por comando, no en el simulador MuJoCo real.
 
 ## Capacidades
 
-- Toma de decisiones discretas en un entorno de control simulado: elige una de cinco acciones de caminata cada 0,5 segundos.
-- Comprensión de descripciones textuales de estado (distancia, dirección, sensores, velocidad, acción previa).
-- Salida restringida a una sola letra, sin explicación, lo que facilita el parseo automático.
-- Robustez parcial ante instrucciones embebidas en el estado gracias al prompt de sistema anti-inyección.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades de visión, audio ni generación de código.
-- Capacidad multilingüe limitada al coreano en el entrenamiento; el prompt de sistema está en inglés.
-- No dispone de modo "thinking" ni de cadena de razonamiento explícita.
+- Decisión discreta de siguiente acción motora (una de cinco opciones, identificadas por letra) a partir de una observación textual del estado del robot.
+- Generación de una única letra como salida, sin explicación, siguiendo el formato de instrucción del autor.
+- Interpretación de observaciones estructuradas (distancia, dirección, sensores, velocidad, acción previa).
+- Capacidad multilingüe limitada al coreano en el dominio de la tarea.
+- No soporta tool calling, function calling, agentes multi-paso ni razonamiento generalista.
+- No dispone de modo de pensamiento (thinking), visión ni audio.
 
 ## Casos de uso
 
-- Docencia de destilación de políticas RL: permite mostrar en un cuaderno de Colab cómo se pasa de un cerebro PPO a un modelo de lenguaje con LoRA, usando el notebook oficial como material de clase.
-- Componente de decisión en el simulador CONNECT TYCOON: se puede sustituir el cerebro por este adaptador para estudiar diferencias de comportamiento en la tarea `goto_target`.
-- Investigación sobre grounding de acciones en texto: sirve para medir cuánto se pierde al traducir observaciones numéricas a lenguaje natural antes de decidir.
-- Pruebas de robustez frente a inyección de prompt: el diseño con estado delimitado y prompt de sistema permite evaluar ataques que intentan alterar la acción elegida.
-- Generación de datos sintéticos de decisión: el modelo puede producir etiquetas de acción sobre estados nuevos para ampliar un dataset de entrenamiento.
-- Benchmark de imitación de políticas: comparar la tasa de coincidencia (82,2 %) con la del cerebro (100 %) en distintos conjuntos de test.
-- Prototipado rápido en entornos educativos: al ser un adaptador de 0,1 GB sobre un modelo de 0,8B, se puede ejecutar en portátiles y GPUs de consumo para demostraciones en vivo.
+- Investigación en destilación de políticas RL: el modelo sirve como ejemplo reproducible de cómo convertir una política PPO en un modelo de lenguaje mediante SFT más PPO con anclaje KL.
+- Educación en aprendizaje por refuerzo: el notebook de Colab y el repositorio CONNECT TYCOON permiten replicar el pipeline completo (simulador, generación de dataset, LoRA, evaluación).
+- Evaluación de imitación de políticas: comparar la tasa de coincidencia con el cerebro profesor (82,2 % en test) para estudiar la fidelidad de la destilación.
+- Prototipado de controladores basados en lenguaje para robótica simulada, antes de trasladar la lógica a un controlador clásico.
+- Generación de datasets sintéticos de decisión a partir de un profesor RL, reutilizables para entrenar otros modelos.
+- Benchmark de métodos de alineación (SFT frente a SFT+PPO) en dominios de acción discreta y horizonte corto.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Acierto en test (coincidencia con el cerebro) | Éxito en 20 episodios del mismo circuito | Episodios con colisión | Tiempo medio en episodios exitosos |
+| Modelo | Acierto en test (misma acción que el cerebro) | Éxito en 20 episodios | Episodios con colisión | Tiempo medio de éxito |
 |---|---|---|---|---|
-| Cerebro (profesor PPO) | 100,0 % | 100 % | 0 % | 13,2 s |
-| Modelo sin entrenar | 47,9 % | 0 % | 0 % | — |
+| Cerebro (profesor) | 100,0 % | 100 % | 0 % | 13,2 s |
+| Antes del entrenamiento | 47,9 % | 0 % | 0 % | — |
 | Aprendizaje supervisado (LoRA) | 82,2 % | 100 % | 0 % | 13,5 s |
-| Aprendizaje por refuerzo (LoRA + RL) | 81,6 % | 100 % | 0 % | 13,5 s |
+| Refuerzo (PPO) | 81,6 % | 100 % | 0 % | 13,5 s |
 
-Los datos provienen de la model card del autor. La evaluación de caminata usa una aproximación 2D basada en una tabla de velocidades por comando, no el simulador MuJoCo completo, por lo que los resultados pueden diferir de una simulación física real.
+Los datos proceden de la model card del autor. La evaluación de marcha usa una aproximación 2D basada en una tabla de velocidades por comando, no el simulador MuJoCo, por lo que los resultados pueden diferir de la simulación real.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador LoRA ocupa unos 0,1 GB; el modelo base Qwen3.5-0.8B en fp16 requiere aproximadamente 1,6 GB, y en cuantización de 4 bits alrededor de 0,5-0,7 GB (estimación, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente para el modelo base en cuantización baja; para fp16 se recomienda 8 GB o más.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso en CPU con llama.cpp/Ollama si se convierte el modelo fusionado a GGUF.
-- Opciones de despliegue: transformers + PEFT (método oficial documentado), vLLM y TGI tras fusionar el adaptador con el modelo base, llama.cpp/Ollama mediante conversión a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; al tratarse de un modelo de 0,8B con salida de un solo token, la latencia esperada es baja, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en FP16 para el modelo base de 0,8 mil millones de parámetros, más el adaptador LoRA (tamaño no especificado).
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090); también CPU para inferencia puntual.
+- Cabe en GPU consumer sin problemas, e incluso en entornos integrados con cuantización de 4 bits (no documentada por el autor).
+- Opciones de despliegue: transformers con PEFT, llama.cpp u Ollama si se fusiona el adaptador con el base y se convierte a GGUF; vLLM y TGI son viables tras fusionar los pesos.
+- Latencia y throughput: no disponibles. Para una tarea de decisión de una letra, la latencia dominante es el preprocesado de la observación, no la generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| connectailab-rl-solo-build-h-v1-link01 | Adaptador LoRA sobre 0,8B | No disponible | Decisión de control por imitación de política PPO | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | LLM generalista | No disponible en la información | Hugging Face |
-| Cerebro PPO original (brain.json) | No aplica (política tabular/red pequeña) | No aplica | Política de RL pura | No disponible | Repositorio CONNECT TYCOON |
+| LINK-01 (este modelo) | 0,8 B + LoRA | No disponible | Decisión robótica discreta | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B (base) | 0,8 B | No disponible | Lenguaje general | No disponible | Hugging Face |
+| Política PPO brain.json (profesor) | No disponible | No aplica | Decisión robótica | No disponible | Repositorio del autor |
 
-No se dispone de comparativas con otros adaptadores de decisión robótica en la información proporcionada.
+No se conocen modelos públicos directamente comparables en la misma tarea (decisión robótica destilada en un LLM de 0,8 B); la comparación más cercana es con su propio modelo base y con la política PPO original.
 
 ## Limitaciones y advertencias
 
-- El modelo solo ha sido evaluado en la tarea `goto_target` del simulador LINK-01; no hay evidencia de generalización a otras tareas, robots o entornos.
-- La evaluación de caminata usa una aproximación 2D con tabla de velocidades, no el simulador MuJoCo completo; los resultados reales pueden diferir.
-- La tasa de coincidencia con el cerebro es del 82,2 %, lo que implica que en torno a un 18 % de las decisiones difieren de la política original.
-- El autor advierte explícitamente que es un modelo de investigación y educación sobre simulador y que debe revalidarse en cada robot y espacio antes de usarlo en el mundo real.
-- Riesgo de inyección de prompt: aunque el prompt de sistema indica tratar el estado como datos, un texto de estado malicioso podría intentar alterar la acción elegida.
-- Idioma de entrenamiento limitado al coreano; el rendimiento en otros idiomas no está documentado.
-- No apto para generación de texto libre, código, matemáticas ni tareas generales de lenguaje.
+- Modelo de investigación y educación: el autor advierte explícitamente que debe revalidarse en el robot y el espacio reales antes de cualquier uso físico.
+- Dominio muy restringido: solo resuelve la tarea `goto_target` con cinco acciones discretas; no generaliza a otras tareas ni a otros robots.
+- Evaluación aproximada: la marcha se puntúa con una tabla de velocidades 2D, no con MuJoCo, por lo que los resultados de éxito pueden no trasladarse al simulador real.
+- El refuerzo no mejora al aprendizaje supervisado en acierto (81,6 % frente a 82,2 %), lo que sugiere un margen de mejora limitado en la fase PPO.
+- Riesgo de alucinación en la salida: el modelo podría devolver letras fuera del conjunto de opciones o explicaciones no solicitadas si la instrucción no se respeta.
+- Idioma coreano y formato de instrucción muy específicos; fuera de ese formato el comportamiento no está caracterizado.
 - Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
+- Sin datos publicados sobre sesgos, robustez ante entradas adversariales ni comportamiento fuera de distribución.
 
 ## Enlaces
 
@@ -94,9 +91,9 @@ No se dispone de comparativas con otros adaptadores de decisión robótica en la
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Repositorio de código CONNECT TYCOON: https://github.com/wonseokjung/connect-tycoon
 - Notebook de Colab: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/link01_decision_model_colab.ipynb
+- Hub del desarrollador (SOLO BUILD-H): https://appssy3-art.github.io/solo-build-studio/
 - Simulador web de aprendizaje: https://www.ezerai.xyz/robot-lab/world/
 - Canal de YouTube CONNECT AI LAB: https://www.youtube.com/@CONNECT-AI-LAB
-- Canal de YouTube Solobuild: https://www.youtube.com/@solobuild.studio
+- Canal de YouTube SOLO BUILD: https://www.youtube.com/@solobuild.studio
 - AI CITY BUILDERS: https://www.aicitybuilders.com
 - Curso de RL de AI CITY BUILDERS: https://www.aicitybuilders.com/robot
-- Aplicación Soundcover: https://soundcover.shop

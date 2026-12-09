@@ -2,88 +2,107 @@
 
 ## Resumen
 
-Tegami-27B es un adaptador QLoRA (Low-Rank Adaptation con cuantización) desarrollado por alfaplus sobre el modelo base Qwen/Qwen3.8-27B, un transformer denso de 27 mil millones de parámetros. El adaptador está especializado en la redacción de correo electrónico empresarial japonés: aplica keigo (敬語) correcto, estructura completa del mensaje (件名, 宛名, 署名), distingue el registro interno del externo, respeta el ancho de línea de aproximadamente 30 caracteres de ancho completo y evita la sobre-formalización cuando se solicita un mensaje casual. Se puede indicar la instrucción en inglés o japonés; la salida siempre es correspondencia empresarial japonesa.
+Tegami-27B es un adaptador LoRA entrenado con QLoRA sobre el modelo base Qwen/Qwen3.8-27B, desarrollado por el usuario alfaplus. Su propósito es especializar al modelo en la redacción de correos electrónicos de negocios en japonés con registro formal correcto (keigo o 敬語), incluyendo bloque de destinatario (宛名), distinción de registro interno frente a externo, ajuste de línea a unos 30 caracteres de ancho completo y firma (署名). El adaptador busca resolver un problema concreto: que el modelo no convierta en exceso de formalidad mensajes casuales cuando no se requiere cortesía empresarial.
 
-La relevancia de este modelo radica en su enfoque de evaluación: incluye un eje "negativo" que penaliza la formalización excesiva de mensajes informales, algo que la mayoría de adaptadores de estilo no mide. Según la model card, el modelo base sin adaptador obtiene un 0% de acierto en la generación de correos con formato correcto, mientras que con el adaptador alcanza un 95,3% en escenarios dentro de la distribución de entrenamiento y un 88,2% en escenarios novedosos. El adaptador se distribuye bajo licencia Apache 2.0 y está pensado para su uso con el motor de inferencia nativo qw38 o cualquier framework compatible con PEFT.
+La relevancia del proyecto reside en su enfoque de evaluación mecánica: el autor publica el arnés de evaluación que produjo cada métrica, basado en comprobaciones de expresiones regulares y análisis sintáctico (doble keigo, formato de dirección, desajuste de registro, ancho de línea, contaminación markdown), sin juez LLM ni valoraciones subjetivas. El adaptador se distribuye bajo licencia Apache 2.0 y está pensado para ser utilizado con indicaciones en japonés, idioma en el que se entrenó íntegramente.
+
+El repositorio ocupa 0,5 GB y contiene únicamente los pesos del adaptador PEFT en formato safetensors, no el modelo base completo. El modelo base, Qwen3.8-27B, es un transformer de 27.000 millones de parámetros; el adaptador añade un delta de bajo rango sobre él. La fecha de creación del repositorio es el 30 de agosto de 2026 y la última actualización el 23 de octubre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/QLoRA sobre Qwen3.8-27B (transformer denso) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 27B) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Qwen3.8-27B) |
-| Tipos de cuantizacion | No disponible (adaptador PEFT; el modelo base admite cuantizacion 4-bit/8-bit) |
-| Idiomas soportados | Japones (salida), ingles y japones (instrucciones) |
+| Arquitectura | LoRA (QLoRA) sobre transformer Qwen3.8-27B |
+| Parametros totales | no disponible (adaptador PEFT; el modelo base declara 27B en su nombre) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.8-27B) |
+| Tipos de cuantizacion | no disponible (el adaptador se entrenó con QLoRA; el repo no detalla cuantizaciones de inferencia) |
+| Idiomas soportados | japonés (ja), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (adaptador PEFT, probablemente safetensors) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con QLoRA sobre el modelo base Qwen3.8-27B, un transformer causal denso de 27B parametros desarrollado por Alibaba. No se especifican en la informacion disponible los datos de entrenamiento (numero de tokens, composicion del dataset) ni el proceso de alineacion (RLHF, DPO, etc.). La model card indica que el entrenamiento incluye un eje "negativo" explicito: se penaliza la sobre-formalizacion de mensajes casuales, de modo que el adaptador no aplica keigo de forma indiscriminada.
+El adaptador es un LoRA de tipo PEFT entrenado mediante QLoRA sobre Qwen/Qwen3.8-27B. No se especifican en la información disponible el rango del adaptador, los módulos objetivo, la tasa de aprendizaje ni el número exacto de pasos de entrenamiento. El conjunto de datos de entrenamiento es enteramente en japonés y está compuesto por escenas de correo empresarial con pools de identidades (remitente y destinatario) separados entre entrenamiento, evaluación y conjuntos de prueba retenidos.
 
-La innovacion tecnica destacable es el harness de evaluacion mecanica incluido en el repositorio (`eval/jp_bizmail_check.py`), que realiza comprobaciones a nivel de regex y parseo sobre tres ejes: positivo (formato y keigo correctos), negativo (veto a la sobre-formalizacion) y preservacion (las capacidades generales de Q&A y razonamiento del modelo base se mantienen intactas). No se utilizan jueces LLM ni evaluaciones subjetivas.
+La innovación técnica principal no está en la arquitectura sino en el diseño de los datos y en el protocolo de evaluación. El autor documenta tres versiones del adaptador (v1.1, v1.2 y v1.3, esta última la publicada) y describe que el salto de calidad se logró corrigiendo los datos, no aumentando el rango del adaptador. Se introdujo un mecanismo para evitar la fabricación de identidades: el remitente se toma de un mensaje de sistema y, si no se proporciona, el modelo escribe 〇〇 como marcador de relleno; el destinatario recurre a fórmulas genéricas como 「ご担当者様」, 「各位」 o 「御中」 cuando no se da un nombre. Además, se entrenó una "axis negativa" explícita para que un mensaje casual no salga sobreformalizado. No se menciona el uso de RLHF ni DPO; el ajuste es supervisado sobre datos de correo.
 
 ## Capacidades
 
-- Generacion de correos empresariales japoneses completos: incluye 件名 (asunto), 宛名 (bloque de direccion), 署名 (firma) y cuerpo del mensaje.
-- Aplicacion correcta de keigo (敬語) con distincion entre lenguaje honorifico, humilde y cortes.
-- Distincion de registro interno (correo a un superior de la misma empresa) vs. externo (correo a un cliente), con las formulas de apertura y cierre adecuadas a cada caso.
-- Respeto del ancho de linea de aproximadamente 30 caracteres de ancho completo, comun en la correspondencia empresarial japonesa.
-- Correccion de errores de keigo en borradores existentes (tarea de proofreading, denominada M-rev en la model card).
-- Acepta instrucciones en ingles o japones; la salida siempre es en japones.
-- Preserva las capacidades generales de Q&A y razonamiento del modelo base (100% de preservacion segun la evaluacion del autor).
-- No sobre-formaliza mensajes casuales: un mensaje informal a un amigo no recibe tratamiento keigo (eje negativo al 100%).
+- Generación de correos electrónicos de negocios en japonés con estructura completa: asunto (件名), bloque de destinatario (宛名), cuerpo, lista de puntos y firma (署名).
+- Uso correcto de keigo (敬語), incluyendo la distinción entre lenguaje honorífico (尊敬語), humilde (謙譲語) y cortés (丁寧語).
+- Detección y corrección de doble keigo (二重敬語) en textos proporcionados por el usuario, con explicación de la corrección y propuesta de versión revisada.
+- Diferenciación de registro interno frente a externo (社内/社外), adaptando el grado de formalidad según el destinatario.
+- Ajuste de línea a aproximadamente 30 caracteres de ancho completo, adecuado para correo electrónico japonés.
+- No sobreformaliza mensajes casuales: la axis negativa mide que una comunicación informal no reciba tratamiento empresarial.
+- Conservación de capacidades generales: el autor reporta un 100% en la axis de preservación (preguntas y respuestas generales y razonamiento) tanto en el modelo base como con el adaptador.
+- Capacidad multilingüe limitada a japonés e inglés; el rendimiento declarado se centra en japonés.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Redaccion de correos de disculpa a clientes: el modelo genera un mensaje con la estructura completa (asunto, destinatario, cuerpo, firma) y el keigo adecuado para situaciones como errores de envio, retrasos o defectos de producto. Es adecuado porque el adaptador ha sido entrenado especificamente con escenarios de este tipo y mantiene un registro formal correcto sin caer en redundancias.
-- Comunicacion interna con superiores: para reportar solicitudes de clientes, pedir decisiones o informar de incidencias, el modelo produce correos internos con el registro adecuado (お疲れ様です, formulas de consulta) y sin exceso de keigo, que resultaria artificial en un contexto interno.
-- Correccion de borradores de correos: dado un texto con errores de keigo (por ejemplo, doble honorifico como お伺いさせていただきたい), el modelo identifica los fallos y propone una version corregida. La model card muestra que esta tarea pasa de 0/8 a 8/8 aciertos con el adaptador.
-- Generacion de respuestas a solicitudes de clientes: el modelo puede redactar respuestas formales a peticiones de cambio de fechas, consultas sobre pedidos o solicitudes de informacion, manteniendo el registro externo adecuado.
-- Estandarizacion de la comunicacion empresarial en equipos internacionales: dado que acepta instrucciones en ingles, un equipo no nativo puede generar correos japoneses correctos sin depender de un hablante nativo, lo que reduce errores de protocolo en la comunicacion con clientes japoneses.
-- Automatizacion de plantillas de correo en sistemas CRM o de atencion al cliente: el adaptador puede integrarse en pipelines de generacion de correos para producir mensajes con formato consistente y keigo correcto, reduciendo la revision manual.
+- Redacción de correos internos de escalado: el adaptador genera un mensaje a un superior para reportar una solicitud de un cliente y pedir decisión, con asunto, contexto, puntos clave y fecha límite, como se muestra en el ejemplo de la model card con la solicitud de adelanto de entrega del equipo QC-70.
+- Corrección de keigo en comunicaciones externas: se le pasa un borrador y devuelve las correcciones de doble keigo con explicación gramatical y el texto revisado, útil para departamentos sin revisores nativos.
+- Comunicaciones con clientes y proveedores: redacción de correos de respuesta a solicitudes comerciales manteniendo el registro externo y las fórmulas de cortesía adecuadas (お世話になっております, 恐れ入りますが).
+- Plantillas de correo para equipos de ventas: generación de mensajes con bloque de destinatario y firma consistentes, reduciendo la variabilidad entre empleados.
+- Formación lingüística interna: uso del adaptador como herramienta didáctica para mostrar la diferencia entre un mensaje casual y uno empresarial, aprovechando la axis negativa que impide sobreformalizar.
+- Automatización de notificaciones internas: generación de avisos y reportes internos con formato de correo japonés a partir de datos estructurados, siempre que se proporcione el remitente mediante mensaje de sistema.
+- Localización de comunicaciones corporativas: adaptación de mensajes en inglés a correo empresarial japonés con registro correcto, dado el soporte declarado de ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-La model card no reporta benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), sino metricas propias del autor obtenidas con el harness de evaluacion mecanica `eval/jp_bizmail_check.py`. Los resultados, con decodificacion greedy y dos conjuntos de test reservados, son los siguientes:
+Resultados publicados por el autor, con decodificación greedy y evaluación mediante `eval/jp_bizmail_check.py`, que incluye una comprobación de fabricación de identidades (cualquier nombre de persona o empresa que no aparezca en la entrada cuenta como fallo).
 
-| Eje | Que comprueba | Base Qwen3.8-27B | + Tegami LoRA |
-|---|---|---|---|
-| Positivo (in-distribution) | keigo + formato de correo correcto | 0,0% | 95,3% |
-| Positivo (escenarios novedosos) | igual, en escenarios no vistos en entrenamiento | 0,0% | 88,2% |
-| Negativo (veto) | un mensaje casual no se sobre-formaliza | 80-100% | 100% |
-| Preservacion | Q&A y razonamiento general siguen funcionando | 100% | 100% |
+| Eje | Qué comprueba | Qwen3.8-27B base | + LoRA Tegami |
+|---|---|---:|---:|
+| Positivo, en distribución | keigo y formato de correo correctos, sin nombres inventados | 15,6% | 86,7% |
+| Positivo, escenarios nuevos | igual, sobre escenas no vistas | 0,0% | 76,5% |
+| Negativo (veto) | un mensaje casual no se sobreformaliza | 80–94% | 100% |
+| Preservación | preguntas generales y razonamiento siguen funcionando | 100% | 100% |
+| Identidades fabricadas | nombres de empresa o persona inventados (menor es mejor) | 0 | 2/45 y 1/24 |
 
-Nota: el conjunto in-distribution incluye 70 sondas (`eval_probes`) y un conjunto disjunto (`eval_disjoint`); el conjunto de escenarios novedosos incluye 24 sondas (`wild2_probes`) disjunto del entrenamiento y de los otros conjuntos. La tarea de proofreading (M-rev) pasa de 0/8 a 8/8 aciertos in-distribution.
+Evolución entre versiones del adaptador (fabricaciones contadas como fallos):
+
+| Métrica | v1.1 | v1.2 | v1.3 (esta versión) |
+|---|---:|---:|---:|
+| Positivo en distribución | 55,6% | 73,3% | 86,7% |
+| Identidades fabricadas (en distribución / wild2) | 23 / 11 | 13 / 5 | 2 / 1 |
+
+Los conjuntos de prueba son `eval_probes` (72 casos) y `eval_disjoint` para el eje en distribución, y `wild2_probes` (24 casos) para escenarios nuevos, disjuntos del entrenamiento, de la evaluación y del primer conjunto retenido. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un adaptador LoRA sobre un modelo base de 27B, la VRAM depende principalmente del modelo base. En FP16 se necesitan aproximadamente 54 GB; en 8-bit unos 27 GB; en 4-bit unos 14-16 GB. El adaptador anade un consumo minimo adicional (del orden de cientos de MB).
-- GPU recomendadas: para FP16, una A100 80GB o H100; para 8-bit, una RTX 4090 (24GB) o A6000; para 4-bit, una RTX 3090/4090 o similar con 16-24GB.
-- Si cabe en GPU de consumo: si, con cuantizacion 4-bit del modelo base, cabe en una RTX 3090 o RTX 4090 (24GB). Con 8-bit, tambien cabe en 24GB, aunque con margen ajustado.
-- Opciones de despliegue: al ser un adaptador PEFT, se puede cargar con la libreria `peft` de Hugging Face sobre el modelo base. Tambien es compatible con el motor de inferencia nativo qw38 (repositorio L1aoXingyu/qw38) y con frameworks como vLLM o TGI si soportan PEFT. Para despliegue local ligero, se puede usar llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se exporta a GGUF.
-- Latencia y throughput: no disponible en la informacion proporcionada. Depende del hardware y del motor de inferencia utilizado.
+- El adaptador LoRA ocupa 0,5 GB en disco; requiere cargar además el modelo base Qwen3.8-27B, por lo que la VRAM necesaria es la del modelo base, no la del adaptador.
+- VRAM estimada para inferencia del modelo base: no disponible en la información proporcionada; depende de la cuantización elegida y del backend.
+- GPU recomendadas: no disponible; al tratarse de un modelo de 27B, se requiere hardware de gama alta o cuantización agresiva para GPU de consumo, pero la información no detalla modelos concretos.
+- No se confirma que quepa en GPU de consumo con las cuantizaciones habituales; el autor no publica estimaciones de VRAM.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga con la librería `peft` sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre otros adaptadores LoRA especificamente entrenados para correo empresarial japones con los que comparar directamente. La comparacion mas relevante es contra el modelo base sin adaptador, cuyos resultados se muestran en la tabla de benchmarks: el base obtiene un 0% en formato de correo correcto, mientras que con el adaptador alcanza 95,3% in-distribution. En cuanto a modelos de tamano similar, Qwen3.8-27B compite con otros modelos densos de 27B (por ejemplo, Llama 3.1 8B o Mistral 7B no son comparables por tamano; modelos como Yi-34B o Gemma 2 27B podrian ser alternativas, pero no se dispone de datos de rendimiento en esta tarea especifica). No se puede establecer una comparativa cuantitativa con datos fiables.
+No se dispone de información sobre adaptadores LoRA comparables de correo empresarial japonés en la documentación proporcionada. La comparación más directa disponible es con el propio modelo base sin adaptador, que se incluye en la tabla de benchmarks anterior.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tegami-27B (adaptador) | no disponible (base 27B) | no disponible | Apache 2.0 | Hugging Face, 32 descargas |
+| Qwen3.8-27B (base) | 27B (según nombre) | no disponible | no disponible en esta ficha | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autonomo: requiere descargar y cargar el modelo base Qwen3.8-27B, lo que implica un coste de almacenamiento y VRAM considerable.
-- Especializado exclusivamente en correo empresarial japones: no esta disenado para otros generos textuales en japones (literatura, conversacion informal, documentacion tecnica) y su rendimiento fuera de este dominio no esta evaluado.
-- Datos de entrenamiento no publicados: no se especifica la composicion del dataset, el volumen de datos ni el proceso de curado, lo que dificulta evaluar posibles sesgos o limitaciones de cobertura.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede inventar nombres de empresas, personas o datos de contacto en los correos generados. En el ejemplo de la model card se observan nombres ficticios (株式会社大和物流, 田中様) que el modelo ha generado de forma plausible pero no verificada.
-- Sesgos potenciales: al estar entrenado sobre correos empresariales japoneses, puede reflejar convenciones de jerarquia y protocolo propias de la cultura corporativa japonesa, que no siempre son aplicables o deseables en otros contextos.
-- Modelo reciente y sin adopcion: tiene 0 descargas y 0 likes en Hugging Face, por lo que no hay evidencia de uso en produccion ni retroalimentacion de la comunidad.
-- La evaluacion del autor es mecanica y propia: los resultados (95,3%, 88,2%, etc.) provienen de un harness disenado por el propio autor y no han sido validados por terceros ni comparados con benchmarks estandar.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B puede tener sus propias condiciones de uso que deben verificarse.
+- Fabricación residual de nombres de empresa: si la indicación no nombra al cliente, el modelo puede inventar uno. El autor lo reconoce como límite conocido y recomienda nombrar siempre la empresa. Se midieron 2 fabricaciones en 45 casos en distribución y 1 en 24 en el conjunto wild2.
+- El rendimiento está medido exclusivamente en japonés; el soporte de inglés se declara pero no se cuantifica.
+- Los resultados proceden del arnés de evaluación del propio autor, con comprobaciones mecánicas de expresiones regulares y análisis sintáctico; no hay evaluación por jueces LLM ni benchmarks estándar independientes.
+- Las métricas de la axis positiva en escenarios nuevos (76,5%) son inferiores a las de en distribución (86,7%), lo que indica degradación ante escenas no vistas.
+- Riesgo de alucinación en contenido factual del correo (fechas, cifras, nombres de productos) no evaluado por el arnés, que solo comprueba formato, keigo y fabricación de identidades.
+- El adaptador requiere el modelo base Qwen3.8-27B; la licencia Apache 2.0 del adaptador no exime de verificar la licencia del modelo base para uso comercial.
+- El número de descargas (32) y de likes (0) es bajo, por lo que no hay validación comunitaria amplia del comportamiento en producción.
+- No se documentan sesgos específicos más allá de los derivados de los datos de entrenamiento en japonés empresarial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alfaplus/tegami-27B-qw38
-- Repositorio del motor de inferencia qw38: https://github.com/L1aoXingyu/qw38
-- Otro modelo del mismo autor (alfa-evil-qwen3.8-27b): https://huggingface.co/alfaplus/alfa-evil-qwen3.8-27b
-- Informacion general sobre Qwen 3.8 (27B y 2.4T MoE): https://singularitymoments.com/qwen-3-8-ai-models/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Figura de anatomía del correo: https://huggingface.co/alfaplus/tegami-27B-qw38/resolve/main/assets/fig1-anatomy.png
+- Figura de evaluación: https://huggingface.co/alfaplus/tegami-27B-qw38/resolve/main/assets/fig2-evaluation.png

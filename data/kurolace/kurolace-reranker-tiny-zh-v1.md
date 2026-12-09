@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Kurolace Reranker Tiny ZH v1 es un modelo de reranking (cross-encoder) en chino, desarrollado por el usuario independiente kurolace, disenado especificamente para despliegue en dispositivo (movil y CPU). Se construye sobre el encoder BAAI/bge-small-zh-v1.5 y anade una cabeza de clasificacion para puntuar pares consulta-documento, con 23.954.433 parametros totales y un peso cuantizado INT8 de solo 23,2 MB.
+Kurolace Reranker Tiny ZH v1 es un modelo de reranking (cross-encoder) en chino, desarrollado por kurolace, disenado especificamente para despliegue en dispositivos moviles y sistemas de memoria de companero con recursos muy limitados. Se construye sobre el backbone BAAI/bge-small-zh-v1.5 y consta de tan solo 23,95 millones de parametros, lo que lo convierte en uno de los rerankers mas pequenos disponibles para la tarea de text-ranking en chino.
 
-El modelo resuelve dos problemas concretos en pipelines RAG y de memoria de companero (companion AI): el reordenamiento fino (Stage-2) de candidatos recuperados en una primera fase, y la funcion de compuerta para rechazar cambios de tema no relacionados (evitar falsos positivos de recuperacion). Esta pensado para ejecutarse en CPU de movil con latencia de decenas de milisegundos.
+El modelo aborda dos problemas concretos: la trampa de alta coincidencia lexica con significado opuesto (pares con muchas palabras en comun pero semantica contradictoria) y el reordenamiento de contextos largos en conversaciones multi-turno. Para ello combina un cross-encoder de 4 capas con destilacion de dos profesores de mayor tamano (Qwen3-Reranker-4B y bge-reranker-v2-m3) sobre datos exclusivamente publicos.
 
-Es relevante por su enfoque de destilacion desde profesores grandes (Qwen3-Reranker-4B y bge-reranker-v2-m3) hacia un modelo diminuto de 4 capas, con licencia Apache-2.0 y entrenamiento exclusivamente sobre datos publicos. Su contexto de entrada se trunca a 384 tokens, coherente con su uso como reranker de fragmentos cortos.
+Su relevancia actual radica en el nicho de la IA en dispositivo (on-device AI): ofrece pesos en ONNX INT8 de solo 23,2 MB, con latencias de 34,9 ms para reordenar 15 fragmentos en CPU de 4 hilos, y una estrategia de omision condicionada por margen (Margin-Gated Skip) que evita entre el 41,1% y el 48,0% de las peticiones de reranking en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (cross-encoder), 4 capas |
+| Arquitectura | Cross-encoder basado en BERT (4 capas), derivado de BAAI/bge-small-zh-v1.5 |
 | Parametros totales | 23.954.433 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 384 tokens (truncacion indicada en el ejemplo de uso) |
-| Tipos de cuantizacion | FP32 (safetensors), ONNX FP16, ONNX INT8 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 384 tokens (max_length usado en inferencia; no se especifica el maximo de entrenamiento) |
+| Tipos de cuantizacion | FP32 (safetensors), FP16 (ONNX), INT8 (ONNX) |
 | Idiomas soportados | chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch FP32), ONNX (FP16 e INT8) |
+| Formato de pesos | safetensors, ONNX (fp16 e int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en BAAI/bge-small-zh-v1.5, con 4 capas y una cabeza de clasificacion por secuencia (text-classification) que produce un logit de relevancia por par consulta-documento. La entrada sigue el formato estandar BERT `[CLS] query [SEP] doc [SEP]` con `token_type_ids` (0 para consulta, 1 para documento) y truncacion a 384 tokens.
+El modelo es un cross-encoder de 4 capas construido sobre el backbone de BAAI/bge-small-zh-v1.5, con una cabeza de clasificacion de secuencias que produce un logit de relevancia por par (consulta, documento). La arquitectura shallow (4 capas) es intencionada: reduce el coste computacional para permitir inferencia en CPU movil, a costa de capacidad de representacion frente a cross-encoders mas profundos.
 
-El entrenamiento se realizo por destilacion desde dos profesores: Qwen/Qwen3-Reranker-4B y BAAI/bge-reranker-v2-m3, sobre 29.684 slates publicos de 4 vias y 32.000 pares de contraste lexico duro LCQMC sin fuga de datos. El autor declara que no se usaron filas de conversaciones privadas. Los datos publicos citados incluyen NaturalConv, SoulChat, PsyQA, LCQMC y LCCC. No se especifica el numero total de tokens de entrenamiento ni si hubo RLHF/DPO.
+El entrenamiento combina destilacion de dos profesores (Qwen/Qwen3-Reranker-4B y BAAI/bge-reranker-v2-m3) sobre 29.684 slates publicos de 4 vias, con un 12% de senuelos adversariales de emojis y frases gancho para desensibilizar el modelo frente a coincidencias superficiales. Ademas, se anaden 32.000 pares de contraste lexico duro de LCQMC sin fuga de datos (zero-leakage). No se menciona el uso de RLHF o DPO. La innovacion operativa destacable es el esquema Margin-Gated Skip, que decide dinamicamente si invocar el reranker segun la separacion de puntuaciones de la etapa de recuperacion previa.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento en chino mediante cross-encoder, devolviendo un logit de relevancia.
-- Reordenamiento fino (Stage-2) de candidatos recuperados por un modelo de embedding de primera fase.
-- Compuerta de rechazo de cambio de tema: umbral recomendado de logit < -2.0 para descartar candidatos no relacionados.
-- Puntuacion de memoria a largo plazo compuesta (combinacion de similitud bi-encoder y reranker).
-- Inferencia en CPU de movil con ONNX Runtime INT8.
-- No soporta tool calling, function calling ni razonamiento multi-paso; es un modelo de clasificacion, no generativo.
-- Capacidad multilingue limitada al chino.
+- Reranking de pares consulta-documento en chino mediante cross-encoder.
+- Discriminacion de trampas de alta coincidencia lexica con semantica opuesta (evaluado en el conjunto HardTrap de LCQMC).
+- Reordenamiento de contextos largos de conversacion multi-turno para sistemas de memoria.
+- Ejecucion en dispositivo: ONNX INT8 de 23,2 MB apto para Android y CPU movil.
+- Inferencia por lotes (micro_batch=4) con latencias de decenas de milisegundos.
+- Integracion con pipelines RAG como etapa de reordenamiento (Stage-2) tras un retriever denso.
+- Compatibilidad con text-embeddings-inference y endpoints (segun tags).
+- No soporta tool calling, function calling, agentes, vision ni audio (no documentado).
 
 ## Casos de uso
 
-- RAG en chino sobre dispositivo: reordenar el Top-15 de fragmentos recuperados por un bi-encoder antes de pasarlos al generador, con latencia de 42,7 ms para frases cortas en CPU de 4 hilos.
-- Memoria de agente conversacional: puntuar recuerdos a largo plazo almacenados y seleccionar los mas relevantes para el contexto actual, combinando similitud bi-encoder (0,40) y reranker (0,60) segun la receta del autor.
-- Compuerta anti-alucinacion por cambio de tema: descartar recuperaciones cuando el logit cae por debajo de -2,0, evitando inyectar contexto irrelevante en el prompt.
-- Atencion al cliente en chino embebida en movil: filtrar respuestas de una base de conocimiento sin conexion a servidor, gracias al peso INT8 de 23,2 MB.
-- Busqueda semantica local en aplicaciones moviles: reordenar resultados de busqueda interna en chino con inferencia offline.
-- Filtrado de pares en pipelines de datos: usar el logit como criterio de calidad para descartar pares consulta-documento poco relacionados en la construccion de datasets.
-- Moderacion de relevancia en asistentes de companero (companion AI): decidir si una entrada del usuario sigue el hilo de la conversacion o abre un tema nuevo.
+- Reordenamiento en RAG movil: actuar como segunda etapa tras un retriever denso en aplicaciones Android, usando el ONNX INT8 de 23,2 MB para reordenar los 15 mejores fragmentos en 34,9 ms en CPU de 4 hilos.
+- Memoria de companero conversacional: reordenar recuerdos de un asistente personal en dispositivos con recursos limitados, aprovechando el filtro Margin-Gated Skip para evitar el 41,1%-48,0% de las peticiones de reranking.
+- Filtrado de trampas lexicas en busqueda: descartar documentos con alta coincidencia de palabras pero significado opuesto, gracias al entrenamiento con pares de contraste duro de LCQMC.
+- Reordenamiento de historial en dialogos multi-turno: mejorar la recuperacion de turnos relevantes en conversaciones largas, con ganancias documentadas en NaturalConv y LCCC.
+- Despliegue en el borde sin GPU: servir el modelo en navegador o movil mediante ONNX Runtime, sin necesidad de acelerador dedicado.
+- Pre-filtrado en pipelines de atencion al cliente en chino: reducir el coste de reranking en produccion aplicando el modelo solo cuando la etapa previa no separa claramente las puntuaciones.
+- Complemento de retrievers densos: combinarse con los modelos de embedding de kurolace (kurolace-embed-base-zh-v1, kurolace-embed-small-zh-v1/v1.1) para mejorar la precision de recuperacion en sistemas de memoria.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| Memoria compuesta (3B-Sent + TinyRR, 0,40 Bi + 0,60 RR) Top-1 | 10/10 (MRR 1,0000) |
-| Memoria compuesta, baseline bge-small | 5/10 (MRR 0,6256) |
-| Dialogo multiturno no visto (0,45 Bi + 0,55 RR) Top-1 | 61,5% |
-| Dialogo multiturno no visto Top-5 | 84,6% (MRR 0,7234) |
-| NaturalConv R@1 | 37,0% |
-| SoulChat R@1 | 20,0% |
-| PsyQA R@1 | 84,3% |
-| LCQMC AUC (reranker puro) | 0,8852 |
-| Compuerta de rechazo ROC-AUC | 0,9426 |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| LCQMC HardTrap (981 pares) | ROC-AUC | 0,7164 |
+| LCQMC HardTrap | TPR@FPR5% | 18,56% |
+| D1 PsyQA Stage-2 (con kurolace-base) | R@1 / R@5 / MRR | 74,40% / 85,60% / 0,7941 |
+| D3 NaturalConv (Iso 0,75u/0,25a) | R@1 / R@5 | 30,93% / 60,70% |
+| D3 LCCC | R@1 | 21,88% |
+| D7 Margin-Gated Skip | Peticiones omitidas / R@5 retenido | 41,1%-48,0% / 92,8%-99,0% |
+| Latencia CPU 4 hilos (Top-15, batch=4) | ms | 34,9 |
+| Latencia CPU 4 hilos (b=15) | ms | 39,6 |
 
-Latencia declarada en CPU de 4 hilos con micro-batch=4: 42,7 ms para 15 memorias de una frase y 68,2 ms para 15 fragmentos de chat.
+Comparativas citadas en la model card: en LCQMC HardTrap supera a Qwen3-Embedding-0.6B FP16 (0,6667) e INT8 (0,6134); en D1 PsyQA supera a Qwen3-0.6B FP16 (58,20%) por 16,2 puntos porcentuales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP32 (peso de 91,4 MB); el modelo cabe en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. En GPU, cualquier tarjeta desde una GTX 1050 en adelante es suficiente.
-- Cabe en GPU consumer (RTX 3060, RTX 4090, etc.) con margen amplio.
-- Despliegue: transformers (PyTorch), ONNX Runtime (FP16 e INT8), text-embeddings-inference (tag `text-embeddings-inference`), endpoints compatibles. No se menciona soporte explicito de vLLM, llama.cpp u Ollama.
-- Latencia: 42,7-68,2 ms para Top-15 en CPU movil de 4 hilos con INT8; en GPU la latencia seria muy inferior, aunque no se publican cifras.
+- VRAM estimada: inferior a 1 GB en FP32 (pesos de 91,4 MB); aproximadamente 46 MB en ONNX FP16 y 23,2 MB en ONNX INT8.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (RTX 3060 o superior) es sobredimensionada para este modelo.
+- Cabe en cualquier GPU consumer y en CPUs moviles de 4 hilos.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime (FP16/INT8), text-embeddings-inference.
+- Latencia: 34,9 ms para reordenar 15 fragmentos en CPU de 4 hilos con micro_batch=4; 39,6 ms con batch de 15.
+- Throughput: no disponible de forma explicita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Despliegue movil | Rendimiento (LCQMC HardTrap) |
 |---|---|---|---|---|---|
-| kurolace-reranker-tiny-zh-v1 | 23,95 M | 384 | zh | Apache-2.0 | Cross-encoder INT8 de 23,2 MB, orientado a movil |
-| BAAI/bge-reranker-v2-m3 | no disponible | no disponible | multilingue | Apache-2.0 | Profesor de destilacion; mayor tamano y coste |
-| Qwen/Qwen3-Reranker-4B | 4 B (aprox.) | no disponible | multilingue | Apache-2.0 | Profesor de destilacion; requiere GPU |
-| BAAI/bge-small-zh-v1.5 | 24 M (aprox.) | no disponible | zh | MIT | Modelo base; usado como bi-encoder en la comparativa del autor |
+| kurolace-reranker-tiny-zh-v1 | 23,95 M | 384 | Apache-2.0 | Si (INT8 23,2 MB) | ROC-AUC 0,7164 |
+| Qwen3-Embedding-0.6B (FP16) | 0,6 B | no disponible | Apache-2.0 | Limitado | ROC-AUC 0,6667 |
+| Qwen3-Embedding-0.6B (INT8) | 0,6 B | no disponible | Apache-2.0 | Parcial | ROC-AUC 0,6134 |
+| BAAI/bge-reranker-v2-m3 | no disponible | no disponible | Apache-2.0 | No | no disponible (profesor de destilacion) |
 
 ## Limitaciones y advertencias
 
-- Solo soporta chino; no es adecuado para otros idiomas.
-- Ventana de contexto de 384 tokens: los documentos mas largos se truncan, lo que puede degradar la puntuacion.
-- Es un modelo de clasificacion, no generativo: no produce texto, solo logits de relevancia.
-- Riesgo de sesgo heredado de los datos publicos de entrenamiento (NaturalConv, SoulChat, PsyQA, LCQMC, LCCC) y de los profesores de destilacion.
-- El umbral de rechazo (-2,0) es una recomendacion del autor y debe calibrarse por caso de uso; un umbral mal ajustado produce falsos rechazos o falsos positivos.
-- Aunque la licencia es Apache-2.0, el autor indica que esta pensado principalmente para investigacion, aprendizaje y proyectos personales de companion AI; conviene revisar las condiciones de los datos de entrenamiento para uso comercial.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: sin validacion externa de la comunidad.
-- No se han publicado resultados de benchmarks independientes; las cifras provienen de la model card del autor.
+- Solo soporta chino; no se ha validado su rendimiento en otros idiomas.
+- Ventana de contexto de 384 tokens, insuficiente para documentos largos sin truncado.
+- Arquitectura de solo 4 capas: en asociaciones metaforicas muy cortas sin solapamiento lexico (caso D6), el autor recomienda usar un modelo base de mayor profundidad en lugar de este reranker.
+- Riesgo de alucinacion no aplicable directamente (es un clasificador de relevancia, no generativo), pero puede producir puntuaciones erroneas en dominios fuera de distribucion.
+- Sesgos: entrenado con datos publicos chinos (LCQMC, LCCC, PsyQA, NaturalConv, SoulChat); puede heredar sesgos de esos corpus.
+- Licencia Apache-2.0 permite uso comercial, pero se debe mantener la atribucion al modelo base BAAI/bge-small-zh-v1.5 (MIT) y a los profesores de destilacion.
+- El rendimiento publicado procede de la suite del propio autor; no se han verificado de forma independiente.
+- El esquema Margin-Gated Skip requiere umbrales calibrados (Top1 < 0,78 o Gap < 0,14) que pueden no transferirse a otros dominios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kurolace/kurolace-reranker-tiny-zh-v1
-- Repositorio del autor (arquitectura, scripts ONNX y guia de portado a movil): https://github.com/bxybfy-hash/kurolace-memory-models
+- Repositorio de benchmarks y guia on-device: https://github.com/bxybfy-hash/kurolace-memory-models
 - Modelo base: https://huggingface.co/BAAI/bge-small-zh-v1.5
-- Profesor de destilacion: https://huggingface.co/Qwen/Qwen3-Reranker-4B
-- Profesor de destilacion: https://huggingface.co/BAAI/bge-reranker-v2-m3
+- Profesor de destilacion 1: https://huggingface.co/Qwen/Qwen3-Reranker-4B
+- Profesor de destilacion 2: https://huggingface.co/BAAI/bge-reranker-v2-m3
+- Modelo de embedding complementario: https://huggingface.co/kurolace/kurolace-embed-base-zh-v1
+- Modelo de embedding complementario: https://huggingface.co/kurolace/kurolace-embed-small-zh-v1
+- Modelo de embedding complementario: https://huggingface.co/kurolace/kurolace-embed-small-zh-v1.1

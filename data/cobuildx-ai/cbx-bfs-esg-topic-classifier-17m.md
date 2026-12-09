@@ -2,94 +2,93 @@
 
 ## Resumen
 
-El cbx-bfs-esg-topic-classifier-17M es un clasificador de texto en inglés especializado en temática ESG (ambiental, social y de gobernanza), desarrollado por CobuildX-AI. Se construye sobre el encoder Ettin de 17 millones de parámetros (jhu-clsp/ettin-encoder-17m) y añade tres cabezas de clasificación que devuelven, para un pasaje dado, el conjunto de temas ESG que trata de forma sustantiva, el tema principal y la orientación del contenido (adverso, positivo, neutro o mixto).
+cbx-bfs-esg-topic-classifier-17M es un clasificador de texto en ingles especializado en tematica ESG (ambiental, social y de gobernanza), desarrollado por CobuildX-AI. Recibe un pasaje de prosa —un parrafo de memoria anual, una declaracion proxy, una nota de prensa regulatoria o una noticia financiera— y devuelve tres salidas: el conjunto de temas ESG que el pasaje trata de forma sustantiva (hasta 15 posibles), el tema principal y la orientacion del pasaje (adverso, positivo, neutro o mixto).
 
-El modelo resuelve un problema concreto del sector financiero y regulatorio: la necesidad de etiquetar automáticamente grandes volúmenes de documentos corporativos (memorias anuales, declaraciones de proxy, comunicados de reguladores, notas de crédito) según 15 categorías ESG definidas con precisión. Su tamaño reducido (16,8 millones de parámetros, repositorio de 0,1 GB) permite desplegarlo en CPU o GPU de forma económica, lo que lo hace atractivo para pipelines de análisis documental a escala.
+El modelo parte del encoder Ettin de 17M de parametros (jhu-clsp/ettin-encoder-17m) y anade tres cabezas de clasificacion. Con 16.806.435 parametros reales y un repositorio de 0,1 GB, esta pensado para inferencia de bajo coste en CPU o GPU, con un contexto maximo de 512 tokens. Resulta relevante para equipos que necesitan etiquetar grandes volumenes de documentos financieros y regulatorios sin depender de modelos generativos grandes ni de APIs externas.
 
-Es relevante ahora porque la divulgación ESG se ha vuelto obligatoria en múltiples jurisdicciones y el volumen de texto a procesar supera la capacidad de revisión manual. El modelo ofrece una alternativa ligera y de licencia Apache-2.0 frente a soluciones propietarias, con métricas de evaluación publicadas sobre conjuntos de test separados por empresas y por reguladores no vistos en entrenamiento.
+La version publicada se complementa con una variante de 68M parametros del mismo autor. La licencia es Apache-2.0 y el modelo esta disponible unicamente en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT/Ettin), con tres cabezas de clasificación |
+| Arquitectura | Transformer encoder (Ettin, base jhu-clsp/ettin-encoder-17m) con tres cabezas de clasificacion |
 | Parametros totales | 16.806.435 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (el texto más largo se trunca) |
-| Tipos de cuantizacion | No disponible (pesos safetensors en precisión original; no se documentan versiones GGUF ni cuantizadas) |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (el texto mas largo se trunca) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder Ettin de 17 millones de parámetros (jhu-clsp/ettin-encoder-17m), una arquitectura transformer de tipo encoder con atención bidireccional, y le añade tres cabezas: una para clasificación multi-etiqueta de 15 temas ESG, otra para el tema principal y otra para la orientación (adverso, positivo, neutro, mixto). El modelo lee como máximo 512 tokens por pasaje; los textos más largos se truncan y se marca el campo `"truncated": True`. Los pasajes de entrenamiento tenían entre 75 y 250 palabras aproximadamente.
+El modelo es un encoder transformer de tipo Ettin de 17M de parametros con tres cabezas: una multi-etiqueta para los 15 temas ESG, una de tema principal y una de orientacion (adverso, positivo, neutro, mixto). El umbral por defecto de la cabeza multi-etiqueta es 0,63, ajustado sobre validacion para micro F1; es configurable para priorizar recall o precision. La implementacion carga el checkpoint sobre `meta` y asigna los pesos en CPU antes de mover el modelo al dispositivo elegido. Se leen como maximo 512 tokens y el pipeline devuelve un indicador `truncated` cuando el pasaje excede esa longitud.
 
-El entrenamiento se realizó sobre 12.030 pasajes: 10.870 pasajes reales en inglés de 2019 a 2026 (presentaciones 10-K, 20-F y proxy de SEC EDGAR de unas 1.200 empresas; comunicados del Departamento de Justicia de EE. UU., SEC, Reserva Federal y FDIC, GOV.UK y la Comisión Europea) más 1.160 pasajes generados con nombres inventados para temas con pocos ejemplos y negativos difíciles. Las etiquetas siguen una guía de anotación escrita con definiciones de temas, reglas de frontera y reglas de tema principal y orientación. Cada pasaje fue etiquetado de forma independiente por dos LLM (gpt-5.4-mini y Claude Haiku 5.5); los desacuerdos, junto con una auditoría del 10% de los acuerdos, fueron resueltos por Claude Sonnet 5.5. En la mitad de los pasajes de entrenamiento se enmascararon nombres de agencias y tribunales. No se documenta el uso de RLHF ni DPO.
+El entrenamiento uso 12.030 pasajes para entrenamiento y validacion: 10.870 pasajes reales en ingles de 2019 a 2026 (presentaciones 10-K, 20-F y proxy de unas 1.200 empresas en SEC EDGAR, comunicados del Departamento de Justicia, la SEC, la Reserva Federal y la FDIC de EE. UU., GOV.UK y la Comision Europea) mas 1.160 pasajes generados con nombres inventados para temas con pocos ejemplos y negativos dificiles. En la mitad de los pasajes de entrenamiento se enmascararon nombres de agencias y tribunales; aplicar ese enmascaramiento en test cambia el micro F1 en 0,001, lo que indica que el modelo no depende de esas entidades. Las etiquetas siguen una guia de anotacion escrita (la model card la menciona pero no se detalla en la informacion disponible). No se indica en la informacion disponible si hubo RLHF, DPO u otra fase de alineacion.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de 15 temas ESG: E01 emisiones y clima, E02 energía y transición, E03 agua, E04 contaminación y residuos, E05 naturaleza y uso del suelo, S01 derechos y condiciones laborales, S02 salud y seguridad en el trabajo, S03 protección del cliente y trato justo, S04 seguridad y calidad de producto, S05 privacidad y ciberseguridad, S06 impacto comunitario y acceso, G01 responsabilidad del consejo y directivos, G02 ética y anticorrupción, G03 integridad del reporting y transparencia, G04 finanzas e inversión responsable.
-- Identificación del tema principal (`primary`), con `N00` cuando el pasaje no trata ningún tema ESG de forma sustantiva.
-- Clasificación de orientación: `adverse` (daños, violaciones, alegaciones, sanciones), `positive` (medidas o resultados concretos), `neutral` (políticas, declaraciones de riesgo, regulación explicada) o `mixed`.
-- Procesamiento por lotes: el método `classify` acepta una lista de pasajes además de un pasaje individual.
-- Umbral configurable: el valor por defecto es 0,63, ajustado en validación para micro F1; se puede modificar para intercambiar recall por precisión.
-- Ejecución en CPU o GPU.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking; es exclusivamente un clasificador de texto.
+- Clasificacion multi-etiqueta de tematica ESG sobre 15 categorias: cinco ambientales (E01-E05), seis sociales (S01-S06) y cuatro de gobernanza (G01-G04).
+- Identificacion del tema principal del pasaje, con la etiqueta `N00` cuando no hay tema.
+- Clasificacion de orientacion: `adverse` (danos, infracciones, alegaciones, sanciones), `positive` (medidas o resultados concretos), `neutral` (politicas, declaraciones de riesgo, normativa explicada) y `mixed`.
+- Distincion entre mencionar un tema y tratarlo de forma sustantiva: un tema solo se activa si el pasaje dice algo relevante sobre el.
+- Procesamiento por lotes: `classify` acepta una lista de pasajes ademas de un unico texto.
+- Umbral de decision ajustable para equilibrar precision y recall.
+- Inferencia en CPU o GPU.
+- No soporta tool calling, agentes, vision ni audio; es un modelo de extraccion de caracteristicas y clasificacion, no generativo.
 
 ## Casos de uso
 
-- Triaje de memorias anuales y presentaciones 10-K: el modelo procesa párrafos de informes corporativos y devuelve los temas ESG tratados y su orientación, lo que permite filtrar secciones relevantes antes de la revisión humana. Es adecuado porque fue entrenado con presentaciones 10-K y 20-F de unas 1.200 empresas.
-- Monitorización de comunicados regulatorios: al ingerir notas de prensa de agencias (DoJ, SEC, Reserva Federal, FDIC, GOV.UK, Comisión Europea) el clasificador identifica si el comunicado reporta un evento adverso (S02, G02) o una medida positiva, útil para alertas tempranas de riesgo reputacional.
-- Análisis de notas de crédito y due diligence: para evaluar el perfil ESG de un prestatario, el modelo etiqueta pasajes de notas internas y detecta temas como G04 (financiación responsable) o E01 (emisiones financiadas), con la orientación correspondiente.
-- Detección de greenwashing: la combinación de tema G03 (integridad del reporting) con orientación `adverse` o `mixed` permite señalar pasajes que podrían contener afirmaciones engañosas, apoyándose en la capacidad del modelo para distinguir mención de tratamiento sustantivo.
-- Enriquecimiento de bases de datos documentales: integrado en un pipeline de extracción, clasifica lotes de párrafos y añade metadatos de tema y orientación a un índice de búsqueda, gracias a su reducido tamaño (0,1 GB) y a la posibilidad de ejecutarse en CPU.
-- Clasificación de textos de cumplimiento normativo: para textos del Federal Register o reglas de reguladores, el modelo mantiene una precisión de orientación de 0,950 en el conjunto de test de reglas, lo que lo hace útil para separar obligaciones de sanciones en flujos de compliance.
-- Filtrado previo en revisiones de proxy statements: identifica temas de gobernanza (G01, G02, G03) en declaraciones de proxy para priorizar la lectura de secciones sobre independencia del consejo, remuneración ejecutiva o partes relacionadas.
+- Cribado de memorias anuales y presentaciones 10-K: dividir el documento en parrafos y clasificar cada uno con el modelo para construir un mapa de temas ESG por empresa y ejercicio, aprovechando que el entrenamiento incluyo presentaciones 10-K, 20-F y proxy de unas 1.200 companias.
+- Monitorizacion de comunicados regulatorios: procesar las notas de prensa del Departamento de Justicia, la SEC, la Reserva Federal, la FDIC, GOV.UK o la Comision Europea y detectar automaticamente eventos adversos (sanciones, infracciones) frente a medidas positivas, con la etiqueta de orientacion como filtro de alerta.
+- Analisis de riesgo de contraparte en credito: clasificar notas de credito y pasajes de informes financieros para identificar exposiciones a temas como emisiones (E01), seguridad de producto (S04) o corrupcion (G02) antes de conceder financiacion.
+- Deteccion de greenwashing: combinar la orientacion `neutral` o `positive` con la ausencia de temas sustantivos en pasajes que solo nombran conceptos ESG, y revisar los casos de integridad de reporting (G03) para senalar posibles afirmaciones sin respaldo.
+- Enriquecimiento de bases de datos documentales: etiquetar grandes volumenes de texto con 15 temas y una orientacion para habilitar busquedas facetadas y paneles de seguimiento ESG, con un coste de inferencia bajo al ser un modelo de 17M de parametros.
+- Investigacion academica y periodismo de datos: clasificar corpus de comunicados y noticias regulatorias de 2019 a 2026 para estudiar la evolucion de la divulgacion ESG por sector o jurisdiccion, con la ventaja de que el modelo corre en CPU y no requiere servicios externos.
+- Filtrado previo en pipelines de analisis: usar el clasificador como primera etapa barata que descarte pasajes irrelevantes antes de enviarlos a un modelo mayor o a un revisor humano, gracias a la salida `N00` para pasajes sin tema.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card son los siguientes. La comparación con TF-IDF + regresión logística entrenada con los mismos datos se incluye como referencia.
+Los resultados publicados en la model card son los siguientes. El conjunto principal son empresas no vistas en entrenamiento y comunicados de agencias de 2025-2026 (1.761 pasajes); el segundo son dos reguladores nunca vistos en entrenamiento (autoridad de competencia del Reino Unido y agencia de seguridad de producto de EE. UU., 363 pasajes); el tercero es texto de reglas del Federal Register de EE. UU. (439 pasajes). Se incluye como referencia una regresion logistica con TF-IDF entrenada con los mismos datos.
 
-| Conjunto de test | Micro F1 | Macro F1 | Falsa alarma | Precisión tema principal | Precisión orientación | TF-IDF micro F1 |
+| Conjunto de test | Micro F1 | Macro F1 | Falsa alarma | Precision tema principal | Precision orientacion | TF-IDF micro F1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Empresas reservadas y comunicados de agencias 2025-2026 (1.761 pasajes) | 0,799 | 0,790 | 0,103 | 0,847 | 0,916 | 0,810 |
-| Dos reguladores nunca vistos en entrenamiento: autoridad de competencia del Reino Unido y agencia de seguridad de producto de EE. UU. (363) | 0,695 | 0,557 | 0,449 | 0,614 | 0,573 | 0,619 |
-| Texto de reglas del Federal Register de EE. UU., género ausente del entrenamiento (439) | 0,664 | 0,633 | 0,174 | 0,676 | 0,950 | 0,705 |
+| Empresas reservadas y comunicados 2025-2026 (1.761) | 0,799 | 0,790 | 0,103 | 0,847 | 0,916 | 0,810 |
+| Dos reguladores no vistos (363) | 0,695 | 0,557 | 0,449 | 0,614 | 0,573 | 0,619 |
+| Reglas del Federal Register (439) | 0,664 | 0,633 | 0,174 | 0,676 | 0,950 | 0,705 |
 
-F1 por tema en el conjunto de test de empresas reservadas y comunicados 2025-2026: E01 0,772; E02 0,769; E03 0,859; E04 0,861; E05 0,766; S01 0,731; S02 0,824; S03 0,740; S04 0,857; S05 0,869; S06 0,800; G01 0,794; G02 0,771; G03 0,739; G04 0,692.
-
-El enmascaramiento de nombres de agencias y tribunales en los conjuntos de test cambia el micro F1 en 0,001.
+F1 por tema en el conjunto principal: E01 0,772; E02 0,769; E03 0,859; E04 0,861; E05 0,766; S01 0,731; S02 0,824; S03 0,740; S04 0,857; S05 0,869; S06 0,800; G01 0,794; G02 0,771; G03 0,739; G04 0,692.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (16,8 millones de parámetros, pesos safetensors de aproximadamente 67 MB en fp32); en fp16 o bf16 alrededor de 34 MB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el modelo puede ejecutarse en CPU sin problema. No requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.) y también en CPU.
-- Opciones de despliegue: transformers (librería indicada en la model card), text-embeddings-inference (etiqueta `text-embeddings-inference`), endpoints compatibles (etiqueta `endpoints_compatible`). No se documentan versiones GGUF para llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; con 16,8M de parametros en fp32 el modelo ocupa aproximadamente 67 MB, y en fp16 unos 34 MB, sin contar activaciones ni el tokenizador.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo no necesita A100 ni H100. Una RTX 4090, RTX 3090 o incluso una GPU integrada son suficientes.
+- Cabe en cualquier GPU de consumo y en CPU. La model card indica explicitamente que funciona en CPU o GPU.
+- Opciones de despliegue: transformers (libreria nativa), text-embeddings-inference y endpoints compatibles segun los tags del repositorio. Tambien es viable exportarlo a ONNX para servir en CPU, aunque no se documenta en la informacion disponible.
+- Latencia y throughput: no se publican cifras en la informacion disponible. Por el tamano del modelo y el limite de 512 tokens, se espera un throughput alto en CPU y muy alto en GPU, pero no hay mediciones oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
-|---|---:|---|---|---|---|
-| cbx-bfs-esg-topic-classifier-17M | 16,8 M | 512 tokens | en | Apache-2.0 | Clasificador ESG multi-etiqueta con orientación; micro F1 0,799 en test de empresas reservadas |
-| Versión de 68 M del mismo clasificador (mencionada en la model card) | 68 M | no disponible | en | Apache-2.0 | Misma tarea, mayor tamaño; no se publican métricas en la información disponible |
-| TF-IDF + regresión logística (referencia de la model card) | no aplica | no aplica | en | no disponible | Micro F1 0,810 en el mismo test; supera al modelo en ese conjunto pero queda por debajo en los otros dos (0,619 y 0,705) |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cbx-bfs-esg-topic-classifier-17M | 16,8M | 512 tokens | Clasificacion ESG multi-etiqueta + orientacion | Apache-2.0 | Hugging Face |
+| cbx-bfs-esg-topic-classifier-68M (mismo autor) | 68M (segun model card) | no disponible | Misma tarea, mayor tamano | no disponible | Hugging Face (mencionado) |
+| TF-IDF + regresion logistica (referencia de la model card) | no aplica | no aplica | Clasificacion multi-etiqueta clasica | no aplica | Entrenable con los mismos datos |
 
-No se dispone de información sobre otros clasificadores ESG comparables en la documentación proporcionada.
+No se dispone en la informacion proporcionada de otros clasificadores ESG comparables de terceros con parametros y contexto documentados.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo no está entrenado ni evaluado para otros idiomas.
-- Límite de 512 tokens: los textos más largos se truncan y se marca `"truncated": True`; es necesario dividir documentos largos en párrafos.
-- Géneros no soportados: tablas, figuras, encabezados y listas de números quedan fuera del entrenamiento; no deben usarse como entrada.
-- Degradación en dominios no vistos: en reguladores nunca vistos en entrenamiento el micro F1 cae a 0,695 y la falsa alarma sube a 0,449; en textos del Federal Register el micro F1 es 0,664. La orientación también se degrada en esos conjuntos (0,573 y 0,950 respectivamente).
-- Riesgo de falsos positivos: la tasa de falsa alarma es 0,103 en el conjunto principal; pasajes sin tema ESG pueden recibir una etiqueta.
-- Etiquetado asistido por LLM: las etiquetas de entrenamiento fueron generadas por modelos (gpt-5.4-mini, Claude Haiku 5.5 y Claude Sonnet 5.5 como árbitro), lo que puede introducir sesgos sistemáticos del etiquetador.
-- Riesgo de alucinación: al ser un clasificador, no genera texto libre, pero puede asignar temas con confianza alta a pasajes ambiguos; se recomienda revisar los scores por tema y ajustar el umbral.
-- Licencia Apache-2.0: permite uso comercial, pero la model card remite a la sección "Intended use and disclaimer" antes de su uso; no se detallan restricciones adicionales en la información disponible.
-- Datos de sesgo: no se documentan análisis de sesgo demográfico, geográfico o sectorial en la información proporcionada.
+- Solo procesa ingles; no se ha entrenado ni evaluado en otros idiomas.
+- Limite de 512 tokens: los documentos largos deben dividirse en parrafos. El modelo marca `truncated` cuando corta texto.
+- No esta entrenado con tablas, figuras, encabezados ni listas de numeros; ese tipo de contenido queda fuera de su dominio.
+- Rendimiento degradado en generos y dominios no vistos: en los dos reguladores no vistos el micro F1 cae a 0,695 y la falsa alarma sube a 0,449, y la precision de orientacion baja a 0,573. En reglas del Federal Register el micro F1 es 0,664.
+- Riesgo de falsos positivos en pasajes que solo mencionan un tema sin tratarlo; el umbral de 0,63 se ajusto para micro F1 y puede requerir recalibracion segun el caso de uso.
+- El tema con peor F1 es G04 (finanzas e inversion responsable, 0,692) y el conjunto de orientacion es mas fragil fuera del dominio de entrenamiento.
+- No se documentan sesgos especificos en la informacion disponible; al entrenarse con documentos corporativos y regulatorios de EE. UU., Reino Unido y la UE, puede reflejar sesgos de esas fuentes y de la guia de anotacion.
+- Licencia Apache-2.0: permite uso comercial, pero la model card remite a su seccion "Intended use and disclaimer", que no se detalla en la informacion disponible; conviene revisarla antes de desplegar en produccion.
+- Es un modelo de clasificacion, no generativo: no produce explicaciones ni justifica sus etiquetas.
 
 ## Enlaces
 

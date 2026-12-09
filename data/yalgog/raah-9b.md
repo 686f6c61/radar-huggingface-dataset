@@ -2,68 +2,66 @@
 
 ## Resumen
 
-Raah-9B es un adaptador de clasificación de imagen publicado por Yashaswi Galhotra (YAlgoG) que responde a una pregunta muy concreta: dada una foto de una carretera india, ¿qué probabilidad hay de cada tipo de daño? No genera texto ni descripciones; devuelve, en un solo forward pass, cuatro probabilidades calibradas correspondientes a bache (D40), grieta longitudinal (D00), grieta transversal (D10) y grieta de fatiga o *alligator cracking* (D20).
+Raah-9B es un modelo de decisión visual especializado en la clasificación de daños en carreteras indias. Desarrollado por Yashaswi Galhotra (YAlgoG), no genera texto ni descripciones: recibe una fotografía de una vía india y devuelve, en una sola pasada, una probabilidad calibrada para cada una de cuatro clases de daño: bache (D40), grieta longitudinal (D00), grieta transversal (D10) y fisuración de piel de cocodrilo (D20). El modelo está construido como un adaptador LoRA de rango 16 sobre el modelo base Cloudflare/clef-flash, con un cabezal de decisión conjunto y el codificador visual congelado, sumando 9.400 millones de parámetros.
 
-El modelo es un fine-tune con LoRA de rango 16 sobre Cloudflare/clef-flash —un modelo multimodal construido sobre Qwen3.5-9B con una cabeza de decisión conjunta, 9,4B de parámetros en total—, con el encoder de visión congelado. Se entrenó sobre RDD2022 India, BharatPotHole y fotos de baches en primer plano, y el repositorio solo contiene los pesos del adaptador (0,7 GB en safetensors), no el modelo base completo.
+La relevancia del modelo reside en su enfoque de calibración y en la evaluación comparativa publicada: sobre 1.160 fotos de salpicadero de RDD2022 India, el modelo alcanza un F1 de 0,693 y una precisión media de 0,790 en la detección de baches, superando a modelos propietarios como GPT-6 Luna y gpt-5-mini. Frente a alternativas que devuelven una etiqueta discreta, Raah ofrece probabilidades calibradas que permiten fijar umbrales operativos y derivar los casos de baja confianza a revisión humana.
 
-Su relevancia está en el enfoque: en lugar de competir en un benchmark generalista, el autor lo evalúa contra GPT-6 Luna, OneJev 1.6 27B, Clef-Flash y gpt-5-mini sobre 1.160 fotos de dashcam de Delhi, Gurugram y Haryana que el modelo nunca vio, y publica resultados por clase con umbrales congelados en validación. En baches alcanza F1 0,693 y *average precision* 0,790, frente a 0,533 y 0,588 de su modelo base, con una mejora de recall de 47,2% a 71,6%. Es un artefacto de nicho, con 0 descargas y 2 likes en el momento de la consulta, pero con una documentación de evaluación inusualmente detallada.
+El modelo se distribuye bajo licencia CC BY-SA 4.0, con pesos en safetensors y código personalizado (loader `raah.py`) para gestionar el modelo base, el adaptador, el cabezal de decisión y la calibración de forma conjunta.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5-9B) con adaptadores LoRA r16 y cabeza de decisión conjunta; encoder de visión congelado |
-| Parámetros totales | 9,4B (modelo base + adaptadores + cabeza) |
-| Parámetros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer multimodal (base Clef-Flash) con adaptador LoRA r16 y cabezal de decisión conjunto |
+| Parámetros totales | 9.400 millones (9,4B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repositorio solo distribuye adaptadores PEFT en safetensors) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | inglés (en) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA, 0,7 GB); requiere cargar Cloudflare/clef-flash por separado |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Clef-Flash, descrito por el autor como Qwen3.5-9B más un adaptador LoRA de rango 16 y una cabeza de decisión conjunta, sumando 9,4B de parámetros. Raah-9B añade su propio entrenamiento sobre esa base manteniendo el encoder de visión congelado, de modo que la adaptación se produce en la torre de lenguaje y en la cabeza que produce las cuatro probabilidades. La salida es discriminativa, no generativa: cuatro preguntas binarias resueltas en una única pasada forward, sin decodificación autoregresiva.
+Raah-9B parte del modelo Cloudflare/clef-flash, que según la model card corresponde a Qwen3.5-9B con un adaptador LoRA de rango 16 y un cabezal de decisión conjunto. El codificador visual permanece congelado durante el ajuste fino; solo se entrena el adaptador y el cabezal que produce las cuatro probabilidades de daño. La salida es una probabilidad por pregunta, no una secuencia de texto, lo que convierte al modelo en un clasificador calibrado en lugar de un generador.
 
-Los datos de entrenamiento citados son RDD2022 India, BharatPotHole y fotografías de baches en primer plano. La model card no indica el número de tokens, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO. La innovación destacable no está en la arquitectura sino en la calibración y la evaluación: los umbrales de decisión se congelan sobre un conjunto de validación (0,3143 para bache en Raah, frente a 0,2004 en GPT-6 Luna, 0,2567 en Clef-Flash y 0,3005 en OneJev) y el conjunto de test son 1.160 fotos de dashcam de Delhi, Gurugram y Haryana (Arya et al., 2024) nunca vistas durante el entrenamiento, de las cuales 229 están etiquetadas como bache.
+El ajuste fino se realizó sobre RDD2022 India, BharatPotHole y fotografías de baches en primer plano. La model card documenta que los umbrales de decisión se congelaron sobre un conjunto de validación (0,3143 para bache en Raah-9B) y que los modelos propietarios comparados se usaron únicamente para evaluación, nunca como datos de entrenamiento. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset más allá de las fuentes citadas.
 
 ## Capacidades
 
-- Clasificación de daño viario en cuatro clases con salida probabilística calibrada: bache (D40), grieta longitudinal (D00), grieta transversal (D10) y grieta de fatiga (D20).
-- Una sola pasada forward por imagen para las cuatro preguntas, sin generación de texto ni decodificación autoregresiva.
-- Calibración de umbrales: las probabilidades permiten aplicar puntos de corte ajustados a validación y derivar una decisión agregada de "foto dañada" (bache ≥ 0,3143 o cualquier otra pregunta ≥ 0,5).
-- Capacidad de ordenar por riesgo: al devolver probabilidad continua y no solo etiqueta, permite priorizar inspecciones.
-- No genera *captions* ni descripciones textuales; no hay soporte documentado de tool calling, function calling, agentes ni razonamiento multi-paso.
-- Monolingüe: únicamente inglés.
-- No se documentan capacidades de audio, vídeo ni de imágenes múltiples por llamada.
+- Clasificación de daños en carreteras: devuelve una probabilidad calibrada para bache (D40), grieta longitudinal (D00), grieta transversal (D10) y fisuración de piel de cocodrilo (D20).
+- Decisión de daño global: una foto se marca como dañada cuando la probabilidad de bache es al menos 0,3143 o cualquiera de las otras preguntas supera 0,5.
+- Salida probabilística calibrada, apta para fijar umbrales operativos y derivar casos inciertos.
+- Procesamiento en una sola pasada directa (forward pass) sobre la imagen.
+- No genera texto ni descripciones: es un modelo de decisión, no un modelo de lenguaje generativo.
+- Sin soporte documentado de tool calling, function calling ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés según la metadata del modelo.
 
 ## Casos de uso
 
-- **Inventario y priorización de baches en flotas de inspección**: procesar lotes de fotos de dashcam y ordenar los tramos por probabilidad de bache. El modelo devuelve un valor continuo en una sola pasada, lo que abarata el barrido de miles de imágenes frente a un modelo generativo que habría que prompting foto a foto.
-- **Triaje y derivación a revisión humana**: fijar el umbral de 0,3143 (o recalibrarlo) y enviar a un operario solo las fotos en la franja de incertidumbre. El autor menciona explícitamente este uso de umbrales para "pasar" los casos confiados, aunque el detalle completo de esa sección no está recogido en la información disponible.
-- **Mantenimiento preventivo con grietas de fatiga**: la clase *alligator cracking* es donde el modelo muestra la mayor ventaja (accuracy 90,8%, F1 0,764, AP 0,871 frente a 0,625 de OneJev y 0,453 de GPT-6 Luna), lo que lo hace adecuado para detectar deterioro estructural antes de que aparezca el bache.
-- **Despliegue local en vehículo o unidad móvil**: el adaptador pesa 0,7 GB y se ejecuta sobre el modelo base en GPU propia, sin coste por llamada ni envío de imágenes a un tercero; relevante cuando las fotos contienen datos de localización sensibles.
-- **Auditoría de proveedores de visión**: sirve como referencia reproducible y versionada (una versión dada del adaptador no cambia) frente a APIs propietarias cuyas salidas evolucionan con el tiempo. El propio autor usa este argumento frente a GPT-6 Luna y gpt-5-mini.
-- **Pre-anotación de datasets de daño viario**: usar las probabilidades como *prior* para etiquetado asistido y reservar la revisión humana a los casos dudosos, reduciendo el coste de construir nuevos conjuntos etiquetados.
-- **Seguimiento temporal de un mismo tramo**: repetir la captura en distintas fechas y comparar probabilidades por clase para detectar progresión del deterioro en lugar de una etiqueta binaria puntual.
+- Detección de baches en flotas de inspección: procesar fotos de salpicadero de vías indias y aplicar el umbral 0,3143 para marcar baches con alta sensibilidad, derivando los casos entre umbrales a revisión humana.
+- Priorización de mantenimiento vial: usar las probabilidades de las cuatro clases para ordenar tramos por severidad y planificar reparaciones con datos cuantitativos en lugar de etiquetas binarias.
+- Triaje automático en aplicaciones de reporte ciudadano: integrar el modelo en un pipeline que filtre fotos con alta confianza y envíe solo las inciertas a un operador, reduciendo coste de revisión.
+- Auditoría de calidad de proveedores de mantenimiento: comparar las probabilidades del modelo sobre imágenes de antes y después de una reparación para verificar que el daño se ha corregido.
+- Análisis de series temporales de carretera: ejecutar el modelo sobre capturas periódicas de la misma vía para medir la evolución de la fisuración y anticipar el deterioro.
+- Despliegue en borde o servidor propio: al ser un adaptador abierto sobre Clef-Flash, puede ejecutarse en GPU propia con una versión fija del modelo, sin depender de APIs propietarias que cambian con el tiempo.
+- Investigación en calibración de modelos visuales: servir como referencia reproducible para estudiar umbrales, precisión media y comportamiento de clasificadores probabilísticos en dominios específicos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 1.160 fotos de dashcam de RDD2022 India (Delhi, Gurugram, Haryana), no vistas en entrenamiento, con 229 baches etiquetados. Umbrales congelados en validación. El autor advierte de que un modelo que nunca dice "bache" obtiene 80,3% de accuracy en este conjunto, por lo que la accuracy aislada es engañosa.
+Resultados sobre 1.160 fotos de salpicadero de RDD2022 India (Delhi, Gurugram y Haryana), con 229 baches etiquetados. Umbrales congelados en validación.
 
-Clase bache (229 positivos de 1.160):
+Detección de baches:
 
 | Modelo | Accuracy | Precision | Recall | F1 | Average precision |
 |---|---:|---:|---:|---:|---:|
 | Raah-9B | 87,5% | 67,2% | 71,6% | 0,693 | 0,790 |
 | GPT-6 Luna | 84,7% | 63,0% | 55,0% | 0,587 | 0,575 |
-| Clef-Flash (base) | 83,7% | 61,4% | 47,2% | 0,533 | 0,588 |
+| Clef-Flash | 83,7% | 61,4% | 47,2% | 0,533 | 0,588 |
 | OneJev 1.6 27B | 81,6% | 54,2% | 45,0% | 0,492 | 0,533 |
-| gpt-5-mini | 82,2% | 66,2% | 19,7% | 0,303 | no aplica (devuelve etiqueta) |
+| gpt-5-mini | 82,2% | 66,2% | 19,7% | 0,303 | no disponible |
 
-Detección absoluta: Raah encuentra 164 de los 229 baches; GPT-6 Luna 126, Clef-Flash 108, OneJev 103 y gpt-5-mini 45.
-
-Grieta de fatiga (*alligator cracking*), 261 fotos:
+Fisuración de piel de cocodrilo (261 fotos):
 
 | Modelo | Accuracy | Precision | Recall | F1 | Average precision |
 |---|---:|---:|---:|---:|---:|
@@ -72,7 +70,7 @@ Grieta de fatiga (*alligator cracking*), 261 fotos:
 | GPT-6 Luna | 78,8% | 100% | 5,7% | 0,109 | 0,453 |
 | Clef-Flash | 78,7% | 100% | 5,4% | 0,102 | 0,516 |
 
-Grietas longitudinales, 166 fotos:
+Grietas longitudinales (166 fotos):
 
 | Modelo | Accuracy | Precision | Recall | F1 | Average precision |
 |---|---:|---:|---:|---:|---:|
@@ -81,50 +79,43 @@ Grietas longitudinales, 166 fotos:
 | Clef-Flash | 86,9% | 76,9% | 12,0% | 0,208 | 0,429 |
 | GPT-6 Luna | 86,1% | 53,3% | 24,1% | 0,332 | 0,374 |
 
-Grietas transversales: solo 9 fotos positivas de 1.160. Average precision de 0,047 para Raah y OneJev, 0,027 para Clef-Flash y 0,020 para GPT-6 Luna. Ningún modelo detecta esta clase; la accuracy cercana al 99% es un artefacto del desbalanceo.
-
-Decisión agregada de "foto dañada" (cualquiera de las cuatro etiquetas): Raah alcanza accuracy 83,1% y F1 0,779; la decisión "damaged" de gpt-5-mini, 72,6% y 0,655. De los 229 baches, gpt-5-mini etiquetó 45 como cavidad de bache, 151 como rotura superficial y 202 como dañadas; Raah reclasifica 114 de esas 151 como bache.
+Grietas transversales (9 fotos): precisión media de 0,047 para Raah y OneJev, 0,027 para Clef-Flash y 0,020 para GPT-6 Luna. Ningún modelo detecta esta clase de forma útil.
 
 ## Requisitos de hardware
 
-- **VRAM estimada** (no publicada por el autor; calculada a partir de los 9,4B de parámetros): ~19-20 GB en fp16 para los pesos, más encoder de visión y activaciones, en torno a 22-26 GB en la práctica; ~10-12 GB en int8; ~6-8 GB en 4-bit.
-- **GPU recomendadas**: A100 40/80 GB, H100, L40S 48 GB para fp16 sin compromisos. En 24 GB (RTX 3090, RTX 4090) fp16 queda justo y conviene cuantizar.
-- **Consumer GPU**: sí, en cuantización de 8 o 4 bits cabe en RTX 4080/4090 (16-24 GB) y en RTX 4060 Ti 16 GB; en 8 GB no es viable sin cuantización agresiva.
-- **Despliegue**: la vía documentada es transformers + PEFT cargando Cloudflare/clef-flash y el adaptador con las instrucciones específicas del autor. El ejemplo genérico `AutoModel` + `PeftModel` **no** carga la cabeza de decisión ni la calibración. No se documentan soportes de vLLM, TGI, llama.cpp, Ollama ni versiones GGUF.
-- **Latencia y throughput**: no disponibles. Cualitativamente, al resolver cuatro preguntas en un único forward pass sin generación autoregresiva, el coste por imagen es mucho menor que el de un modelo generativo consultado con prompt.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 9,4B parámetros en precisión completa se necesitarían del orden de 19 GB solo para pesos, más memoria para el codificador visual y activaciones.
+- GPU recomendadas: no disponible de forma explícita; por tamaño, una GPU de 24 GB o superior (RTX 4090, A100, H100) sería el entorno natural.
+- ¿Cabe en GPU de consumo? No confirmado; probablemente requiere cuantización para GPUs de 24 GB o menos, pero no se documentan tipos de cuantización.
+- Opciones de despliegue: el autor proporciona un loader propio (`raah.py`) que gestiona el modelo base, el adaptador, el cabezal y la calibración. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | F1 bache | AP bache |
-|---|---|---|---|---|---|---|
-| Raah-9B | 9,4B | no disponible | CC BY-SA 4.0 | Abierto, adaptador en HF | 0,693 | 0,790 |
-| Clef-Flash (base) | 9B (Qwen3.5-9B) | no disponible | no indicada en la información | Abierto en HF | 0,533 | 0,588 |
-| OneJev 1.6 27B | 27B | no disponible | no disponible | Ejecutado en local por el autor | 0,492 | 0,533 |
-| GPT-6 Luna | no disponible | no disponible | Propietaria | API de OpenAI, facturación por llamada | 0,587 | 0,575 |
-| gpt-5-mini | no disponible | no disponible | Propietaria | API de OpenAI; modelo en producción de Pothole Reporter | 0,303 | no aplica |
-
-Frente a su modelo base, la mejora se concentra en recall (47,2% → 71,6%) y *average precision* (0,588 → 0,790), con un aumento moderado de precision (61,4% → 67,2%). Frente a OneJev 1.6 27B, Raah gana en baches y grietas de fatiga, pero pierde en F1 de grietas longitudinales con umbral 0,5 (0,413 frente a 0,454) porque OneJev dice "sí" con más frecuencia; la *average precision* de Raah en esa clase sigue siendo superior (0,585 frente a 0,493). Gemini y Claude no fueron evaluados.
+| Modelo | Parámetros | Tarea | F1 bache | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Raah-9B | 9,4B | Clasificación calibrada de daños viales | 0,693 | CC BY-SA 4.0 | Abierto, GPU propia |
+| Clef-Flash | no disponible | Modelo base multimodal | 0,533 | no disponible | Abierto (base de Raah) |
+| OneJev 1.6 27B | 27B | Modelo visual general | 0,492 | no disponible | Ejecutado localmente en la evaluación |
+| GPT-6 Luna | no disponible | Modelo propietario | 0,587 | Propietaria | API de pago |
+| gpt-5-mini | no disponible | Modelo propietario | 0,303 | Propietaria | API de pago |
 
 ## Limitaciones y advertencias
 
-- **Alcance cerrado**: solo responde cuatro preguntas sobre daño viario. No describe la imagen, no cuenta baches, no localiza objetos ni responde a otras consultas.
-- **Grietas transversales sin resolver**: con 9 fotos positivas y AP de 0,047, ningún modelo evaluado detecta esta clase. No debe desplegarse para esa tarea.
-- **Recall moderado en grietas longitudinales**: 27,7% con umbral 0,5. Si el caso de uso exige no perder grietas, hay que bajar el umbral y asumir más falsos positivos.
-- **Sesgo geográfico y de dominio**: entrenado con RDD2022 India, BharatPotHole y fotos de baches en primer plano; evaluado solo en carreteras de Delhi, Gurugram y Haryana. El comportamiento en otras regiones, tipos de firme, climas o con imágenes nocturnas o mojadas no está documentado.
-- **Calibración dependiente del conjunto**: los umbrales (0,3143 para bache) se congelaron sobre un conjunto de validación concreto. Cambiar de cámara, de altura de montaje o de resolución puede invalidarlos y exigir recalibración.
-- **Accuracy engañosa**: un clasificador trivial que nunca predice bache logra 80,3% en el conjunto de test. Cualquier evaluación debe mirar precision, recall y AP, no accuracy.
-- **Idioma**: solo inglés; no hay evidencia de robustez en otras lenguas.
-- **Carga no estándar**: el ejemplo genérico `AutoModel` + `PeftModel` no funciona; hay que seguir las instrucciones específicas de Clef para cargar la cabeza de decisión y la calibración. Esto complica la integración en pipelines existentes.
-- **Licencia CC BY-SA 4.0**: permite uso comercial, pero impone atribución y *share-alike*, de modo que las obras derivadas deben distribuirse bajo la misma licencia. Conviene revisarlo antes de incorporarlo a un producto propietario.
-- **Madurez**: 0 descargas y 2 likes en el momento de la consulta; creado y actualizado el mismo día (19 de octubre de 2026). La validación externa es prácticamente inexistente.
-- **Comparaciones con fechas**: los resultados de modelos alojados se obtuvieron el 18 de octubre de 2026 y pueden cambiar; los datos de entrenamiento de GPT-6 Luna y gpt-5-mini no son públicos.
-- **Sin afiliación**: el autor declara que Raah-9B no está afiliado ni respaldado por Cloudflare, el equipo de Qwen, OmniJev, OpenAI ni Pothole Reporter.
-- **Sin datos de sesgo demográfico o de condiciones adversas**: no se han publicado análisis de rendimiento por hora del día, climatología, iluminación u oclusión.
+- Especialización geográfica: entrenado y evaluado sobre vías indias; el rendimiento fuera de ese dominio no está documentado.
+- Grietas transversales: ningún modelo evaluado, incluido Raah, detecta esta clase de forma útil (precisión media de 0,047).
+- Grietas longitudinales: recall bajo (27,7%) con el umbral de 0,5; el modelo tiende a ser conservador en esta clase.
+- Salida limitada: no genera descripciones ni texto; solo devuelve probabilidades por clase.
+- Idioma: metadata limitada al inglés.
+- Licencia CC BY-SA 4.0: obliga a compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial propietario.
+- Dependencia del modelo base: requiere Clef-Flash y el loader personalizado; la reproducibilidad depende de que la versión del base se mantenga disponible.
+- Riesgo de calibración desajustada: los umbrales se congelaron sobre un conjunto de validación concreto; en otras distribuciones de imágenes pueden requerir recalibración.
+- Sesgos: no documentados explícitamente; al entrenarse con datos de tres regiones indias, puede presentar sesgo hacia sus condiciones de iluminación, asfalto y climatología.
+- Alucinación: al ser un clasificador probabilístico, el riesgo se manifiesta como falsos positivos con alta confianza, no como texto inventado.
+- Los modelos propietarios comparados cambian con el tiempo; los resultados de la comparativa corresponden al 18 de octubre de 2026.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YAlgoG/raah-9b
-- Modelo base: https://huggingface.co/Cloudflare/clef-flash
-- Informe completo de evaluación: [`raah-9b-report.pdf`](https://huggingface.co/YAlgoG/raah-9b/blob/main/raah-9b-report.pdf)
-- Instrucciones de ejecución de Clef: sección "Running it" de la model card (no reproducida en la información disponible)
-- Referencia del conjunto de evaluación: Arya et al., 2024 (RDD2022 India); el enlace no está incluido en la información proporcionada
+- Modelo base Clef-Flash: https://huggingface.co/Cloudflare/clef-flash
+- Informe completo: `raah-9b-report.pdf` (incluido en el repositorio del modelo)
+- Loader de referencia: `raah.py` (incluido en el repositorio del modelo)

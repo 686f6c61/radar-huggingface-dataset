@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "QANDA | Subject-Wide Problem Solving, Easier and More Accurate",
-      "url": "https://qanda.ai/",
-      "snippet": "Solve problems and get explanations for all subjects in one place. Study smarter and more efficiently with QANDA."
-    },
-    {
-      "title": "quanda) (",
-      "url": "https://quandax.com/",
-      "snippet": "Quandax UI © 2007 - 2026 Tous droits réservés Mentions légales Quandax UI"
-    },
-    {
-      "title": "quanda) (",
-      "url": "https://quandax.com/login",
-      "snippet": "Quandax UI En vous connectant, vous acceptez notre politique en matière de cookies"
-    },
-    {
-      "title": "Automation of customer care | Quanda",
-      "url": "https://www.quanda.com/",
-      "snippet": "Quanda is easy-to-use marketing software that helps you better understand and communicate with your customers so you don't …"
-    },
-    {
-      "title": "Quanda Marketing Tools",
-      "url": "https://login.onquanda.com/login/",
-      "snippet": "To login, please use the e-mail address you used to register with Quanda."
-    }
-  ]
+  "sources": []
 }

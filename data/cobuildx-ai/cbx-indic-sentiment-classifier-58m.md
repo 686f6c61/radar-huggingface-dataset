@@ -2,121 +2,102 @@
 
 ## Resumen
 
-cbx-indic-sentiment-classifier-58M es un clasificador de sentimiento (positivo, negativo, neutro) desarrollado por CobuildX-AI para 12 lenguas indias y el ingles, incluyendo texto en escritura nativa, romanizado y code-mixed. Se construye a partir de jhu-clsp/mmBERT-small mediante un proceso de destilacion desde un mmBERT-base afinado, con el vocabulario recortado a los 40.000 tokens relevantes para estas lenguas. El resultado es un modelo encoder compacto de 57,6 millones de parametros, publicado bajo licencia Apache 2.0 y pensado para inferencia de bajo coste.
+El cbx-indic-sentiment-classifier-58M es un clasificador de sentimiento desarrollado por CobuildX-AI para 12 lenguas de la India (hindi, bengalí, maratí, tamil, telugu, kannada, malabar, guyaratí, panyabí, oriya, asamés y urdu) y el inglés, en escritura nativa, romanizada o con mezcla de códigos (code-mixed). El modelo recibe un comentario, reseña, publicación o frase y devuelve una de tres etiquetas: `positive`, `negative` o `neutral`, interpretando la postura del propio autor del texto.
 
-El modelo aborda un problema concreto: la mayoria de clasificadores de sentimiento multilingues estan dominados por ingles o por lenguas de altos recursos, y rinden mal en texto informal indio, especialmente cuando aparece romanizado (transliteracion latina) o mezclado con ingles. Esta ficha documenta un modelo que trata explicitamente esos registros y que se evalua contra un conjunto de prueba de texto real con etiquetas generadas por LLM, ademas del benchmark IndicSentiment de AI4Bharat.
+Se trata de un fine-tuning de jhu-clsp/mmBERT-small, un transformer encoder de tipo ModernBERT adaptado a lenguas multilingües, con el vocabulario podado a los 40.000 tokens que usan estos idiomas y destilado a partir de un mmBERT-base ya ajustado. El resultado son 57.550.851 parámetros (unos 58M) en formato safetensors, con un repositorio de apenas 0,2 GB, lo que lo hace apto para inferencia en CPU.
 
-Su relevancia practica esta en el coste: con 57,6M de parametros y latencias de 13 ms por texto corto en CPU (8 hilos, fp32), es viable para moderacion de comentarios, analisis de resenas o monitorizacion de redes sociales a gran escala sin GPU dedicada. La model card reconoce de forma explicita que las etiquetas de su test de texto real no fueron revisadas por personas y contienen errores, lo que debe tenerse en cuenta al interpretar sus cifras.
+Su relevancia actual reside en la cobertura de un nicho poco atendido: el análisis de sentimiento en lenguas indias con texto romanizado y mezcla de idiomas, un formato muy habitual en redes sociales y reseñas reales. El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y prioriza la eficiencia (13 ms por texto corto en CPU con 8 hilos) frente a modelos multilingües genéricos mucho más grandes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-small) |
-| Parametros totales | 57.550.851 (57,6M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (texto mas largo se trunca) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos safetensors; se cita inferencia en fp32 en CPU) |
+| Arquitectura | Transformer encoder (mmBERT-small, familia ModernBERT) |
+| Parámetros totales | 57.550.851 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (texto superior se trunca) |
+| Tipos de cuantización | no disponible (pesos safetensors en fp32; el autor no documenta cuantizaciones GGUF/INT8) |
 | Idiomas soportados | hi, bn, mr, ta, te, kn, ml, gu, pa, or, as, ur, en |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-small, un encoder de la familia ModernBERT orientado a multilingue, y se afina para clasificacion de sentimiento en tres clases. Segun la model card, se trata de un proceso de destilacion desde un mmBERT-base ya afinado, con el vocabulario reducido a 40.000 tokens que cubren las lenguas objetivo. El resultado es un clasificador de 57,6M de parametros con cabecera de clasificacion de tres etiquetas (`positive`, `negative`, `neutral`), con un modelo hermano de 36M de parametros de la misma familia.
+El modelo parte de jhu-clsp/mmBERT-small, un encoder de la familia ModernBERT orientado a lenguas multilingües. Sobre esa base se aplicó una poda del vocabulario a los 40.000 tokens efectivamente utilizados por las 13 lenguas cubiertas, lo que reduce el tamaño del modelo hasta los 57,6M de parámetros. Posteriormente se realizó una destilación desde un mmBERT-base ya ajustado para la tarea, lo que permite que el modelo pequeño herede parte del comportamiento del grande.
 
-La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, mas alla de indicar que se usaron datos de Sangraha, FineWeb-2, comentarios de redes sociales, tuits y resenas, y que se dispone de una guia escrita que define las etiquetas. La evaluacion se realiza sobre tres conjuntos: un test de texto real de 2.575 textos (unas 200 por lengua) etiquetado por dos LLM (Gemma 4 31B y Claude Sonnet 5.5) con desempate de gpt-5.4-mini, un test de texto web de 1.252 textos y el benchmark IndicSentiment (12.946 resenas de producto). La model card advierte que las etiquetas del test de texto real no fueron revisadas por personas.
+La tarea es de clasificación de texto con tres etiquetas (`positive`, `negative`, `neutral`) definidas mediante una guía escrita explícita: el sentimiento se refiere a la postura del autor, no al evento descrito; las noticias que solo informan de un suceso son neutras aunque el suceso sea negativo; el sarcasmo se interpreta por su significado intencionado; las opiniones leves cuentan; y en textos con ambas polaridades prevalece la dominante o la conclusión del autor. El entrenamiento se realizó sobre datos propios no especificados en detalle en la model card, y la evaluación se llevó a cabo sobre conjuntos no vistos durante el entrenamiento.
 
 ## Capacidades
 
-- Clasificacion de sentimiento en tres clases (`positive`, `negative`, `neutral`) con probabilidad por etiqueta.
-- Cobertura de 12 lenguas indias mas ingles, en escritura nativa, romanizada y code-mixed.
-- Procesamiento por lotes: acepta una lista de textos y devuelve una lista de resultados.
-- Definicion de sentimiento centrada en la postura del autor, no en el evento: noticias sobre crimenes o desastres se etiquetan como `neutral`.
-- Manejo de sarcasmo con su significado intencionado y de opiniones suaves ("decent phone for the price" se considera `positive`).
-- Textos con ambas polaridades se resuelven por la dominante o la conclusion del autor; en caso contrario, `neutral`.
-- Truncado controlado a 256 tokens con indicador `"truncated": True`.
-- No soporta tool calling, agentes, vision ni audio: es un clasificador de texto puro.
+- Clasificación de sentimiento en tres clases (positiva, negativa, neutra) sobre textos cortos de hasta 256 tokens.
+- Cobertura de 12 lenguas indias más inglés en escritura nativa, romanizada y con mezcla de códigos (por ejemplo, hindi escrito en caracteres latinos o frases que combinan inglés e hindi).
+- Procesamiento por lotes: la función `classify` acepta una lista de textos y devuelve una lista de resultados.
+- Devuelve la etiqueta principal junto con la probabilidad de cada clase, lo que permite umbralizar o comparar solo las puntuaciones positiva y negativa cuando todos los textos son opinativos.
+- Indicador de truncamiento (`"truncated": True`) cuando el texto supera los 256 tokens.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador encoder puro.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Moderacion de comentarios en plataformas indias: el modelo clasifica comentarios en hindi, bengali, tamil o texto romanizado con latencias de 13 ms por texto corto en CPU, lo que permite procesar colas de moderacion sin GPU y filtrar negatividad antes de la revision humana.
-- Analisis de resenas de producto en e-commerce: con 0,849 de accuracy en IndicSentiment (resenas de producto de AI4Bharat), es adecuado para agregar sentimiento por producto o vendedor en catalogos multilingues, comparando solo las puntuaciones `positive` y `negative` cuando todas las resenas llevan opinion.
-- Monitorizacion de redes sociales y tuits: el soporte de texto romanizado y code-mixed (por ejemplo, "yaar kya bakwaas movie thi") cubre el registro informal dominante en Twitter/X y foros indios, donde los modelos entrenados solo en escritura nativa fallan.
-- Atencion al cliente y triaje de tickets: clasificar mensajes entrantes en 13 lenguas para enrutar quejas (`negative`) a soporte prioritario y consultas factuales (`neutral`) a autoservicio, con un coste de inferencia minimo al ser un encoder de 58M.
-- Analisis de sentimiento de noticias y medios: la guia de etiquetado distingue la postura del autor del evento reportado, lo que permite medir el tono editorial de un medio en lugar del tono de la noticia, util para estudios de sesgo mediatico.
-- Procesamiento por lotes en pipelines de datos: al ser un modelo pequeno con formato safetensors y compatible con transformers, se puede integrar en jobs de Spark o flujos de etiquetado masivo de corpus en CPU, sin necesidad de infraestructura GPU.
-- Investigacion en linguistica computacional para lenguas indias: sirve como linea base reproducible (Apache 2.0) para comparar tecnicas de normalizacion de romanizado o de manejo de code-mixing en tareas de sentimiento.
+- Moderación y análisis de reseñas de producto en comercio electrónico: el modelo clasifica comentarios en hindi, tamil o bengalí, incluidos los escritos en alfabeto latino, y permite agregar la satisfacción por producto o vendedor sin necesidad de traducir previamente.
+- Monitorización de redes sociales en lenguas indias: dado su bajo coste computacional (52 ms por texto de 256 tokens en CPU), puede procesar volúmenes altos de tuits y comentarios en tiempo casi real para detectar crisis de reputación.
+- Atención al cliente automatizada: integrado como paso previo de enrutamiento, clasifica el sentimiento de los mensajes entrantes y dirige los negativos a agentes humanos o a colas prioritarias.
+- Análisis de opinión en encuestas y formularios abiertos: con textos multilingües y mezcla de códigos, permite explotar respuestas de usuarios que escriben en su lengua materna o en transliteración.
+- Investigación en lingüística computacional para lenguas de bajos recursos: sirve como línea base reproducible (Apache 2.0) para experimentos de análisis de sentimiento en asamés, oriya o urdu romanizado.
+- Filtrado de contenido en plataformas de noticias y foros: distingue informaciones neutras de opiniones, lo que ayuda a separar hechos de comentarios en flujos de contenido generado por usuarios.
+- Procesamiento por lotes en pipelines de datos: al aceptar listas de textos y ejecutarse en CPU, puede integrarse en tareas ETL de limpieza y etiquetado de corpus sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Macro F1 en los tests de texto real y texto web; accuracy de dos vias (positivo/negativo) en IndicSentiment.
+Resultados publicados en la model card. La prueba de texto real consta de 2.575 textos (unos 200 por lengua, 53% neutros, 27% positivos, 20% negativos), etiquetados por dos LLM y sin revisión humana. IndicSentiment es una exactitud de dos vías (positivo/negativo) sobre 12.946 reseñas de producto de AI4Bharat.
 
-| Modelo | Texto real (macro F1) | Texto web (macro F1) | IndicSentiment (accuracy) |
+| Modelo | Texto real (macro F1) | Texto web (macro F1) | IndicSentiment (exactitud) |
 |---|---:|---:|---:|
-| cbx-indic-sentiment-classifier-58M | 0,721 | 0,680 | 0,849 |
+| **este modelo (58M)** | 0,721 | 0,680 | 0,849 |
 | 36M (misma familia) | 0,713 | 0,650 | 0,818 |
-| TF-IDF + regresion logistica | 0,685 | 0,623 | 0,726 |
-| cardiffnlp/twitter-xlm-roberta-base-sentiment | 0,601 | no disponible | 0,847 |
-| cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual | 0,606 | no disponible | 0,758 |
-| tabularisai/multilingual-sentiment-analysis | 0,524 | no disponible | 0,779 |
+| TF-IDF + regresión logística | 0,685 | 0,623 | 0,726 |
+| cardiffnlp/twitter-xlm-roberta-base-sentiment | 0,601 | – | 0,847 |
+| cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual | 0,606 | – | 0,758 |
+| tabularisai/multilingual-sentiment-analysis | 0,524 | – | 0,779 |
 
-F1 por etiqueta en el test de texto real: `positive` 0,74, `negative` 0,61, `neutral` 0,82. El modelo tiene dificultades con la clase negativa, la menos representada (20% del test).
-
-Macro F1 por lengua en el test de texto real (58M frente a 36M):
-
-| Lengua | 58M | 36M | Textos |
-|---|---:|---:|---:|
-| Hindi (hi) | 0,67 | 0,68 | 199 |
-| Bengali (bn) | 0,87 | 0,86 | 200 |
-| Marathi (mr) | 0,73 | 0,70 | 199 |
-| Tamil (ta) | 0,78 | 0,75 | 197 |
-| Telugu (te) | 0,57 | 0,59 | 199 |
-| Kannada (kn) | 0,80 | 0,77 | 195 |
-| Malayalam (ml) | 0,73 | 0,72 | 196 |
-| Gujarati (gu) | 0,71 | 0,70 | 196 |
-| Punjabi (pa) | 0,57 | 0,56 | 200 |
-| Odia (or) | 0,46 | 0,53 | 199 |
-| Assamese (as) | 0,82 | 0,81 | 200 |
-
-La model card advierte que los tres modelos publicos de comparacion se usaron tal cual, con sus etiquetas mapeadas a las del modelo, y que parte de su desventaja en los tests de texto real se debe a diferencias en la definicion de `neutral`.
+F1 por etiqueta en texto real: `positive` 0,74, `negative` 0,61, `neutral` 0,82. Por lengua (texto real, macro F1): hindi 0,67 (199 textos), bengalí 0,87 (200 textos); el resto de lenguas no se detalla en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo pesa aproximadamente 0,2 GB en safetensors (fp32); en fp16 o cuantizado ocupa bastante menos, aunque la model card no documenta cuantizaciones oficiales.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (RTX 3060, RTX 4090) lo ejecuta con holgura. Para lotes grandes en produccion, una T4 o L4 es mas que suficiente.
-- Cabe en CPU: si, es su caso de uso documentado. Un texto de 17 tokens tarda unos 13 ms en CPU de 8 hilos en fp32; un texto completo de 256 tokens, unos 52 ms.
-- Opciones de despliegue: transformers (libreria declarada), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles (tag `endpoints_compatible`). No se documentan integraciones con vLLM, llama.cpp u Ollama, que no son el objetivo de un encoder de clasificacion.
-- Latencia y throughput: los datos de CPU implican del orden de 75 textos cortos por segundo por nucleo efectivo en 8 hilos; en GPU el throughput escala con el tamano de lote. No se publican cifras de GPU.
+- VRAM estimada para inferencia: al tratarse de un modelo de 57,6M de parámetros en fp32 (unos 230 MB de pesos), cabe holgadamente en cualquier GPU consumer; en fp16 ocuparía aproximadamente 115 MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre; no requiere A100 ni H100. Funciona en RTX 4090, RTX 3060, T4 o incluso en iGPU.
+- Cabe en GPU consumer: sí, en todas las gamas actuales.
+- Opciones de despliegue: transformers (librería nativa), text-embeddings-inference (según los tags del repositorio), endpoints compatibles, y el paquete propio `cbx_sentiment` con la clase `SentimentClassifier`. No se documentan pesos GGUF ni soporte explícito de llama.cpp u Ollama.
+- Latencia y throughput: en CPU con 8 hilos y fp32, unos 13 ms por texto corto (17 tokens) y unos 52 ms por texto completo de 256 tokens. El throughput en GPU no se especifica en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Texto real (F1) | IndicSentiment | Licencia |
-|---|---|---:|---:|---:|---|
-| cbx-indic-sentiment-classifier-58M | 57,6M | 256 | 0,721 | 0,849 | Apache 2.0 |
-| cbx (familia, 36M) | 36M | 256 (no confirmado) | 0,713 | 0,818 | Apache 2.0 (no confirmado) |
-| cardiffnlp/twitter-xlm-roberta-base-sentiment | no disponible | no disponible | 0,601 | 0,847 | no disponible |
-| cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual | no disponible | no disponible | 0,606 | 0,758 | no disponible |
-| tabularisai/multilingual-sentiment-analysis | no disponible | no disponible | 0,524 | 0,779 | solo uso no comercial (segun la model card) |
+| Modelo | Parámetros | Contexto | Macro F1 (texto real) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cbx-indic-sentiment-classifier-58M | 57,6M | 256 tokens | 0,721 | Apache 2.0 | Hugging Face |
+| cbx-indic-sentiment-classifier-36M | 36M (no confirmado) | no disponible | 0,713 | no disponible | Hugging Face (misma familia) |
+| cardiffnlp/twitter-xlm-roberta-base-sentiment | no disponible | no disponible | 0,601 | no disponible | Hugging Face |
+| tabularisai/multilingual-sentiment-analysis | no disponible | no disponible | 0,524 | solo uso no comercial | Hugging Face |
 
-La ventaja principal frente a los modelos de cardiffnlp es la cobertura explicita de romanizado y code-mixed indio y una definicion de `neutral` documentada; en IndicSentiment el modelo de cardiffnlp base queda practicamente empatado (0,847 frente a 0,849). Frente al 36M de la misma familia, el 58M mejora en macro F1 global (0,721 frente a 0,713) pero empeora en hindi, telugu y odia.
+El modelo de 58M supera a las alternativas públicas comparadas en las pruebas de texto real, aunque parte de la diferencia se debe a que esos modelos no fueron entrenados con la misma guía de etiquetado (especialmente en la definición de neutro). Frente al modelo de 36M de la misma familia, la ganancia es modesta (0,721 frente a 0,713) a cambio de un mayor tamaño.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de los tests de texto real y texto web fueron generadas por LLM sin revision humana; la propia model card indica que contienen errores, por lo que las cifras deben tomarse como orientativas.
-- El modelo solo ve el texto: no dispone de contexto conversacional, del producto resenado ni del post al que responde un comentario, lo que puede invertir el sentimiento en respuestas o ironias dependientes de contexto.
-- La clase `negative` es la mas debil (F1 0,61) y esta infrarrepresentada en el test (20%).
-- Rendimiento bajo en odia (0,46 de macro F1), telugu y punjabi (0,57); no es recomendable como unico clasificador en esas lenguas sin validacion propia.
-- Truncado a 256 tokens: resenas o posts largos pierden informacion y la prediccion puede basarse solo en el inicio del texto.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si hay riesgo de clasificaciones erroneas confiadas (probabilidades cercanas a 1,00 en los ejemplos de la model card) en textos ambiguos o sarcasticos.
-- Sesgos no documentados: la model card no detalla analisis de sesgo por dominio, dialecto o registro; el entrenamiento con datos web y de redes sociales puede heredar sus sesgos.
-- Licencia Apache 2.0 permite uso comercial, pero debe leerse la seccion "Intended use and disclaimer" de la model card antes de desplegarlo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de adopcion ni de validacion independiente por terceros.
+- Las etiquetas del conjunto de evaluación fueron generadas por LLM (Gemma 4 31B y Claude Sonnet 5.5) con desempate de gpt-5.4-mini y **sin revisión humana**, por lo que contienen errores y los benchmarks deben interpretarse con cautela.
+- El F1 de la clase `negative` es el más bajo (0,61), lo que indica mayor dificultad para detectar opiniones negativas, especialmente en textos ambiguos o con sarcasmo.
+- El modelo solo ve el texto aislado: no dispone de contexto conversacional, del producto reseñado ni de la publicación a la que responde un comentario, lo que puede degradar la clasificación en hilos de conversación.
+- Longitud máxima de 256 tokens; los textos más largos se truncan y pueden perder la parte final donde suele aparecer la conclusión del autor.
+- El rendimiento varía notablemente por lengua: el hindi obtiene 0,67 de macro F1 frente a 0,87 del bengalí, y no se publican resultados desglosados para todas las lenguas.
+- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí de falsos positivos/negativos en la clasificación, especialmente en textos irónicos o con opiniones mixtas.
+- Sesgos: al entrenarse con datos web y de redes sociales, puede reflejar sesgos de dominio y de registro lingüístico; no se documentan análisis de sesgo en la información disponible.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero se recomienda leer la sección "Intended use and disclaimer" de la model card antes de desplegarlo en producción.
+- No se documentan cuantizaciones oficiales ni pesos GGUF; el despliegue en llama.cpp u Ollama requeriría conversión propia no soportada por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CobuildX-AI/cbx-indic-sentiment-classifier-58M
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Paper de ModernBERT (referenciado en los tags, arXiv:2407.19528): https://arxiv.org/abs/2407.19528
-- IndicSentiment (AI4Bharat): no disponible en la informacion proporcionada
-- Repositorio de codigo, demo o blog del autor: no disponible en la informacion proporcionada
+- Paper de referencia citado en los tags (arXiv:2407.19528): https://arxiv.org/abs/2407.19528
+- Dataset IndicSentiment de AI4Bharat (citado en la evaluación): no disponible como enlace directo en la información proporcionada
+- Modelo comparable cardiffnlp/twitter-xlm-roberta-base-sentiment: https://huggingface.co/cardiffnlp/twitter-xlm-roberta-base-sentiment
+- Modelo comparable tabularisai/multilingual-sentiment-analysis: https://huggingface.co/tabularisai/multilingual-sentiment-analysis

@@ -5,7 +5,7 @@
   "author": "JackHsieh",
   "url": "https://huggingface.co/JackHsieh/Qwen3-4B.gpnp-rl.consumer-4B-base-gpnp-kvtt-iid160M-sans256.heldout256.lr3e-7-kl0.step-2176",
   "created_at": "2026-11-19T19:12:42.000Z",
-  "updated_at": "2026-11-19T19:15:09.000Z",
+  "updated_at": "2026-12-08T21:28:31.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 13885,
+  "downloads_30d": 13936,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JackHsieh/TRIP.round-1.thinker.Qwen3-4B.160M.statML-arxiv",
+  "renamed_at": "2026-12-09T03:36:31.019Z",
   "benchmarks": [],
   "sources": []
 }

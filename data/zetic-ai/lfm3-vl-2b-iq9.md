@@ -2,90 +2,97 @@
 
 ## Resumen
 
-LFM3-VL-2B-IQ9 es un paquete de despliegue del modelo vision-lenguaje LFM3-VL-2B de Liquid AI, adaptado por ZETIC-ai para ejecutarse en la NPU Hexagon del SoC Qualcomm Dragonwing IQ9 (QCS9075). No se trata de un modelo nuevo, sino de una conversión cuantizada del checkpoint original de Liquid AI (revisión `f83d2b0a2296aaa277f394990a9b8b949ddf9691`) con pesos del modelo de lenguaje cuantizados en bloques a 4 bits y un codificador visual en fp16. El paquete corre sobre Ixian Hexagon, el runtime propio de ZETIC para Hexagon, a través del ZeticMLange Hexagon SDK.
+LFM3-VL-2B-IQ9 es un paquete de despliegue del modelo vision-lenguaje LFM3-VL-2B de Liquid AI, empaquetado por ZETIC-ai para ejecutarse en la NPU Hexagon del SoC Qualcomm Dragonwing IQ9 (QCS9075). No se trata de un modelo nuevo, sino de una conversión del checkpoint original de Liquid AI a un formato propietario `.ztc` que contiene pesos cuantizados, tokenizer, configuraciones y sumas de verificación en un único archivo que el runtime ixian Hexagon SDK lee in situ.
 
-El modelo resuelve el problema de llevar un VLM de 2.000 millones de parámetros a inferencia totalmente local en hardware de borde con NPU dedicada, sin depender de GPU ni de servicios en la nube. Acepta texto, imágenes y vídeo (como fotogramas decodificados) y produce texto. Su contexto por defecto es de 2.048 posiciones, ampliable hasta 131.072 en el paquete `v73` (ambos NSP) y hasta 4.096 en `v73-1nsp` (un solo NSP).
+El modelo subyacente es un VLM de 2.000 millones de parámetros que responde preguntas sobre imágenes y vídeos cortos. La conversión aplica cuantización por bloques de 4 bits a los pesos de generación, 8 bits a la ruta de prefill (prompt) y mantiene el codificador visual en fp16. El resultado es un paquete de 3,10 GB (ambas NSP) o 2,37 GB (una NSP) que cabe íntegramente en el almacenamiento del dispositivo edge.
 
-Es relevante porque ejemplifica una tendencia concreta: la distribución de modelos open weights empaquetados para aceleradores específicos de borde, con artefactos verificables (SHA256SUMS, manifiestos) y una API C++ estable. La licencia LFM Open License v1.0 y la dependencia de un SDK propietario distribuido aparte son los principales condicionantes para su adopción.
+La relevancia de esta ficha es acotada: el artefacto solo es utilizable en hardware Dragonwing IQ9 con el SDK ixian 0.4.0 o superior, distribuido por separado en GitHub. Frente a la configuración más rápida probada con llama.cpp en las mismas NPUs Hexagon, ZETIC reporta 200 ms hasta el primer token en imagen (3,6× más rápido) y 59 tok/s de generación (1,5× más rápido).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje (transformer) sobre LFM3-VL-2B; codificador visual + modelo de lenguaje cuantizado en bloques a 4 bits, codificador visual en fp16 |
-| Parametros totales | 2B (según denominación del modelo base; no se detalla desglose en la información disponible) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | 2.048 por defecto; hasta 131.072 en `v73`; hasta 4.096 en `v73-1nsp` |
-| Tipos de cuantizacion | Pesos del LM con cuantización en bloques a 4 bits (etiqueta IQ9); codificador visual en fp16 |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (Liquid AI); el SDK se distribuye aparte con sus propias licencias |
-| Formato de pesos | Paquete propietario para el runtime Ixian Hexagon: `manifest.json`, `SHA256SUMS`, tokenizer, configs y pesos (no safetensors ni GGUF) |
+| Arquitectura | Vision-lenguaje (LFM3-VL-2B de Liquid AI); detalles internos no disponibles en la información proporcionada |
+| Parámetros totales | 2.000 millones (2B, según nombre del modelo base) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 2.048 posiciones por defecto; ampliable a 131.072 con `LFM3-VL-2B.ztc` (ambas NSP) y a 4.096 con `LFM3-VL-2B-1nsp.ztc` (una NSP) |
+| Tipos de cuantización | 4 bits por bloques (pesos de generación), 8 bits (ruta de prefill), fp16 (codificador visual) |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (Liquid AI) |
+| Formato de pesos | `.ztc` (paquete propietario ZETIC con pesos, tokenizer, configs y checksums); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es LFM3-VL-2B de Liquid AI, un VLM que combina un codificador visual con un modelo de lenguaje para responder preguntas sobre imágenes y vídeos cortos. ZETIC no reentrena el modelo: convierte el checkpoint upstream a un formato ejecutable en la NPU Hexagon, con pesos del LM cuantizados en bloques a 4 bits y el codificador visual mantenido en fp16. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+El modelo base es LFM3-VL-2B de Liquid AI, un vision-lenguaje de 2B parámetros que procesa texto, imágenes y fotogramas de vídeo decodificados, y produce texto. La información disponible no detalla la arquitectura interna del modelo original (tipo de transformer, mecanismos de atención, composición del dataset ni si hubo RLHF/DPO), por lo que esos datos se marcan como no disponibles.
 
-La innovación técnica relevante no está en el modelo sino en el empaquetado: dos variantes de despliegue según el número de NSP utilizados. `v73` ocupa ambos NSP (3,10 GB, 19 ficheros) y es la opción por defecto; `v73-1nsp` usa un solo NSP (2,36 GB, 18 ficheros) y deja el otro libre para otras cargas. El SDK muestrea vídeo a 2 fps y exige imágenes y fotogramas de exactamente 512 x 512 RGB, sin reescalado interno: cualquier otro tamaño se rechaza con `Status::InvalidArgument`.
+La innovación relevante de este artefacto es el empaquetado y la optimización para NPU: la conversión de ZETIC genera pesos de 4 bits por bloques para la generación y de 8 bits para el prefill, mantiene el codificador visual en fp16 y compila el conjunto para las NPUs Hexagon del QCS9075. El SDK procesa las imágenes como el procesador de Hugging Face del modelo original: conserva la relación de aspecto y la resolución nativa, redimensionando a múltiplos de 32 píxeles. Para vídeo, muestrea a 2 fps con fotogramas del mismo tamaño.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno mediante la API `LLM` y el CLI `zetic_lfm3_cli chat`.
-- Respuesta a preguntas sobre imágenes (entrada RGB de 512 x 512 exactos; PNG, JPEG, PPM o BMP).
-- Comprensión de vídeo a partir de fotogramas decodificados de 512 x 512, muestreados a 2 fps por el SDK.
-- Procesamiento totalmente local en la NPU Hexagon del Dragonwing IQ9, sin conexión a servicios externos.
-- API C++ (`zetic_llm.h`) con configuración de generación (`GenerationConfig`, temperatura, greedy), selección de target y control de contexto máximo.
-- Verificación de integridad de los artefactos mediante `SHA256SUMS` y el comando `info --verify`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling, function calling y modo thinking: no disponibles en la información proporcionada.
+- Respuesta a preguntas sobre imágenes de cualquier tamaño (PNG, JPEG, BMP, GIF, PPM, o píxeles RGB/RGBA de 8 bits en memoria).
+- Comprensión de vídeo corto a partir de fotogramas decodificados, con muestreo a 2 fps.
+- Conversación multi-turno mediante el CLI (`-i`) y la API `LLM` (`zetic_llm.h`).
+- Generación de texto condicionada por imagen (pipeline image-text-to-text).
+- Control de contexto configurable en tiempo de carga (`LLMOptions::max_context`, CLI `--ctx`).
+- Límite de píxeles de imagen ajustable (`GenerationConfig::max_image_pixels`).
+- No se documentan en la información disponible capacidades de tool calling, agentes, matemáticas o razonamiento multi-paso.
 
 ## Casos de uso
 
-- Inspección visual en línea de producción: el modelo responde preguntas sobre imágenes de 512 x 512 capturadas por cámaras industriales, ejecutándose en la NPU del propio dispositivo de borde sin enviar imágenes a la nube, lo que reduce latencia y cumple requisitos de privacidad.
-- Asistencia visual en dispositivos portátiles o embebidos: integración en equipos con Dragonwing IQ9 para describir escenas o responder consultas del usuario en local, usando la variante `v73-1nsp` si el otro NSP está reservado para otra tarea.
-- Análisis de vídeo de baja cadencia: clips muestreados a 2 fps para tareas de vigilancia ligera, verificación de presencia o resumen de secuencias cortas, con fotogramas preprocesados a 512 x 512.
-- Control de calidad documental con imagen: verificación de formularios, etiquetas o paneles fotografiados, aprovechando la ventana de contexto ampliable a 131.072 posiciones en `v73` para conversaciones o lotes largos (con un coste de memoria de aproximadamente 0,4 GB adicionales a 32.768).
-- Asistente de accesibilidad offline: descripción de imágenes para usuarios con discapacidad visual en dispositivos sin conectividad, con inferencia local y latencia acotada por el hardware.
-- Prototipado de pipelines VLM en borde: validación de la cadena completa (preprocesado a 512 x 512, tokenizer, generación) antes de portar a otros aceleradores, usando el CLI y la API C++ como referencia de integración.
+- Inspección visual en dispositivos edge: un dispositivo con Dragonwing IQ9 puede responder preguntas sobre una foto capturada localmente sin enviar la imagen a la nube, usando el paquete de 2,37 GB en una sola NSP. Adecuado por la latencia de 200 ms hasta el primer token.
+- Conteo y descripción de objetos en imágenes de alta resolución: con `--ctx 4096`, una foto de 1920×1080 (unos 2.000 tokens de imagen) se procesa a resolución nativa y el modelo responde, por ejemplo, "There are two cats in the image.".
+- Asistencia visual en robótica o drones embarcados: el procesamiento local en la NPU Hexagon evita la dependencia de conectividad y reduce el consumo frente a ejecutar el modelo en CPU/GPU.
+- Análisis de vídeo corto en el borde: con `Video::fromFrames(frames, fps)` y muestreo a 2 fps, útil para resumir o describir secuencias breves capturadas por una cámara integrada.
+- Aplicaciones de accesibilidad en hardware portátil: descripción de escenas a partir de una imagen, ejecutada íntegramente en el dispositivo.
+- Despliegue con reparto de recursos: cargando `LFM3-VL-2B-1nsp.ztc` se libera una NSP para otras tareas del sistema mientras el modelo corre en la otra.
+- Integración en productos con Qualcomm Linux (linux-arm64): la API C++ `LLM::fromPath` y el CLI `zetic_lfm3_cli` permiten incorporar el modelo a una aplicación nativa del dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta una validación funcional: en `v73` (dos NSP) se comprobaron chat de texto, preguntas sobre imágenes con 5/5 respuestas correctas, un clip de vídeo y conversación multi-turno, entre el 31 de octubre y el 2 de noviembre de 2026, con la validación de release del SDK 0.1.0. La variante `v73-1nsp` no fue validada por separado.
+Rendimiento medido en una placa Dragonwing IQ9 frente a la configuración más rápida probada con llama.cpp en sus NPUs Hexagon:
+
+| Carga de trabajo | llama.cpp | ZETIC | Aceleración |
+|---|---:|---:|---:|
+| Imagen → primer token | 710 ms | 200 ms | 3,6× |
+| Generación | 39 tok/s | 59 tok/s | 1,5× |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo exclusivo: Qualcomm Dragonwing IQ9 (QCS9075) con NPU Hexagon, sobre Qualcomm Linux (linux-arm64). No se contemplan otros aceleradores.
-- Almacenamiento: 3,10 GB para `v73` (dos NSP) o 2,36 GB para `v73-1nsp` (un NSP); 5,47 GB si se descargan ambos paquetes.
-- Memoria: el contexto por defecto de 2.048 posiciones puede ampliarse; a 32.768 posiciones el consumo aumenta aproximadamente 0,4 GB.
-- GPU: no aplica. El modelo no está pensado para A100, H100 ni RTX 4090, y no se distribuyen pesos en formatos ejecutables en GPU de consumo.
-- Opciones de despliegue: únicamente el ZeticMLange Hexagon SDK para el Dragonwing IQ9 (biblioteca, cabeceras, herramientas CLI y librería DSP Hexagon), distribuido en GitHub aparte del repositorio de pesos. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware obligatorio: SoC Qualcomm Dragonwing IQ9 (QCS9075) con NPUs Hexagon; el SDK solo funciona en Qualcomm Linux (linux-arm64).
+- Almacenamiento: 3,10 GB (`LFM3-VL-2B.ztc`, ambas NSP) o 2,37 GB (`LFM3-VL-2B-1nsp.ztc`, una NSP).
+- Memoria: el contexto por defecto es de 2.048 posiciones; ampliarlo a 32.768 consume aproximadamente 0,4 GB adicionales.
+- SDK: ixian Hexagon SDK 0.4.0 o superior, distribuido por separado en GitHub; versiones anteriores no pueden leer los archivos `.ztc`.
+- No es compatible con GPU de consumo (RTX 4090, etc.), A100, H100 ni con runtimes estándar como vLLM, llama.cpp, Ollama o TGI: el formato `.ztc` solo lo lee el SDK de ZETIC.
+- Latencia y throughput: 200 ms hasta el primer token con imagen y 59 tok/s de generación en el QCS9075.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / destino | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZETIC-ai/LFM3-VL-2B-IQ9 | 2B | 2.048 por defecto; hasta 131.072 (`v73`) | Paquete propietario para NPU Hexagon del QCS9075 | LFM Open License v1.0 | Pesos en Hugging Face; SDK aparte en GitHub |
-| LiquidAI/LFM3-VL-2B | 2B | No disponible en la información proporcionada | Pesos upstream (checkpoint original) | LFM Open License v1.0 | Hugging Face |
-| Otros VLM de ~2B para borde | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ZETIC-ai/LFM3-VL-2B-IQ9 | 2B | 2.048 por defecto; hasta 131.072 | `.ztc` + ixian Hexagon SDK, solo Dragonwing IQ9 | LFM Open License v1.0 | Hugging Face (40 descargas) |
+| LiquidAI/LFM3-VL-2B | 2B | no disponible en la información proporcionada | Checkpoint original de Hugging Face | LFM Open License v1.0 | Hugging Face (modelo base) |
+| Configuración llama.cpp en Hexagon (referencia del benchmark) | 2B (mismo modelo) | no disponible | llama.cpp sobre NPUs Hexagon | según modelo base | Referencia interna del benchmark de ZETIC |
 
-La comparación directa con alternativas de la misma categoría (VLM de aproximadamente 2.000 millones de parámetros para inferencia en borde) no está disponible en la información proporcionada. El único contraste documentado es con el checkpoint upstream de Liquid AI, del que este paquete es una conversión cuantizada y empaquetada.
+No se dispone de datos de benchmarks de calidad para comparar el rendimiento cognitivo con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware: solo funciona en el Dragonwing IQ9 (QCS9075) con el runtime Ixian Hexagon y el SDK de ZETIC; no es portable a GPU ni a CPU convencional.
-- Restricción estricta de entrada visual: imágenes y fotogramas deben ser exactamente 512 x 512 RGB; el SDK no reescala, por lo que el preprocesado corre por cuenta del integrador.
-- Contexto por defecto corto (2.048 posiciones); ampliarlo consume memoria adicional y, en `v73-1nsp`, el máximo es de 4.096.
-- La variante `v73-1nsp` no fue validada por separado en un solo NSP, según la propia model card.
-- Licencia LFM Open License v1.0: es necesario leer el texto completo antes de uso comercial o redistribución; el SDK tiene licencias separadas que también deben revisarse.
-- Los pesos distribuidos son un derivado convertido, no el checkpoint original; el comportamiento puede diferir del modelo upstream.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas en la información disponible.
-- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe sin verificación.
-- Repositorio sin descargas ni likes en el momento de la consulta, y creado en noviembre de 2026: ecosistema muy reciente y con poca validación comunitaria.
+- Dependencia de hardware exclusiva: el paquete solo se ejecuta en Dragonwing IQ9 (QCS9075) con el SDK ixian 0.4.0 o superior; no hay ruta de despliegue en GPU, CPU de servidor ni otros SoC.
+- Formato propietario: los archivos `.ztc` no son legibles por herramientas estándar (safetensors, GGUF, vLLM, llama.cpp); la portabilidad es nula fuera del ecosistema ZETIC.
+- Contexto por defecto corto (2.048 posiciones): imágenes grandes pueden superar el límite; una foto de 1920×1080 ocupa unos 2.000 tokens de imagen, por lo que requiere ampliar el contexto y consume más memoria.
+- El contexto máximo de 131.072 solo está disponible con el paquete de ambas NSP; con una NSP el límite es de 4.096 posiciones.
+- Licencia LFM Open License v1.0: es necesario revisar el texto completo antes de uso comercial, ya que puede imponer restricciones adicionales a las de una licencia permisiva estándar.
+- Idiomas soportados no documentados en la información disponible; no se puede garantizar un rendimiento multilingüe concreto.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; deben evaluarse empíricamente antes de producción.
+- Capacidades de tool calling, agentes y razonamiento multi-paso no documentadas.
+- El repositorio tiene 40 descargas y 0 likes, lo que indica una validación comunitaria todavía muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZETIC-ai/LFM3-VL-2B-IQ9
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Revisión upstream concreta: https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/f83d2b0a2296aaa277f394990a9b8b949ddf9691
-- SDK ZeticMLange Hexagon para Dragonwing IQ9: https://github.com/zetic-ai/IxianHexagon
-- Licencia LFM Open License v1.0: https://huggingface.co/ZETIC-ai/LFM3-VL-2B-IQ9/blob/main/LICENSE
+- Revisión del checkpoint base: https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/f83d2b0a2296aaa277f394990a9b8b949ddf9691
+- SDK ixian Hexagon para Dragonwing IQ9: https://github.com/zetic-ai/IxianHexagon
+- Sitio de ZETIC: https://zetic.ai

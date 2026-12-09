@@ -51,11 +51,5 @@
   "renamed_to": "Xylolabs/InternVL3.5-8B-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:40:20.307Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "InternVL3.5",
-      "url": "http://go/v1/AfK3Xhxoc_yeawK1KAHETzHXVPExNKxUxwsuqFrYgu3rRnLDNFuNOQ2EWXP1SUbfeqocHtE0Wi9T-_cStk-VvDofAWQoXwoejZ_NzZhbHJHMHsMpbvb1ZxrbGq02mJRLrKkuuchRJYuMue-UXHKstocpQUt36FHshajJNFkq04e_tQ1F9ah5fEdfLe09aTcihGITSdK9MBnR8oJMu6f2xBoonEDaWPUkxyYO",
-      "snippet": "2025/08/26 • InternVL Team · We introduce InternVL3.5, a new family of open-source multimodal models that significantly advances versatility, reasoning capability, and inference efficiency along the InternVL series. A key innovation is the Cascade Reinforcement Learning (Cascade RL) framework, ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Portlight Ships 2512 LoRA es un adaptador LoRA de bajo rango entrenado sobre el modelo de difusion texto-a-imagen Qwen/Qwen-Image-2512. Lo desarrolla el usuario mcp-tool-shop y su proposito es especializar el modelo base en la generacion de cascos de veleros historicos (14 clases de casco) en composicion limpia de perfil transversal (broadside), orientada a la produccion de assets para videojuegos. El disparador de activacion es el token `plsvessel`.
+Portlight Ships Anatomy LoRA es un adaptador LoRA para el modelo de difusion texto-a-imagen Qwen-Image-2512, desarrollado por mcp-tool-shop. Su proposito es generar representaciones de perfil (broadside) de 14 clases de cascos de barcos de vela historicos, en una composicion limpia orientada a assets de videojuegos. El adaptador se activa mediante el token disparador `plsvessel` y esta entrenado sobre renders 3D sinteticos de tipo turntable, no sobre fotografias reales.
 
-El adaptador pesa aproximadamente 295 MB (`295.145.448` bytes) y se distribuye como un unico fichero `portlight_ships_2512_v2.safetensors` con rango 16 y alpha 16, entrenado durante 3.000 pasos. Se apoya en el modelo base Qwen-Image-2512 (licencia Apache-2.0), mientras que el adaptador se publica bajo licencia MIT.
+El modelo resuelve un problema concreto de produccion de assets: obtener vistas laterales consistentes, con control direccional babor/estribor y sin artefactos de transparencia, cosa que el modelo base no garantiza de forma fiable. Con un rank 16 y alpha 16, el checkpoint liberado (v2, paso 3.000) se selecciono tras comparar cuatro ejecuciones de entrenamiento con metricas objetivas (similitud DINOv2, auditoria con Qwen3-VL-8B y cumplimiento direccional).
 
-Es relevante para quienes necesitan generar de forma reproducible siluetas de naves historicas con control direccional puerto/estribor y sin artefactos de texto o recortes, un caso muy concreto de especializacion de un modelo de difusion moderno mediante LoRA y datos sinteticos 3D. La model card documenta una evaluacion cuantitativa con DINOv2, SigLIP2 y auditoria con Qwen3-VL-8B que respalda la eleccion del checkpoint v2 frente a otras variantes.
+Es relevante ahora porque demuestra un flujo de trabajo reproducible de LoRA especializado para generacion de assets con evaluacion cuantitativa publicada, sobre una base Apache-2.0 y con licencia del adaptador MIT. El repositorio ocupa 0,3 GB y el fichero de pesos pesa 295.145.448 bytes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen Qwen-Image-2512 |
-| Parametros totales | no disponible (adaptador de 295.145.448 bytes; rango 16, alpha 16) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible (el prompt de instancia es en ingles: `plsvessel`) |
+| Arquitectura | LoRA sobre modelo de difusion texto-a-imagen (Qwen-Image-2512); rank 16, alpha 16 |
+| Parametros totales | No disponible (adaptador LoRA de 295.145.448 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | MIT (adaptador); modelo base Apache-2.0 |
 | Formato de pesos | safetensors (`portlight_ships_2512_v2.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 16 y alpha 16 aplicado sobre Qwen/Qwen-Image-2512 (revision `25468b98e3276ca6700de15c6628e51b7de54a26`), un modelo de difusion texto-a-imagen. El adaptador no modifica la arquitectura del modelo base; inyecta matrices de bajo rango en las capas del transformer de difusion para especializar la generacion hacia el dominio de cascos de veleros historicos.
+El adaptador es un LoRA de rank 16 y alpha 16 aplicado sobre Qwen-Image-2512 (revision `25468b98e3276ca6700de15c6628e51b7de54a26`), un modelo de difusion texto-a-imagen. Se entreno hasta el paso 3.000 y se selecciono como version de publicacion (v2) frente a otras tres ejecuciones (v1, v3 y v5-lr1e4-s101/s202).
 
-El entrenamiento se realizo sobre el dataset `mcp-tool-shop/portlight-ships-anatomy`, concretamente la derivacion `ships-rgb-v2`, compuesta por 672 imagenes RGB de 768x768 derivadas de 336 renders 3D sinteticos (turntable). La composicion combina prompts cortos de clase y rumbo con captions completos de plan de aparejo, y alterna fondos neutros `#808080` con fondos iluminados de mar y cielo; el mate neutro evita el sangrado de transparencia y la desaparicion de velas blancas sobre fondo blanco. El checkpoint publicado corresponde al paso 3.000 de la variante `v2`, seleccionada tras comparar cuatro ejecuciones de entrenamiento (`v1`, `v2`, `v3` y `v5-lr1e4-s101/s202`).
+El dataset de entrenamiento, `mcp-tool-shop/portlight-ships-anatomy` (MIT), se derivo a `ships-rgb-v2`: 672 elementos de 768x768 en RGB a partir de 336 renders fuente. La composicion combina prompts cortos de clase y rumbo frente a captions completos de plan de aparejo, y fondos grises neutros `#808080` frente a entornos de mar y cielo iluminados. El fondo gris neutro evita el sangrado de transparencia y la desaparicion de velas blancas sobre fondo blanco. Todas las imagenes de entrenamiento son renders 3D sinteticos; las salidas generadas con el LoRA son, por tanto, contenido generado por IA.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen especializada en 14 clases de casco de veleros historicos.
-- Composicion en perfil transversal (broadside) limpia, apta como asset de juego.
-- Control direccional puerto/estribor mediante prompting (compliance del 54,9% en la evaluacion, con 99,6% de broadsides limpios).
-- Activacion mediante el token disparador `plsvessel`.
-- Soporte de prompts cortos de clase (`plsvessel, a <hull>, ...`) y de captions completos de plan de aparejo.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento; es un modelo puramente generativo de imagen.
+- Generacion texto-a-imagen de 14 clases de cascos de barcos de vela historicos en composicion de perfil (broadside).
+- Control direccional babor/estribor: 54,9% de cumplimiento global de lado (52,7% estribor, 57,1% babor), con un lift direccional de +9,8 pp frente al azar.
+- Composicion limpia de assets: 99,6% de perfiles limpios (223/224) y 0,0 de defectos de texto, recorte u off-prompt en la auditoria VLM.
+- Activacion mediante token disparador `plsvessel`.
+- Soporte de prompts cortos de clase (`plsvessel, a <casco>, ...`) y de captions completos de plan de aparejo.
+- Generacion de vistas de perfil consistentes para integracion en pipelines de assets.
+- No se documentan capacidades de tool calling, agentes, vision de entrada ni audio (es un modelo texto-a-imagen).
 
 ## Casos de uso
 
-- Generacion de assets de cascos para videojuegos navales: el LoRA produce siluetas de perfil transversal limpias de 14 clases de casco, listas para integrarse en pipelines de arte 2D o como referencia para modelado 3D.
-- Iteracion rapida de concept art maritimo: con prompts cortos de clase y rumbo se obtienen variantes controladas de un mismo tipo de nave, lo que acelera la exploracion de diseno.
-- Poblar catalogos de naves historicas: la capacidad de generar las 14 clases con control puerto/estribor permite crear fichas visuales consistentes para wikis, manuales o juegos de mesa.
-- Prototipado de UI de juegos de estrategia naval: la composicion broadside y el fondo neutro facilitan recortar y recolocar las naves en pantallas de seleccion o arboles tecnologicos.
-- Generacion de material de referencia para artistas: el adaptador mantiene la anatomia del casco (similitud DINOv2 de 0,81913) y sirve como base de estudio o guia de proporciones.
-- Produccion de ilustraciones para contenido editorial maritimo: combinando captions completos de aparejo se obtienen representaciones de veleros historicos con detalle de jarcia y velamen.
-- Pruebas de pipelines de difusion con LoRA: el modelo incluye evaluacion reproducible (DINOv2, SigLIP2, auditoria Qwen3-VL-8B) y sirve como caso de estudio para medir fidelidad y compliance en adaptadores de difusion.
+- Generacion de assets para videojuegos navales: producir vistas de perfil de cascos historicos con el token `plsvessel` para sprites o fichas de catalogo, aprovechando el 99,6% de perfiles limpios medido.
+- Iteracion de diseno de flotas: generar las 14 clases de casco con seeds controladas (42 a 49) para comparar variantes y elegir la composicion mas adecuada.
+- Control de orientacion en produccion: usar prompts de babor o estribor sabiendo que el modelo mantiene control bidireccional (54,9% de cumplimiento) en lugar del colapso direccional de la ablacion v3 (9,8% de babor).
+- Prototipado rapido de arte conceptual: obtener vistas laterales de barcos de vela sobre fondo gris neutro para retocar despues en herramientas 2D/3D.
+- Documentacion tecnica y manuales: ilustrar clases de casco con imagenes generadas y etiquetadas, declarando que son contenido sintetico.
+- Investigacion en LoRA especializados: reutilizar el flujo de evaluacion publicado (DINOv2, SigLIP2, auditoria Qwen3-VL-8B) como referencia para entrenar adaptadores de dominio acotado.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre 224 renders retenidos por brazo (14 cascos x 2 costados x semillas 42..49):
+Resultados medidos sobre 224 renders retenidos por brazo (14 cascos x 2 perfiles x seeds 42 a 49):
 
-| Modelo / brazo | Renders | DINOv2 centroid cos | DINOv2 max train cos (media / p95) | SigLIP2 no-trigger cos | Qwen3-VL-8B pass | Defectos (texto / recorte / off-prompt / estilo) |
+| Modelo / brazo | DINOv2 centroid cos | DINOv2 max train cos (media / p95) | SigLIP2 no-trigger cos | Qwen3-VL-8B pass | Defectos (texto / recorte / off-prompt / estilo) |
+|---|---:|---:|---:|---:|---:|
+| base (Qwen-Image-2512) | 0,58173 | 0,73003 / 0,89913 | 0,15001 | 0,9866 | 0,0 / 0,0 / 0,0045 / 0,0089 |
+| v2 (liberado) | 0,81913 | 0,89536 / 0,94963 | 0,19212 | 0,9955 | 0,0 / 0,0 / 0,0 / 0,0045 |
+| v3 (ablacion 2x junk) | 0,80746 | 0,89011 / 0,94573 | 0,19654 | 0,9955 | 0,0 / 0,0 / 0,0 / 0,0045 |
+
+Auditoria visual de cumplimiento de lado (672 teselas puntuadas a ojo, seeds 42 a 49):
+
+| Modelo | Perfiles broadside | No broadside | Estribor conforme | Babor conforme | Cumplimiento global | Lift direccional vs. azar |
 |---|---:|---:|---:|---:|---:|---:|
-| `base` (Qwen-Image-2512) | 224 | 0,58173 | 0,73003 / 0,89913 | 0,15001 | 0,9866 | 0,0 / 0,0 / 0,0045 / 0,0089 |
-| `v2` (publicado) | 224 | 0,81913 | 0,89536 / 0,94963 | 0,19212 | 0,9955 | 0,0 / 0,0 / 0,0 / 0,0045 |
-| `v3` (ablacion junk x2) | 224 | 0,80746 | 0,89011 / 0,94573 | 0,19654 | 0,9955 | 0,0 / 0,0 / 0,0 / 0,0045 |
-
-Auditoria visual de compliance de costado y broadside (672 tiles puntuados a ojo, semillas 42..49):
-
-| Modelo | Perfiles broadside | No broadside (`N`) | Estribor compliant (`R`) | Puerto compliant (`L`) | Compliance global | Lift direccional vs. azar |
-|---|---:|---:|---:|---:|---:|---:|
-| `base` | 89,7% (201/224) | 23 | 53,6% (60/112) | 37,5% (42/112) | 45,5% (102/224) | -0,9 pp |
-| `v2` (publicado) | 99,6% (223/224) | 1 | 52,7% (59/112) | 57,1% (64/112) | 54,9% (123/224) | +9,8 pp |
-| `v3` | 100,0% (224/224) | 0 | 94,6% (106/112) | 9,8% (11/112) | 52,2% (117/224) | +4,5 pp |
+| base | 89,7% (201/224) | 23 | 53,6% (60/112) | 37,5% (42/112) | 45,5% (102/224) | -0,9 pp |
+| v2 (liberado) | 99,6% (223/224) | 1 | 52,7% (59/112) | 57,1% (64/112) | 54,9% (123/224) | +9,8 pp |
+| v3 | 100,0% (224/224) | 0 | 94,6% (106/112) | 9,8% (11/112) | 52,2% (117/224) | +4,5 pp |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma especifica. El adaptador pesa unos 295 MB; el requisito dominante es el del modelo base Qwen-Image-2512, cuyos requisitos de VRAM no se detallan en la informacion disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU consumer: no disponible; depende del modelo base Qwen-Image-2512, no documentado aqui.
-- Opciones de despliegue: libreria `diffusers` (pipeline `text-to-image`) cargando el adaptador LoRA sobre el modelo base. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) para este caso.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Qwen-Image-2512, no del adaptador (295 MB).
+- GPU recomendadas: no disponible para el adaptador; el modelo base requiere una GPU con memoria suficiente para difusion de imagen, dato no especificado.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: libreria `diffusers` (pipeline `text-to-image`); no se documentan otras opciones como vLLM, llama.cpp u Ollama (no aplicables a difusion).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Portlight Ships 2512 LoRA (v2) | LoRA sobre Qwen-Image-2512 | adaptador 295 MB (rango 16) | no disponible | MIT (base Apache-2.0) | Hugging Face |
-| Qwen-Image-2512 (base) | Difusion texto-a-imagen | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Portlight Ships 2512 LoRA v1 | LoRA sobre Qwen-Image-2512 | adaptador (rango no disponible) | no disponible | MIT | no publicado como release |
-| Portlight Ships 2512 LoRA v3 | LoRA sobre Qwen-Image-2512 | adaptador (rango no disponible) | no disponible | MIT | no publicado como release |
+| portlight-ships-2512-lora (v2) | LoRA rank 16 (295 MB) | No disponible | DINOv2 cos 0,81913; cumplimiento de lado 54,9%; VLM pass 0,9955 | MIT | Hugging Face |
+| Qwen-Image-2512 (base) | No disponible | No disponible | DINOv2 cos 0,58173; cumplimiento de lado 45,5%; VLM pass 0,9866 | Apache-2.0 | Hugging Face |
+| portlight v3 (ablacion) | LoRA rank 16 | No disponible | DINOv2 cos 0,80746; cumplimiento de lado 52,2% (colapso a babor 9,8%) | No publicada como release | Solo referencia interna |
 
-No se dispone de datos de modelos LoRA de terceros comparables en la informacion proporcionada.
+No se dispone de comparacion con LoRA de barcos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo genera cascos de veleros historicos de las 14 clases del dataset; fuera de ese dominio el adaptador no aporta ninguna ventaja sobre el modelo base.
-- Compliance direccional puerto/estribor moderada: 54,9% global (57,1% puerto, 52,7% estribor); no es un control fiable al 100% y requiere seleccion o reintentos.
-- El checkpoint `v1` colapso a siluetas de proa/popa en 6/14 clases y elimino velas en 13/14 prompts cortos; no debe usarse.
-- La variante `v3` colapso el 92,4% de los renders a proa-derecha y no restauro battenes de lugsail en `junk`; no es la release recomendada.
-- La variante `v5-lr1e4` no habia completado la evaluacion retenida ni las hojas de comparacion visual en el momento de la publicacion.
-- Todas las imagenes de entrenamiento son renders 3D sinteticos; las salidas son contenido generado por IA y pueden heredar sesgos o artefactos del dataset sintetico.
-- Riesgo de alucinacion visual: el modelo puede inventar detalles de jarcia, velamen o proporciones no presentes en las clases reales.
-- El prompt de instancia y los ejemplos estan en ingles; no se documenta soporte multilingue.
-- La licencia MIT del adaptador no exime de cumplir la licencia Apache-2.0 del modelo base Qwen-Image-2512 en uso comercial.
-- No se documentan limitaciones de contexto ni de idioma mas alla de lo indicado; el modelo es de generacion de imagen, no de texto.
+- Entrenado exclusivamente con renders 3D sinteticos; puede no generalizar a fotografias reales de barcos ni a estilos artisticos no vistos.
+- El control direccional es imperfecto: 54,9% de cumplimiento global, con 52,7% en estribor y 57,1% en babor; no es determinista.
+- En la ablacion v3 se observo colapso a babor (9,8%) y transformacion de juncos en embarcaciones motoras modernas en 6/8 seeds; el v2 liberado evita ese fallo, pero el margen es limitado.
+- Riesgo de alucinacion visual: el modelo puede generar aparejos o detalles de casco no presentes en el dataset; los resultados son contenido generado por IA y deben declararse como tal.
+- Cobertura limitada a 14 clases de casco y a composicion de perfil; no se documentan otras vistas (proa, popa, cenital).
+- Idioma: solo ingles segun la model card; los prompts deben redactarse en ingles.
+- Licencia del adaptador MIT, pero el uso comercial esta sujeto tambien a la licencia Apache-2.0 del modelo base Qwen-Image-2512.
+- El dataset de evaluacion usa CC-BY-4.0; revisar atribucion si se redistribuyen resultados.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar produccion.
 
 ## Enlaces
 
@@ -102,10 +100,9 @@ No se dispone de datos de modelos LoRA de terceros comparables en la informacion
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2512
 - Dataset de entrenamiento: https://huggingface.co/datasets/mcp-tool-shop/portlight-ships-anatomy
 - Dataset de evaluacion: https://huggingface.co/datasets/mcp-tool-shop/qwen-image-2512-lora-evals
-- Resumen de evaluacion v3 vs base: `eval/ships_v3_baseline_summary.json` (en el repositorio del modelo)
-- Puntuaciones de compliance de costado: `eval/side_compliance_scores.json` (en el repositorio del modelo)
+- Resumen de evaluacion v3 vs. base: `eval/ships_v3_baseline_summary.json` (en el repositorio del modelo)
+- Puntuaciones de cumplimiento de lado: `eval/side_compliance_scores.json` (en el repositorio del modelo)
 - Puntuaciones por render: `ships_v3_baseline_scores.jsonl` (en el dataset de evaluacion)
-- Hoja de contacto del paso 3000: `samples/step3000-contact-sheet.png`
-- Progresion de entrenamiento cada 500 pasos: `samples/all48-progression.png`
-- Comparativa de 14 cascos con prompt corto: `samples/14hull-class-comparison.png`
-- Comparativa de 14 cascos con prompt canonico: `samples/14hull-canon-comparison.png`
+- Comparativa de 14 cascos (prompt corto): `samples/14hull-class-comparison.png`
+- Comparativa de 14 cascos (plan de aparejo): `samples/14hull-canon-comparison.png`
+- Hoja de contacto del paso 3000: `samples/step3000-contact-sheet`

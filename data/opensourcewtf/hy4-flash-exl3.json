@@ -37,16 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=exl3&sort=created",
-      "snippet": "Models · LibertAIDAI/Hy4-flash-EXL3-4bpw · HydraAiM/Qwen3.6-35B-A3B-EXL3-HalfRate-T5 · HydraAiM/Qwen3.6-35B-A3B-EXL3-HalfRate-T5-FV · unidaikon/ScarletKc-2.0-exl3- ..."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?p=0&sort=modified&search=exl",
-      "snippet": "Models · LibertAIDAI/Hy4-flash-EXL3-2.5bpw · LibertAIDAI/Hy4-flash-EXL3-3bpw · LibertAIDAI/Hy4-flash-EXL3-3.5bpw · LibertAIDAI/Hy4-flash-EXL3-4bpw · kusuriya-labs/ ..."
-    }
-  ]
+  "sources": []
 }

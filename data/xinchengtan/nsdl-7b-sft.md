@@ -2,87 +2,89 @@
 
 ## Resumen
 
-NSDL 7B (SFT) es un ajuste fino supervisado del modelo multimodal Qwen2.5-VL-7B-Instruct, desarrollado por Xincheng Tan y colaboradores (Ke Wang, Yining Di, Minfeng Zhu) en el contexto del artículo "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning" (preprint de arXiv, 2026). El modelo está especializado en planificación de tareas para sistemas multi-robot, combinando percepción visual y razonamiento simbólico dentro de un pipeline neuro-simbólico de reparto de trabajo.
+NSDL 7B (SFT) es un ajuste fino supervisado del modelo multimodal Qwen2.5-VL-7B-Instruct, desarrollado por Xincheng Tan y colaboradores (Ke Wang, Yining Di, Minfeng Zhu) en el contexto del articulo "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning" (arXiv:2611.16671). El modelo esta disenado especificamente para la planificacion de tareas en entornos multi-robot, combinando percepcion visual con razonamiento simbolico dentro de una arquitectura neuro-simbolica de division del trabajo.
 
-El checkpoint corresponde a la fila "NSDL 7B (SFT)" de la Tabla I del artículo, a las ablaciones de la Tabla III y a la fila de transferencia entrenada en VIKI de la Tabla II. Se distribuye en bfloat16, con 8.292.166.656 parámetros totales (aproximadamente 8,3 mil millones) y un tamaño de repositorio de 16,6 GB repartido en cuatro ficheros safetensors.
+Se trata de un checkpoint de investigacion publicado como parte del material reproducible del paper, no de un modelo de proposito general. Hereda la arquitectura transformer multimodal de Qwen2.5-VL-7B-Instruct (vision-language model con atencion completa y ventana de contexto de 128K tokens en su version original) y anade 8.292 millones de parametros totales en pesos bfloat16. El repositorio ocupa 16,6 GB distribuidos en cuatro ficheros safetensors.
 
-Es relevante porque aplica un modelo de visión-lenguaje de propósito general a un dominio muy específico (coordinación de múltiples robots) mediante ajuste supervisado, y porque publica los pesos junto con el código de evaluación, lo que facilita la reproducibilidad. La licencia Apache-2.0 heredada del modelo base permite uso comercial sin restricciones adicionales.
+Su relevancia es acotada pero concreta: ofrece a la comunidad de robotica y planificacion multi-agente un punto de partida reproducible para experimentar con planificacion neuro-simbolica, con licencia Apache-2.0 y compatibilidad con el ecosistema transformers y text-generation-inference. No obstante, su naturaleza de checkpoint de investigacion implica que su uso en produccion generalista no esta validado por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje) derivada de Qwen2.5-VL; detalles internos de capas y atención no disponibles en la información proporcionada |
-| Parametros totales | 8.292.166.656 (8,3 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen2.5-VL-7B-Instruct, valor no confirmado en esta ficha) |
-| Tipos de cuantizacion | No disponible; los pesos se publican en bfloat16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal vision-language (Qwen2.5-VL) |
+| Parametros totales | 8.292.166.656 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-VL-7B-Instruct) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (4 shards, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal que procesa entradas de imagen y texto y genera texto. Sobre esa base se aplica un ajuste fino supervisado (SFT) orientado a planificación de tareas multi-robot, en el marco del método NSDL (Neuro-Symbolic Division of Labor). El artículo propone un reparto de trabajo neuro-simbólico: el modelo neuronal se encarga de la interpretación perceptiva y la generación de planes, mientras que componentes simbólicos aportan estructura y verificación. Los detalles concretos de la composición del dataset de entrenamiento, el número de tokens y la posible aplicación de RLHF o DPO no están disponibles en la información proporcionada.
+El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal que procesa imagenes y texto de forma conjunta mediante un codificador visual y un decoder de lenguaje. Sobre esta base, el autor aplica un ajuste fino supervisado (SFT) orientado a la planificacion de tareas multi-robot, siguiendo el marco NSDL (Neuro-Symbolic Division of Labor) descrito en el paper. La hipotesis del trabajo es que la division neuro-simbolica del trabajo permite repartir la carga entre componentes neuronales (percepcion, lenguaje) y simbolicos (planificacion formal, restricciones), lo que resulta adecuado para coordinar multiples robots con objetivos compartidos.
 
-El checkpoint publicado corresponde explícitamente a la variante entrenada en el entorno VIKI (fila de transferencia de la Tabla II), además de las filas de la Tabla I y las ablaciones de la Tabla III. Los pesos se almacenan en bfloat16, el mismo tipo de dato que usa el cargador de evaluación del repositorio oficial, y la evaluación debe realizarse con el código de `nsdl/` y el script `scripts/eval_lnsdl_agentic_viki_l2.py` del repositorio GitHub del autor. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal específicas de este ajuste.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. El checkpoint corresponde a la fila "NSDL 7B (SFT)" de la Tabla I del paper, a las ablaciones de la Tabla III y a la fila de transferencia entrenada en VIKI de la Tabla II. Los pesos se almacenan en bfloat16, el mismo dtype que usa el loader de evaluacion del repositorio de codigo, y se cargan mediante el codigo de `nsdl/` y el script `scripts/eval_lnsdl_agentic_viki_l2.py`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: acepta entradas image-text-to-text, por lo que puede interpretar escenas visuales y producir descripciones o decisiones en lenguaje natural.
-- Planificación de tareas multi-robot: capacidad central del ajuste, orientada a descomponer objetivos en subtareas asignables a distintos robots.
-- Razonamiento agéntico y multi-paso: el pipeline NSDL está diseñado para ejecución agéntica (script de evaluación `eval_lnsdl_agentic_viki_l2.py`), con pasos encadenados de percepción, planificación y acción.
-- Conversación multi-turno: heredada del modelo base Instruct, con plantilla de chat incluida (`chat_template.json`).
-- Tool calling / function calling: no confirmado explícitamente en la información proporcionada; el modelo base Qwen2.5-VL-Instruct lo soporta, pero este ajuste no lo documenta.
-- Capacidades multilingües: no disponibles; el ajuste está orientado a un dominio técnico y no se especifican idiomas.
-- Integración con text-generation-inference: el repositorio incluye la etiqueta `text-generation-inference` y `endpoints_compatible`, lo que sugiere compatibilidad con despliegue vía TGI.
+- Generacion de texto y razonamiento multimodal a partir de entradas imagen-texto (pipeline `image-text-to-text`).
+- Planificacion de tareas multi-robot dentro del marco neuro-simbolico NSDL.
+- Razonamiento agentico de multiples pasos, segun el script de evaluacion `eval_lnsdl_agentic_viki_l2.py`.
+- Comprension de imagenes y escenas visuales heredada de Qwen2.5-VL-7B-Instruct.
+- Soporte de conversacion multi-turno mediante plantilla de chat incluida (`chat_template.json`).
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Coordinación de flotas de robots en almacén: el modelo interpreta imágenes del entorno y genera planes de asignación de tareas entre robots, aprovechando su naturaleza multimodal para razonar sobre el estado visual de la escena y repartir el trabajo según el método NSDL.
-- Planificación de misiones en robótica de servicio: dado un objetivo en lenguaje natural y observaciones visuales, el modelo descompone la tarea en pasos ejecutables por distintos agentes, lo que encaja con el enfoque neuro-simbólico del artículo.
-- Evaluación reproducible de investigación: al publicarse pesos y código de evaluación, sirve como referencia para reproducir las tablas del artículo y comparar variantes del método NSDL.
-- Transferencia a nuevos entornos (VIKI-L2): el checkpoint está entrenado para la fila de transferencia VIKI, por lo que es adecuado para experimentos de generalización a dominios de simulación distintos del de entrenamiento original.
-- Prototipado de agentes multimodales en robótica: permite construir pipelines agénticos que combinan percepción visual y generación de planes sin entrenar desde cero, partiendo de un modelo de 8,3 B parámetros.
-- Investigación en división del trabajo neuro-simbólica: útil para estudiar cómo un modelo neuronal se integra con módulos simbólicos de verificación y asignación en tareas de planificación.
+- Planificacion de tareas en flotas de robots: el modelo recibe descripciones visuales del entorno y objetivos de alto nivel, y genera planes de accion coordinados entre varios robots, aprovechando el marco NSDL de division del trabajo.
+- Investigacion en planificacion neuro-simbolica: sirve como checkpoint reproducible para replicar los resultados del paper y comparar variantes de division neuro-simbolica.
+- Evaluacion agentica multi-paso: integrable en pipelines de evaluacion que requieren que el modelo razone secuencialmente sobre estados del entorno y acciones.
+- Prototipado de asistentes de supervision robotica: un operador puede consultar al modelo sobre el estado de una escena captada por camaras y obtener recomendaciones de asignacion de tareas.
+- Experimentos de transferencia entre entornos: la fila VIKI del paper sugiere utilidad para evaluar transferencia de planes entre dominios simulados.
+- Base para ajuste fino adicional: al ser Apache-2.0 y compatible con transformers, puede reentrenarse para dominios roboticos especificos (logistica, almacenes, agricultura).
+- Docencia y divulgacion: ejemplo practico de integracion de VLM con planificacion simbolica para cursos de robotica o IA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a las tablas del artículo (Tabla I, Tabla II, Tabla III) para los resultados, pero los valores numéricos no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El paper referencia tablas (Tabla I, Tabla II, Tabla III) con resultados, pero sus valores no se incluyen en la model card ni en los metadatos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16,6 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB de VRAM para contexto moderado.
-- Cuantización: no se publican versiones GGUF ni cuantizadas; habría que generarlas a partir de los safetensors. En 8 bits se estiman unos 8-9 GB de pesos; en 4 bits, unos 4-5 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 con contexto limitado. Para cuantización 4/8 bits, GPU consumer de 12-16 GB podrían ser suficientes, aunque no está verificado.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 4090 (24 GB) en bfloat16 y en GPUs de 12-16 GB con cuantización, si bien no hay datos oficiales de latencia ni throughput.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta `endpoints_compatible`); llama.cpp u Ollama requerirían conversión a GGUF no publicada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 16,6 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para inferencia comoda.
+- En cuantizacion de 8 bits: en torno a 9-10 GB de VRAM; en 4 bits: en torno a 5-6 GB (estimaciones orientativas, no confirmadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; RTX 3090/4090 o GPUs con 12-16 GB para cuantizacion agresiva.
+- Cabe en GPU de consumo (RTX 4090, RTX 3090) en bfloat16 con margen ajustado; en 4 bits cabe en GPUs de 8-12 GB.
+- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (tag `text-generation-inference`), vLLM (compatible con arquitectura Qwen2.5-VL), llama.cpp/Ollama solo si se generan GGUF (no publicados).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Especialización | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NSDL 7B (SFT) | 8,3 B | No disponible | Apache-2.0 | Planificación multi-robot (SFT sobre Qwen2.5-VL) | Pesos en HF, código en GitHub |
-| Qwen2.5-VL-7B-Instruct (base) | ~8,3 B | No disponible en esta ficha | Apache-2.0 | Visión-lenguaje generalista | Ampliamente disponible |
-| Alternativas de planificación multi-robot | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NSDL 7B (SFT) | 8,29B | no disponible | Planificacion multi-robot | Apache-2.0 | Hugging Face |
+| Qwen2.5-VL-7B-Instruct | ~8,3B | 128K (segun model card oficial) | Vision-language generalista | Apache-2.0 | Hugging Face |
+| Qwen2.5-VL-3B-Instruct | ~3,75B | 128K (segun model card oficial) | Vision-language generalista | Apache-2.0 | Hugging Face |
+| LLaVA-OneVision-7B | ~7B | 32K (segun model card oficial) | Vision-language generalista | Apache-2.0 | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (planificación multi-robot ajustada) en la información proporcionada.
+La comparativa con alternativas especializadas en planificacion multi-robot no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: el ajuste está orientado a un dominio muy concreto (planificación multi-robot en el marco NSDL); su rendimiento fuera de ese dominio no está documentado y probablemente sea inferior al del modelo base.
-- Dependencia del código: la model card indica explícitamente que debe cargarse y ejecutarse con el repositorio GitHub del autor y el script de evaluación concreto; un uso fuera de ese pipeline puede no reproducir los resultados del artículo.
-- Idiomas no especificados: no se documenta qué idiomas soporta el ajuste, lo que añade incertidumbre para despliegues multilingües.
-- Contexto no documentado: la longitud de contexto no se indica en la información proporcionada; conviene verificar el valor del modelo base antes de asumir ventanas largas.
-- Riesgo de alucinación: como todo modelo generativo, puede producir planes o descripciones plausibles pero incorrectas; en robótica esto es crítico y exige verificación simbólica o supervisión humana.
-- Sesgos: no se documentan sesgos específicos del ajuste; los sesgos del modelo base pueden persistir.
-- Licencia: Apache-2.0 permite uso comercial, pero el modelo se distribuye como artefacto de investigación sin garantías; el autor no ofrece soporte ni mantenimiento.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, con fecha de creación reciente; no hay evidencia de uso en producción.
+- Checkpoint de investigacion: no esta validado para uso en produccion generalista; el autor lo publica como material reproducible del paper.
+- Sesgos: no documentados en la informacion disponible; al heredar Qwen2.5-VL, puede arrastrar sesgos del corpus original de Qwen.
+- Riesgo de alucinacion: presente como en cualquier VLM; en planificacion robotica, una alucinacion puede traducirse en planes invalidos o inseguros.
+- Contexto e idiomas: no se especifican en la model card; no se garantiza un rendimiento multilingue optimo.
+- Dependencia del codigo del autor: la evaluacion recomendada requiere el repositorio `Xincheng-Tan/NSDL` y el script `eval_lnsdl_agentic_viki_l2.py`; no se documenta un uso standalone sin ese codigo.
+- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el rendimiento en dominios roboticos reales recae en el integrador.
+- Fecha de publicacion (2026) y bajo numero de descargas (35) sugieren escasa validacion externa por la comunidad.
+- No se han publicado resultados de benchmarks en la informacion disponible, lo que impide comparar su rendimiento con alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/XinchengTan/nsdl-7b-sft
+- Hugging Face: https://huggingface.co/XinchengTan/nsdl-7b-sft
+- Paper (arXiv): https://arxiv.org/abs/2611.16671
+- Codigo: https://github.com/Xincheng-Tan/NSDL
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Código del proyecto: https://github.com/Xincheng-Tan/NSDL
-- Artículo (preprint arXiv, 2026): referencia "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning", Tan, Wang, Di y Zhu; el identificador arXiv no está disponible en la información proporcionada.

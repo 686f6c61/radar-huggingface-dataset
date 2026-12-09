@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Este artefacto es una cuantización por vector quantization (VQ) del modelo multimodal `google/gemma-4-26b-a4b-it`, desarrollada por TheDrainFlorist para ejecutarse en Apple Silicon mediante MLX. El objetivo declarado es ofrecer calidad equivalente al modelo en bf16 (48 GiB) ocupando solo 18,7 GiB, es decir, un 39 % del tamaño original, manteniendo además la torre de visión. Según las mediciones del autor, en una evaluación ciega de continuaciones literarias frente a bf16, un juez no pudo distinguir estadísticamente ambos modelos (p = 0,058), con un 43 % de empates.
+gemma-4-26b-a4b-it-VQ-6.2bpw es una compilacion cuantizada mediante vector quantization (VQ) del modelo multimodal google/gemma-4-26b-a4b-it, desarrollada por el usuario TheDrainFlorist. El objetivo es ofrecer una calidad equiparable a bf16 en un tamano de 18.7 GiB (39% del tamano de bf16, que ocupa 48 GiB), manteniendo la capacidad de vision y ejecutandose sobre Apple Silicon con MLX sin necesidad de parchear la libreria.
 
-El modelo base es un MoE de 128 expertos con routing top-8, 26 000 millones de parámetros totales y aproximadamente 4 000 millones de activos por token (según la nomenclatura "a4b"). Esta versión cuantizada aplica VQ solo a los expertos (que suponen ~90 % de los pesos) con d=2 y K=2048, empaquetando 5,75 bits por peso, mientras que el resto de componentes (attention, router, embeddings y MLP denso) se mantienen en 8 bits. El resultado es un checkpoint de 18,7 GiB que cabe en equipos con 32 GB de RAM y alcanza ~48 tokens/s de decodificación en un M4 Max.
+El modelo base es un transformer con arquitectura Mixture of Experts de 128 expertos y enrutamiento top-8, con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token. La build incluye el runtime VQ dentro del propio checkpoint como `model.py`, de modo que funciona con `mlx-lm` estandar y con `mlx_vlm` para la parte multimodal.
 
-La relevancia de este lanzamiento radica en que demuestra que la cuantización vectorial puede acercarse al techo práctico de fidelidad de un MoE grande (el autor sitúa ese techo en ~80 % de acuerdo top-1 con bf16, debido a la sensibilidad del routing), y lo hace en un formato nativo para el ecosistema MLX, sin necesidad de parches en `mlx-lm`.
+La relevancia de esta ficha radica en su enfoque de evaluacion: el autor descarta explicitamente la perplejidad como metrica valida para la familia gemma-4-it y utiliza juicio ciego por pares contra bf16 y divergencia KL, documentando que la build es estadisticamente indistinguible de bf16 en generacion literaria (p=0.058, 43% de empates).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con 128 expertos, routing top-8, multimodal (imagen-texto a texto) |
-| Parametros totales | 26 000 millones (modelo original); checkpoint cuantizado con 5 537 198 670 elementos en safetensors |
-| Parametros activos | 4 000 millones (nominal, segun nombre "a4b"; SiliconFlow reporta 3,8 B) |
+| Arquitectura | Transformer Mixture of Experts (128 expertos, top-8) |
+| Parametros totales | 26B (7.250.441.806 parametros en safetensors del repo) |
+| Parametros activos | ~4B (segun nomenclatura a4b del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | VQ (vector quantization) a 6,2 bpw nominal; expertos a 5,75 bits/peso (d=2, K=2048), resto a 8 bits |
-| Idiomas soportados | en (ingles) |
-| Licencia | gemma (licencia de Google Gemma) |
-| Formato de pesos | safetensors (MLX), con runtime VQ incluido como `model.py` en el checkpoint |
+| Tipos de cuantizacion | Vector quantization (VQ) a 6.2 bits por peso; build de 2 bits etiquetada |
+| Idiomas soportados | en |
+| Licencia | gemma |
+| Formato de pesos | safetensors (MLX), runtime VQ incluido como `model.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 128 expertos y routing top-8, diseñado por Google DeepMind para razonamiento avanzado y flujos agénticos. Esta versión no altera la arquitectura original, sino que reemplaza los pesos de los expertos por codebooks vectoriales: cada peso se cuantiza con d=2 y K=2048, lo que equivale a 5,75 bits por peso empaquetado. El resto de capas (attention, router, embeddings y el MLP denso por capa) se mantienen en 8 bits. El autor justifica la elección de d=2 frente a d=4 porque, a d=4, cada incremento de 0,25 bpw duplicaría el codebook, saturando la calidad cerca de 3,5 bpw; reducir la dimensión permite gastar más bits por peso y acercarse al techo de fidelidad.
+El modelo base es un Mixture of Experts con 128 expertos y enrutamiento top-8, lo que implica que pequenas perturbaciones en los pesos pueden cambiar que expertos se activan. Esta caracteristica explica el limite practico de fidelidad de la cuantizacion: incluso una cuantizacion de 8 bits casi sin perdida solo reproduce el argmax de bf16 en torno al 80% de las veces, y el autor indica que ese 80% es el techo practico, no el 100%.
 
-No se proporcionan detalles del entrenamiento original del modelo base (composición del dataset, número de tokens, uso de RLHF/DPO). La model card sí documenta el proceso de verificación de esta cuantización: cada tensor se decodificó desde el artefacto publicado y se comparó contra la fuente bf16, garantizando que ningún tensor supere 3 veces el error de reconstrucción mediano del propio artefacto. Este control detectó corrupción silenciosa durante el desarrollo y se mantiene como puerta de calidad.
+La build aplica vector quantization a 6.2 bits por peso sobre los pesos del modelo original, con kernels de expertos actualizados y una cache de buffer con limite por defecto para que las asignaciones transitorias de prefill se devuelvan al sistema operativo. El runtime incluido soporta carga dual (`mlx-lm` y `mlx_vlm`) y decodificacion especulativa mediante un sidecar MTP (`mtp-head-q6.safetensors`) que funciona con un fork de exo en la rama `mtp-stage1`. No se dispone de informacion sobre el volumen de tokens de entrenamiento ni sobre la composicion del dataset del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto en ingles con calidad literaria de largo formato: el autor valida continuaciones de 2 500+ palabras indistinguibles de bf16 en juicios ciegos.
-- Multimodal: incluye la torre de vision del modelo base (356 tensores, +1,07 GiB), permitiendo entrada de imagen y texto con salida de texto.
-- Razonamiento y flujos agénticos: el modelo base esta disenado para tareas de razonamiento multi-paso y uso de herramientas, aunque esta cuantizacion no documenta soporte explicito de tool calling.
-- Conversacion multi-turno: el pipeline declarado es `image-text-to-text`, orientado a dialogos con contexto visual.
-- Ejecucion nativa en Apple Silicon via MLX, sin parches externos; el runtime VQ viaja dentro del checkpoint.
+- Generacion de texto conversacional en ingles con calidad equiparable a bf16 segun juicio ciego por pares.
+- Generacion de texto largo sostenido (el autor indica escenarios de 2.500+ palabras).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con vision incluida en la build cuantizada.
+- Razonamiento multi-turno en formato conversacional (sufijo `-it` del modelo base).
+- Decodificacion especulativa opcional mediante cabecera MTP para acelerar la generacion.
+- Ejecucion nativa en Apple Silicon mediante MLX, con soporte de `mlx-lm` y `mlx_vlm`.
+- No se dispone de informacion sobre tool calling, function calling ni capacidades de agente en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion literaria asistida: escritores y editores pueden usar el modelo para continuar pasajes en estilos especificos (p. ej., "en la voz de Austen") con coherencia sostenida durante miles de palabras, gracias a la fidelidad medida frente a bf16.
-- Analisis de documentos con imagenes: al conservar la torre de vision, permite extraer texto o resumir contenido de capturas, diagramas o fotografias en flujos de trabajo sobre Apple Silicon.
-- Prototipado de agentes conversacionales: desarrolladores que trabajan con MLX pueden integrar este checkpoint en pipelines de chat multi-turno sin necesidad de infraestructura GPU dedicada, usando una maquina con 32 GB de RAM.
-- Evaluacion de calidad de cuantizacion: investigadores interesados en VQ pueden reproducir las metricas de KL y juicio ciego publicadas, o comparar este artefacto con otras cuantizaciones del mismo modelo base.
-- Despliegue local en entornos con restriccion de memoria: con un pico de 17,7 GiB en inferencia, cabe en portatiles de gama alta (M4 Max, M3 Pro) y en estaciones de trabajo con 32 GB, dejando margen para contexto.
-- Generacion de texto en produccion con latencia moderada: a ~48 tokens/s de decodificacion en M4 Max, es util para tareas de generacion por lotes o asistentes de escritura donde la velocidad no es critica.
+- Generacion literaria y creativa de formato largo: la build mantiene calidad indistinguible de bf16 en continuaciones literarias ciegas, lo que la hace adecuada para escritura sostenida de mas de 2.500 palabras en un Mac de 32 GB.
+- Asistente conversacional local en Apple Silicon: con 17.7 GiB de memoria pico y unos 48 tok/s de decodificacion en un M4 Max, permite conversaciones interactivas multi-turno sin conexion a servicios externos.
+- Analisis de imagenes con descripcion textual: al conservar la torre de vision del modelo base, puede emplearse para generar descripciones, resumenes o respuestas sobre imagenes en flujos image-text-to-text.
+- Prototipado e investigacion en cuantizacion: el checkpoint incluye el runtime VQ y documenta metricas KL y de juicio ciego, lo que lo convierte en una referencia reproducible para estudiar el efecto de la vector quantization en modelos MoE.
+- Despliegue en estaciones de trabajo con memoria limitada: con 18.7 GiB en disco y pico de memoria aproximadamente igual al tamano residente, encaja en equipos de 32 GB donde bf16 (48 GiB) no cabria.
+- Evaluacion comparativa de builds: el autor proporciona una escalera de builds (8 bits de 25 GiB, esta de 18.7 GiB, d4 de 12.5 GiB y 9.4 GiB) con KL y resultados de juicio, util para seleccionar el tamano adecuado segun el presupuesto de memoria.
+- Inferencia acelerada con decodificacion especulativa: en cargas de un solo usuario, el sidecar MTP con el fork de exo permite reducir latencia, aunque el autor advierte que con MTP activo las peticiones se sirven secuencialmente.
 
 ## Benchmarks y rendimiento
 
-La model card no reporta benchmarks estandar (MMLU, HumanEval, GSM8K) porque, segun el autor, la perplejidad es invalida en la familia gemma-4-it debido a la distribucion afilada por RL. En su lugar, presenta dos metricas propias:
+El autor no reporta perplejidad de forma deliberada, argumentando que la distribucion afilada por RL de la familia gemma-4-it invalida la loglikelihood bruta (perplejidad en wikitext de 100-700 con generacion fluida, verificado contra transformers en bf16).
 
-**Juicio ciego literario vs bf16** (60 continuaciones, greedy, juez claude-sonnet-5):
-
-| | bf16 preferido | este modelo preferido | empate | p |
+| Metrica | bf16 (48 GiB) | Esta build (18.7 GiB) | d4 (12.5 GiB) | 9.4 GiB |
 |---|---|---|---|---|
-| vs bf16 (48 GiB) | 11 | 23 | 26 | 0,058 |
+| Preferencia en juicio ciego (60 continuaciones) | 11 | 23 (26 empates, p=0.058) | pierde 36-20 (p=0.044) | pierde 34-12 (p=0.0016) |
+| KL medio vs bf16 (millinats/token) | 0 | 537 | 1856 | no disponible |
+| Acuerdo top-1 con bf16 | 100% | 77.89% | 56.56% | no disponible |
+| Referencia 8 bits (25 GiB) | — | KL 441, top-1 79.95% | — | — |
 
-**Divergencia KL y acuerdo top-1 vs bf16**:
-
-| build | tamano | KL media (millinats/tok) | acuerdo top-1 |
-|---|---|---|---|
-| 8-bit reference | 25 GiB | 441 | 79,95 % |
-| este modelo | 18,7 GiB | 537 | 77,89 % |
-| build d4 (12,5 GiB) | 12,5 GiB | 1856 | 56,56 % |
-
-El autor advierte que el acuerdo top-1 con bf16 tiene un techo practico de ~80 % en este MoE, porque cualquier perturbacion en el routing cambia que expertos se activan. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+| Rendimiento en M4 Max (128 GB), mlx-lm, generacion greedy de 120 tokens | Valor |
+|---|---|
+| Memoria pico | 17.7 GiB |
+| Decodificacion | ~48 tok/s |
+| Memoria pico medida externamente (carga + prefill 2048 + decode 128) | 18.8 GiB |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: pico de memoria de 17,7 GiB medido en M4 Max (128 GB) con generacion greedy de 120 tokens; el autor indica que cabe en una maquina de 32 GB con margen para contexto.
-- GPU recomendadas: Apple Silicon (M4 Max, M3 Pro, M2 Ultra, etc.) con al menos 32 GB de memoria unificada; no requiere GPU NVIDIA.
-- Compatibilidad con GPU de consumo: no aplica, es un artefacto MLX exclusivo para Apple Silicon.
-- Opciones de despliegue: `mlx-lm` (pip install mlx-lm) con el comando `python -m mlx_lm generate --model TheDrainFlorist/gemma-4-26b-a4b-it-VQ-6.2bpw`. Tambien es posible shardear en cluster exo, pero los codebooks VQ deben replicarse, no particionarse (el `model.py` incluido falla explicitamente si se intenta particionar).
-- Latencia y throughput: ~48 tokens/s de decodificacion en M4 Max (GPU idle, 120 tokens greedy). Prefill opcionalmente ~20 % mas rapido con `VQ_DECODE_CHUNK=16`, aunque esto rompe la reproduccion bit-exacta de las metricas publicadas.
+- VRAM/memoria unificada estimada: 18.7 GiB en disco y aproximadamente 18.8 GiB de pico residente medido externamente.
+- Hardware objetivo: Apple Silicon con macOS y MLX; probado en un M4 Max de 128 GB.
+- Cabe en maquinas de 32 GB de memoria unificada con margen para contexto.
+- No esta pensado para GPU NVIDIA ni CUDA: el formato y el runtime son especificos de MLX.
+- Opciones de despliegue: `mlx-lm` estandar, `mlx_vlm` para vision, la herramienta Knurlogic para calcular ajustes y verificar que el modelo cabe antes de cargarlo, y el fork de exo con rama `mtp-stage1` para decodificacion especulativa.
+- Throughput medido: aproximadamente 48 tok/s de decodificacion en M4 Max con GPU en reposo.
+- Aceleraciones de prefill documentadas por geometria: hasta 1.46x con el kernel de codebook de dispositivo para codebooks grandes, hasta 1.34x con la relajacion de subvectores irregulares, y aproximadamente 2% con la memo de enrutamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Parametros | Contexto | Calidad vs bf16 | Licencia | Formato |
+| Modelo | Parametros | Tamano | Contexto | Calidad vs bf16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| gemma-4-26b-a4b-it (bf16) | 48 GiB | 26B totales, 4B activos | no disponible | referencia | gemma | safetensors |
-| Este artefacto (VQ 6.2 bpw) | 18,7 GiB | 26B totales, 4B activos | no disponible | indistinguible en juicio ciego (p=0,058) | gemma | safetensors (MLX) |
-| mlx-community/gemma-4-e4b-it-8bit | ~8 GiB | 4B totales (e4b) | no disponible | no comparable (modelo distinto) | gemma | safetensors (MLX) |
-| Build d4 del mismo modelo | 12,5 GiB | 26B totales, 4B activos | no disponible | significativamente peor (p=0,044) | gemma | safetensors (MLX) |
-
-El autor recomienda explícitamente usar `gemma-4-e4b-it-8bit` para presupuestos de ~8 GiB, ya que en sus mediciones iguala o supera a cuantizaciones agresivas del 26B a tamano similar, y es mas rapido.
+| Esta build (VQ 6.2bpw) | 26B totales / ~4B activos | 18.7 GiB | no disponible | Indistinguible (p=0.058) | gemma | Hugging Face, MLX |
+| Build 8 bits del mismo base | 26B totales / ~4B activos | 25 GiB | no disponible | KL 441, top-1 79.95% | gemma | Hugging Face, MLX |
+| Build d4 del mismo base | 26B totales / ~4B activos | 12.5 GiB | no disponible | Peor de forma significativa (p=0.044) | gemma | Hugging Face, MLX |
+| mlx-community/gemma-4-e4b-it-8bit | no disponible | ~8 GiB | no disponible | Referencia del bracket de 8 GiB segun el autor | gemma | Hugging Face, MLX |
+| VQ-PLE del e4b | no disponible | 7.39 GiB | no disponible | Mas cercano a bf16 que el 8-bit, ~8% mas lento en decode | gemma | Hugging Face, MLX |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (tag `en`); no hay evidencia de capacidades multilingues en esta cuantizacion.
-- La perplejidad no es una metrica valida para esta familia de modelos; cualquier evaluacion debe usar metodos alternativos (juicio ciego, KL, tareas aguas abajo).
-- El juicio ciego mostro una inclinacion posicional del juez, por lo que la direccion de la preferencia (23 vs 11) no es reclamable; solo se puede afirmar que no hay diferencia estadistica.
-- El acuerdo top-1 con bf16 esta limitado a ~80 % por la sensibilidad del routing MoE; no es un fallo de la cuantizacion, sino una propiedad del modelo.
-- En despliegues multi-maquina con exo, los codebooks VQ deben replicarse en lugar de particionarse; el `model.py` incluido falla con un error explicito si se intenta particionar, evitando generacion silenciosa corrupta.
-- La licencia `gemma` impone restricciones de uso comercial; consultar los terminos de Google antes de desplegar en produccion.
-- No se documentan sesgos especificos de esta cuantizacion, pero hereda los del modelo base, que no han sido evaluados en este artefacto.
+- Solo soporta ingles segun la model card; no se declaran otros idiomas.
+- La licencia gemma impone condiciones de uso comercial que deben revisarse en los terminos oficiales de Google; no se detallan en la informacion disponible.
+- El techo de fidelidad frente a bf16 es aproximadamente 80% de acuerdo top-1 debido al enrutamiento top-8 sobre 128 expertos; no debe esperarse una reproduccion exacta del modelo original.
+- La perplejidad no es una metrica valida para esta familia segun el autor; cualquier cifra de perplejidad citada debe tratarse con cautela.
+- El juicio ciego muestra un sesgo posicional del juez y bf16 ocupaba la posicion desfavorecida, por lo que no puede afirmarse que la build sea mejor que bf16, solo indistinguible.
+- Con decodificacion especulativa MTP activada, exo sirve las peticiones de forma secuencial, lo que la desaconseja para cargas concurrentes o multi-agente.
+- Requiere macOS y Apple Silicon; no hay soporte CUDA ni pesos en formatos GGUF en la informacion disponible.
+- El modelo es una cuantizacion de terceros, no una publicacion oficial de Google, con 32 descargas y 0 likes en el momento de la consulta.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion o limites de contexto especificos en la documentacion proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TheDrainFlorist/gemma-4-26b-a4b-it-VQ-6.2bpw
-- Coleccion de VQ de gemma-4 para Apple Silicon: https://huggingface.co/collections/TheDrainFlorist/gemma-4-vq-apple-silicon
-- Modelo base de Google: https://huggingface.co/google/gemma-4-26b-a4b-it
-- Pagina oficial de Gemma 4 (DeepMind): https://deepmind.google/models/gemma/gemma-4/
-- Documentacion de Google Cloud sobre gemma-4-26b-a4b-it: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/google/gemma-4-26b-a4b-it
-- Ficha en SiliconFlow: https://www.siliconflow.com/models/gemma-4-26b-a4b-it
-- Repositorio de exo (para despliegue multi-maquina): https://github.com/exo-explore/exo
+- Modelo base: https://huggingface.co/google/gemma-4-26b-a4b-it
+- Herramienta Knurlogic: https://github.com/noahzelezny/Knurlogic
+- Fork de exo con soporte MTP: https://github.com/noahzelezny/exo
+- Build de referencia del bracket de 8 GiB: https://huggingface.co/mlx-community/gemma-4-e4b-it-8bit

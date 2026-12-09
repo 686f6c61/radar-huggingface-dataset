@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Présentation [AlpineQuest]",
-      "url": "http://www.alpinequest.net/fr",
-      "snippet": "Aug 28, 2026 · AlpineQuest est la solution complète pour toutes vos activités et sports en extérieur, comme la randonnée, la course, …"
-    },
-    {
-      "title": "Download [AlpineQuest]",
-      "url": "https://alpinequest.net/en/download",
-      "snippet": "en/download.txt · Last modified: 2025/07/03 11:58 by psyberia"
-    },
-    {
-      "title": "Home - Alpine Quest",
-      "url": "https://alpinequest.org/",
-      "snippet": "From Vienna to Monaco. An all-female pan-Alpine challenge across 5 countries, combining cycling, ski mountaineering and trail …"
-    },
-    {
-      "title": "AlpineQuest Rando GPS – Applications sur Google Play",
-      "url": "https://play.google.com/store/apps/details?id=psyberia.alpinequest.full&hl=fr",
-      "snippet": "Transformez votre téléphone en un véritable GPS de randonnée avec cartes topo!"
-    },
-    {
-      "title": "Alpine Quest | Expéditions alpines, glaciers et climat",
-      "url": "https://alpinequest.org/fr/",
-      "snippet": "Alpine Quest documente la transformation des Alpes face au changement climatique à travers les glaciers, l’eau et les communautés …"
-    }
-  ]
+  "sources": []
 }

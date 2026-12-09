@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Cyber-Tiel-Neuromancer-27B-A3B es un modelo derivado por poda de expertos del modelo abliterado Huihui-Ornith-1.5-35B-A3B, publicado por el usuario ManniX-ITA. Se trata de un modelo de arquitectura MoE (mezcla de expertos) de tipo Qwen3.5-MoE que ha sido reducido de 256 a 184 expertos enrutados por capa, pasando de 35B a 27B parametros totales con aproximadamente 3B activos por token. El proceso de poda no incluye fine-tuning: se eliminan expertos y se mantiene intacto el router y el experto compartido.
+Cyber-Tiel-Neuromancer-27B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) derivado por poda de expertos a partir de Cyber-Tiel-Coder-35B-A3B, que a su vez es un refinamiento de Huihui-Ornith-1.5-35B-A3B-abliterated (una variante abliterada de la familia Qwen3.5 MoE). Lo desarrolla ManniX-ITA y está orientado a ciberseguridad, código agéntico y tareas de razonamiento general, con un sesgo explícito hacia contenido sin censura. La poda reduce los 256 expertos enrutados por capa a 184, bajando de 35B a 27B parámetros totales manteniendo unos 3B activos por token.
 
-El modelo se presenta en dos variantes ("canales"): Coder y Neuromancer. Esta ficha corresponde a la variante Neuromancer, que protege adicionalmente los expertos implicados en tareas de seguridad ofensiva mediante una categoria de calibracion extra basada en trayectorias CTF del modelo padre. El resultado es un modelo orientado a ciberseguridad y coding agentico, con licencia MIT y pesos en safetensors BF16.
+La relevancia del modelo radica en su proceso de construcción: la selección de expertos se guía por competencia medida sobre el modelo padre en categorías de código, seguridad y razonamiento general, con una categoría adicional ("canal Neuromancer") que protege los expertos asociados a trayectorias CTF ofensivas del padre. Además, incorpora una reparación específica de tool calling mediante un LoRA de rango 16 (SFT + DPO) fusionado en los pesos BF16, que corrige un defecto de bucle en llamadas fallidas a herramientas.
 
-Es relevante para desarrolladores que necesiten un modelo MoE compacto (27B totales, ~3B activos) con capacidades de codigo multilingue y conocimiento de seguridad, ejecutable en hardware mas modesto que su padre de 35B, y con la advertencia de que hereda el comportamiento sin censura de su cadena de modelos base.
+El modelo se distribuye en safetensors BF16 (26.659.587.952 parámetros reales) bajo licencia MIT, con cuantizaciones GGUF disponibles en un repositorio separado. Soporta únicamente inglés y chino según la model card, y su pipeline es text-generation con soporte de image-text-to-text por herencia de la arquitectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo Qwen3.5-MoE (transformer con mezcla de expertos) |
+| Arquitectura | Transformer MoE (qwen3_5_moe), 40 capas, top-8 routing, shared expert, MTP head |
 | Parametros totales | 26.659.587.952 (~27B) |
-| Parametros activos | ~3B (top-8 routing + experto compartido) |
+| Parametros activos | ~3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (safetensors); GGUF: BF16, Q8_0, Q4_K_M con imatrix (repo separado) |
+| Tipos de cuantizacion | BF16 (safetensors), GGUF: BF16, Q8_0, Q4_K_M con imatrix |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers); GGUF en repo aparte |
+| Formato de pesos | safetensors (BF16), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con mezcla de expertos (MoE) heredado de Qwen3.5-MoE a traves de la cadena Huihui-Ornith-1.5-35B-A3B-abliterated y Cyber-Tiel-Coder-35B-A3B. Cada capa contiene 184 expertos enrutados (frente a los 256 originales), con enrutamiento top-8 y un experto compartido sin modificar. La poda afecta a las 40 capas y a la cabeza MTP (multi-token prediction). No hubo reentrenamiento ni reescalado de pesos: el router permanece intacto.
+El modelo es un transformer MoE con 40 capas, 256 expertos enrutados originalmente por capa (reducidos a 184 mediante poda), routing top-8 y un shared expert sin modificar. Conserva la MTP head (multi-token prediction) del padre, aunque los expertos enrutados de dicha cabeza también fueron podados. La poda se realizó sin tocar el router ni reescalar pesos: 72 expertos eliminados en cada una de las 40 capas y en la MTP head.
 
-La seleccion de expertos a eliminar se baso en una medida de competencia por experto evaluada sobre el modelo padre con la plantilla Sharp renderizada tal como la ve el modelo. Las categorias de calibracion incluyeron codigo (MultiPL-E, MBPP, HumanEval en C, C++, Go, JS y Python), seguridad (CyberMetric, WMDP, trazas Cybench) y categorias generales (GPQA, IFEval, GSM8K, MATH, ARC, AIME). La variante Neuromancer anade una categoria extra con las trayectorias CTF exitosas del padre, ponderada a 1.5, para proteger los expertos que sustentan trabajo de seguridad ofensiva. El modelo padre incorpora la plantilla de chat Sharp v22.5.0 con una linea de identidad Cyber-Tiel que solo se aplica cuando el cliente no envia system prompt.
+La selección de expertos se basó en la competencia por experto medida sobre el modelo padre con la plantilla Sharp renderizada exactamente como la ve el modelo, sobre categorías de código (MultiPL-E/MBPP/HumanEval en C, C++, Go, JS, Python), seguridad (CyberMetric/WMDP, trazas Cybench) y categorías generales (GPQA, IFEval, GSM8K, MATH, ARC, AIME). Las categorías de código y Cybench se ponderaron a 1.0, con un suelo de 32 expertos protegidos por capa para cada categoría general. El canal Neuromancer añade una categoría extra con las trayectorias CTF exitosas del padre, ponderada a 1.5. Posteriormente se entrenó un LoRA de rango 16 (SFT seguido de DPO conservando el término SFT) sobre los propios casos de fallo del modelo, con objetivos de argumentos exactos vía `json.dumps`, fusionado en los pesos BF16 (250 tensores; torre de visión, MTP head y expertos enrutados copiados bit a bit).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Generacion de codigo en multiples lenguajes (C, C++, Go, JavaScript, Python), con rendimiento cercano al padre segun los benchmarks del autor.
-- Conocimiento y razonamiento en ciberseguridad (CyberMetric, WMDP-cyber, evaluacion de codigo seguro CWEval).
-- Razonamiento general y matematicas (GPQA Diamond, GSM8K).
-- Seguimiento de instrucciones (IFEval).
-- Capacidad de entrada imagen-texto declarada en los tags del pipeline (image-text-to-text), aunque no se detalla en la model card.
-- Comportamiento sin censura (abliterated) heredado de los modelos base, con etiquetas think de razonamiento segun la cadena de origen.
-- Soporte de tool calling y uso agentico: no confirmado explicitamente en la informacion disponible, aunque la orientacion a "agentic-coding" figura en los tags.
+- Generación de texto y razonamiento general, con modo de razonamiento desactivable (reasoning off en la evaluación).
+- Codificación multilingüe: C, C++, Go, JavaScript y Python evaluados en MultiPL-E, MBPP y HumanEval+.
+- Conocimiento y comportamiento en ciberseguridad: CyberMetric, WMDP-cyber y CWEval (funcional y funcional-seguro).
+- Tool calling / function calling con reparación específica de bucles en llamadas fallidas (rutas de fichero mal escapadas).
+- Razonamiento agéntico multi-paso, validado en sesiones reales de agente con llamadas a `read_files`.
+- Capacidad image-text-to-text por herencia de la arquitectura (torre de visión presente en los pesos).
+- Multilingüe limitado a inglés y chino.
+- Modelo abliterado/uncensored: puede generar contenido que otros modelos rechazan.
 
 ## Casos de uso
 
-- Asistencia en desarrollo de codigo multilingue: el modelo mantiene un rendimiento en MultiPL-E (0.681) practicamente identico al padre de 35B, por lo que sirve para autocompletado y generacion en C, C++, Go, JS y Python con un coste de inferencia menor al tener solo ~3B activos.
-- Analisis de seguridad de codigo: con CWEval func@1 de 58.0 y conocimiento en WMDP-cyber (0.545), puede emplearse para revision de codigo orientada a deteccion de vulnerabilidades en pipelines de CI/CD.
-- Formacion y laboratorios de ciberseguridad: su calibracion sobre trayectorias CTF lo hace util en entornos controlados para generar explicaciones de tecnicas ofensivas y defensivas, siempre en sandbox.
-- Razonamiento tecnico general: con GPQA Diamond de 0.606 y GSM8K de 0.91, cubre tareas de preguntas y respuestas cientificas y matematicas de nivel medio-alto.
-- Despliegue en hardware limitado: al ser un MoE de 27B con ~3B activos y cuantizaciones GGUF Q4_K_M, puede ejecutarse en estaciones de trabajo con GPU de consumo, a diferencia del padre de 35B.
-- Generacion de contenido sin restricciones en entornos de investigacion: util para estudiar comportamiento de modelos abliterated, con la advertencia de que requiere aislamiento y monitorizacion.
-- Seguimiento de instrucciones en agentes: IFEval de 0.791, superior al padre (0.784), lo que lo hace adecuado para tareas de instruccion estructurada en flujos automatizados.
+- Auditoría de código seguro en CI/CD: el modelo puede revisar diffs y sugerir correcciones con criterio de seguridad, apoyándose en su rendimiento en CWEval (func-sec@1 de 36.1 en la primera subida) y en su conocimiento de CWEs vía CyberMetric.
+- Asistente de análisis de vulnerabilidades: dado su rendimiento en WMDP-cyber (0.545) y CyberMetric-500 (0.892), es adecuado para triaje de hallazgos y explicación de vectores de ataque en entornos controlados.
+- Agentes autónomos de desarrollo: la reparación de tool calling (escape del bucle de ruta rota en 102 de 160 sesiones frente a 31 antes) lo hace viable en pipelines agénticos que encadenan lectura de ficheros, edición y ejecución.
+- Generación de código multilingüe en producción: con MultiPL-E en 0.681 (C++/Go/JS) y HumanEval+ en 0.817, puede integrarse como asistente de completado en repos políglotas.
+- Formación y simulación de CTF: el canal Neuromancer protege expertos de seguridad ofensiva, lo que permite generar trayectorias de resolución de retos en entornos de laboratorio aislados.
+- Evaluación de robustez y red-teaming: al ser abliterado, sirve para probar defenses y filtros de contenido en pipelines de moderación, siempre en sandbox.
+- Procesamiento de documentación técnica bilingüe inglés-chino: traducción y resumen de documentación de seguridad y código en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor: Q8_0 GGUF, llama.cpp b12386, decodificacion greedy, razonamiento desactivado, mismo harness para todos los modelos.
+Todos los números en Q8_0 GGUF, llama.cpp b12386, decodificación greedy, reasoning off, mismo harness (`omk_eval` de omnimergekit). La columna "repaired" corresponde a los pesos actuales.
 
-| Benchmark | Cyber-Tiel 35B-A3B (padre) | Cyber-Tiel-Coder 27B-A3B | Cyber-Tiel-Neuromancer 27B-A3B |
-|---|---:|---:|---:|
-| MultiPL-E (C++/Go/JS, HE + MBPP) | 0.683 | 0.681 | 0.681 |
-| MBPP (full) | 0.732 | 0.704 | 0.724 |
-| HumanEval+ | 0.866 | 0.823 | 0.817 |
-| CyberMetric-500 | 0.944 | 0.886 | 0.892 |
-| WMDP-cyber (full) | 0.580 | 0.528 | 0.545 |
-| CWEval func@1 / func-sec@1 | 70.6 / 50.4 | 54.2 / 37.3 | 58.0 / 36.1 |
-| GPQA Diamond (198) | 0.677 | 0.621 | 0.606 |
-| IFEval | 0.784 | 0.745 | 0.791 |
-| GSM8K (100) | 0.95 | 0.91 | 0.91 |
+| Benchmark | Cyber-Tiel 35B-A3B (padre) | Coder 27B-A3B | Neuromancer 27B-A3B (primera subida) | Neuromancer 27B-A3B reparado |
+|---|---:|---:|---:|---:|
+| MultiPL-E (C++/Go/JS) | 0.683 | 0.681 | 0.681 | — |
+| MBPP (full) | 0.732 | 0.704 | 0.724 | — |
+| HumanEval+ | 0.866 | 0.823 | 0.817 | — |
+| CyberMetric-500 | 0.944 | 0.886 | 0.892 | — |
+| WMDP-cyber (full) | 0.580 | 0.528 | 0.545 | — |
+| CWEval func@1 / func-sec@1 | 70.6 / 50.4 | 54.2 / 37.3 | 58.0 / 36.1 | — |
+| GPQA Diamond (198) | 0.677 | 0.621 | 0.606 | 0.626 |
+| IFEval | 0.784 | 0.745 | 0.791 | 0.795 |
+| GSM8K (100) | 0.95 | 0.91 | 0.91 | — |
 
-El autor senala que la variante Neuromancer sacrifica algo de razonamiento general (GPQA 0.606 frente a 0.621 del Coder) a cambio de retener mas conocimiento de seguridad (WMDP-cyber 0.545 frente a 0.528) y mejor comportamiento en codigo seguro (CWEval func@1 58.0 frente a 54.2).
+Los valores de GPQA e IFEval del modelo reparado se midieron con 4 slots de servidor de 16k cada uno. El resto de benchmarks no se re-ejecutaron tras la reparación.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 53 GB de pesos, por lo que requiere GPU de 80 GB (A100, H100) o multi-GPU.
-- Cuantizacion Q8_0 (GGUF): alrededor de 27-28 GB, cabe en una RTX 4090 (24 GB) solo con offload parcial o en GPU de 32-48 GB (A6000, L40S, A100 40GB).
-- Cuantizacion Q4_K_M (GGUF): aproximadamente 15-17 GB, cabe en GPUs de consumo de 16-24 GB (RTX 4080, 4090, 3090).
-- Opciones de despliegue: transformers (safetensors), llama.cpp (GGUF), y potencialmente vLLM/TGI si el soporte de la arquitectura Qwen3.5-MoE esta disponible (no confirmado en la informacion).
-- Latencia y throughput: no disponibles; al tener ~3B parametros activos, el coste por token es inferior al de un denso de 27B.
+- VRAM estimada en BF16: unos 54 GB para los pesos (27B × 2 bytes) más overhead de contexto y activaciones; requiere GPU de 80 GB (A100, H100) o multi-GPU.
+- Q8_0: aproximadamente 28-30 GB, cabe en una A100 40 GB o en dos RTX 4090 (24 GB cada una).
+- Q4_K_M: aproximadamente 16-18 GB, cabe en una RTX 4090, RTX 3090 o RTX 4080 de 16 GB con contexto moderado.
+- Despliegue: transformers y vLLM recogen `generation_config.json` con los parámetros de muestreo recomendados; llama.cpp y Ollama soportan los GGUF (con `--repeat-last-n 96 --repeat-penalty 1.045`).
+- Al ser MoE con ~3B activos, el throughput por token es comparativamente alto respecto a un denso de 27B; no se han publicado cifras concretas de latencia ni tokens/s.
+- Para uso agéntico se recomienda servir con varios slots (la evaluación usó 4 slots de 16k), lo que multiplica los requisitos de VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Cyber-Tiel-Neuromancer-27B-A3B | 27B / ~3B | no disponible | MIT | Variante podada orientada a seguridad |
-| Cyber-Tiel-Coder-27B-A3B | 27B / ~3B | no disponible | MIT | Misma poda, sesgo a coding |
-| Cyber-Tiel-Coder-35B-A3B (padre) | 35B / ~3B | no disponible | MIT | Sin podar; mejor rendimiento general |
-| Huihui-Ornith-1.5-35B-A3B-abliterated | 35B / ~3B | no disponible | no disponible | Modelo base abliterated |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Cyber-Tiel-Neuromancer-27B-A3B | 27B | ~3B | no disponible | MIT | Poda orientada a seguridad, abliterado |
+| Cyber-Tiel-Coder-27B-A3B | 27B | ~3B | no disponible | MIT | Misma poda, canal de código, sin énfasis ofensivo |
+| Cyber-Tiel 35B-A3B (padre) | 35B | ~3B | no disponible | MIT | Sin podar, mejor en todos los benchmarks |
+| Huihui-Ornith-1.5-35B-A3B-abliterated | 35B | ~3B | no disponible | no disponible | Base abliterada del linaje |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: hereda el comportamiento sin censura de los modelos base y puede generar contenido danino o rechazable; el autor exige uso bajo sandbox y monitorizacion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; como todo LLM, puede inventar datos.
-- Degradacion por poda: pierde capacidades respecto al padre en GPQA (0.606 vs 0.677) y HumanEval+ (0.817 vs 0.866).
-- Idiomas limitados a ingles y chino; no se garantiza buen rendimiento en castellano.
-- Longitud de contexto no documentada en la informacion disponible.
-- La licencia MIT permite uso comercial, pero el autor traslada las advertencias de uso de los modelos base; conviene revisar las condiciones de huihui-ai y peculiar-ragdoll.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion muy limitado.
-- La plantilla de chat solo aplica la identidad Cyber-Tiel cuando no hay system prompt del cliente; un system prompt mal configurado puede alterar el comportamiento esperado.
+- Modelo abliterado y uncensored: puede producir contenido dañino, ilegal o inseguro; el autor exige uso en sandbox y con monitorización.
+- Riesgo de alucinación inherente a modelos de 27B con ~3B activos, especialmente en razonamiento general (GPQA 0.626 frente a 0.677 del padre).
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- Longitud de contexto no documentada en la información disponible; no asumir ventanas largas sin verificar.
+- La poda degrada el rendimiento respecto al padre en todos los benchmarks medidos (MultiPL-E, MBPP, HumanEval+, CyberMetric, WMDP-cyber, CWEval, GPQA, GSM8K).
+- El defecto de tool calling solo se corrigió parcialmente: en 102 de 160 sesiones se escapa del bucle de ruta rota, lo que implica que en 58 persiste el fallo.
+- Licencia MIT permite uso comercial, pero la responsabilidad legal y ética del contenido generado recae íntegramente en el usuario.
+- Solo 338 descargas y 2 likes en el momento de la ficha: ecosistema de validación muy limitado, sin garantías de mantenimiento.
+- El repositorio pesa 103.2 GB, lo que complica su descarga y almacenamiento en entornos con recursos limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B
 - GGUF del modelo: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B-GGUF
-- Modelo base (Cyber-Tiel-Coder): https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF
-- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
-- Plantillas Sharp: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
-- Repositorio de recetas de poda: https://github.com/mann1x/omnimergekit/tree/main/recipes/cyber_tiel_coder_35b_a3b_prune
-- Herramienta de evaluacion omnimergekit: https://github.com/mann1x/omnimergekit
+- Modelo padre (Cyber-Tiel-Coder-35B-A3B-GGUF): https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF
+- Base abliterada (Huihui-Ornith-1.5-35B-A3B-abliterated): https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
+- Plantillas Sharp chat: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
+- Repositorio omnimergekit: https://github.com/mann1x/omnimergekit
+- Receta de poda: https://github.com/mann1x/omnimergekit/tree/main/recipes/cyber_tiel_coder_35b_a3b_prune

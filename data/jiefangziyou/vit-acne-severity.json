@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Atrium - Non connecté",
-      "url": "https://www.atrium-sud.fr/",
-      "snippet": "Une nouvelle version d’ATRIUM est désormais disponible : plus moderne, plus simple et plus intuitive, pour faciliter votre quotidien. …"
-    },
-    {
-      "title": "Atrium CAS – Login",
-      "url": "https://www.atrium-sud.fr/connexion/login",
-      "snippet": "au mode de connexion adapté."
-    },
-    {
-      "title": "Authentification - Atrium",
-      "url": "https://correlyce.atrium-sud.fr/catalogue-ng/login",
-      "snippet": "Se connecter avec son compte Atrium Nom d'utilisateur Entrez votre compte Atrium Mot de passe Entrez votre mot de passe Atrium"
-    },
-    {
-      "title": "atriumsud.fr",
-      "url": "https://atriumsud.fr/type_bien/?language=fr",
-      "snippet": ""
-    },
-    {
-      "title": "Accès interdit – Région Sud",
-      "url": "https://nouvel.atrium-sud.fr/",
-      "snippet": "Oups il semblerait que vous tentez de vous connecter à Atrium avec une adresse IP étrangère. Cela n'est pas autorisé par notre …"
-    }
-  ]
+  "sources": []
 }

@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Nordlyd ASR Qwen 0.6B (dec26preview) es un modelo de reconocimiento automático del habla (ASR) desarrollado por el grupo de investigación NbAiLab (Nasjonalbiblioteket, la Biblioteca Nacional de Noruega). Se trata de un ajuste fino del modelo base NbAiLab/Qwen3-ASR-0.6B-custom-tokenizer, que a su vez parte de la familia Qwen3. El modelo está especializado en la transcripción de audio en noruego bokmål (nb), noruego nynorsk (nn) e inglés (en), con capacidad declarada de code-switching entre estos idiomas.
+Nordlyd Qwen 0.6B (dec26preview) es un modelo de reconocimiento automático del habla (ASR) y traducción de voz desarrollado por la Biblioteca Nacional de Noruega (Nasjonalbiblioteket / NbAiLab). Se trata de un ajuste fino del checkpoint Qwen3-ASR-0.6B con tokenizador personalizado, orientado específicamente a las dos variantes escritas del noruego (Bokmål y Nynorsk) y al inglés. El modelo forma parte de la familia Nordlyd, que incluye también una variante de 1.7B.
 
-La relevancia de este modelo radica en su enfoque en un idioma de recursos limitados como el noruego, cubriendo además sus dos estándares escritos oficiales, algo poco habitual en modelos ASR multilingües comerciales. Con 782 millones de parámetros totales y un tamaño de repositorio de 1,6 GB, está diseñado para ser desplegado con requisitos de cómputo moderados, lo que facilita su integración en aplicaciones de transcripción en producción y en entornos con recursos limitados.
+La relevancia de este lanzamiento radica en su pipeline de post-entrenamiento en tres etapas (SFT principal, continuación con datos "gold" y GRPO multiobjetivo), una combinación poco habitual en modelos ASR de código abierto. Además, incorpora funcionalidades experimentales como la transcripción que preserva cambios de idioma noruego-inglés dentro de una misma frase y un modo verbatim opcional, lo que lo sitúa más allá de un ASR convencional.
 
-El modelo se distribuye bajo licencia Apache 2.0, pero el acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos. La versión "dec26preview" indica que se trata de una vista previa publicada en diciembre de 2026, por lo que debe considerarse un artefacto en evolución y no una versión estable final.
+Se publica como *preview* de diciembre de 2026 con licencia Apache 2.0, pero el propio autor desaconseja explícitamente su uso en producción o en servicios comerciales hasta que exista una versión estable. El número real de parámetros en safetensors es de 782.426.112 (aproximadamente 0,78B, no 0,6B como sugiere el nombre).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (transformer encoder-decoder para reconocimiento de voz), ajustada desde NbAiLab/Qwen3-ASR-0.6B-custom-tokenizer |
-| Parametros totales | 782.426.112 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/otros no confirmadas) |
-| Idiomas soportados | nb (noruego bokmål), nn (noruego nynorsk), en (ingles) |
+| Arquitectura | Qwen3-ASR (transformer encoder-decoder para reconocimiento de voz), base NbAiLab/Qwen3-ASR-0.6B-custom-tokenizer |
+| Parámetros totales | 782.426.112 (según safetensors) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entradas de audio de hasta 65 s durante el entrenamiento GRPO) |
+| Tipos de cuantización | No disponible en la información proporcionada (inferencia de referencia en bfloat16) |
+| Idiomas soportados | Noruego Bokmål (nb), Noruego Nynorsk (nn), Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3-ASR, un transformer orientado a reconocimiento automático del habla que procesa audio y genera transcripciones textuales. Parte del checkpoint NbAiLab/Qwen3-ASR-0.6B-custom-tokenizer, que incorpora un tokenizador personalizado adaptado al noruego y al inglés. El ajuste fino se ha realizado con la técnica GRPO (Group Relative Policy Optimization), según las etiquetas del repositorio, lo que sugiere un entrenamiento con refuerzo orientado a mejorar la calidad de las transcripciones más allá del ajuste supervisado clásico.
+El modelo se construye sobre Qwen3-ASR-0.6B con un tokenizador personalizado (NbAiLab/Qwen3-ASR-0.6B-custom-tokenizer). La arquitectura subyacente es la de Qwen3-ASR, un modelo de secuencia a secuencia para reconocimiento de voz que acepta audio y emite texto, con prompts de control para seleccionar idioma (nob, nno, eng) y estilo de transcripción (lectura optimizada por defecto o verbatim mediante la etiqueta `<verbatim>`).
 
-El modelo está etiquetado explícitamente con la capacidad de code-switching, es decir, el cambio de idioma dentro de una misma emisión de audio, un fenómeno frecuente en contextos bilingües noruego-inglés. No se dispone en la información proporcionada de datos sobre el volumen de horas de audio empleadas, la composición exacta del dataset de entrenamiento ni detalles sobre el proceso de alineación o preferencias. El nombre "nordlyd" sugiere su pertenencia a un proyecto más amplio de NbAiLab orientado a recursos lingüísticos nórdicos.
+El post-entrenamiento sigue tres etapas: (1) SFT principal sobre el checkpoint `cand1`; (2) continuación "Gold" (`gold-dec-v3`); y (3) GRPO multiobjetivo unificado (`dec-v3`) con ventanas de audio de hasta 65 segundos. El uso de GRPO (Group Relative Policy Optimization) para ASR es una innovación destacable, ya que habitualmente se emplea en modelos de razonamiento; aquí se aplica para optimizar métricas de error de palabra (WER) y objetivos de estilo/idioma. No se detalla en la información disponible el volumen de tokens de audio ni la composición exacta del dataset de entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) para noruego bokmål, noruego nynorsk e inglés.
-- Transcripción con soporte de code-switching entre noruego e inglés dentro de una misma intervención.
-- Procesamiento de audio de entrada y generación de texto mediante la pipeline automatic-speech-recognition de transformers.
-- Integración con la librería transformers y pesos en safetensors, lo que facilita su carga y despliegue estándar.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible) para despliegue como servicio de inferencia.
-- Modelo etiquetado con region:eu, lo que indica su orientación a despliegues en la Unión Europea.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio más allá del propio ASR.
+- Reconocimiento de voz en noruego Bokmål y Nynorsk, con salida en la variante seleccionada.
+- Traducción de voz del noruego al inglés (speech translation).
+- Transcripción experimental que preserva cambios de idioma noruego-inglés dentro de una frase mediante la etiqueta `<notranslate>`.
+- Dos estilos de transcripción: optimizado para lectura (por defecto) y verbatim mediante la etiqueta `<verbatim>`.
+- Selección explícita de idioma de salida mediante prompts (nob, nno, eng).
+- Soporte de marcas de tiempo a nivel de palabra, aunque requiere un alineador forzado noruego separado.
+- Inferencia mediante Transformers o vLLM offline a través del helper `inference.py` incluido en el repositorio.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas institucionales en noruego: el modelo puede convertir grabaciones de reuniones en texto, cubriendo tanto bokmål como nynorsk, lo que resulta adecuado para organismos públicos noruegos que deben atender ambos estándares escritos.
-- Subtitulado automático de contenido audiovisual: con 0,6B de parámetros y pesos de 1,6 GB, es viable generar subtítulos para vídeo en noruego e inglés con requisitos de hardware moderados, integrándose en pipelines de postproducción.
-- Atención al cliente en centros de contacto nórdicos: permite transcribir llamadas en noruego con presencia de términos en inglés (code-switching), facilitando el análisis de calidad y la generación de resúmenes posteriores.
-- Archivística y digitalización de patrimonio sonoro: la Biblioteca Nacional de Noruega (NbAiLab) y entidades similares pueden emplear el modelo para transcribir archivos de audio históricos y facilitar su búsqueda textual.
-- Investigación lingüística y corpus orales: el soporte simultáneo de nb y nn permite construir corpus anotados que distingan entre los dos estándares del noruego, útil para estudios sociolingüísticos y para el entrenamiento de otros modelos.
-- Aplicaciones de accesibilidad: transcripción en tiempo real de conversaciones y contenido hablado para personas con discapacidad auditiva en entornos noruegos e ingleses, con despliegue en servidores europeos gracias a la etiqueta region:eu.
-- Asistentes de voz para mercados nórdicos: integración del modelo como componente ASR en asistentes que necesiten comprender órdenes en noruego con préstamos del inglés.
+- Transcripción de archivos audiovisuales del patrimonio cultural noruego: la Biblioteca Nacional puede procesar grabaciones históricas en Bokmål o Nynorsk con el modo lectura optimizada, aprovechando que el modelo está entrenado específicamente para ambas variantes escritas.
+- Subtitulado automático de contenido en noruego: el modelo puede generar transcripciones con marcas de tiempo (usando un alineador externo) para plataformas de vídeo, aunque su carácter de preview lo limita a entornos de investigación.
+- Traducción de entrevistas orales al inglés: gracias a la capacidad de speech translation, se pueden transcribir y traducir entrevistas en noruego directamente a inglés para difusión internacional.
+- Investigación lingüística sobre code-switching noruego-inglés: la funcionalidad experimental `<notranslate>` permite estudiar cómo se preservan los cambios de idioma en habla real, útil para corpus lingüísticos.
+- Evaluación comparativa de ASR para lenguas nórdicas: investigadores pueden usar el modelo como referencia en benchmarks de WER frente a otros sistemas, dado su pipeline GRPO documentado.
+- Prototipado interno de asistentes de voz para noruego: equipos de I+D pueden integrar el modelo en demos controladas (como el demo oficial en ai.nb.no) para validar flujos antes de una versión estable.
+- Generación de transcripciones verbatim para análisis de discurso: el modo `<verbatim>` permite capturar repeticiones y disfluencias, útil en estudios de habla espontánea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona la métrica WER y una sección de evaluación, pero no se incluyen cifras numéricas en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión nativa (fp16/bf16): en torno a 1,6 GB solo para los pesos, con overhead adicional para activaciones y buffers de audio; se estima un rango práctico de 2 a 4 GB de VRAM.
-- En cuantización de 8 bits, la huella de pesos se reduciría aproximadamente a la mitad (en torno a 0,8 GB), aunque no se confirman cuantizaciones oficiales en la información proporcionada.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradamente suficientes. El modelo cabe en GPU de consumo.
-- Despliegue: compatible con transformers (pipeline automatic-speech-recognition); la etiqueta endpoints_compatible sugiere soporte en plataformas de inferencia gestionada. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI para esta arquitectura ASR en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada; con 0,6B de parámetros se espera una latencia baja, pero no se aportan cifras verificables.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 782M parámetros en bfloat16 los pesos ocupan aproximadamente 1,6 GB, por lo que se espera que quepa en GPUs consumer con al menos 4-6 GB, aunque el autor no confirma un mínimo.
+- GPU recomendadas: el helper carga el modelo en bfloat16 sobre `cuda:0`; se requiere una GPU NVIDIA con soporte de bfloat16 (Ampere o superior, como A100, H100, RTX 3090/4090).
+- Cabe en GPU consumer: probablemente sí en RTX 3090/4090 y GPUs con soporte bf16, pero no está confirmado oficialmente.
+- Opciones de despliegue: Transformers (helper `inference.py`) o vLLM offline; no se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota: el autor no establece compatibilidad con CPU ni Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Acceso | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NbAiLab/nordlyd-asr-qwen06B-dec26preview | 782 M | nb, nn, en | Apache 2.0 | Restringido (gated) | Especializado en noruego con code-switching |
-| NbAiLab/Qwen3-ASR-0.6B-custom-tokenizer (modelo base) | ~0,6 B | no disponible | no disponible | no disponible | Base del ajuste; sin especialización Nordlyd |
-| Whisper (variantes de OpenAI) | 39 M - 1,55 B | multilingue (incluye noruego) | MIT (variantes abiertas) | Abierto | Referencia ASR multilingue; no se dispone de comparación de rendimiento directa en la información |
-| Modelos ASR nórdicos de NB-Whisper | no disponible | noruego y otros | no disponible | no disponible | Alternativa de NbAiLab para ASR; sin datos comparativos disponibles |
+| Nordlyd Qwen 0.6B (dec26preview) | 782M | No disponible (audio hasta 65 s en GRPO) | nb, nn, en | Apache 2.0 | Preview privado (colaboradores) |
+| Nordlyd Qwen 1.7B (dec26preview) | 1.7B | No disponible | nb, nn, en | Apache 2.0 | Preview (NbAiLab) |
+| Qwen3-ASR-0.6B (base) | ~0.6B | No disponible | Multilingüe (según Qwen) | No disponible en esta ficha | Público |
 
-No se dispone de datos de rendimiento comparativo verificables en la información proporcionada; la comparación se limita a parámetros, idiomas y licencia.
+No se dispone de datos de rendimiento comparativo (WER) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
-- Versión preview: la etiqueta "dec26preview" indica que es una vista previa; pueden existir errores, cambios incompatibles o retirada del artefacto.
-- Cobertura limitada a tres idiomas (nb, nn, en); no se debe esperar buen rendimiento en otros idiomas nórdicos como sueco, danés, finés o islandés.
-- Riesgo de alucinación en la transcripción: como todo modelo generativo, puede producir texto no presente en el audio, especialmente en segmentos con ruido o silencios.
-- Sesgos potenciales derivados de los datos de entrenamiento (registros, acentos y dominios sobrerrepresentados), no documentados en la información disponible.
-- No se documentan métricas de robustez ante ruido, acentos regionales o audio de baja calidad; conviene validar en el dominio de producción concreto.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo derivado de Qwen3 conviene revisar las condiciones del modelo base y de los datos de entrenamiento originales.
-- No se confirma soporte de cuantizaciones ni de motores de inferencia alternativos a transformers, lo que limita opciones de optimización.
+- Modelo preview: el autor indica explícitamente que no debe usarse en producción ni en servicios públicos o comerciales; puede repetir texto, omitir palabras y confundir nombres propios.
+- El cambio de idioma natural dentro de una frase es experimental y puede fallar.
+- No se han publicado evaluaciones suficientes para uso en producción.
+- Riesgo de alucinación y errores en nombres propios y términos poco frecuentes.
+- Sesgos no documentados en la información disponible.
+- Aunque la licencia Apache 2.0 permite uso comercial, la recomendación del autor es esperar a una versión estable.
+- El repositorio es un preview privado para colaboradores autorizados, lo que limita el acceso.
+- Las marcas de tiempo requieren un alineador forzado noruego externo.
+- No se documenta compatibilidad con CPU ni Apple Silicon.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NbAiLab/nordlyd-asr-qwen06B-dec26preview
-- Modelo base: https://huggingface.co/NbAiLab/Qwen3-ASR-0.6B-custom-tokenizer
-- Organización NbAiLab: https://huggingface.co/NbAiLab
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- Modelo base (tokenizador personalizado): https://huggingface.co/NbAiLab/Qwen3-ASR-0.6B-custom-tokenizer
+- Variante 1.7B: https://huggingface.co/NbAiLab/nordlyd-asr-qwen17B-dec26preview
+- Demo interactivo: https://ai.nb.no/asr-demo
+- Guía de entorno Qwen3-ASR: https://github.com/QwenLM/Qwen3-ASR#environment-setup
+- PyTorch: https://pytorch.org/get-started/locally/

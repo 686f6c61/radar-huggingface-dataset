@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "El Capote",
-      "url": "https://poloselcapote.com/",
-      "snippet": "Encuentra el look ideal en El Capote. Prendas únicas para cada momento de tu vida. Imprescindibles para esta temporada. Entra en …"
-    },
-    {
-      "title": "El Capote",
-      "url": "https://de.poloselcapote.com/",
-      "snippet": "Entdecke deinen perfekten Look bei El Capote. Einzigartige Stücke für jeden Moment deines Lebens. Must-haves für diese Saison. …"
-    },
-    {
-      "title": "Productos – El Capote",
-      "url": "https://poloselcapote.com/collections/all",
-      "snippet": "Encuentra el look ideal en El Capote. Prendas únicas para cada momento de tu vida. Imprescindibles para esta temporada. Entra en …"
-    },
-    {
-      "title": "Sammlungen – El Capote",
-      "url": "https://de.poloselcapote.com/collections",
-      "snippet": "Finden Sie den idealen Look bei El Capote. Einzigartige Kleidungsstücke für jeden Moment Ihres Lebens. Unverzichtbar für diese …"
-    },
-    {
-      "title": "Tienda El Capote | El Capote",
-      "url": "https://elcapotestore.shop/",
-      "snippet": "Descubre tu estilo perfecto en El Capote. Ropa exclusiva diseñada para cada ocasión. Los básicos esenciales de la temporada te …"
-    }
-  ]
+  "sources": []
 }

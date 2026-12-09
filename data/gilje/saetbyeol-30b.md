@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Saetbyeol-30B (샛별-30B) es un modelo de lenguaje de solo texto de 29,95 mil millones de parámetros, desarrollado por el usuario gilje y publicado en Hugging Face bajo licencia Apache-2.0. Está construido sobre la arquitectura Gemma 4 de Google, tomando como referencia `google/gemma-4-31B-it` y los modelos derivados `JGOS-Model/JGOS-31B-Citizen` y `FINAL-Bench/JGOS-31B-Citizen-R`. Su objetivo declarado es el ajuste para comprensión, razonamiento y seguimiento de instrucciones en coreano, complementado con capacidades en inglés.
+Saetbyeol-30B (샛별-30B) es un modelo de lenguaje de 29.954.167.040 parámetros (aproximadamente 29,95B) en precisión BF16, desarrollado por el usuario gilje. Se trata de un ajuste fino orientado a la comprensión, el razonamiento y el seguimiento de instrucciones en coreano, construido sobre la arquitectura Gemma 4 de Google. El modelo deriva de la cadena de ajustes google/gemma-4-31B-it, JGOS-Model/JGOS-31B-Citizen y FINAL-Bench/JGOS-31B-Citizen-R, lo que lo sitúa en la estirpe de variantes comunitarias del modelo base de Google.
 
-El modelo se distribuye en precisión BF16 con 60 capas y un `intermediate_size` de 20736, y declara una ventana de contexto de 256K tokens, lo que lo sitúa en la gama de modelos de contexto largo orientados a tareas de recuperación y razonamiento sobre documentos extensos. La plantilla de chat por defecto desactiva el modo de razonamiento (`enable_thinking=false`), lo que sugiere la presencia de un modo de pensamiento opcional heredado de la familia Gemma.
+La relevancia de este modelo radica en su especialización en coreano manteniendo soporte para inglés, con una ventana de contexto declarada de 256K tokens, lo que lo hace adecuado para tareas de documento largo y conversación multi-turno en ese idioma. La arquitectura es un transformer causal de solo texto (Gemma4ForCausalLM) con 60 capas e intermediate_size de 20736, distribuido bajo licencia Apache-2.0, lo que facilita su uso comercial sin las restricciones habituales de la familia Gemma original.
 
-Su relevancia actual radica en ser una de las pocas variantes afinadas específicamente para coreano sobre la arquitectura Gemma 4 de 31B, un nicho con oferta limitada en modelos abiertos de ese tamaño. No obstante, se trata de un modelo recién publicado (diciembre de 2026) sin descargas ni validación externa registrada en el momento de la ficha.
+El modelo se publica en formato safetensors con pesos BF16 y una variante FP8 separada, y está etiquetado como compatible con endpoints de inferencia. Con 586 descargas y sin likes en el momento de la consulta, se trata de una publicación reciente (creada el 6 de diciembre de 2026) de alcance comunitario limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4ForCausalLM (transformer decoder-only, solo texto, 60 capas, intermediate_size=20736) |
+| Arquitectura | Gemma4ForCausalLM (transformer causal, solo texto), 60 capas, intermediate_size=20736 |
 | Parametros totales | 29.954.167.040 (29,95B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | BF16 nativo; version FP8 publicada aparte (gilje/Saetbyeol-30B-FP8); no se detallan otras cuantizaciones |
-| Idiomas soportados | coreano (ko), ingles (en) |
+| Tipos de cuantizacion | BF16 (principal), FP8 (variante gilje/Saetbyeol-30B-FP8) |
+| Idiomas soportados | Coreano (ko), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato estandar de transformers; no se especifica explicitamente en la model card) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la clase `Gemma4ForCausalLM`, un transformer decoder-only de 60 capas con `intermediate_size=20736` y un total de 29.954.167.040 parámetros en BF16. Se trata de un modelo de solo texto (sin torre de visión ni audio) construido sobre la arquitectura Gemma 4 de Google, concretamente sobre la variante instruct `google/gemma-4-31B-it`, con ajuste posterior a partir de los checkpoints `JGOS-Model/JGOS-31B-Citizen` y `FINAL-Bench/JGOS-31B-Citizen-R`.
+El modelo emplea la arquitectura Gemma 4 en su variante de solo texto (Gemma4ForCausalLM), con 60 capas y un tamaño de capa intermedia de 20736. Se distribuye en BF16 y deriva de una cadena de ajustes finos sobre google/gemma-4-31B-it, pasando por JGOS-Model/JGOS-31B-Citizen y FINAL-Bench/JGOS-31B-Citizen-R. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos figuran como no disponibles.
 
-La model card no aporta información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado más allá del linaje de modelos base indicado. Tampoco se documentan innovaciones técnicas específicas (decodificación especulativa, atención lineal u otras). La única indicación sobre el comportamiento de inferencia es que la plantilla de chat por defecto fija `enable_thinking=false`, lo que implica la existencia de un modo de razonamiento opcional que el autor no describe en detalle.
+El ajuste se orienta explícitamente a la comprensión, el razonamiento y el seguimiento de instrucciones en coreano. La plantilla de chat por defecto establece enable_thinking=false, lo que implica que el modo de razonamiento extendido (etiquetas think) está desactivado salvo que se active manualmente. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto en coreano e inglés, con énfasis declarado en comprensión, razonamiento y seguimiento de instrucciones en coreano.
-- Razonamiento multi-paso mediante un modo de pensamiento opcional (la plantilla por defecto lo desactiva con `enable_thinking=false`).
-- Conversación multi-turno a través de la plantilla de chat de transformers.
-- Manejo de contexto largo: ventana declarada de 256K tokens, adecuada para documentos extensos y recuperación de información.
-- Generación determinista disponible (`do_sample=False` en el ejemplo de la model card).
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Capacidades de agente autónomo: no documentadas en la información disponible.
-- Visión, audio o multimodalidad: no disponibles (modelo de solo texto).
-- Capacidades de código y matemáticas: no documentadas explícitamente en la información disponible.
+- Generación de texto y conversación multi-turno en coreano e inglés.
+- Razonamiento y seguimiento de instrucciones complejas en coreano, según declara el autor.
+- Comprensión de documentos largos gracias a la ventana de contexto de 256K tokens.
+- Modo de razonamiento opcional mediante etiquetas think, desactivado por defecto (enable_thinking=false).
+- Compatibilidad con endpoints de inferencia (etiqueta endpoints_compatible).
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Capacidades multilingües limitadas a coreano e inglés según los metadatos.
 
 ## Casos de uso
 
-- Procesamiento de documentos legales o administrativos en coreano: la ventana de 256K tokens permite cargar contratos, expedientes o normativa extensa en una sola pasada y formular preguntas sobre su contenido sin fragmentación.
-- Atención al cliente en coreano: el modelo puede gestionar conversaciones multi-turno con historial largo gracias al contexto extendido, manteniendo coherencia en consultas de soporte técnico o comercial.
-- Resumen y extracción de información de informes extensos: útil para condensar documentación corporativa o académica en coreano preservando detalles distribuidos a lo largo de decenas de miles de tokens.
-- Asistente de investigación bilingüe coreano-inglés: traducción asistida y reformulación de contenido técnico entre ambos idiomas, con el matiz de que el ajuste está orientado al coreano.
-- Generación de contenido editorial en coreano: redacción de borradores, corrección de estilo y adaptación de tono en publicaciones o materiales de marketing.
-- Razonamiento sobre bases de conocimiento internas: combinado con un sistema de recuperación (RAG), el contexto largo permite inyectar múltiples fragmentos recuperados y razonar sobre ellos en una sola llamada.
-- Despliegue en infraestructura propia con vLLM: el ejemplo oficial de servicio (`vllm serve ... --dtype bfloat16 --max-model-len 8192`) facilita la integración en entornos de producción con control total sobre los pesos.
+- Atención al cliente en coreano: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 256K tokens de ventana, manteniendo el hilo de consultas extensas sin perder información previa.
+- Análisis de documentos largos en coreano: resumen y extracción de información de contratos, informes o expedientes que superen la ventana típica de 8K-32K tokens de otros modelos, aprovechando el contexto extendido.
+- Asistencia a la redacción en coreano: generación y revisión de textos administrativos, académicos o periodísticos con un ajuste específico para las convenciones del idioma.
+- Traducción coreano-inglés: al soportar ambos idiomas, puede emplearse en pipelines de traducción asistida o localización de contenido entre estos dos idiomas.
+- Procesamiento por lotes en servidores con vLLM: el modelo se sirve con `vllm serve` en BF16, lo que permite desplegarlo en infraestructura propia para tareas de generación masiva.
+- Investigación en ajuste fino comunitario: al ser Apache-2.0 y derivar de Gemma 4, sirve como punto de partida o referencia para estudiar cadenas de ajuste sobre modelos base de Google en entornos académicos.
+- Generación de código: no se documenta capacidad específica de código en la información disponible, por lo que no se recomienda como caso de uso principal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 60 GB solo para pesos (29,95B × 2 bytes), más overhead de activaciones y caché KV; se recomienda un mínimo de 80 GB para contexto moderado.
-- VRAM estimada en FP8: aproximadamente 30 GB para pesos, disponible a través de la versión `gilje/Saetbyeol-30B-FP8`.
-- GPU recomendadas: A100 80GB, H100 80GB o H200 para BF16 con contexto largo; A100 40GB o L40S 48GB en FP8 con contexto reducido.
-- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090, RTX 3090) en BF16 ni en FP8 sin cuantización adicional; requeriría cuantizaciones de 4 bits no publicadas por el autor para intentar encajar en 24 GB, con degradación de calidad no evaluada.
-- Opciones de despliegue: vLLM (documentado oficialmente con `--dtype bfloat16 --max-model-len 8192`) y transformers con `device_map="auto"`. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 60 GB solo para pesos (29,95B × 2 bytes), más overhead de KV cache y activaciones; se recomienda un mínimo de 80 GB para contexto moderado.
+- VRAM estimada en FP8: aproximadamente 30 GB para pesos, más KV cache; viable en GPUs de 40-48 GB con contexto limitado.
+- GPUs recomendadas: A100 80GB, H100 80GB o H200 para BF16 con contexto largo; L40S 48GB o A6000 48GB para la variante FP8 con contexto reducido.
+- No cabe en GPUs de consumo como RTX 4090 (24 GB) en BF16 ni FP8 sin cuantización adicional a 4 bits, que no se distribuye oficialmente.
+- Opciones de despliegue documentadas: vLLM (`vllm serve gilje/Saetbyeol-30B --dtype bfloat16 --max-model-len 8192`) y Transformers con `device_map="auto"`. No se documentan integraciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Saetbyeol-30B | 29,95B | 256K | ko, en | Apache-2.0 | Hugging Face (gilje/Saetbyeol-30B) |
-| google/gemma-4-31B-it | ~31B (no confirmado) | no disponible | multilingüe (no detallado) | términos de Gemma (no confirmado) | Hugging Face (modelo base) |
-| JGOS-31B-Citizen-R | ~31B (según nombre) | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Saetbyeol-30B | 29,95B | 256K | ko, en | Apache-2.0 | safetensors (BF16, FP8) |
+| google/gemma-4-31B-it (base) | ~31B | no disponible | multilingüe | Gemma (terminos propios) | safetensors |
+| FINAL-Bench/JGOS-31B-Citizen-R (predecesor) | ~31B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada, por lo que la comparación se limita a parámetros, contexto declarado, licencia y disponibilidad. No se han identificado alternativas externas de la misma categoría (modelos abiertos de ~30B afinados para coreano) en la información disponible.
+El modelo se diferencia de su base google/gemma-4-31B-it por el ajuste específico en coreano y por la licencia Apache-2.0, mas permisiva que los terminos de uso de Gemma. Frente a su predecesor directo JGOS-31B-Citizen-R, la información disponible no permite comparar rendimiento ni contexto.
 
 ## Limitaciones y advertencias
 
-- Modelo sin validación externa: cero descargas y cero likes en el momento de la ficha, sin evaluaciones independientes publicadas.
-- Idiomas limitados a coreano e inglés; el rendimiento en otros idiomas, incluido el español, no está documentado y probablemente sea deficiente.
-- La model card no documenta el dataset de entrenamiento ni el proceso de alineación, lo que impide evaluar sesgos conocidos o contaminación de datos.
-- Riesgo de alucinación no cuantificado: al no haber benchmarks publicados, no es posible estimar la tasa de errores factuales.
-- El modo de razonamiento está desactivado por defecto (`enable_thinking=false`); su comportamiento al activarlo no está descrito ni evaluado.
-- Aunque la licencia es Apache-2.0, el modelo deriva de `google/gemma-4-31B-it`, cuyos términos de uso podrían imponer condiciones adicionales sobre los modelos derivados; conviene verificar la compatibilidad antes de un uso comercial.
-- El contexto declarado de 256K no está respaldado por pruebas de recuperación publicadas; el ejemplo oficial de vLLM limita `--max-model-len` a 8192, lo que sugiere que el autor no ha validado el contexto completo en producción.
-- No se documenta soporte para tool calling ni para flujos de agente, lo que limita su uso en pipelines automatizados complejos.
+- Modelo especializado en coreano e inglés: el rendimiento en otros idiomas, incluido el castellano, no está garantizado ni documentado.
+- Riesgo de alucinación inherente a los modelos generativos de esta escala; no se han publicado evaluaciones de fidelidad factual.
+- Sesgos conocidos: no documentados en la model card; al derivar de Gemma 4, puede heredar sesgos del corpus de entrenamiento original.
+- El modo de razonamiento está desactivado por defecto (enable_thinking=false); activarlo puede alterar el formato de las respuestas y el consumo de tokens.
+- La ventana de 256K tokens es la declarada por el autor; el ejemplo de despliegue en vLLM usa `--max-model-len 8192`, lo que sugiere que el contexto completo requiere recursos considerables y puede no estar validado en producción.
+- Licencia Apache-2.0 declarada, aunque el modelo base Gemma 4 tiene sus propios términos de uso; conviene verificar la compatibilidad de la cadena de licencias antes de un uso comercial.
+- Sin likes ni evaluaciones de la comunidad en el momento de la consulta; madurez y validación externa limitadas.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su funcionamiento en pipelines agénticos sin validación previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gilje/Saetbyeol-30B
-- Versión FP8: https://huggingface.co/gilje/Saetbyeol-30B-FP8
+- Hugging Face: https://huggingface.co/gilje/Saetbyeol-30B
+- Variante FP8: https://huggingface.co/gilje/Saetbyeol-30B-FP8
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Modelo base intermedio: https://huggingface.co/JGOS-Model/JGOS-31B-Citizen
-- Modelo base intermedio: https://huggingface.co/FINAL-Bench/JGOS-31B-Citizen-R
+- Predecesor: https://huggingface.co/JGOS-Model/JGOS-31B-Citizen
+- Predecesor ajustado: https://huggingface.co/FINAL-Bench/JGOS-31B-Citizen-R

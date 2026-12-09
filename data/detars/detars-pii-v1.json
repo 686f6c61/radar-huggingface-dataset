@@ -5,11 +5,11 @@
   "author": "DeTars",
   "url": "https://huggingface.co/DeTars/DeTars-PII-v1",
   "created_at": "2026-11-11T21:38:23.000Z",
-  "updated_at": "2026-11-13T05:33:12.000Z",
+  "updated_at": "2026-12-08T06:36:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
-  "library": "gliner2",
+  "library": "detars-pii",
   "languages": [
     "en",
     "de",
@@ -40,8 +40,9 @@
     "ru"
   ],
   "tags": [
-    "gliner2",
+    "detars-pii",
     "onnx",
+    "safetensors",
     "pii",
     "privacy",
     "redaction",
@@ -84,16 +85,17 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1725251233,
-  "storage_human": "1.7 GB",
+  "storage_bytes": 4198115765,
+  "storage_human": "4.2 GB",
   "context_length": null,
   "base_model": "fastino/gliner2-privacy-filter-PII-multi",
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,
@@ -101,8 +103,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DeTars/DeTars-PII",
+  "renamed_at": "2026-12-09T02:54:17.911Z",
   "benchmarks": [],
   "sources": []
 }

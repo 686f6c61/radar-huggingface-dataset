@@ -2,98 +2,88 @@
 
 ## Resumen
 
-RainRunoff-LSTM es un modelo de aprendizaje profundo para hidrologia que predice el caudal diario de una cuenca fluvial a partir de series historicas de variables meteorologicas. No es un modelo de lenguaje: es una red neuronal recurrente de tipo LSTM entrenada especificamente para simulacion rainfall-runoff (lluvia-escorrentia), publicada en el repositorio OneScience-Group de Hugging Face como reproduccion de ingenieria independiente de la arquitectura descrita en el articulo de Kratzert et al. (2018).
+RainRunoff-LSTM es una reproducción de ingeniería del modelo de predicción de caudal diario descrito en el artículo "Rainfall–runoff modelling using Long Short-Term Memory (LSTM) networks" (Kratzert et al., HESS, 2018), propuesto originalmente por investigadores de la Universidad de Recursos Naturales y Ciencias de la Vida de Viena. El repositorio lo publica OneScience-Group como parte de su colección de modelos de ciencias de la Tierra, y resuelve el problema de simular la escorrentía superficial (streamflow) diaria a partir de series meteorológicas históricas de cada cuenca.
 
-El modelo original fue propuesto por investigadores de la University of Natural Resources and Life Sciences Vienna (BOKU) y se entrena con datos del conjunto CAMELS Daymet: precipitacion, temperatura minima y maxima, radiacion de onda corta, presion de vapor y caudal observado. Soporta tres regimenes de experimentacion: especifico por cuenca, regional (entrenamiento conjunto sobre varias cuencas) y preentrenamiento regional con ajuste fino posterior por cuenca.
+Técnicamente es una red LSTM estándar de PyTorch, no un transformer: no hay parámetros de atención, ni longitud de contexto en tokens, ni pesos publicados en formato safetensors o GGUF. El modelo se entrena con datos CAMELS Daymet (precipitación, temperatura mínima y máxima, radiación de onda corta, presión de vapor y caudal observado), lo que lo sitúa en el ámbito de la hidrología computacional y no en el de los modelos de lenguaje.
 
-Su relevancia actual es doble. Por un lado, el LSTM se ha consolidado como linea base fuerte en prediccion hidrologica, superando en muchos casos a modelos conceptuales clasicos. Por otro lado, este repositorio concreto es util como punto de partida reproducible en PyTorch, con scripts de entrenamiento, inferencia y evaluacion, aunque no incluye pesos preentrenados listos para cargar. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y esta etiquetado unicamente para el idioma ingles.
+Su relevancia actual es limitada fuera de ese nicho: el repositorio no incluye pesos entrenados (`weight/` está vacío), la model card indica que el artículo original no publica un checkpoint oficial cargable y el número de descargas es de 35. Es útil como plantilla reproducible de entrenamiento e inferencia para experimentos de rainfall-runoff, no como modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM (Long Short-Term Memory), red neuronal recurrente |
+| Arquitectura | LSTM (red recurrente, PyTorch) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la entrada es una secuencia de observaciones meteorologicas diarias de longitud configurable) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (secuencias de meteorología diaria; longitud no especificada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Idiomas soportados | en (documentación y model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repositorio no incluye pesos bajo `weight/`) |
-| Framework | PyTorch |
-| Tarea | Prediccion de caudal diario (rainfall-runoff) |
-| Datos de entrenamiento | CAMELS Daymet: precipitacion, temperatura minima y maxima, radiacion de onda corta, presion de vapor y caudal |
-| Regimenes de experimentacion | Especifico por cuenca, regional y preentrenamiento regional con ajuste fino |
+| Formato de pesos | no disponible (no se incluyen pesos en `weight/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red LSTM estandar aplicada a modelado hidrologico, tal como se describe en el articulo de referencia "Rainfall-runoff modelling using Long Short-Term Memory (LSTM) networks" (Kratzert et al., 2018, DOI 10.5194/hess-22-6005-2018). El modelo recibe como entrada secuencias de forzamientos meteorologicos diarios y produce como salida la prediccion de caudal para el dia siguiente. Al tratarse de una red recurrente, mantiene un estado interno que le permite explotar dependencias temporales de largo plazo en la serie hidrologica, algo que los modelos conceptuales clasicos capturan con dificultad.
+La arquitectura es una LSTM recurrente que recibe como entrada una secuencia de variables meteorológicas diarias por cuenca y produce como salida el caudal diario. Según la model card, las variables de entrada son precipitación, temperatura mínima, temperatura máxima, radiación de onda corta y presión de vapor procedentes de CAMELS Daymet, junto con el caudal observado como objetivo de entrenamiento. El repositorio contempla tres regímenes experimentales: modelo específico por cuenca, modelo regional (una sola red compartida entre cuencas) y preentrenamiento regional con ajuste fino posterior por cuenca.
 
-El entrenamiento utiliza datos de CAMELS (Catchment Attributes and Meteorology for Large-sample Studies) con forzamientos Daymet. La model card indica que se emplean precipitacion, temperatura minima y maxima, radiacion de onda corta, presion de vapor y caudal. No se especifica en la informacion disponible el numero exacto de cuencas utilizadas, la particion temporal de entrenamiento y validacion, el numero de epocas, la funcion de perdida ni si se aplicaron tecnicas de regularizacion como dropout. Tampoco se detalla si hubo etapas de ajuste con RLHF u optimizacion por preferencias, algo por otra parte ajeno a este tipo de modelos. La innovacion tecnica que respalda el enfoque es el uso de una arquitectura de aprendizaje profundo secuencial para regionalizacion hidrologica: un unico modelo entrenado sobre multiples cuencas puede compartir representaciones y despues ajustarse a cuencas concretas.
+No se especifican en la información disponible el número de capas, unidades ocultas, tokens de entrenamiento ni la composición exacta del conjunto de cuencas CAMELS utilizado. Tampoco se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa, que no aplican a este tipo de modelo. La innovación metodológica relevante es la del artículo original: demostrar que una LSTM entrenada con datos meteorológicos y de caudal puede igualar o superar a modelos hidrológicos conceptuales calibrados por cuenca, y que un modelo regional entrenado con muchas cuencas generaliza mejor que modelos individuales.
 
 ## Capacidades
 
-- Prediccion de caudal diario (streamflow) a partir de historicos meteorologicos, con salida escalar por cuenca y por dia.
-- Simulacion rainfall-runoff continua, apta para generar series temporales de caudal simuladas.
-- Aprendizaje regional: capacidad de compartir representaciones entre cuencas y transferir conocimiento a cuencas con pocos datos.
-- Ajuste fino por cuenca (fine-tuning) partiendo de un modelo regional preentrenado.
-- Uso de variables meteorologicas multiples como entrada: precipitacion, temperatura minima y maxima, radiacion de onda corta y presion de vapor.
-- Ejecucion en GPU, DCU o CPU (esta ultima solo recomendada para validacion de conectividad con la configuracion de muestra reducida).
-- Soporte de entrenamiento distribuido mediante `torchrun --standalone --nproc_per_node=N`.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, function calling ni capacidades de agente. No es un modelo multimodal ni conversacional.
-- No se declaran capacidades multilingues mas alla de la etiqueta `en` del repositorio, que en este contexto se refiere a la documentacion y no a la funcionalidad del modelo.
+- Predicción de caudal diario (streamflow) a partir de series meteorológicas históricas.
+- Simulación rainfall-runoff por cuenca individual (entrenamiento basin-specific).
+- Entrenamiento regional con una red compartida entre múltiples cuencas.
+- Preentrenamiento regional seguido de ajuste fino por cuenca.
+- Ejecución en GPU, DCU (ROCm/DTK) o CPU para validación de conectividad con la configuración de muestra pequeña.
+- Scripts de extremo a extremo: generación de datos sintéticos (`fake_data.py`), entrenamiento (`train.py`), entrenamiento distribuido con `torchrun`, inferencia (`inference.py`) y postprocesado de resultados (`result.py`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Prediccion operativa de caudal a corto plazo: alimentar el modelo con los ultimos N dias de observaciones meteorologicas de una cuenca y obtener el caudal previsto para el dia siguiente, integrando el resultado en un panel de monitorizacion de recursos hidricos.
-- Gestion de embalses y reservas: usar las predicciones diarias de aportacion para planificar desembalses, ajustar el regimen de turbinado en centrales hidroelectricas o programar el llenado de embalses de riego.
-- Alertas tempranas de crecidas: emplear el modelo como componente de un sistema de aviso que, con precipitacion observada o prevista, estime caudales por encima de umbral y dispare avisos a proteccion civil.
-- Regionalizacion en cuencas con datos escasos: preentrenar con el conjunto regional de CAMELS y aplicar ajuste fino sobre una cuenca con pocos anos de registro, aprovechando la representacion compartida.
-- Relleno y reconstruccion de series historicas: generar caudales simulados para periodos con sensores averiados o sin aforo, y completar series de caudal para estudios de tendencia.
-- Analisis de sensibilidad y escenarios climaticos: perturbar sistematicamente las variables de entrada (por ejemplo, incrementar temperatura o modificar precipitacion) y observar la respuesta simulada del caudal.
-- Estudios academicos y benchmarking hidrologico: usar los scripts de entrenamiento e inferencia como linea base reproducible en comparaciones frente a modelos conceptuales o alternativas de aprendizaje automatico.
-- Reproduccion y docencia: el repositorio incluye un flujo de trabajo por lineas de comandos (`fake_data.py`, `train.py`, `inference.py`, `result.py`) que facilita demostraciones controladas con datos sinteticos antes de pasar a datos reales.
+- Reproducción de experimentos académicos de rainfall-runoff: el repositorio permite replicar la metodología del artículo de Kratzert et al. con los scripts de entrenamiento e inferencia, útil para grupos de investigación que quieran validar resultados sin partir de cero.
+- Evaluación de modelos regionales frente a modelos por cuenca: entrenando con `train.py` en modo regional y comparando con el modo basin-specific se puede medir la ganancia de compartir representación entre cuencas con regímenes hidrológicos distintos.
+- Ajuste fino sobre cuencas con pocos datos: el preentrenamiento regional sirve de inicialización para cuencas con series cortas, un escenario habitual en redes de aforo con registros incompletos.
+- Docencia en hidrología computacional: la configuración de muestra pequeña con datos sintéticos (`fake_data.py`) permite ejecutar el pipeline completo en CPU y explicar el flujo de datos meteorológicos a caudal sin depender de CAMELS.
+- Prototipado de sistemas de alerta temprana de avenidas: una LSTM de este tipo puede integrarse en un servicio que consuma pronósticos meteorológicos diarios y emita estimaciones de caudal, siempre que se entrene con pesos propios.
+- Investigación en transferencia entre cuencas: el código sirve de base para estudiar cómo se transfiere el comportamiento aprendido en cuencas con mucha instrumentación a cuencas no aforadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas hidrologicas habituales (NSE, KGE, RMSE o sesgo) para las cuencas de CAMELS, ni comparaciones cuantitativas con otras arquitecturas. Tampoco se aportan cifras de latencia o throughput de inferencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas (NSE, KGE, RMSE) ni comparaciones numéricas con el artículo original, y el repositorio no incluye pesos entrenados con los que reproducirlas.
 
 ## Requisitos de hardware
 
-- La model card recomienda GPU o DCU para el entrenamiento y la inferencia. Una CPU puede utilizarse unicamente para validacion de conectividad con la configuracion de muestra pequena por defecto.
-- VRAM estimada para inferencia: no disponible. No se especifica el tamano del modelo ni el consumo de memoria en la informacion proporcionada.
-- GPU recomendadas: no disponibles. La documentacion no nombra modelos concretos (A100, H100, RTX 4090 u otros).
-- Compatibilidad con GPU de consumo: no disponible. No puede confirmarse con los datos aportados.
-- Aceleradores DCU: requiere DTK 25.04.2 o una version compatible recomendada por OneScience. La instalacion se realiza con `pip install onescience[earth-dcu]` desde el indice de OneScience.
-- Entorno GPU: creacion de entorno Conda con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`, e instalacion de `onescience[earth-gpu]`.
-- Opciones de despliegue: entorno Python 3.11 con OneScience y PyTorch; entrenamiento distribuido con `torchrun`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible; una LSTM de este tipo es de tamaño reducido y cabe holgadamente en cualquier GPU consumer, pero no se publican cifras de parámetros ni de memoria.
+- GPU recomendadas: no se especifican modelos concretos; la model card solo indica que se recomienda GPU o DCU.
+- GPU consumer: previsiblemente sí, dado el tamaño típico de una LSTM hidrológica, aunque no hay confirmación numérica en la información disponible.
+- Aceleradores DCU: requiere DTK 25.04.2 o versión compatible recomendada por OneScience.
+- Despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI; el repositorio usa PyTorch con scripts propios y `torchrun` para entrenamiento distribuido.
+- Latencia y throughput: no disponibles.
+- Entorno: Python 3.11, paquete `onescience[earth-gpu]` o `onescience[earth-dcu]` desde el mirror de OneScience.
 
 ## Comparativa con modelos similares
 
-No se dispone, en la informacion proporcionada, de datos verificables de parametros, contexto o rendimiento de modelos alternativos que permitan una comparativa cuantitativa. Como referencia cualitativa, el propio repositorio se define como una reproduccion independiente de la arquitectura descrita en Kratzert et al. (2018), por lo que su comparable directo seria la implementacion original de ese articulo y sus variantes regionales; no obstante, no se aportan cifras de ninguna de ellas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Entrada | Licencia | Pesos publicados | Disponibilidad |
 |---|---|---|---|---|---|
-| RainRunoff-LSTM | no disponible | no disponible | no disponible | apache-2.0 | Repositorio Hugging Face sin pesos preentrenados |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RainRunoff-LSTM (este repositorio) | LSTM | Meteorología diaria CAMELS Daymet | apache-2.0 | No | Hugging Face, 35 descargas |
+| LSTM original de Kratzert et al. (2018) | LSTM | Meteorología diaria CAMELS | CC BY 4.0 (paper) | No (checkpoint oficial no publicado) | Artículo HESS |
+| Modelos hidrológicos conceptuales calibrados (p. ej. HBV, SAC-SMA) | Conceptual, no neuronal | Precipitación y temperatura | Variable según implementación | No aplica | Implementaciones diversas |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos entrenados bajo `weight/` y el articulo original no publica un checkpoint oficial directamente cargable, por lo que no es posible la inferencia inmediata sin entrenar el modelo.
-- Se trata de una reproduccion de ingenieria independiente de las especificaciones publicas, no de la implementacion oficial de los autores del articulo.
-- El modelo esta disenado exclusivamente para modelado hidrologico de caudal diario; no debe emplearse para generacion de texto ni para tareas fuera de ese dominio.
-- Rendimiento dependiente de la cuenca: la calidad de las predicciones depende de la disponibilidad y calidad de series meteorologicas y de caudal, y de la similitud de la cuenca objetivo con las utilizadas en el entrenamiento regional.
-- Riesgo de extrapolacion: ante eventos extremos o condiciones climaticas fuera del rango observado en CAMELS Daymet, las predicciones pueden degradarse de forma significativa.
-- No se documentan analisis de sesgo ni evaluaciones de equidad; el sesgo relevante aqui seria el sesgo de seleccion de cuencas en el conjunto CAMELS, que sobrerrepresenta determinadas regiones geograficas.
-- Alucinacion: el concepto no aplica en el sentido de los modelos de lenguaje, pero el modelo puede producir predicciones de caudal fisicamente inconsistentes si se le alimenta con entradas anomalas o mal escaladas.
-- Idioma: la etiqueta `en` del repositorio se refiere a la documentacion; el modelo no procesa lenguaje natural.
-- Licencia: el repositorio se distribuye bajo Apache 2.0, lo que permite uso comercial del codigo, pero el articulo original esta bajo CC BY 4.0 y los datos CAMELS y el codigo relacionado conservan sus propios terminos, que deben respetarse por separado.
-- Caveat de produccion: sin pesos publicados ni metricas de rendimiento verificables, cualquier despliegue operativo exige un proceso previo de entrenamiento, validacion local y calibracion por cuenca.
-- Los resultados de la busqueda web asociados a esta ficha no guardan ninguna relacion con el modelo (corresponden a localizaciones de una entidad bancaria) y no se han utilizado como fuente.
+- El repositorio no incluye pesos entrenados: `weight/` está vacío y el artículo original no publica un checkpoint cargable, por lo que el modelo no es utilizable tal cual sin entrenarlo.
+- Es una reproducción independiente de una especificación pública, no una implementación oficial de los autores del artículo.
+- El dominio es exclusivamente hidrológico y en inglés; no es un modelo de lenguaje y no procesa texto libre.
+- Depende de datos CAMELS Daymet, con sus propios términos de uso, distintos de la licencia apache-2.0 del repositorio.
+- El rendimiento fuera de las cuencas CAMELS de entrenamiento no está documentado; la extrapolación a otras regiones requiere validación propia.
+- Riesgo de sobreajuste por cuenca si se entrena con series cortas sin regularización ni validación temporal adecuada.
+- No hay información sobre sesgos, calibración de incertidumbre ni métricas de error en la información disponible.
+- La licencia apache-2.0 permite uso comercial del código, pero no cubre los datos CAMELS ni el contenido del paper original (CC BY 4.0).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/RainRunoff-LSTM
-- Articulo de referencia (Kratzert et al., 2018), "Rainfall-runoff modelling using Long Short-Term Memory (LSTM) networks": https://doi.org/10.5194/hess-22-6005-2018
-- No se han encontrado en la busqueda web enlaces relevantes adicionales (papers, blogs, repositorios o demos) relacionados con este modelo.
+- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/RainRunoff-LSTM
+- Artículo original (HESS): https://doi.org/10.5194/hess-22-6005-2018
+- Mirror de paquetes OneScience: http://mirrors.onescience.ai:3141/pypi/simple/
+- Dataset CAMELS: no disponible en la información proporcionada

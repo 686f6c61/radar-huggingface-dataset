@@ -2,115 +2,104 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Uncensored-CMF es un artefacto de inferencia de texto a imagen distribuido por el usuario infosave, que empaqueta el pipeline completo del modelo Qwen-Image-2.1 (transformador de difusión, codificadores de texto y visión, VAE, tokenizador y receta de muestreo) en un único archivo de 12.745.219.006 bytes (11,870 GiB) con 15,59 mil millones de parámetros. No es un volcado BF16, sino una redistribución cuantizada y verificable pensada para ejecución local mediante el runtime Cortiq: el DiT va en q4tp, los codificadores en q8_2f y el VAE en f16.
+Qwen-Image-2.1-Uncensored-CMF es un empaquetado en un unico fichero del pipeline de generacion de imagenes Qwen-Image-2.1, publicado por el usuario infosave bajo el formato CMF (Cortiq Model Format) para inferencia local. No es un modelo entrenado desde cero, sino una conversion cuantizada del modelo base Qwen/Qwen-Image-2.1, a su vez derivado de la version sin filtros de seguridad publicada por abenzerps como GGUF. El artefacto integra en un solo contenedor el DiT, los codificadores de texto y vision, el VAE, el tokenizer y la receta de inferencia, con un total de 15.590 millones de parametros y 12,745 GB en disco.
 
-El modelo se apoya en Qwen/Qwen-Image-2.1 como modelo base y toma la variante "sin censura" del repositorio abenzerps/Qwen-Image-2.1-Uncensored-GGUF, cuyo publicador afirma que su versión GGUF no incluye verificador de seguridad ni filtro de contenido. Esa afirmación es una atribución al origen, no una garantía sobre las salidas de este artefacto CMF.
+Su relevancia practica reside en el formato: frente a los repositorios multiparte habituales en difusion (pesos separados por componente, configs JSON, tokenizers), aqui todo viaja en un unico fichero verificable por SHA-256 y ejecutable con el runtime Cortiq en CPU, Vulkan, CUDA y Metal. Esto simplifica el despliegue en entornos sin Python ni ecosistema PyTorch, y permite generar imagenes de 1024x1024 en 40 pasos en torno a 29 segundos sobre una RTX 4090 por la ruta Vulkan.
 
-Su relevancia es práctica: se ejecuta en CPU, en Metal nativo y en Vulkan, con rutas validadas por el autor y mediciones publicadas (29,13 s end to end a 1024x1024 y 40 pasos en una RTX 4090 por Vulkan). La licencia Qwen Research lo limita a uso no comercial de investigación, y su adopción comunitaria es todavía mínima (0 descargas y 1 "me gusta" en el momento de la consulta).
+El modelo esta etiquetado como "uncensored" (UC): el publicador del GGUF de origen declara que su release no incorpora comprobador de seguridad ni filtro de contenido. Esa ausencia de filtros es una declaracion atribuida al upstream, no una garantia sobre las salidas de este artefacto CMF concreto, y traslada al operador toda la responsabilidad sobre salvaguardas, politicas y cumplimiento legal.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformador de difusión (DiT) con codificadores de texto y visión, VAE y tokenizador; pipeline completo empaquetado en un único archivo CMF |
-| Parámetros totales | 15,59 mil millones (15,59B), según la model card |
-| Longitud de contexto | no disponible (el pipeline es de texto a imagen y la ventana del codificador de texto no se documenta) |
-| Tipos de cuantización | Interna del artefacto: DiT q4tp, codificadores q8_2f, VAE f16 (no es un volcado BF16) |
-| Idiomas soportados | inglés (etiqueta `en` en los metadatos) |
-| Licencia | qwen-research (Qwen Research License Agreement); uso no comercial de investigación, uso comercial requiere licencia aparte del licenciante de Qwen |
-| Formato de pesos | CMF de archivo único (`.cmf`); no es safetensors ni GGUF |
-| Modelo base | Qwen/Qwen-Image-2.1 (relación: quantized) |
-| Tarea (pipeline) | text-to-image |
-| Librería de ejecución | cortiq (validado con cortiq 0.8.2) |
-| Resolución y pasos por defecto | 1024x1024 y 40 pasos (cfg=1) según la receta embebida |
-| Tamaño del repositorio | 12,7 GB |
-| Artefacto y verificación | `qwen-image-2.1-uncensored.cmf`, SHA-256 `44317a2e7ebe4a520ba2e701ff099f8faaeafe065972395c3ac53ae32f99aada` |
+| Arquitectura | Pipeline de difusion con transformer DiT, codificadores de texto y vision, y VAE (base Qwen-Image-2.1) |
+| Parametros totales | 15.590 millones (15,59B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | q4tp en el DiT, q8_2f en los codificadores, f16 en el VAE; ruta Vulkan con fallback f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | qwen-research (etiqueta `license: other`, `license_name: qwen-research`) |
+| Formato de pesos | CMF (fichero unico `qwen-image-2.1-uncensored.cmf`, 12.745.219.006 bytes / 11,870 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena nada nuevo: es una conversión del DiT de la variante sin censura de Qwen-Image-2.1 a formato CMF. La model card describe el modo de ensamblaje con precisión: se parte de una base CMF ya validada (SHA-256 `b94309e4ed716c7a224c3dc88d583d3095d6e34edd76a76c01b04b9123a40bce`), se sustituyen únicamente los tensores del DiT y se recodifican una sola vez en las ranuras de la base; los codificadores, el VAE, el tokenizador, el planificador y el resto de la carga no DiT se copian byte a byte. El DiT de origen es `qwen-image-2.1-UC-BF16.gguf`, con SHA-256 `f151c683a8aed4b310777017ebbbe3f2180f1180f7867115171adb7d50b0762a`, y la integración del conversor corresponde al commit `34d33dc8db5a085210794992940f67f3ec5accf4`.
+La arquitectura subyacente es un pipeline de difusion texto-a-imagen de la familia Qwen-Image-2.1, compuesto por un transformer DiT como generador principal, codificadores de texto y vision para la condicion de entrada, y un decodificador VAE que convierte el latente en pixeles. El artefacto CMF conserva el layout de produccion del base validado: DiT en q4tp, codificadores en q8_2f y VAE en f16. No se trata de un volcado BF16 en bruto, sino de una distribucion orientada a ejecucion con presupuesto de memoria contenido.
 
-Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO, atención lineal o decodificación especulativa) no se detallan en la información disponible y corresponden a la documentación oficial de Qwen, no a esta redistribución. Lo que sí documenta el autor es la innovación de empaquetado: un único archivo autodescriptivo con receta embebida que permite ejecutar el pipeline entero sin gestionar ficheros separados de codificador, VAE y tokenizador, más una huella SHA-256 publicada para reproducibilidad. Las etiquetas del repositorio mencionan además rutas de ejecución específicas para Vulkan (con respaldo f16 cuando el controlador no expone `fp8 mma`) y Metal nativo en Apple silicon.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. La model card unicamente documenta el proceso de conversion: el DiT de origen es `qwen-image-2.1-UC-BF16.gguf` (SHA-256 `f151c683a8aed4b310777017ebbbe3f2180f1180f7867115171adb7d50b0762a`), ensamblado sobre una base CMF validada (SHA-256 `b94309e4ed716c7a224c3dc88d583d3095d6e34edd76a76c01b04b9123a40bce`) con la integracion del conversor en el commit `34d33dc8db5a085210794992940f67f3ec5accf4`. La innovacion tecnica destacable no esta en el entrenamiento sino en el empaquetado y el runtime: fichero unico con receta embebida, verificacion criptografica y rutas de ejecucion nativas por backend.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto en resolución 1024x1024 con 40 pasos de muestreo y cfg=1 por defecto.
-- Ejecución local completa y sin conexión: el archivo contiene DiT, codificadores de texto y visión, VAE, tokenizador y receta.
-- Tres rutas de cómputo soportadas y declaradas: CPU, Vulkan (NVIDIA y genéricos) y Metal nativo en Apple silicon.
-- Ajuste de hilos de CPU mediante `CMF_THREADS` y selección de backend de GPU mediante variables de entorno (`CMF_GPU`, `WGPU_BACKEND`, `CMF_QI21_METAL_PROF`).
-- Generación determinista verificable: la repetición de una ejecución con la misma semilla produjo un PNG con SHA-256 idéntico (según el autor, en la prueba de CPU a 12 hilos).
-- Modo de comprobación rápida de instalación: `cortiq verify` y generación de humo a 512x512 con 4 pasos.
-- Sin verificador de seguridad incorporado según la afirmación del publicador del GGUF de origen (atribución al upstream, no garantía del artefacto).
-- No se documentan otras capacidades como edición por máscara, ampliación, control de composición, tool calling ni agentes; no disponibles en la información proporcionada.
+- Generacion de imagenes texto-a-imagen a partir de prompts en ingles, con resolucion por defecto de 1024x1024 y 40 pasos de muestreo.
+- Control de parametros de inferencia: ancho, alto, numero de pasos, semilla y escala de guiado (cfg), con cfg=1 en los ejemplos publicados.
+- Ejecucion local en CPU, GPU NVIDIA via Vulkan, GPU NVIDIA via CUDA y Apple Silicon via Metal, sin dependencia de PyTorch ni de Python.
+- Verificacion de integridad del artefacto mediante SHA-256 y comando `cortiq verify`.
+- Generacion determinista: la repeticion de una ejecucion con la misma semilla produjo un PNG con SHA-256 identico.
+- Ausencia declarada de filtro de contenido en el modelo upstream (atribuido a abenzerps/Qwen-Image-2.1-Uncensored-GGUF), lo que amplia el rango de prompts aceptados.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modalidades de audio o video: es exclusivamente un generador de imagenes.
+- Capacidad multilingue limitada al ingles segun la etiqueta de idioma del repositorio.
 
 ## Casos de uso
 
-- Generación de imágenes en estaciones de trabajo sin GPU NVIDIA: al existir una ruta Metal nativa y una ruta CPU, el modelo se puede usar en Macs y en servidores sin acelerador dedicado, aceptando el coste de latencia de la ruta de CPU.
-- Investigación sobre cuantización y formatos de archivo único: el artefacto permite estudiar la pérdida de calidad de un DiT q4tp con codificadores q8_2f frente al BF16 original, comparando con la huella SHA-256 del pipeline base.
-- Pruebas y auditoría de moderación de contenido: al no incorporar verificador de seguridad, sirve para evaluar políticas, clasificadores y salvaguardas de terceros en un entorno controlado de investigación.
-- Creación de arte conceptual y previsualización interna: con 1024x1024 y 40 pasos en 29,13 s sobre una RTX 4090, encaja en iteraciones de diseño donde se prueban decenas de variaciones de un mismo prompt.
-- Generación de datos sintéticos para experimentos académicos: la reproducibilidad por semilla y la verificación por hash permiten documentar exactamente qué imágenes se usaron en un estudio.
-- Despliegue en contenedores headless tipo RunPod: la model card incluye los paquetes de espacio de usuario de Vulkan necesarios (`libglvnd0`, `libgl1`, `libegl1`, `libvulkan1`, `vulkan-tools`) para levantar la ruta Vulkan en un contenedor limpio.
-- Entornos aislados o air-gapped: al ser un único archivo de 11,870 GiB con suma de comprobación publicada, la transferencia y la verificación del artefacto son sencillas y auditables.
-- Docencia y demostraciones de difusión local: la instalación con `cargo install cortiq-cli --locked` y la generación de humo a 512x512 con 4 pasos permiten montar una práctica funcional en pocos minutos.
+- Generacion de ilustraciones para prototipado de producto: el modelo permite iterar sobre conceptos visuales a 1024x1024 en 40 pasos con semillas fijas, de modo que un equipo de diseno puede reproducir exactamente una imagen aprobada y ajustar solo el prompt.
+- Despliegue en estaciones de trabajo sin GPU dedicada: la ruta CPU con `CMF_GPU=0` y ajuste de `CMF_THREADS` hace viable generar imagenes en equipos de altas prestaciones sin tarjeta grafica, util para entornos de desarrollo o servidores de CI.
+- Integracion en pipelines nativos sin Python: al ser un unico fichero ejecutable por el runtime Cortiq, encaja en flujos de build en Rust o en contenedores minimos donde instalar el stack de difusion completo seria inviable.
+- Generacion de arte conceptual sin restricciones de filtro: para estudios que necesitan explorar tematicas que los filtros automaticos suelen bloquear, el modelo upstream declara no incluir comprobador de seguridad, lo que reduce interrupciones en flujos creativos supervisados.
+- Procesamiento por lotes en infraestructura cloud: la ruta CUDA medida sobre RTX A5000 (53,1 s por imagen de 1024x1024 con 40 pasos y 12 GB de VRAM pico) permite dimensionar costes por imagen en instancias de gama media.
+- Verificacion de cadena de suministro de modelos: el SHA-256 publicado y el comando de comprobacion permiten auditar que el artefacto desplegado coincide con el publicado, algo relevante en entornos regulados o con requisitos de trazabilidad.
+- Evaluacion comparativa de backends: sirve como banco de pruebas reproducible para medir diferencias de rendimiento entre Vulkan, CUDA, Metal y CPU sobre el mismo modelo y la misma receta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, GenEval u otros) en la información disponible. Las únicas cifras publicadas son mediciones de ejecución del propio artefacto:
-
 | Host | Carga | Ruta | Resultado |
 |---|---|---|---|
-| RTX 4090, driver 570.195.03, Vulkan | 1024x1024, 40 pasos, cfg=1, seed=42 | Vulkan con respaldo f16 | 29,13 s end to end; 0,527 s de paso DiT mediano |
-| RTX 4090, Vulkan | Decodificado VAE a 1024² | Vulkan con respaldo f16 | 4,8 GB de activaciones; 0,81 s de decodificado |
-| AMD EPYC 7642 (96 CPU lógicos) | 256x256, 2 pasos, prompt y semilla fijos | CPU, `CMF_THREADS=48` | 86,70 s total; 32,720 s de paso DiT mediano |
-| AMD EPYC 7642 | 256x256, 2 pasos | CPU, `CMF_THREADS=32` | 66,05 s total; 24,317 s de paso DiT mediano |
-| AMD EPYC 7642 | 256x256, 2 pasos | CPU, `CMF_THREADS=12` | 43,54 s total; 15,806 s de paso DiT mediano |
+| RTX 4090, driver 570.195.03 | 1024x1024, 40 pasos, cfg=1, seed=42 | Vulkan, fallback f16 | 29,13 s extremo a extremo; 0,527 s por paso DiT (mediana) |
+| RTX A5000 (24 GB), cortiq 0.8.82 | 1024x1024, 40 pasos, ajustes por defecto, seed 7 | CUDA | 53,1 s extremo a extremo; 1,14 s por paso DiT (mediana) |
+| AMD EPYC 7642 (96 CPU logicas) | 256x256, 2 pasos, seed fija | CPU, `CMF_THREADS=48` | 86,70 s total; 32,720 s por paso DiT |
+| AMD EPYC 7642 | 256x256, 2 pasos, seed fija | CPU, `CMF_THREADS=32` | 66,05 s total; 24,317 s por paso DiT |
+| AMD EPYC 7642 | 256x256, 2 pasos, seed fija | CPU, `CMF_THREADS=12` | 43,54 s total; 15,806 s por paso DiT |
 
-Notas de medición aportadas por el autor: el DiT mantuvo 13,96 GB de planos en el dispositivo durante la ejecución en Vulkan; el controlador no exponía extensión matricial float8 (`fp8 mma false`), por lo que la ruta se etiqueta honestamente como respaldo f16 y no como FP8; en CPU, 12 hilos superaron a la configuración de 32 hilos en torno a un 34% end to end en ese host concreto, y la repetición de la ejecución de 12 hilos produjo un PNG con el mismo SHA-256. El autor remite a su archivo `BENCHMARKS.md` para el protocolo reproducible y sus limitaciones.
+Detalles medidos en la ruta Vulkan: 13,96 GB de planos del DiT residentes en el dispositivo, 4,8 GB de activaciones en la decodificacion VAE a 1024x1024 y 0,81 s de tiempo de decodificacion. El driver no exponia extension de matrices float8 (`fp8 mma false`), por lo que la ruta se etiqueta honestamente como fallback f16 y no como FP8. En CUDA el pico de VRAM fue de 12 GB. No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en la ejecución medida a 1024x1024 el DiT ocupó 13,96 GB en el dispositivo y el decodificado VAE necesitó 4,8 GB de activaciones, por lo que una GPU de 24 GB es el caso validado; no hay cifras publicadas para GPUs de 16 GB o menos.
-- GPU recomendadas: RTX 4090 (validada, driver 570.195.03, ruta Vulkan). A100, H100 y otras no aparecen probadas en la información disponible.
-- Cabe en GPU de consumo: sí, en RTX 4090 de 24 GB según la medición del autor. Para GPUs de 12-16 GB no hay datos de viabilidad ni de degradación por intercambio de memoria.
-- Ruta de CPU: probada; en AMD EPYC 7642 con 96 CPU lógicos a 256x256 y 2 pasos, la mejor configuración medida fue de 43,54 s con 12 hilos.
-- Ruta Apple silicon: se conserva la ruta residente nativa en Metal (`CMF_GPU=1 CMF_QI21_METAL_PROF=1`), pero el propio autor advierte de que no publica cifras de Metal y recomienda medir en el Mac objetivo antes de darlas por buenas.
-- Opciones de despliegue: CLI de Cortiq (`cargo install cortiq-cli --locked`), en CPU (`CMF_GPU=0`), en NVIDIA/Vulkan (`XDG_RUNTIME_DIR=/tmp WGPU_BACKEND=vulkan CMF_GPU=1`) y en Metal. No aplican vLLM, TGI, llama.cpp ni Ollama, que no soportan el formato CMF de este artefacto.
-- Latencia y throughput: 29,13 s por imagen a 1024x1024 y 40 pasos en RTX 4090 por Vulkan, con 0,527 s por paso de DiT y 0,81 s de decodificado VAE. No se publica throughput agregado en imágenes por segundo ni latencias en otras resoluciones.
+- Espacio en disco: 12,745 GB para el fichero CMF, mas el fichero de checksum.
+- VRAM estimada: 12 GB de pico en la ruta CUDA medida sobre RTX A5000; 13,96 GB de planos del DiT mas 4,8 GB de activaciones VAE en la ruta Vulkan a 1024x1024.
+- GPU recomendadas: RTX 4090 (probada en Vulkan), RTX A5000 24 GB (probada en CUDA), RTX A6000 o superiores para margen adicional; H100 y A100 no aparecen en las pruebas publicadas.
+- GPU de consumo: cabe en tarjetas con 16 GB o mas de VRAM para 1024x1024; con menos memoria sera necesario reducir resolucion o recurrir a la ruta CPU.
+- CPU: viable con `CMF_GPU=0`; en EPYC 7642 el mejor resultado se obtuvo con 12 hilos, un 34% mas rapido que con 32 hilos en la misma carga.
+- Apple Silicon: la ruta Metal nativa esta retenida por el layout, pero la model card no publica cifras de rendimiento y recomienda medir en el Mac objetivo antes de dar numeros.
+- Opciones de despliegue: exclusivamente el runtime Cortiq (`cargo install cortiq-cli --locked`, version probada 0.8.2; CUDA requiere 0.8.82 o posterior con `--features cuda`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 29,13 s por imagen 1024x1024 en RTX 4090 Vulkan y 53,1 s en RTX A5000 CUDA; en CPU, 43,54 s para una imagen 256x256 de solo 2 pasos, lo que anticipa tiempos muy superiores a resolucion completa.
+- Dependencias en contenedores headless: `libglvnd0`, `libgl1`, `libegl1`, `libvulkan1` y `vulkan-tools` para la ruta Vulkan, con `XDG_RUNTIME_DIR` configurado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato y tamaño | Parámetros | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / resolucion | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| infosave/Qwen-Image-2.1-Uncensored-CMF | CMF de archivo único, 12,7 GB | 15,59B | qwen-research, no comercial | 0 descargas, 1 me gusta; runtime Cortiq 0.8.2 | Rutas CPU, Vulkan y Metal; DiT q4tp + codificadores q8_2f + VAE f16 |
-| abenzerps/Qwen-Image-2.1-Uncensored-GGUF | GGUF | no disponible | reportada como no comercial en fuentes secundarias | citado como origen del DiT "UC" | Su publicador afirma que no incluye verificador de seguridad; es la fuente del DiT de este artefacto |
-| shriwastav/Qwen-Image-2.1-Uncensored-GGUF | GGUF (DiT) + codificador de texto y VAE en safetensors | no disponible | no disponible | orientado a ComfyUI | Requiere nodos GGUF y cargar `qwen3vl_8b_bf16` como codificador de texto y `qwen_image_2.1_vae_bf16` como VAE, según la guía encontrada |
-| Qwen/Qwen-Image-2.1 (original) | safetensors/BF16 | no disponible | qwen-research | pesos oficiales; las versiones alojadas por Alibaba filtran prompts según fuentes secundarias | Referencia de calidad frente a las versiones cuantizadas; los pesos oficiales no incluirían verificador de seguridad |
+| Qwen-Image-2.1-Uncensored-CMF (este) | 15,59B | 1024x1024 por defecto | CMF unico, 12,7 GB | qwen-research | Runtime Cortiq, CPU/Vulkan/CUDA/Metal, sin filtro declarado |
+| Qwen/Qwen-Image-2.1 (base) | no disponible | no disponible | safetensors / BF16 | qwen-research | Modelo original con filtros; requiere stack Python |
+| abenzerps/Qwen-Image-2.1-Uncensored-GGUF | no disponible | no disponible | GGUF | no disponible | Fuente directa del DiT convertido; sin comprobador de seguridad declarado |
 
-Los datos de parámetros, contexto y rendimiento de las alternativas no están disponibles en la información consultada, por lo que la comparación se limita a formato, licencia, disponibilidad y notas de despliegue.
+No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento de imagen con alternativas de la misma categoria; la comparacion disponible se limita a formato, licencia y ruta de ejecucion.
 
 ## Limitaciones y advertencias
 
-- Licencia: se trata de una redistribución modificada bajo la Qwen Research License Agreement. Es para uso no comercial de investigación; cualquier uso comercial exige una licencia independiente del licenciante de Qwen. Existe un archivo NOTICE en el repositorio que debe revisarse.
-- Contenido sin filtro: la etiqueta "UC" se refiere a la entrada de origen, abenzerps/Qwen-Image-2.1-Uncensored-GGUF, cuyo publicador afirma que no incorpora verificador de seguridad ni filtro de contenido. Es una afirmación atribuida al upstream y no una garantía sobre cada prompt o salida de este artefacto; la responsabilidad sobre salvaguardas, políticas y cumplimiento legal recae en quien despliega el modelo.
-- Riesgo de alucinación visual: al ser un modelo de difusión, puede generar anatomías, textos, perspectivas y detalles incoherentes o inventados, especialmente con prompts largos o ambiguos. No hay datos publicados de tasas de error.
-- Idiomas: los metadatos declaran únicamente inglés. No hay evidencia de soporte fiable de prompts en castellano ni en otros idiomas.
-- Validación comunitaria mínima: 0 descargas y 1 "me gusta" en el momento de la consulta, con creación y última actualización el mismo día (2026-10-06). No hay informes independientes de calidad.
-- Compatibilidad de runtime: probado únicamente con cortiq 0.8.2. No se documenta compatibilidad con ComfyUI, diffusers ni otras herramientas, a diferencia de las variantes GGUF alternativas.
-- Rendimiento no verificado en Metal: el propio autor indica que no publica cifras de Metal y que hay que medir en el Mac objetivo antes de darlas por válidas.
-- Ausencia de FP8 en la ruta medida: con el driver utilizado no había extensión matricial float8, de modo que la ejecución etiquetada como Vulkan es en realidad un respaldo f16; el rendimiento en FP8 real no está caracterizado.
-- Cifras de CPU no extrapolables: los tiempos de CPU corresponden a un AMD EPYC 7642 concreto y a una carga de 256x256 con 2 pasos; no deben tomarse como referencia universal.
-- Sin benchmarks de calidad: no hay FID, CLIP score ni evaluaciones comparativas que permitan cuantificar la pérdida de calidad respecto al BF16 original.
+- Ausencia declarada de filtro de contenido en el upstream: el operador asume toda la responsabilidad sobre salvaguardas, politicas de uso y cumplimiento legal de las imagenes generadas.
+- La declaracion "uncensored" es una afirmacion atribuida al publicador del GGUF de origen, no una garantia sobre cada prompt o salida de este artefacto CMF.
+- Licencia qwen-research: no es una licencia de uso comercial general; es imprescindible revisar sus terminos antes de cualquier despliegue productivo o comercial.
+- Idioma limitado al ingles: los prompts en castellano pueden degradar la fidelidad de la generacion.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede producir anatomias incorrectas, texto ilegible en la imagen, artefactos en manos y rostros, o desviaciones del prompt.
+- Dependencia total del runtime Cortiq: sin soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad y la integracion con ecosistemas existentes.
+- Sin cifras de calidad publicadas: no hay FID, CLIP score ni evaluaciones humanas que permitan estimar la fidelidad frente al modelo base.
+- Rendimiento en CPU muy limitado: los 43,54 s medidos corresponden a 256x256 con solo 2 pasos; a 1024x1024 y 40 pasos los tiempos seran previsiblemente muy superiores.
+- Ruta Metal sin cifras verificadas: la model card recomienda medir en el hardware objetivo antes de publicar numeros.
+- Repositorio con adopcion muy baja (30 descargas, 1 like) y creado recientemente: no hay evidencia comunitaria de robustez en produccion.
+- El fallback f16 en Vulkan implica que no se aprovecha aceleracion FP8 aunque el hardware la soporte, con el coste de rendimiento correspondiente.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/infosave/Qwen-Image-2.1-Uncensored-CMF
-- Archivos del repositorio (incluye LICENSE y NOTICE): https://huggingface.co/infosave/Qwen-Image-2.1-Uncensored-CMF/tree/main
-- Runtime Cortiq: https://github.com/infosave2007/cmf
+- Repositorio Hugging Face: https://huggingface.co/infosave/Qwen-Image-2.1-Uncensored-CMF
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Origen de la variante sin censura: https://huggingface.co/abenzerps/Qwen-Image-2.1-Uncensored-GGUF
-- Variante GGUF alternativa: https://huggingface.co/shriwastav/Qwen-Image-2.1-Uncensored-GGUF
-- Artículo sobre cómo ejecutar Qwen-Image-2.1 en local: https://stashbase.ai/blog/run-qwen-image-2-1-locally-uncensored/
-- Análisis sobre filtros, licencia y legalidad: https://blog.laozhang.ai/en/posts/qwen-image-2-1-nsfw
-- Guía de ComfyUI con GGUF y codificador "Heretic": https://hoangyell.com/qwen-image-2-1-uncensored-comfyui/
-- Guía de ejecución local en tarjeta propia: https://locallyuncensored.com/blog/how-to-run-qwen-image-2-1-locally.html
+- Fuente del DiT sin filtros (GGUF): https://huggingface.co/abenzerps/Qwen-Image-2.1-Uncensored-GGUF
+- Runtime Cortiq: https://github.com/infosave2007/cmf
+- Protocolo de benchmarks: https://huggingface.co/infosave/Qwen-Image-2.1-Uncensored-CMF/blob/main/BENCHMARKS.md

@@ -5,7 +5,7 @@
   "author": "Robbyant-Research",
   "url": "https://huggingface.co/Robbyant-Research/VR4WAM",
   "created_at": "2026-12-07T21:43:30.000Z",
-  "updated_at": "2026-12-08T08:44:14.000Z",
+  "updated_at": "2026-12-09T04:18:46.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -16,6 +16,7 @@
     "safetensors",
     "robotics",
     "world-action-model",
+    "arxiv:2612.12528",
     "license:mit",
     "region:us"
   ],
@@ -24,8 +25,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 36141150429,
-  "storage_human": "36.1 GB",
+  "storage_bytes": 180704411713,
+  "storage_human": "180.7 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

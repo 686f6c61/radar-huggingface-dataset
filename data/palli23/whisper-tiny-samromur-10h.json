@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Seznam – najdu tam, co neznám",
-      "url": "https://www.seznam.cz/",
-      "snippet": "Co vám předpovídají hvězdy na desátý měsíc roku? Jak se vám bude dařit v práci, ve vztazích nebo jak na tom budete se zdravím?"
-    },
-    {
-      "title": "Seznam – najdu tam, co neznám",
-      "url": "https://www.seznam.cz/500",
-      "snippet": "Jejda, tak tohle se nepovedlo. Pracujeme na opravě."
-    },
-    {
-      "title": "Seznam – najdu tam, co neznám",
-      "url": "https://www.seznam.cz/404",
-      "snippet": "Jejda, tahle adresa neexistuje."
-    },
-    {
-      "title": "Seznam Zprávy – Seznam.cz",
-      "url": "https://www.seznam.cz/zdroj/286-seznam-zpravy",
-      "snippet": "Seznam Zprávy zjistily, proč detektivové prohledali v úterý kanceláře na radnici v Nymburce. Pracují s podezřením, že starosta …"
-    },
-    {
-      "title": "Seznam Zprávy",
-      "url": "https://www.seznamzpravy.cz/",
-      "snippet": "Videa, články, aktuální zprávy z domova i ze světa. Zpravodajství a publicistika od redakce Seznam.cz."
-    }
-  ]
+  "sources": []
 }

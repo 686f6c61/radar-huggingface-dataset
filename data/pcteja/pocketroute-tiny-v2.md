@@ -2,76 +2,111 @@
 
 ## Resumen
 
-PocketRoute-Tiny-v2 es un modelo publicado en Hugging Face por el usuario pcteja bajo licencia Apache 2.0. La model card asociada no contiene descripcion tecnica, documentacion de arquitectura, datos de entrenamiento ni informacion sobre capacidades o uso previsto; unicamente declara la licencia. No se dispone de informacion sobre el pipeline de la tarea, los idiomas soportados ni el tamano del modelo.
+PocketRoute-Tiny-v2 es un clasificador de intenciones de muy pequeño tamaño (4.386.823 parámetros) desarrollado por pcteja, construido sobre el checkpoint google/bert_uncased_L-2_H-128_A-2 (BERT-Tiny) y afinado sobre el conjunto de datos CLINC OOS. Su propósito es enrutar peticiones cortas en inglés relacionadas con calendario, recordatorios y listas de tareas hacia una etiqueta sugerida o `other`, sin ejecutar ninguna acción. Es un checkpoint de investigación separado del adaptador generativo PocketRoute-135M del mismo autor.
 
-Por el nombre ("PocketRoute-Tiny") cabe inferir que se trata de un modelo de pequeno tamano orientado a enrutamiento o clasificacion, pero esta interpretacion no esta confirmada por ninguna fuente oficial del autor. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que sugiere una publicacion reciente o sin difusion.
+El modelo destaca por su enfoque de clasificación selectiva: incorpora un umbral de decisión calibrado (0,34) que permite abstenerse y devolver `other` cuando la confianza es insuficiente, lo que resulta útil en entornos donde un falso positivo puede desencadenar acciones no deseadas. Está diseñado explícitamente para inferencia local en CPU, con una latencia p95 en caliente de 2,62 ms en un host Xeon con dos hilos de PyTorch.
 
-Dada la ausencia de documentacion, cualquier evaluacion de sus capacidades, rendimiento o idoneidad para produccion resulta imposible sin inspeccionar directamente los pesos y la configuracion del repositorio. Esta ficha recoge exclusivamente los datos verificables disponibles y marca como "no disponible" todo aquello que la model card no especifica.
+La relevancia actual del modelo radica en su carácter minimalista y reproducible: incluye paper en formato IEEE, notas extendidas, archivo de reproducción y evaluación JSON, y compara sus resultados contra una línea base léxica TF-IDF + regresión logística, reconociendo abiertamente que la línea base supera al modelo neuronal en varios conjuntos de evaluación. Es, por tanto, una pieza de investigación sobre clasificación selectiva y destilación de conocimiento más que un componente listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | BERT-Tiny (transformer encoder, 2 capas, hidden 128, 2 cabezas de atención) |
+| Parámetros totales | 4.386.823 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (peticiones cortas de un solo turno en inglés) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card unicamente contiene la declaracion de licencia Apache 2.0.
+El modelo es un transformer encoder BERT-Tiny con 2 capas, dimensión oculta de 128 y 2 cabezas de atención, sobre el que se añade una cabeza de clasificación de intenciones. Se entrenó mediante destilación de conocimiento desde un checkpoint v1 destilado, y la v2 parte de ese v1 añadiendo 272 ejemplos de entrenamiento emparejados que incluyen negaciones, citas, hipotéticos y peticiones mixtas. Para preservar el comportamiento previo se emplea una pérdida de replay sobre las predicciones de v1 en las entradas originales, sin añadir capas ni pasos de inferencia adicionales.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion al respecto seria especulativa.
+El conjunto de datos de referencia es CLINC OOS, con etiquetas soportadas `calendar`, `calendar_update`, `reminder`, `reminder_update`, `todo_list` y `todo_list_update`, más la etiqueta `other` para peticiones no soportadas o demasiado inciertas. El umbral de decisión de 0,34 se seleccionó sobre validación. El archivo de reproducción incluye ambas etapas de entrenamiento y los pesos exactos de partida de v1.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes o razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modo de razonamiento (etiquetas think), vision, audio u otras modalidades.
+- Clasificación de intenciones de un solo turno en inglés para dominios de calendario, recordatorios y listas de tareas.
+- Clasificación selectiva: devuelve `other` cuando la confianza es inferior al umbral calibrado (0,34).
+- Etiquetado en seis categorías soportadas más la clase de rechazo.
+- Inferencia local en CPU con latencia muy baja (p95 de 2,62 ms en caliente).
+- No soporta tool calling ni ejecución de acciones: solo sugiere una etiqueta para revisión.
+- No soporta agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Evaluacion experimental en laboratorio: al no existir documentacion, el unico uso razonable inmediato es la inspeccion tecnica de los pesos y la configuracion del repositorio para determinar que tarea resuelve el modelo.
-- Enrutamiento de consultas (hipotesis por el nombre "Route"): si el modelo resultase ser un clasificador o enrutador, podria emplearse para dirigir peticiones hacia distintos backends; requeriria validacion empirica previa.
-- Prototipado interno: utilizable como banco de pruebas en entornos controlados donde el fallo no tenga consecuencias en produccion.
-- Fines educativos: analisis de repositorios recien publicados y de practicas de documentacion en Hugging Face.
-- No se recomienda ningun caso de uso en produccion sin antes verificar el comportamiento real del modelo, sus requisitos de hardware y sus limitaciones.
-- Cualquier escenario adicional (atencion al cliente, generacion de codigo, analisis de documentos) queda fuera de toda recomendacion por falta de evidencia.
+- Enrutamiento previo en asistentes de productividad: el modelo clasifica una frase corta del usuario como `calendar`, `reminder` o `todo_list` antes de pasarla a un componente generativo o a un parser de acciones, reduciendo el coste computacional del sistema completo.
+- Filtro de seguridad en pipelines de agentes: al devolver `other` ante entradas ambiguas o no soportadas con un umbral calibrado, evita que peticiones fuera de dominio lleguen a herramientas con capacidad de ejecución.
+- Clasificación en el dispositivo (edge/CPU): su tamaño de 4,4 M de parámetros y su latencia de milisegundos permiten integrarlo en aplicaciones de escritorio o móviles sin GPU ni conexión a red.
+- Investigación en clasificación selectiva: sirve como referencia reproducible para estudiar umbrales de abstención y comparar modelos neuronales frente a líneas base léxicas.
+- Docencia y experimentación con destilación de conocimiento: el archivo de reproducción y el paper IEEE permiten replicar el entrenamiento y analizar el efecto de la pérdida de replay.
+- Preetiquetado de datos: puede usarse para anotar de forma automática grandes volúmenes de utterances cortas antes de una revisión humana, dado su bajo coste de inferencia.
+- Comparación de arquitecturas en entornos con restricciones de recursos: útil para justificar (o descartar) el uso de modelos neuronales frente a TF-IDF en problemas de clasificación de intenciones acotados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados en la model card corresponden a recuentos del checkpoint enviado, no al mejor seed. La métrica "Correct supported" indica aciertos sobre peticiones soportadas y "False accepts" indica falsos positivos sobre peticiones no soportadas.
+
+| Evaluación | Modelo | Correct supported ↑ | False accepts ↓ |
+|---|---|---|---|
+| Subconjunto organizador CLINC | Checkpoint KD original | 108/180 | 9/400 |
+| Subconjunto organizador CLINC | Checkpoint refinado (v2) | 142/180 | 9/400 |
+| Subconjunto organizador CLINC | TF-IDF + logística | 151/180 | 1/400 |
+| Reto autor original | Checkpoint KD original | 20/36 | 33/52 |
+| Reto autor original | Checkpoint refinado (v2) | 25/36 | 19/52 |
+| Reto autor original | TF-IDF + logística | 20/36 | 17/52 |
+| Reto autor nuevo | Checkpoint KD original | 15/48 | 25/48 |
+| Reto autor nuevo | Checkpoint refinado (v2) | 21/48 | 13/48 |
+| Reto autor nuevo | TF-IDF + logística | 19/48 | 8/48 |
+
+En el reto nuevo, v2 mejora al menos una métrica sin empeorar la otra respecto a v1. En el subconjunto CLINC ocurre lo mismo. La línea base TF-IDF + regresión logística supera al modelo neuronal en aciertos sobre CLINC (151/180 frente a 142/180) y en falsos positivos en el reto nuevo (8/48 frente a 13/48). El autor advierte que la tasa absoluta de falsos positivos no constituye una propiedad de seguridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; dependera del formato de pesos, que tampoco se especifica.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no requiere GPU; el modelo cabe holgadamente en memoria de CPU (pesos del orden de decenas de MB en safetensors).
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja significativa.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo, aunque su uso previsto es CPU.
+- Opciones de despliegue: PyTorch + Transformers (versión 4.57.3 según el archivo de reproducción), con el wrapper `student.py` incluido. La pipeline genérica de clasificación de Transformers no aplica el umbral de este release, por lo que debe usarse el wrapper. También figura la etiqueta `text-embeddings-inference` y `endpoints_compatible` en Hugging Face.
+- Latencia y throughput: p95 de 2,62 ms en caliente (batch uno, dos hilos de PyTorch, un host Xeon), incluyendo tokenización y scoring tras el calentamiento, sin contar la carga del modelo. Puede variar según la CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer la arquitectura, el tamano ni la tarea del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PocketRoute-Tiny-v2 | 4.386.823 | no disponible | Clasificación selectiva de intenciones (BERT-Tiny destilado) | apache-2.0 | Hugging Face |
+| TF-IDF + regresión logística (línea base del autor) | no aplica | no aplica | Clasificación léxica | no disponible | Reproducible en el archivo del proyecto |
+| PocketRoute-135M | 135 M (adaptador generativo) | no disponible | Adaptador generativo | no disponible | Hugging Face (pcteja/PocketRoute-135M) |
+
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Riesgo elevado de comportamiento impredecible por falta de documentacion y validacion publica.
-- Se desconocen los sesgos del modelo; no puede afirmarse nada sobre su equidad o robustez.
-- Riesgo de alucinacion no evaluado.
-- Idiomas y cobertura linguistica desconocidos.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni documentacion de soporte.
-- Cero descargas y cero likes: sin comunidad que haya validado el modelo, no existe evidencia externa de su funcionamiento.
-- No apto para produccion sin una evaluacion previa completa por parte del equipo que lo adopte.
+- El modelo solo procesa inglés y utterances cortas de un solo turno; no está pensado para conversaciones multi-turno ni textos largos.
+- Las peticiones ambiguas, entrecomilladas, con múltiples acciones, adversariales o indirectas pueden enrutarse incorrectamente.
+- El benchmark empleado no es tráfico de producción; los resultados no garantizan comportamiento en entornos reales.
+- La tasa absoluta de falsos positivos en el conjunto nuevo no constituye una propiedad de seguridad.
+- El modelo no ejecuta acciones: solo devuelve una etiqueta sugerida o `other` para revisión; no debe usarse para autorizar llamadas a herramientas.
+- La línea base TF-IDF + regresión logística supera al modelo en varios conjuntos, por lo que no debe asumirse que un modelo neuronal sea necesario para esta tarea.
+- El conjunto de evaluación nuevo es sintético y no ha sido anotado de forma independiente.
+- La implementación experimental y el working paper fueron asistidos por IA, según se declara en el manuscrito; es un release de investigación sin revisión por pares.
+- La licencia apache-2.0 permite uso comercial, pero el autor restringe explícitamente el propósito a investigación y revisión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pcteja/PocketRoute-Tiny-v2
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/pcteja/PocketRoute-Tiny-v2
+- Modelo base: https://huggingface.co/google/bert_uncased_L-2_H-128_A-2
+- Adaptador generativo PocketRoute-135M: https://huggingface.co/pcteja/PocketRoute-135M
+- Demo comparativa en vivo: https://huggingface.co/spaces/pcteja/PocketRoute-Tiny-Lab
+- Colección de modelos CPU: https://huggingface.co/collections/pcteja/small-models-real-cpu-benchmarks
+- Repositorio de reproducción en GitHub: https://github.com/PCTEJA/PocketRoute-Tiny
+- Paper IEEE (PDF): ./PocketRoute-Tiny-IEEE.pdf
+- Fuente LaTeX del paper: ./PocketRoute-Tiny-IEEE.tex
+- Notas de investigación extendidas: ./Paper.md
+- Archivo de reproducción: ./Reproduce.zip
+- Evaluación JSON: ./evaluation.json
+- Créditos y licencias upstream: ./NOTICE.md
+- Conjunto de datos CLINC OOS: https://huggingface.co/datasets/clinc/clinc_oos

@@ -2,85 +2,101 @@
 
 ## Resumen
 
-`cyberbullying-distilbert` es un modelo de clasificación de texto publicado en Hugging Face por el usuario KSAVaishnavi123. Se trata de un ajuste fino (fine-tuning) de DistilBERT, la variante destilada de BERT que reduce el tamaño y el coste computacional del modelo original manteniendo una parte sustancial de su rendimiento en tareas de comprensión del lenguaje. El modelo tiene 66.958.086 parámetros y un repositorio de 0,3 GB, lo que lo sitúa en la categoría de modelos ligeros aptos para inferencia en CPU y GPU de consumo.
+El modelo `KSAVaishnavi123/cyberbullying-distilbert` es un clasificador de texto en ingles afinado a partir de DistilBERT para detectar y categorizar contenido de acoso escolar digital (cyberbullying). Lo desarrolla Sri Aditya Vaishnavi Kurre como parte de un proyecto academico y practico de machine learning, y resuelve una tarea de clasificacion multiclase de seis etiquetas: `age`, `ethnicity`, `gender`, `religion`, `other_cyberbullying` y `not_cyberbullying`.
 
-Por el nombre y la estructura del repositorio, el modelo está orientado a la detección de ciberacoso (cyberbullying) en texto. Sin embargo, la model card publicada es prácticamente vacía: solo contiene la declaración de licencia MIT, sin información sobre el dataset de entrenamiento, las etiquetas, el rendimiento, los idiomas soportados ni el pipeline declarado. Esto limita seriamente cualquier evaluación rigurosa del modelo y obliga a tratar sus capacidades como no verificadas.
+Arquitectonicamente es un transformer encoder ligero de la familia DistilBERT, con 66.958.086 parametros totales (aproximadamente 67 millones) y una longitud maxima de entrada de 128 tokens en el pipeline de prediccion. El modelo se distribuye en formato safetensors con pesos en precision completa y un tamano de repositorio de 0,3 GB, lo que lo hace muy ligero para despliegue en CPU o GPU de consumo.
 
-La relevancia de este modelo es, por tanto, limitada y condicionada: resulta interesante como ejemplo de modelo pequeño y de licencia permisiva para tareas de moderación de contenido, pero la ausencia de documentación y de métricas publicadas impide recomendarlo para producción sin una validación independiente previa por parte del usuario.
+Su relevancia practica reside en que ofrece un punto de partida rapido y de bajo coste computacional para tareas de moderacion de contenido y analisis de toxicidad en entornos educativos y comunidades online, con una licencia MIT permisiva. No obstante, se trata de un modelo experimental con solo 38 descargas y sin likes en el momento de la consulta, por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder destilado de BERT) |
+| Arquitectura | DistilBERT (transformer encoder destilado) |
 | Parametros totales | 66.958.086 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (DistilBERT admite hasta 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers, no documentada) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 128 tokens (maximo usado por el pipeline de prediccion) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precision completa; no se publican variantes GGUF/ONNX) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a DistilBERT, un transformer encoder de 6 capas obtenido mediante destilación por conocimiento a partir de BERT-base. DistilBERT conserva aproximadamente el 97 % del rendimiento de BERT en tareas de comprensión del lenguaje según sus autores originales, con un 40 % menos de parámetros y una velocidad de inferencia alrededor de un 60 % superior. Al ser un encoder bidireccional, no es un modelo generativo: produce representaciones contextuales que se acoplan a una cabeza de clasificación, en este caso presumiblemente una cabeza de clasificación de secuencias para detección de ciberacoso.
+El modelo emplea la arquitectura DistilBERT, una version destilada de BERT que reduce el numero de capas y parametros manteniendo la mayor parte de la capacidad representacional. Sobre esta base se anade una cabeza de clasificacion de secuencias (`AutoModelForSequenceClassification`) con seis clases de salida. La entrada se trunca y rellena a un maximo de 128 tokens, lo que limita el analisis a fragmentos cortos de texto.
 
-No hay información disponible sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de las etiquetas, si se aplicó algún tipo de ajuste adicional (fine-tuning supervisado, aumento de datos) ni si se realizó validación. La model card no documenta hiperparámetros, época de entrenamiento ni proceso de evaluación. Tampoco se indica si el modelo fue entrenado desde el checkpoint preentrenado oficial de DistilBERT o desde otra variante, ni en qué idioma o idiomas se entrenó.
+El entrenamiento se realizo sobre el dataset publico de Kaggle "Andrew MVD Cyberbullying Classification Dataset", que contaba con 47.692 registros originales, reducidos a 44.378 tras la limpieza. La particion resultante fue de 35.502 muestras de entrenamiento y 8.876 de test. No se documenta en la model card el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF, DPO o aumento de datos; esa informacion no esta disponible. Tampoco se describen innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, ya que se trata de un fine-tuning estandar de clasificacion.
 
 ## Capacidades
 
-- Clasificación de texto: el modelo está diseñado para tareas de clasificación de secuencias, presumiblemente binaria o multiclase, orientada a la detección de ciberacoso.
-- Detección de contenido abusivo: por el nombre del modelo, se espera que identifique mensajes con lenguaje de acoso, aunque no hay documentación que confirme las etiquetas exactas ni los criterios de anotación.
-- Inferencia ligera: al tratarse de un modelo de ~67 millones de parámetros, puede ejecutarse en CPU con latencias bajas para clasificación de textos cortos.
-- No soporta generación de texto, tool calling, function calling, razonamiento multi-paso ni capacidades de agente, al ser un encoder de clasificación.
-- Capacidades multilingües: no disponibles; no se documenta el idioma de entrenamiento.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Clasificacion de texto multiclase en seis categorias de cyberbullying y no-cyberbullying.
+- Deteccion de acoso por edad, etnia, genero y religion.
+- Distincion entre contenido no abusivo (`not_cyberbullying`) y otras formas de acoso (`other_cyberbullying`).
+- Procesamiento de texto en ingles con truncamiento a 128 tokens.
+- Salida de logits y probabilidades softmax por clase (no calibradas).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Moderación de comentarios en foros y redes sociales: el modelo podría clasificar mensajes entrantes y marcar aquellos con posible contenido de acoso para revisión humana. Su tamaño reducido permite desplegarlo como servicio de baja latencia en CPU, aunque requiere validación previa con datos propios.
-- Filtrado previo en plataformas educativas: integrado en un pipeline de moderación de chats escolares, podría actuar como primera capa de cribado antes de un modelo mayor o de un revisor humano.
-- Análisis de sentimiento tóxico en encuestas abiertas: clasificación por lotes de respuestas de texto libre para detectar agresividad, con la cautela de que la licencia MIT permite uso comercial sin restricciones.
-- Prototipado rápido de sistemas de detección de abuso: al ser un modelo pequeño y de licencia permisiva, sirve como línea base para comparar con clasificadores más grandes o con APIs comerciales.
-- Investigación académica sobre detección de ciberacoso: útil como punto de partida reproducible en experimentos de clasificación, siempre que se documente la validación realizada por el investigador.
-- Clasificación en entornos con recursos limitados: despliegue en dispositivos periféricos o contenedores pequeños donde un modelo de mayor tamaño no cabría, gracias a sus ~67 millones de parámetros y pesos en safetensors.
+- Moderacion de comentarios en plataformas educativas: el modelo puede clasificar mensajes de foros o aulas virtuales en las seis categorias para priorizar la revision humana de los casos mas graves, gracias a su bajo coste de inferencia y su tamano reducido.
+- Filtrado previo en redes sociales y comunidades online: se puede integrar como primera capa de un pipeline de moderacion que marque mensajes sospechosos antes de un analisis mas profundo con modelos mayores.
+- Analisis de toxicidad en encuestas y formularios abiertos: clasificar respuestas de texto libre para detectar ataques por genero, etnia o religion en estudios academicos.
+- Investigacion en NLP social: servir como baseline reproducible para experimentos de deteccion de acoso, dado que la licencia MIT permite reutilizacion y comparacion.
+- Prototipado rapido en aplicaciones Streamlit o dashboards: el modelo cabe en CPU y permite desplegar una demo funcional sin GPU, como demuestra la aplicacion en vivo del autor.
+- Sistemas de alerta temprana en plataformas de mensajeria escolar: clasificar mensajes en tiempo casi real y generar avisos a moderadores cuando la clase predicha no sea `not_cyberbullying`.
+- Etiquetado asistido de datasets: usar las predicciones como pre-etiquetado para acelerar la anotacion manual de corpus de toxicidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión, recall, F1, matriz de confusión ni comparación con otros modelos, y no hay documentación del conjunto de evaluación utilizado.
+Resultados publicados por el autor sobre el conjunto de test retenido (8.876 muestras):
+
+| Metrica | Valor |
+|---|---:|
+| Accuracy | 90,04% |
+| Macro precision | 89,19% |
+| Macro recall | 89,07% |
+| Macro F1 | 89,11% |
+| Weighted F1 | 90,12% |
+
+No se han publicado comparaciones con otros modelos en la informacion disponible, ni resultados desagregados por clase.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, aproximadamente 0,27 GB para los pesos (66,96 M de parámetros × 4 bytes); en fp16, alrededor de 0,13 GB. El repositorio completo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre es suficiente; una RTX 3060, RTX 4090, T4 o A100 funcionarían sin problema, aunque el modelo está claramente sobredimensionado para estas GPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en iGPU y CPU.
-- Opciones de despliegue: `transformers` con PyTorch, `optimum` para exportación a ONNX, `ONNX Runtime`, `TensorRT` y `llama.cpp` no aplica (no es un modelo generativo). También es posible servirlo con `TGI` o `vLLM` en modo clasificación, aunque no está documentado.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera una latencia de milisegundos por secuencia corta en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (67 M de parametros, aproximadamente 270 MB de pesos); en FP16 alrededor de 135 MB.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 lo ejecutan con holgura.
+- Cabe en GPU de consumo y en CPU: es viable en portatiles sin GPU dedicada para lotes pequenos.
+- Opciones de despliegue: transformers con PyTorch, Hugging Face Inference Endpoints (tag `endpoints_compatible`), Text Embeddings Inference (tag `text-embeddings-inference`), y exportacion manual a ONNX para optimizacion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos por muestra en CPU moderna, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KSAVaishnavi123/cyberbullying-distilbert | 66,96 M | no disponible | Clasificación de ciberacoso | MIT | Hugging Face |
-| distilbert-base-uncased | 66,96 M | 512 tokens | Modelo base preentrenado | Apache 2.0 | Hugging Face |
-| bert-base-uncased | 110 M | 512 tokens | Modelo base preentrenado | Apache 2.0 | Hugging Face |
-| toxic-bert (unitary) | ~110 M | 512 tokens | Clasificación de toxicidad | Apache 2.0 | Hugging Face |
+| KSAVaishnavi123/cyberbullying-distilbert | 67 M | 128 tokens | Clasificacion de cyberbullying (6 clases) | MIT | Hugging Face |
+| distilbert-base-uncased | 66 M | 512 tokens | Modelo base generico (requiere fine-tuning) | Apache 2.0 | Hugging Face |
+| bert-base-uncased | 110 M | 512 tokens | Modelo base generico (requiere fine-tuning) | Apache 2.0 | Hugging Face |
+| Modelos de toxicidad tipo unitary/toxic-bert | ~110 M | 512 tokens | Clasificacion binaria/multietiqueta de toxicidad | Apache 2.0 | Hugging Face |
 
-La comparación con `distilbert-base-uncased` es la más directa: mismo tamaño y arquitectura, pero el modelo base está ampliamente documentado y validado, mientras que `cyberbullying-distilbert` carece de documentación. `toxic-bert` es una alternativa consolidada para moderación de toxicidad, con métricas publicadas y mayor comunidad de usuarios. No se dispone de datos de rendimiento del modelo evaluado para comparar numéricamente con estas alternativas.
+La comparativa se limita a modelos base de la misma familia, ya que no se dispone de datos de rendimiento de alternativas especificas de deteccion de cyberbullying en la informacion proporcionada. El modelo destaca por su licencia MIT y su tarea especializada, pero su ventana de 128 tokens es inferior a la de los modelos base (512 tokens).
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card solo declara la licencia MIT; no hay información sobre dataset, etiquetas, idioma, métricas ni proceso de entrenamiento, lo que impide evaluar su calidad de forma objetiva.
-- Riesgo de alucinación y falsos positivos: al ser un clasificador, no genera texto, pero puede producir clasificaciones erróneas sin que exista documentación sobre su calibración o umbrales recomendados.
-- Sesgos desconocidos: sin información sobre el corpus de entrenamiento, no es posible evaluar sesgos de género, raza, dialecto o registro lingüístico.
-- Limitaciones de idioma: se desconoce si el modelo fue entrenado en inglés, español u otro idioma; usarlo en un idioma distinto al de entrenamiento puede degradar gravemente su rendimiento.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificación y redistribución sin restricciones, pero el usuario asume toda la responsabilidad sobre el uso y la validación del modelo.
-- Caveat para producción: no se recomienda desplegarlo en producción sin una validación independiente con datos representativos del dominio objetivo, incluyendo evaluación de falsos positivos y falsos negativos.
-- Fecha de creación futura: el repositorio figura creado el 2026-11-27, lo que puede indicar un error en los metadatos o un artefacto de la plataforma; conviene verificar la integridad del repositorio antes de confiar en él.
+- Modelo experimental y educativo: el propio autor advierte que no debe usarse como unica base para decisiones de moderacion, disciplinarias o de alto impacto.
+- Riesgo de alucinacion y error en textos ambiguos, sarcasticos, dependientes de contexto o con jerga.
+- Las puntuaciones softmax no estan calibradas como probabilidades; no deben interpretarse directamente como niveles de confianza.
+- Dificultad documentada para distinguir `not_cyberbullying` de `other_cyberbullying`.
+- Ventana de contexto limitada a 128 tokens, insuficiente para mensajes largos o hilos de conversacion.
+- Solo soporta ingles; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- Entrenado sobre un unico dataset de Kaggle, con posible sesgo de dominio y de composicion; no se documentan analisis de sesgo por subgrupo.
+- Popularidad muy baja (38 descargas, 0 likes) y sin validacion externa conocida.
+- Licencia MIT permite uso comercial, pero la ausencia de garantias y la falta de calibracion desaconsejan su uso directo en produccion sin evaluacion adicional y revision humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KSAVaishnavi123/cyberbullying-distilbert
-- DistilBERT (paper original de Sanh et al.): https://arxiv.org/abs/1910.01108
-- Modelo base distilbert-base-uncased: https://huggingface.co/distilbert-base-uncased
-- Toxic-BERT (unitary): https://huggingface.co/unitary/toxic-bert
+- Repositorio GitHub del proyecto: https://github.com/SriAdityaVaishnaviKurre/CYBERBULLYING_DETECTION
+- Aplicacion en vivo (Streamlit): https://cyberbullyingdetection-4pnncpqdcxpcxlbx4uybaf.streamlit.app/
+- Dataset de Kaggle (Andrew MVD Cyberbullying Classification Dataset): no se proporciona URL directa en la model card.

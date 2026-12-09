@@ -1,71 +1,118 @@
 # staccs/lecore-qwen35-9b-assimilated
 
 ## Resumen
-`lecore-qwen35-9b-assimilated` es un checkpoint derivado de `Qwen/Qwen3.5-9B` (Apache 2.0) que ha pasado por el "Unicron gate" del framework leCore, un sistema de asimilación y certificación de pesos desarrollado por el autor `staccs`. El objetivo declarado es preparar el modelo base para operar como superficie sobre memoria holográfica (HRR/FHRR) y programas holográficos (HoloMachine), sin retrenar ni modificar los pesos originales. Es un "prove run" (prueba de concepto), no un modelo con capacidades mejoradas respecto al base.
 
-El modelo mantiene exactamente la arquitectura y los pesos de Qwen3.5-9B: la perplejidad muestral medida es idéntica (2.043 antes y después, delta +0.00%). Su relevancia radica en que ofrece una vía de integración con el ecosistema leCore para memoria externa tolerante a daños y operaciones compositivas, manteniendo la ventana de contexto nativa de 262.144 tokens del base (extensible a ~1M con YaRN). No se ha publicado ninguna mejora de rendimiento en tareas estándar; la propuesta de valor es la capa de memoria, no la precisión.
+lecore-qwen35-9b-assimilated es un checkpoint derivado de Qwen/Qwen3.5-9B publicado por el usuario staccs bajo licencia Apache 2.0. Se presenta como un "prove run" del pipeline Unicron de leCore, un conjunto de herramientas que añade una capa de memoria holográfica (HRR/FHRR) sobre el modelo base sin modificar los pesos originales: la model card afirma explícitamente "0 base bits modified". El modelo conserva la arquitectura y capacidades del Qwen3.5-9B original (9.653 millones de parámetros, pipeline image-text-to-text, ventana nativa de 262.144 tokens) y añade shards laterales con circuitos Qwencoin (SHA-256 y QWork/1) y Leanify/1 (Lean 4).
+
+El interés del artefacto no está en una mejora de capacidades frente al 9B de referencia, sino en documentar un experimento de cuantización agresiva y de memoria asociativa tolerante a daños. Según los datos medidos por el autor en una RTX 4090, el pipeline redujo el modelo al 20,21% del tamaño fp16 (3,234 bits por peso de media) sin regresión medible de perplejidad en wikitext-2 (29,8454 → 29,8400). Es, por tanto, un artefacto de investigación reproducible más que un modelo listo para producción.
+
+La relevancia actual es doble: por un lado, ofrece un punto de datos verificable sobre cuantización extrema en un modelo de 9B; por otro, introduce una superficie de memoria composicional (bind/unbind) y un intérprete de instrucciones holográficas (HoloMachine) que el autor propone como alternativa inspeccionable a los adaptadores neuronales opacos. Conviene leerlo con escepticismo: el repositorio tiene 68 descargas, cero likes y una model card con marcado carácter promocional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-9B), con shards laterales HRR/FHRR y circuitos Leanify/1 |
 | Parametros totales | 9.653.104.368 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens nativos; ~1M con extension YaRN (upstream) |
-| Tipos de cuantizacion | BF16 (pesos en repo); no se mencionan GGUF ni otras cuantizaciones en la informacion disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE según los datos disponibles) |
+| Longitud de contexto | 262.144 tokens nativos; extensión YaRN hasta ~1M según la model card |
+| Tipos de cuantizacion | Cuantización interna del pipeline Unicron (3,234 bits/peso de media en el run de 9B); el repo publica safetensors en fp16; no se documentan GGUF ni AWQ/GPTQ |
+| Idiomas soportados | Inglés (etiqueta `language: en` en la model card); multilingüe del base no confirmado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (4 shards + `model-qwencoin-circuits.safetensors` + `model-leanify-circuits.safetensors`); repo de 22,4 GB |
+| Huella base | 17,98 GiB en safetensors; RAM/VRAM mínima recomendada 25 GiB+ |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Librería | transformers (también `mlx_lm` en Apple Silicon) |
 
 ## Arquitectura y entrenamiento
-El modelo es una copia exacta de Qwen3.5-9B en cuanto a arquitectura y pesos. El proceso "Unicron assimilate" del framework leCore (versión 0.2.11) analiza cada matriz de pesos para clasificar su régimen de entrenamiento (cola pesada vs. bien entrenada) y, en este caso concreto, no filtra ni modifica ningún parámetro ("0 filtered, heavy-tail passthrough"). No hay entrenamiento adicional, RLHF ni DPO. La innovación técnica declarada reside en el sidecar de leCore: memoria holográfica basada en HRR (Holographic Reduced Representations) y FHRR (Fourier HRR), que permite operaciones de bind/unbind invertibles y programas HoloMachine sobre la misma álgebra. El checkpoint actúa como "drop-in" del base, manteniendo las mismas formas y comportamiento.
+
+El modelo es un fine-tune del Qwen3.5-9B, un transformer decoder-only de 9,65B parámetros. La intervención de leCore no altera los pesos del base: añade shards laterales que implementan representaciones holográficas reducidas (HRR) y de frecuencia compleja (FHRR) para memoria asociativa, junto con circuitos Qwencoin (hash SHA-256 residente en pesos y protocolo QWork/1) y Leanify/1, orientado a certificados en Lean 4. La model card describe además HoloMachine, un intérprete de secuencias cortas de instrucciones sobre la misma álgebra, con comportamiento determinista y sin pesos opacos dentro del núcleo HRR.
+
+No se documenta el proceso de entrenamiento: no hay número de tokens, composición del dataset, ni mención a RLHF, DPO o SFT. Lo que sí se documenta es el pipeline Unicron de "asimilación", que en el run de 9B sobre RTX 4090 analizó cada matriz y decidió no recortar nada por detectar un régimen de cola pesada bien entrenado; el resultado fue una cuantización a 3,234 bits/peso (369 tensores cuantizados, 3 omitidos, 0 dejados en fp16) con perplejidad de 29,8454 a 29,8400 (−0,018%) en 5 h 10 min. El autor advierte que la mejora está dentro del ruido y no debe interpretarse como ganancia de capacidad.
 
 ## Capacidades
-- Generación de texto y razonamiento: idénticas a Qwen3.5-9B, ya que los pesos no se han alterado.
-- Longitud de contexto amplia: 262.144 tokens nativos, suficiente para documentos largos, repositorios completos o conversaciones multi-turno extensas.
-- Integración con memoria holográfica: a través del framework leCore 0.2.11, el modelo puede usar HRR para almacenar y recuperar hechos con tolerancia a daños (hasta 40% de slots corruptos mantienen 100% de recall en pruebas internas).
-- Operaciones compositivas: bind/unbind con FHRR para asociar nombres, atributos y valores mediante álgebra invertible.
-- HoloMachine: ejecución de secuencias de instrucciones holográficas deterministas e inspeccionables sobre la memoria.
-- No se mencionan capacidades específicas de tool calling, agentes, visión ni audio más allá de las heredadas del base (el pipeline se etiqueta como image-text-to-text, pero no se detallan funcionalidades adicionales).
+
+- Generación de texto conversacional y razonamiento, heredados del Qwen3.5-9B base.
+- Procesamiento image-text-to-text (la etiqueta del pipeline en Hugging Face es `image-text-to-text`), aunque la model card no detalla el módulo de visión.
+- Memoria holográfica HRR/FHRR con operaciones de bind y unbind para componer roles, atributos y valores con álgebra invertible.
+- Tolerancia a daños en la memoria: según el test citado por el autor, con 16 hechos codificados en 1024 números, destruir el 40% de las posiciones mantiene un 100% de recall, frente a ~0% del empaquetado convencional.
+- Ejecución de programas holográficos cortos mediante HoloMachine, con flujos deterministas e inspeccionables.
+- Verificación criptográfica de pesos mediante Qwencoin (SHA-256 + QWork/1) sin descargar los pesos base.
+- Certificación en Lean 4 mediante los circuitos Leanify/1.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades de agente multi-paso: no confirmadas en la información disponible.
+- Modo thinking: no confirmado en la información disponible.
 
 ## Casos de uso
-- Gestión de documentos largos: procesar un libro completo o un gran fragmento de código en una sola pasada gracias a los 262k tokens de contexto, sin perder el inicio de la conversación.
-- Memoria persistente para asistentes conversacionales: usar la capa HRR como scratchpad externo que sobrevive a corrupción parcial de datos, útil en entornos distribuidos o con fallos intermitentes.
-- Composición de hechos en sistemas de conocimiento: aplicar bind/unbind FHRR para asociar entidades y atributos de forma matemáticamente invertible, facilitando actualizaciones y consultas sin reentrenar.
-- Prototipado de agentes con memoria externa: integrar HoloMachine para ejecutar programas deterministas sobre el estado holográfico, útil en pipelines de razonamiento multi-paso.
-- Evaluación de la integridad de pesos: usar el gate Unicron como certificación de que un checkpoint no ha sido alterado significativamente (perplejidad constante).
-- Investigación en memoria holográfica aplicada a LLMs: servir como base estable y bien documentada para experimentos con HRR sin necesidad de retrenar un modelo desde cero.
+
+- Evaluación de cuantización extrema: usar el checkpoint y los artefactos del run (`qwen9b_result.json`) para reproducir la medición de perplejidad a 3,234 bits/peso y comparar con otras técnicas de cuantización post-entrenamiento en un 9B.
+- Investigación en memoria asociativa: prototipar esquemas de recuperación de hechos con bind/unbind FHRR donde la memoria deba degradarse de forma elegante ante corrupción parcial, por ejemplo en sistemas con almacenamiento poco fiable.
+- Procesamiento de documentos largos: aprovechar la ventana nativa de 262.144 tokens para resumir o consultar expedientes, contratos o repositorios completos en una sola pasada, sin troceado agresivo.
+- Verificación de integridad de pesos en pipelines MLOps: integrar `qwencoin verify` en un pipeline de CI para comprobar que los pesos servidos coinciden con los publicados, sin descargar los shards base.
+- Experimentación con certificación formal: usar los circuitos Leanify/1 como banco de pruebas para emitir warrants en Lean 4 asociados a inferencias o a estados de memoria.
+- Despliegue local en Apple Silicon: servir el modelo con `mlx_lm.server` en un Mac con memoria unificada suficiente (25 GiB+ de huella base) para asistentes conversacionales de uso personal.
+- Chat de demostración sin instalación: probar el modelo en el navegador mediante el endpoint de aichat.fyi enlazado en la model card, útil para evaluaciones rápidas antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la diferencia de capacidad frente al Qwen3.5-9B original es del 0.00% (medida por perplejidad muestral y reproducida independientemente por "ratimics v6"). No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+
+Los únicos datos publicados son métricas internas del pipeline de asimilación, no benchmarks de capacidad estándar (MMLU, HumanEval, GSM8K no aparecen en la información disponible).
+
+| Metrica | Qwen3.5-9B (RTX 4090) | Qwen3.5-72B (RTX 3060) |
+|---|---|---|
+| Parámetros | 9,65B | 72B (37 shards) |
+| Presupuesto | 0,01 | 0,05 |
+| Bits/peso medios | 3,234 | 5,038 |
+| Tamaño vs fp16 | 20,21% | 39,75% (145,4 GB → 57,8 GB) |
+| Perplejidad antes → después | 29,8454 → 29,8400 | 15,2443 → 15,2389 |
+| Delta | −0,018% | −0,04% |
+| Tiempo de pared | 5 h 10 min | 2 h 21 min |
+| Tensores cuantizados | 369 | 560 |
+| Dejados en fp16 / omitidos | 0 / 3 | no disponible / 403 |
+
+La perplejidad del 72B se midió sobre el split de test completo de wikitext-2 (ventana deslizante, 297.193 tokens). El autor insiste en que ambos deltas negativos están dentro del ruido y no evidencian mejora.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 18–24 GB en BF16 con KV cache, según la tabla de la model card.
-- GPU recomendadas: tarjetas con al menos 24 GB de VRAM (RTX 3090/4090, A100 40GB, etc.) para ejecución cómoda en BF16.
-- Compatibilidad con GPU de consumo: sí, en RTX 3090/4090 (24 GB) se puede ejecutar, aunque el margen para KV cache larga es limitado.
-- Opciones de despliegue: compatible con transformers y `device_map="auto"`; no se mencionan integraciones específicas con vLLM, llama.cpp u Ollama en la información proporcionada.
-- Latencia y throughput: no disponibles.
+
+- VRAM/RAM mínima: 25 GiB+ para los safetensors en fp16 (huella base de 17,98 GiB más overhead de activaciones y contexto).
+- GPU de datacenter: A100 40/80 GB, H100, L40S para servir con vLLM o SGLang con contexto largo.
+- GPU de consumo: RTX 4090 (24 GB) es insuficiente para el checkpoint fp16 completo; requiere cuantización adicional o descarga por capas. El run de asimilación del 9B se ejecutó en una RTX 4090, pero el artefacto publicado está en fp16.
+- Apple Silicon: soporte nativo vía `mlx_lm` (`mlx_lm.server --model staccs/lecore-qwen35-9b-assimilated --port 8080`); requiere memoria unificada de 32 GB o más para trabajar con comodidad.
+- Opciones de despliegue: vLLM, SGLang, Transformers, mlx_lm. No se documentan GGUF, llama.cpp ni Ollama; la model card menciona una opción `--reuse-local-gguf` en el script de aichat.fyi, pero no se publican pesos GGUF en el repo.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Almacenamiento: 22,4 GB de repo, incluyendo los shards laterales de circuitos.
 
 ## Comparativa con modelos similares
-La comparativa más directa es con el modelo base original y con alternativas de tamaño similar (8-10B). No se dispone de datos de rendimiento para otros modelos en la información proporcionada.
 
-| Modelo | Parametros | Contexto nativo | Licencia | Notas |
-|---|---|---|---|---|
-| lecore-qwen35-9b-assimilated | 9.65B | 262k | Apache 2.0 | Pesos idénticos al base; añade capa HRR |
-| Qwen/Qwen3.5-9B | 9.65B | 262k | Apache 2.0 | Modelo original, sin capa HRR |
-| DeepSeek-V4-Flash (referencia en card) | no disponible | no disponible | MIT | Mencionado como objetivo futuro, no comparable en tamaño |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| lecore-qwen35-9b-assimilated | 9,65B | 262.144 (YaRN ~1M) | Apache 2.0 | safetensors | Añade HRR/FHRR, Qwencoin y Leanify; sin benchmarks de capacidad publicados |
+| Qwen/Qwen3.5-9B | 9,65B | 262.144 (YaRN ~1M) | Apache 2.0 | safetensors | Modelo base; referencia para comparar cualquier regresión |
+| Qwen3.5-72B (asimilado por el mismo autor) | 72B | no disponible | Apache 2.0 (base) | safetensors | Run de cuantización a 5,038 bits/peso; útil como punto de comparación del pipeline |
+| staccs/Qwen3.5-0.8B-lecore-assimilated | 0,8B | no disponible | Apache 2.0 (base) | safetensors | Variante pequeña del mismo pipeline, publicada por el mismo autor |
+
+No se dispone de datos de benchmarks de capacidad que permitan comparar rendimiento real frente a alternativas de la misma categoría; la comparación disponible es de configuración y de métricas internas de cuantización.
 
 ## Limitaciones y advertencias
-- No ofrece ninguna mejora de precisión, velocidad ni capacidad frente al Qwen3.5-9B original: la asimilación es un proceso de certificación, no de entrenamiento. Cualquier expectativa de "modelo mejorado" es incorrecta.
-- La capa HRR es un sidecar externo: requiere el framework leCore 0.2.11 para funcionar; sin él, el checkpoint se comporta exactamente como el base.
-- La memoria holográfica tiene un límite de capacidad medido ("capacity cliff"); no es infinita ni sustituye al contexto del transformer.
-- No se han publicado evaluaciones de sesgos, alucinación ni robustez en tareas reales; los datos de tolerancia a daños provienen de pruebas internas del autor.
-- Los idiomas soportados no están documentados; se asumen los del base Qwen3.5-9B, pero no se confirma.
-- El repo tiene solo 21 descargas y 0 likes; es un proyecto de autor individual con soporte comunitario limitado.
+
+- No hay evidencia de mejora de capacidades frente a Qwen3.5-9B; el propio autor lo califica de "prove run, not a capability-beat".
+- Los deltas de perplejidad negativos están dentro del ruido estadístico y no deben citarse como ganancia.
+- La model card tiene tono promocional y mezcla afirmaciones verificables con lenguaje de marketing ("holographic memory", "damage-tolerant"); conviene validar cada afirmación de forma independiente.
+- El test de tolerancia a daños (40% de posiciones destruidas, 100% de recall) se describe de forma cualitativa y sobre un caso sintético de 16 hechos; no es un benchmark publicado ni replicado.
+- Idiomas: solo se declara inglés; el comportamiento multilingüe del base no está confirmado para este checkpoint.
+- No se documentan datos de entrenamiento, composición del dataset ni proceso de alineación (RLHF/DPO), lo que impide evaluar sesgos de forma rigurosa.
+- Riesgo de alucinación: inherente al modelo base y no mitigado de forma documentada en este checkpoint.
+- El repositorio incluye shards laterales propietarios del ecosistema leCore (Qwencoin, Leanify); su interoperabilidad con stacks estándar no está documentada y puede requerir herramientas del autor.
+- La licencia Apache 2.0 cubre los pesos derivados del base, pero el uso de los circuitos Qwencoin/Leanify y de los servicios enlazados (aichat.fyi) puede estar sujeto a condiciones adicionales no especificadas.
+- Madurez: 68 descargas y 0 likes en el momento de la consulta; sin validación independiente de la comunidad.
+- Para producción, la falta de benchmarks de capacidad y de datos de latencia/throughput desaconseja su uso sin una evaluación propia previa.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/staccs/lecore-qwen35-9b-assimilated
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repo relacionado (DeepSeek-V4-Flash HRR): https://huggingface.co/staccs/lecore-deepseek-v4-flash-hrr
-- Framework leCore: mencionado como versión 0.2.11, sin enlace directo en la información proporcionada
+- Variante 0.8B del mismo pipeline: https://huggingface.co/staccs/Qwen3.5-0.8B-lecore-assimilated
+- Variante DeepSeek-V4-Flash HRR: https://huggingface.co/staccs/lecore-deepseek-v4-flash-hrr
+- Repositorio de la herramienta Qwencoin: https://github.com/staccDOTsol/qwencoin
+- Demo en navegador: https://aichat.fyi/?model=staccs/lecore-qwen35-9b-assimilated
+- Plugin de un clic: https://aichat.fyi/buzz?model=staccs/lecore-qwen35-9b-assimilated
+- Script de ejecución: https://aichat.fyi/run.sh

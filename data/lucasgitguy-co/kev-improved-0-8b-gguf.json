@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/Kev-Improved-0.8B-GGUF",
   "created_at": "2026-12-06T06:05:53.000Z",
-  "updated_at": "2026-12-06T06:25:45.000Z",
+  "updated_at": "2026-12-08T16:03:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 83,
+  "downloads_30d": 90,
   "trending_score": 0,
   "parameters": 10822656,
   "parameters_human": "10.8M",

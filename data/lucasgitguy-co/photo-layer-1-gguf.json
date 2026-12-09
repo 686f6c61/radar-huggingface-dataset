@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/Photo-Layer-1-GGUF",
   "created_at": "2026-12-06T06:07:32.000Z",
-  "updated_at": "2026-12-06T06:26:07.000Z",
+  "updated_at": "2026-12-08T16:04:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 121,
+  "downloads_30d": 130,
   "trending_score": 0,
   "parameters": 7987390,
   "parameters_human": "8.0M",

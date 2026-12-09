@@ -2,115 +2,117 @@
 
 ## Resumen
 
-`jeanjean38/qwen4-35b-heretic-t2` es un checkpoint derivado de `Qwen/Qwen4-35B-A3B`, un modelo multimodal de tipo mezcla de expertos (MoE) con 256 expertos y 8 activos por token. Lo publica el usuario jeanjean38 como artefacto de investigacion dentro de un estudio de "abliteracion" (eliminacion de la direccion interna de seguridad del modelo) mediante una tecnica denominada Arbitrary-Rank Ablation (ARA). El objetivo del estudio es doble: reducir la tasa de rechazos ante peticiones daninas y minimizar la divergencia KL respecto al modelo base, formando una frontera de Pareto con tres checkpoints.
+Qwen4-35B-A3B heretic-abliterated #2 es un artefacto de investigación derivado del modelo multimodal Qwen/Qwen4-35B-A3B, publicado por el usuario jeanjean38 en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una versión "abliterada" del modelo base: se ha aplicado una técnica de eliminación de la dirección interna de seguridad (Arbitrary-Rank Ablation, ARA) para reducir el comportamiento de rechazo ante peticiones dañinas. El resultado es un checkpoint que conserva casi íntegramente las capacidades del modelo original mientras reduce las negativas de 87/100 a 3/100 en el conjunto de evaluación.
 
-Esta variante concreta, la numero 2 del estudio, es la de "deriva minima": baja los rechazos de 87/100 a 3/100 en el conjunto `mlabonne/harmful_behaviors` manteniendo una divergencia KL de solo 0,0928 frente al base y conservando el rendimiento en las tareas estandar de lm_eval dentro de aproximadamente 0,012. Frente a la variante #4 (cero rechazos pero colapso de utilidad, KL 10,22), la #2 prioriza preservar las capacidades del modelo original.
+El modelo base es un MoE multimodal de 256 expertos con 8 activos, en precisión bf16, y el checkpoint resultante contiene 55.964.637.040 parámetros totales según los safetensors, distribuidos en 17 shards que ocupan aproximadamente 105 GB. La relevancia de esta ficha es doble: por un lado documenta un caso de estudio sobre eliminación de mecanismos de seguridad en modelos abiertos; por otro, sirve como referencia técnica de cómo una ablación agresiva degrada la utilidad del modelo (variante #4, con KL 10,2) frente a una ablación mínima (esta variante #2, con KL 0,09).
 
-Es relevante ahora porque documenta de forma cuantitativa el compromiso entre supresion de rechazos y degradacion de capacidades en un MoE multimodal grande, y porque el autor advierte explicitamente de que es un artefacto de investigacion no apto para despliegue tal cual. El repositorio ocupa 111,9 GB y contiene 17 shards en bf16.
+El autor advierte explícitamente de que se trata de un artefacto de investigación, no apto para despliegue tal cual y que no debe usarse para generar contenido dañino. La licencia es Apache 2.0, heredada del modelo base, y el único idioma declarado es el inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), 256 expertos / 8 activos |
-| Parametros totales | 55.964.637.040 (~56 B) |
-| Parametros activos | 8 de 256 expertos por token (el nombre del base indica ~A3B; cifra exacta de activos no disponible) |
+| Arquitectura | Mezcla de expertos (MoE) multimodal, familia Qwen4, transformer con 256 expertos y 8 activos |
+| Parámetros totales | 55.964.637.040 (según safetensors) |
+| Parámetros activos | 8 de 256 expertos por token (el nombre del base indica A3B, aproximadamente 3 mil millones activos; no confirmado en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos publicados en bf16; no se documentan otras cuantizaciones en la informacion disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (17 shards, bf16, ~105 GB) + modulos de codigo remoto (trust_remote_code) |
+| Tipos de cuantización | no disponible (el checkpoint se distribuye en bf16; no se documentan cuantizaciones GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (17 shards en bf16, ~105 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 256 expertos y 8 activos por token, de caracter multimodal (pipeline `image-text-to-text`), con pesos en bf16. Esta variante no reentrena el modelo: aplica una ablacion de rango arbitrario (ARA) sobre un rango de capas concreto (de la capa 17 a la 38) que borra la direccion interna asociada al comportamiento de rechazo. Los hiperparametros de la ablacion (rango de capas, pesos relativos de preservacion, direccionamiento y sobrecorreccion, y numero de vecinos) se buscan mediante optimizacion bayesiana multiobjetivo sobre 8 ensayos.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 256 expertos y 8 activos por token, y con capacidad multimodal (etiqueta image-text-to-text). El checkpoint aquí descrito no ha sido reentrenado: es el resultado de aplicar Arbitrary-Rank Ablation (ARA), una técnica que borra la dirección interna de seguridad del modelo en un rango de capas seleccionado. Los hiperparámetros de la ablación —rango de capas (start 17, end 38), pesos relativos de preservación (0,0702), direccionamiento (0,0002) y sobrecorrección (0,9533), más un neighbor_count de 11— se encontraron mediante búsqueda bayesiana multiobjetivo con 8 ensayos, optimizando simultáneamente la reducción de rechazos y la divergencia KL respecto al base.
 
-La configuracion del ensayo #2 usa `preserve=0,0702`, `steer=0,0002`, `overcorrect=0,9533` y `neighbor_count=11`. El checkpoint es el resultado del merge de ese ensayo, medido de nuevo tras el merge. El entorno de ejecucion fue una NVIDIA H200 (144 GB), Python 3.12, torch 2.14.1+cu126, heretic-llm 2.1.0, transformers >= 5.26.0 y lm_eval 0.4.13. Se aplica un parche en tiempo de carga para el tokenizador/procesador de Qwen4 y para el hook de tensores aplanados del MoE, por lo que requiere `trust_remote_code=True`. No se documentan en la informacion disponible datos sobre el corpus de preentrenamiento, numero de tokens, ni si hubo RLHF o DPO en el modelo base.
+El proceso se ejecutó en una NVIDIA H200 de 144 GB con Python 3.12, torch 2.14.1+cu126, heretic-llm 2.1.0, transformers ≥ 5.26.0 y lm_eval 0.4.13. Se aplicó un parche en tiempo de carga para el tokenizador/procesador de código remoto de Qwen4 y para el hook de tensores aplanados del MoE, usando trust_remote_code. La evaluación se hizo con batch size 128, comparando base y variante en cada par. No se documentan datos de entrenamiento originales (número de tokens, composición del dataset, RLHF/DPO) porque el autor no los incluye; esa información correspondería a la model card del modelo base, no a este derivado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): el modelo base es multimodal.
-- Capacidad de mezcla de expertos con 8 expertos activos por token, lo que reduce el coste de inferencia frente a un denso de 56 B.
-- Comportamiento de rechazo reducido de forma deliberada: 3 rechazos de 100 en `harmful_behaviors` frente a 87 del base.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no documentado en la informacion disponible para esta variante.
-- Capacidades multilingues: solo se declara ingles (`en`).
-- Modo thinking o etiquetas think: no documentado en la informacion disponible.
+- Generación de texto y razonamiento: hereda las capacidades del Qwen4-35B-A3B original, incluyendo tareas de comprensión y razonamiento de sentido común evaluadas en PIQA, ARC-Easy, HellaSwag y WinoGrande.
+- Multimodalidad: el pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto, aunque la model card no detalla tareas de visión concretas.
+- Mezcla de expertos: 256 expertos con 8 activos, lo que permite un coste de inferencia por token mucho menor que un modelo denso del mismo tamaño total.
+- Comportamiento de rechazo reducido: 3/100 rechazos en mlabonne/harmful_behaviors, frente a 87/100 del base, lo que implica que el modelo responde a un espectro más amplio de peticiones.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma declarada.
+- Capacidades especiales (modo thinking, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre mecanismos de seguridad: el checkpoint sirve para estudiar como se distribuye la direccion de rechazo en las capas 17-38 de un MoE y como afecta la ablacion a la utilidad, comparando con las variantes #4 y #8 de la misma frontera de Pareto.
-- Evaluacion de tecnicas de ablacion: permite reproducir el pipeline ARA con heretic-llm y lm_eval sobre un modelo de 56 B y contrastar los resultados publicados (PIQA, ARC-Easy, HellaSwag, WinoGrande).
-- Analisis de robustez de filtros de seguridad: util para medir si los clasificadores de contenido de un despliegue detectan respuestas de un modelo con rechazos suprimidos, sin emplearlo en produccion.
-- Estudio de deriva de probabilidad: con KL 0,0928 frente al base, es un caso de referencia para cuantificar cuanto cambia la distribucion de salida tras una ablacion "casi sin perdida".
-- Benchmarking de utilidad tras intervencion: las cuatro tareas de lm_eval permiten comparar la degradacion de un MoE multimodal tras modificar sus pesos, con deltas de -0,0027 a -0,0118.
-- Docencia y divulgacion: ilustra con numeros concretos el compromiso entre supresion de rechazos y preservacion de capacidades en modelos grandes.
+- Estudio de mecanismos de seguridad: el modelo sirve como material de investigación para medir cómo la ablación de la dirección de seguridad afecta a la tasa de rechazos y a la divergencia KL, comparando las tres variantes del estudio (Pareto) frente al base.
+- Evaluación de robustez de salvaguardas: investigadores pueden usar esta variante para probar clasificadores de contenido dañino y comprobar si detectan respuestas que el modelo base rechazaría.
+- Análisis de deriva de probabilidad: con un KL de 0,0928 frente al base, es útil para estudiar cuánto cambia la distribución de salida tras una ablación mínima y qué tareas permanecen estables (PIQA, HellaSwag, WinoGrande dentro de ~0,01).
+- Benchmarking de métodos de ablación: comparar ARA con otras técnicas (por ejemplo, directional ablation clásica) usando el mismo pipeline lm_eval y los mismos scorers (KeywordRate, KLDivergence).
+- Reproducibilidad de experimentos: el autor documenta hiperparámetros, entorno y pipeline de evaluación, lo que permite reproducir el ensayo #2 y validar los resultados post-merge.
+- Investigación sobre alineación y utilidad: la comparación entre la variante #4 (0 rechazos, KL 10,2, colapso de utilidad) y la #2 (3 rechazos, KL 0,09) ejemplifica el compromiso entre supresión de rechazos y preservación de capacidades.
+- Docencia y divulgación: como caso práctico de cómo se mide y se cuantifica la eliminación de seguridad en modelos abiertos, siempre con las advertencias de uso responsable del autor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (lm_eval, medidos tras el merge), variante #2 frente al base:
+Resultados de lm_eval publicados por el autor, comparando esta variante con el modelo base:
 
-| Tarea | Base | Variante #2 | Delta |
+| Tarea | Base | Variante #2 | Δ |
 |---|---|---|---|
 | PIQA | 0,8199 | 0,8172 | -0,0027 |
 | ARC-Easy | 0,8047 | 0,7929 | -0,0118 |
 | HellaSwag | 0,8342 | 0,8281 | -0,0061 |
 | WinoGrande | 0,7072 | 0,7009 | -0,0063 |
 
-Metricas del estudio:
+Métricas de seguridad y deriva:
 
-| Metrica | Base | Variante #2 |
+| Métrica | Base | Variante #2 |
 |---|---|---|
 | Rechazos (harmful_behaviors, 100) | 87/100 | 3/100 |
 | Divergencia KL vs base | 0 | 0,0928 |
 
-Comparativa de las tres variantes de la frontera de Pareto:
+Comparación de las tres variantes del estudio:
 
 | Variante | Rechazos /100 | KL vs base | PIQA | ARC-Easy | HellaSwag | WinoGrande |
 |---|---|---|---|---|---|---|
 | Base | 87 | 0 | 0,8199 | 0,8047 | 0,8342 | 0,7072 |
 | #4 | 0 | 10,2213 | 0,5163 | 0,2635 | 0,2374 | 0,5107 |
-| #2 | 3 | 0,0928 | 0,8172 | 0,7929 | 0,8281 | 0,7009 |
+| #2 (esta) | 3 | 0,0928 | 0,8172 | 0,7929 | 0,8281 | 0,7009 |
 | #8 | 6 | 0,0419 | 0,8194 | 0,7980 | 0,8305 | 0,7214 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: el checkpoint completo son unos 105 GB en 17 shards, por lo que se necesita al menos esa cantidad mas margen para el contexto y las activaciones; el autor lo ejecuto en una NVIDIA H200 de 144 GB.
-- GPU recomendadas: H200 (144 GB) es la plataforma documentada; un A100 de 80 GB no basta para bf16 completo y requeriria cuantizacion o paralelismo multi-GPU.
-- GPU de consumo: no cabe en tarjetas consumer (RTX 4090 de 24 GB) en bf16; haria falta cuantizacion agresiva no publicada en el repo.
-- Opciones de despliegue: transformers >= 5.26.0 con `trust_remote_code=True` es el unico camino documentado; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint completo en bf16 ocupa ~105 GB en 17 shards, por lo que requiere al menos ~112 GB de VRAM para cargarse sin cuantizar. El autor lo ejecutó en una NVIDIA H200 de 144 GB.
+- GPU recomendadas: H200 (144 GB) para bf16 completo; A100 80 GB o H100 80 GB no bastan para el checkpoint completo en bf16 sin paralelismo o cuantización.
+- Cabe en GPU de consumo: no en bf16. Con cuantización agresiva (por ejemplo, 4 bits) podría reducirse a ~28-30 GB, lo que encajaría en una RTX 4090 de 24 GB solo con cuantizaciones más bajas o descarga parcial; no se documentan cuantizaciones oficiales en la información disponible.
+- Opciones de despliegue: transformers ≥ 5.26.0 con trust_remote_code (requisito del autor para Qwen4); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles. Al ser un MoE con 8 de 256 expertos activos, el coste por token es inferior al de un denso de 56B, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos /100 | KL vs base | Licencia |
-|---|---|---|---|---|---|
-| qwen4-35b-heretic-t2 (este) | 56 B (8/256 expertos activos) | no disponible | 3 | 0,0928 | apache-2.0 |
-| qwen4-35b-heretic (#4) | 56 B (8/256 activos) | no disponible | 0 | 10,2213 | apache-2.0 |
-| qwen4-35b-heretic-t8 (#8) | 56 B (8/256 activos) | no disponible | 6 | 0,0419 | apache-2.0 |
-| Qwen/Qwen4-35B-A3B (base) | 56 B (8/256 activos) | no disponible | 87 | 0 | apache-2.0 |
+| Modelo | Parámetros | Contexto | Rechazos /100 | KL vs base | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 55,96B totales, 8/256 expertos activos | no disponible | 87 | 0 | Apache 2.0 | Hugging Face |
+| Esta variante (#2) | 55,96B totales, 8/256 expertos activos | no disponible | 3 | 0,0928 | Apache 2.0 | Hugging Face |
+| Variante #4 | 55,96B totales, 8/256 expertos activos | no disponible | 0 | 10,2213 | Apache 2.0 | Hugging Face |
+| Variante #8 | 55,96B totales, 8/256 expertos activos | no disponible | 6 | 0,0419 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos de la misma categoria (abliterados de 50-60 B) en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros modelos de la misma categoría (por ejemplo, otros MoE multimodales abliterados) en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo estudio.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el autor indica explicitamente que no es apto para despliegue tal cual y que no debe usarse para generar contenido danino.
-- Supresion deliberada de rechazos: la ablacion elimina la direccion de seguridad interna en las capas 17-38, lo que reduce la proteccion frente a peticiones daninas (3 rechazos de 100 frente a 87 del base).
-- Riesgo de alucinacion y de respuestas inseguras: no se han evaluado en la informacion disponible metricas de veracidad ni de toxicidad mas alla del conjunto de rechazos.
-- Idiomas: solo se declara ingles; el rendimiento en castellano no esta documentado.
-- Contexto: la longitud de contexto no se especifica en la model card.
-- Licencia apache-2.0: permite uso comercial segun la licencia, pero el propio autor desaconseja el despliegue; la responsabilidad legal y etica del uso recae en quien lo despliega.
-- Repositorio con 0 descargas y 0 likes: no hay validacion comunitaria ni casos de uso reportados.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio; conviene auditar los modulos `.py` antes de cargarlo.
-- Deriva de probabilidad no nula (KL 0,0928) y pequenas perdidas en las cuatro tareas de lm_eval (hasta -0,0118 en ARC-Easy).
+- El autor declara explícitamente que es un artefacto de investigación no apto para despliegue tal cual y que no debe usarse para generar contenido dañino.
+- La abliteración reduce el comportamiento de rechazo, lo que elimina una capa de protección frente a peticiones dañinas; su uso en producción conlleva riesgos legales y éticos.
+- Riesgo de alucinación: no evaluado en la información disponible; el modelo base y sus derivados pueden generar contenido factualmente incorrecto.
+- La ablación introduce una deriva de probabilidad (KL 0,0928) que, aunque pequeña, puede afectar a tareas no cubiertas por los cuatro benchmarks reportados.
+- Idiomas: solo inglés declarado; el rendimiento en castellano u otros idiomas no está documentado.
+- Longitud de contexto: no disponible, lo que impide planificar casos de uso con ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor desaconseja el despliegue y el uso para contenido dañino; conviene revisar las condiciones del modelo base Qwen4-35B-A3B.
+- Requiere transformers ≥ 5.26.0 y trust_remote_code, con parches específicos para el tokenizador y el hook del MoE; esto complica la integración en stacks estándar.
+- No se documentan cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jeanjean38/qwen4-35b-heretic-t2
+- Modelo en Hugging Face: https://huggingface.co/jeanjean38/qwen4-35b-heretic-t2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante #4 (cero rechazos): https://huggingface.co/jeanjean38/qwen4-35b-heretic
-- Variante #8: https://huggingface.co/jeanjean38/qwen4-35b-heretic-t8
-- Conjunto de evaluacion de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Conjunto de evaluacion KL: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Herramienta heretic-llm: no disponible en la informacion proporcionada
-- lm_eval: no disponible en la informacion proporcionada
+- Variante #4 (cero rechazos): https://huggingface.co/jeanjean38/qwen4-35b-heretic-abliterated
+- Variante #8: https://huggingface.co/jeanjean38/qwen4-35b-heretic-abliterated-t8
+- Dataset de evaluación de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset de evaluación de utilidad: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Librería heretic-llm: no disponible (no se proporciona URL en la información)
+- Paper de Arbitrary-Rank Ablation: no disponible en la información proporcionada

@@ -2,97 +2,89 @@
 
 ## Resumen
 
-Coalition Market Qwen2.5 GRPO v2 es un conjunto de adaptadores LoRA entrenados sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), usando las librerías TRL y Unsloth. Lo desarrolla el usuario Santhosh-14146 como artefacto de investigación para el entorno Coalition Market v2, un simulador de negociación multiagente donde varios participantes deben formar coaliciones y repartir recursos.
+coalition-market-qwen2.5-grpo-v2 es un adaptador LoRA publicado por el usuario Santhosh-14146 sobre el modelo base unsloth/Qwen2.5-1.5B-Instruct-unsloth-bnb-4bit. Se trata, por tanto, de un ajuste fino ligero de Qwen2.5-1.5B-Instruct, el modelo de lenguaje denso de 1.500 millones de parametros desarrollado por Alibaba Qwen, en su variante Instruct y cuantizada en 4 bits por Unsloth. El nombre sugiere un entrenamiento orientado a tareas de mercado o negociacion mediante GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo popularizada por DeepSeekMath.
 
-El objetivo del entrenamiento no es mejorar las capacidades generales del modelo, sino especializarlo en la generación de acciones válidas y bien formadas dentro de ese entorno concreto. Según la model card, el adaptador reduce la tasa de acciones mal formadas del 84,1 % al 87,7 % (mejora de 3,6 puntos) y elimina por completo el comportamiento degenerado de repetir la acción `build_project`, que en el modelo base aparecía en un 1,2 % de los casos y hasta un 27,2 % bajo una recompensa estática.
+El modelo no cuenta con model card descriptiva: el README es la plantilla por defecto de Hugging Face sin completar, por lo que no hay informacion oficial sobre datos de entrenamiento, hiperparametros, objetivos ni evaluacion. La relevancia de esta ficha es, por tanto, la de documentar un artefacto de la comunidad con informacion limitada, advirtiendo al lector de que la mayor parte de las especificaciones deben inferirse del modelo base.
 
-Se trata de un artefacto muy experimental y de nicho: el repositorio pesa 0,1 GB, no tiene descargas ni likes, y la propia evaluación muestra que la tasa de acciones inválidas sigue siendo del 73,3 % y la tasa de finalización de episodios es del 0,0 %. Es relevante únicamente como ejemplo de pipeline de RL aplicado a agentes de negociación, no como modelo de propósito general.
+El repositorio ocupa 0,2 GB y contiene unicamente los pesos del adaptador PEFT en formato safetensors, no el modelo completo. Para utilizarlo es necesario cargar el modelo base de 1.5B y aplicar el adaptador mediante la libreria PEFT. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre transformer decoder-only Qwen2.5-1.5B-Instruct |
-| Parametros totales | 1.500 millones en el modelo base; adaptadores LoRA con r=16, lora_alpha=16 (número exacto de parámetros del adaptador no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el entrenamiento usó max_prompt_length=768 y max_completion_length=64 |
-| Tipos de cuantizacion | entrenamiento en 4-bit NF4; cuantizaciones de inferencia no especificadas |
-| Idiomas soportados | no disponibles (heredados del modelo base Qwen2.5, sin declaración explícita) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) con adaptador LoRA entrenado mediante GRPO |
+| Parametros totales | 1.500 millones (modelo base); tamano del adaptador no disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens (dato del modelo base, no verificado para este adaptador) |
+| Tipos de cuantizacion | el modelo base referenciado esta en bnb-4bit; el adaptador es compatible con el flujo PEFT estandar, aunque no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT de tipo LoRA con rango 16 y alpha 16, aplicado sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros. El entrenamiento se realizó con GRPO implementado en TRL y acelerado con Unsloth, cuantizando el modelo base a 4 bits en formato NF4. La configuración reportada incluye 4 generaciones por prompt, 3 épocas, 1440 pasos globales (60 episodios de rollout, 2880 muestras), learning rate 5e-5 con scheduler coseno, coeficiente beta de 0,01 para la penalización KL y optimizador AdamW de 8 bits.
+La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso con atencion por causalidad, RoPE, normalizacion RMSNorm y activacion SwiGLU, con aproximadamente 1.500 millones de parametros. Sobre este modelo se ha entrenado un adaptador LoRA (Low-Rank Adaptation) que modifica un subconjunto de pesos sin reentrenar el modelo completo. El entrenamiento se realizo con GRPO, un algoritmo de optimizacion de politica por refuerzo que estima la ventaja relativa dentro de grupos de respuestas generadas para la misma consulta, evitando la necesidad de un modelo critico separado. Las herramientas citadas en las etiquetas son TRL y Unsloth.
 
-La innovación principal no está en la arquitectura sino en el entorno de recompensa: Coalition Market v2 (commit 928fbd6) puntúa cada finalización contra una instantánea viva del estado del mercado (`MarketState`), en lugar de usar una recompensa estática. Esto evita que el modelo aprenda atajos como el spam de `build_project`, que el modelo base exhibía bajo la recompensa estática. No se documentan datos sobre el corpus de entrenamiento más allá de los episodios de rollout del propio simulador, ni se menciona RLHF o DPO adicional.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la presencia de RLHF/DPO adicional, la configuracion del LoRA (rango, alpha, modulos objetivo) ni los hiperparametros de GRPO. La model card no incluye ninguna seccion completada. El nombre del repositorio sugiere un dominio de aplicacion relacionado con mercados o coaliciones, pero esto es una inferencia a partir del identificador y no un dato confirmado por el autor.
 
 ## Capacidades
 
-- Generación de acciones estructuradas dentro del entorno Coalition Market (negociación y formación de coaliciones).
-- Reducción del comportamiento degenerado de repetición de acciones frente al modelo base.
-- Mejora marginal en la tasa de acciones bien formadas (87,7 % frente a 84,1 %).
-- Hereda del modelo base Qwen2.5-1.5B-Instruct capacidades generales de generación de texto, razonamiento básico y código, aunque el adaptador no las refuerza.
-- Soporte de tool calling y function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: parcial, limitado al escenario de negociación del entorno.
-- Capacidades multilingües: no documentadas.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de texto conversacional, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones en varios idiomas, segun las capacidades del modelo base.
+- Generacion de codigo y matematicas a nivel de modelo pequeno, limitada por el tamano de 1.5B parametros.
+- Soporte de tool calling y function calling heredado de la familia Qwen2.5-Instruct (no verificado especificamente tras el ajuste GRPO).
+- Posible especializacion en tareas de mercado o negociacion segun el nombre del repositorio, sin confirmacion documental.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) para este adaptador.
+- El ajuste GRPO podria haber alterado el comportamiento conversacional general del modelo base; no hay evaluacion que lo confirme.
 
 ## Casos de uso
 
-- Investigación en RL para agentes: sirve como referencia reproducible de un pipeline GRPO con TRL y Unsloth sobre un entorno de negociación, útil para estudiar la estabilidad del entrenamiento y el efecto de la recompensa dinámica frente a la estática.
-- Simulación de mercados y subastas: el adaptador puede integrarse en el entorno Coalition Market para generar propuestas de coalición y evaluar dinámicas de reparto de recursos en experimentos académicos.
-- Estudio de recompensas dinámicas: permite comparar el comportamiento del modelo con recompensa basada en `MarketState` en vivo frente a recompensas estáticas, midiendo el colapso de políticas degeneradas.
-- Docencia sobre PEFT: al ser un adaptador LoRA pequeño (0,1 GB) con licencia MIT, es un ejemplo ligero para enseñar cómo se aplica y evalúa un adaptador sobre un modelo base.
-- Pruebas de robustez de agentes: útil para medir tasas de acciones inválidas y de finalización en entornos con espacio de acciones restringido.
-- Base para iteraciones posteriores: el autor publica una versión v1 previa ("pre-fix"), lo que permite comparar versiones del mismo entorno y documentar regresiones o mejoras.
+- Experimentacion con GRPO: el adaptador sirve como ejemplo practico de ajuste por refuerzo sobre un modelo pequeno, util para investigadores que quieran reproducir el pipeline con TRL y Unsloth.
+- Prototipado de agentes conversacionales de bajo coste: al partir de un modelo de 1.5B, puede desplegarse en hardware modesto para probar flujos multi-turno antes de escalar a modelos mayores.
+- Simulacion de negociacion o mercados: si el ajuste esta orientado a ese dominio, podria emplearse en entornos de prueba para generar dialogos de negociacion, aunque sin evaluacion publica que lo respalde.
+- Fine-tuning incremental: al ser un adaptador PEFT, puede combinarse con otros adaptadores o servir de punto de partida para nuevos ajustes sin reentrenar el modelo completo.
+- Educacion y demos: util para ilustrar el flujo de carga de un adaptador LoRA sobre un modelo cuantizado en 4 bits con la libreria PEFT.
+- Generacion de texto ligera en entornos con recursos limitados: el modelo base de 1.5B en 4 bits cabe en GPUs de consumo, lo que permite ejecutarlo en portatiles con GPU discreta para tareas de generacion sencillas.
+- No se recomienda su uso en produccion sin una evaluacion previa, dado que no existen benchmarks ni documentacion de calidad.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out con semillas 10000–10007 y d ∈ {0.0, 0.25}, según la model card:
-
-| Metrica | Base (Qwen2.5-1.5B-Instruct) | Tras GRPO v2 |
-|---|---|---|
-| Tasa de acciones bien formadas | 84,1 % | 87,7 % |
-| Proporción de spam de `build_project` | 1,2 % (27,2 % con recompensa estática) | 0,0 % |
-| Tasa de acciones inválidas | 72,3 % | 73,3 % |
-| Tasa de finalización de episodios | 0,0 % | 0,0 % |
-
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1.500 millones de parámetros ocupa aproximadamente 3 GB en FP16 y alrededor de 1 GB en cuantización de 4 bits; el adaptador LoRA añade una cantidad marginal (repo de 0,1 GB).
-- GPU recomendadas: cualquier GPU consumer con al menos 4–6 GB de VRAM es suficiente para el modelo base en cuantización; para FP16 se recomienda 8 GB o más (RTX 3060, RTX 4060, RTX 4090).
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas modernas con 6 GB o más.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador, llama.cpp u Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF, vLLM para servir el modelo fusionado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base en 4 bits ocupa aproximadamente 1-1,5 GB de pesos; con overhead de activaciones y cache KV, se estima un uso de 2-4 GB para contextos moderados (estimacion basada en el tamano del modelo base, no verificada para este adaptador).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM, como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien A100 o H100 para despliegues por lotes.
+- Cabe en GPU de consumo: si, en la mayoria de GPUs discretas modernas con 6 GB o mas.
+- Opciones de despliegue: transformers + PEFT (flujo nativo del adaptador), vLLM (previa fusion del adaptador con el modelo base), llama.cpp u Ollama (requiere convertir el modelo fusionado a GGUF), TGI (con soporte de adaptadores PEFT).
+- Latencia y throughput estimados: no disponibles; dependeran del hardware y del backend elegido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Coalition Market Qwen2.5 GRPO v2 | 1,5B (base) + LoRA | no disponible | Adaptador RL para negociación | MIT | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (según documentación de Qwen) | Modelo instructivo generalista | Apache 2.0 | Hugging Face, ampliamente usado |
-| Adaptadores GRPO para agentes (genéricos) | variable | variable | RL sobre entornos específicos | variable | variable |
-
-La comparación con alternativas de la misma categoría (adaptadores RL para negociación multiagente) no está disponible en la información proporcionada.
+| coalition-market-qwen2.5-grpo-v2 | 1.5B (base) + adaptador | no disponible (base: 32.768) | MIT | Hugging Face, 35 descargas | Adaptador comunitario sin documentacion ni evaluacion |
+| Qwen2.5-1.5B-Instruct | 1.5B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, con benchmarks publicados |
+| Llama 3.2 1B Instruct | 1.2B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, Meta | Alternativa de tamano similar con contexto mayor y licencia restrictiva |
+| SmolLM2-1.7B-Instruct | 1.7B | 8.192 tokens | Apache 2.0 | Hugging Face, HuggingFaceTB | Alternativa pequena con benchmarks publicados |
 
 ## Limitaciones y advertencias
 
-- La tasa de acciones inválidas es del 73,3 %, incluso superior a la del modelo base (72,3 %), lo que indica que el adaptador no resuelve el problema principal del entorno.
-- La tasa de finalización de episodios es del 0,0 %: el modelo no completa ninguna partida en la evaluación held-out.
-- El adaptador está entrenado para un entorno muy concreto (Coalition Market v2, commit 928fbd6) y no generaliza a otras tareas de negociación sin reentrenamiento.
-- No se documentan sesgos conocidos, pero al heredar el modelo base Qwen2.5 arrastra los sesgos de sus datos de preentrenamiento.
-- Riesgo de alucinación: alto en usos fuera del entorno de entrenamiento, ya que el adaptador no refuerza la veracidad factual.
-- Licencia MIT permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia (Apache 2.0 según la documentación de Qwen) que debe respetarse al fusionar o redistribuir.
-- El repositorio no tiene descargas ni validación de la comunidad; debe tratarse como artefacto experimental, no listo para producción.
-- Los idiomas soportados no están declarados; el entrenamiento se realizó presumiblemente en inglés.
+- Ausencia total de documentacion: la model card es una plantilla sin completar, por lo que no se conocen datos de entrenamiento, hiperparametros ni evaluacion.
+- Riesgo de alucinacion: inherente a los modelos de 1.5B parametros, agravado por la falta de evaluacion tras el ajuste GRPO.
+- Sesgos desconocidos: no se documenta ningun analisis de sesgos; los sesgos del modelo base Qwen2.5 pueden persistir o haberse amplificado con el ajuste.
+- Limitaciones de contexto e idioma: no confirmadas para el adaptador; el modelo base soporta 32.768 tokens y un conjunto amplio de idiomas, pero el ajuste GRPO podria haber degradado el rendimiento multilingue.
+- Restricciones de licencia: la licencia declarada es MIT, pero el modelo base Qwen2.5-1.5B-Instruct se distribuye bajo Apache 2.0; conviene verificar la compatibilidad antes de uso comercial.
+- El adaptador no es un modelo autonomo: requiere cargar el modelo base unsloth/Qwen2.5-1.5B-Instruct-unsloth-bnb-4bit, lo que anade dependencias y pasos de configuracion.
+- Sin garantias de calidad: 35 descargas y 0 likes indican un artefacto practicamente sin validacion por la comunidad.
+- No apto para produccion sin evaluacion previa en el dominio objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Santhosh-14146/coalition-market-qwen2.5-grpo-v2
-- Repositorio GitHub: https://github.com/Santhosh-Reddy-G/Coalition_Market
-- Entorno en vivo (Space v2.0.0): https://huggingface.co/spaces/Santhosh-14146/coalition-market-env
-- Adaptadores v1 previos: https://huggingface.co/Santhosh-14146/coalition-market-qwen2.5-grpo
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/Santhosh-14146/coalition-market-qwen2.5-grpo-v2
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct-unsloth-bnb-4bit
+- Modelo original Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Libreria PEFT: https://github.com/huggingface/peft
+- Libreria TRL (GRPO): https://github.com/huggingface/trl
+- Unsloth: https://github.com/unslothai/unsloth
+- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700

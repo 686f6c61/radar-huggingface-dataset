@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "networking - How do you check the current duplex value of a network ...",
-      "url": "https://superuser.com/questions/86581/how-do-you-check-the-current-duplex-value-of-a-network-card-set-to-auto-negotiat",
-      "snippet": "Dec 22, 2009 · On my Windows 7 Platform - List item Type at the Windows 7 search bar Network and Sharing Center. Select - …"
-    },
-    {
-      "title": "Test the Speed of a Local Area Network - Super User",
-      "url": "https://superuser.com/questions/101783/test-the-speed-of-a-local-area-network",
-      "snippet": "Jan 28, 2010 · How can I test the speed of a LAN? I hope there is something baked into Windows to do this, because I am unable to …"
-    },
-    {
-      "title": "How to identify bottlenecks in my home network - Super User",
-      "url": "https://superuser.com/questions/1535902/how-to-identify-bottlenecks-in-my-home-network",
-      "snippet": "Mar 26, 2020 · The only way to test the entire home network without expensive software or hardware is to take your laptop and plug it …"
-    },
-    {
-      "title": "How to detect the speed (fast or gigabit ethernet) of a network ...",
-      "url": "https://superuser.com/questions/412952/how-to-detect-the-speed-fast-or-gigabit-ethernet-of-a-network-connection-over",
-      "snippet": "Apr 16, 2012 · To troubleshoot a network problem I would like to inquire the real network \"speed\" for a given network adapter, which …"
-    },
-    {
-      "title": "Why do I only get 300-400 Mbit/s on my 1000 Mbit/s network?",
-      "url": "https://superuser.com/questions/95546/why-do-i-only-get-300-400-mbit-s-on-my-1000-mbit-s-network",
-      "snippet": "Jan 14, 2010 · We've performed numerous test and it boiled down to the Operating System. If we go from Ubuntu 11.04 to Ubuntu …"
-    }
-  ]
+  "sources": []
 }

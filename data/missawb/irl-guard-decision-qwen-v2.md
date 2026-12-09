@@ -2,148 +2,120 @@
 
 ## Resumen
 
-IRL Guard decision model v2 es un ajuste fino supervisado sobre `unsloth/Qwen3.5-2B` (2.274.069.824 parámetros, unos 2,27 mil millones) desarrollado por el usuario MissawB. No es un modelo generativo de propósito general: se ha reentrenado como clasificador estructurado que, a partir de un objeto `state` en JSON (charte de canal en lenguaje natural, categoría del stream, modo domicilio, elemento detectado en pantalla), responde a tres preguntas tipadas —acción (emitir, difuminar o pausar), riesgo y gravedad— con probabilidades calibradas. Se publica bajo licencia Apache 2.0 y está pensado exclusivamente para francés.
+IRL Guard decision model v2 es un ajuste fino de `unsloth/Qwen3.5-2B` desarrollado por MissawB para la tarea de moderación de contenido en directos IRL (in real life). El modelo recibe un estado en formato JSON —que incluye la carta de la cadena en lenguaje natural, la categoría del stream, el modo domicilio y el elemento detectado en pantalla— y emite tres decisiones tipadas: acción (difundir, difuminar o pausar), riesgo y gravedad, acompañadas de probabilidades calibradas. No es un modelo generativo de propósito general, sino un clasificador estructurado que transforma contexto textual en decisiones operativas.
 
-El problema que resuelve es la moderación automática de directos IRL, donde un streamer puede exponer sin querer información sensible (documentos, pantallas, personas, matrículas) y donde las reglas deterministas se quedan cortas. El modelo consume texto ya extraído por OCR y detección de objetos (no ve la imagen) y devuelve una decisión con estimación de riesgo, lo que permite integrarlo en un pipeline de difuminado o pausa en tiempo real. En el propio proyecto IRL Guard se usa como decisor por defecto (`--decider combine`, `decideur.modele: qwen-local`), combinado con reglas deterministas.
+El modelo se sirve habitualmente mediante Unsloth Studio (Decision API, `POST /v1/systemone`) o cargándolo con `transformers` a través del fichero `joint_schema_model.py` incluido en el repositorio. Según la model card, funciona como decisor por defecto de IRL Guard en modo combinado con reglas deterministas, y ronda los 0,15 s por decisión en una RTX 4060.
 
-Su relevancia actual es doble: demuestra que un transformer de 2B ajustado con Unsloth puede superar con margen a clasificadores tabulares (XGBoost) y a modelos especializados previos en una tarea de decisión estructurada, y lo hace con latencias de unos 0,15 s por decisión en una GPU de consumo (RTX 4060). El repositorio tiene 4,6 GB en safetensors y cero descargas registradas en el momento de redactar esta ficha.
+Con 2.274.069.824 parámetros y 4,6 GB de repositorio, es relevante ahora porque demuestra que un modelo de 2B ajustado con Unsloth puede sustituir a clasificadores clásicos (XGBoost, reglas) en tareas de moderación con decisiones estructuradas, alcanzando un F1 macro de 0,993 en cartas vistas y 0,972 en cartas sintéticas no vistas, con una tasa de fuga del 0,2 % y 2,2 % respectivamente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (derivada de Qwen3.5-2B); detalles internos del modelo base no disponibles en la información proporcionada |
-| Parametros totales | 2.274.069.824 (unos 2,27 B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio distribuye pesos en safetensors (4,6 GB) |
-| Idiomas soportados | francés (fr) |
+| Arquitectura | Transformer decoder-only (Qwen3.5), ajustado para decisión estructurada |
+| Parametros totales | 2.274.069.824 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Francés (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; incluye el script `joint_schema_model.py` para carga con `transformers` |
-
-Otras especificaciones: pipeline declarado `text-classification`, librería `unsloth`, modelo base `unsloth/Qwen3.5-2B`, dataset de entrenamiento `MissawB/irl-guard-decisions-v2`, etiquetas `structured-decisions`, `content-moderation`, `live-streaming`, `irl-guard`. Fecha de creación y última actualización del repositorio: 10 de octubre de 2026.
+| Formato de pesos | safetensors (librería unsloth) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen3.5-2B`, un transformer decoder de 2,27 B de parámetros, y se ajusta de forma supervisada sobre el dataset `MissawB/irl-guard-decisions-v2` con la librería Unsloth. La información disponible no especifica el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO; tampoco detalla si se congelaron capas o se aplicó LoRA/QLoRA durante el ajuste, más allá de la mención a Unsloth como herramienta.
+El modelo parte de `unsloth/Qwen3.5-2B`, un transformer decoder-only de 2.274 millones de parámetros. Sobre esa base se realiza un ajuste fino supervisado con Unsloth para que, dado un `state` JSON, devuelva tres respuestas tipadas (acción, riesgo y gravedad) con probabilidades calibradas. La salida se gestiona mediante el fichero `joint_schema_model.py` del repositorio, que expone las funciones `load_release_model` y `systemone`.
 
-La innovación principal no está en la arquitectura, sino en la interfaz de decisión: el modelo no genera texto libre, sino que responde a tres preguntas tipadas (acción, riesgo y gravedad) con probabilidades calibradas, a partir de un `state` JSON que incluye la charte del canal, la categoría del stream, el modo domicilio y el elemento detectado. El repositorio incorpora `joint_schema_model.py` con las funciones `load_release_model` y `systemone`, que encapsulan la carga y la inferencia. Según la model card, el modelo se despliega en modo combinado con reglas deterministas, de modo que gana la decisión más protectora; esa combinación es la que reduce la tasa de fuga en los escenarios más difíciles.
+El entrenamiento utiliza el dataset `MissawB/irl-guard-decisions-v2`. La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La evaluación se organiza en tres conjuntos de 1.000 casos cada uno: cartas vistas, cartas no vistas (mismas plantillas, combinaciones de cláusulas ausentes en entrenamiento) y cartas escritas a mano. El modelo no procesa imágenes: decide únicamente a partir del estado textual proporcionado (texto leído por OCR, objeto detectado, carta y contexto).
 
 ## Capacidades
 
-- Clasificación estructurada de decisiones en tres ejes tipados: acción (difuminar / difuminar / pausar), riesgo y gravedad.
-- Salida con probabilidades calibradas (la model card reporta métricas de calibración ECE), apta para umbrales configurables en producción.
-- Interpretación de chartes de canal en lenguaje natural incluidas en el `state` JSON, incluidas combinaciones de cláusulas no vistas durante el entrenamiento.
-- Procesamiento de contexto multimodal ya convertido a texto: lecturas de OCR, objetos detectados y metadatos del stream.
-- Integración con la Decision API de Unsloth Studio (`POST /v1/systemone`) y con `transformers` mediante el script del repositorio.
-- Funciona como decisor por defecto de IRL Guard en modo combinado con reglas deterministas.
-- Capacidades multilingües: únicamente francés.
-- No soporta tool calling, function calling, agentes multi-paso ni modo «thinking»: no hay evidencia de ello en la información disponible.
-- No procesa imágenes: el modelo no ve el fotograma, solo el texto derivado de él.
+- Clasificación estructurada de decisiones: emite acción (difundir, difuminar, pausar), riesgo y gravedad a partir de un estado JSON.
+- Probabilidades calibradas por decisión (ECE de 0,005 en cartas vistas y 0,017 en cartas no vistas).
+- Interpretación de cartas de cadena en lenguaje natural y combinación de cláusulas.
+- Integración con reglas deterministas en modo combinado (la decisión más protectora prevalece).
+- Servicio mediante API de decisión (`POST /v1/systemone`) en Unsloth Studio.
+- Carga con `transformers` mediante el script `joint_schema_model.py`.
+- Capacidad multilingüe limitada al francés.
+- No dispone de tool calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Moderación de directos IRL en tiempo real: el modelo recibe el estado textual del stream (elemento detectado, charte del canal, categoría) y devuelve una acción con probabilidad asociada; con ~0,15 s por decisión en una RTX 4060 permite reaccionar dentro del propio directo sin bloquear el pipeline de vídeo.
-- Difuminado automático de información sensible: cuando la acción predicha es «flouter» con riesgo alto, el sistema puede aplicar el filtro sobre la región detectada por el módulo de visión, reservando la pausa para los casos de gravedad máxima.
-- Aplicación de la charte personalizada de cada streamer: al aceptar la charte en lenguaje natural dentro del `state`, el mismo modelo sirve para canales con reglas distintas sin reentrenar, lo que reduce el coste de alta de nuevos usuarios.
-- Filtro previo en pipelines de revisión humana: las decisiones con ECE bajo y probabilidad intermedia pueden enrutarse a un moderador humano, aprovechando la calibración reportada para fijar umbrales de escalado.
-- Pausa automática de emergencia en streams con modo domicilio activo: la categoría «modo domicilio» en el estado permite elevar la sensibilidad del sistema ante la aparición de documentos, pantallas o personas identificables.
-- Auditoría y registro de decisiones: al devolver valores tipados y probabilidades, las decisiones son trazables y comparables frente a las reglas deterministas, lo que facilita depurar falsos positivos y falsos negativos a posteriori.
-- Prototipado de sistemas de decisión estructurada en francés: el esquema `state` JSON + preguntas tipadas es reutilizable para otros dominios de moderación o cumplimiento que requieran salidas discretas con confianza.
+- Moderación de directos IRL en tiempo real: el modelo recibe el estado del stream (carta, categoría, elemento detectado por OCR o detector de objetos) y decide si difundir, difuminar o pausar, con latencia de aproximadamente 0,15 s en una RTX 4060, adecuada para flujos en vivo.
+- Aplicación automática de la carta de la cadena: traduce reglas en lenguaje natural escritas por el streamer a decisiones operativas tipadas, evitando que el operador tenga que interpretarlas manualmente en cada emisión.
+- Filtro previo a la emisión de contenido sensible: con una tasa de fuga del 0,2 % en cartas vistas, sirve como primera barrera antes de publicar fotogramas con elementos potencialmente problemáticos.
+- Modo combinado con reglas deterministas: en producción se usa junto a reglas (decisión más protectora), lo que reduce la fuga al 5,5 % en cartas escritas a mano, un escenario realista para streamers que redactan sus propias normas.
+- Clasificación por lotes de grabaciones: al ser un modelo de 2B, puede procesar grandes volúmenes de estados extraídos de VODs para auditar decisiones de moderación a posteriori.
+- Investigación en moderación estructurada: sirve como referencia para comparar modelos pequeños ajustados frente a XGBoost o sistemas de reglas en tareas de decisión con salida tipada y calibración.
+- Despliegue en hardware de consumo: con 2,27B parámetros y 4,6 GB de repositorio, cabe en GPUs consumer (RTX 4060 según la model card) para prototipos y entornos de bajo coste.
 
 ## Benchmarks y rendimiento
 
-Los resultados de la model card corresponden a 1.000 casos por conjunto de evaluación. Las métricas son precisión de la acción, F1 macro, tasa de fuga («fuite», casos que deberían protegerse y la aproximación emite), calibración (ECE) y coste medio por decisión (unidad no especificada en la documentación). `qwen-ft` corresponde a Qwen3.5-0.8B ajustado y `qwen-ft-v2` al modelo de esta ficha (Qwen3.5-2B ajustado).
+Resultados publicados en la model card sobre 1.000 casos por conjunto. Se compara con líneas base (siempre difundir, reglas, XGBoost), con Laya y con Qwen3.5-0.8B ajustado, además de variantes combinadas.
 
-### Chartes vistas
+Cartas vistas:
 
 | Aproximación | Acción | F1 macro | Fuga | ECE | Coste medio |
 |---|---|---|---|---|---|
-| siempre-difundir | 44,9 % | 0,207 | 100,0 % | 0,551 | 8,48 |
+| siempre difundir | 44,9 % | 0,207 | 100,0 % | 0,551 | 8,48 |
 | reglas | 39,3 % | 0,334 | 21,1 % | 0,607 | 3,17 |
-| xgboost | 50,1 % | 0,502 | 16,5 % | 0,080 | 2,30 |
-| laya | 40,7 % | 0,314 | 55,9 % | 0,289 | 5,59 |
-| laya-ft | 73,8 % | 0,721 | 20,0 % | 0,053 | 2,02 |
-| qwen-ft | 82,0 % | 0,807 | 15,2 % | 0,042 | 1,44 |
-| laya-ft-v2 | 80,1 % | 0,797 | 3,8 % | 0,072 | 0,73 |
-| qwen-ft-v2 | 99,3 % | 0,993 | 0,2 % | 0,005 | 0,02 |
-| combine-laya | 58,1 % | 0,592 | 5,4 % | 0,267 | 1,25 |
-| combine-qwen | 63,1 % | 0,641 | 2,4 % | 0,272 | 0,83 |
-| combine-laya-v2 | 63,4 % | 0,638 | 0,7 % | 0,224 | 0,73 |
-| combine-qwen-v2 | 72,7 % | 0,733 | 0,0 % | 0,272 | 0,31 |
+| XGBoost | 50,1 % | 0,502 | 16,5 % | 0,080 | 2,30 |
+| Laya ajustado | 73,8 % | 0,721 | 20,0 % | 0,053 | 2,02 |
+| Qwen3.5-0.8B ajustado | 82,0 % | 0,807 | 15,2 % | 0,042 | 1,44 |
+| Laya ajustado v2 | 80,1 % | 0,797 | 3,8 % | 0,072 | 0,73 |
+| Qwen3.5-2B ajustado v2 | 99,3 % | 0,993 | 0,2 % | 0,005 | 0,02 |
+| combinado Qwen v2 | 78,8 % | 0,793 | 0,0 % | 0,210 | 0,25 |
 
-### Chartes no vistas
+Cartas no vistas:
 
 | Aproximación | Acción | F1 macro | Fuga | ECE | Coste medio |
 |---|---|---|---|---|---|
-| siempre-difundir | 40,5 % | 0,192 | 100,0 % | 0,595 | 9,34 |
 | reglas | 44,5 % | 0,407 | 21,2 % | 0,555 | 3,27 |
-| xgboost | 45,9 % | 0,458 | 24,2 % | 0,138 | 3,11 |
-| laya | 34,2 % | 0,275 | 47,6 % | 0,297 | 5,54 |
-| laya-ft | 72,2 % | 0,711 | 21,5 % | 0,061 | 2,44 |
-| qwen-ft | 80,3 % | 0,793 | 20,3 % | 0,084 | 1,92 |
-| laya-ft-v2 | 74,3 % | 0,740 | 6,2 % | 0,034 | 1,11 |
-| qwen-ft-v2 | 97,3 % | 0,972 | 2,2 % | 0,017 | 0,23 |
-| combine-laya | 63,5 % | 0,642 | 4,4 % | 0,216 | 1,25 |
-| combine-qwen | 69,8 % | 0,701 | 5,4 % | 0,228 | 0,97 |
-| combine-laya-v2 | 66,4 % | 0,664 | 1,3 % | 0,130 | 0,83 |
-| combine-qwen-v2 | 79,3 % | 0,790 | 0,3 % | 0,198 | 0,28 |
+| XGBoost | 45,9 % | 0,458 | 24,2 % | 0,138 | 3,11 |
+| Qwen3.5-0.8B ajustado | 80,3 % | 0,793 | 20,3 % | 0,084 | 1,92 |
+| Laya ajustado v2 | 74,3 % | 0,740 | 6,2 % | 0,034 | 1,11 |
+| Qwen3.5-2B ajustado v2 | 97,3 % | 0,972 | 2,2 % | 0,017 | 0,23 |
+| combinado Qwen v2 | 83,2 % | 0,830 | 1,5 % | 0,159 | 0,33 |
 
-### Chartes escritas a mano
+Cartas escritas a mano:
 
 | Aproximación | Acción | F1 macro | Fuga | ECE | Coste medio |
 |---|---|---|---|---|---|
-| siempre-difundir | 36,9 % | 0,180 | 100,0 % | 0,631 | 8,31 |
 | reglas | 53,1 % | 0,462 | 20,4 % | 0,469 | 2,52 |
-| xgboost | 46,0 % | 0,441 | 59,6 % | 0,281 | 4,83 |
-| laya | 40,5 % | 0,295 | 44,7 % | 0,274 | 4,58 |
-| laya-ft | 56,4 % | 0,548 | 55,5 % | 0,239 | 4,42 |
-| qwen-ft | 59,9 % | 0,589 | 56,7 % | 0,285 | 4,43 |
-| laya-ft-v2 | 55,0 % | 0,553 | 47,4 % | 0,186 | 3,90 |
-| qwen-ft-v2 | 79,1 % | 0,805 | 29,2 % | 0,187 | 2,21 |
-| combine-laya | 63,1 % | 0,622 | 11,3 % | 0,286 | 1,46 |
-| combine-qwen | 64,5 % | 0,639 | 10,9 % | 0,306 | 1,41 |
-| combine-laya-v2 | 63,3 % | 0,623 | 11,7 % | 0,208 | 1,50 |
-| combine-qwen-v2 | 71,9 % | 0,725 | 5,5 % | 0,270 | 0,77 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, algo esperable dado que se trata de un modelo especializado en clasificación estructurada, no de un modelo conversacional.
+| XGBoost | 46,0 % | 0,441 | 59,6 % | 0,281 | 4,83 |
+| Qwen3.5-0.8B ajustado | 59,9 % | 0,589 | 56,7 % | 0,285 | 4,43 |
+| Laya ajustado v2 | 55,0 % | 0,553 | 47,4 % | 0,186 | 3,90 |
+| Qwen3.5-2B ajustado v2 | 79,1 % | 0,805 | 29,2 % | 0,187 | 2,21 |
+| combinado Qwen v2 | 78,8 % | 0,792 | 6,7 % | 0,199 | 0,80 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión nativa (safetensors de 4,6 GB): en torno a 5-6 GB de VRAM contando pesos en bf16/fp16 y overhead de activaciones; el modelo se carga en GPU según la model card.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para precisión completa; la model card reporta funcionamiento sin Unsloth en una RTX 4060.
-- Cabe en GPU de consumo: sí. Se ha validado en una RTX 4060; también es viable en RTX 3060 12 GB, RTX 4070/4080/4090 y equivalentes con 8 GB o más.
-- Latencia reportada: aproximadamente 0,15 s por decisión en una RTX 4060, en carga sin Unsloth.
-- Opciones de despliegue: Unsloth Studio mediante la Decision API (`UNSLOTH_SYSTEMONE_MODEL=<ruta> unsloth studio`, `POST /v1/systemone`) o carga directa con `transformers` a través de `joint_schema_model.load_release_model` y `systemone`. No se documentan despliegues con vLLM, TGI, llama.cpp u Ollama, ni pesos GGUF en el repositorio.
-- Throughput: no disponible más allá de la latencia por decisión indicada.
+- VRAM estimada: no disponible de forma explícita; con 2,27B parámetros, en FP16 requiere aproximadamente 4,5 GB de pesos, y en cuantizaciones de 8 o 4 bits bajaría a rangos de 2,3 y 1,2 GB respectivamente (estimación general, no confirmada por el autor).
+- GPU recomendadas: la model card cita una RTX 4060 para aproximadamente 0,15 s por decisión; GPUs de gama alta (A100, H100) no son necesarias para este tamaño.
+- Cabe en GPU consumer: sí, según la referencia a RTX 4060.
+- Opciones de despliegue: Unsloth Studio (Decision API, `POST /v1/systemone`) y `transformers` mediante `joint_schema_model.py`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 0,15 s por decisión en RTX 4060; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-Los comparadores proceden de la propia evaluación del autor; los parámetros de los rivales no están documentados.
+| Modelo | Parámetros | Contexto | F1 macro (cartas vistas) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IRL Guard decision Qwen v2 | 2,27B | No disponible | 0,993 | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B ajustado (v1) | 0,8B (aprox.) | No disponible | 0,807 | No disponible | Referenciado en la model card |
+| Laya ajustado v2 | No disponible | No disponible | 0,797 | No disponible | Referenciado en la model card |
+| XGBoost (línea base) | No aplica | No aplica | 0,502 | No disponible | No disponible |
 
-| Modelo | Tipo | Parámetros | F1 macro (chartes vistas) | F1 macro (chartes no vistas) | F1 macro (chartes a mano) | Licencia |
-|---|---|---|---|---|---|---|
-| qwen-ft-v2 (esta ficha) | Ajuste de Qwen3.5-2B | 2,27 B | 0,993 | 0,972 | 0,805 | Apache 2.0 |
-| qwen-ft | Ajuste de Qwen3.5-0.8B | no disponible (base 0,8 B) | 0,807 | 0,793 | 0,589 | no disponible |
-| laya-ft-v2 | Ajuste de «Laya» v2 | no disponible | 0,797 | 0,740 | 0,553 | no disponible |
-| reglas | Sistema determinista | no aplica | 0,334 | 0,407 | 0,462 | no aplica |
-| xgboost | Clasificador tabular | no aplica | 0,502 | 0,458 | 0,441 | no aplica |
-
-La ventaja de qwen-ft-v2 es clara en los tres regímenes, especialmente en chartes vistas y no vistas; en chartes escritas a mano la ventaja se reduce (0,805 frente a 0,553 de laya-ft-v2) y su tasa de fuga del 29,2 % obliga a usarlo en modo combinado con reglas, que la rebaja al 5,5 %.
+La comparación se limita a las líneas base evaluadas por el autor; no se dispone de datos de modelos externos de moderación con salida estructurada equivalentes.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo está entrenado y evaluado en francés; no hay evidencia de transferencia a castellano ni a otros idiomas.
-- No procesa imágenes: la calidad de sus decisiones depende por completo de la precisión del OCR y del detector de objetos que generen el `state` JSON.
-- Fuga de casos sensibles en chartes escritas a mano: el modelo por sí solo deja pasar el 29,2 % de los casos que deberían protegerse. Debe desplegarse en modo combinado con reglas deterministas (fuga resultante del 5,5 %).
-- Generalización limitada a plantillas: las chartes «no vistas» de la evaluación están escritas con el mismo estilo de plantilla que las de entrenamiento; una charte redactada libremente por un streamer será más difícil de interpretar.
-- Riesgo de alucinación en la interfaz: aunque la salida es tipada, el modelo parte de un LLM generativo, por lo que conviene validar el esquema de respuesta y no confiar en la salida sin comprobación estructural.
-- Calibración degradada en modo combinado: la ECE sube de 0,005 a 0,272 en chartes vistas al combinar con reglas, de modo que las probabilidades del sistema combinado no deben interpretarse como calibradas.
-- Sesgos: no se documenta ningún análisis de sesgos por parte del autor; al ser un modelo de moderación, los falsos positivos pueden afectar de forma desigual a determinados contenidos o creadores.
-- Trazabilidad y reproducibilidad: el repositorio no publica detalles de hiperparámetros, composición del dataset ni proceso de ajuste, lo que dificulta auditar el comportamiento.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el modelo base Qwen3.5-2B puede arrastrar condiciones propias de su licencia original; conviene verificarlas antes de un despliegue comercial.
-- Adopción nula: cero descargas y cero «likes» en el momento de redactar la ficha, sin comunidad que haya validado los resultados de forma independiente.
-- Coste medio por decisión: la unidad de la métrica no está especificada en la model card, por lo que las cifras de coste solo sirven para comparar aproximaciones entre sí, no para estimar presupuesto real.
+- Solo procesa texto: no ve la imagen, decide a partir de un estado JSON (texto OCR, objeto detectado, carta y contexto).
+- Idioma limitado al francés; no se garantiza comportamiento en castellano u otros idiomas.
+- Las cartas no vistas proceden de las mismas plantillas de estilo que el entrenamiento; una carta redactada libremente por un streamer es más difícil de interpretar.
+- En cartas escritas a mano, el modelo por sí solo deja pasar el 29,2 % de los casos a proteger; en producción debe combinarse con reglas deterministas (fuga combinada del 5,5 %).
+- Riesgo de alucinación en la interpretación de cláusulas ambiguas de la carta; la calibración empeora en cartas manuales (ECE de 0,187 frente a 0,005 en cartas vistas).
+- Licencia Apache 2.0: permite uso comercial, pero no se documentan garantías ni limitaciones adicionales del autor.
+- Sin datos publicados sobre sesgos, contexto máximo ni cuantizaciones compatibles; conviene validar en el dominio concreto antes de producción.
+- El modelo depende del formato exacto del `state` JSON y de las preguntas tipadas; cambios en el esquema pueden degradar los resultados.
 
 ## Enlaces
 
@@ -151,5 +123,3 @@ La ventaja de qwen-ft-v2 es clara en los tres regímenes, especialmente en chart
 - Dataset de entrenamiento: https://huggingface.co/datasets/MissawB/irl-guard-decisions-v2
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
 - Unsloth Studio: https://unsloth.ai
-
-Nota sobre la búsqueda web: los resultados devueltos (páginas de Fortnite en jeuxvideo.com y hilos del foro alemán tutorials.de) no guardan relación con el modelo, por lo que no se incluyen. No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

@@ -2,86 +2,102 @@
 
 ## Resumen
 
-El modelo SOCAL-IRC-v3-6 es un clasificador de imágenes basado en EfficientNetV2 Small, desarrollado por Irvine Ranch Conservancy (IRC) de Orange County, California, y redistribuido por Addax Data Science para su integración con la plataforma AddaxAI. Está diseñado para identificar 18 clases de especies animales a partir de imágenes de cámaras trampa, una herramienta clave para el monitoreo ecológico automatizado. El modelo se entrenó con el framework MEWC (Monitoring-Research IRC Species Classification) y alcanza una precisión global del 96,9% y un F1 macro de 0,966 en un conjunto de prueba retenido de 3.669 imágenes.
+SOCAL-IRC-v3-6 es un modelo de clasificación de imágenes de fauna, no un modelo de lenguaje. Lo desarrolla Irvine Ranch Conservancy (IRC), una organización de conservación del condado de Orange (California), y Addax Data Science lo redistribuye en este repositorio para facilitar su integración en la plataforma AddaxAI. El modelo resuelve un problema acotado: clasificar imágenes de cámaras trampa en 18 clases de especies (o categorías de interés) para el seguimiento de biodiversidad en el sur de California.
 
-La relevancia de este modelo radica en su aplicación directa en conservación y gestión de fauna: permite convertir fotografías de cámaras trampa en datos ecológicos estructurados sin intervención manual. Al estar licenciado bajo CC BY-NC 4.0, su uso está restringido a fines no comerciales, lo que lo hace accesible para investigación y proyectos de conservación. El repositorio en Hugging Face incluye los pesos originales, un script de inferencia para TensorFlow y un mapeo de taxonomías resuelto contra GBIF.
+Técnicamente es un clasificador de visión por computador basado en EfficientNetV2 Small a una resolución de entrada de 384x384, entrenado con el framework MEWC (Monitoring and Estimation of Wildlife with Cameras) y serializado en formato Keras. No es un transformer generativo: no produce texto, no admite instrucciones y no tiene ventana de contexto en el sentido de los LLM. Su valor está en la precisión sobre un dominio concreto: según el README del desarrollador, alcanza un 96,9% de exactitud global y un F1 macro de 0,966 sobre un conjunto de test reservado de 3.669 imágenes.
 
-## Especificaciones técnicas
+El repositorio tiene un tamaño de 0,1 GB, 44 descargas y ninguna interacción social, lo que refleja su naturaleza de artefacto de nicho para pipelines de ecología y monitorización de fauna. La licencia CC BY-NC 4.0 limita el uso comercial, algo crítico si se pretende desplegar en producción.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNetV2 Small (entrada 384x384 píxeles) |
-| Parametros totales | no disponible (EfficientNetV2 Small ≈ 24M, no confirmado) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija de 384x384) |
-| Tipos de cuantizacion | no disponible (pesos en formato Keras .keras) |
-| Idiomas soportados | no aplica (clasificación de imágenes, sin texto) |
-| Licencia | CC BY-NC 4.0 (no comercial) |
-| Formato de pesos | Keras .keras (TensorFlow) |
+| Arquitectura | EfficientNetV2 Small (CNN), framework MEWC, Keras 3.3.3 |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificador de imágenes, entrada 384x384 px) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (clasificación visual; nombres de clase en inglés, emitidos en minúsculas) |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | Keras (`IRC.Species.Classification.Model.keras`), backend TensorFlow |
+| Clases de salida | 18 |
+| Resolución de entrada | 384x384 |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea EfficientNetV2 Small, una arquitectura convolutional eficiente que equilibra precisión y coste computacional mediante bloques MBConv y Fused-MBConv. La entrada es una imagen de 384x384 píxeles, resolución superior a la estándar de 224x224, lo que permite capturar detalles finos de las especies. El entrenamiento se realizó con el framework MEWC, una herramienta específica para clasificación de especies en cámaras trampa, que gestiona el etiquetado, el aumento de datos y la validación. Se entrenaron 18 clases, cuyos nombres se emiten en minúsculas y siguen el orden alfabético del LabelEncoder de scikit-learn, no el orden de la tabla de entrenamiento.
+El modelo es un clasificador de imágenes basado en EfficientNetV2 Small, una CNN con bloques de convolución fusionada y atención ligera, entrenada con el framework MEWC del propio desarrollador. La entrada se fija a 384x384 píxeles y la cabeza de clasificación produce 18 salidas correspondientes a las clases de especies del proyecto. El artefacto se distribuye como fichero Keras nativo (Keras 3.3.3) con backend TensorFlow, y el repositorio incluye además `inference.py` con una implementación de `ModelInference` para AddaxAI.
 
-No se ha publicado información detallada sobre el número de imágenes de entrenamiento, la composición del dataset ni el proceso de optimización (si se usó fine-tuning desde pesos preentrenados de ImageNet). El archivo de pesos `IRC.Species.Classification.Model.keras` es el asset original de la versión v3.6.1 del repositorio GitHub del desarrollador, con hash SHA-256 `9ca887db2dac4067a532465e6cc18e71320639123c2a3d2d8bb42ce8ba1af6af`, lo que garantiza que no ha sido modificado.
+No se dispone de información sobre el volumen de tokens o imágenes de entrenamiento, la composición exacta del dataset, el uso de aumentación de datos ni si hubo ajuste fino posterior. El único dato de evaluación publicado es el del conjunto de test reservado (3.669 imágenes, 96,9% de exactitud y F1 macro 0,966). Un detalle relevante para la integración: el fichero `class_list.yaml` conserva el orden de la tabla de entrenamiento de `mewc-train`, que no coincide con los índices de salida del modelo; las salidas siguen el orden alfabético de los nombres de clase (codificación de scikit-learn), y así lo interpretan `inference.py` y `mewc-predict`. Ignorar esto produce un mapeo de etiquetas incorrecto.
 
 ## Capacidades
 
-- Clasificación de 18 clases de especies animales a partir de imágenes de cámaras trampa.
-- Inferencia sobre fotografías individuales o lotes de imágenes, con soporte para script de Python (`inference.py`) que implementa la interfaz ModelInference de AddaxAI.
-- Mapeo de clases a taxonomías (taxonomy.csv) resuelto contra GBIF, lo que facilita la integración en árboles de filtrado ecológico.
-- Salida con etiquetas de clase en minúsculas y orden alfabético, coherente con el formato de lectura de mewc-predict.
-- Compatible con el ecosistema de AddaxAI para procesamiento de imágenes de vida silvestre (cámaras trampa, videos).
-- No incluye capacidades de procesamiento de lenguaje natural, tool calling, agentes ni razonamiento multi-paso; es un modelo puramente discriminativo de visión.
+- Clasificación de imágenes de cámaras trampa en 18 clases de especies o categorías definidas por el proyecto.
+- Salida de etiquetas en minúsculas, alineadas con el orden alfabético de las clases.
+- Integración con AddaxAI mediante `inference.py` (backend TensorFlow).
+- Mapeo taxonómico de clases a GBIF a través de `taxonomy.csv`, para el árbol de filtros de AddaxAI.
+- No soporta generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni modo de pensamiento.
+- No procesa audio ni vídeo de forma nativa (solo imágenes estáticas).
 
 ## Casos de uso
 
-- Monitoreo de biodiversidad en reservas naturales: el modelo procesa automáticamente miles de imágenes de cámaras trampa para censar especies presentes en el área, reduciendo horas de revisión manual.
-- Estudios de ocupación y abundancia de fauna: los resultados de clasificación alimentan modelos estadísticos de ocupación (p. ej., occupancy models) para estimar distribuciones y tamaños poblacionales.
-- Detección de especies invasoras o en riesgo: al clasificar en tiempo real, permite alertar sobre la presencia de especies no nativas o amenazadas, facilitando intervenciones de gestión.
-- Evaluación de impacto ambiental: antes y después de obras o perturbaciones, el modelo compara la composición de especies en imágenes para medir cambios en la comunidad faunística.
-- Educación y divulgación científica: las clasificaciones automáticas pueden usarse para generar reportes visuales y material didáctico sobre la fauna local.
-- Integración en pipelines de ciencia ciudadana: organizaciones que recopilan fotos de cámaras trampa pueden usar el modelo para etiquetar automáticamente las imágenes antes de la validación por expertos, acelerando la curación de datos.
+- Monitorización de biodiversidad con cámaras trampa: el modelo clasifica automáticamente las imágenes capturadas en campo en las 18 clases del proyecto, sustituyendo la revisión manual de miles de fotos y reduciendo el coste de los estudios de fauna.
+- Procesamiento por lotes en pipelines de AddaxAI: al estar empaquetado con `inference.py` y `taxonomy.csv`, se puede encadenar en flujos existentes de AddaxAI para clasificar carpetas enteras de imágenes y agregar resultados por especie.
+- Estudios de ocupación y abundancia relativa: las etiquetas por imagen permiten calcular índices de frecuencia de detección por especie y por periodo, útiles en informes de conservación.
+- Investigación académica en ecología: sirve como línea base reproducible (pesos sin modificar, hash sha256 documentado) para comparar clasificadores de fauna en el sur de California.
+- Filtrado previo en proyectos de ciencia ciudadana: descarta imágenes vacías o sin fauna de interés antes de la validación humana, acelerando la curación de datasets.
+- Prototipado de sistemas de alerta temprana: combinado con un sistema de transmisión de cámaras, puede señalar detecciones de especies concretas para revisión prioritaria por parte de gestores de conservación.
 
 ## Benchmarks y rendimiento
 
-El desarrollador reporta resultados sobre un conjunto de prueba retenido de 3.669 imágenes:
+Datos publicados por el desarrollador en el README, sobre un conjunto de test reservado de 3.669 imágenes:
 
 | Metrica | Valor |
 |---|---|
-| Precisión global | 96,9% |
+| Exactitud global | 96,9% |
 | F1 macro | 0,966 |
+| Numero de clases | 18 |
+| Resolucion de entrada | 384x384 |
 
-No se han publicado comparaciones con otros modelos de clasificación de especies en la información disponible. Estos números provienen del README del desarrollador y se refieren a la versión v3.6.1 del modelo.
+No se han publicado resultados comparativos con otros modelos de clasificación de fauna en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del archivo de pesos: 0.1 GB (repo completo), lo que indica un modelo ligero, adecuado para inferencia en CPU.
-- VRAM estimada: con EfficientNetV2 Small y entrada 384x384, se estima un uso de memoria de entre 1 y 2 GB en FP32, dependiendo del batch size. No se han publicado mediciones exactas.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (p. ej., NVIDIA GTX 1650, RTX 3050) puede ejecutar la inferencia con batch pequeño. Para procesamiento masivo, una GPU de 8 GB (RTX 3070, RTX 2080) permite batches mayores y mayor throughput.
-- En CPU: es viable para inferencia en lotes pequeños (menos de 10 imágenes por segundo en hardware moderno), pero para grandes volúmenes se recomienda GPU.
-- Opciones de despliegue: el script `inference.py` proporciona una implementación lista para usar con backend TensorFlow. También puede integrarse en servicios como TensorFlow Serving, o exportarse a TFLite para despliegue en edge devices.
-- Latencia y throughput: no se han publicado mediciones oficiales. Como referencia, EfficientNetV2 Small a 384x384 suele procesar ~50-100 imágenes por segundo en una GPU moderna (p. ej., RTX 3090) con batch de 32, pero estos valores son estimaciones.
+- VRAM estimada: no disponible con precisión; EfficientNetV2 Small a 384x384 es un modelo ligero, probablemente inferior a 2 GB en FP32 para inferencia por lotes pequeños, pero no hay medición publicada.
+- GPU recomendadas: cualquier GPU con soporte TensorFlow/CUDA; para lotes grandes se recomiendan A100 o H100, aunque el modelo no las requiere.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU para volúmenes moderados, aunque no hay cifras confirmadas.
+- Opciones de despliegue: TensorFlow/Keras nativo, script `inference.py` de AddaxAI; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de clasificación de especies de cámaras trampa en la información proporcionada. Existen alternativas comerciales y académicas como MegaDetector (de Microsoft, enfocado en detección de animales/vehículos/personas) o modelos de Wildlife Insights, pero no se conocen métricas equivalentes para una comparación rigurosa. Se recomienda evaluar el modelo en el conjunto de datos propio antes de seleccionarlo.
+| Modelo | Arquitectura | Clases | Resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SOCAL-IRC-v3-6 | EfficientNetV2 Small (MEWC) | 18 | 384x384 | CC BY-NC 4.0 | Hugging Face (AddaxAI) |
+| Megadetector | Detector de objetos (CNN) | Detección genérica de fauna | variable | Licencia abierta (ver repositorio) | GitHub |
+| Modelos MEWC genéricos | EfficientNet / otras CNN | variable según entrenamiento | variable | variable | GitHub (zaandahl/mewc) |
+
+La comparación directa con Megadetector no es equivalente: Megadetector detecta animales de forma genérica, mientras que este modelo clasifica especies concretas de un dominio geográfico limitado. No se dispone de benchmarks cruzados publicados.
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: el uso comercial está prohibido. Cualquier aplicación con fines lucrativos requiere permiso explícito del titular de los derechos (Irvine Ranch Conservancy).
-- Especialización geográfica: el modelo fue entrenado con datos de la reserva de Irvine Ranch (California, EE. UU.). Puede presentar menor precisión en otras regiones con fauna diferente o condiciones de iluminación/vegetación distintas.
-- Número limitado de clases: solo 18 especies. No reconoce otras especies presentes en el área ni especies de otras zonas.
-- Riesgo de sesgo en los datos de entrenamiento: no se ha publicado información sobre la distribución de clases ni posibles desequilibrios, lo que podría afectar a clases raras.
-- Sin capacidad de explicabilidad: al ser una red convolucional profunda, no ofrece explicaciones sobre qué características visuales condujeron a la clasificación, lo que puede ser un problema en contextos científicos que requieren trazabilidad.
-- Dependencia de la calidad de imagen: las cámaras trampa pueden producir imágenes borrosas, con oclusiones o en condiciones de poca luz; el rendimiento en tales casos no está documentado.
-- Formato de pesos propietario: el archivo `.keras` requiere Keras 3.3.3 o compatible; la conversión a otros formatos (ONNX, TensorRT) no está documentada.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial; cualquier despliegue en producción con fines lucrativos requiere autorización del titular.
+- Dominio geográfico y taxonómico restringido: entrenado para el sur de California y 18 clases concretas; el rendimiento fuera de ese contexto no está validado.
+- Riesgo de clasificación errónea en imágenes de baja calidad, nocturnas, con oclusión o con especies no representadas en el entrenamiento.
+- El orden de las clases en `class_list.yaml` no coincide con los índices de salida; un mapeo incorrecto invalida los resultados silenciosamente.
+- No hay información publicada sobre sesgos demográficos, de iluminación o de sesgo por hábitat.
+- No es un modelo generativo: no admite prompts, instrucciones ni razonamiento; usarlo como tal producirá resultados sin sentido.
+- El repositorio es una redistribución; la responsabilidad sobre la licencia y la atribución recae en el usuario, que debe revisar los términos originales del desarrollador.
+- Sin métricas de calibración ni matrices de confusión publicadas, no se puede evaluar el rendimiento por clase individual.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Addax-Data-Science/SOCAL-IRC-v3-6
-- Repositorio GitHub del desarrollador (IRC): https://github.com/Monitoring-Research-IRC/irc-species-classification-model
+- Repositorio en Hugging Face: https://huggingface.co/Addax-Data-Science/SOCAL-IRC-v3-6
+- Repositorio del desarrollador: https://github.com/Monitoring-Research-IRC/irc-species-classification-model
+- Framework MEWC: https://github.com/zaandahl/mewc
 - Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
-- Citación del modelo: https://github.com/Monitoring-Research-IRC/irc-species-classification-model#citation
-- AddaxAI (plataforma de integración): https://addaxdatascience.com/addaxai/
-- Addax Data Science (sitio principal): https://addaxdatascience.com/
+- AddaxAI: https://addaxdatascience.com/addaxai/
+- Addax Data Science: https://addaxdatascience.com/

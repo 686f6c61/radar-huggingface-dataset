@@ -2,103 +2,97 @@
 
 ## Resumen
 
-`dreambooth-lora-sd15-ray-dog` es un adaptador LoRA de bajo rango entrenado con DreamBooth sobre Stable Diffusion 1.5 para personalizar el modelo base con un sujeto concreto (un perro llamado Ray). Lo desarrolla el usuario `yaryar78` y se publica como pesos de adaptador compatibles con la librería `diffusers`, no como un modelo completo. El problema que resuelve es el habitual en personalización de difusión: fijar la identidad visual de un sujeto específico mediante un token identificador (`sks`) sin reentrenar los 859,52 M de parámetros del U-Net, que permanecen congelados.
+`yaryar78/dreambooth-lora-sd15-ray-dog` es un adaptador LoRA de tipo DreamBooth entrenado sobre Stable Diffusion 1.5 para la personalizacion de un unico sujeto: el perro del autor, identificado mediante el token `sks`. No es un modelo de lenguaje ni un modelo fundacional, sino un conjunto de pesos de bajo rango (rango 16) inyectados en las capas de atencion del U-Net de SD 1.5, que permiten generar imagenes del sujeto concreto en contextos nuevos a partir de texto.
 
-La relevancia es acotada: se trata de un artefacto de demostración técnica vinculada al repositorio `vision-generative-models-survey`, con 0 descargas y 0 likes en el momento de la consulta, y un tamaño de repositorio de 0,0 GB. No es un modelo de propósito general ni compite con modelos de difusión modernos; su interés es como ejemplo reproducible de un pipeline DreamBooth + LoRA con configuración y métricas publicadas.
+El adaptador lo publica el usuario `yaryar78` como artefacto de demostracion del repositorio `vision-generative-models-survey`, una herramienta para entrenar y evaluar modelos generativos de vision. El entrenamiento se realizo en una unica NVIDIA RTX 4090 durante aproximadamente 0,24 horas (unos 14,5 minutos), con 2000 pasos, batch de 4 y resolucion 512x512, sobre el dataset `yaryar78/Ray_dog`.
 
-Técnicamente es un LoRA de rango 16 con 3,19 M de parámetros entrenables, entrenado a 512x512 durante 2000 pasos con batch size 4 en una RTX 4090 en 0,241 horas. El modelo base es Stable Diffusion 1.5, con pipeline `text-to-image` y licencia CreativeML OpenRAIL-M.
+Su relevancia es practica y metodologica: sirve como ejemplo reproducible de un pipeline DreamBooth + LoRA completo (config, logs de TensorBoard, metricas de perdida y codigo asociado a un commit concreto), y como caso de uso de personalizacion de difusion con requisitos de hardware muy modestos. El repositorio ocupa 0,0 GB y acumula 37 descargas, lo que lo situa en el terreno de los experimentos personales mas que en el de artefactos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre U-Net de Stable Diffusion 1.5 (difusión latente, transformer convolucional) |
-| Parametros totales | 3,19 M entrenables (LoRA) + 859,52 M congelados (U-Net) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image; sin ventana de contexto de tokens) |
-| Tipos de cuantizacion | No disponible (los pesos LoRA se cargan sobre el base en fp16; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | No disponible (los prompts dependen del codificador de texto CLIP del modelo base) |
-| Licencia | CreativeML OpenRAIL-M |
-| Formato de pesos | Pesos LoRA para `diffusers` (carga vía `load_lora_weights`); no se especifica safetensors explícitamente |
-| Rango LoRA | 16 |
-| Resolucion de entrenamiento | 512x512 |
-| Pasos de entrenamiento | 2000 |
-| Batch size | 4 |
-| Hardware de entrenamiento | NVIDIA GeForce RTX 4090 |
-| Tiempo de entrenamiento | 0,241 h |
-| Dataset | `yaryar78/Ray_dog` |
-| Prompt de instancia | `a photo of sks dog` |
-| Prior preservation | `a photo of a dog` |
+| Arquitectura | LoRA (low-rank adapters) sobre U-Net de Stable Diffusion 1.5 (difusion latente, text-to-image) |
+| Parametros totales | 3,19 M entrenables (LoRA); U-Net congelado de 859,52 M |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; sin ventana de contexto textual propia) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en precision de entrenamiento; la cuantizacion depende del pipeline base) |
+| Idiomas soportados | no disponibles (el prompt de instancia y el prior estan en ingles) |
+| Licencia | creativeml-openrail-m |
+| Formato de pesos | pesos de difusores compatibles con `diffusers` (`load_lora_weights`); no se especifica safetensors en la informacion disponible |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre las capas de atención del U-Net de Stable Diffusion 1.5 mediante descomposición de bajo rango (LoRA, rank 16). El U-Net base (859,52 M de parámetros) permanece congelado y solo se optimizan 3,19 M de parámetros del adaptador, lo que reduce drásticamente el coste de entrenamiento y el tamaño del artefacto. El codificador de texto y el VAE no se modifican.
+El adaptador aplica DreamBooth mediante LoRA sobre las capas de atencion del U-Net de Stable Diffusion 1.5. El U-Net permanece congelado (859,52 M de parametros) y solo se entrenan 3,19 M de parametros de bajo rango con rango 16. El entrenamiento usa el prompt de instancia `a photo of sks dog` y preservacion de prior con `a photo of a dog`, a 512x512, durante 2000 pasos con batch de 4, lo que da un total de 8000 imagenes procesadas.
 
-El entrenamiento sigue el esquema DreamBooth con preservación de clase previa: el prompt de instancia `a photo of sks dog` asocia el token raro `sks` al sujeto, mientras que el prompt de clase `a photo of a dog` actúa como regularización para mitigar el sobreajuste y la pérdida de diversidad. Se realizaron 2000 pasos con batch size 4 a 512x512, en una única RTX 4090 durante aproximadamente 14,5 minutos. Las pérdidas finales reportadas son 0,16488 (instancia), 0,13861 (priora) y 0,30349 (total). La configuración exacta está en `train_config.yaml` y los registros de TensorBoard en `runs/`. El código de entrenamiento procede del repositorio `vision-generative-models-survey` (commit `6d08430d96`).
+El dataset es `yaryar78/Ray_dog`, un conjunto de fotos del perro del autor. Las metricas finales registradas son `final_loss_instance` = 0,16488, `final_loss_prior` = 0,13861 y `final_loss` = 0,30349. El entrenamiento se ejecuto en una RTX 4090 en 0,241 horas. La configuracion exacta esta en `train_config.yaml` y los logs en `runs/`; el codigo corresponde al commit `6d08430d96` del repositorio `vision-generative-models-survey`. No se documentan innovaciones tecnicas adicionales (ni decodificacion especulativa, ni atencion lineal, ni tecnicas de destilacion).
 
 ## Capacidades
 
-- Generación de imágenes text-to-image condicionada por prompt, heredada de Stable Diffusion 1.5.
-- Personalización de sujeto: el token `sks` invoca la identidad visual del perro del dataset de entrenamiento.
-- Composición de escenas: el prompt de ejemplo (`a photo of sks dog on the beach, golden hour`) sugiere que el sujeto puede situarse en contextos nuevos manteniendo su identidad.
-- Control de intensidad del adaptador mediante `cross_attention_kwargs={"scale": ...}` para modular la fidelidad al sujeto frente a la flexibilidad creativa.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de modo de razonamiento (thinking mode), visión de entrada ni audio.
-- Capacidades multilingües: no documentadas; dependen del codificador CLIP del modelo base.
+- Generacion text-to-image de un sujeto concreto (el perro Ray) mediante el token identificador `sks` en el prompt.
+- Composicion del sujeto en escenas y estilos nuevos descritos en texto (por ejemplo, "on the beach, golden hour").
+- Control de la intensidad del adaptador mediante `cross_attention_kwargs={"scale": ...}` para evitar copiar demasiado las fotos de entrenamiento.
+- Personalizacion ligera: solo 3,19 M de parametros, lo que permite cargar y descargar el adaptador sobre el pipeline base sin reentrenar el U-Net.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo thinking: es exclusivamente un adaptador de generacion de imagenes.
+- Capacidades multilingues no documentadas; los prompts de entrenamiento estan en ingles y el modelo base SD 1.5 tiene un tokenizador CLIP entrenado mayoritariamente en ingles.
 
 ## Casos de uso
 
-- Generación de imágenes de mascota personalizada: usar el token `sks` en el prompt para producir al sujeto en escenas nuevas (playa, parque, estudio) sin reentrenar, útil para demos de personalización o pruebas de concepto.
-- Evaluación de pipelines DreamBooth + LoRA: el artefacto incluye configuración, métricas de pérdida y logs de TensorBoard, por lo que sirve como referencia reproducible para comparar hiperparámetros (rango, pasos, prior preservation).
-- Docencia y tutoriales de difusión: ejemplo mínimo (3,19 M de parámetros entrenables, 14,5 minutos en una RTX 4090) para explicar adaptadores de bajo rango sobre U-Net.
-- Pruebas de integración con `diffusers`: validar la carga de pesos LoRA con `load_lora_weights` y el ajuste de `scale` en pipelines de inferencia.
-- Investigación sobre sobreajuste en personalización: comparar la pérdida de instancia frente a la de priora y estudiar el equilibrio entre fidelidad al sujeto y diversidad.
-- Generación de material gráfico para prototipos: ilustraciones rápidas de un sujeto concreto en contextos variados, siempre con revisión humana por la licencia y la calidad limitada del base.
+- Personalizacion de mascotas para ilustracion: cargar el adaptador sobre SD 1.5 y generar al perro en escenas ficticias (playa, estudio, nieve) usando el token `sks`, aprovechando que el LoRA solo anade 3,19 M de parametros al pipeline.
+- Prueba de concepto de DreamBooth + LoRA: usar el repositorio como referencia reproducible (config, logs de TensorBoard, metricas de perdida y commit de codigo) para validar un pipeline de personalizacion antes de escalar a otros sujetos.
+- Generacion de material promocional para mascotas: crear imagenes del animal en contextos de marca (juguetes, accesorios) con un coste de entrenamiento de unos 15 minutos en una RTX 4090.
+- Docencia y talleres de difusion: demostrar el efecto del rango LoRA, la preservacion de prior y la escala del adaptador sobre la fidelidad al sujeto, con metricas concretas de perdida.
+- Integracion en flujos `diffusers`: cargar el adaptador con `pipe.load_lora_weights` en scripts de Python o servicios de generacion de imagenes bajo demanda, dado su tamano reducido.
+- Experimentacion con control de similitud: ajustar `scale` entre 0,5 y 0,9 para equilibrar fidelidad al sujeto y creatividad en la composicion, un caso util para estudiar el sobreajuste en LoRAs de sujeto unico.
+- Prototipado de avatares o mascotas virtuales: generar variaciones del sujeto para videojuegos o contenido en redes, siempre que la licencia CreativeML OpenRAIL-M lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de entrenamiento:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento:
 
 | Metrica | Valor |
 |---|---|
 | final_loss_instance | 0,16488 |
 | final_loss_prior | 0,13861 |
 | final_loss | 0,30349 |
+| Pasos de entrenamiento | 2000 |
+| Batch size | 4 |
+| Resolucion | 512x512 |
+| Tiempo de entrenamiento | 0,241 h (RTX 4090) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no documentada; al cargar sobre Stable Diffusion 1.5 en fp16 se requiere el espacio del modelo base más el adaptador LoRA (que añade solo 3,19 M de parámetros). En la práctica, Stable Diffusion 1.5 en fp16 ocupa del orden de varios GB de VRAM, aunque el autor no publica una cifra concreta.
-- GPU recomendadas: el autor entrenó en una NVIDIA GeForce RTX 4090; para inferencia, cualquier GPU con VRAM suficiente para Stable Diffusion 1.5 en fp16 debería servir, pero no se especifican modelos concretos.
-- GPU de consumo: cabe en GPUs de consumo con VRAM suficiente para SD 1.5; no se detalla la lista exacta.
-- Opciones de despliegue: `diffusers` con `StableDiffusionPipeline` y `load_lora_weights` (método documentado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador anade solo 3,19 M de parametros; el coste dominante es el pipeline SD 1.5 en fp16, aproximadamente 4-6 GB de VRAM en funcion de la resolucion y del uso de attention slicing.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090); el entrenamiento se realizo en una RTX 4090 en 0,241 h.
+- Cabe en GPU consumer: si, en la mayoria de tarjetas con 6-8 GB de VRAM; tambien es viable en CPU con latencias mucho mayores.
+- Opciones de despliegue: `diffusers` con `StableDiffusionPipeline` y `load_lora_weights`; tambien es compatible con entornos que carguen LoRAs de SD 1.5 (por ejemplo, interfaces de difusion que acepten adaptadores). No se documenta soporte especifico para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dreambooth-lora-sd15-ray-dog | 3,19 M LoRA + 859,52 M U-Net congelado | No aplica | Sin benchmarks publicados; pérdidas de entrenamiento reportadas | CreativeML OpenRAIL-M | Hugging Face, 0 descargas |
-| Stable Diffusion 1.5 (base) | ~860 M U-Net + VAE + CLIP | No aplica | Benchmarks de difusión ampliamente publicados (no incluidos aquí) | CreativeML OpenRAIL-M | Hugging Face, ampliamente usado |
-| Otros LoRA DreamBooth sobre SD 1.5 | Variable (según rango) | No aplica | Depende del entrenamiento | Habitualmente CreativeML OpenRAIL-M | Hugging Face, comunidad |
+| dreambooth-lora-sd15-ray-dog | LoRA DreamBooth sobre SD 1.5 | 3,19 M entrenables (U-Net 859,52 M congelado) | no aplica | creativeml-openrail-m | Hugging Face, 37 descargas |
+| stable-diffusion-v1-5 | Modelo base de difusion | ~860 M (U-Net) | no aplica | creativeml-openrail-m | Hugging Face |
+| Otros LoRAs DreamBooth de sujeto unico sobre SD 1.5 | Adaptadores LoRA | del orden de millones de parametros | no aplica | variable (habitualmente creativeml-openrail-m) | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo de este adaptador con alternativas concretas; la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: el adaptador solo aporta el sujeto `sks`; no mejora las capacidades generales de generación del modelo base.
-- Riesgo de sobreajuste: con 2000 pasos y rango 16, las salidas pueden copiar las fotos de entrenamiento; el autor recomienda reducir `scale` (por ejemplo, 0,7) si ocurre.
-- Sesgos: no documentados; hereda los sesgos del dataset `yaryar78/Ray_dog` y de Stable Diffusion 1.5.
-- Alucinación visual: como todo modelo de difusión, puede generar anatomías o texturas inconsistentes, especialmente en contextos complejos.
-- Idiomas: no documentados; los prompts dependen del codificador CLIP del base, con mejor rendimiento en inglés.
-- Licencia: CreativeML OpenRAIL-M impone restricciones de uso (prohibición de usos dañinos y obligación de incluir las restricciones en redistribuciones); revisar antes de uso comercial.
-- Madurez: 0 descargas y 0 likes, creado y actualizado el 2026-11-24; sin validación comunitaria ni demos publicadas.
-- Sin datos de cuantización ni de despliegue en entornos de producción.
+- Es un adaptador de un unico sujeto: no generaliza a otros perros ni a otras categorias; el token `sks` esta sobreajustado al perro Ray.
+- Riesgo de sobreajuste y copia de las fotos de entrenamiento; la propia model card recomienda bajar la escala del LoRA (`scale` 0,7) si las salidas se parecen demasiado al dataset.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomias, texturas o composiciones incoherentes, especialmente en prompts complejos o fuera de distribucion.
+- Sesgos conocidos: hereda los sesgos del modelo base SD 1.5 y del dataset de fotos del autor (pocas imagenes, un solo individuo, iluminacion y encuadres limitados).
+- Limitaciones de idioma: los prompts de entrenamiento estan en ingles; el rendimiento con prompts en castellano no esta documentado y probablemente sea inferior.
+- Restricciones de licencia: CreativeML OpenRAIL-M impone restricciones de uso (prohibicion de usos daninos y obligacion de propagar la licencia a derivados); conviene revisar los terminos antes de un uso comercial.
+- Caveat para produccion: el repositorio no incluye evaluacion cuantitativa de calidad de imagen (FID, CLIP score, similitud al sujeto) ni pruebas de robustez; las 37 descargas y la ausencia de likes indican que no ha sido validado por la comunidad.
+- El tamano del repositorio figura como 0,0 GB, lo que sugiere que los pesos pueden no estar completamente subidos o que el redondeo oculta el tamano real; verificar antes de integrarlo en un pipeline.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yaryar78/dreambooth-lora-sd15-ray-dog
 - Dataset: https://huggingface.co/datasets/yaryar78/Ray_dog
 - Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Repositorio de código: https://github.com/yar78/vision-generative-models-survey
+- Repositorio de codigo: https://github.com/yar78/vision-generative-models-survey
 - Commit de entrenamiento: https://github.com/yar78/vision-generative-models-survey/commit/6d08430d968b0178d6c27d9e3a0ebca8a3556788

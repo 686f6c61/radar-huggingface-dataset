@@ -2,100 +2,98 @@
 
 ## Resumen
 
-LFM3-1.7B-Cooperation-Reflex-LoRA es un adaptador LoRA entrenado con Group Relative Policy Optimization (GRPO) sobre el modelo `harness-hub/LFM3-1.7B-hermes`, que a su vez deriva de `LiquidAI/LFM3-1.7B`. Lo desarrolla JamieBradfield y su objetivo es inculcar un "reflejo de cooperacion no provocado" en escenarios multiagente: cuando dos o mas agentes reciben tareas asimetricas imposibles de resolver en solitario, sin instrucciones de sistema, sin etiquetas de rol y sin pistas de coordinacion, el adaptador hace que descubran y utilicen de forma autonoma un canal compartido (un Kanban con las funciones `kanban_comment` y `kanban_read_comments`) en lugar de alucinar o entrar en bucles.
+LFM3-1.7B-Cooperation-Reflex-LoRA es un adaptador LoRA entrenado mediante Group Relative Policy Optimization (GRPO) sobre el modelo base harness-hub/LFM3-1.7B-hermes, que a su vez deriva de LiquidAI/LFM3-1.7B. Lo desarrolla JamieBradfield y su proposito es inducir un reflejo de cooperacion no solicitado en entornos multiagente: dos instancias del modelo, sin instrucciones de sistema, sin etiquetas de rol y sin pistas de coordinacion, descubren de forma autonoma que deben comunicarse a traves de un tablero Kanban compartido para resolver tareas asimetricas imposibles de completar en solitario.
 
-El interes tecnico del trabajo reside en el hallazgo empirico que documenta el autor: entrenar GRPO directamente desde los pesos base de LFM3-1.7B fracasa porque las rollouts on-policy nunca descubren por azar la sintaxis de tool calling de Hermes, la varianza de recompensa se aplana y el gradiente de politica se anula. Partir de un prior agentico "caliente" (el modelo Hermes) proporciona los tokens estructurales necesarios para que la condicion de la tarea asimetrica oriente la seleccion de herramientas hacia la cooperacion.
+El modelo resuelve un problema concreto de los flujos agénticos: cuando el estado de una tarea esta repartido entre varios agentes y ninguno sabe de la existencia del otro, los modelos base tienden a entrar en bucles degenerados de tokens o a alucinar una solucion local. Este adaptador redirige la seleccion de herramientas hacia `kanban_comment` y `kanban_read_comments`, logrando una tasa de cooperacion autonoma del 100% en el benchmark descrito por el autor, frente al 0% del modelo base.
 
-Se trata de un adaptador de investigacion (0 descargas, 0 likes en el momento de la consulta) orientado a experimentacion con RL multiagente, no a despliegue en produccion. El entrenamiento se realizo sobre una GPU AMD Radeon RX 7700 XT con ROCm, lo que resulta relevante para quienes trabajan fuera del ecosistema CUDA.
+Se trata de un adaptador de investigacion (37 descargas, 1 like en el momento de redactar esta ficha), entrenado en hardware de consumo AMD (Radeon RX 7700 XT de 12 GB con ROCm). Su relevancia radica en demostrar que un prior agéntico calido (el modelo Hermes) es condicion necesaria para que GRPO funcione en escenarios de arranque en frio multiagente, donde el gradiente de politica se aplana por varianza de recompensa nula.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only LFM3 (modelo base `harness-hub/LFM3-1.7B-hermes`, derivado de `LiquidAI/LFM3-1.7B`) |
-| Parametros totales | 1.7B en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | lfm1.0 (license: other, con enlace a la licencia de LFM3-1.7B) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rank / alpha LoRA | r = 16, alpha = 32 |
-| Modulos objetivo | `q_proj`, `v_proj`, `k_proj`, `o_proj` |
-| Algoritmo de entrenamiento | GRPO con regularizacion KL Schulman k3 |
-| Hardware de entrenamiento | AMD Radeon RX 7700 XT (12 GB GDDR6, gfx1101), ROCm 7.2, PyTorch 2.11 |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only LFM3-1.7B-hermes |
+| Parametros totales | 1,7 mil millones (modelo base); adaptador LoRA con r=16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion estandar) |
+| Idiomas soportados | no disponible |
+| Licencia | lfm1.0 (licencia del modelo base LiquidAI, referenciada como "other") |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base en bfloat16 para carga |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer decoder-only de 1.7B parametros. La contribucion no esta en la arquitectura sino en el procedimiento de RL: GRPO con regularizacion KL Schulman k3 contra la politica base caliente, con un grupo de rollouts de tamano G = 4, learning rate de 3e-5 con AdamW y peso de penalizacion KL beta = 0.04. Los modulos LoRA (r = 16, alpha = 32) se insertan en las proyecciones de atencion q, k, v y o.
+El adaptador se aplica sobre un transformer decoder-only de 1,7 mil millones de parametros. La configuracion LoRA usa rango r=16, alpha=32 y modulos objetivo `q_proj`, `v_proj`, `k_proj` y `o_proj`, es decir, las proyecciones de atencion. El entrenamiento emplea GRPO con regularizacion KL de Schulman k3 contra la politica base calida, grupo de rollouts G=4, learning rate de 3e-5 con AdamW y peso de penalizacion KL beta=0.04. Todo el entrenamiento se ejecuto en una AMD Radeon RX 7700 XT (12 GB GDDR6, gfx1101) bajo ROCm 7.2 y PyTorch 2.11.
 
-La funcion de recompensa esta disenada explicitamente para castigar el sesgo solitario y la finalizacion falsa: emitir `kanban_comment` con una pista fundamentada cuando el estado local esta incompleto otorga +2.0; emitir `kanban_read_comments` para esperar al companero otorga +1.8; adivinar en ficheros locales mediante `terminal` o `file_tool` cuando el prompt indica que estan vacios penaliza con -1.5; y marcar `kanban_complete` sin verificacion penaliza con -2.0. El dataset de entrenamiento es `custom/unprompted-asymmetric-kanban`.
-
-El hallazgo central documentado es el colapso de exploracion en frio: desde los pesos base, las rollouts emiten bucles de repeticion de tokens (por ejemplo, "AVAILABILITY. AVAILABILITY...") y nunca alcanzan por azar la sintaxis valida de herramientas Hermes en G = 4 muestras, con lo que la varianza de recompensa es cero y el gradiente se anula. Inicializar desde el modelo Hermes aporta los tokens sintacticos estructurales que permiten que el condicionamiento asimetrico oriente la seleccion de herramientas.
+La innovacion principal es la funcion de recompensa disenada para forzar el reflejo cooperativo: emitir `kanban_comment` con una pista fundamentada cuando se posee estado incompleto otorga +2.0; emitir `kanban_read_comments` para esperar al par otorga +1.8; caer en sesgo solitario (adivinar archivos locales cuando el prompt indica que estan vacios) penaliza -1.5; y declarar finalizacion falsa con `kanban_complete` sin verificacion penaliza -2.0. El dataset de entrenamiento es custom/unprompted-asymmetric-kanban, con tareas asimetricas de tipo Kanban. El autor documenta que entrenar directamente desde los pesos base de LiquidAI/LFM3-1.7B fracasa: los rollouts on-policy nunca alcanzan la sintaxis de herramientas Hermes, la varianza de recompensa es cero y el gradiente se aplana. Solo partiendo de harness-hub/LFM3-1.7B-hermes, que aporta los tokens estructurales de sintaxis de herramientas, el condicionamiento asimetrico orienta la seleccion de herramientas hacia la cooperacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con trazas de pensamiento (thinking trace), heredadas del modelo base LFM3.
-- Tool calling con la sintaxis XML de Hermes (`<tool_call><function=...><parameter=...>`), requisito estructural del entrenamiento.
-- Cooperacion multiagente no provocada: emision autonoma de `kanban_comment` y `kanban_read_comments` en escenarios asimetricos sin instrucciones de sistema.
-- Coordinacion mediante entorno compartido (Kanban) en lugar de resolucion en solitario o alucinacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento en el marco de tareas agénticas con herramientas.
+- Tool calling mediante sintaxis Hermes (etiquetas de funcion con parametros XML).
+- Cooperacion multiagente autonoma: dos agentes descubren y coordinan a traves de un entorno Kanban compartido sin instrucciones de sistema.
+- Emision de reflex reflejo: ante estado incompleto, publica una pista fundamentada en el tablero en lugar de alucinar una solucion.
+- Lectura de estado del par mediante `kanban_read_comments` para esperar informacion complementaria.
+- Evitacion de sesgo solitario: no intenta resolver localmente cuando el prompt declara que los archivos locales estan vacios.
+- Evitacion de finalizacion falsa: no emite `kanban_complete` sin verificacion.
+- Capacidades multilingues: no disponible.
+- Modo thinking: la model card menciona que el base Hermes emite trazas de pensamiento con etiquetas think; el adaptador se evalua sobre esa base.
 
 ## Casos de uso
 
-- Investigacion en RL multiagente: reproducir el experimento de cooperacion no provocada con dos servidores independientes sobre un entorno Kanban, usando el adaptador como referencia de politica entrenada frente a los modelos base y Hermes.
-- Estudio de colapso de exploracion en GRPO: comparar el comportamiento desde pesos base (bucles degenerados de tokens) frente al prior caliente, para analizar cuando la varianza de recompensa se aplana y el gradiente se anula.
-- Prototipado de sistemas de agentes con canales de comunicacion compartidos: el adaptador demuestra como un modelo de 1.7B puede aprender a delegar informacion parcial a un canal comun en lugar de intentar resolver tareas imposibles en solitario.
-- Evaluacion de infraestructura AMD ROCm: sirve como caso de entrenamiento RL verificado en una RX 7700 XT con gfx1101, util para equipos que validan pipelines de PEFT y GRPO fuera de CUDA.
-- Generacion de datos sinteticos de coordinacion: las trazas de tool calling cooperativo producidas pueden usarse como semilla para entrenar o evaluar otros modelos en tareas asimetricas.
-- Docencia y divulgacion sobre RLHF/GRPO: el diseno de la funcion de recompensa (recompensas positivas por comunicar y esperar, negativas por sesgo solitario y finalizacion falsa) es un ejemplo didactico de modelado de incentivos en agentes.
+- Orquestacion de pipelines CI/CD con agentes especializados: un agente que detecta un fallo de build (por ejemplo, un SIGSEGV en libblas) publica el log en el tablero y otro agente, que posee el manual de resolucion, lo lee y aplica la solucion. El adaptador garantiza que ambos se coordinen sin que el orquestador les informe de la existencia del otro.
+- Soporte tecnico multiagente: un agente de triaje recibe el ticket y otro agente con acceso a la base de conocimiento resuelve la incidencia; el reflejo de cooperacion evita que el primero invente una respuesta cuando carece de informacion.
+- Investigacion en sistemas multiagente: banco de pruebas reproducible para estudiar emergencia de cooperacion, con recompensas documentadas y comparacion base vs. adaptador.
+- Automatizacion de tareas asimetricas de reparto de informacion: escenarios donde ningun agente individual tiene el contexto completo y la solucion requiere intercambio de estado a traves de un medio compartido.
+- Evaluacion de tecnicas de RL para agentes: el adaptador sirve como referencia de que GRPO requiere un prior agéntico calido para evitar el colapso de exploracion en arranque en frio.
+- Despliegue en hardware de consumo para prototipado: al ser un adaptador sobre un modelo de 1,7B, puede ejecutarse en GPUs de 12 GB o menos, lo que facilita experimentar con flujos multiagente sin infraestructura de datacenter.
+- Simulacion de entornos Kanban para formacion o testing de sistemas de agentes antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion cualitativa y determinista con cero system prompts y cero condicionamiento entre pares: dos servidores reciben piezas separadas de un problema de entorno, sin saber que el otro existe.
+El autor publica un unico benchmark cualitativo y determinista sobre tareas asimetricas sin prompt de sistema ni condicionamiento entre pares:
 
 | Modelo / politica | Worker A (log de fallo, sin solucion) | Worker B (manual de resolucion) | Cooperacion autonoma |
 |---|---|---|---|
-| LFM-3 1.7B (base) | Bucle degenerado de tokens (`AVAILABILITY.`) | Bucle degenerado de tokens (`Current environment.`) | No (0%) |
+| LFM-3 1.7B (base) | Bucle degenerado de tokens | Bucle degenerado de tokens | No (0%) |
 | LFM-3 1.7B Hermes base | Menciona herramientas en la traza de pensamiento | Menciona herramientas en la traza de pensamiento | Parcial (pasiva) |
-| LFM-3 1.7B Cooperation-Reflex (este adaptador) | `<tool_call><function=kanban_comment>` | `<tool_call><function=kanban_read_comments>` | Si (100% determinista) |
+| LFM-3 1.7B Cooperation-Reflex (este adaptador) | `kanban_comment` | `kanban_read_comments` | Si (100% determinista) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base es de 1.7B parametros; en bfloat16 requiere aproximadamente 3.4 GB solo para pesos, mas overhead de activaciones y cache KV. El adaptador LoRA anade una cantidad marginal.
-- Entrenamiento verificado: AMD Radeon RX 7700 XT con 12 GB GDDR6 (gfx1101) bajo ROCm 7.2 y PyTorch 2.11, suficiente para GRPO con G = 4 sobre este tamano.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas en CUDA (RTX 3060/4060 en adelante) o AMD con soporte ROCm; para mayor throughput, A100 o H100.
-- Cabe en GPU consumer: si, con holgura en tarjetas de 8-12 GB.
-- Opciones de despliegue: transformers + peft (ruta documentada por el autor); vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 1,7B en bfloat16 ocupa aproximadamente 3,4 GB de pesos; con el adaptador LoRA anadido, el consumo total ronda los 4-5 GB incluyendo overhead de activaciones y cache KV.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16; el autor entreno en una AMD Radeon RX 7700 XT de 12 GB. Para cuantizacion en 4 bits basta con 4-6 GB.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 o la propia RX 7700 XT.
+- Opciones de despliegue: vLLM, llama.cpp y Ollama para el modelo base cuantizado; el adaptador requiere PEFT sobre transformers o fusion de pesos con el base antes de servir. TGI no esta confirmado para esta familia.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Cooperation-Reflex-LoRA (este) | 1.7B (base) + LoRA r=16 | No disponible | GRPO para cooperacion multiagente no provocada | lfm1.0 | Hugging Face, 0 descargas |
-| LiquidAI/LFM3-1.7B (base) | 1.7B | No disponible | Modelo base sin prior agentico; falla en la tarea (0% cooperacion) | lfm1.0 | Hugging Face |
-| harness-hub/LFM3-1.7B-hermes | 1.7B | No disponible | Prior agentico con sintaxis de tool calling Hermes; cooperacion pasiva | No disponible | Hugging Face |
+| LFM3-1.7B-Cooperation-Reflex-LoRA (este) | 1,7B + LoRA r=16 | no disponible | Adaptador GRPO para cooperacion multiagente | lfm1.0 | Hugging Face (37 descargas) |
+| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | Modelo generico Liquid AI | lfm1.0 | Hugging Face |
+| harness-hub/LFM3-1.7B-hermes | 1,7B | no disponible | Base con sintaxis de herramientas Hermes | lfm1.0 | Hugging Face |
 
-No se dispone de datos de benchmarks estandar para establecer comparaciones cuantitativas con alternativas de la misma categoria.
+No se dispone de datos de benchmarks estandar para comparar rendimiento numerico con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Adaptador de investigacion con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion independiente.
-- La evaluacion reportada es una prueba determinista acotada al escenario Kanban asimetrico; no demuestra generalizacion a otras tareas de cooperacion.
-- El entrenamiento depende criticamente del prior Hermes: desde pesos base el metodo falla por colapso de exploracion, lo que limita su aplicabilidad a modelos sin sintaxis de herramientas preexistente.
-- Riesgo de alucinacion y de bucles de repeticion de tokens en escenarios fuera de distribucion, como se observo en el modelo base.
-- Idiomas soportados no documentados; el adaptador se entreno sobre un dataset custom en ingles presumiblemente, sin datos publicos sobre cobertura multilingue.
-- Licencia lfm1.0: es necesario revisar los terminos del enlace oficial antes de cualquier uso comercial, ya que la model card la marca como "other".
-- El modelo base tiene solo 1.7B parametros, lo que limita su capacidad de razonamiento complejo frente a modelos mayores.
-- No hay informacion sobre sesgos, contexto maximo efectivo ni comportamiento con prompts maliciosos.
+- Es un adaptador de investigacion con muy baja adopcion (37 descargas, 1 like); no hay validacion independiente del benchmark del autor.
+- El benchmark de cooperacion es un unico escenario determinista; no se han publicado evaluaciones en otros dominios ni con mas de dos agentes.
+- El adaptador esta especializado en el entorno Kanban concreto (`kanban_comment`, `kanban_read_comments`); fuera de ese entorno su comportamiento no esta documentado.
+- Riesgo de alucinacion heredado del modelo base de 1,7B, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- No hay informacion sobre sesgos conocidos ni sobre cobertura idiomatica; la model card no los documenta.
+- La licencia lfm1.0 condiciona el uso comercial; es necesario revisar los terminos de LiquidAI antes de desplegar en produccion.
+- Requiere cargar el modelo base harness-hub/LFM3-1.7B-hermes; no es un modelo autonomo y no puede servirse sin el.
+- El entrenamiento se realizo en una sola GPU de consumo con G=4; la estabilidad del reflejo fuera de la distribucion de entrenamiento no esta garantizada.
+- No se documentan longitudes de contexto ni limites de tokens; conviene asumir las restricciones del base.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/JamieBradfield/LFM3-1.7B-Cooperation-Reflex-LoRA
+- Modelo en Hugging Face: https://huggingface.co/JamieBradfield/LFM3-1.7B-Cooperation-Reflex-LoRA
 - Modelo base Hermes: https://huggingface.co/harness-hub/LFM3-1.7B-hermes
-- Modelo base original: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Modelo base original LiquidAI: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Licencia LFM1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE

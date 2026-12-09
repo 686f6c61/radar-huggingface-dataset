@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Baby-Mutant-Gorilla-1.0 es un modelo de lenguaje de tipo mezcla de expertos (MoE) publicado por el usuario Samarth123456789 en Hugging Face. Se construye sobre el tronco denso de un modelo denominado Qwen3.8-27B y se empaqueta como GGUF con la arquitectura `qwen35moe`, incorporando un parche de bucle virtual que reproduce las capas del decodificador 24 a 39 con un residual amortiguado. El modelo cuenta con 95.348.678.144 parametros totales segun los datos de safetensors del repositorio.
+Baby-Mutant-Gorilla-1.0 es un modelo de lenguaje experimental publicado por el usuario Samarth123456789 en Hugging Face. Se trata de un ensamblaje de tipo Mixture-of-Experts (MoE) de cuatro expertos construido sobre el tronco denso de un supuesto Qwen3.8-27B, empaquetado como GGUF con arquitectura declarada `qwen35moe`. El modelo incorpora una innovacion poco habitual: un "bucle virtual" que reproduce las capas 24-39 dos veces con un residual amortiguado, anadiendo profundidad computacional sin incrementar el numero de parametros.
 
-La propuesta tecnica mas singular es el denominado "virtual-loop patch": una modificacion en C++ que se aplica sobre llama.cpp para reejecutar un subconjunto de capas del decodificador, manteniendo estados KV y Gated DeltaNet en ranuras logicas aisladas para cada pasada. El modelo se distribuye principalmente en un unico artefacto GGUF de 78,24 GiB (Tier1-Flagship) con cuantizacion mixta Q6_K/Q8_0/F32, ademas de un sidecar LoRA de identidad opcional y una matriz de importancia para cuantizacion.
+Con 95.348.678.144 parametros totales, el modelo declara aproximadamente 61.120 millones de parametros activos por token mediante enrutamiento top-2 sobre cuatro expertos enrutados, mas un experto compartido por capa. Se publican dos variantes de cuantizacion: Tier1-Flagship (78,24 GiB, 7,05 BPW) orientada a maxima precision y Tier2-STEM (47,48 GiB, 4,28 BPW) optimizada para velocidad en tarjetas de 48 GB.
 
-Es relevante ahora por su caracter experimental: demuestra una via poco habitual de "escalado por bucle" sobre un tronco denso en lugar de escalado por parametros, y porque el autor publica resultados de evaluacion verificados (aunque modestos) comparando contra la linea base densa, incluyendo un tier Tier2-STEM que decidio no publicar por no superar el criterio de calidad en codigo. El modelo esta orientado a ingles y a inferencia local en llama.cpp.
+El modelo es relevante como artefacto de investigacion sobre tecnicas de ensamblaje de expertos y reutilizacion de capas, pero el propio autor advierte que se trata de un experimento con suites de evaluacion muy reducidas (30 y 24 prompts) y que no debe interpretarse como un modelo de frontera. La licencia es "other" y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre tronco denso Qwen3.8-27B, empaquetada como `qwen35moe`; parche de bucle virtual sobre capas 24..39 |
-| Parametros totales | 95.348.678.144 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de lanzamiento usa `-c 4096`) |
-| Tipos de cuantizacion | GGUF con receta mixta: Q6_K (expertos/embd/head), Q8_0 (attn/ssm/shexp), F32 (routers/norms); matriz de importancia `imatrix.dat` |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer MoE con bucle virtual (arquitectura GGUF `qwen35moe`), tronco denso de 64 capas |
+| Parametros totales | 95.348.678.144 (95,35B) |
+| Parametros activos | Aproximadamente 61,12B por token (top-2 routing); 68,45B enrutados en cuatro expertos, 17,11B en expertos compartidos, 9,78B en atencion/DeltaNet/embeddings |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Tier1 con Q6_K, Q8_0 y F32; Tier2 con IQ4_XS, IQ3_S, IQ3_XXS, Q6_K, Q8_0 y F32 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | other |
-| Formato de pesos | GGUF (artefacto principal); sidecar LoRA en GGUF; parche C++ `.patch` |
+| Formato de pesos | GGUF (dos ficheros: Tier1-Flagship y Tier2-STEM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un tronco denso de 27B (Qwen3.8-27B) y se reconfigura como mezcla de expertos de cuatro expertos, empaquetado con la arquitectura `qwen35moe`. La innovacion central es el bucle virtual: un parche en C++ (`bmg_rerouted_loop_fixed.patch`, acotado a `src/ggml/common/include/tools`) que reproduce las capas del decodificador 24 a 39 con un residual amortiguado y una senal de contraste denominada LoopCD. Los estados KV y Gated DeltaNet usan ranuras logicas aisladas por pasada, de modo que cada reejecucion no contamina el estado de las demas. El bucle se controla con hiperparametros expuestos por CLI (`--loop-start`, `--loop-end`, `--loop-alpha`, `--loop-router-penalty`, `--loopcd-omega`, `--loopcd-margin`, `--loop-pass1-topk`).
+El modelo parte de un tronco denso normalizado a 64 capas de solo texto (atribuido a Qwen3.8-27B, con 26,90B parametros) y le anade cuatro expertos enrutados procedentes de BAAI/AREX-2, sabicap/sabi-noema y Qwen3.8-Queen-27B, mas el propio tronco. El ensamblaje usa tamano oculto 5120, `moe_intermediate_size` de 17408 y un experto compartido por capa. La innovacion central es el bucle virtual sobre las capas 24-39: se realizan dos pasadas sobre un bloque de 16 capas con peso residual amortiguado (`--loop-alpha 0.40`), una extrapolacion contrastiva LoopCD sobre el estado oculto (`--loopcd-omega 0.35`, `--loopcd-margin 0.25`) y una penalizacion de router (0.20) que impide que la segunda pasada reseleccione el experto top-1 de la primera. La primera pasada enruta top-1; un experimento con top-2 en la pasada 1 regreso en codigo (6/10 frente a 8/10) y fue descartado.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La model card menciona una matriz de importancia de 80 fragmentos con cobertura 192/192 de expertos (minimo 64,95%) usada para la cuantizacion, y un estado de tamano objetivo (`bmg.bpw_state`) para el tier de 47,5g. Los GGUF publicados se declaran "identity-clean": los 64 tensores de atencion verifican con `max_abs = 2.980e-08` contra el tronco denso. El Tier2-STEM (47,48 GiB) se construyo y evaluo pero no se publica por quedar por debajo del criterio de calidad en codigo.
+Los pesos fisicos siguen siendo 64 capas, pero los modulos de memoria asignan 80 ranuras logicas de KV/DeltaNet para que ambas pasadas no compartan estado recurrente. El bucle esta implementado como un parche C++ acotado (`bmg_rerouted_loop_fixed.patch`, 70 KB) restringido a los directorios `src/`, `ggml/`, `common/`, `include/` y `tools/`. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; el proceso descrito es de ensamblaje y cuantizacion, no de entrenamiento desde cero. La calibracion de cuantizacion uso una imatrix de 80 fragmentos (aproximadamente 40K tokens; 46% codigo, 22% herramientas/JSON, 22% STEM, 10% prosa) con cobertura de 192/192 tensores de expertos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento con modo de esfuerzo configurable (`reasoning_effort` acepta `xhigh`, `medium`, `low`) y presupuesto de razonamiento (`reasoning budget`) ajustable.
-- Uso de herramientas y function calling: la evaluacion incluye un conjunto de 10 prompts de herramientas.
-- Razonamiento multi-paso y agentes: el modo de bucle virtual y el pensamiento extendido estan pensados para tareas de varios pasos.
-- Codigo: evaluado en un conjunto de 10 prompts de programacion, con variacion de ±1-2 entre ejecuciones.
-- STEM y razonamiento profundo: el autor reporta una ganancia estable de +1 en la compuerta estandar.
-- Capacidad de identidad opcional mediante sidecar LoRA (`identity-lora-v2-moe.gguf`), no integrado en los GGUF principales.
-- Plantilla de chat Jinja (`chat_template.jinja`) con soporte de `enable_thinking` para desactivar el razonamiento.
-- No se mencionan capacidades de vision ni audio.
+- Generacion de texto conversacional en ingles, con modo de razonamiento interno (etiquetas think) que consume tokens antes de la respuesta final.
+- Razonamiento STEM: el autor reporta una mejora estable de +1 acierto sobre el tronco denso en la suite de 30 prompts (8/10 frente a 7/10).
+- Generacion de codigo, incluyendo codigo con tests, aunque con variabilidad entre ejecuciones (±1-2 aciertos) y sensibilidad a la cuantizacion en la variante Tier2.
+- Tool calling y function calling: paridad con el modelo base en las suites medidas, con fallos concentrados en diferencias estrictas de formato de argumentos.
+- Razonamiento multi-paso (multi-hop STEM) evaluado en el slice duro de 24 prompts.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se declaran capacidades de vision, audio ni otros modos.
 
 ## Casos de uso
 
-- Asistente de codigo en local: con presets de temperatura 0,2-0,6 y `max_tokens` 1280, el modelo puede integrarse en un flujo de autocompletado o revision de codigo en una estacion de trabajo con GPU de 48 GB, aprovechando el modo de razonamiento `medium`/`low`.
-- Razonamiento STEM profundo: con `reasoning_effort` en `xhigh` y presupuesto de 1024-1536 tokens, es adecuado para problemas matematicos o cientificos donde el autor reporta la ganancia mas estable frente a la linea base.
-- Agentes con uso de herramientas: el conjunto de evaluacion de herramientas (6/10 en la compuerta) sugiere uso en pipelines de agentes que encadenan llamadas a funciones, siempre con validacion externa.
-- Despliegue en servidor con llama.cpp: el ejemplo de lanzamiento en una A40 de 48 GB con perfil de offload de 42 GB demuestra que puede servirse como endpoint compatible (`endpoints_compatible`) en infraestructura de gama media.
-- Experimentacion en investigacion: el parche de bucle virtual y los hiperparametros expuestos permiten estudiar el efecto del reuso de capas sobre calidad y coste, comparando contra el tronco denso.
-- Prototipado de chat conversacional en ingles: con `enable_thinking` desactivado y temperatura 0,7, top_p 0,80, puede servir respuestas rapidas en un asistente de dominio acotado.
-- Evaluacion comparativa de tecnicas de escalado: util como referencia para medir si el escalado por bucle supera al denso en tareas concretas bajo una compuerta determinista.
+- Experimentacion en investigacion sobre MoE y reutilizacion de capas: el modelo sirve como banco de pruebas para estudiar el efecto del bucle virtual y del enrutamiento top-2 sobre calidad y coste computacional, gracias a que el parche C++ y las recetas de cuantizacion estan documentados.
+- Razonamiento STEM asistido en local: con la variante Tier2-STEM en una GPU de 48 GB se obtiene un modelo de 95B con velocidad 1,78 veces mayor que Tier1, adecuado para resolver problemas conceptuales de fisica, matematicas o ingenieria donde la latencia importa.
+- Generacion de codigo con verificacion obligatoria: el modelo puede producir funciones y tests, pero el flujo de trabajo realista exige ejecutar tests unitarios en CI para filtrar los fallos de sintaxis que el autor reconoce en la variante Tier2.
+- Prototipado de agentes con tool calling: al mantener paridad con el tronco denso en llamadas a herramientas, puede integrarse en pipelines de agentes para tareas de formato JSON y seleccion de funciones, aceptando que los errores de argumentos estrictos requeriran validacion posterior.
+- Evaluacion comparativa de cuantizaciones GGUF: las dos recetas publicadas (7,05 BPW y 4,28 BPW) permiten medir en primera persona el impacto de la precision en un modelo MoE con bucle, un caso poco comun en la literatura abierta.
+- Despliegue educativo y demos: con llama.cpp u otro runtime compatible con GGUF y el parche incluido, sirve para demostrar tecnicas de ensamblaje de expertos en cursos o talleres, siempre que se presente como artefacto de investigacion y no como producto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (compuerta determinista, temperatura 0, `max_tokens` 1280):
+Resultados propios del autor, deterministicos (temperatura 0, top_p 1, max-tokens 1280, timeout 600). Suite de 30 prompts (10 codigo / 10 herramientas / 10 STEM):
 
-| Suite | Codigo | Herramientas | STEM |
+| Modelo | Codigo | Herramientas | STEM |
 |---|---|---|---|
-| Linea base densa Qwen3.8-27B | 9/10 | 6/10 | 7/10 |
-| Tier1-Flagship ejecucion 1 | 9/10 | 6/10 | 8/10 |
-| Tier1-Flagship ejecucion 2 | 7/10 | 6/10 | 8/10 |
-| Tier1-Flagship steerA | 7/10 | 6/10 | 8/10 |
+| Qwen3.8-27B denso (referencia, 26,9B) | 9/10 | 6/10 | 7/10 |
+| Tier1-Flagship (95,4B), ejecucion 1 | 9/10 | 6/10 | 8/10 |
+| Tier1-Flagship (95,4B), ejecucion 2 | 7/10 | 6/10 | 8/10 |
+| Tier1-Flagship (95,4B), steerA | 7/10 | 6/10 | 8/10 |
+| Tier2-STEM (95,4B), control | 8/10 | 6/10 | 7/10 |
 
-| Rebanada dura validada (24 prompts, 8/8/8) | Codigo | Herramientas | STEM |
+Slice duro validado de 24 prompts (8 codigo verificados por ejecucion / 8 herramientas estrictas / 8 STEM multi-hop):
+
+| Modelo | Codigo | Herramientas | STEM |
 |---|---|---|---|
-| Linea base densa | 4/8 | 5/8 | 7/8 |
-| Tier1-Flagship | 4/8 | 5/8 | 7/8 |
+| Qwen3.8-27B denso (26,9B) | 4/8 | 5/8 | 7/8 |
+| Tier1-Flagship (95,4B) | 4/8 | 5/8 | 7/8 |
 
-Rendimiento medido en A40 (48 GB, perfil de offload de 42 GB, 47 capas de expertos no bucle en RAM del host): 41.661 MiB de VRAM, 4,07 tok/s en decodificacion y 13,5 tok/s en prefill. El autor indica que `q8_0` en KV es neutro, que la cache MoE y `--load-mode none` empeoran el rendimiento, y que el sidecar MTP de borrador no puede combinarse con `--bmg-loop`.
+El autor indica que los resultados en GPQA Diamond y LiveCodeBench no se midieron por coste (100-140 horas de GPU en una A40) y que cualquier tabla al respecto seria una hipotesis, no un dato. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto Tier1-Flagship pesa 78,24 GiB; con perfil de offload de 42 GB se midieron 41.661 MiB de VRAM en una A40, dejando 47 capas de expertos no bucle en RAM del host.
-- GPU recomendadas: A40 de 48 GB (medida por el autor); GPU con 80 GB (A100/H100) permitirian menos offload y mayor throughput; no hay mediciones publicadas para estas.
-- GPU de consumo: no cabe completo en GPU consumer; requeriria offload masivo a RAM y el rendimiento caeria muy por debajo de los 4,07 tok/s medidos.
-- Opciones de despliegue: llama.cpp / `llama-server` con el parche de bucle virtual aplicado; el modelo es compatible con endpoints. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: 4,07 tok/s decode y 13,5 tok/s prefill en A40 con el perfil de 42 GB; el prefill es el cuello de botella practico.
-- Nota: el bucle virtual y el sidecar MTP son mutuamente excluyentes; la decodificacion especulativa no esta disponible con este modelo.
+- VRAM estimada: Tier1-Flagship ocupa 78,24 GiB en disco y no cabe completa en una GPU de 48 GB; el autor indica que 47 capas de expertos se descargan a RAM del host en ese escenario, con la penalizacion de velocidad correspondiente. Tier2-STEM ocupa 47,48 GiB y esta disenada para caber en una tarjeta de 48 GB.
+- GPU recomendadas: el autor cita una A40 para sus pruebas. Para Tier1 completa se necesitan aceleradores con 80 GB o mas (A100 80GB, H100 80GB); para Tier2, tarjetas de 48 GB (A6000, L40S, RTX 6000 Ada). No se documentan pruebas en GPUs de consumo.
+- GPU de consumo: no hay datos que confirmen que ninguna de las dos variantes quepa en GPUs consumer de 24 GB o menos; el tamano de los ficheros lo hace inviable sin offloading agresivo a RAM.
+- Opciones de despliegue: llama.cpp con el parche C++ incluido (`bmg_rerouted_loop_fixed.patch`), dado que la arquitectura `qwen35moe` con bucle virtual no es estandar. No se mencionan vLLM, TGI ni Ollama como compatibles.
+- Latencia y throughput: el autor afirma que Tier2-STEM es 1,78 veces mas rapida que Tier1 en su configuracion, sin cifras absolutas de tokens por segundo. No hay mas datos de rendimiento disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Baby-Mutant-Gorilla-1.0 | 95,3B totales | no disponible | other | GGUF en HF | MoE con bucle virtual sobre tronco denso; evaluacion propia limitada |
-| Tronco denso Qwen3.8-27B (linea base) | 27B | no disponible | no disponible | no disponible en esta ficha | Referencia de comparacion usada por el autor; el modelo bucle no supera de forma clara en codigo/herramientas |
-| Tier2-STEM (mismo autor) | no disponible | no disponible | other | no publicado | Construido y evaluado pero retenido por no cumplir el criterio en codigo |
+| Baby-Mutant-Gorilla-1.0 | 95,35B | ~61,12B | no disponible | other | GGUF en Hugging Face |
+| Qwen3.8-27B denso (tronco base) | 26,9B | 26,9B | no disponible | no disponible en la informacion | Referenciado por el autor |
+| BAAI/AREX-2 (experto de origen) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3.8-Queen-27B (experto de origen) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos verificables de otros modelos comparables de la misma categoria en la informacion proporcionada; la comparativa se limita a la linea base densa y al tier no publicado del mismo autor.
+En las suites propias del autor, Baby-Mutant-Gorilla-1.0 Tier1 iguala o supera ligeramente al tronco denso en STEM (+1 en 30 prompts) y empata en el slice duro, pero no supera al base en codigo ni en herramientas. La comparacion con modelos de frontera de tamano similar no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se detallan los terminos; es imprescindible revisar las condiciones antes de cualquier uso comercial.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Evaluacion muy limitada: 30 prompts y una rebanada dura de 24, sin benchmarks estandar (MMLU, HumanEval, GSM8K) publicados.
-- El rendimiento en codigo varia ±1-2 entre ejecuciones y parte de los fallos son truncamientos a 1280 tokens dentro del pensamiento, no errores de logica.
-- En la rebanada dura el modelo esta a la par del denso (4/8, 5/8, 7/8), sin mejora demostrada.
-- Riesgo de alucinacion no cuantificado; el autor no publica tasas de factualidad.
-- Requiere un parche C++ especifico sobre llama.cpp; no es un GGUF estandar desplegable sin modificaciones.
-- El sidecar de identidad no esta integrado en los GGUF; la identidad de completado en bruto es solo un campo de advertencia.
-- El bucle virtual no es combinable con decodificacion especulativa (MTP).
-- Throughput bajo (4,07 tok/s decode en A40) y dependencia de offload a RAM del host.
-- Repositorio con 0 descargas y 0 likes; sin validacion de la comunidad.
+- Artefacto de investigacion: el autor describe el modelo como "research artifact" con suites de evaluacion de 30 y 24 prompts, sin resultados en benchmarks estandar, por lo que las afirmaciones de capacidad deben tratarse con cautela.
+- Alucinacion: no se documentan medidas especificas de mitigacion; al ser un ensamblaje de expertos sin entrenamiento conjunto declarado, el riesgo de respuestas incoherentes o inventadas no esta cuantificado.
+- Codigo no fiable sin tests: el autor advierte explicitamente que los resultados de codigo deben verificarse con tests unitarios; en Tier2 la cuantizacion a ~3 bpw puede romper la sintaxis.
+- Truncamiento en razonamiento: con el limite de 1280 tokens, varias respuestas de codigo se cortaron dentro de las etiquetas think; se recomienda un limite de 1536-2048 tokens para codigo.
+- Idioma: solo se declara soporte de ingles; no hay evaluacion multilingue.
+- Licencia "other": no se especifican los terminos exactos, por lo que el uso comercial requiere contactar con el autor o revisar el repositorio antes de desplegar.
+- Compatibilidad: requiere el parche C++ propietario sobre llama.cpp; no funciona con runtimes estandar sin el, lo que complica el despliegue en produccion y la actualizacion de dependencias.
+- Identidad: los GGUF son "identity-clean" y el modelo puede no identificarse correctamente como Baby-Mutant-Gorilla sin el LoRA lateral opcional de 21 MB.
+- Rendimiento en hardware limitado: Tier1 con 47 capas en RAM del host es lenta en tarjetas de 48 GB; no hay datos de latencia absoluta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Samarth123456789/baby-mutant-gorilla-1.0
-- No se han encontrado en la informacion proporcionada otros enlaces (papers, blogs, repositorios o demos) distintos del anterior.
+- Tronco base referenciado: https://huggingface.co/Qwen/Qwen3.8-27B (referencia citada por el autor, no verificada)
+- Experto de origen: https://huggingface.co/BAAI/AREX-2 (referencia citada por el autor)
+- Experto de origen: https://huggingface.co/sabicap/sabi-noema (referencia citada por el autor)
+- Experto de origen: https://huggingface.co/Qwen/Qwen3.8-Queen-27B (referencia citada por el autor)

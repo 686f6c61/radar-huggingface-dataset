@@ -2,85 +2,101 @@
 
 ## Resumen
 
-`EmperiusG/sa-tax-assistant-lora` es un adaptador LoRA publicado en Hugging Face por el usuario EmperiusG. Se trata de un ajuste fino (fine-tuning) mediante PEFT sobre el modelo base `Qwen/Qwen3.5-4B`, orientado a generacion de texto conversacional. El nombre del repositorio sugiere un proposito de asistencia fiscal ("tax assistant"), aunque la model card no documenta explicitamente el dominio, los datos de entrenamiento ni los objetivos del ajuste.
+SA Tax Assistant es un adaptador LoRA (QLoRA, r=16) entrenado sobre el modelo base Qwen/Qwen3.5-4B para responder preguntas sobre el impuesto sobre la renta de Sudafrica correspondiente al ejercicio fiscal 2026/27. Lo desarrolla el autor independiente EmperiusG y esta publicado en Hugging Face bajo licencia Apache 2.0. El adaptador no busca ser un modelo de conocimiento tributario autonomo, sino un componente de un sistema con herramientas: espera un protocolo de tool calling concreto (busqueda en un indice de documentacion oficial de SARS y Treasury, mas una calculadora fiscal) y un system prompt especifico definidos en el repositorio GitHub del proyecto.
 
-El artefacto publicado no es un modelo completo, sino un conjunto de pesos de adaptador LoRA en formato safetensors con un tamano de repositorio de 0,1 GB, lo que es coherente con un adaptador de bajo rango sobre un modelo de aproximadamente 4 000 millones de parametros. Para utilizarlo es necesario cargar primero el modelo base `Qwen/Qwen3.5-4B` y aplicar despues el adaptador mediante la libreria `peft` (version 0.21.2 segun la model card).
+El problema que aborda es el de la fiabilidad numerica y la trazabilidad en dominios regulados: el adaptador esta entrenado para buscar la fuente oficial, invocar la calculadora para cada cifra, citar la seccion normativa en la que se apoya, declarar incertidumbre cuando no esta seguro y rechazar peticiones improcedentes o fuera de alcance. Sobre un conjunto de test congelado de 338 preguntas, el sistema con el adaptador y herramientas alcanza un 78,4% de acierto global y un 85,6% de respuestas con todas las cifras clave correctas, frente al 52,7% y 70,8% del modelo base con las mismas herramientas.
 
-La relevancia de esta ficha es limitada por la escasez de documentacion: la model card es practicamente la plantilla por defecto de Hugging Face, sin secciones completadas. No se declaran licencia, idiomas, datos de entrenamiento, hiperparametros ni resultados de evaluacion. Cualquier uso en produccion requeriria una validacion independiente por parte del integrador.
+Es relevante ahora por dos motivos: demuestra que un adaptador pequeno (repo de 0,1 GB) entrenado con QLoRA en GPUs T4 gratuitas de Kaggle puede mejorar de forma sustancial el comportamiento de un modelo de 4B en una tarea vertical concreta, y porque publica una evaluacion con conjunto de test aislado y limpieza de near-duplicates, algo poco habitual en adaptadores de nicho. El alcance declarado cubre personas fisicas, fondos de jubilacion y el regimen two-pot, inversiones, trusts, sociedades y pequenas empresas, IVA basico, asesoria corporativa (grupos, operaciones, transfronterizo, allowances), regimenes sectoriales (mineria, construccion, farmaceutica, servicios financieros) y capital privado y entidades sin animo de lucro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (modelo base Qwen/Qwen3.5-4B) |
-| Parametros totales | No disponible (adaptador de 0,1 GB; el modelo base ronda los 4 000 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-4B, no declarada en la model card) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador LoRA) |
-| Libreria | peft 0.21.2, transformers |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline | text-generation |
+| Arquitectura | LoRA (QLoRA, r=16) sobre transformer decoder-only Qwen/Qwen3.5-4B |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base es de 4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-4B) |
+| Tipos de cuantizacion | QLoRA en entrenamiento (cuantizacion del base); formatos de inferencia no disponibles |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT; libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) segun la tecnica descrita en el paper arXiv:1910.09700, referenciado en las etiquetas del repositorio. LoRA congela los pesos del modelo base e introduce matrices de bajo rango entrenables en determinadas capas, lo que reduce drasticamente el numero de parametros a entrenar y el espacio de almacenamiento necesario. En este caso, el adaptador ocupa 0,1 GB, coherente con un rango bajo sobre un modelo de ~4B.
+El adaptador es un LoRA de rango 16 entrenado con QLoRA sobre Qwen/Qwen3.5-4B, un transformer decoder-only de 4.000 millones de parametros. El entrenamiento se realizo sobre aproximadamente 1.700 conversaciones con uso de herramientas, compuestas por tres fuentes: conversaciones de calculo generadas a partir de plantillas (con las cifras producidas por la calculadora fiscal, no inventadas), respuestas redactadas por Gemini a partir de la base de conocimiento, y ejemplos de conducta (declinar peticiones improcedentes, expresar incertidumbre, citar secciones). El entrenamiento se ejecuto en las GPUs T4 gratuitas de Kaggle.
 
-El modelo base es `Qwen/Qwen3.5-4B`, un transformer decoder-only de la familia Qwen. No obstante, la model card no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplicaron tecnicas de RLHF o DPO, ni los hiperparametros del ajuste (rango, alpha, capas objetivo, tasa de aprendizaje, epocas). Tampoco se documenta el regimen de precision (fp16, bf16, etc.) ni la infraestructura de computo utilizada. Toda esta informacion figura como "More Information Needed" en la model card original.
+El proceso de construccion del dataset incluyo una precaucion metodologica destacable: ninguna pregunta del conjunto de test se uso en entrenamiento y se eliminaron los near-duplicates de las preguntas de test. El adaptador no incorpora innovaciones arquitectonicas propias; su valor esta en el condicionamiento del comportamiento (tool use obligatorio para cifras, citacion de fuentes, abstencion calibrada) y en la integracion con un harness externo de retrieval y calculadora. El autor declara que el modelo se construyo con asistencia de IA (Claude).
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3.5-4B y potencialmente especializada en dominio fiscal segun el nombre del repositorio.
-- Ajuste de bajo rango aplicable sobre el modelo base mediante `peft`, lo que permite combinarlo con otras tecnicas o adaptadores.
-- Capacidades multilingues: no documentadas en el adaptador; dependen del modelo base.
-- Soporte de tool calling / function calling: no documentado en el adaptador; depende del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo thinking, vision o audio: no documentado.
-- Cualquier capacidad especifica del ajuste fiscal: no verificable sin evaluacion independiente.
+- Generacion de texto y respuesta a preguntas sobre fiscalidad de la renta sudafricana (ejercicio 2026/27).
+- Tool calling: invocacion de busqueda en un indice de documentacion oficial (SARS, Treasury) y de una calculadora fiscal para cada cifra.
+- Citacion de la seccion normativa en la que se basa la respuesta.
+- Declaracion explicita de incertidumbre y abstención cuando la informacion no es concluyente.
+- Rechazo de peticiones improcedentes o fuera de alcance (conduct examples).
+- Razonamiento multi-paso dentro del flujo de agente (buscar, calcular, citar, responder).
+- Cobertura tematica amplia dentro del dominio: personas fisicas, jubilacion y two-pot, inversiones, trusts, sociedades, pequenas empresas, IVA basico, asesoria corporativa, regimenes sectoriales, capital privado y non-profits.
+- Capacidades multilingues: solo ingles declarado; no se documenta soporte de otros idiomas.
+- No se documentan capacidades de vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Asistencia fiscal conversacional: el adaptador se aplicaria sobre Qwen3.5-4B para responder consultas sobre normativa fiscal, presumiblemente en el contexto de Arabia Saudi (por el prefijo "sa" del identificador). Requiere validacion con fuentes oficiales antes de cualquier uso real.
-- Prototipado rapido de asistentes especializados: al ser un adaptador LoRA de 0,1 GB, permite experimentar con la especializacion sin reentrenar el modelo completo, cargandolo sobre el base en entornos con `transformers` y `peft`.
-- Investigacion sobre fine-tuning eficiente: util como ejemplo de adaptador de bajo rango para estudiar el impacto del ajuste en dominios verticales.
-- Integracion en pipelines de generacion de texto: mediante la API de `transformers` con el adaptador cargado, para tareas de respuesta a preguntas en dominio fiscal.
-- Despliegue en entornos con recursos limitados: el modelo base de ~4B y el adaptador de 0,1 GB permiten inferencia en GPUs de gama consumer, aunque el rendimiento real no esta documentado.
-- Base para ajustes posteriores: el adaptador puede servir como punto de partida para nuevos fine-tunings o para combinarse con otros adaptadores mediante tecnicas de merging.
+- Asistente de primera linea para consultas de renta de personas fisicas: el adaptador busca en la documentacion oficial y calcula tramos y deducciones con la calculadora, citando la seccion aplicable, lo que permite derivar al contribuyente a un asesor solo en los casos complejos.
+- Soporte a profesionales de la fiscalidad en la preparacion de borradores: genera respuestas con cifras calculadas y referencias normativas que el asesor revisa, reduciendo el tiempo de busqueda en SARS y Treasury.
+- Calculo de escenarios de jubilacion y two-pot: al apoyarse en una calculadora externa y no en aritmetica del propio modelo, es adecuado para comparar aportaciones, retiradas y tratamiento fiscal de fondos de pension.
+- Consultas de IVA basico para pequenas empresas: responde con citas normativas y declina los casos que exceden el alcance declarado, lo que encaja en un flujo de triaje previo a la consultoria.
+- Formacion y evaluacion interna: sirve como banco de pruebas de sistemas RAG con tool use en dominio regulado, ya que el proyecto publica metodologia, conjunto de test congelado y resultados comparativos base vs adaptador.
+- Investigacion sobre calibracion y abstención: los ejemplos de conducta y la metrica de "todas las cifras clave correctas" permiten estudiar como un adaptador pequeno modifica la fiabilidad numerica de un modelo de 4B.
+- Despliegue en infraestructura modesta: con un repo de 0,1 GB sobre un base de 4B, puede servirse en una unica GPU consumer junto con el indice de retrieval y la calculadora, lo que facilita prototipos y entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados sobre un conjunto de test congelado de 338 preguntas, segun la model card:
+
+| Sistema | Acierto global | Todas las cifras clave correctas |
+|---|---|---|
+| Modelo base + retrieval + calculadora | 52,7% | 70,8% |
+| Adaptador + retrieval + calculadora | 78,4% | 85,6% |
+| Modelo base sin herramientas (solo preguntas de cifras) | no disponible | 19,0% |
+
+Punto debil identificado por el autor: los briefs largos de asesor con multiples cuestiones (0 de 7 aciertos en ambas versiones). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, un modelo base de ~4B en fp16 requiere aproximadamente 8 GB de VRAM solo para los pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits o 4 bits las necesidades se reducen, pero el adaptador no declara cuantizaciones soportadas.
-- GPU recomendadas: no documentadas. Por tamano del modelo base, serian plausibles GPUs con 8-16 GB de VRAM (RTX 3060/4060/4070, RTX 4090, A10, L4), pero no hay confirmacion del autor.
-- Cabe en GPU consumer: probablemente si, segun el tamano del modelo base, aunque no esta verificado para este adaptador concreto.
-- Opciones de despliegue: `transformers` + `peft` (segun la model card). Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este adaptador.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un adaptador sobre un base de 4B, la VRAM depende de la cuantizacion del base (el adaptador en si ocupa una fraccion de los 0,1 GB del repo).
+- GPU recomendadas: el entrenamiento se hizo en T4 (16 GB) de Kaggle; para inferencia se puede usar el mismo perfil o GPUs superiores (A100, H100) si se sirve con vLLM o TGI.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 8-16 GB segun cuantizacion del base; no se publican cifras exactas.
+- Opciones de despliegue: PEFT sobre el base con transformers; servidores tipo vLLM o TGI para el base con el adaptador; llama.cpp u Ollama requeririan conversion del adaptador a GGUF, no documentada.
 - Latencia y throughput: no disponibles.
+- Requisito funcional critico: el adaptador necesita el protocolo de herramientas y el system prompt de `harness/agent.py`, el indice de retrieval de `harness/retrieval.py` y la calculadora `taxcalc/y2027.py`; sin ellos el autor indica que no es fiable.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA para asistencia fiscal sobre Qwen3.5-4B) ni se dispone de datos de rendimiento para establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SA Tax Assistant (este adaptador) | LoRA sobre base de 4B | no disponible | Fiscalidad sudafricana con tool use | Apache 2.0 | Hugging Face, 35 descargas |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
+| Alternativas de nicho fiscal | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre otros adaptadores o modelos comparables de fiscalidad sudafricana con los que establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no se documentan licencia, idiomas, datos de entrenamiento, hiperparametros ni evaluacion.
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido. Es imprescindible contactar con el autor o consultar la licencia del modelo base antes de cualquier despliegue productivo.
-- Riesgo de alucinacion: al ser un ajuste en dominio fiscal, existe riesgo elevado de generar informacion normativa incorrecta o desactualizada. No debe usarse como fuente de verdad sin validacion humana.
-- Sesgos: no documentados; dependen del dataset de ajuste (no publicado) y del modelo base.
-- Limitaciones de contexto e idioma: no declaradas; dependen del modelo base Qwen3.5-4B.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Al ser un adaptador LoRA, su comportamiento no es replicable sin acceso al modelo base exacto (`Qwen/Qwen3.5-4B`) y a la version de `peft` indicada (0.21.2).
-- No se han publicado resultados de evaluacion, por lo que no hay evidencia empirica de la calidad del ajuste.
+- Uso declarado exclusivamente para investigacion y educacion; no constituye asesoria fiscal.
+- Sin las herramientas (retrieval y calculadora) y el system prompt del harness, el modelo no es fiable, segun el propio autor.
+- Debilidad documentada en briefs largos de asesor con multiples cuestiones: 0 de 7 aciertos en el conjunto de test.
+- Idioma limitado al ingles; no se documenta soporte de otros idiomas.
+- Riesgo de alucinacion en cifras si se usa fuera del protocolo de calculadora; el 19,0% de acierto en cifras del base sin herramientas ilustra la magnitud del problema.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Limitaciones de contexto: no documentadas; dependen del modelo base.
+- Vigencia temporal: el contenido esta acotado al ejercicio fiscal 2026/27; cambios normativos posteriores pueden invalidar las respuestas.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero debe verificarse la licencia y condiciones del modelo base Qwen3.5-4B antes de un despliegue en produccion.
+- El conjunto de evaluacion es propio (338 preguntas) y no un benchmark estandar, por lo que la comparacion con otros sistemas exige cautela.
+- Entrenado con asistencia de IA (Claude) y sobre respuestas redactadas por Gemini, lo que puede introducir sesgos o errores heredados de esos modelos en el dataset.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/EmperiusG/sa-tax-assistant-lora
+- Hugging Face: https://huggingface.co/EmperiusG/sa-tax-assistant-lora
+- Repositorio GitHub del proyecto: https://github.com/sihlangu-mthembu/sa-tax-assistant
+- Informe completo de resultados y metodologia: https://github.com/sihlangu-mthembu/sa-tax-assistant/blob/main/results/REPORT.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper de LoRA (referenciado en las etiquetas): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental (referenciada en la model card): https://mlco2.github.io/impact#compute
-- Paper de Lacoste et al. (2019) sobre impacto de ML: https://arxiv.org/abs/1910.09700

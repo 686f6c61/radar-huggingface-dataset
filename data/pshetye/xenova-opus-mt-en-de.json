@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "pshetye/Xenova-opus-mt-en-de",
+  "slug": "pshetye-xenova-opus-mt-en-de",
+  "author": "pshetye",
+  "url": "https://huggingface.co/pshetye/Xenova-opus-mt-en-de",
+  "created_at": "2026-12-08T23:31:35.000Z",
+  "updated_at": "2026-12-08T23:31:37.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "marian",
+    "tinybench-mirror",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 106019346,
+  "storage_human": "106 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

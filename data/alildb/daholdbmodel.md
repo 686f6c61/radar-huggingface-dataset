@@ -2,96 +2,113 @@
 
 ## Resumen
 
-DahoLDBModel es un adaptador PEFT publicado por el usuario alildb sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Segun la model card, se presenta como un "extrapolador multimodal nativo autoconsciente" destilado a partir de un teacher Qwen Instruct de 3B, un UNet de difusion latente 2D (sd-turbo), un world model de tiempo continuo integrado con Runge-Kutta de segundo orden (RK2) y un filtro de Kalman extendido denominado "World Sense". El resultado declarado es un sistema que emite texto calibrado e imagenes RGB de 512x512 a partir de representaciones compartidas del LLM y de la creencia del filtro de Kalman.
+DahoLDBModel es un prototipo de investigacion publicado por el usuario alildb en Hugging Face. Se presenta como una arquitectura "student" multimodal que combina un adaptador de lenguaje sobre Qwen2.5, un adaptador UNet sobre SD-Turbo, un modulo de dinamica latente aprendido con integracion RK2, estimacion de estado mediante filtro de Kalman y cabezas personalizadas de prediccion e incertidumbre. El objetivo declarado es la destilacion de conocimiento desde modelos maestros (Qwen2.5-7B-Instruct como profesor de lenguaje y SD-Turbo como base de difusion) hacia un modelo alumno mas pequeno, con un componente de world model que predice transiciones de estado latente.
 
-El modelo se enmarca en la linea de investigacion de world models y cuantificacion de incertidumbre aplicada a la generacion multimodal. Su propuesta diferencial es el uso de la log-varianza posterior del filtro de Kalman y de los residuos de innovacion de sensores como "token de creencia" blando, lo que permite al modelo modular su propio esfuerzo de inferencia segun la confianza. La relevancia actual es limitada: el repositorio tiene cero descargas y cero likes, no declara licencia ni idiomas, y la documentacion disponible es escasa y poco convencional.
+El modelo se distribuye como adaptadores y pesos personalizados (repo de 0,3 GB, formato safetensors, libreria peft), no como pesos completos. El entrenamiento registrado es de solo 100 actualizaciones de optimizador de un total previsto de 10000, y la mejor validacion proxy reportada es `inf`, lo que indica que el prototipo no ha completado su ciclo de entrenamiento. Las metricas de validacion publicadas (perplejidad proxy de 642,9, AUROC de incertidumbre de 0,488) son coherentes con un modelo en fase muy temprana y no utilizable en produccion.
 
-El tamano del repositorio es de 0,1 GB, coherente con un adaptador LoRA sobre un modelo de 1.500 millones de parametros, no con un modelo completo. No se dispone de informacion sobre el dataset de entrenamiento, la composicion de datos, el proceso de RLHF/DPO ni los resultados en benchmarks estandar.
+La relevancia de esta ficha es fundamentalmente documental: sirve como ejemplo de publicacion experimental con metadatos incompletos y como advertencia sobre la diferencia entre un repositorio etiquetado como `text-to-image` y un sistema multimodal compuesto que aun no ha sido validado. No debe confundirse con un modelo listo para uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT sobre transformer decoder (Qwen2.5-1.5B-Instruct) con componentes auxiliares declarados: UNet de difusion latente (sd-turbo), world model RK2 y filtro de Kalman extendido |
-| Parametros totales | No disponible (el adaptador se publica sobre un base de 1.500 millones de parametros) |
+| Arquitectura | Compuesta: adaptador de lenguaje sobre Qwen2.5, adaptador UNet sobre SD-Turbo, modulo de dinamica latente RK2, filtro de Kalman, cabezas de prediccion e incertidumbre |
+| Parametros totales | No disponible (el repo distribuye adaptadores, no pesos completos) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT); incluye script `modeling_daholdb.py` para carga personalizada |
+| Licencia | `other` (no sustituye las licencias upstream de Qwen2.5, SD-Turbo ni flickr30k) |
+| Formato de pesos | safetensors (adaptadores PEFT) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un LLM base Qwen2.5-1.5B-Instruct con un adaptador PEFT y varios modulos auxiliares descritos en la model card: un UNet de difusion latente 2D derivado de sd-turbo para la generacion de imagenes de 512x512, un world model de tiempo continuo integrado mediante RK2 y un filtro de Kalman extendido ("World Sense") que aporta estimaciones de estado, log-varianza posterior y residuos de innovacion como token de creencia blando. El modelo incorpora un mecanismo de "metacognitive self-uncertainty gating" que alterna entre difusion de 1 paso en regimen de alta confianza y refinamiento de 4 pasos cuando la incertidumbre del filtro o la deriva fuera de distribucion (OOD) aumentan.
+La arquitectura es un ensamblaje experimental de varios componentes: un adaptador de lenguaje sobre Qwen2.5 (el campo `base_model` de Hugging Face apunta a `Qwen/Qwen2.5-1.5B-Instruct`, mientras que la model card indica `Qwen/Qwen2.5-3B-Instruct` como backbone alumno, lo que constituye una discrepancia no resuelta), un adaptador UNet sobre `stabilityai/sd-turbo`, un modulo de dinamica latente aprendido con integracion Runge-Kutta de segundo orden (RK2), un estimador de estado tipo filtro de Kalman y cabezas personalizadas de prediccion y de incertidumbre. El profesor de lenguaje es `Qwen/Qwen2.5-7B-Instruct` y el dataset de entrenamiento es `nlphuji/flickr30k`.
 
-El entrenamiento declarado es una destilacion de 25 pasos desde un teacher Qwen Instruct de 3B, con una perdida final de 2,398. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la metodologia de calibracion del filtro de Kalman ni como se alinean las representaciones del LLM con las del UNet de difusion.
+El entrenamiento registrado es de 100 actualizaciones de optimizador sobre 10000 previstas, es decir, aproximadamente el 1 % del ciclo planificado. No se documentan numero de tokens, composicion del dataset mas alla de flickr30k, ni si hubo RLHF o DPO. La model card indica que la dinamica del world model se entrena sobre una transicion sintetica y que la cabeza de incertidumbre se entrena contra un objetivo proxy, por lo que no debe interpretarse como un simulador fisico validado ni como incertidumbre epistemica calibrada.
 
 ## Capacidades
 
-- Generacion de texto calibrado a partir del LLM base y de las representaciones de creencia del filtro de Kalman.
-- Generacion de imagenes RGB de 512x512 mediante el UNet de difusion latente integrado.
-- Cuantificacion de incertidumbre mediante log-varianza posterior y residuos de innovacion de sensores.
-- Gating metacognitivo que adapta el numero de pasos de difusion (1 o 4) segun la confianza estimada.
-- Deteccion declarada de regimen limpio frente a ruidoso/OOD (AUROC de 0,5925).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto condicionada por el adaptador de lenguaje sobre Qwen2.5, en fase experimental.
+- Generacion de imagen texto-a-imagen mediante el adaptador UNet sobre SD-Turbo (pipeline declarado `text-to-image`).
+- Prediccion de transiciones de estado latente mediante el modulo de dinamica RK2 (world model sintetico).
+- Estimacion de estado con filtro de Kalman.
+- Cabeza de incertidumbre (sin calibracion establecida; AUROC reportado de 0,488, practicamente aleatorio).
+- Destilacion de conocimiento desde profesores Qwen2.5-7B-Instruct y SD-Turbo.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no documentadas.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en world models con incertidumbre calibrada: el modelo expone estimaciones de estado y log-varianza posterior que permiten estudiar como un LLM puede integrar senales de un filtro de Kalman en su representacion interna, util para experimentos academicos sobre razonamiento bajo incertidumbre.
-- Prototipado de generacion multimodal condicionada por sensores: en un pipeline de robotica o simulacion, el token de creencia blando permitiria condicionar la generacion de texto e imagen al estado estimado del entorno y a los residuos de innovacion.
-- Estudio de gating adaptativo de computo: el mecanismo de 1 paso frente a 4 pasos de difusion es un banco de pruebas para tecnicas de computo adaptativo segun confianza, relevante en investigacion sobre eficiencia en inferencia.
-- Generacion de imagenes en entornos con ruido controlado: el refinamiento de 4 pasos en regimen OOD permitiria, en teoria, obtener imagenes mas robustas cuando la senal de entrada es ruidosa, aunque el AUROC declarado (0,5925) es bajo.
-- Educacion y divulgacion: como ejemplo didactico de integracion de filtros de Kalman con modelos de lenguaje y modelos de difusion en un unico sistema.
-- Experimentacion con destilacion de teachers de 3B a adaptadores de 1,5B: el repositorio documenta un proceso de 25 pasos que puede servir de referencia para replicar o criticar la metodologia.
+- Investigacion sobre destilacion multimodal: el repositorio permite estudiar el acoplamiento entre un adaptador de lenguaje y un adaptador UNet bajo un esquema de profesores separados, util para disenar experimentos propios de destilacion.
+- Estudio de world models con estado latente: el modulo RK2 y el filtro de Kalman sirven como referencia para comparar tecnicas de estimacion de estado en entornos sinteticos, siempre que se reentrene el sistema.
+- Analisis de calibracion de incertidumbre: la cabeza de incertidumbre y sus metricas publicadas permiten reproducir el protocolo de evaluacion (AUROC, MAE, RMSE) sobre objetivos proxy.
+- Prototipado de pipelines texto-a-imagen con SD-Turbo: el adaptador UNet puede servir como punto de partida para experimentos de ajuste fino sobre SD-Turbo en tareas de alineacion imagen-texto con flickr30k.
+- Docencia y divulgacion: el repositorio ilustra de forma compacta (0,3 GB) como se estructura un sistema multimodal compuesto con PEFT, util en cursos de IA.
+- Auditoria de publicaciones de modelos: sirve como caso de estudio sobre metadatos incompletos, discrepancias entre `base_model` y model card, y riesgos de interpretar mal la licencia `other`.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, agentes autonomos ni ninguna aplicacion con requisitos de calidad, ya que el modelo no ha completado su entrenamiento.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas son de validacion interna del prototipo:
+
 | Metrica | Valor |
 |---|---|
-| Pasos de destilacion | 25 |
-| AUROC de deteccion limpio vs. ruidoso/OOD | 0,5925 |
-| Latencia media de contexto multimodal | 84,56 ms |
-| Perdida final de destilacion | 2,398 |
+| language_ce | 6,466 |
+| teacher_kl | 3,449 |
+| diffusion_teacher_mse | 0,0140 |
+| diffusion_true_noise_mse | 0,2198 |
+| world_state_mae | 0,8897 |
+| world_state_rmse | 1,0679 |
+| language_perplexity_proxy | 642,93 |
+| uncertainty_error_auroc | 0,4883 |
+| validation_examples | 64 |
+| Best validation proxy | inf |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El AUROC de 0,5925 esta muy proximo al azar (0,5), lo que sugiere una capacidad de discriminacion limitada del gating declarado.
+Estos valores corresponden a 64 ejemplos de validacion y a 100 pasos de entrenamiento; no son comparables con benchmarks publicos de modelos consolidados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, el base Qwen2.5-1.5B-Instruct en precision FP16 requiere aproximadamente 3 GB de VRAM solo para pesos, a los que hay que sumar el adaptador, el UNet de sd-turbo (aproximadamente 0,8-1 GB en FP16) y las estructuras del filtro de Kalman.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del base y del UNet, una GPU consumer con 8-12 GB de VRAM (RTX 3060, RTX 4060 Ti, RTX 4070) podria ser suficiente en teoria, pero no hay confirmacion oficial.
-- Cabe en GPU consumer: probablemente si, segun el calculo anterior, aunque no esta verificado por el autor.
-- Opciones de despliegue: la model card solo documenta la carga mediante `hf_hub_download` y el script `modeling_daholdb.py` con `DahoLDBModel.from_pretrained(..., device="cuda")`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y la naturaleza personalizada del script hace improbable el soporte directo.
-- Latencia y throughput: la unica cifra publicada es una latencia media de contexto multimodal de 84,56 ms; no se especifica el hardware de medida ni el throughput.
+- VRAM estimada: no disponible para el sistema completo, ya que depende de cargar Qwen2.5 (1.5B o 3B segun la fuente), SD-Turbo y los modulos adicionales. Como referencia, Qwen2.5-1.5B-Instruct en fp16 requiere aproximadamente 3 GB y Qwen2.5-3B-Instruct unos 6 GB; SD-Turbo en fp16 anade alrededor de 2-3 GB. El total del ensamblaje supera con facilidad los 8-10 GB en fp16.
+- GPU recomendadas: no documentadas por el autor. Por el tamano de los componentes, una RTX 3090 o RTX 4090 (24 GB) seria suficiente para cargar el conjunto en fp16; A100 o H100 solo serian necesarias para entrenamiento o lotes grandes.
+- Cabe en GPU de consumo: probablemente si en GPUs de 12-24 GB, aunque no hay confirmacion del autor ni instrucciones de carga del ensamblaje completo.
+- Opciones de despliegue: al ser adaptadores PEFT, requiere cargar los modelos base desde sus repositorios originales. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el pipeline `text-to-image` de Hugging Face podria no resolver el ensamblaje completo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| DahoLDBModel | Adaptador sobre 1,5B | No disponible | No disponible | safetensors (PEFT) | Sistema experimental con world model y Kalman; sin benchmarks estandar |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (segun ficha oficial de Qwen) | Apache 2.0 (segun ficha oficial de Qwen) | safetensors, GGUF | Modelo base; benchmarks publicos y ecosistema amplio |
-| sd-turbo | Aproximadamente 0,9B (UNet) | No aplica | No disponible en esta ficha | safetensors | Modelo de difusion de 1-4 pasos usado como componente de imagen |
+No hay modelos directamente comparables, ya que DahoLDBModel es un ensamblaje experimental sin equivalente publicado. Como referencia de los componentes base:
 
-La comparativa con alternativas de la misma categoria (sistemas multimodales con cuantificacion de incertidumbre) no esta disponible en la informacion proporcionada. El modelo base Qwen2.5-1.5B-Instruct es la referencia mas directa para evaluar que aporta el adaptador, pero no hay datos que permitan cuantificar la mejora.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| DahoLDBModel | No disponible (adaptadores) | No disponible | other | Prototipo, 100/10000 pasos |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32k (segun model card upstream) | Apache 2.0 | Modelo consolidado |
+| Qwen2.5-3B-Instruct | 3B | 32k (segun model card upstream) | Qwen Research License | Modelo consolidado |
+| SD-Turbo | Aprox. 0,9B (UNet) | No aplica | Stability AI Community License | Modelo consolidado |
+
+No se dispone de comparativas de rendimiento entre DahoLDBModel y alternativas, porque el prototipo no ha publicado benchmarks estandar.
 
 ## Limitaciones y advertencias
 
-- El AUROC de deteccion limpio vs. ruidoso/OOD es de 0,5925, apenas por encima del azar; el gating metacognitivo puede no ser fiable en produccion.
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; en la practica, esto bloquea su adopcion en entornos productivos.
-- No se declaran idiomas soportados; se desconoce el comportamiento multilingue mas alla del que herede del base Qwen2.5.
-- No hay resultados en benchmarks estandar, por lo que no es posible comparar su calidad de texto o imagen con alternativas consolidadas.
-- La carga requiere un script personalizado (`modeling_daholdb.py`) descargado del repositorio, lo que introduce riesgo de seguridad y de mantenimiento; no se ha auditado el codigo.
-- El repositorio tiene cero descargas y cero likes, y fue creado y actualizado el mismo dia (27 de noviembre de 2026), lo que sugiere un estado muy temprano o experimental.
-- La documentacion mezcla componentes (LLM, UNet de difusion, world model RK2, Kalman) sin detallar como se entrenan conjuntamente ni como se alinean sus representaciones, lo que dificulta la reproducibilidad.
-- Riesgo de alucinacion: inherente al LLM base y no cuantificado en esta ficha.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Entrenamiento incompleto: solo 100 de 10000 actualizaciones de optimizador y mejor validacion proxy `inf`.
+- Metricas pobres: perplejidad proxy de 642,9 y AUROC de incertidumbre de 0,488 (equivalente a azar).
+- Discrepancia de metadatos: el campo `base_model` apunta a Qwen2.5-1.5B-Instruct mientras la model card indica Qwen2.5-3B-Instruct como backbone alumno.
+- World model no validado: la dinamica se entrena sobre transiciones sinteticas y no debe interpretarse como simulador fisico.
+- Incertidumbre no calibrada: la cabeza se entrena contra un objetivo proxy; no es incertidumbre epistemica establecida.
+- Licencia `other` que no sustituye las licencias upstream: Qwen2.5 (Apache 2.0 o Qwen Research License segun variante), SD-Turbo (Stability AI Community License, con restricciones comerciales) y flickr30k (consultar terminos y atribucion).
+- Uso comercial: condicionado por las licencias upstream; SD-Turbo impone restricciones especificas que deben revisarse antes de cualquier despliegue comercial.
+- Riesgo de alucinacion: alto, dado el estado del entrenamiento y la falta de evaluacion.
+- Idiomas: no documentados; no se puede asumir soporte multilingue.
+- Contexto: no documentado; no se puede asumir la ventana de 32k de Qwen2.5.
+- No apto para produccion: el autor lo describe explicitamente como prototipo de investigacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alildb/DahoLDBModel
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Componente de difusion declarado (sd-turbo): no se proporciona enlace en la informacion disponible
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/alildb/DahoLDBModel
+- Modelo base declarado en Hugging Face: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Modelo base segun model card: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Profesor de lenguaje: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Backbone de difusion: https://huggingface.co/stabilityai/sd-turbo
+- Dataset: https://huggingface.co/datasets/nlphuji/flickr30k

@@ -2,48 +2,59 @@
 
 ## Resumen
 
-Gemma 4 E4B Raika LoRA es un adaptador LoRA (PEFT) publicado por el usuario johmaru sobre el modelo base Gemma 4 en su variante E4B. Su propósito es especializar el modelo en diálogo multi-turno en japonés con una persona estilísticamente consistente, orientada a roleplay. No se trata de un modelo completo, sino de un conjunto de pesos de adaptación de 0,2 GB que debe cargarse junto con el checkpoint base de Gemma 4 E4B.
+`johmaru/gemma4-e4b-raika-lora` es un adaptador LoRA de 16 bits entrenado sobre el modelo base `unsloth/gemma-4-E4B-it` para reproducir el estilo conversacional y la personalidad de un personaje de ficción japonés (Suga Raika, del grupo ficticio "一家Dumb Rock!"). Lo desarrolla el usuario de Hugging Face `johmaru` y está pensado exclusivamente para diálogo multi-turno en japonés con una voz de personaje consistente.
 
-El interés técnico del adaptador reside en su pipeline de generación de datos: el autor describe un proceso de segmentación de diálogos contiguos, detección de huecos en los turnos del interlocutor, aumento de datos mediante retrotraducción condicionada al turno objetivo (target-locked back-translation), verificación automática de coincidencia literal al 100 % en los turnos del asistente y aislamiento estricto del conjunto de evaluación. El entrenamiento se realizó con Unsloth/PEFT aplicando máscara de pérdida solo sobre los tokens de respuesta.
+El adaptador resuelve un problema concreto: los recetarios estándar de SFT y los parámetros de generación por defecto degradan la fidelidad de la persona en Gemma 4 E4B. El autor documenta cinco cuellos de botella técnicos (traza de razonamiento activada, delimitadores de turno incorrectos, doble token `<bos>`, congelación de la torre de visión y control del registro lingüístico) y propone una configuración de entrenamiento e inferencia específica para mitigarlos.
 
-La información publicada es muy limitada: no hay resultados de benchmarks, no se especifica licencia, no se detalla el volumen de datos ni la composición exacta del dataset (retenido por derechos de autor del texto fuente), y el repositorio no registra descargas ni interacciones. Es relevante como ejemplo de adaptación de bajo coste para control estilístico en una lengua distinta del inglés, pero su evaluación en producción requiere pruebas propias.
+Es relevante ahora como ejemplo práctico de ajuste fino de persona sobre un modelo multimodal de última generación con receta reproducible, y por su pipeline de datos con verificación por retro-traducción anclada al objetivo. El adaptador ocupa solo 0,2 GB y entrena 34,88 M de parámetros (0,44 % del total). El modelo base es un VLM de la familia Gemma 4; los detalles completos de arquitectura y contexto del modelo base no se detallan en la información disponible.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Gemma 4 E4B; r=16, lora_alpha=32, módulos de atención y proyecciones MLP |
-| Parámetros totales | no disponible (adaptador de 0,2 GB; el modelo base no se detalla) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base Gemma 4 E4B, no especificada en la ficha) |
-| Tipos de cuantización | no disponible (los pesos del adaptador se distribuyen en safetensors; la cuantización depende del despliegue del modelo base) |
+| Arquitectura | LoRA (PEFT) sobre transformer multimodal (VLM) Gemma 4 E4B |
+| Parametros totales | 34,88 M entrenables en el adaptador (0,44 % del modelo base); total del base no disponible |
+| Parametros activos | no disponible (no se indica que el base sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (adaptador en 16 bits; el base admite GGUF vía llama.cpp) |
 | Idiomas soportados | japonés (ja) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); convertible a GGUF para llama.cpp |
+| Rango LoRA (r) | 16 |
+| lora_alpha | 32 |
+| lora_dropout | 0 |
+| Módulos objetivo | atención y MLP del lenguaje; capas de visión congeladas |
+| Modelo base | unsloth/gemma-4-E4B-it |
+| Tamaño del repo | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Gemma 4 E4B, un transformer del que la ficha no aporta detalles adicionales de arquitectura, tamaño ni ventana de contexto. El LoRA emplea rango 16 y alpha 32, con actualizaciones dirigidas a las proyecciones de atención y MLP. El entrenamiento se ejecutó con Unsloth y PEFT usando `train_on_responses_only`, de modo que la pérdida se calcula únicamente sobre los tokens del turno del asistente y no sobre los del usuario.
+El adaptador se aplica sobre `unsloth/gemma-4-E4B-it`, un modelo base con arquitectura VLM (torre de visión más transformer de lenguaje). Durante el SFT se congelaron las capas de visión (`finetune_vision_layers=False`) y se entrenaron adaptadores LoRA de 16 bits sobre los módulos de atención y MLP del lenguaje, con `r=16`, `lora_alpha=32` y `lora_dropout=0`, resultando en 34,88 M de parámetros entrenables (0,44 %).
 
-El pipeline de datos es el elemento diferencial. Primero se extraen secuencias multi-turno con alternancia estricta, filtrando ruido no verbal y monólogos internos, y se detectan huecos donde falta el turno previo del interlocutor. Después se reconstruyen esos turnos `user` ausentes mediante retrotraducción condicionada al enunciado objetivo real, generando prompts diversos que aproximadamente duplican la cobertura de entrenamiento. Se impone una verificación de coincidencia literal del 100 % de cada turno `assistant` sintético contra el enunciado de referencia, se rechaza cualquier muestra aumentada que solape con el conjunto de evaluación y se deduplica. No se documentan número de tokens, tamaño del dataset, ni si hubo RLHF o DPO.
+El entrenamiento usó `adamw_8bit`, tasa de aprendizaje `2e-4`, scheduler coseno con warmup `0.1`, batch efectivo de 8 (`2 × 4`) y 3 épocas con `load_best_model_at_end=True`, ejecutado en una NVIDIA L4. Se aplicó enmascaramiento de pérdida solo sobre respuestas (`train_on_responses_only`) apuntando a los delimitadores `<|turn>user\n` y `<|turn>model\n` propios de Gemma 4, y se eliminó el token `<bos>` inicial para evitar duplicados (con `add_special_tokens=False` en inferencia).
+
+El pipeline de datos es destacable: partiendo de 324 conversaciones de entrenamiento fusionadas y 8 conversaciones multi-turno reservadas para evaluación, se aplicó segmentación contigua con detección de huecos, retro-traducción anclada al objetivo (reconstrucción de turnos `user` precedentes condicionada a respuestas reales, con expansión aproximada de 2x) y validación automática de que cada turno `assistant` coincide carácter por carácter con la línea de referencia, bloqueando solapamientos con el split de evaluación. El dataset original no se publica por derechos de autor del texto fuente.
 
 ## Capacidades
 
-- Generación de diálogo multi-turno en japonés con estilo de personaje consistente (roleplay).
-- Mantenimiento de la persona y del registro estilístico a lo largo de la conversación, gracias al entrenamiento sobre turnos alternos contiguos.
-- Reconstrucción implícita de contexto conversacional: el pipeline de aumento entrena al modelo con prompts que preceden de forma natural a la respuesta objetivo.
-- Especialización en japonés; no se declara soporte para otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Al ser un adaptador PEFT, conserva las capacidades generales del modelo base Gemma 4 E4B en la medida en que el fine-tuning no las degrade, pero esto no está verificado en la ficha.
+- Diálogo multi-turno en japonés con voz de personaje consistente (registro informal con iguales y educado relajado con superiores o desconocidos).
+- Cambio de registro lingüístico condicionado al system prompt (relación interlocutor-personaje).
+- Preservación de rasgos expresivos del personaje: alargamientos vocálicos y signos de exclamación.
+- Supresión de vocativos inventados gracias a la instrucción de guarda contra alucinación de nombres.
+- Herencia de las capacidades del base Gemma 4 E4B (no evaluadas específicamente en el adaptador): no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el autor recomienda desactivar el modo de razonamiento para preservar la persona.
+- Capacidades de visión: el base es un VLM, pero las capas visuales se congelaron durante el ajuste y no se documenta su comportamiento tras el LoRA.
 
 ## Casos de uso
 
-- Personajes conversacionales en japonés para aplicaciones de entretenimiento: el adaptador mantiene un estilo de personaje estable en conversaciones de varios turnos, que es exactamente el régimen sobre el que se entrenó.
-- Prototipado de chatbots de rol en japonés: al ocupar 0,2 GB, permite iterar sobre el modelo base sin reentrenar ni duplicar el checkpoint completo.
-- Investigación sobre control estilístico con datos sintéticos: sirve como referencia reproducible de un pipeline de retrotraducción con verificación literal y aislamiento de evaluación.
-- Evaluación de técnicas de aumento de datos para lenguas de bajos recursos: el método de reconstrucción de turnos ausentes es aplicable a otros corpus dialógicos pequeños.
-- Sistemas de práctica de conversación en japonés con un registro fijo y controlado, siempre que se valide la calidad con evaluadores nativos.
-- Base para experimentos de mezcla de adaptadores (LoRA merging o adapters múltiples) sobre Gemma 4 E4B en despliegues con vLLM o TGI que soporten PEFT.
+- Personajes conversacionales en videojuegos o novelas visuales: el adaptador reproduce un registro y una personalidad fijos en japonés, con cambio de tono según la relación con el interlocutor, adecuado para NPC con diálogo guionizado.
+- Chatbots de fans o comunidades de rol: permite desplegar un bot que mantiene la voz del personaje en conversaciones largas, con parámetros de muestreo ajustados para evitar derivas de estilo.
+- Investigación en ajuste fino de persona: sirve como referencia reproducible de receta LoRA sobre Gemma 4 con enmascaramiento por turno y pipeline de datos verificado.
+- Evaluación de pipelines de datos sintéticos: el método de retro-traducción anclada y validación verbatim es reutilizable para otros corpus pequeños de diálogo con continuidad de turnos rota.
+- Pruebas de inferencia con llama.cpp: útil para validar el manejo de GGUF y `mmproj` en modelos VLM de Gemma 4 en entornos locales.
+- Demostraciones de diálogo multi-turno en japonés con control fino de temperatura y penalización de repetición, útil para comparar configuraciones de muestreo en producción.
+- Prototipado de asistentes con personalidad acotada para dominios de nicho (entretenimiento, divulgación temática) donde el tono importa más que la cobertura factual.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +62,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador por separado; depende del modelo base Gemma 4 E4B y de su cuantización. El adaptador en sí ocupa 0,2 GB en disco.
-- GPU recomendadas: no disponible. La viabilidad depende del checkpoint base; con cuantización de 4 bits un modelo de la clase E4B suele ser desplegable en GPUs de consumo, pero no hay confirmación en la ficha.
-- Compatibilidad con GPU de consumo: no confirmada; requiere verificar los requisitos del modelo base.
-- Opciones de despliegue: PEFT con Transformers (carga del adaptador sobre el modelo base), vLLM y TGI si la versión instalada soporta adaptadores LoRA para Gemma 4; llama.cpp y Ollama requerirían fusión previa del adaptador en los pesos base y conversión a GGUF.
-- Latencia y throughput: no disponibles.
+- El adaptador pesa 0,2 GB; requiere cargar además el modelo base `unsloth/gemma-4-E4B-it`, cuyos requisitos de VRAM no se detallan en la información disponible.
+- Entrenamiento validado en NVIDIA L4 (16 bits, LoRA).
+- GPU recomendadas: no disponible para el modelo base; el adaptador se entrenó en L4.
+- ¿Cabe en GPU de consumo? No disponible. El tamaño "E4B" del base sugiere un modelo compacto, pero no se confirma en la información proporcionada.
+- Despliegue: Transformers/Unsloth, llama.cpp (con GGUF del modelo base y `--mmproj` para el proyector visual), WebUI de llama.cpp.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Datos públicos |
-|---|---|---|---|---|---|---|
-| johmaru/gemma4-e4b-raika-lora | LoRA sobre Gemma 4 E4B | no disponible (adaptador 0,2 GB) | no disponible | ja | no disponible | Sin benchmarks ni dataset |
-| Modelo base Gemma 4 E4B | Modelo completo | no disponible en la ficha | no disponible | no disponible | no disponible | No aplica |
-| Otros LoRA de rol en japonés sobre Gemma | Adaptadores PEFT | variable | heredado del base | ja | variable | no disponible |
-
-No se dispone de información suficiente para comparar rendimiento con alternativas concretas de la misma categoría.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores LoRA de persona en japonés sobre Gemma 4) con datos de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks ni evaluación cuantitativa publicada; el rendimiento real es desconocido.
-- Licencia no especificada: no se puede asumir uso comercial permitido. Además, la licencia del adaptador no puede ser más permisiva que la del modelo base Gemma 4, que debe verificarse por separado.
-- El dataset de entrenamiento no se publica por derechos de autor del texto fuente, lo que impide auditar la composición, los sesgos y la cobertura.
-- Entrenado exclusivamente para japonés; el comportamiento en otros idiomas no está caracterizado y puede degradarse respecto al modelo base.
-- Riesgo de alucinación y de deriva estilística fuera del dominio de roleplay; el pipeline mitiga la deriva en los datos sintéticos, pero no garantiza robustez en producción.
-- El formato de diálogo esperado (plantilla de chat de Gemma 4 y estructura de turnos user/assistant) debe respetarse estrictamente; desviaciones pueden romper la consistencia de la persona.
-- Sin descargas ni validación comunitaria: no hay evidencia de terceros sobre su calidad.
-- El ajuste fino puede haber reducido capacidades generales del modelo base (conocimiento factual, instrucciones técnicas); conviene evaluar antes de usarlo en tareas ajenas al rol.
+- El adaptador está entrenado solo en japonés; su comportamiento en otros idiomas no está documentado.
+- Requiere el system prompt exacto de entrenamiento; sin él, el modelo revierte a un comportamiento genérico.
+- El modo de razonamiento debe desactivarse obligatoriamente (`enable_thinking=False` o `--reasoning off`); activado, la persona se degrada.
+- Repeat penalty ≥ 1,15 elimina rasgos expresivos; temperature cercana a 1,0 provoca caídas de partículas japonesas. Se recomienda temperature 0,6-0,7, top_p 0,85-0,90, top_k 64, min_p 0,05 y repeat_penalty 1,05.
+- El dataset de entrenamiento no es público por derechos de autor del texto fuente, lo que limita la reproducibilidad exacta y plantea dudas sobre el uso comercial del personaje.
+- Licencia no especificada: no se puede confirmar el uso comercial del adaptador ni del modelo base.
+- Riesgo de alucinación de nombres mitigado con una instrucción de guarda, pero no eliminado.
+- En llama.cpp, pasar el `mmproj` como modelo principal (`-m`) provoca el error `CLIP cannot be used as main model`.
+- Solo 37 descargas y 0 likes: ecosistema de validación muy limitado, sin evaluaciones independientes.
+- No hay benchmarks publicados; el rendimiento cualitativo depende de la configuración de muestreo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/johmaru/gemma4-e4b-raika-lora
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.
+- Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it
+- Unsloth: https://github.com/unslothai/unsloth
+- PEFT: https://github.com/huggingface/peft
+- llama.cpp: https://github.com/ggml-org/llama.cpp

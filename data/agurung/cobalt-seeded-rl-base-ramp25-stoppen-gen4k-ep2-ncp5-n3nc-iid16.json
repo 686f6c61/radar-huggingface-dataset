@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Easy Drawing Guides | Draw with Easy Step by Step Tutorials",
-      "url": "https://easydrawingguides.com/",
-      "snippet": "Easy Drawing Guides is full of easy pictures to draw for beginners, easy sketches to draw, all with beginner-friendly step-by-step …"
-    },
-    {
-      "title": "How to Draw: Easy Step-by-Step Guides + Real Examples",
-      "url": "https://magma.com/how-to-draw",
-      "snippet": "How to draw cats, dogs, dragons, eyes, hands, faces and more, shown through real drawings by Magma artists, with simple steps …"
-    },
-    {
-      "title": "Learn To Draw From Scratch: A Step-By-Step Beginner Guide",
-      "url": "https://bueskenart.com/learn-to-draw-from-scratch/",
-      "snippet": "Oct 3, 2023 · Learn to draw from scratch with this easy step-by-step guide! You'll learn all fundamentals: Lines, Shapes, Forms , …"
-    },
-    {
-      "title": "All Drawing Guides | Easy Drawing Guides",
-      "url": "https://easydrawingguides.com/all-drawing-guides/",
-      "snippet": "All easy step-by-step drawing tutorials by Easy Drawing Guides on one page. Learn how to draw animals, cartoons, flowers, trees, …"
-    },
-    {
-      "title": "Free Online Drawing Lessons for Beginners with ArtEasy",
-      "url": "https://arteasy.app/lessons",
-      "snippet": "Learn to draw easily with step-by-step lessons. No experience needed — just follow each line and enjoy simple, guided practice."
-    }
-  ]
+  "sources": []
 }

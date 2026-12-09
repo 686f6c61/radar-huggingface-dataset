@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Whisper-small-tamazight-to-arabic es un ajuste fino del modelo Whisper Small de OpenAI, publicado por el usuario ibrahym28 en Hugging Face. El modelo está orientado a la traducción automática de voz a texto desde tamazight (lenguas bereberes del norte de África) hacia árabe, una combinación lingüística con escasísima cobertura en los sistemas ASR comerciales. Con 241.734.912 parámetros, se sitúa en la gama media de la familia Whisper y hereda su arquitectura encoder-decoder transformer con atención completa.
+whisper-small-tamazight-to-arabic es un ajuste fino del modelo de reconocimiento automatico del habla openai/whisper-small, publicado por el usuario ibrahym28 en Hugging Face. El objetivo declarado por el nombre del repositorio es la transcripcion de audio en tamazight (lenguas bereberes del norte de Africa) traduciendo directamente a texto en arabe. El modelo se distribuye bajo licencia Apache 2.0 y es compatible con la libreria transformers.
 
-La relevancia del modelo radica en su enfoque: las lenguas tamazight cuentan con recursos digitales muy limitados y apenas disponen de sistemas de reconocimiento o traducción de voz funcionales. Un ajuste fino de Whisper Small sobre este par de idiomas puede resultar útil para investigación lingüística, preservación del patrimonio oral y prototipos de accesibilidad en comunidades bereberohablantes.
+Tecnicamente se trata de un transformer encoder-decoder con 241.734.912 parametros, heredado de la arquitectura Whisper Small de OpenAI, que trabaja sobre espectrogramas mel de audio de 16 kHz. El ajuste fino se realizo con el Trainer de Hugging Face durante 1000 pasos, con un batch efectivo de 32 y una tasa de aprendizaje de 1e-5. El resultado declarado en la model card es una perdida de validacion de 2,0300 y un BLEU de 1,24 sobre el conjunto de evaluacion.
 
-No obstante, la información pública disponible es mínima: no se especifican la licencia, los idiomas soportados formalmente, el pipeline ni los datos de entrenamiento. El repositorio tiene 22 descargas y ningún "like", lo que sugiere un modelo experimental de baja difusión. Debe evaluarse con cautela antes de cualquier uso en producción.
+La relevancia de este modelo es limitada pero concreta: cubre un par de lenguas (tamazight a arabe) escasamente atendido por los sistemas ASR comerciales, y lo hace sobre una base pequena que puede desplegarse en hardware modesto. No obstante, el BLEU de 1,24 es muy bajo y la model card esta practicamente vacia, por lo que debe considerarse un experimento de investigacion mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
@@ -14,75 +14,87 @@ No obstante, la información pública disponible es mínima: no se especifican l
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper Small) |
 | Parametros totales | 241.734.912 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (Whisper Small usa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (orientado a tamazight y arabe por el nombre del modelo) |
-| Licencia | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via herramientas externas) |
+| Idiomas soportados | tamazight (entrada de audio) y arabe (salida de texto), segun el nombre del modelo; no confirmado en la model card |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Whisper Small, un transformer encoder-decoder con atención completa, diseñado originalmente para transcripción y traducción de voz multilingüe. Whisper procesa audio en ventanas de 30 segundos convertidas a espectrogramas mel, y genera texto de forma autoregresiva con tokens de control de idioma y tarea. El ajuste fino parece orientado a la tarea de traducción de voz (speech translation), tomando audio en tamazight y produciendo texto en árabe.
+El modelo parte de openai/whisper-small, un transformer encoder-decoder con atencion multi-cabeza estandar, disenado originalmente para transcripcion y traduccion de voz multilingue. El encoder consume espectrogramas mel logaritmicos de 80 canales calculados sobre audio de 16 kHz, y el decoder genera tokens de texto de forma autoregresiva. El ajuste fino conserva toda la arquitectura y modifica los pesos mediante entrenamiento supervisado sobre pares audio-texto.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de horas de audio utilizadas, la composición del corpus, ni si se aplicaron técnicas de aumentación o regularización. Tampoco hay datos sobre si se empleó alguna fase de alineación o ajuste con datos sintéticos. La información técnica sobre el proceso de entrenamiento es, por tanto, no disponible.
+Los detalles del dataset de entrenamiento no estan disponibles: la model card indica literalmente "unknown dataset" y "More information needed" en las secciones de descripcion, usos previstos y datos. Los hiperparametros documentados son: learning rate 1e-5, train batch size 16 con acumulacion de gradientes de 2 (batch efectivo 32), optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal con 150 pasos de calentamiento, 1000 pasos de entrenamiento totales, semilla 42 y precision mixta nativa AMP. Se registran dos puntos de evaluacion (pasos 500 y 1000), con perdida de validacion descendiendo de 2,1467 a 2,0300 y BLEU subiendo de 0,97 a 1,24. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Traducción de voz a texto de tamazight a árabe (según el nombre y la orientación declarada del modelo).
-- Reconocimiento automático del habla en el dominio de origen, heredado parcialmente de Whisper Small.
-- Procesamiento de audio en ventanas de hasta 30 segundos por segmento, limitación propia de la arquitectura Whisper.
-- Capacidades multilingües residuales de Whisper Small, aunque no documentadas en esta ficha.
-- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se ha documentado modo thinking, visión, audio de salida ni otras capacidades especiales.
+- Reconocimiento automatico del habla (ASR) sobre audio en tamazight, con salida de texto en arabe.
+- Traduccion de voz a texto entre dos lenguas, integrada en un unico paso encoder-decoder.
+- Procesamiento de audio de hasta 30 segundos por ventana, limitacion heredada de Whisper.
+- Generacion de transcripciones con puntuacion basica dependiente de los datos de ajuste (no confirmado).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al par tamazight-arabe segun el nombre del modelo; el resto de lenguas de Whisper Small pueden haberse degradado por el ajuste fino.
+- No se documentan capacidades de vision, audio generativo ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Preservación de patrimonio oral: transcripción y traducción de grabaciones de poesía, relatos y tradición oral en tamazight al árabe para su catalogación y archivo digital, aprovechando la ventana de 30 segundos por segmento.
-- Investigación lingüística: generación de corpus paralelos tamazight-árabe a partir de entrevistas y grabaciones de campo, que pueden servir para estudios comparativos y para entrenar modelos posteriores.
-- Accesibilidad en servicios públicos: prototipos de atención en oficinas y puntos de información donde un hablante de tamazight necesite comunicarse en árabe, con revisión humana obligatoria dada la falta de benchmarks.
-- Subtitulado y documentales: traducción de material audiovisual etnográfico o educativo del tamazight al árabe para difusión en medios regionales.
-- Educación y materiales didácticos: apoyo a la creación de transcripciones bilingües para escuelas en zonas bereberohablantes, siempre con validación por hablantes nativos.
-- Investigación en ASR de bajos recursos: el modelo sirve como línea base para experimentos de ajuste fino y comparación en lenguas con pocos datos, dado su tamaño manejable de 241 millones de parámetros.
+- Transcripcion de entrevistas y testimonios orales en tamazight para su archivo en arabe escrito: util en proyectos de documentacion linguistica y memoria oral donde se necesita texto en arabe como formato de consulta.
+- Subtitulado de contenido audiovisual en tamazight para audiencias araboparlantes: el modelo traduce directamente en la transcripcion, lo que simplifica el pipeline frente a encadenar un ASR y un traductor.
+- Atencion ciudadana en regiones del norte de Africa: un servicio de informacion publica podria aceptar consultas de voz en tamazight y devolver respuestas en arabe, siempre con revision humana dada la baja calidad declarada.
+- Investigacion en tecnologias del lenguaje para lenguas de bajos recursos: sirve como punto de partida para experimentos de ajuste fino y comparacion de estrategias de entrenamiento sobre pares de lenguas minoritarias.
+- Prototipado de asistentes de voz bilingues en entornos con recursos limitados: sus 241 millones de parametros permiten ejecucion en una unica GPU de gama media o incluso en CPU con latencia aceptable para pruebas.
+- Generacion de corpus paralelos tamazight-arabe: las transcripciones pueden servir como material inicial para construir datasets de traduccion, sujetas a un filtrado y correccion manual posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados por el autor son los de la model card. El model-index oficial no contiene resultados adicionales.
+
+| Metrica | Paso 500 | Paso 1000 |
+|---|---|---|
+| Perdida de entrenamiento | 8,6989 | 7,6858 |
+| Perdida de validacion | 2,1467 | 2,0300 |
+| BLEU | 0,97 | 1,24 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni otros) en la informacion disponible. El BLEU de 1,24 sobre el conjunto de evaluacion indica una calidad de traduccion muy baja en terminos absolutos y no permite comparaciones fiables con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los pesos (241,7 M de parámetros), más memoria para activaciones y buffers de audio.
-- VRAM estimada en fp16: alrededor de 0,5 GB para pesos, con margen adicional para el procesamiento de espectrogramas.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
-- GPU recomendadas para producción: T4, L4, A10G o RTX 4090 para mayor throughput; A100/H100 no son necesarias por el tamaño del modelo.
-- Opciones de despliegue: transformers con pipeline de Whisper, vLLM (soporte limitado para encoder-decoder), Faster-Whisper para inferencia optimizada, o llama.cpp no aplica al ser un modelo de audio.
-- Latencia y throughput estimados: no disponibles; dependerán de la longitud del audio y del hardware.
+- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los pesos (241,7 M de parametros), mas memoria para activaciones y buffers de audio; en la practica, entre 2 y 4 GB.
+- VRAM estimada en fp16/bf16: alrededor de 0,5 GB para pesos, con un total tipico de 1,5 a 3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como RTX 3050, RTX 3060, T4 o superiores; A100 y H100 no son necesarias para este tamano.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 2060, RTX 3060, RTX 4060 y equivalentes.
+- Opciones de despliegue: transformers con pipeline de automatic-speech-recognition, vLLM no aplica de forma nativa a ASR, llama.cpp y Ollama no soportan Whisper de forma estandar, TGI tiene soporte limitado; la via recomendada es transformers o un servidor FastAPI propio.
+- Latencia y throughput: no disponibles en la informacion proporcionada; para un modelo de este tamano se espera procesamiento en tiempo real o superior en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Calidad declarada |
 |---|---|---|---|---|---|
-| whisper-small-tamazight-to-arabic | 241,7 M | ventanas de 30 s | tamazight y arabe (no confirmado) | no disponible | Hugging Face |
-| Whisper Small (OpenAI) | 244 M | ventanas de 30 s | multilingue (99 idiomas) | MIT | Hugging Face, OpenAI |
-| Whisper Medium (OpenAI) | 769 M | ventanas de 30 s | multilingue (99 idiomas) | MIT | Hugging Face, OpenAI |
-| MMS (Meta) | variable | no disponible | mas de 1000 idiomas | CC-BY-NC | Hugging Face |
+| whisper-small-tamazight-to-arabic | 241,7 M | ventanas de 30 s | tamazight a arabe | Apache 2.0 | BLEU 1,24 (validacion propia) |
+| openai/whisper-small | 244 M | ventanas de 30 s | multilingue (99 idiomas) | Apache 2.0 | benchmarks publicos de OpenAI |
+| openai/whisper-base | 74 M | ventanas de 30 s | multilingue | Apache 2.0 | benchmarks publicos de OpenAI |
+| whisper-small ajustado a otras lenguas de bajos recursos | variable | ventanas de 30 s | pares especificos | variable | variable |
 
-La comparación con Whisper Small original es la más directa: mismo tamaño y arquitectura, pero el ajuste fino especializa el modelo en un par de idiomas concreto a costa de perder cobertura multilingüe general. Frente a Whisper Medium, este modelo es más ligero y desplegable en hardware modesto, aunque con menor capacidad bruta. MMS de Meta cubre muchas más lenguas de bajos recursos, pero su licencia no comercial limita el uso en producción.
+La comparacion directa con whisper-small original no es posible en calidad sobre tamazight porque el modelo base no garantiza cobertura de esa lengua. Frente a whisper-base, el ajustado ofrece mas capacidad pero un rendimiento declarado muy bajo. No se dispone de otros modelos publicos especificos de tamazight a arabe en la informacion proporcionada para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No hay información sobre la licencia, lo que impide determinar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier despliegue productivo.
-- No se han publicado métricas de calidad (WER, BLEU, chrF) ni benchmarks, por lo que el rendimiento real es desconocido.
-- El modelo se basa en Whisper Small, que tiene una tasa de alucinación documentada en audio ruidoso, con música o en silencios largos.
-- La cobertura de tamazight en Whisper original es prácticamente nula; el ajuste fino puede estar limitado a un dialecto o variedad concreta no especificada.
-- La ventana de 30 segundos por segmento limita la transcripción de audio largo sin segmentación previa.
-- No se documentan sesgos específicos, pero los modelos de voz entrenados con corpus pequeños suelen presentar sesgos de género, edad y dialecto.
-- El repositorio tiene muy baja difusión (22 descargas, 0 likes) y fue creado recientemente; no hay evidencia de validación por la comunidad.
-- No se especifican los idiomas soportados formalmente, por lo que el comportamiento fuera del par tamazight-árabe es impredecible.
+- El BLEU de 1,24 sobre el conjunto de evaluacion es extremadamente bajo y sugiere que las transcripciones pueden ser en gran medida incorrectas o incoherentes.
+- La model card no documenta el dataset de entrenamiento, su tamano, su procedencia ni su composicion, lo que impide evaluar sesgos y cobertura.
+- Riesgo elevado de alucinacion y de frases repetidas, comportamiento comun en modelos Whisper ajustados con datos escasos.
+- Solo se procesan ventanas de audio de hasta 30 segundos; audios mas largos requieren segmentacion externa.
+- El par de lenguas es muy especifico y el ajuste fino puede haber degradado la capacidad multilingue original de Whisper Small.
+- No hay informacion sobre el rendimiento con distintos dialectos del tamazight (cabilio, tashelhit, tarifit, etc.), que presentan diferencias notables.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre los datos de entrenamiento impide descartar problemas de procedencia de los mismos.
+- No apto para produccion sin una evaluacion propia sobre datos representativos y una revision humana del resultado.
+- El repositorio tiene 63 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ibrahym28/whisper-small-tamazight-to-arabic
-- Whisper Small original (OpenAI): https://huggingface.co/openai/whisper-small
-- Paper de Whisper: https://arxiv.org/abs/2212.04356
-- Repositorio oficial de Whisper: https://github.com/openai/whisper
+- Modelo en Hugging Face: https://huggingface.co/ibrahym28/whisper-small-tamazight-to-arabic
+- Modelo base: https://huggingface.co/openai/whisper-small
+- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Repositorio oficial de Whisper en OpenAI: https://github.com/openai/whisper
+- Documentacion de transformers para ASR: https://huggingface.co/docs/transformers/tasks/asr

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google’s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/?hl=en-IN",
-      "snippet": "Meet Gemini, Google's AI assistant. Get help with writing, planning, brainstorming and more. Experience the power of generative AI."
-    },
-    {
-      "title": "Gemini – Your AI assistant from Google",
-      "url": "https://gemini.google/us/about/?hl=en",
-      "snippet": "Start your day with a personalized digest from Gemini. Your Daily Brief understands your rhythms and personal preferences to …"
-    },
-    {
-      "title": "Gemini — Google DeepMind",
-      "url": "https://deepmind.google/models/gemini/",
-      "snippet": "With zero external libraries and 100% pure Python, Argon wrote its own 3D ray-tracing engine with a custom video tool and audio …"
-    },
-    {
-      "title": "Gemini for desktop: download the AI app for Windows & macOS",
-      "url": "https://gemini.google/aw/desktop/?hl=en",
-      "snippet": "Download Gemini for desktop on Windows and macOS. A native AI assistant with global shortcuts and automation to help you …"
-    }
-  ]
+  "sources": []
 }

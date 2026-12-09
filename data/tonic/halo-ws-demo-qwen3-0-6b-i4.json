@@ -50,14 +50,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Eau tonique — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
-      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …"
-    },
-    {
       "title": "Tonic App - France",
       "url": "https://tonicapp.fr/",
       "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …"
+    },
+    {
+      "title": "Eau tonique — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
+      "snippet": "Le gin tonic est un cocktail mélangeant gin, eau tonique et zeste d'agrume, qui aurait été inventé à l'époque des compagnies …"
     },
     {
       "title": "Tonic Web",
@@ -65,14 +65,14 @@
       "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
     },
     {
-      "title": "On a classé (à l’aveugle) 9 tonics parmi les plus consommés",
-      "url": "https://quaff-magazine.com/on-a-classe-a-laveugle-9-tonics-parmi-les-plus-consommes/",
-      "snippet": "Feb 26, 2021 · Le classement ultime pour enfin découvrir quel tonic va vous accompagner toute l’année. En plein boom ces …"
+      "title": "ToNIC - Toulouse neuro imaging center (Inserm)",
+      "url": "https://tonic.inserm.fr/",
+      "snippet": "Retrouvez ici la programmation des mercredis ToNIC, un ensemble de séminaires ouverts à toute la communauté scientifique. A 13h …"
     },
     {
-      "title": "Définition de tonic | Dictionnaire français - La langue française",
-      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/tonic",
-      "snippet": "Apr 29, 2024 · « Une recette qui change du gin tonic classique avec de l’eau gazeuse et du sirop », annonce Ugo. On y retrouve, 6 …"
+      "title": "Tonic water - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tonic_water",
+      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …"
     }
   ]
 }

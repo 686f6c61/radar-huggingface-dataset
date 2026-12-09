@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "BBC Sounds - Music. Radio. Podcasts",
-      "url": "https://www.bbc.co.uk/sounds",
-      "snippet": "Listen without limits, with BBC Sounds. Catch the latest music tracks, discover binge-worthy podcasts, or listen to radio shows - all …"
-    },
-    {
-      "title": "Radio 2 - Listen Live - BBC Sounds",
-      "url": "https://www.bbc.co.uk/sounds/play/live/bbc_radio_two",
-      "snippet": "Use BBC.com or the new BBC App to listen to BBC podcasts, Radio 4 and the World Service outside the UK."
-    },
-    {
-      "title": "Radio 4 - Listen Live - BBC Sounds",
-      "url": "https://www.bbc.co.uk/sounds/play/live/bbc_radio_fourfm",
-      "snippet": "Listen live to Radio 4 on BBC Sounds Use BBC.com or the new BBC App to listen to BBC podcasts, Radio 4 and the World Service …"
-    },
-    {
-      "title": "BBC Sounds - Live Stations & Schedules",
-      "url": "https://www.bbc.co.uk/sounds/stations",
-      "snippet": "See listings for every BBC radio station. Find out what time your favourite DJ or local radio show is on air and listen live."
-    },
-    {
-      "title": "Radio 6 Music - Listen Live - BBC Sounds",
-      "url": "https://www.bbc.co.uk/sounds/play/live/bbc_6music",
-      "snippet": "Use BBC.com or the new BBC App to listen to BBC podcasts, Radio 4 and the World Service outside the UK. Find out how to listen …"
-    }
-  ]
+  "sources": []
 }

@@ -2,99 +2,100 @@
 
 ## Resumen
 
-ShoeMoney Qwen4-35B-A3B · MLX 8-bit es una version modificada del modelo Qwen4-35B-A3B de Qwen, publicada por Jeremy "ShoeMoney" Schoemaker. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con aproximadamente 35B parametros en el backbone del lenguaje, unos 3B parametros activos por token, 256 expertos enrutados en cada una de las 40 capas, una tabla n-gram de unos 20B parametros y una cabeza nativa de prediccion multi-token (MTP). El modelo base ha sido editado mediante ablacion direccional con la herramienta Heretic para eliminar el comportamiento de rechazo (refusal), dando lugar a una variante "abliterated" y "uncensored" orientada a contenido sin filtros.
+ShoeMoney Qwen4-35B-A3B es una versión editada del modelo Qwen/Qwen4-35B-A3B de Alibaba Qwen, publicada por el ingeniero Jeremy "ShoeMoney" Schoemaker. La edición aplica ablación direccional mediante una bifurcación de la herramienta Heretic para eliminar el comportamiento de rechazo reflexivo (refusals) del modelo base, conservando la cabeza de predicción multi-token (MTP) nativa. Se distribuye en formato MLX cuantizado a 8 bits, optimizado para Apple Silicon.
 
-La relevancia de esta ficha es doble: por un lado, documenta una tecnica de edicion de pesos (ablacion direccional) que se ha popularizado en el ecosistema open source para eliminar los mecanismos de rechazo de modelos alineados; por otro, es una cuantizacion MLX de 8 bits pensada especificamente para Apple Silicon, lo que la hace desplegable en hardware de consumo de gama alta. El repositorio ocupa 62,1 GB y esta publicado bajo licencia Apache 2.0.
+Arquitectura Mixture-of-Experts (MoE) con aproximadamente 35B parámetros en el backbone lingüístico, unos 3B activos por token, 256 expertos enrutados en cada una de las 40 capas, además de una tabla n-grama de unos 20B parámetros y una cabeza MTP para decodificación especulativa. El repositorio ocupa 62,1 GB y los safetensors suman 56.823.261.843 parámetros reales.
 
-El modelo esta etiquetado como "not-for-all-anatages" y "nsfw", y su model card advierte explicitamente de que no conserva ninguna red de seguridad. Los parametros reales reportados en safetensors son 56.823.261.843, superiores a los "35B" nominales del backbone debido a la tabla n-gram y otros componentes.
+Es relevante para desarrolladores que necesitan un modelo de gran tamaño ejecutable en hardware Apple con comportamiento sin rechazos, orientado a generación creativa sin restricciones y a investigación sobre edición de pesos. La licencia es Apache 2.0, aunque el contenido está marcado como no apto para todas las audiencias por su naturaleza NSFW.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4 MoE) con 40 capas, 256 expertos enrutados por capa, cabeza nativa de prediccion multi-token (MTP) y tabla n-gram de ~20B parametros |
-| Parametros totales | 56.823.261.843 (segun safetensors); ~35B en el backbone del lenguaje |
+| Arquitectura | Mixture-of-Experts (MoE) transformer con 256 expertos enrutados por capa en 40 capas, más tabla n-grama y cabeza MTP |
+| Parametros totales | 56.823.261.843 (según safetensors); ~35B en el backbone lingüístico |
 | Parametros activos | ~3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 8-bit (oMLX v0.8.5 oQ8e, imatrix-calibrated); tambien existen variantes 3-bit, 4-bit, 6-bit, 4-bit con tabla n-gram 8-bit, GGUF y BF16 |
+| Tipos de cuantizacion | MLX 8-bit (oMLX v0.8.5 oQ8e, imatrix-calibrated); también disponibles 3-bit, 4-bit, 6-bit, 4-bit + n-grama 8-bit, GGUF y BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); tambien disponible en GGUF y BF16 |
+| Formato de pesos | safetensors (MLX); GGUF y BF16 en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos: 40 capas con 256 expertos enrutados por capa y aproximadamente 3B parametros activos por token sobre un backbone de ~35B. Incluye una cabeza de prediccion multi-token (MTP) nativa, que permite decodificacion especulativa interna y acelera la generacion, y una tabla n-gram de unos 20B parametros que eleva el total real a ~56,8B. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos enrutados en cada una de las 40 capas y aproximadamente 3B parámetros activos por token sobre un backbone de ~35B. Incluye una tabla n-grama de unos 20B parámetros y una cabeza de predicción multi-token (MTP) nativa que actúa como draft head para decodificación especulativa, acelerando la generación.
 
-La modificacion principal respecto al modelo original es la ablacion direccional aplicada con un fork de Heretic. Segun la model card, se identifico la direccion interna que gobierna el rechazo y se elimino de todas las capas directamente en los pesos, con un ajuste posterior para preservar el resto del comportamiento. La cuantizacion MLX 8-bit se realizo con oMLX v0.8.5 en formato oQ8e (enhanced, calibrado con imatrix) y conserva la cabeza MTP. El autor publica hashes SHA-256 para verificar la integridad de las copias.
+El proceso de edición aplica ablación direccional mediante una bifurcación de Heretic (repositorio shoemoney/heretic, rama feat/qwen4-moe-official). Se identifica la dirección interna que determina el rechazo y se elimina de todas las capas directamente en los pesos, con ajuste posterior para preservar el resto del comportamiento. La cuantización 8-bit usa oMLX v0.8.5 con esquema oQ8e calibrado por imatrix, manteniendo la cabeza MTP. No se dispone de información sobre el volumen de tokens de entrenamiento del modelo base ni sobre las fases de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de formato largo.
-- Razonamiento multi-paso y cadenas de pensamiento (la model card menciona etiquetas think en el modelo base).
-- Generacion de codigo y matematicas (capacidades heredadas del modelo base Qwen4, aunque no se detallan en la informacion disponible).
-- Decodificacion especulativa mediante la cabeza MTP nativa, con ganancias de velocidad en Apple Silicon.
-- Comportamiento sin rechazo: el modelo no activa mecanismos de refusal ante peticiones que el modelo original rechazaria.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion disponible.
-- Vision y audio: no disponibles.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y generación de código (heredados del modelo base Qwen4).
+- Comportamiento sin rechazos reflexivos: no activa negativas ante peticiones que el modelo base rechazaría.
+- Contenido NSFW y creativo sin restricciones de seguridad incorporadas.
+- Decodificación especulativa mediante cabeza MTP nativa para acelerar la inferencia.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking y visión: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y edicion de pesos: el modelo sirve como caso de estudio reproducible de ablacion direccional, permitiendo comparar el comportamiento del modelo base frente a la variante abliterated en tareas de rechazo y utilidad.
-- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa adulta donde el modelo base activaria rechazos; la variante permite explorar generacion de contenido NSFW de forma controlada en entornos de investigacion.
-- Despliegue local en Apple Silicon: gracias a la cuantizacion MLX 8-bit y a la cabeza MTP, puede ejecutarse en Macs con memoria unificada alta (por ejemplo, Mac Studio con 64 GB o mas) para prototipado offline sin dependencia de la nube.
-- Evaluacion de sesgos y riesgos: util para medir como cambia la tasa de rechazo y la calidad de respuesta tras eliminar el circuito de refusal, comparando con el modelo original en benchmarks de seguridad.
-- Generacion de codigo en local: si se confirman las capacidades del modelo base, puede usarse como asistente de programacion en un entorno MLX con latencia reducida gracias a la decodificacion especulativa.
-- Experimentacion con cuantizaciones: el ecosistema de variantes (3, 4, 6 y 8 bits, GGUF, BF16) permite estudiar el impacto de la cuantizacion en la calidad y en la tasa de rechazo residual.
-- Docencia y divulgacion: ejemplo practico de arquitectura MoE, tabla n-gram y edicion de pesos para cursos de IA open source.
+- Generación creativa sin restricciones: escritura de ficción, guiones y narrativa adulta donde el modelo base activaría rechazos; la ablación elimina esa capa de negativa manteniendo la coherencia del backbone MoE.
+- Investigación sobre edición de pesos: estudio reproducible de ablación direccional y su impacto en el comportamiento, con método documentado y hashes SHA-256 verificables.
+- Evaluación comparativa de refusals: medición de tasas de rechazo y puntuación KL entre el modelo editado y el base, usando la metodología de Heretic.
+- Desarrollo local en Apple Silicon: prototipado de aplicaciones de texto con MLX 8-bit en equipos con memoria unificada suficiente, aprovechando la decodificación especulativa MTP.
+- Fine-tuning posterior: punto de partida sin alineación de seguridad para experimentos de ajuste con datasets propios, sobre licencia Apache 2.0.
+- Generación de diálogo para personajes: conversaciones multi-turno con personalidad definida donde se requiere ausencia de negativas automáticas.
+- Pruebas de robustez y red teaming: análisis de comportamientos del modelo sin salvaguardas para documentar riesgos en despliegues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas; solo menciona recuentos de rechazo y una puntuacion KL medidas con Heretic, sin cifras concretas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo MLX 8-bit ocupa 62,1 GB, por lo que se necesita al menos esa cantidad de memoria unificada o VRAM para cargar los pesos completos.
-- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB o superior (M2 Ultra, M3 Ultra, M4 Max con 64/128 GB). En GPUs NVIDIA, la variante GGUF o BF16 seria mas adecuada; para 8-bit en CUDA se requeriria una A100 80 GB o H100 80 GB por el tamano del repo.
-- Cabe en GPU de consumo: en Apple Silicon de gama alta si; en GPUs NVIDIA de consumo (RTX 4090 con 24 GB) no cabe en 8-bit, aunque las variantes 3-bit o 4-bit podrian ajustarse.
-- Opciones de despliegue: MLX (libreria mlx para Apple Silicon), llama.cpp/Ollama para la variante GGUF, y potencialmente vLLM o TGI para la variante BF16 en hardware NVIDIA.
-- Latencia y throughput: no disponibles; la cabeza MTP nativa deberia reducir la latencia de decodificacion, pero no se aportan cifras.
+- VRAM/memoria unificada estimada para 8-bit: el repositorio ocupa 62,1 GB, por lo que se requiere al menos ~64 GB de memoria unificada para cargar los pesos completos.
+- Hardware objetivo: Apple Silicon (MLX); se recomienda Mac Studio con M2 Ultra o M3 Ultra de 64 GB o más, o MacBook Pro con M4 Max de 64-128 GB.
+- No cabe en GPUs de consumo con 24 GB (RTX 4090); para esas GPUs habría que usar las variantes 3-bit o 4-bit, o el formato GGUF.
+- Despliegue: MLX (librería mlx), con variantes GGUF para llama.cpp/Ollama y BF16 para vLLM/TGI en hardware con suficiente memoria.
+- Latencia y throughput: no disponibles; la cabeza MTP nativa está diseñada para acelerar la decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| ShoeMoney Qwen4-35B-A3B MLX 8-bit | 56,8B totales, ~3B activos | no disponible | Apache 2.0 | Hugging Face (MLX, GGUF, BF16) | Abliterated, sin refusal, orientado a Apple Silicon |
-| Qwen/Qwen4-35B-A3B (base) | ~35B backbone, ~3B activos | no disponible | Apache 2.0 | Hugging Face | Modelo original alineado, con refusal |
-| Otras variantes abliterated de Qwen | no disponible | no disponible | Apache 2.0 | Hugging Face | Depende del autor y la tecnica |
+| ShoeMoney Qwen4-35B-A3B MLX 8-bit | 56,8B (total safetensors) | ~3B | no disponible | Apache 2.0 | MLX safetensors |
+| Qwen/Qwen4-35B-A3B (base) | ~35B backbone | ~3B | no disponible | Apache 2.0 | safetensors |
+| Variantes ShoeMoney 3-bit / 4-bit / 6-bit | mismas | ~3B | no disponible | Apache 2.0 | MLX |
+| Variante ShoeMoney GGUF | mismas | ~3B | no disponible | Apache 2.0 | GGUF |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de red de seguridad: el autor advierte que se ha eliminado el circuito de rechazo en los pesos, por lo que el modelo puede generar contenido danino, ilegal o NSFW sin filtros.
-- Riesgo elevado de alucinacion y de respuestas factualmente incorrectas, agravado por la edicion de pesos y la cuantizacion.
-- Contenido marcado como "not-for-all-audiences" y "nsfw": no apto para entornos productivos sin moderacion externa.
-- Sesgos conocidos del modelo base Qwen4 no documentados en la informacion disponible; la ablacion puede alterar el comportamiento en dominios sensibles.
-- Licencia Apache 2.0 permite uso comercial, pero el uso de un modelo sin refusal conlleva responsabilidad legal y etica del desplegador; conviene revisar la normativa aplicable (por ejemplo, la AI Act en la UE).
-- Contexto e idiomas no documentados: no se puede garantizar el rendimiento en ventanas largas ni en castellano.
-- Verificar los hashes SHA-256 antes de ejecutar copias no descargadas del repositorio oficial.
-- La cuantizacion 8-bit puede degradar ligeramente la calidad respecto a BF16; las variantes 3-bit y 4-bit degradan mas.
+- Modelo sin salvaguardas: la ablación elimina el comportamiento de rechazo, por lo que no hay red de seguridad ante peticiones dañinas.
+- Contenido NSFW: el repositorio está marcado como no apto para todas las audiencias; no es adecuado para entornos públicos o menores.
+- Riesgo de alucinación: no se proporcionan métricas de fidelidad; el modelo base puede generar información falsa.
+- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe.
+- Longitud de contexto no documentada: limita la planificación de aplicaciones con ventanas largas.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales sobre material adulto.
+- Distribución MLX: requiere hardware Apple Silicon; no es portable directamente a CUDA sin convertir a otro formato.
+- Verificar hashes SHA-256 antes de ejecutar copias no descargadas del repositorio oficial.
+- El autor advierte explícitamente sobre el uso responsable del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face (MLX 8-bit): https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-8bit-uncensored-nsfw
+- Repositorio Hugging Face: https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-8bit-uncensored-nsfw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante MLX 3-bit: https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-3bit-uncensored-nsfw
-- Variante MLX 4-bit: https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-4bit-uncensored-nsfw
 - Variante MLX 6-bit: https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-6bit-uncensored-nsfw
-- Variante MLX 4-bit + n-gram 8-bit: https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-4bit-ngram8-uncensored-nsfw
+- Variante MLX 4-bit + n-grama 8-bit: https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-4bit-ngram8-uncensored-nsfw
 - Variante GGUF: https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-gguf-uncensored-nsfw
 - Variante BF16: https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-bf16-uncensored-nsfw
-- Heretic (herramienta de ablacion): https://github.com/p-e-w/heretic
-- Fork de Heretic usado por el autor: https://github.com/shoemoney/heretic/tree/feat/qwen4-moe-official
+- Heretic (fork del autor): https://github.com/shoemoney/heretic/tree/feat/qwen4-moe-official
+- Heretic original: https://github.com/p-e-w/heretic
 - Web del autor: https://shoemoney.com
 - GitHub del autor: https://github.com/shoemoney
-- Noticia sobre el fallecimiento de p-e-w (heise): https://www.heise.de/en/news/Heretic-developer-Philipp-Emanuel-Weidmann-has-died-11547929.html
-- Noticia sobre el fallecimiento de p-e-w (Indian Express): https://indianexpress.com/article/india/german-ai-researcher-philipp-emanuel-weidmann-heretic-founder-found-dead-github-post-10986683/
+- LinkedIn: https://www.linkedin.com/in/shoemoney
+- X: https://x.com/shoemoney

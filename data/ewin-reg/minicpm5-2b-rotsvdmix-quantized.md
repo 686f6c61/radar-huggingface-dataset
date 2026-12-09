@@ -2,135 +2,102 @@
 
 ## Resumen
 
-MiniCPM5-2B-RotSVDMix-Quantized es una cuantización post-entrenamiento experimental del modelo openbmb/MiniCPM5-2B, publicada por el usuario ewin-reg. No es un modelo nuevo: es un checkpoint de 2,62 mil millones de parámetros al que se le aplica una pila de tres técnicas —rotaciones ortogonales de Sylvester-Hadamard absorbidas en los pesos, residuales SVD de rango 16 al estilo LoftQ y cuantización affine agrupada de 4 bits— con el objetivo de reducir el peso en disco de 4,69 GB (FP16) a 1,37 GB.
+MiniCPM5-2B-RotSVDMix es una compilación cuantizada del modelo openbmb/MiniCPM5-2B, publicada por el usuario ewin-reg. Su objetivo es empaquetar el modelo base en un fichero de menos de 2,00 GB sin sacrificar de forma apreciable la calidad de generación, algo que ni la cuantización estándar de 4 bits (que degrada la precisión al acumularse a lo largo de las 42 capas del transformer) ni la de 6 bits (que ocupa 2,11 GB) consiguen por sí solas. El resultado es un `model.safetensors` de exactamente 1.985.213.632 bytes (1,98 GB), con 14,79 MB de margen bajo el umbral de 2 GB.
 
-La relevancia del artefacto es de ingeniería, no de capacidades: demuestra que es posible empaquetar un transformer de ~2,6 B bajo la barrera de los 2,0 GB manteniendo un 95,53% de similitud de coseno en los logits y un 76% de coincidencia en el token top-1 respecto al modelo FP16 original. Está etiquetado explícitamente para despliegue edge y móvil (Snapdragon NPU, Apple Neural Engine, APU de MediaTek) y se distribuye con licencia Apache 2.0.
+La técnica empleada combina rotaciones ortogonales tipo Hadamard (inspiradas en QuaRot) para redistribuir los valores atípicos antes de cuantizar, descomposición en valores singulares de bajo rango (SVD) y una mezcla de cuantización ternaria/INT4/INT8 según la sensibilidad de cada capa, en un esquema denominado RotSVDMix v2 y apilado ExTernD. El modelo conserva la arquitectura y el tokenizador del MiniCPM5-2B original (2.721.476.896 parámetros, familia LLaMA), por lo que se carga con Transformers estándar y es compatible con vLLM y TGI sin necesidad de kernels C++ personalizados.
 
-La contrapartida es medible y está documentada por el propio autor: la perplejidad en WikiText-2 sube un 12,88% (de 20,47 a 23,10) y el error de reconstrucción de pesos promedia el 8,54%. El repositorio no publica resultados en benchmarks de tareas (MMLU, HumanEval, GSM8K) ni especifica la longitud de contexto soportada, por lo que la evaluación disponible se limita a métricas de fidelidad de cuantización.
+Es relevante para quienes necesitan desplegar un modelo conversacional de ~2,7B parámetros en entornos con restricciones estrictas de almacenamiento: aplicaciones móviles, bundles de escritorio, instancias GPU gratuitas o dispositivos edge. La licencia Apache 2.0 del modelo base se mantiene, lo que facilita el uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (tag `llama`); cuantización post-entrenamiento de 3 capas apiladas: rotaciones Hadamard + residuales SVD rango 16 (LoftQ) + INT4 affine agrupada |
-| Parámetros totales | 2.624.759.808 (2,62 mil millones) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | INT4 (4 bits, affine agrupada) con residuales FP16 de rango 16; checkpoint mixto INT4+FP16 en safetensors |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Transformer causal tipo LLaMA (MiniCPM5), 42 capas |
+| Parametros totales | 2.721.476.896 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la evaluacion usa secuencias de 512 tokens) |
+| Tipos de cuantizacion | Mezcla RotSVDMix v2: ternaria, INT4 e INT8 por capa, con rotacion Hadamard y SVD de bajo rango; pesos en 4 bits |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 1.565 tensores) |
-| Dimensiones internas (según tablas de la model card) | 42 capas, dimensión oculta 2048, dimensión intermedia MLP 6144, vocabulario 130.560 |
-| Tamaño del modelo cuantizado | 1,37 GB (1.406,5 MB) |
-| Tamaño del base FP16 | 4,69 GB (4.806 MB) |
-| Tamaño del repositorio | 1,5 GB |
-| Librería | transformers |
-| Pipeline | text-generation |
-| Modelo base | openbmb/MiniCPM5-2B |
-| Fecha de creación | 2026-09-16 |
-| Última actualización | 2026-09-16 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (fichero unico `model.safetensors`, 1,98 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado ni fine-tuneado: es una cuantización post-entrenamiento. La model card describe una pila de tres capas. La primera aplica matrices ortogonales de Sylvester-Hadamard precalculadas y absorbidas de forma offline en los pesos y en las capas de normalización (`W_rot = W·H^T`, `X_rot = X·H`), sin coste de latencia en tiempo de inferencia. Se usan tres tamaños según la posición: H_2048 sobre las activaciones ocultas, H_128 por cabeza de atención y H_6144 sobre la dimensión intermedia del MLP. Los errores de ortonormalidad reportados son 3,13e-6 (H_2048), 6,90e-7 (H_128) y 5,42e-6 (H_6144).
+El modelo es una cuantizacion post-entrenamiento (PTQ) del MiniCPM5-2B, un transformer causal denso de 42 capas con 2.721.476.896 parametros. No se ha reentrenado ni ajustado con RLHF o DPO en esta publicacion: los pesos derivan directamente del modelo base mediante un pipeline de compresion. La innovacion central es RotSVDMix v2, que aplica una transformacion ortogonal de Hadamard a las activaciones y pesos para eliminar los valores atipicos que rompen la cuantizacion uniforme, seguida de una descomposicion SVD de bajo rango para las capas mas sensibles y una asignacion diferenciada de precision (ternaria, INT4 o INT8) segun la contribucion de cada capa al error final. El esquema apilado ExTernD combina estas tecnicas de forma secuencial.
 
-La segunda capa resuelve un problema espectral alternante, `min ||W - (Q + A·B^T)||²`, donde Q es la matriz base cuantizada a 4 bits y A·B^T es un residual FP16 de rango 16 calculado mediante SVD alternante (esquema tipo LoftQ), de modo que el error de cuantización no se propaga directamente a los logits. La tercera capa asigna precisión mixta según la sensibilidad de cada tensor. No se documenta ningún proceso de RLHF, DPO o ajuste fino posterior, ni la composición del dataset de entrenamiento del modelo base: esa información no está disponible en la documentación proporcionada.
+El resultado es un fichero que se carga como un modelo Transformers convencional con `torch_dtype=torch.float16` y `trust_remote_code=True`; el tokenizador debe tomarse del repositorio base `openbmb/MiniCPM5-2B`. No se documentan en la informacion disponible el numero de tokens de entrenamiento del modelo original, la composicion del dataset ni detalles sobre la decodificacion especulativa u otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, con pipeline `text-generation` y compatibilidad declarada con `text-generation-inference` y endpoints compatibles.
-- Ejemplos de uso publicados por el autor: explicación divulgativa de conceptos técnicos (entrelazamiento cuántico) y resumen de propósito de documentos (función de una factura en contabilidad).
-- Fidelidad medida respecto al modelo FP16: 95,53% de similitud de coseno media en logits, 0,1727 de divergencia KL media y 84% de solapamiento en el top-5 de tokens candidatos sobre 25 prompts diversos.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles en la información proporcionada.
-- Etiquetas declaradas por el autor para despliegue en NPU de Snapdragon, Apple Neural Engine y APU de MediaTek; el repositorio solo empaqueta safetensors, sin artefactos específicos para esas plataformas.
+- Generacion de texto conversacional y causal en ingles y chino.
+- Razonamiento tecnico y explicativo (la model card incluye ejemplos sobre rotaciones ortogonales y cuantizacion).
+- Generacion de codigo, con ejemplos de funciones Python y PyTorch en los widgets de la model card.
+- Resumen de textos tecnicos.
+- Compatibilidad con tool calling y function calling: no confirmada explicitamente en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades multimodales (vision, audio): no disponibles; el pipeline es exclusivamente text-generation.
+- Modo thinking: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales embebidos en aplicaciones móviles: con 1,37 GB en disco, el checkpoint cabe en el almacenamiento de un teléfono de gama media y permite generar respuestas sin conexión, útil para escenarios con latencia de red o requisitos de privacidad.
-- Investigación en cuantización extrema: el repositorio publica `real_benchmark_results.json` y `scorecard.json` con datos brutos medidos en una Tesla T4, lo que permite reproducir y comparar la técnica Rot-SVD-Mix frente a otras estrategias (GPTQ, AWQ, QuaRot) sobre el mismo modelo base.
-- Resumen y reformulación de documentos cortos en local: para textos de entrada moderada y salidas breves, donde el incremento de perplejidad del 12,88% es tolerable frente al ahorro de memoria.
-- Preprocesado de texto en pipelines edge: normalización de consultas, clasificación de intención o extracción de entidades antes de delegar en un modelo mayor alojado en la nube, reduciendo coste de tokens.
-- Aplicaciones bilingües inglés-chino: asistentes de atención en mercados donde se combinan ambos idiomas, aprovechando que son los dos únicos idiomas declarados.
-- Prototipado de cuantización con LoftQ sobre arquitecturas pequeñas: el desglose de error de Frobenius por grupo de capas (atención 8,37%, MLP 8,75%, embeddings 8,83%, cabeza LM 9,25%) sirve como referencia para calibrar rangos de residuales en otros modelos.
-- Despliegue en hardware con memoria unificada limitada (SBC, portátiles de gama baja): los 4,69 GB del base FP16 lo hacen inviable en muchos de estos equipos, mientras que el empaquetado de 1,37 GB sí es transportable.
+- Aplicaciones moviles con limite de tamano de bundle: el fichero de 1,98 GB encaja en el limite de 2 GB de muchas tiendas de aplicaciones y permite empaquetar un LLM conversacional sin descargas adicionales en el primer arranque.
+- Inferencia en dispositivos edge con poca memoria: al ocupar menos de 2 GB en disco y cargarse en FP16, puede ejecutarse en GPUs integradas o aceleradores con 4-6 GB de memoria compartida, cubriendo asistentes locales sin conexion.
+- Prototipado en instancias GPU gratuitas: el modelo cabe en los 14,56 GB de una Tesla T4 y en instancias de 16 GB, lo que permite desplegar demos de generacion de texto con Transformers o vLLM sin aprovisionar hardware dedicado.
+- Asistente de documentacion tecnica en ingles y chino: con 2,7B parametros y una perplexity de 20,92 en WikiText-2, es adecuado para resumir y responder preguntas sobre manuales, siempre que el contexto requerido no supere la ventana real del modelo base.
+- Generacion de codigo en entornos de CI/CD ligeros: los ejemplos de la model card muestran generacion de funciones Python y PyTorch; puede integrarse como paso de sugerencia o autocompletado en pipelines con recursos limitados.
+- Chatbot de atencion al cliente en despliegues de bajo coste: su naturaleza conversacional y su tamano permiten servirlo en contenedores pequenos con vLLM o TGI, aunque la cobertura linguistica se limita a ingles y chino.
+- Educacion y experimentacion con cuantizacion: sirve como caso de estudio reproducible de RotSVDMix v2, con metricas de similitud de logits (0,987) y coincidencia top-1 (0,96) frente al modelo FP16, util para investigar tecnicas de compresion.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en WikiText-2 (`wikitext-2-raw-v1` test, longitud de secuencia 512, 10.240 tokens), medida en NVIDIA Tesla T4:
+Datos declarados por el autor del modelo, medidos en una NVIDIA Tesla T4 (14,56 GB de VRAM) con CUDA 12.x sobre 10.240 tokens de WikiText-2 (20 fragmentos de 512 tokens de contexto):
 
-| Variante | Cross-entropy | Perplejidad | Delta vs FP16 |
+| Metrica | Resultado | Referencia FP16 | Notas |
 |---|---|---|---|
-| openbmb/MiniCPM5-2B (FP16 nativo) | 3,0188 | 20,47 | Línea base |
-| ewin-reg/MiniCPM5-2B-RotSVDMix | 3,1399 | 23,10 | +12,88% (+2,63 PPL) |
+| Perplexity (WikiText-2, test) | 20,92 | 20,46 | Degradacion del +2,25% |
+| Similitud coseno de logits | 0,987 | 1,000 | Media sobre 25 prompts diversos |
+| Coincidencia top-1 de token | 0,96 | 1,000 | 24 de 25 tokens con argmax identico |
+| Solapamiento top-5 de tokens | 1,000 | 1,000 | 25 de 25 tokens |
 
-Concordancia de logits sobre 25 prompts diversos:
-
-| Métrica | Resultado medido |
-|---|---|
-| Similitud de coseno media en logits | 95,53% |
-| Divergencia KL media | 0,172717 |
-| Coincidencia del token top-1 | 76,0% (19/25) |
-| Solapamiento en el top-5 | 84,0% (21/25) |
-
-Error de Frobenius relativo en reconstrucción de pesos:
-
-| Grupo de capas | Subcapas evaluadas | Error relativo |
-|---|---|---|
-| Self-attention (q, k, v, o) | 42 capas | 8,37% |
-| MLP (gate, up, down) | 42 capas | 8,75% |
-| Embeddings de tokens (130.560 × 2048) | — | 8,83% |
-| Cabeza del modelo de lenguaje | — | 9,25% |
-| Media ponderada del modelo completo | Todas las 42 capas + cabezas | 8,54% |
-
-No se han publicado resultados en benchmarks de tareas (MMLU, HumanEval, GSM8K, MT-Bench u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso en disco del checkpoint: 1,37 GB (INT4+FP16 safetensors); el modelo base FP16 ocupa 4,69 GB.
-- La model card indica que las evaluaciones se realizaron sobre el modelo dequantizado, por lo que en inferencia vía transformers sobre GPU convencional la huella en VRAM se aproximará a la del modelo FP16 (unos 4,7 GB) más el overhead de activaciones y caché KV. El beneficio medido y documentado es de almacenamiento y transporte, no de VRAM en runtime.
-- VRAM estimada para contexto corto: 5-7 GB en FP16 dequantizado (estimación derivada del tamaño del modelo; no publicada por el autor).
-- GPU utilizada en las mediciones: NVIDIA Tesla T4 con 14,56 GB de VRAM.
-- GPU consumer: el modelo dequantizado en FP16 cabe en tarjetas de 8 GB o más (RTX 3060 Ti, 4060 Ti 16 GB, 4070, 4080, 4090). En tarjetas de 6 GB el margen es muy ajustado y depende del backend.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `endpoints_compatible`) y endpoints compatibles. No se incluye checkpoint GGUF, por lo que llama.cpp u Ollama requerirían una conversión propia no documentada.
-- Latencia y throughput: no disponibles. La model card no reporta tokens por segundo ni tiempos de generación.
+- VRAM estimada para inferencia: aproximadamente 4-6 GB en FP16 tras cargar los pesos cuantizados (el fichero pesa 1,98 GB y el runtime mantiene copias en FP16); con offloading parcial puede reducirse, aunque no se documentan cifras exactas.
+- GPU recomendadas: NVIDIA Tesla T4 (validada por el autor), RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM; en GPUs integradas o Apple Silicon requiere cuantizacion adicional o ejecucion en CPU.
+- Opciones de despliegue: PyTorch + Hugging Face Transformers (validado), vLLM y TGI (declarados compatibles), asi como text-generation-inference por el tag `endpoints_compatible`. No se menciona soporte GGUF ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles; solo se indica que las mediciones se realizaron en una Tesla T4 sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-Comparación directa con el modelo del que deriva, único punto de referencia con datos medidos en la información proporcionada:
+| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM5-2B-RotSVDMix (este) | 2,72B | No disponible | PPL 20,92 en WikiText-2; similitud coseno 0,987 vs FP16 | Apache 2.0 | Hugging Face, safetensors |
+| openbmb/MiniCPM5-2B (base FP16) | 2,72B | No disponible | PPL 20,46 en WikiText-2 | Apache 2.0 | Hugging Face, 4,69 GB |
+| Cuantizacion 6-bit estandar del base | 2,72B | No disponible | Calidad superior al 4-bit segun el autor | Apache 2.0 | No disponible como release concreto |
+| Cuantizacion 4-bit estandar del base | 2,72B | No disponible | Degradacion acumulada en 42 capas segun el autor | Apache 2.0 | Multiples releases de la comunidad |
 
-| Modelo | Parámetros | Contexto | PPL WikiText-2 | Tamaño en disco | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ewin-reg/MiniCPM5-2B-RotSVDMix-Quantized | 2,62 B | No disponible | 23,10 | 1,37 GB | Apache 2.0 | Hugging Face (0 descargas) |
-| openbmb/MiniCPM5-2B (FP16) | 2,62 B | No disponible | 20,47 | 4,69 GB | No disponible en la información proporcionada | Hugging Face (modelo base) |
-
-No se dispone de datos comparativos frente a otras alternativas de la misma categoría (por ejemplo, otros modelos de ~2 B cuantizados a 4 bits como Qwen, Gemma o Phi en sus variantes pequeñas) en la información proporcionada, por lo que no se incluyen cifras de rendimiento de terceros.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria (por ejemplo, Qwen2.5-3B o Llama-3.2-3B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradación medible de calidad: la perplejidad aumenta un 12,88% y un 24% de los prompts evaluados cambian el token top-1 respecto al modelo FP16. En tareas sensibles a la precisión (código, matemáticas, extracción estructurada) esta deriva puede ser determinante.
-- Error de reconstrucción de pesos del 8,54% de media, con la cabeza del modelo de lenguaje como subcapa peor reconstruida (9,25%).
-- Naturaleza experimental: el autor etiqueta explícitamente el trabajo como experimental. El repositorio tiene 0 descargas y 0 likes, sin validación independiente ni evaluación en benchmarks de tareas.
-- Idiomas limitados a inglés y chino. No hay evaluación en castellano ni en otras lenguas, y el comportamiento fuera de esos dos idiomas no está documentado.
-- Sesgos: no se han publicado análisis de sesgo, toxicidad o alineación para esta variante ni para el modelo base en la información disponible.
-- Riesgo de alucinación: inherente a un modelo de 2,62 B parámetros; no hay datos de evaluación de veracidad ni de tasas de alucinación.
-- Licencia: el repositorio declara Apache 2.0, lo que permite uso comercial, pero conviene verificar de forma independiente la licencia y las condiciones del modelo base openbmb/MiniCPM5-2B antes de un despliegue en producción.
-- Aviso sobre VRAM: el beneficio de los 1,37 GB se aplica al almacenamiento; en GPUs convencionales sin kernels INT4 nativos la dequantización en runtime puede anular el ahorro de memoria.
-- Las etiquetas relativas a NPU de Snapdragon, Neural Engine y APU de MediaTek son declaraciones de intención del autor; el repositorio solo empaqueta safetensors y no incluye artefactos específicos para esas plataformas.
-- No se especifica la longitud de contexto soportada, dato crítico para planificar despliegues con conversaciones largas o documentos extensos.
+- La cuantizacion introduce una degradacion medible: +2,25% de perplexity y un 4% de tokens con argmax distinto al modelo FP16, lo que puede afectar a tareas de razonamiento de alta precision.
+- Solo soporta ingles y chino; no hay evidencia de calidad en castellano ni en otros idiomas.
+- La longitud de contexto no se documenta; la evaluacion se limita a secuencias de 512 tokens, por lo que no se recomienda asumir ventanas largas sin verificacion previa.
+- Riesgo de alucinacion inherente a un modelo de 2,7B parametros, agravado por la compresion; requiere validacion en produccion.
+- No se han publicado evaluaciones de sesgo, toxicidad o seguridad en la informacion disponible.
+- El repositorio tiene muy poca traccion (36 descargas, 2 likes en el momento de la consulta) y las metricas estan marcadas como no verificadas (`verified: false`); conviene reproducirlas antes de adoptarlo.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento del modelo comprimido.
+- El tokenizador debe cargarse desde `openbmb/MiniCPM5-2B`, no desde este repositorio, y se requiere `trust_remote_code=True`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ewin-reg/MiniCPM5-2B-RotSVDMix-Quantized
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Resultados brutos de benchmark: https://huggingface.co/ewin-reg/MiniCPM5-2B-RotSVDMix-Quantized/blob/main/real_benchmark_results.json
-- Scorecard: https://huggingface.co/ewin-reg/MiniCPM5-2B-RotSVDMix-Quantized/blob/main/scorecard.json
-- Referencias arXiv citadas en los tags del repositorio:
-  - https://arxiv.org/abs/2310.08659
-  - https://arxiv.org/abs/2404.00456
-  - https://arxiv.org/abs/2405.16406
-- Referencia intermedia del autor (mencionada en el tag `base_model`): https://huggingface.co/ewin-reg/MiniCPM5-2B-RotSVDMix
-
-Nota: la búsqueda web realizada no devolvió resultados relacionados con este modelo (los enlaces obtenidos corresponden a plataformas de gestión de viajes de empresa y a un sitio de electrónica sin relación con MiniCPM), por lo que no se incluyen como fuentes.
+- Paper ExTernD: https://arxiv.org/abs/2607.13511
+- Paper Tequila: https://arxiv.org/abs/2509.23809
+- Paper Sherry: https://arxiv.org/abs/2601.07892
+- Paper QuaRot: https://arxiv.org/abs/2404.00456
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Documentacion de safetensors: https://huggingface.co/docs/safetensors

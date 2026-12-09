@@ -2,114 +2,109 @@
 
 ## Resumen
 
-ryugyosoft/Qwen3.5-9B-nf4-onw es una version cuantizada en NF4 del modelo Qwen/Qwen3.5-9B, reconvertida especificamente para el motor de inferencia onw, orientado a ejecutar modelos sobre la NPU de Intel en ordenadores con Lunar Lake (Core Ultra serie 2, NPU 4000) o posteriores. No es un modelo nuevo ni un fine-tuning: es una reempaquetado de pesos en formato OpenVINO IR con cuantizacion NF4 (NormalFloat4) por canal, pensado para que el calculo encaje en el hardware de la NPU y no en CPU o GPU.
+Qwen3.5-9B-nf4-onw es una version cuantizada en NF4 del modelo Qwen3.5-9B de Alibaba Qwen, reconvertida por el desarrollador ryugyosoft para ejecutarse sobre la NPU de Intel mediante el motor propio onw ("ore no NPU ga konna ni ugoku wake nai", un juego de palabras en japones). El modelo esta disenado especificamente para NPUs de cuarta generacion en adelante, es decir, Intel Lunar Lake (Core Ultra serie 2) y posteriores; no funciona en Meteor Lake ni Arrow Lake (NPU 3720) porque el tipo de dato NF4 requiere hardware NPU 4 o superior.
 
-El problema que resuelve es de eficiencia en un escenario muy concreto: los modelos de 9B en 4 bits de grupo 128 funcionan en NPU Intel, pero con un coste de memoria y latencia de prompt alto. La version NF4 declara, en un equipo Lunar Lake con 16 GB de memoria, una velocidad de generacion de 9,4-9,5 tok/s frente a 7,1 tok/s de la version estandar, una reduccion del tiempo de procesamiento de prompt de unos 980 ms a unos 420 ms para ~28 tokens, y un incremento de memoria del sistema de ~5,1 GB frente a ~6,6 GB.
+La relevancia de esta ficha es practica: demuestra que un modelo de 9B parametros con capacidades multimodales (image-text-to-text) puede ejecutarse en una NPU integrada de un portatil con 16 GB de memoria, alcanzando unos 15 tok/s de generacion y unos 220 tok/s en procesamiento de prompts largos gracias al uso de la capa MTP del modelo original y a grafos de 4 y 64 tokens. El modelo base Qwen3.5-9B emplea una arquitectura hibrida con Gated DeltaNet, y esta version conserva las capacidades de tool calling, modo de razonamiento (etiquetas think) y vision del original.
 
-Es relevante porque demuestra un patron de cuantizacion alternativo (NF4 por canal, recomendado por Intel para NPU) aplicado a un modelo multimodal con soporte declarado de tool calling, modo de razonamiento e imagenes, y porque acota con claridad el hardware compatible: NF4 solo se calcula en NPU 4 y posteriores, por lo que no arranca en Meteor Lake ni Arrow Lake (NPU 3720). El repo ocupa 5,5 GB y la descarga declarada es de 5,2 GB.
+La cuantizacion NF4 se aplica a nivel de canal (channel-wise), que es la forma recomendada por Intel para NPU, mientras que las capas de salida y el codificador de imagen permanecen en INT8 y los embeddings en INT4. El modelo no ha sido reentrenado: los pesos son una reconfiguracion del modelo base bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada; el tag `gated-deltanet` sugiere un transformer hibrido con capas Gated DeltaNet, sin confirmacion en la model card |
-| Parametros totales | 9B indicados en el nombre del modelo base (Qwen/Qwen3.5-9B); no confirmado en la informacion proporcionada |
-| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NF4 por canal en los pesos de bloque (tipo `nf4` de OpenVINO, esquema Constant -> Convert -> Multiply de NNCF); INT8 en la capa de salida; INT4 en los embeddings (referenciados en host); INT8 en el encoder de imagen |
-| Idiomas soportados | Japones (ja) e ingles (en) segun la model card |
+| Arquitectura | Transformer hibrido con Gated DeltaNet (modelo base Qwen3.5-9B) |
+| Parametros totales | 9B (modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NF4 channel-wise en pesos de proyeccion; INT8 en capas de salida y codificador de imagen; INT4 en embeddings |
+| Idiomas soportados | japones, ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO IR (`library_name: openvino`); repo de 5,5 GB, descarga declarada de 5,2 GB |
+| Formato de pesos | OpenVINO (IR), optimizado para NPU Intel; tamano del repo 9,4 GB, descarga 5,6 GB |
+| Libreria | openvino |
 | Pipeline | image-text-to-text |
-| Hardware objetivo | NPU Intel de Lunar Lake (Core Ultra serie 2, NPU 4000) o posterior |
-| Motor de ejecucion | onw, version 1.1.1 o superior |
+| Hardware objetivo | Intel NPU 4000 o superior (Lunar Lake, Core Ultra serie 2 en adelante) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion de pesos, no un entrenamiento: la propia model card indica explicitamente que no se ha entrenado y que los pesos se han recuantizado y reconstruido a partir del modelo original. Los pesos de bloque usan NF4 (NormalFloat4), un esquema de 4 bits con 16 niveles distribuidos siguiendo la forma de una normal, lo que aproxima mejor la distribucion real de los pesos de un LLM que una cuantizacion uniforme. En esta version la escala es unica por fila (channel-wise), que es la forma que Intel recomienda para NPU porque reduce el numero de multiplicadores necesarios por operacion. El resto de componentes mantiene el esquema de la version estandar: capa de salida en INT8, embeddings en INT4 consultados desde el host y encoder de imagen en INT8.
+El modelo base Qwen3.5-9B es un transformer hibrido que incorpora capas Gated DeltaNet, una variante de atencion lineal con estado recurrente que reduce el coste computacional en secuencias largas. Esta version no ha sido entrenada ni ajustada: ryugyosoft ha tomado los pesos del modelo original y los ha recuantizado a NF4 a nivel de canal, manteniendo el resto de la estructura (salida INT8, embeddings INT4, codificador de imagen INT8). La capa MTP (Multi-Token Prediction) del modelo original se conserva en INT8 con un peso aproximado de 0,25 GB y se utiliza para decodificacion especulativa.
 
-Sobre la arquitectura del modelo base (Qwen3.5-9B) no hay informacion en los datos proporcionados: no se detallan numero de capas, dimension oculta, mecanismo de atencion, composicion del dataset de entrenamiento, numero de tokens ni si hubo fases de RLHF o DPO. El unico indicio disponible es el tag `gated-deltanet` en el repo, que apunta a la presencia de capas Gated DeltaNet (una familia de atencion lineal con estado recurrente), pero no se confirma en el texto de la model card. Lo que si queda claro por el pipeline declarado es que el modelo es multimodal entrada imagen-texto, con soporte de modo de razonamiento (thinking) y de llamada a herramientas segun las instrucciones de uso.
+La innovacion tecnica principal de esta ficha es el aprovechamiento de la NPU mediante el motor onw 1.4.0 o superior. onw utiliza la capa MTP para redactar dos tokens por adelantado y verifica cuatro tokens simultaneamente con un grafo dedicado, lo que acelera la generacion aproximadamente 1,5 veces sin alterar la distribucion de probabilidad del muestreo (incluso con temperatura). Ademas, incorpora un grafo de 64 tokens para el procesamiento de prompts, alcanzando unos 220 tok/s en prompts de 2.000 tokens. La cuantizacion NF4 channel-wise reduce el uso de memoria en aproximadamente un 15% respecto a la version INT4 con grupos de 128 y duplica la velocidad de generacion en Lunar Lake.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en japones e ingles.
-- Entrada de imagenes y texto (pipeline `image-text-to-text`), con encoder de imagen en INT8.
-- Modo de razonamiento (thinking) activable, con un comportamiento declarado casi identico al de la version estandar en ese modo (358/400 tokens coincidentes en la prueba con el original).
-- Llamada a herramientas (tool calling) y function calling, segun las instrucciones de uso de la model card.
-- Uso como servidor local mediante `onw serve <carpeta>`, con API accesible desde la pestana de servidor del motor onw.
-- Ejecucion completamente local en la NPU del equipo, sin necesidad de GPU ni de conexion a servicios externos.
-- No se documentan capacidades de audio, vision avanzada (mas alla de imagen-texto) ni otros idiomas distintos de japones e ingles.
+- Razonamiento con modo de pensamiento (etiquetas think) activable o desactivable.
+- Generacion de codigo (la model card reporta pruebas con prompts de codigo en ingles y japones).
+- Comprension de imagenes (pipeline image-text-to-text, codificador de imagen INT8).
+- Tool calling y function calling (soportado por el modelo base y por el motor onw).
+- Razonamiento multi-paso y uso como agente (heredado del modelo base).
+- Decodificacion especulativa mediante capa MTP integrada.
+- Capacidades multilingues limitadas a japones e ingles segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatiles Copilot+ con Lunar Lake: el modelo se ejecuta sobre la NPU, deja la CPU y la GPU libres para otras tareas y consume un incremento de memoria del sistema de unos 5,1 GB, lo que permite mantener un asistente permanente en un equipo de 16 GB.
-- Analisis de documentos con imagenes en entornos sin conectividad: al aceptar entrada imagen-texto, se puede usar para extraer informacion de capturas, diagramas o formularios escaneados sin enviar datos a la nube, algo relevante en despachos legales o sanitarios.
-- Agentes con tool calling en local: integrado mediante `onw serve`, puede exponerse como endpoint local y conectarse a herramientas internas (lectura de ficheros, consultas a bases de datos ligeras) para automatizar tareas de escritorio.
-- Asistente de programacion offline sobre japones e ingles: la prueba de calidad del autor reporta 63/64 tokens coincidentes con el modelo original en generacion de codigo, lo que indica que la cuantizacion apenas degrada ese dominio en respuestas cortas.
-- Soporte y traduccion ja-en: al estar entrenado el base para ambos idiomas, encaja en flujos de traduccion y atencion al cliente bilingue con latencia baja de prompt (unos 420 ms para ~28 tokens).
-- Razonamiento paso a paso en local con modo thinking: para tareas de analisis o planificacion donde se necesita traza de razonamiento y no se puede usar un servicio externo, con la ventaja de que en modo thinking la coincidencia con el modelo bf16 es maxima (358/400).
-- Generacion de resumenes y respuestas largas en portatil: a 9,4-9,5 tok/s, una respuesta de 400 tokens tarda en torno a 42-43 segundos, un ritmo aceptable para uso interactivo no critico y suficiente para procesos por lotes pequenos nocturnos.
+- Asistente local en portatiles con Lunar Lake: el modelo cabe en 16 GB de memoria compartida y consume unos 5,5 GB adicionales del sistema, por lo que puede ejecutarse como asistente de escritorio sin GPU dedicada, con generacion a unos 15 tok/s.
+- Procesamiento de documentos largos en local: el grafo de 64 tokens permite procesar prompts de unas 2.000 palabras a unos 220 tok/s, adecuado para resumir contratos, articulos o informes ofimaticos sin enviar datos a la nube.
+- Atencion al cliente en japones e ingles: el modelo gestiona conversaciones multi-turno con tool calling para consultar bases de datos o APIs internas, ejecutandose en el propio portatil del agente para cumplir requisitos de privacidad.
+- Generacion de codigo en entornos con restricciones de red: al ejecutarse sobre NPU local, permite autocompletar y explicar codigo en estaciones de trabajo sin conexion, integrable en editores mediante el servidor de onw.
+- Analisis de imagenes en el dispositivo: el pipeline image-text-to-text permite describir capturas, extraer texto de imagenes o responder preguntas sobre diagramas sin subir ficheros a servicios externos.
+- Prototipado de agentes con razonamiento visible: el modo think permite depurar cadenas de razonamiento en local antes de desplegar el modelo en produccion, con la ventaja de que la decodificacion especulativa mantiene la misma distribucion de muestreo.
+- Educacion y demostraciones de inferencia en NPU: util para investigadores que quieran medir el rendimiento real de NF4 sobre Intel NPU frente a INT4 agrupado, con cifras reproducibles de latencia y memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son los que proporciona el autor para la ejecucion en NPU Lunar Lake (16 GB) y la comparacion de calidad por teacher forcing contra el modelo original en bf16 sobre CPU.
+La model card no incluye benchmarks estandar (MMLU, HumanEval, GSM8K). Proporciona mediciones de calidad por coincidencia con el modelo base en bf16 sobre CPU y metricas de velocidad en Lunar Lake:
 
-Tabla de rendimiento en Lunar Lake (NPU 4000, 16 GB de memoria):
-
-| Metrica | Version estandar (INT4 grupo 128) | Esta version (NF4) |
+| Metrica | Normal (INT4 grupo 128) | NF4 (esta version) |
 |---|---|---|
-| Velocidad de generacion | 7,1 tok/s | 9,4-9,5 tok/s (aprox. 30 % mas) |
-| Procesamiento de prompt (~28 tokens) | ~980 ms | ~420 ms (aprox. 2,3x mas rapido) |
-| Incremento de memoria del sistema tras cargar y responder | ~6,6 GB | ~5,1 GB (aprox. 24 % menos) |
-| Tamano de descarga | 5,3 GB | 5,2 GB |
-| Primera carga (compilacion para NPU) / posteriores | No disponible | ~15 s a 1 min / ~9 s |
+| Generacion (tok/s) | 7,1 | ~15 (con MTP, ~2x) |
+| Procesamiento de prompt ~28 tokens | ~980 ms | ~420 ms (~2,3x mas rapido) |
+| Prompt largo ~2.000 tokens | no disponible | ~220 tok/s (grafo de 64 tokens) |
+| Memoria adicional del sistema | ~6,6 GB | ~5,5 GB (~15% menos) |
+| Descarga | 5,3 GB | 5,6 GB |
+| Primera carga (compilacion NPU) | no disponible | ~15 s a 1 min / ~9 s posteriores |
 
-Tabla de calidad frente al modelo original en bf16 sobre CPU (teacher forcing):
-
-| Metrica | Version estandar | Esta version (NF4) |
+| Prueba de calidad (vs. bf16 en CPU) | Normal | NF4 |
 |---|---|---|
-| Coincidencia en 400 tokens (texto japones "日本の四季", thinking off) | 345/400 | 340/400 |
-| Coincidencia en 400 tokens con thinking activado | 358/400 | 358/400 |
-| Diferencia media de logits entre los 5 mejores candidatos | 1,04 | 1,07 |
-| Coincidencia en 64 tokens (japones / ingles / codigo) | 61/61/63 | 62/62/63 |
+| Coincidencia en 400 tokens (japones, "cuatro estaciones") | 345/400 (358/400 con think) | 340/400 (358/400 con think) |
+| Diferencia media de logits en top-5 | 1,04 | 1,07 |
+| Coincidencia en 64 tokens japones/ingles/codigo | 61/61/63 | 62/62/63 |
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: NPU Intel de Lunar Lake o posterior (Core Ultra serie 2, NPU 4000). El formato NF4 no se calcula en Meteor Lake ni Arrow Lake (NPU 3720), por lo que el modelo no aparece siquiera en la lista del motor onw en esos equipos.
-- Memoria: el autor reporta un incremento de ~5,1 GB en el uso de memoria del sistema en un equipo con 16 GB, tras cargar el modelo y completar una respuesta. No se documenta el minimo absoluto de RAM requerido.
-- GPU: no aplica. Es un despliegue exclusivo para NPU Intel; no se menciona soporte en A100, H100, RTX 4090 ni ninguna GPU discreta.
-- Almacenamiento: 5,5 GB el repo completo, 5,2 GB la descarga declarada (mas el espacio temporal de compilacion para NPU).
-- Opciones de despliegue: motor onw 1.1.1 o superior, mediante interfaz grafica (pestanas Modelo y Servidor) o por linea de comandos con `onw serve <carpeta>` tras `hf download ryugyosoft/Qwen3.5-9B-nf4-onw`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 9,4-9,5 tok/s de generacion y ~420 ms para un prompt de ~28 tokens en Lunar Lake con 16 GB. La primera compilacion para NPU tarda entre 15 segundos y un minuto; las cargas posteriores, unos 9 segundos.
+- NPU Intel de cuarta generacion o superior: Lunar Lake (Core Ultra serie 2, NPU 4000) en adelante. No funciona en Meteor Lake ni Arrow Lake (NPU 3720).
+- Memoria: aproximadamente 5,5 GB de incremento en el sistema tras la carga y la respuesta, segun mediciones del autor en un equipo con 16 GB.
+- Almacenamiento: 5,6 GB de descarga; el repositorio completo ocupa 9,4 GB.
+- GPU dedicada: no es necesaria; el modelo esta optimizado exclusivamente para NPU Intel mediante OpenVINO.
+- Motor de despliegue: onw 1.4.0 o superior (versiones anteriores funcionan sin MTP ni grafo de 64 tokens, a 9,2-9,5 tok/s). Instalacion via `hf download ryugyosoft/Qwen3.5-9B-nf4-onw` y arranque con `onw serve <carpeta>`.
+- Latencia: primera compilacion para NPU entre 15 segundos y 1 minuto; cargas posteriores de unos 9 segundos.
+- Throughput: ~15 tok/s de generacion y ~220 tok/s en prompts largos en Lunar Lake con 16 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Velocidad (Lunar Lake) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ryugyosoft/Qwen3.5-9B-nf4-onw | 9B (segun nombre del base) | No disponible | NF4 por canal + INT8 + INT4 | 9,4-9,5 tok/s | Apache-2.0 | OpenVINO IR para onw |
-| ryugyosoft/Qwen3.5-9B-onw | 9B (segun nombre del base) | No disponible | INT4 grupo 128 + INT8 + INT4 | 7,1 tok/s | Apache-2.0 | OpenVINO IR para onw |
-| Qwen/Qwen3.5-9B | 9B (segun nombre) | No disponible | bf16 original | No aplicable (referencia en CPU) | No disponible en la informacion proporcionada | Peso original multimodal |
+| Modelo | Parametros | Contexto | Cuantizacion | Hardware | Licencia |
+|---|---|---|---|---|---|
+| Qwen3.5-9B-nf4-onw (esta ficha) | 9B | no disponible | NF4 channel-wise | NPU Intel 4000+ | Apache-2.0 |
+| Qwen3.5-9B-onw (version normal) | 9B | no disponible | INT4 grupo 128 | NPU Intel 4000+ | Apache-2.0 |
+| Qwen3.5-9B (base, bf16) | 9B | no disponible | bf16 | CPU/GPU | Apache-2.0 |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada, ni de benchmarks comunes (MMLU, HumanEval, GSM8K) que permitan situar este modelo frente a alternativas de la misma categoria. La comparacion solo puede hacerse dentro de la propia familia de conversiones de ryugyosoft.
+La comparativa con modelos de otros fabricantes (Llama, Gemma, Mistral) no esta disponible en la informacion proporcionada. La diferencia medible entre las dos variantes onw es de velocidad y memoria: NF4 ofrece aproximadamente el doble de tok/s y un 15% menos de memoria, con una perdida de calidad marginal (340/400 frente a 345/400 en coincidencia sin modo think).
 
 ## Limitaciones y advertencias
 
-- Compatibilidad de hardware muy restringida: solo funciona en NPU Intel de Lunar Lake (Core Ultra serie 2, NPU 4000) o posterior. No hay soporte para NPU 3720 (Meteor Lake, Arrow Lake), CPU, GPU discreta ni Apple Silicon.
-- Dependencia de un motor concreto: requiere onw 1.1.1 o superior. No se documenta compatibilidad con otros runtimes, lo que limita la portabilidad del despliegue.
-- No es un modelo entrenado: los pesos son una recuantizacion del modelo base. Cualquier sesgo, alucinacion o limitacion de conocimiento del modelo original se hereda intacta.
-- Perdida de precision medible: en la prueba del autor, la coincidencia a 400 tokens baja de 345/400 a 340/400 en modo thinking off, y la diferencia media de logits sube de 1,04 a 1,07. Es una degradacion pequena pero real en generaciones largas.
-- Riesgo de alucinacion: no se documentan medidas especificas de mitigacion; al ser un modelo generativo de 9B, el riesgo persiste y es especialmente relevante en usos con datos factuales o corporativos.
-- Idiomas declarados: solo japones e ingles en la model card. No se garantiza un comportamiento correcto en castellano ni en otros idiomas, aunque el modelo base pueda soportarlos.
-- Longitud de contexto desconocida: no se especifica en la informacion disponible, lo que impide planificar tareas que dependan de ventanas largas.
-- Uso comercial: la licencia Apache-2.0 lo permite, pero al ser un derivado conviene verificar tambien las condiciones del modelo base Qwen/Qwen3.5-9B.
-- Madurez: el repositorio registra 0 descargas y 0 likes en los metadatos consultados, con fecha de creacion y ultima actualizacion del 3 de octubre de 2026. No hay evidencia de uso en produccion ni de validacion por terceros.
-- Rendimiento medido en un unico equipo: los numeros de velocidad y memoria provienen de un Lunar Lake con 16 GB y pueden variar segun el modelo de portatil, la version de controladores y la carga del sistema.
+- Exclusivo de NPU Intel Lunar Lake o posterior; inutilizable en Meteor Lake, Arrow Lake o hardware sin NPU 4.
+- Idiomas limitados a japones e ingles segun los metadatos; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Longitud de contexto no especificada en la informacion disponible; conviene verificar la del modelo base antes de usarlo con documentos muy largos.
+- Riesgo de alucinacion inherente al modelo base; la cuantizacion NF4 introduce una diferencia media de logits de 1,07 en top-5, ligeramente superior a la version INT4 (1,04).
+- La coincidencia con el modelo bf16 baja de 345/400 a 340/400 en generacion sin modo think; en tareas que requieran maxima fidelidad, valorar la version normal o el modelo base.
+- Dependencia del motor onw: sin el, no hay soporte para MTP ni para el grafo de 64 tokens, y el rendimiento cae a 9,2-9,5 tok/s.
+- El modelo no ha sido reentrenado; hereda los sesgos y limitaciones del Qwen3.5-9B original.
+- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el cumplimiento de las condiciones del modelo base recae en el usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ryugyosoft/Qwen3.5-9B-nf4-onw
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Version estandar (INT4 grupo 128): https://huggingface.co/ryugyosoft/Qwen3.5-9B-onw
+- Version normal (INT4): https://huggingface.co/ryugyosoft/Qwen3.5-9B-onw
 - Motor onw: https://huggingface.co/ryugyosoft/onw
 - Documentacion tecnica de onw: https://huggingface.co/ryugyosoft/onw/blob/main/TECHNICAL.md
-- README en ingles de este modelo: README_en.md dentro del repositorio en Hugging Face
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "T24 MONT-BLANC PASSY 2025 — T24",
-      "url": "https://www.t24-triathlon.com/mont-blanc-passy-2026-1-1",
-      "snippet": "Jan 1, 2026 · Entre la vaste plaine de Passy, le lac scintillant en contrebas et les imposants sommets alpins, imagine-toi relever le …"
-    },
-    {
-      "title": "Events (T24)",
-      "url": "https://t24.photohawk.com/pages/events",
-      "snippet": "T24 MONT-BLANC PASSY - 2025 Parcourir"
-    },
-    {
-      "title": "Retour en photos Passy week-end 27-28 septembre",
-      "url": "https://www.ville-passy-mont-blanc.fr/retour-en-photos-week-end-sportif-et-festif-les-27-28-septembre-a-passy/",
-      "snippet": "Oct 1, 2025 · En ce dernier week-end de septembre, la commune de Passy accueillait trois grands événements, sur l’eau, sur terre …"
-    },
-    {
-      "title": "T24 - TRIATHLON",
-      "url": "https://www.t24-triathlon.com/",
-      "snippet": "Lever de soleil + pain au chocolat tiède + haleine fraiche de mon coéquipier = un souvenir unique ! Car le T24 est aussi une grande …"
-    },
-    {
-      "title": "T24 Xtreme Triathlon Mont-Blanc Passy - passy-mont-blanc.com",
-      "url": "https://www.passy-mont-blanc.com/temps-fort/t24-xtreme-triathlon-mont-blanc-passy/",
-      "snippet": "Sep 26, 2026 · Entre la vaste plaine de Passy, le lac scintillant en contrebas et les imposants sommets alpins, imaginez-vous relever …"
-    }
-  ]
+  "sources": []
 }

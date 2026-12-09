@@ -51,31 +51,5 @@
   "renamed_to": "TokenAI-zer/Nex-N2.5-mini-oQ5",
   "renamed_at": "2026-11-11T07:40:50.417Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Temu | Explore the Latest Clothing, Beauty, Home, Jewelry & More",
-      "url": "https://www.temu.com/",
-      "snippet": "Make Temu your one-stop destination for the latest fashion products, cosmetics & more. Free shipping on items shipped from Temu. …"
-    },
-    {
-      "title": "Explore the Latest Clothing, Beauty, Home, Jewelry & More - Temu",
-      "url": "https://www.temu.com/it",
-      "snippet": "Make Temu your one-stop destination for the latest fashion products, cosmetics & more. Free shipping on items shipped from Temu. …"
-    },
-    {
-      "title": "Temu Seller Center",
-      "url": "https://seller-eu.temu.com/",
-      "snippet": "Create a Temu Seller Center account and enjoy selling, management, and marketing services at a low cost. Our experienced team is …"
-    },
-    {
-      "title": "TEMU Partner Platform",
-      "url": "https://partner.temu.com/",
-      "snippet": "What is the Partner Platform Partner Platform: A platform for partner development and app management that provides Temu sellers …"
-    },
-    {
-      "title": "Temu United Kingdom | Explore the Latest Clothing, Beauty, Home ...",
-      "url": "https://www.temu.com/uk",
-      "snippet": "Make Temu your one-stop destination for the latest fashion products, cosmetics & more. Free shipping on items shipped from Temu. …"
-    }
-  ]
+  "sources": []
 }

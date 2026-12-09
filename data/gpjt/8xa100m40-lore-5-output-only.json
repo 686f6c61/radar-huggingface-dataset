@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Writing an LLM from scratch, part 34b -- from bigrams to GPT-2, one ...",
-      "url": "https://www.gilesthomas.com/2026/07/llm-from-scratch-34b-building-and-training-gpt-2-small-in-jax",
-      "snippet": "08.07.2026 ... The capstone of my LLM from scratch journey: building up from a bigram-style model to GPT-2 small in JAX, watching the loss fall as each ..."
-    }
-  ]
+  "sources": []
 }

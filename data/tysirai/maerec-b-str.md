@@ -2,93 +2,100 @@
 
 ## Resumen
 
-MAERec-B-STR es un modelo de reconocimiento de texto en escenas (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face bajo el formato de modelo alojado de su propia librería. No es un modelo de lenguaje: es un sistema de visión por computador que recibe una imagen y devuelve la cadena de texto contenida en ella. Se trata de una conversión a safetensors de los pesos originales de MAERec-B entrenados sobre Union14M-L, el conjunto de datos presentado por Jiang et al. en el artículo "Revisiting Scene Text Recognition: A Data Perspective" (ICCV 2023).
+MAERec-B-STR es un modelo de reconocimiento de texto en escena (STR, *Scene Text Recognition*) publicado por el usuario tysirai en Hugging Face. Su tarea es convertir una imagen que contiene texto (letreros, matrículas, carteles, capturas) en la cadena de caracteres correspondiente. Se distribuye como un modelo de visión de aproximadamente 142 millones de parámetros en formato safetensors, con un peso de repositorio de 0,6 GB, lo que lo sitúa en la gama media de los modelos de reconocimiento óptico de caracteres modernos.
 
-El modelo tiene 142.265.182 parámetros (aproximadamente 142 M) y un tamaño de repositorio de 0,6 GB en precisión completa. Internamente combina un backbone ViT con un decodificador MAERec y un posprocesador de atención, siguiendo la implementación de referencia de MMOCR 1.x. Su relevancia radica en que pone a disposición, en un formato estandarizado y con verificación de fidelidad numérica frente al modelo original, un checkpoint de STR de referencia para la investigación y para pipelines de digitalización de documentos.
+El modelo se entrenó sobre el conjunto Union14M-L, un corpus de referencia en STR con 14 millones de imágenes etiquetadas y anotaciones a nivel de carácter, y declara resultados en el *leaderboard* propio del autor (TysirAI str board 2026.3). Su relevancia radica en que ofrece un rendimiento alto en los benchmarks clásicos de STR (IIIT5K, SVT, IC13, CUTE80) con una licencia MIT permisiva, algo poco habitual en modelos de OCR de calidad, lo que facilita su integración en productos comerciales.
 
-La ficha se basa exclusivamente en la información de la model card y en los metadatos de Hugging Face. No se han publicado resultados de benchmarks propios en esa información, por lo que los apartados correspondientes se marcan como no disponibles.
+La nomenclatura "MAERec" remite a la familia de reconocedores basados en *masked autoencoding* aplicados a STR, y el sufijo "B" sugiere una variante de tamaño *base*. No obstante, la model card no detalla la arquitectura interna ni el proceso de entrenamiento, por lo que muchos datos técnicos deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión (backbone ViT) con decodificador MAERec y posprocesador de atención |
+| Arquitectura | no disponible (familia MAERec, variante B; transformer de visión para STR, segun nomenclatura) |
 | Parametros totales | 142.265.182 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada de imagen 32 x 128 píxeles) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen a texto, sin ventana de contexto textual declarada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (predice 91 caracteres: letras en mayúscula y minúscula, dígitos, puntuación y espacio) |
-| Licencia | MIT (código y pesos); datos de entrenamiento: desconocido |
+| Idiomas soportados | no disponible (los benchmarks son de texto latino en inglés) |
+| Licencia | MIT (codigo y pesos); datos de entrenamiento: desconocido |
 | Formato de pesos | safetensors |
-| Tarea | str/recognition (reconocimiento de texto en escenas) |
-| Entrada | imagen (slot `images`) |
-| Salida | `text:labels` (texto por lote) |
-| Dataset de entrenamiento | Union14M-L (split de entrenamiento) |
-| Librería | tysirai |
-| Tamaño del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseño de MAERec descrito en el artículo de Union14M: un backbone ViT que extrae características de la imagen de entrada, un decodificador MAERec y un posprocesador basado en atención. La imagen se procesa con el pipeline de test de MMOCR: conversión a BGR, redimensionado a 32 x 128 píxeles con interpolación bilineal sin antialiasing (equivalente a OpenCV, calculado con torch con una tolerancia de como máximo un nivel de gris respecto a OpenCV) y normalización con las estadísticas de ImageNet.
+La model card no describe la arquitectura con detalle. Por el nombre y la tarea, se trata de un reconocedor de texto en escena de tipo *image-to-text*: un codificador visual que procesa la imagen del recorte de texto y un decodificador que emite la secuencia de caracteres. La variante "B" y el recuento de 142 millones de parámetros son coherentes con un transformer de tamaño base con un decodificador ligero, pero no se confirma el mecanismo exacto (si es un decoder autorregresivo, CTC o un enfoque híbrido).
 
-El entrenamiento se realizó sobre el split de entrenamiento de Union14M-L, un conjunto de datos a gran escala diseñado específicamente para reconocimiento de texto en escenas y presentado en el artículo ICCV 2023. La model card no detalla el número de tokens ni la composición exacta del dataset, y no indica si hubo fases de ajuste fino adicionales, RLHF o DPO (no aplicables en esta tarea). La conversión a safetensors se verificó contra la implementación original de MMOCR, con un conjunto de fidelidad que compara las salidas del modelo convertido con las del modelo original y tolerancias atol y rtol de 0 para la salida `text:labels`.
+El entrenamiento se realizó sobre Union14M-L, un dataset de 14 millones de imágenes de texto en escena con anotaciones a nivel de carácter, ampliamente usado en la literatura de STR por su diversidad de estilos (curvo, multi-orientado, artístico). No se especifican el número de tokens, la composición exacta del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO (estos últimos no aplican típicamente a STR). Tampoco se detalla ninguna innovación técnica concreta más allá de lo que sugiere el nombre MAERec.
 
 ## Capacidades
 
-- Reconocimiento de texto en imágenes de escenas naturales: devuelve la cadena de texto contenida en una imagen de entrada.
-- Cobertura de 91 caracteres: letras en mayúscula y minúscula, dígitos, signos de puntuación y espacio.
-- Procesamiento por lotes: la interfaz declara una salida `Text(B)` con dimensión de lote.
-- Integración con la librería tysirai mediante `tysirai.load("hf://tysirai/MAERec-B-STR@v1")`.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión general, audio ni modo de pensamiento; es un modelo especializado de una sola tarea.
-- El protocolo de evaluación compara palabras en minúscula y sin puntuación, lo que conviene tener en cuenta al interpretar sus salidas.
+- Reconocimiento de texto en imágenes (OCR de escena): extrae la cadena de caracteres de un recorte de texto.
+- Manejo de texto curvo, multi-orientado y artístico, según los benchmarks declarados sobre Union14M-L.
+- Reconocimiento de texto en imágenes de baja resolución o con ruido, según los resultados en SVHN y COCO-Text-V2.
+- Salida de texto plano (image-to-text); no se declaran capacidades de detección de cajas, layout o estructura.
+- No se declara soporte de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidades multilingües: no disponibles; los benchmarks son de alfabeto latino en inglés.
+- No se declara modo *thinking*, visión general, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo extrae líneas de texto de recortes de imágenes y puede encadenarse con un detector de texto para reconstruir documentos completos; su entrenamiento en Union14M-L lo hace adecuado para texto en escenas no controladas.
-- Lectura de matrículas, señales y carteles: al reconocer texto en imágenes naturales con fondo complejo, sirve como componente de reconocimiento en pipelines de visión para entornos urbanos o industriales.
-- Procesamiento de tickets y recibos: el reconocimiento de cadenas cortas con dígitos y puntuación encaja con la extracción de importes, fechas y códigos en imágenes de recibos.
-- Indexado y búsqueda de archivos de imágenes: permite generar metadatos textuales de fotografías y capturas para sistemas de búsqueda o catalogación.
-- Automatización de la entrada de datos desde formularios fotografiados: combinado con un detector, reduce la transcripción manual de campos de texto en formularios y etiquetas.
-- Verificación de fidelidad en investigación: el checkpoint convertido, con tolerancia cero frente al original de MMOCR, sirve como referencia reproducible para comparar implementaciones o para integrarse en estudios sobre STR con Union14M.
+- Digitalización de matrículas y señalización: el modelo reconoce texto en recortes de matrículas y carteles; su accuracy del 97,53 % en SVT y 98,37 % en IIIT5K lo hace adecuado para pipelines de lectura de señalética en movilidad o logística.
+- Extracción de texto de capturas y documentos escaneados: con 98,54 % en IC13, puede integrarse en flujos de digitalización de documentos impresos y facturas donde el recorte de texto ya está aislado.
+- Lectura de texto en imágenes naturales para accesibilidad: reconocer letreros y texto en fotos para lectores de pantalla o aplicaciones de asistencia a personas con discapacidad visual.
+- Procesamiento de texto artístico y curvo: su 87,22 % en el subconjunto artístico de Union14M-L lo hace útil en moderación de contenido o análisis de imágenes generadas por usuarios con tipografías decorativas.
+- Automatización de inventario y logística: lectura de etiquetas y códigos alfanuméricos en almacenes, donde el texto suele aparecer en ángulos y con iluminación variable (benchmark multi-oriented: 90,14 %).
+- Análisis de imágenes de redes sociales: extracción de texto superpuesto en memes y publicaciones (COCO-Text-V2: 83,12 %), para moderación o indexación de contenido.
+- Preprocesado en pipelines de OCR de dos etapas: combinado con un detector de texto, el reconocedor procesa cada recorte; su licencia MIT permite integrarlo en productos comerciales sin fricción legal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en el *leaderboard* TysirAI str board 2026.3 (run 64faceb52e2554b5). No verificados de forma independiente.
+
+| Dataset | Word accuracy (%) | 1 - NED (%) |
+|---|---|---|
+| IIIT5K | 98,37 | 99,63 |
+| SVT | 97,53 | 99,45 |
+| IC03 | 97,21 | 98,58 |
+| IC13 | 98,54 | 99,43 |
+| IC15 | 89,17 | 96,19 |
+| SVTP | 94,11 | 98,06 |
+| CUTE80 | 98,96 | 99,15 |
+| SVHN | 87,96 | 88,52 |
+| COCO-Text-V2 (valid) | 83,12 | 92,13 |
+| TextZoom | 95,17 | 97,71 |
+| Union14M-L curve | 93,32 | 97,62 |
+| Union14M-L multi-oriented | 90,14 | 95,46 |
+| Union14M-L artistic | 87,22 | 96,47 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 142 M de parámetros, los pesos en fp32 ocupan aproximadamente 0,57 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con al menos 2-4 GB de VRAM efectiva (sin contar overhead de framework).
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100 ni H100. Una RTX 3060, RTX 4090 o una GPU integrada con soporte CUDA son opciones razonables.
-- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño del modelo.
-- Opciones de despliegue: la vía documentada es la librería tysirai (`tysirai.load`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no son adecuadas para un modelo de visión de este tipo. La implementación de referencia original está en MMOCR 1.x.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 142 millones de parámetros en fp32, el peso ocupa unos 0,57 GB; en fp16, unos 0,28 GB; en int8, unos 0,14 GB. Añadiendo activaciones y el codificador visual, una estimación práctica de 1-2 GB de VRAM es suficiente para inferencia por lotes pequeños.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas. El modelo cabe holgadamente en GPU de consumo.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más.
+- Opciones de despliegue: al ser un modelo de visión en safetensors con librería propia (`tysirai`), la vía natural es cargarlo con la librería del autor o con PyTorch/Transformers si la arquitectura es compatible. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI (no son herramientas orientadas a STR).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo en la información proporcionada, por lo que la comparación se limita a características estructurales.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia cualitativa de la categoría STR, los reconocedores habituales (PARSeq, ABINet, MAERec original, SVTR) rondan los 90-99 % de word accuracy en IIIT5K y SVT, pero no se aportan cifras verificadas para una comparación rigurosa.
 
-| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Word accuracy IIIT5K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MAERec-B-STR (este) | 142.265.182 | STR | imagen 32 x 128 | MIT (pesos y código); datos desconocidos | Hugging Face, librería tysirai |
-| MAERec-B original (Union14M) | mismo checkpoint original | STR | imagen 32 x 128 | según repositorio original | GitHub (Mountchicken/Union14M) |
-| Otros modelos STR de MMOCR | no disponible | STR | variable | según modelo | MMOCR / Hugging Face |
-
-No se han identificado en la información proporcionada alternativas comparables con datos de rendimiento verificables; cualquier comparación cuantitativa adicional se marca como no disponible.
+| MAERec-B-STR (este) | 142 M | no disponible | 98,37 % | MIT | Hugging Face |
+| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola tarea: no genera texto libre, no razona y no admite instrucciones; solo reconoce texto en imágenes.
-- Sesgos conocidos: no documentados en la model card; al entrenarse en Union14M-L, puede heredar los sesgos de dominio y de idioma de ese conjunto.
-- Riesgo de error en caracteres ambiguos: la cobertura se limita a 91 caracteres (letras latinas en ambos casos, dígitos, puntuación y espacio); no se documenta soporte para alfabetos no latinos ni para caracteres acentuados más allá de lo incluido en ese conjunto.
-- Protocolo de evaluación en minúsculas y sin puntuación: las métricas publicadas del modelo original no reflejan el rendimiento con mayúsculas y puntuación, por lo que la comparación directa con las salidas reales puede diferir.
-- Licencia de los datos de entrenamiento desconocida: aunque código y pesos son MIT, la procedencia y licencia de Union14M-L no se especifican, lo que conviene revisar antes de un uso comercial.
-- Fidelidad verificada solo frente a la implementación de MMOCR 1.x con una configuración concreta; cambios en el preprocesado (por ejemplo, interpolación con antialiasing) pueden alterar las salidas.
-- Sin datos de benchmarks, latencia ni throughput publicados en la información disponible; no se recomienda asumir rendimiento sin evaluarlo en el dominio objetivo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria.
+- Sesgos conocidos: no documentados; al entrenarse sobre Union14M-L, puede heredar los sesgos de ese corpus (predominio de texto latino, estilos y fuentes concretas).
+- Riesgo de alucinación: en OCR, el equivalente es la sustitución o invención de caracteres en imágenes degradadas; los resultados en IC15 (89,17 %) y COCO-Text-V2 (83,12 %) indican una caída notable en texto natural desafiante.
+- Limitaciones de contexto e idioma: no se declaran idiomas soportados; los benchmarks son de alfabeto latino en inglés, por lo que el rendimiento en otros alfabetos o idiomas no está garantizado.
+- Restricciones de licencia: pesos y código bajo MIT, lo que permite uso comercial; sin embargo, la licencia de los datos de entrenamiento figura como "unknown", lo que introduce incertidumbre sobre la procedencia de Union14M-L para uso comercial.
+- Caveats para producción: la model card no documenta la arquitectura, el preprocesado de imagen ni el formato de entrada exacto, lo que dificulta la integración sin consultar la librería del autor. Los resultados de los benchmarks no están verificados de forma independiente y proceden del propio autor.
+- El modelo solo reconoce texto; no detecta regiones de texto ni analiza layout, por lo que requiere un detector previo en pipelines completos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/MAERec-B-STR
-- Artículo (arXiv): https://arxiv.org/abs/2307.08723
-- Código original (Union14M): https://github.com/Mountchicken/Union14M
-- Pesos originales: https://github.com/Mountchicken/Union14M/releases/download/Checkpoint/maerec_b_union14m.pth
+- Hugging Face: https://huggingface.co/tysirai/MAERec-B-STR
+- Leaderboard de resultados: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Dataset de entrenamiento (Union14M-L): https://huggingface.co/datasets/tysirai/Union14M-L-STR
+- Paper de referencia citado en los tags (arXiv:2307.08723): https://arxiv.org/abs/2307.08723

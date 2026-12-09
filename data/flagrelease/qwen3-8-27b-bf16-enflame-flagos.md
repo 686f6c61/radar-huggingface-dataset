@@ -2,87 +2,97 @@
 
 ## Resumen
 
-El modelo **Qwen3.8-27B-BF16-enflame-FlagOS** es una adaptación del modelo denso Qwen3.8-27B de Alibaba, preparada por la comunidad FlagOS para ejecutarse sobre aceleradores Enflame. Forma parte de la familia Qwen3.8, que incluye también el modelo MoE ultra grande Qwen3.8-2.4T-A95B. Esta versión concreta, en precisión BF16 y con pesos en formato safetensors, está diseñada para ofrecer un despliegue optimizado en chips Enflame mediante el stack unificado FlagOS, que incluye scripts de inferencia listos para usar y una imagen de contenedor específica.
+Qwen3.8-27B-BF16-enflame-FlagOS es una distribución de pesos del modelo vision-lenguaje Qwen3.8-27B de Alibaba, publicada por la comunidad FlagRelease (Zhongzhi FlagOS) para su despliegue sobre aceleradores Enflame (燧原科技) mediante la pila de software FlagOS. No se trata de un modelo entrenado desde cero, sino de una adaptación multi-chip verificada: los pesos en BF16 se empaquetan junto con scripts de inferencia preconfigurados y una imagen de contenedor que integra vLLM 0.20.2, FlagGems y el plugin vllm-plugin-fl para ejecutar el modelo en hardware no NVIDIA.
 
-El modelo tiene 27.781 millones de parámetros (27,78B), lo que lo sitúa en la gama de modelos densos de tamaño medio-alto, aptos para servidores empresariales sin necesidad de clústeres masivos. Su licencia Apache-2.0 permite uso comercial sin restricciones. La relevancia actual radica en que Alibaba ha abierto los pesos de esta familia, y FlagOS proporciona una capa de adaptación multi-chip que facilita la ejecución en hardware diverso, incluyendo Enflame, un acelerador chino emergente.
+El modelo base es de tipo vision-lenguaje, con 27.781.427.952 parámetros totales (aproximadamente 27,8 mil millones) y pesos en safetensors que ocupan 55,6 GB en el repositorio. La model card menciona que la adaptación cubre 11 tipos de chips (T-Head, NVIDIA, Moore Threads, MetaX, Kunlunxin, Ascend, Hygon, Iluvatar CoreX, Tsingmicro, Enflame y Sunrise), con soporte FP8 en NVIDIA y Moore Threads y BF16 en el resto, además de una variante W4A8 para plataformas ARM edge.
 
-## Especificaciones tecnicas
+Su relevancia es práctica: demuestra que un modelo Qwen de última generación puede ejecutarse en silicio alternativo con una degradación de precisión acotada y medida (GPQA Diamond 86,36 frente a 90,4 en la pila nativa NVIDIA). Para equipos que evalúan hardware no NVIDIA, esta ficha es un punto de partida reproducible con contenedor y comandos concretos.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basado en Qwen3.5, tag `qwen3_5`) |
-| Parametros totales | 27.781.427.952 (27,78B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (el script de despliegue del modelo hermano 2.4T usa 204800 tokens, pero no se confirma para esta versión) |
-| Tipos de cuantizacion | BF16 (este repo); se mencionan FP8 e INT8 en la documentación general de la familia |
-| Idiomas soportados | Chino (zh), inglés (en) |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer vision-lenguaje (tag `qwen3_5`; detalles internos no disponibles) |
+| Parámetros totales | 27.781.427.952 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | BF16 (este repo); FP8 en pilas NVIDIA y Moore Threads; W4A8 en versión ARM edge |
+| Idiomas soportados | zh, en |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre el entrenamiento de este modelo específico. Por el nombre y el tag `qwen3_5`, se trata de un transformer denso de 27,78B parámetros, perteneciente a la arquitectura Qwen3.5. La model card indica que el modelo forma parte de la familia Qwen3.8, que incluye un modelo MoE de 2,4T parámetros, pero esta versión concreta es densa. La comunidad FlagOS ha realizado la adaptación multi-chip, incluyendo la alineación de precisión y la verificación de despliegue sobre el acelerador Enflame, utilizando su stack unificado de software. No se especifican datos sobre el dataset de entrenamiento, el número de tokens ni técnicas como RLHF o DPO.
+La información disponible no detalla la arquitectura interna del modelo base más allá de la etiqueta `qwen3_5` y su naturaleza vision-lenguaje. Los scripts de despliegue incluidos en la model card revelan componentes operativos relevantes: la lista de operadores excluidos de FlagGems (`chunk_gated_delta_rule_fwd`, `fused_recurrent_gated_delta_rule_fwd`) indica la presencia de mecanismos de atención lineal o híbrida de tipo gated delta rule, típicos de las arquitecturas Qwen recientes que combinan atención completa con capas recurrentes lineales para reducir el coste de contexto largo. También aparece `_scaled_dot_product_flash_attention`, coherente con capas de atención estándar.
+
+No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset, ni si hubo fases de RLHF o DPO. Esta distribución tampoco aporta información sobre el entrenamiento: su valor añadido es la adaptación de kernels y la verificación de precisión sobre Enflame, no el entrenamiento del modelo. La innovación técnica destacable es la pila FlagOS (FlagScale, FlagGems, FlagCX, FlagTree), que permite ejecutar el mismo modelo sobre distintos aceleradores con un único stack de operadores en Triton.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo muestra resultados en benchmarks de razonamiento como GPQA_Diamond y MMLU (aunque este último no se reporta directamente).
-- Razonamiento avanzado: el script de despliegue incluye `--reasoning-parser qwen3`, lo que indica soporte para modos de razonamiento explícito (thinking mode).
-- Tool calling / function calling: el despliegue activa `--enable-auto-tool-choice` y `--tool-call-parser qwen3_xml`, confirmando soporte para llamada de herramientas.
-- Multilingüe: soporta chino e inglés.
-- Compatibilidad multi-chip: gracias a FlagOS, puede ejecutarse en al menos 10 arquitecturas de aceleradores, incluyendo Enflame, NVIDIA, Huawei Ascend, etc.
+- Generación de texto y razonamiento multimodal: el modelo acepta imagen y texto (el script de servicio limita `--limit-mm-per-prompt '{"image":1,"video":0}'`, es decir, una imagen por prompt y vídeo desactivado en esta configuración).
+- Comprensión de imagen: la naturaleza vision-lenguaje del modelo base permite tareas de descripción, extracción de información y respuesta a preguntas sobre imágenes.
+- Razonamiento de nivel avanzado: los resultados en GPQA Diamond (86,36 en esta pila) y en MuSR murder mysteries (76,4) indican capacidad de razonamiento científico y de teoría de la mente.
+- Multilingüe limitado a chino e inglés según los metadatos del repositorio.
+- Servicio compatible con la API OpenAI (`/v1/chat/completions`), lo que habilita integración con clientes existentes.
+- Soporte de parámetros de muestreo estándar: `temperature`, `top_p`, `top_k`, `presence_penalty`, `max_tokens`.
+- Soporte de tool calling y de agentes multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en servidores empresariales con aceleradores Enflame: el modelo viene con scripts de inferencia preconfigurados y una imagen Docker oficial, lo que permite ponerlo en producción en minutos en hardware Enflame.
-- Razonamiento complejo en entornos de investigación: con resultados de 89,9 en GPQA_Diamond, es adecuado para tareas de razonamiento científico y técnico de alto nivel.
-- Asistentes de código con tool calling: al soportar llamada de herramientas, puede integrarse en agentes que necesiten ejecutar funciones externas, como consultas a APIs o ejecución de comandos.
-- Sistemas de atención al cliente multilingüe: su capacidad bilingüe (chino e inglés) y su contexto largo (si se confirma) permiten gestionar conversaciones multi-turno en ambos idiomas.
-- Evaluación comparativa de stacks de software: al existir versiones para distintos chips, puede usarse para medir el rendimiento relativo de diferentes aceleradores con el mismo modelo.
-- Prototipado rápido en entornos con GPUs NVIDIA: aunque este repo es para Enflame, la familia tiene versiones NVIDIA, y el modelo puede servir como base para pruebas de concepto.
+- Despliegue en infraestructura Enflame: el caso principal. Equipos con aceleradores Enflame pueden levantar el servicio con el contenedor publicado y los comandos de `vllm serve` documentados, sin portar kernels manualmente.
+- Evaluación comparativa de hardware: usar los resultados de GPQA Diamond y MuSR como referencia para medir la pérdida de precisión al migrar de la pila NVIDIA a Enflame en un modelo de 27,8B.
+- Asistentes documentales con imagen: la entrada multimodal de una imagen por prompt permite tareas de extracción de datos de capturas, diagramas o documentos escaneados en flujos de back office.
+- Razonamiento científico asistido: con GPQA Diamond por encima de 86, el modelo es adecuado para responder preguntas de dominio experto en biología, física y química dentro de herramientas internas de investigación.
+- Integración en AnythingLLM: la model card documenta explícitamente la configuración con AnythingLLM, lo que permite montar un chat sobre corpus privados con el endpoint OpenAI-compatible en pocos pasos.
+- Prototipado de agentes con contexto conversacional: el servidor vLLM soporta `--max-num-seqs 16` y `--max-num-batched-tokens 2048`, suficiente para cargas de chat concurrentes moderadas en un nodo de 4 aceleradores.
+- Validación de pipelines CI/CD de modelos: usar el contenedor como entorno reproducible para verificar que una actualización de pesos o de versión de vLLM no rompe la inferencia en hardware no NVIDIA.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una comparación entre la versión original NVIDIA y la versión FlagOS sobre el mismo hardware NVIDIA:
-
-| Metrica | Qwen3.8-27B-Nvidia-Origin | Qwen3.8-27B-Nvidia-FlagOS |
+| Benchmark | Qwen3.8-27B-Nvidia-Origin | Qwen3.8-27B-enflame-FlagOS |
 |---|---|---|
-| GPQA_Diamond | 88,89 | 89,9 |
-| MMLU (musr) | 71,96 | 69,05 |
+| GPQA Diamond | 90,4 | 86,36 |
+| MuSR murder mysteries | 76,8 | 76,4 |
 
-No se han publicado resultados de benchmarks en la informacion disponible para la versión Enflame específica. Los datos anteriores corresponden a la validación de consistencia del stack FlagOS frente al nativo en GPUs NVIDIA.
+Los únicos datos publicados en la información disponible son estos dos. No hay resultados de MMLU, HumanEval, GSM8K ni de benchmarks multimodales. La diferencia de 4,04 puntos en GPQA Diamond cuantifica la degradación por la adaptación de kernels a Enflame; la caída de 0,4 puntos en MuSR es marginal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de 27,78B en BF16 requiere aproximadamente 55,6 GB solo para los pesos, más overhead de activaciones y KV cache. Se necesitan al menos 2 GPUs de 80 GB (por ejemplo, A100 80GB o H100) o 4 GPUs de 40 GB (A100 40GB) en configuración tensor parallel.
-- GPU recomendadas: para la versión Enflame, se requiere hardware Enflame; para la versión NVIDIA, GPUs como A100, H100 o RTX 4090 (aunque esta última con limitaciones de VRAM).
-- En consumer GPU: no es viable en una sola GPU de consumo (por ejemplo, RTX 4090 con 24 GB) sin cuantización agresiva (FP8 o INT8), que no está disponible en este repo BF16.
-- Opciones de despliegue: el script proporcionado usa vLLM con tensor parallel y pipeline parallel, además de la imagen Docker FlagOS. También podría usarse con llama.cpp si se convierte a GGUF, pero no se proporciona.
-- Latencia y throughput: no se dispone de datos concretos. El script de despliegue para el modelo hermano 2.4T usa 8 nodos con 16 GPUs cada uno, pero para el 27B se espera un despliegue más modesto.
+- VRAM estimada: los pesos en BF16 suman 55,6 GB. Con overhead de KV cache y activaciones, el despliegue de referencia usa 4 aceleradores con `--tensor-parallel-size 4` y `--gpu-memory-utilization 0.88`.
+- GPU/aceleradores recomendados: el despliegue validado es sobre Enflame (variable `TOPS_VISIBLE_DEVICES=4,5,6,7`). La model card menciona adaptación a NVIDIA, Moore Threads, MetaX, Kunlunxin, Ascend, Hygon, Iluvatar CoreX, Tsingmicro, T-Head y Sunrise, pero no detalla configuraciones por chip.
+- GPU de consumo: no disponible. Con 27,8B parámetros en BF16 no cabe en una GPU de consumo de 24 GB; requeriría cuantización adicional no incluida en este repositorio.
+- Opciones de despliegue: vLLM 0.20.2 con plugin vllm-plugin-fl y FlagGems dentro de la imagen Docker publicada en `harbor.baai.ac.cn`. No se documenta soporte de llama.cpp, Ollama ni TGI en esta distribución.
+- Entorno validado: Docker 28.2.2, Ubuntu 24.04.3 LTS, Python 3.12, PyTorch 2.11, Triton 3.6.0.
+- Latencia y throughput: no disponibles. La configuración fija `--max-num-seqs 16` y `--max-num-batched-tokens 2048`, lo que sugiere un objetivo de baja concurrencia por nodo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B (este) | 27,78B | No disponible | Apache-2.0 | Hugging Face, con adaptaciones multi-chip |
-| Qwen2.5-32B | 32,5B | 128K | Apache-2.0 | Hugging Face |
-| Llama 3.1 8B | 8B | 128K | Llama 3.1 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-BF16-enflame-FlagOS | 27,8B | no disponible | Apache 2.0 | Hugging Face (38 descargas) | Adaptación a Enflame, GPQA 86,36 |
+| Qwen3.8-27B (pila NVIDIA original) | 27,8B | no disponible | Apache 2.0 | Referenciado en la model card | GPQA 90,4, MuSR 76,8 |
+| Alternativas de ~27B | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
 
-No se dispone de benchmarks comparativos directos entre estos modelos en la información proporcionada. Qwen3.8-27B es comparable en tamaño a Qwen2.5-32B, pero no hay datos de rendimiento relativo.
+No se dispone de información sobre otros modelos de la misma categoría con la que construir una comparativa fiable de parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se ha publicado información sobre sesgos específicos. Como modelo entrenado principalmente en chino e inglés, puede presentar sesgos culturales o lingüísticos.
-- Riesgo de alucinacion: no se han reportado tasas de alucinación específicas, pero es un riesgo inherente a los modelos de lenguaje.
-- Limitaciones de contexto: la longitud de contexto no está confirmada para esta versión; el script de despliegue del modelo 2.4T usa 204800 tokens, pero no se garantiza para el 27B.
-- Restricciones de licencia: Apache-2.0 permite uso comercial sin restricciones, pero se debe verificar el cumplimiento de las condiciones de atribución.
-- Caveat de producción: este repo está específicamente adaptado para el acelerador Enflame mediante el stack FlagOS. Su uso en otros hardware requerirá las versiones correspondientes (NVIDIA, etc.) y puede no funcionar correctamente sin el entorno FlagOS.
-- Dependencia de infraestructura: el despliegue requiere la imagen Docker específica y el stack FlagOS, lo que añade una capa de dependencia adicional.
+- Degradación de precisión medible: 4,04 puntos menos en GPQA Diamond respecto a la pila nativa. En tareas de razonamiento experto esto puede ser significativo.
+- Cobertura de benchmarks muy reducida: solo dos métricas publicadas, ambas de razonamiento; no hay datos de código, matemáticas ni multimodalidad.
+- Idiomas limitados a chino e inglés según los metadatos; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- Configuración multimodal restringida: el script de servicio limita a una imagen por prompt y desactiva vídeo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B y de la imagen Docker de FlagRelease por separado.
+- Repositorio con muy poca tracción (38 descargas, 0 likes) y creado en agosto de 2026: no hay evidencia de mantenimiento continuado ni de comunidad que reporte incidencias.
+- Dependencia fuerte de la imagen Docker concreta (`202608142003`): cambios de versión de vLLM, Triton o FlagGems pueden alterar el comportamiento.
+- La lista `VLLM_FL_FLAGOS_BLACKLIST` excluye numerosos operadores de FlagGems, lo que implica que parte del cómputo cae en implementaciones alternativas; el rendimiento real puede variar entre versiones.
+- Riesgo de alucinación: no cuantificado en la información disponible, pero aplicable a cualquier modelo generativo de este tamaño.
+- Sesgos conocidos: no documentados en la model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-enflame-FlagOS
-- Repositorio del modelo hermano MoE: https://huggingface.co/FlagRelease/Qwen3.8-2.4T-A95B-FP8-enflame-FlagOS
-- Repositorio del modelo hermano MoE (mthreads): https://huggingface.co/FlagRelease/Qwen3.8-2.4T-A95B-FP8-mthreads-FlagOS
-- Información general de Qwen3.8: https://openlm.ai/qwen3.8/
-- Documentación de QwenCloud: https://docs.qwencloud.com/changelog/models
-- Guía de benchmarks de Qwen 3.8: https://ia4pymes.tech/en/blog/qwen-3-8-official-benchmarks-open-weights-27b-sme-guide
+- FlagGems (librería de operadores en Triton): https://github.com/openai/triton (referenciado en la model card)
+- AnythingLLM: https://anythingllm.com/
+- Imagen Docker: `harbor.baai.ac.cn/flagrelease-public/qwen3.8-27b-enflame002-gems5.4.0-treenone-triton3.6.0-cxnone-plugin0.2.0-vllm0.20.2-cp312-pt211-x64-1.9.29:202608142003`
+- Paper, blog o demo oficiales: no disponibles en la información proporcionada.

@@ -2,104 +2,102 @@
 
 ## Resumen
 
-FluidInference/gliner2-5-small-coreml es una conversión a Core ML de la ruta de decisión de clasificación de Fastino's GLiNER2.5 small (revisión fuente `7e6f537f10337497069276892a5ef435028252ce`). El modelo original cuenta con 73.881.879 parámetros y licencia Apache-2.0; esta exportación incluye el codificador y la cabeza de clasificación entrenada, con 70.944.385 parámetros, y deja fuera las cabezas de extracción de entidades, relaciones, registros, conteo y spans. El paquete está pensado para ejecutarse en Apple Silicon, incluyendo Neural Engine, mediante coremltools.
+GLiNER2.5 small Core ML classification es una conversión a Core ML del modelo GLiNER2.5 small de Fastino, realizada por FluidInference. No se trata de una reimplementación completa: el paquete exporta únicamente el encoder y la cabeza de clasificación entrenada del modelo original, con 70.944.385 parámetros de los 73.881.879 totales. Las cabezas de extracción de entidades, relaciones, registros, conteos y spans quedan fuera de esta conversión, por lo que para esas tareas debe usarse el checkpoint original.
 
-El problema que resuelve es la clasificación de texto en el propio dispositivo: dado un texto y hasta ocho etiquetas, el modelo devuelve una etiqueta elegida, una confianza y las probabilidades asociadas, con el renderizado nativo del esquema GLiNER2. El paquete FP16 L128/K8 ocupa 151.542.752 bytes e incluye los ficheros del tokenizador, además de `preprocessing.py` y `runtime.py` para construir la petición sin cargar los pesos del modelo original en inferencia.
+El modelo resuelve un problema muy concreto: ejecutar clasificación de texto con etiquetas definidas en tiempo de inferencia (zero-shot classification) sobre Apple Silicon, aprovechando Core ML y el Neural Engine. Acepta hasta ocho etiquetas por petición con el esquema nativo de GLiNER2 y devuelve la etiqueta elegida, su confianza y las probabilidades por clase. El objetivo de despliegue es iOS 17 o macOS 14 en adelante.
 
-Su relevancia práctica es que permite integrar clasificación de texto en aplicaciones iOS 17 o macOS 14 o superiores sin enviar datos a un servidor. La validación publicada en Apple M5 Pro con macOS 27.0 reporta coincidencia en la etiqueta elegida en las 100 peticiones elegibles evaluadas, con una diferencia máxima de confianza de 0,001723 y una mediana de 7,72 ms por llamada a `MLModel.predict` (incluyendo despacho Python/Core ML, no una medida exclusiva de ANE).
+La relevancia actual está en el nicho de inferencia local en dispositivos Apple: el paquete FP16 ocupa 151.542.752 bytes (unos 145 MiB), el repositorio completo 0.3 GB, y la validación reportada por el autor muestra una latencia mediana de 7,72 ms por llamada a `MLModel.predict` en un Apple M5 Pro con macOS 27.0. Es una pieza de infraestructura para aplicaciones Apple que necesiten clasificación ligera sin depender de la nube, no un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador tipo transformer (la conversion congela dos expresiones de atencion DeBERTa) con cabeza de clasificacion entrenada; esquema GLiNER2 |
-| Parametros totales | 70.944.385 en esta exportacion (modelo original: 73.881.879) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; el paquete FP16 se designa como bucket L128/K8 (hasta ocho etiquetas de clasificacion) |
-| Tipos de cuantizacion | FP16 (paquete recomendado, 151.542.752 bytes) y LUT8 por tensor experimental (76.211.068 bytes); LUT8 por canales agrupados requiere Core ML de iOS 18 o superior y no ha sido evaluado |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder tipo DeBERTa (base GLiNER2.5 small) con cabeza de clasificación; conversión Core ML con dos expresiones de atención estáticas congeladas |
+| Parametros totales | 73.881.879 en el modelo original; 70.944.385 en esta exportación (encoder + cabeza de clasificación) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma explícita; el paquete se designa L128/K8, lo que sugiere ventana de 128 tokens y hasta 8 etiquetas |
+| Tipos de cuantizacion | FP16 (recomendado), LUT8 per-tensor (experimental), int8 solo en embeddings de tokens (experimental) |
+| Idiomas soportados | no disponible en la información proporcionada |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Paquete Core ML (.mlpackage) generado con coremltools, con ficheros de tokenizador incluidos; tamano de repositorio 0,2 GB |
+| Formato de pesos | Core ML `.mlpackage` (coremltools); incluye tokenizer y scripts `preprocessing.py` y `runtime.py` |
 
 ## Arquitectura y entrenamiento
 
-La exportacion conserva el codificador del modelo original y su cabeza de clasificacion entrenada, y descarta las cabezas de entidades, relaciones, registros, conteo y spans. El esquema de entrada sigue el renderizado nativo de GLiNER2, de modo que las etiquetas se suministran junto con el texto y el modelo devuelve etiqueta, confianza y probabilidades. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO para el modelo original.
+La exportación parte del checkpoint `fastino/gliner2.5-small-v1` (revisión `7e6f537f10337497069276892a5ef435028252ce`), un modelo GLiNER2 de 73,8 millones de parámetros. GLiNER2 es una familia de modelos de extracción de información que combina un encoder transformer con cabezas específicas para entidades, relaciones, registros, conteos y spans. Esta conversión conserva el encoder y la cabeza de clasificación, y descarta el resto de cabezas.
 
-El proceso de conversion incorpora dos decisiones tecnicas destacables: el exportador congela dos expresiones de atencion estaticas de DeBERTa para hacerlas compatibles con Core ML y utiliza un centinela de mascara FP16 finito. Estas reescrituras estan cubiertas por pruebas sobre el modelo real y por comprobaciones de paridad entre el modelo nativo y el de Core ML. El paquete admite hasta ocho etiquetas de clasificacion y las entradas que superan la capacidad del bucket requieren un bucket de mayor tamano, sin que el runtime deba truncarlas.
+El trabajo de FluidInference se centra en la conversión, no en el entrenamiento. El exportador congela dos expresiones de atención estáticas del encoder DeBERTa y emplea un valor centinela finito en la máscara FP16; los tests sobre el modelo real y las comprobaciones nativo frente a Core ML cubren esa reescritura. El paquete FP16 se valida contra el clasificador nativo en 100 peticiones elegibles de una suite fija, con una diferencia máxima de confianza en la etiqueta elegida de 0,001723. No se documentan en la información disponible detalles sobre el corpus de entrenamiento original, número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de texto: asigna una etiqueta de entre un maximo de ocho opciones, con etiqueta elegida, confianza y vector de probabilidades.
-- Renderizado nativo del esquema GLiNER2, lo que permite formular las etiquetas segun la convencion del modelo original.
-- Ejecucion en el propio dispositivo sobre Core ML, con destino iOS 17 o macOS 14 como minimo.
-- Aceleracion en Apple Silicon, con etiqueta de Neural Engine en el repositorio.
-- Inclusión del tokenizador en el repositorio, lo que permite construir la peticion sin dependencias externas de tokenizacion.
-- Ruta de inferencia en Python mediante `runtime.py` y `preprocessing.py`, sin cargar los pesos originales del modelo.
-- No incluye extraccion de entidades, relaciones, registros, conteo ni spans; para esas tareas hay que usar el checkpoint original.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
+- Clasificación de texto zero-shot con etiquetas definidas en tiempo de inferencia (hasta ocho por petición).
+- Renderizado nativo del esquema GLiNER2 para la tarea de clasificación.
+- Devolución de etiqueta elegida, confianza y vector de probabilidades por clase.
+- Ejecución en dispositivo mediante Core ML, con soporte de CPU y Neural Engine.
+- Integración con Python a través de `runtime.py` y `preprocessing.py`, sin cargar los pesos originales en inferencia.
+- No incluye extracción de entidades, relaciones, registros, conteos ni spans; esas capacidades requieren el checkpoint original.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Clasificacion de tickets de soporte en una aplicacion iOS: el modelo recibe el asunto y el cuerpo del ticket y lo asigna a una de hasta ocho categorias (por ejemplo, facturacion, incidencias tecnicas, cancelaciones), ejecutandose en el dispositivo y evitando enviar el contenido del cliente a un servidor.
-- Moderacion de contenido en aplicaciones de mensajeria: clasificacion local de mensajes entrantes en categorias de riesgo antes de decidir si se requiere revision adicional, con la ventaja de que el texto sensible no abandona el dispositivo.
-- Enrutado de intenciones en asistentes de voz y aplicaciones de dictado: con una mediana de 7,72 ms por llamada medida en M5 Pro, la clasificacion se puede ejecutar en el bucle de interaccion sin introducir latencia perceptible.
-- Organizacion automatica de notas y correo en aplicaciones de productividad para macOS: etiquetado de elementos por tematica o accion requerida, con hasta ocho clases configurables por el desarrollador segun el flujo de trabajo.
-- Analisis de resenas y encuestas por aspectos: clasificacion de cada resena en categorias como envio, calidad del producto o atencion, con las probabilidades por clase disponibles para ponderar resultados agregados.
-- Triaje de documentacion legal o sanitaria: clasificacion preliminar de expedientes por materia en entornos donde la confidencialidad impide el procesamiento en nube, aprovechando el empaquetado Core ML y el tokenizador incluido.
-- Filtrado previo en pipelines de anotacion de campo: aplicaciones en iPhone o iPad sin conectividad que clasifican registros sobre el terreno y sincronizan despues solo los resultados, reduciendo el volumen de datos transferidos.
-- Verificacion de paridad en CI sobre macOS: uso de `runtime.py` y los scripts de verificacion incluidos para comprobar que una reconversion o un cambio de bucket mantiene la etiqueta elegida respecto al modelo nativo.
+- Clasificación de temas en aplicaciones iOS o macOS: el modelo etiqueta textos cortos (por ejemplo, "science", "sports", "politics") directamente en el dispositivo, con latencia de milisegundos y sin enviar datos a un servidor.
+- Moderación de contenido local: clasificar mensajes de usuario en categorías predefinidas antes de mostrarlos, aprovechando que las etiquetas se definen en cada petición y pueden ajustarse sin reentrenar.
+- Enrutado de tickets o correos en herramientas de productividad: asignar una etiqueta de categoría a entradas de texto para dirigirlas al flujo adecuado, con el modelo ejecutándose dentro de la app.
+- Clasificación de intención en asistentes de voz o chat: determinar la intención de una consulta corta (hasta 128 tokens) para seleccionar la respuesta o el módulo correspondiente.
+- Etiquetado de reseñas y feedback en apps nativas: procesar opiniones de usuarios en local para agregar métricas de sentimiento o categoría sin depender de servicios externos.
+- Filtrado previo en pipelines de datos en Mac: clasificar lotes de textos breves antes de un procesamiento más costoso, usando el paquete int8 para reducir el tamaño a 102.771.476 bytes con una latencia prácticamente idéntica a FP16.
+- Prototipado de clasificadores personalizados: validar esquemas de etiquetas sobre un conjunto de textos antes de entrenar un modelo dedicado, gracias a la flexibilidad de etiquetas en tiempo de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio unicamente documenta una validacion de paridad numerica entre el clasificador nativo y la conversion Core ML, que se resume a continuacion.
-
-| Metrica de validacion | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Entorno | Apple M5 Pro, macOS 27.0 |
-| Peticiones elegibles evaluadas | 100, seleccionadas en orden de origen de una suite de aplicaciones fija |
-| Coincidencia en etiqueta elegida (FP16) | 100 de 100 |
-| Diferencia maxima de confianza en la etiqueta elegida (FP16) | 0,001723 |
-| Mediana de tiempo de `MLModel.predict` (FP16, incluye despacho Python/Core ML) | 7,72 ms |
-| Filas descartadas antes de reunir 100 filas elegibles | 300 con mas de ocho opciones y 7 con longitud excesiva |
-| Paquete LUT8 por tensor experimental | 76.211.068 bytes; coincidencia en las 100 etiquetas elegidas, diferencia maxima de confianza 0,07859 |
-| Alcance de la validacion | El propio autor indica que la prueba de humo no establece un Decision Index ni una precision de aplicacion mas amplia |
+| Coincidencia de etiqueta elegida (FP16 frente a nativo, 100 peticiones) | 100/100 |
+| Diferencia máxima de confianza en etiqueta elegida (FP16) | 0,001723 |
+| Latencia mediana `MLModel.predict` (FP16, M5 Pro, macOS 27.0, incluye dispatch Python/Core ML) | 7,72 ms |
+| Coincidencia de etiqueta elegida (LUT8 per-tensor, 100 peticiones) | 100/100 |
+| Diferencia máxima de confianza (LUT8 per-tensor) | 0,07859 |
+| Coincidencia de etiqueta elegida (int8 embeddings, 100 peticiones) | 100/100 |
+| Diferencia máxima de confianza (int8 embeddings) | 0,01685 |
+| Latencia mediana CPU+ANE, batería (FP16 / int8 embeddings) | 3,701 ms / 3,719 ms |
+| Tamaño paquete FP16 | 151.542.752 bytes |
+| Tamaño paquete LUT8 per-tensor | 76.211.068 bytes |
+| Tamaño paquete int8 embeddings | 102.771.476 bytes (32,2 % menos que FP16) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; la validación se limita a paridad frente al clasificador nativo y latencia.
 
 ## Requisitos de hardware
 
-- Memoria: el paquete FP16 ocupa 151.542.752 bytes y el LUT8 por tensor 76.211.068 bytes; a esa cifra hay que sumar activaciones y buffers del runtime, no cuantificados en la informacion disponible.
-- Plataforma objetivo: Core ML con destino iOS 17 o macOS 14 como minimo; el LUT8 por canales agrupados exigiria iOS 18 o superior y no ha sido evaluado.
-- Hardware recomendado: dispositivos Apple Silicon con Neural Engine, dado que el repositorio incluye la etiqueta `apple-silicon` y `neural-engine`. La validacion publicada se realizo en un Apple M5 Pro.
-- GPU de clase servidor (A100, H100, RTX 4090): no aplica a este paquete, ya que es un artefacto Core ML y no incluye pesos en safetensors ni GGUF.
-- Ejecucion en GPU de consumo: no procede en el formato entregado; el consumo en hardware Apple no se detalla mas alla de la latencia medida.
-- Opciones de despliegue: Core ML mediante coremltools, con `runtime.py` y `preprocessing.py` incluidos. No se contemplan vLLM, llama.cpp, Ollama ni TGI, que no son compatibles con este formato.
-- Latencia: mediana de 7,72 ms por llamada a `MLModel.predict` en Apple M5 Pro con macOS 27.0, incluyendo el despacho Python/Core ML y sin ser una medida exclusiva de ANE. No hay datos de throughput.
-- Requisito de ejecucion: el runtime necesita macOS para ejecutar la prediccion de Core ML.
+- Ejecución en Apple Silicon con Core ML; el runtime requiere macOS para realizar la predicción Core ML.
+- Objetivo de despliegue: iOS 17 o macOS 14; el LUT8 con canales agrupados requiere iOS 18 o superior y no ha sido evaluado.
+- Paquete FP16 de unos 145 MiB, apto para iPhone, iPad y Mac recientes; no requiere GPU dedicada.
+- Validado en Apple M5 Pro con macOS 27.0; no se documentan pruebas en otros chips.
+- Despliegue mediante coremltools y los scripts incluidos (`runtime.py`, `preprocessing.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia reportada: 3,7 ms por predicción en CPU+ANE a batería y 7,72 ms incluyendo dispatch de Python; no se documenta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| FluidInference/gliner2-5-small-coreml | 70.944.385 en la exportacion (original: 73.881.879) | Bucket L128/K8; contexto explicito no disponible | Paquete Core ML con tokenizador | Apache-2.0 | Repositorio Hugging Face con 0 descargas y 0 valoraciones en el momento de la consulta |
-| fastino/gliner2.5-small-v1 (modelo original) | 73.881.879 | no disponible | Pesos originales (no se detalla el formato) | Apache-2.0 | Checkpoint de referencia del que deriva esta conversion |
-| Otras conversiones Core ML comparables | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de alternativas equivalentes en la informacion disponible |
+| FluidInference/gliner2-5-small-coreml | 70,9 M (exportación) | 128 tokens (L128/K8) | Core ML | Apache-2.0 | Solo clasificación; validado en Apple Silicon |
+| fastino/gliner2.5-small-v1 | 73,9 M | no disponible | safetensors (original) | Apache-2.0 | Modelo completo con cabezas de entidades, relaciones, registros, conteos y spans |
+| Otros conversores Core ML de GLiNER | no disponible | no disponible | Core ML | no disponible | No se dispone de datos en la información proporcionada |
 
-La diferencia principal entre ambas entradas es funcional: la exportacion Core ML solo conserva la ruta de clasificacion, mientras que el checkpoint original permite ademas extraccion de entidades, relaciones, registros, conteo y spans.
+La comparación principal es con el checkpoint original: este paquete sacrifica las cabezas de extracción a cambio de un artefacto Core ML de 145 MiB con latencia de milisegundos y validación de paridad documentada.
 
 ## Limitaciones y advertencias
 
-- Cobertura funcional reducida: las cabezas de entidades, relaciones, registros, conteo y spans no estan incluidas; para esas tareas es obligatorio usar el checkpoint original.
-- Limite de etiquetas: admite como maximo ocho etiquetas de clasificacion por peticion. En la validacion se descartaron 300 filas con mas de ocho opciones.
-- Gestion del bucket: las entradas que superan la capacidad del bucket requieren un bucket mayor y el runtime no debe truncarlas; truncar silenciosamente produciria resultados incorrectos.
-- Degradacion por cuantizacion: el paquete LUT8 por tensor experimental mantiene las 100 etiquetas elegidas pero eleva la diferencia maxima de confianza a 0,07859, por lo que el autor no lo recomienda como artefacto de paridad.
-- Dependencia de plataforma: el runtime requiere macOS para ejecutar la prediccion de Core ML, lo que limita su uso en servidores Linux o Windows.
-- Idiomas: no se declara ninguna lista de idiomas soportados en la informacion disponible.
-- Sesgos y alucinacion: no se documentan sesgos conocidos ni tasas de error especificas; al ser un modelo de clasificacion, el riesgo principal es la asignacion incorrecta de etiqueta con confianza alta, y la validacion publicada no establece precision en aplicaciones reales.
-- Ausencia de benchmarks: no hay resultados de MMLU, HumanEval, GSM8K ni de tareas de extraccion que permitan comparar el rendimiento con alternativas.
-- Adopcion: el repositorio registra 0 descargas y 0 valoraciones en el momento de la consulta, por lo que no existe evidencia de uso en produccion por terceros.
-- Licencia: Apache-2.0, permisiva para uso comercial, pero el credito del modelo original corresponde a Fastino y la conversion a Fluid Inference segun la propia model card.
+- Solo implementa la ruta de clasificación; no sirve para extracción de entidades, relaciones, registros, conteos ni spans.
+- Acepta como máximo ocho etiquetas por petición; las peticiones con más opciones requieren otro diseño y no están cubiertas.
+- Las entradas que superan la capacidad del bucket necesitan un bucket mayor; el runtime no debe truncarlas.
+- El paquete LUT8 per-tensor, aunque mantiene la etiqueta elegida, presenta una diferencia de confianza de hasta 0,07859, por lo que no se recomienda como artefacto de paridad.
+- La validación se limita a 100 peticiones de una suite fija; no establece un índice de decisión ni precisión en aplicaciones más amplias.
+- El runtime requiere macOS para ejecutar la predicción Core ML.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación; al ser un clasificador, el riesgo principal es la asignación errónea de etiquetas fuera de la distribución de validación.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no evaluados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FluidInference/gliner2-5-small-coreml
-- Modelo original: https://huggingface.co/fastino/gliner2.5-small-v1
-- Busqueda web: los resultados devueltos corresponden unicamente a paginas de Microsoft (microsoft.com, account.microsoft.com, myaccount.microsoft.com, outlook.office.com, microsoft.com/microsoft-365) sin relacion con el modelo; no se han encontrado enlaces adicionales relevantes (papers, blogs, repos o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/FluidInference/gliner2-5-small-coreml
+- Modelo base: https://huggingface.co/fastino/gliner2.5-small-v1
+- Repositorio de informes de verificación: carpeta `reports/` dentro del repositorio del modelo (incluye `verify-application100.json`)
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

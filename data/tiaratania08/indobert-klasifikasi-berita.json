@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WEB.DE - kostenlose E-Mail-Adresse, FreeMail & Nachrichten",
-      "url": "https://web.de/",
-      "snippet": "Sichere Kommunikation, aktuelle Nachrichten und nützliche Online-Services - alles an einem Ort. Einfach, kostenlos und zuverlässig."
-    },
-    {
-      "title": "WEB.DE Login - ganz einfach",
-      "url": "https://anmelden.web.de/",
-      "snippet": "WEB.DE Login: E-Mail-Adresse anmelden oder einloggen – kompakte Anleitung zum WEB.DE Login und schnelle Hilfe bei Login …"
-    },
-    {
-      "title": "Was ist der WEB.DE Hilfe-Chat?",
-      "url": "https://hilfe.web.de/kontakt/chatbot.html",
-      "snippet": "Der rund um die Uhr verfügbare WEB.DE Hilfe-Chat beantwortet Ihre Fragen und unterstützt Sie bei der Verwendung Ihres WEB.DE …"
-    },
-    {
-      "title": "Webhosting für Ihre eigene Webseite| WEB.DE",
-      "url": "https://produkte.web.de/homepage-mail/webhosting/",
-      "snippet": "WEB.DE hilft Ihnen dabei, Ihren persönlichen Internetauftritt einfach und professionell selbst zu gestalten. Erstellen Sie Ihre eigene …"
-    },
-    {
-      "title": "WEB.DE Umzugsservice – Nehmen Sie Ihr altes Postfach mit!",
-      "url": "https://web.de/umzugsservice/",
-      "snippet": "Mit dem WEB.DE Umzugsservice ziehen Sie E-Mails, Kontakte, Termine und Dateien aus Ihrem alten Postfach ganz bequem in Ihr …"
-    }
-  ]
+  "sources": []
 }

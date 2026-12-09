@@ -2,89 +2,102 @@
 
 ## Resumen
 
-BreadBowl-Embed v1.2-preview es una arquitectura de representación multi-vector para recuperación de información y reranking, desarrollada por dotproductx (Breadbowl AI) y publicada como research preview bajo licencia Apache 2.0. El modelo parte del backbone Qwen3.5-0.8B-Base y representa cada consulta y cada documento como un conjunto fijo de 16 slots, donde cada slot combina un vector de routing de 256 dimensiones y un vector de valor de 256 dimensiones. La idea central es que los vectores de routing sirven para seleccionar candidatos y, además, definen la atención sobre los valores almacenados del documento, de modo que el reranking depende de la consulta sin necesidad de un cross-encoder separado ni de una segunda pasada del backbone sobre el texto candidato.
+BreadBowl-Embed v1.2-preview es un modelo de recuperación de información (text-retrieval) desarrollado por dotproductx que propone una arquitectura de embeddings multi-vector con capacidad de reranking integrada. Se construye sobre el modelo base Qwen/Qwen3.5-0.8B-Base, con 856 millones de parámetros, y representa cada pasaje como 16 slots, cada uno compuesto por un vector de enrutamiento (routing) y un vector de valor (value). La idea central es que un único embedding pueda servir tanto para localizar documentos candidatos como para leer información relevante de ellos en función de la consulta, sin necesidad de una segunda pasada del backbone ni de un cross-encoder separado.
 
-El problema que aborda es el coste del pipeline clásico de dos etapas (retriever de vectores simples más cross-encoder de reranking). Al codificar el documento una sola vez y reutilizar la misma representación almacenada para recuperar y reranquear, se elimina la necesidad de re-codificar los candidatos. La model card reporta una mejora de nDCG@10 macro en BEIR de 48,47 a 51,54 sobre el mismo conjunto de 100 candidatos preseleccionados por routing, con un Recall@100 idéntico (67,91) porque ambos scorers ordenan la misma lista.
+El modelo se publica como una research preview correspondiente al checkpoint step-4000 con entrenamiento KL+replay, y su relevancia radica en que explora si una representación reutilizable puede asumir parte del trabajo que normalmente se delega a una etapa de reranking independiente. En la evaluación BEIR de 15 tareas del paper, añadir la lectura de valores mejora el macro nDCG@10 de 48,47 a 51,54 sobre los mismos 100 candidatos, lo que constituye evidencia interna del componente de valor, no una afirmación de estado del arte.
 
-Es relevante ahora porque propone mover señal de ranking a la fase de recuperación dentro de un único espacio multi-vector, y porque su autor lo publica explícitamente como trabajo de investigación sin pesos descargables. En el momento de redactar esta ficha, el repositorio de Hugging Face contiene únicamente el preprint y la model card; no hay checkpoints, paquete de inferencia ni endpoint alojado, y el tamaño del repositorio es de 0,0 GB.
+La licencia es Apache 2.0 y el toolkit de inferencia en Python se distribuye desde GitHub, no desde PyPI. El modelo está pensado para experimentación en recuperación y reranking de pequeños corpus, con una implementación de índice deliberadamente simple basada en PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone Qwen3.5-0.8B-Base y representación multi-vector personalizada de 16 slots por entrada (256 dims de routing + 256 dims de valor por slot) |
-| Parametros totales | 0,8B nominales en el backbone; la cifra excluye pooling y cabezas de salida, cuyo recuento no se detalla |
-| Longitud de contexto | No se declara ventana de contexto del backbone. Los límites de tokens usados en la evaluación del paper son 128 para consultas y 384 para documentos |
-| Tipos de cuantizacion | No disponible (no se publican pesos) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (base Qwen3.5-0.8B-Base) con representación multi-vector de 16 slots routing-value |
+| Parametros totales | 856.038.208 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en precisión mixta nativa; el toolkit usa dtype="native") |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible. El repositorio no contiene pesos, solo el preprint y la model card |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura usa Qwen3.5-0.8B-Base como backbone y añade una representación multi-vector propia: cada entrada se proyecta a 16 slots, y cada slot contiene un vector de routing de 256 dimensiones y un vector de valor de 256 dimensiones. Los vectores de routing cumplen dos funciones simultáneas: sirven para la recuperación de candidatos y definen la atención sobre los vectores de valor de los documentos almacenados, lo que produce una puntuación dependiente de la consulta para el reranking. El autor subraya que se trata de una arquitectura multi-vector personalizada y que no es un modelo de embeddings de vector único que pueda sustituirse directamente en un pipeline existente. No se especifica en la información disponible si hay cabezas de pooling adicionales, ni su dimensionalidad.
+El modelo parte de Qwen/Qwen3.5-0.8B-Base y añade una cabeza de representación que produce, para cada pasaje, 16 slots. Cada slot empareja un vector de enrutamiento L2-normalizado, usado para seleccionar candidatos por similitud con la consulta, con un vector de valor sin normalizar, que la consulta puede leer mediante atención sobre los slots del candidato. La puntuación final combina la similitud de routing con la lectura de valores, permitiendo un reranking sobre representaciones ya cacheadas sin volver a pasar el texto del documento por el backbone.
 
-Respecto al entrenamiento, la información proporcionada no detalla el número de tokens, la composición del dataset ni si se emplearon fases de RLHF o DPO. Lo único que se indica sobre los datos es que algunos dominios de BEIR aparecen en los datos de adaptación, que evaluaciones previas de SciFact y NFCorpus informaron el desarrollo, y que el solapamiento con datos de entrenamiento débil no se ha auditado por completo, por lo que la suite no es uniformemente zero-shot ni está completamente intacta. Los resultados publicados corresponden a una ablación de componentes en inferencia sobre un único checkpoint entrenado, no a una comparación entre arquitecturas entrenadas por separado. La innovación destacable es precisamente la reutilización de una única representación almacenada para recuperación y reranking, sin cross-encoder ni segunda pasada sobre el texto del candidato.
+El checkpoint publicado corresponde al step-4000 de un entrenamiento con objetivo KL más replay, descrito por el autor como research preview. El paper adjunto reporta la evaluación en 15 tareas de BEIR, donde la lectura de valores eleva el macro nDCG@10 de 48,47 a 51,54 sobre el mismo conjunto de 100 candidatos. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Recuperación de información (retrieval) sobre colecciones de documentos: genera representaciones de consulta y documento en forma de 16 slots con vectores de routing y de valor.
-- Reranking dependiente de la consulta: los mismos vectores de routing definen la atención sobre los valores del documento, de modo que el reranking se calcula sobre la representación ya almacenada.
-- Puntuación conjunta de routing y valores: la model card reporta que la combinación QKV mejora el nDCG@10 macro en BEIR frente al uso exclusivo del routing (QK).
-- Selección de candidatos: el routing permite preseleccionar un conjunto de candidatos (en la evaluación, 100 por consulta) y calcular Recall@100.
-- Codificación única de documentos: el documento se codifica una vez y esa representación se reutiliza tanto en la fase de recuperación como en la de reranking.
-- Idiomas soportados: no disponible.
-- Soporte de tool calling, function calling, agentes, visión, audio o modo de razonamiento explícito: no disponible en la información proporcionada. Se trata de un componente de recuperación, no de un modelo generativo conversacional.
-- Restricción operativa relevante: el autor indica que no es un modelo de embeddings de vector único intercambiable, por lo que requiere una integración específica.
+- Generación de embeddings de pasajes y consultas para recuperación de información.
+- Representación multi-vector: 16 slots por pasaje, cada uno con vector de routing (L2-normalizado) y vector de valor.
+- Recuperación por similitud de routing entre consulta y documentos.
+- Reranking integrado leyendo los value slots cacheados, sin cross-encoder separado ni segunda pasada del backbone sobre el documento.
+- Codificación única de documentos con reutilización para múltiples consultas posteriores.
+- Puntuaciones desglosadas (routing, value, combined) accesibles como tensores de PyTorch.
+- Índice simple en memoria con búsqueda por lotes, persistencia de slots e IDs y metadatos opcionales.
+- Soporte de ejecución en CPU (por defecto), Apple Silicon vía MPS y CUDA (no validado en esta preview).
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- RAG sobre documentación técnica interna: el modelo codificaría una vez el corpus y devolvería candidatos con una puntuación de reranking calculada sobre la misma representación, eliminando la necesidad de ejecutar un cross-encoder sobre cada candidato recuperado.
-- Búsqueda semántica en bases de conocimiento con consultas cortas: con límites de 128 tokens por consulta y 384 por documento documentados en el paper, encaja en escenarios de búsqueda factual donde las consultas son breves y los pasajes acotados.
-- Recuperación de contexto para agentes: al devolver referencias ordenadas y metadatos en lugar de vectores o respuestas generadas, puede alimentar la fase de grounding de un agente que después invoca un LLM generativo aparte.
-- Reranking de segundo nivel sobre resultados de un retriever existente: la selección por routing sobre 100 candidatos y la puntuación posterior con valores permiten sustituir total o parcialmente un cross-encoder en un pipeline ya desplegado.
-- Evaluación de sistemas de recuperación en investigación: al exponer métricas BEIR, nDCG@10 y Recall@100, resulta útil como punto de comparación para estudiar arquitecturas multi-vector frente a pipelines de dos etapas.
-- Prototipado de productos de búsqueda documental: el diseño de "codificar una vez" reduce la lógica de orquestación necesaria si el sistema se construye alrededor de esta representación en lugar de adaptarla a un stack preexistente.
-- Filtrado y ordenación de candidatos en dominios como ciencia o noticias: el paper reporta mejoras en 10 de las 15 tareas BEIR y retrocesos en 5, por lo que el ajuste depende del dominio y conviene validarlo por conjunto de datos.
+- Búsqueda semántica en corpus pequeños: se codifican los pasajes una vez con `encode_documents`, se construye un `Index` y se lanzan consultas que solo requieren una pasada del backbone sobre la query, aprovechando el reranking por value slots para mejorar el orden de resultados.
+- Reranking de resultados de un retriever existente: se pueden usar los slots cacheados para reordenar los candidatos devueltos por otro sistema sin reencodificar los documentos, combinando routing y value scores.
+- Experimentación académica en recuperación multi-vector: la exposición directa de los tensores `routing` y `value` permite integrar el modelo en pipelines de investigación propios y analizar por separado cada componente de la puntuación.
+- Prototipado de asistentes de documentación interna: con corpus de tamaño moderado, el índice en memoria y la persistencia con `index.save` facilitan desplegar una búsqueda sobre manuales o FAQs sin depender de una base de datos vectorial.
+- Evaluación de la hipótesis encode-once: útil para equipos que quieran medir si el reranking sobre representaciones cacheadas reduce coste frente a pipelines con cross-encoder, usando las métricas del paper como referencia interna.
+- Sistemas de recuperación con restricciones de infraestructura: al funcionar en CPU por defecto y requerir solo PyTorch y Python, encaja en entornos sin GPU o en estaciones Apple Silicon con `device="mps"`.
+- Filtrado y ordenación de candidatos en pipelines de datos: la API `score` devuelve matrices de puntuaciones routing, value y combinadas que pueden alimentar etapas posteriores de selección.
 
 ## Benchmarks y rendimiento
 
-| Scoring | BEIR macro nDCG@10 | Recall@100 |
-|---|---:|---:|
-| Routing solo (QK) | 48,47 | 67,91 |
-| Routing + valores (QKV) | 51,54 | 67,91 |
+Los únicos datos publicados en la información disponible son los del paper, medidos en 15 tareas de BEIR con macro nDCG@10 sobre los mismos 100 candidatos:
 
-Las métricas están multiplicadas por 100. Diez tareas mejoran y cinco empeoran. El Recall es idéntico porque ambos scorers ordenan el mismo conjunto de candidatos seleccionados por routing. Se trata de una ablación de componentes en inferencia sobre un único checkpoint, no de una comparación entre arquitecturas entrenadas por separado. El desglose completo por tarea y las comparaciones con modelos externos se remiten al paper, pero no están incluidos en la información disponible en esta ficha.
+| Configuracion | Macro nDCG@10 (BEIR, 15 tareas) |
+|---|---|
+| Solo routing | 48,47 |
+| Routing + lectura de valores | 51,54 |
+
+No se han publicado resultados comparativos con otros modelos de recuperación en la información disponible, ni cifras de latencia o throughput. El autor indica explícitamente que no se trata de una afirmación de estado del arte ni de una mejora de velocidad medida frente a otros sistemas.
 
 ## Requisitos de hardware
 
-- No hay pesos publicados, por lo que no existen requisitos verificados de despliegue. Cualquier cifra que se dé aquí sería una estimación.
-- Estimación derivada del tamaño del backbone (0,8B parámetros): en FP16 aproximadamente 1,6 GB solo para pesos, más memoria para activaciones, pooling y cabezas de salida; en FP32 unos 3,2 GB; en INT8 unos 0,8 GB; en INT4 unos 0,4 GB. Estas cifras no están confirmadas por el autor.
-- Coste de almacenamiento del índice, calculado a partir de la representación declarada: 16 slots × (256 dimensiones de routing + 256 de valor) = 8.192 valores por documento, es decir, unos 32 KB por documento en FP32 y unos 16 KB en FP16, sin contar metadatos.
-- GPU recomendadas: no disponible. Un backbone de 0,8B es manejable en GPUs de consumo en cuanto a pesos, pero el rendimiento real de recuperación y reranking sobre un índice grande no está medido.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible. La arquitectura es multi-vector personalizada con cabezas propias, por lo que no se puede asumir compatibilidad con runners de embeddings estándar.
-- Latencia y throughput: la model card afirma explícitamente que las ventajas de latencia, throughput y coste frente a un retriever más cross-encoder no se han medido, y que el indexado, el almacenamiento y la transferencia de datos también contribuyen al coste del sistema.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 856 millones de parámetros, los pesos en safetensors ocupan aproximadamente 1,7 GB en el repo, por lo que la inferencia en precisión nativa requiere del orden de 2 GB o más, según el overhead de runtime.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo es compatible con GPU de consumo como RTX 4090, RTX 3090 o superiores, aunque CUDA no está validado en esta preview.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo; el autor solo confirma pruebas funcionales en CPU y en Apple Silicon con MPS (precisión nativa y float32, con fallback a CPU desactivado).
+- Opciones de despliegue: toolkit propio `breadbowl_embed` instalado desde GitHub (requiere Python 3.12+); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El coste de recuperación por routing crece linealmente con el número de documentos, ya que cada consulta escanea todo el corpus.
+- Almacenamiento del índice: 32 KiB por pasaje para los dos tensores float32 de slots, antes de metadatos y overhead de runtime.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye resultados comparativos con otros modelos de embeddings o reranking; la model card remite las comparaciones con modelos externos al paper, pero esos datos no están presentes en el material disponible. La única comparación publicada es interna, entre los dos modos de puntuación del propio modelo (routing solo frente a routing más valores). Como referencia estructural, el backbone declarado es Qwen/Qwen3.5-0.8B-Base, pero un modelo de embeddings derivado de él no es una alternativa equivalente a efectos de recuperación.
+No se dispone en la información proporcionada de datos de rendimiento de modelos comparables, por lo que la comparación se limita a características estructurales conocidas:
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BreadBowl-Embed v1.2-preview | 856 M | no disponible | Embedding multi-vector con reranking integrado | Apache 2.0 | Hugging Face + GitHub |
+| BreadBowl-Embed v1.3 | no disponible | no disponible | Versión posterior del mismo modelo ("one model, as good as two") | no disponible | Hugging Face |
+| Cross-encoders de reranking convencionales | variable | variable | Reranking con segunda pasada sobre el par consulta-documento | variable | variable |
+
+No se han publicado comparaciones numéricas con alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No hay pesos descargables: el repositorio contiene solo el preprint y la model card. Tampoco hay paquete de inferencia ni endpoint alojado, y el autor condiciona el lanzamiento a verificar la procedencia del checkpoint y a publicar ejemplos ejecutables e instrucciones de evaluación.
-- Es un research preview: no se formula ninguna afirmación de estado del arte ni de paridad con benchmarks generales.
-- Coste del sistema sin medir: no se han medido latencia, throughput ni ahorro de coste frente a un retriever más cross-encoder.
-- Solapamiento con datos de entrenamiento: algunos dominios de BEIR aparecen en los datos de adaptación y las evaluaciones previas de SciFact y NFCorpus informaron el desarrollo; el solapamiento con entrenamiento débil no se ha auditado por completo, por lo que la suite no es uniformemente zero-shot ni está intacta.
-- Los resultados de BEIR son estimaciones puntuales; el paper describe por separado los resultados de desarrollo y su incertidumbre.
-- Sin garantías de compatibilidad entre versiones de embeddings ni de packs de extensión de dominio en esta entrega.
-- No es un modelo de vector único: no se puede usar como sustituto directo en un pipeline que espere embeddings de una sola dimensión.
-- Idiomas soportados: no disponible, lo que impide valorar su comportamiento fuera del inglés y de los conjuntos BEIR.
-- Licencia Apache 2.0: permite uso comercial, pero al no existir pesos publicados, la licencia se aplica por ahora al contenido del repositorio y no a artefactos de modelo utilizables.
+- Es una research preview (step-4000 KL+replay); el propio autor publica una versión posterior, v1.3, y esta página describe la anterior.
+- El autor no reclama estado del arte: la mejora de 48,47 a 51,54 en nDCG@10 es evidencia interna del componente de valor, no una comparación con otros sistemas.
+- El índice incluido escanea todo el corpus por consulta, con coste lineal en el número de documentos; no es un índice aproximado ni el pipeline de shortlist por slot del paper.
+- El índice mantiene todos los slots en memoria y no almacena el texto original: hay que gestionar el mapeo ID-texto por separado.
+- CUDA no está validado en esta preview; solo CPU y MPS han pasado pruebas funcionales pequeñas, que no son benchmarks de rendimiento.
+- El paquete no está en PyPI y se instala desde GitHub, con dependencias fijadas a versiones validadas.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación; al ser un modelo de recuperación, el riesgo principal es un ranking incorrecto o una lectura de valores poco fiable, no la generación de texto.
+- Licencia Apache 2.0: permite uso comercial, pero al tratarse de una preview conviene validar el comportamiento en el dominio propio antes de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dotproductx/breadbowl-embed-v1.2-preview
-- Paper (PDF, enlazado desde la model card): https://huggingface.co/dotproductx/breadbowl-embed-v1.2-preview/blob/main/BreadBowl-Embed-paper.pdf
-- Documentación de la API de BreadBowl Embed (Alpha): https://docs.breadbowl.ai/
-- Convenciones de la API REST de BreadBowl Embed (Alpha): https://docs.breadbowl.ai/api-reference/overview
-- Sitio del proyecto: https://breadbowl.ai/
+- Versión posterior v1.3: https://huggingface.co/dotproductx/breadbowl-embed-v1.3
+- Blog de lanzamiento de v1.3: https://breadbowl.ai/blog/breadbowl-embed-v1-3/
+- Paper (PDF en el repo): https://huggingface.co/dotproductx/breadbowl-embed-v1.2-preview/blob/main/BreadBowl-Embed-paper.pdf
+- Código fuente: https://github.com/BreadBowlAI/breadbowl-embed
+- Notebook de ejemplo: https://github.com/BreadBowlAI/breadbowl-embed/blob/main/notebooks/try_breadbowl.ipynb
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base

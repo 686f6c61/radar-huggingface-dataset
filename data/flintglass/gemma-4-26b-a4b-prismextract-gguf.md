@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-PrismExtract es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el usuario flintglass a partir de la familia Gemma 4 de Google. Está especializado en una tarea muy concreta: la extracción de datos estructurados a partir de texto libre, validada contra esquemas JSON. Con 25.233.142.046 parámetros totales y aproximadamente 4.000 millones de parámetros activos por token, el modelo busca ofrecer el rendimiento de un modelo grande en tareas de extracción estructurada con el coste computacional de un modelo pequeño.
+Gemma-4-26B-A4B-PrismExtract-GGUF es la distribucion en formato GGUF del modelo flintglass/Gemma-4-26B-A4B-PrismExtract, un ajuste fino del modelo google/gemma-4-26b-a4b-it orientado a la extraccion de datos estructurados y la generacion de salidas conformes a esquemas JSON. El autor, flintglass, publica estas cuantizaciones verificadas para su uso directo con llama.cpp, con el objetivo de facilitar el despliegue local del modelo sin necesidad de infraestructura de GPU dedicada.
 
-La versión publicada en este repositorio es una cuantización GGUF del modelo base `flintglass/Gemma-4-26B-A4B-PrismExtract`, pensada para su ejecución en llama.cpp y Ollama. El autor declara resultados destacados en su propio benchmark de extracción JSON-Schema (96,00 % de validación, 97,57 % en el conjunto difícil y 97,89 % en esquemas estrictamente no vistos), aunque estos datos proceden únicamente de la model card y no se han podido verificar de forma independiente.
+El modelo se apoya en una arquitectura de mezcla de expertos (MoE) con 25.233.142.046 parametros totales y aproximadamente 4B parametros activos por token, lo que permite un equilibrio entre calidad de generacion y coste computacional en inferencia. La licencia Apache-2.0 y la disponibilidad de pesos en formato GGUF lo hacen especialmente atractivo para pipelines de extraccion de informacion en produccion.
 
-El modelo resulta relevante para equipos que necesitan convertir documentos no estructurados en JSON conforme a un esquema, con la posibilidad de desplegarlo en hardware de consumo (24 GB de VRAM) gracias a la cuantización Q4_K_M de 16 GB. La licencia Apache 2.0 facilita su uso comercial, si bien el modelo solo declara soporte para inglés.
+El ajuste PrismExtract reporta mejoras medibles frente al modelo base en tareas de extraccion estructurada: 96,00% de exact match (EM) en validacion (+10,00 puntos frente al 86,00% del base) y 97,57% de EM en el conjunto PrismExtract-Hard, con un 100% de salidas JSON validas en crudo. Estas cifras, junto con el soporte nativo de llama.cpp, posicionan al modelo como una opcion practica para tareas de structured output en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en Gemma 4 |
-| Parametros totales | 25.233.142.046 (25,2 B) |
-| Parametros activos | Aproximadamente 4 B (según nomenclatura A4B) |
-| Longitud de contexto | No disponible (el ejemplo de la model card usa `--ctx-size 8192`) |
-| Tipos de cuantizacion | Q4_K_M (16 GB) y Q5_K_M (18 GB) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer con mezcla de expertos (MoE) |
+| Parametros totales | 25.233.142.046 |
+| Parametros activos | Aproximadamente 4B (variante A4B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante de la arquitectura Gemma 4 con mezcla de expertos: 25,2 B de parámetros totales de los que solo unos 4 B se activan por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamaño. La nomenclatura "A4B" del nombre confirma este diseño de parámetros activos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en la información proporcionada.
+El modelo sigue una arquitectura transformer con mezcla de expertos (MoE), derivada de google/gemma-4-26b-a4b-it. Con 25.233 millones de parametros totales y aproximadamente 4B activos por token, el diseno MoE reduce el coste de inferencia en comparacion con un modelo denso del mismo tamano, manteniendo una capacidad de representacion elevada. El ajuste fino PrismExtract se ha orientado especificamente a la extraccion de datos estructurados y la generacion de JSON conforme a esquemas, segun los resultados reportados por el autor.
 
-El autor lo presenta como un extractor especializado de JSON-Schema, lo que sugiere un ajuste fino orientado a producir salidas estructuradas conformes a un esquema dado. La model card menciona compatibilidad con `--jinja` en llama.cpp, lo que permite aplicar plantillas de chat y gramáticas de salida estructurada. No se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de RLHF o DPO en el ajuste. El autor remite a la model card del modelo base (flintglass/Gemma-4-26B-A4B-PrismExtract) para la tabla completa de evaluacion y las notas de metodologia. La innovacion principal del ajuste es la mejora sustancial en exact match para tareas de extraccion estructurada, con un 100% de salidas JSON validas en crudo, lo que sugiere un entrenamiento orientado a la conformidad estricta con esquemas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Extracción de datos estructurados: genera JSON conforme a un esquema JSON proporcionado.
-- Salida estructurada mediante gramáticas y esquemas en llama.cpp y Ollama.
-- Compatible con endpoints de API (`endpoints_compatible` en los tags).
-- Soporte de conversación multi-turno.
-- No se declaran capacidades de visión, audio, tool calling explícito ni modo de razonamiento extendido en la información disponible.
+- Generacion de texto y extraccion de informacion estructurada a partir de entradas no estructuradas.
+- Generacion de salidas JSON conformes a esquemas (json-schema), con validacion estricta.
+- Extraccion de campos en escenarios de esquemas no vistos durante el entrenamiento (97,89% EM en esquemas no vistos).
+- Soporte de conversacion multi-turno (etiqueta conversational en el repositorio).
+- Compatibilidad con endpoints (endpoints_compatible) para despliegue como servicio.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Extracción de datos de facturas y recibos: el modelo recibe el texto de una factura y un esquema JSON con campos como importe, fecha, emisor y líneas de detalle, y devuelve el JSON rellenado. Su especialización en esquemas no vistos (97,89 % declarado) lo hace adecuado para plantillas que cambian con frecuencia.
-- Procesamiento de currículums: convertir CV en texto libre a un esquema estructurado con datos personales, experiencia y formación, integrándolo en un pipeline de selección.
-- Normalización de documentación técnica: extraer parámetros, versiones y dependencias de manuales o README a un JSON consumible por herramientas internas.
-- Enriquecimiento de bases de datos: transformar registros de texto libre (correos, notas, tickets) en columnas estructuradas conforme a un esquema definido por el equipo de datos.
-- Integración en pipelines de CI/CD: usar el servidor llama.cpp con gramáticas JSON para validar que las salidas de un agente cumplen un contrato de esquema antes de publicarlas.
-- Despliegue en local o en el borde: con la cuantización Q4_K_M (16 GB) puede ejecutarse en una GPU de 24 GB o en Apple Silicon, lo que permite procesar datos sensibles sin enviarlos a la nube.
-- Extracción de entidades en atención al cliente: convertir conversaciones o correos en un JSON con categoría, urgencia y datos del cliente para enrutado automático.
+- Extraccion de datos de documentos: el modelo convierte texto libre (facturas, contratos, correos) en JSON conforme a un esquema predefinido, con un 96% de exact match en validacion, lo que reduce la necesidad de post-procesado y validacion manual.
+- Enriquecimiento de registros en bases de datos: a partir de descripciones textuales, el modelo genera objetos estructurados listos para insertar en un pipeline ETL, gracias a su alta tasa de JSON valido en crudo (100%).
+- Procesamiento de formularios y solicitudes: extraccion de campos clave de solicitudes de clientes o formularios escaneados (previa OCR) para su validacion automatica en sistemas de back-office.
+- Normalizacion de datos de catalogo: conversion de descripciones de productos heterogeneas en atributos estructurados (precio, categoria, dimensiones) mediante esquemas JSON, adecuado por su robustez ante esquemas no vistos (97,89% EM).
+- Pipelines de ingestion de datos para analitica: extraccion de entidades y relaciones de textos no estructurados para alimentar almacenes de datos, con despliegue local via llama.cpp que evita el envio de datos sensibles a la nube.
+- Automatizacion de clasificacion y etiquetado: generacion de etiquetas estructuradas a partir de texto libre en flujos de moderacion o triaje, aprovechando la conformidad estricta con esquemas para integrarse en sistemas de validacion automatica.
+- Despliegue en entornos con recursos limitados: al ser un MoE con 4B parametros activos y cuantizaciones de 16-18 GB, puede ejecutarse en una unica GPU de consumo o en CPU con llama.cpp, lo que facilita prototipos y entornos de borde.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden de la model card del autor y no se han verificado de forma independiente:
+| Benchmark | PrismExtract | Base (gemma-4-26b-a4b-it) | Diferencia |
+|---|---|---|---|
+| Validacion EM | 96,00% | 86,00% | +10,00 pts |
+| PrismExtract-Hard EM | 97,57% | 97,59% | -0,02 pts |
+| PrismExtract-Hard EM (esquemas no vistos) | 97,89% | no disponible | no disponible |
+| Salidas JSON validas en crudo | 100% | no disponible | no disponible |
 
-| Benchmark (autor) | Resultado |
-|---|---|
-| Validación JSON-Schema | 96,00 % (+10,0 pts declarados) |
-| Conjunto difícil (Hard) | 97,57 % |
-| Esquemas estrictamente no vistos (OOD Schema EM) | 97,89 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16 GB para Q4_K_M y 18 GB para Q5_K_M, más el espacio de contexto y caché KV (a 8.192 tokens conviene reservar 2-4 GB adicionales).
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M, A100 o H100 para mayor contexto o concurrencia; también viable en Apple Silicon con memoria unificada de 24-32 GB.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con Q4_K_M; Q5_K_M requiere 24-32 GB de memoria.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles; al activar solo ~4 B de parámetros por token, se espera un rendimiento notablemente superior al de un modelo denso de 25 B, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 16 GB para la cuantizacion Q4_K_M y 18 GB para Q5_K_M, segun los tamanos de archivo publicados.
+- GPU recomendadas: una unica GPU con 16-24 GB de VRAM es suficiente para Q4_K_M; para Q5_K_M se recomienda 24 GB o mas. Modelos como RTX 4090 (24 GB), A100 (40/80 GB) o H100 son adecuados.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM para Q4_K_M (por ejemplo, RTX 4080/4090, RTX 3090). Con menos VRAM puede recurrirse a offloading parcial a CPU.
+- Opciones de despliegue: llama.cpp (llama-server) es la via documentada, con el comando `llama-server -hf flintglass/Gemma-4-26B-A4B-PrismExtract-GGUF:Q4_K_M --port 8080 --ctx-size 16384 --jinja`. Tambien puede integrarse en Ollama u otros frontends compatibles con GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma-4-26B-A4B-PrismExtract (este) | 25,2 B | ~4 B | No disponible | Apache 2.0 | Especializado en extracción JSON-Schema |
-| Modelo base flintglass/Gemma-4-26B-A4B-PrismExtract | 25,2 B | ~4 B | No disponible | Apache 2.0 | Pesos safetensors, sin cuantizar |
-| Alternativas genéricas de extracción JSON | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables verificados |
+| flintglass/Gemma-4-26B-A4B-PrismExtract-GGUF | 25,2B totales / ~4B activos | no disponible | Apache-2.0 | GGUF | Ajuste para extraccion estructurada; 96% EM validacion |
+| google/gemma-4-26b-a4b-it (base) | 25,2B totales / ~4B activos | no disponible | Apache-2.0 (segun model card) | safetensors | Modelo base sin ajuste; 86% EM validacion |
+| flintglass/Gemma-4-26B-A4B-PrismExtract | 25,2B totales / ~4B activos | no disponible | Apache-2.0 | safetensors | Version sin cuantizar del mismo ajuste |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría.
+No se dispone de datos de benchmarks de modelos alternativos de la misma categoria en la informacion proporcionada para una comparativa de rendimiento mas amplia.
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Modelo especializado: su rendimiento fuera de tareas de extracción estructurada puede ser inferior al de un modelo generalista del mismo tamaño.
-- Los benchmarks son autoinformados por el autor y no se han replicado de forma independiente; el repositorio no tiene descargas ni valoraciones.
-- Riesgo de alucinación en campos del esquema cuando el texto de entrada no contiene la información solicitada; conviene validar la salida contra el esquema y aplicar valores por defecto.
-- La longitud de contexto no está documentada; el ejemplo usa 8.192 tokens, por lo que documentos largos pueden requerir truncado o fragmentación.
-- Aunque la licencia es Apache 2.0, el modelo deriva de Gemma 4; conviene revisar los términos de la familia Gemma por si imponen condiciones adicionales al uso comercial.
-- Al ser una cuantización GGUF, puede haber una ligera pérdida de precisión frente a los pesos originales en safetensors.
+- Idioma: el modelo esta documentado unicamente para ingles; su rendimiento en castellano u otros idiomas no esta verificado.
+- Sesgos: no se documentan sesgos especificos, pero al derivar de un modelo base de gran escala puede heredar sesgos presentes en los datos de entrenamiento originales.
+- Alucinacion: aunque el ajuste mejora la conformidad con esquemas, no se garantiza la veracidad de los valores extraidos; se recomienda validacion posterior en produccion.
+- Contexto: la longitud de contexto no esta especificada en la informacion disponible; el ejemplo de despliegue usa `--ctx-size 16384`, lo que sugiere un contexto practico de al menos 16K tokens, pero no se confirma el maximo.
+- Licencia: Apache-2.0 permite uso comercial, pero deben revisarse las condiciones del modelo base google/gemma-4-26b-a4b-it para confirmar compatibilidad.
+- Cuantizacion: las versiones Q4_K_M y Q5_K_M pueden degradar ligeramente la precision respecto al modelo en safetensors; no se han publicado metricas de la degradacion por cuantizacion.
+- Formato: al ser GGUF, esta orientado a llama.cpp y no a frameworks como vLLM o TGI sin conversion adicional.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/flintglass/Gemma-4-26B-A4B-PrismExtract-GGUF
-- Modelo base: https://huggingface.co/flintglass/Gemma-4-26B-A4B-PrismExtract
+- Modelo base del ajuste: https://huggingface.co/flintglass/Gemma-4-26B-A4B-PrismExtract
+- Modelo original de Google: google/gemma-4-26b-a4b-it (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
+- llama.cpp: no se proporciona URL directa en la informacion disponible

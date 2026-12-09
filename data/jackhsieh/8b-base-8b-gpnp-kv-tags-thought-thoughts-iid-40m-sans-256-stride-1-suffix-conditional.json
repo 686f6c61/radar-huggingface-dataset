@@ -45,16 +45,5 @@
   "renamed_to": "JackHsieh/TRIP.warmstart.predictor.Qwen3-8B-Base.40M.statML-arxiv",
   "renamed_at": "2026-12-07T03:43:27.769Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "8B-base.8B-gpnp-kv-tags-thought-thoughts.iid-40M-sans-256.stride-1 ...",
-      "url": "https://huggingface.co/JackHsieh/8B-base.8B-gpnp-kv-tags-thought-thoughts.iid-40M-sans-256.stride-1.suffix-conditional",
-      "snippet": "Machine learning model with 8B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "JackHsieh/8B-general-paragraph-nothink-prefill.k-8.statml-arxiv-iid ...",
-      "url": "https://huggingface.co/datasets/JackHsieh/8B-general-paragraph-nothink-prefill.k-8.statml-arxiv-iid.qwen3-ids.kv-tags-thought",
-      "snippet": "Dataset with 2.49M rows (Tabular, Text). Explore, preview and download it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

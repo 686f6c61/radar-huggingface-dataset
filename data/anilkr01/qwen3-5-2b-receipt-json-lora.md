@@ -2,108 +2,106 @@
 
 ## Resumen
 
-El modelo `anilkr01/qwen3.5-2b-receipt-json-lora` es un adaptador LoRA sobre el modelo base `unsloth/Qwen3.5-2B`, desarrollado por el usuario anilkr01, especializado en la extracción de información estructurada a partir de texto OCR de recibos y facturas. Convierte la salida de un motor OCR en un único objeto JSON con las claves `line_items`, `subtotal`, `tax` y `total`, lo que resuelve el problema de normalizar documentos comerciales ruidosos a un esquema fijo y consumible por sistemas downstream.
+El modelo `anilkr01/qwen3.5-2b-receipt-json-lora` es un adaptador LoRA de extraccion de informacion estructurada publicado por el desarrollador independiente anilkr01. Se construye sobre el modelo base `unsloth/Qwen3.5-2B` (un modelo vision-lenguaje de 2 mil millones de parametros bajo licencia Apache 2.0) y su unica tarea es convertir texto OCR de recibos y facturas en un objeto JSON con una estructura fija: `line_items`, `subtotal`, `tax` y `total`. El adaptador se entrena con 800 recibos del split de entrenamiento del dataset CORD v2 en indonesio, mapeando las etiquetas al esquema de salida.
 
-La relevancia práctica del modelo reside en su relación coste-rendimiento: un adaptador de 0,1 GB entrenado en unos 30 minutos sobre una GPU T4 gratuita alcanza, según el autor, un rendimiento en el conjunto de test CORD v2 (100 recibos) comparable al de modelos propietarios de gran tamaño como Claude Sonnet 5.5 o Gemini 4 Argon, con intervalos de confianza solapados. Esto lo convierte en una alternativa viable para pipelines de extracción documental de bajo coste y despliegue local.
+La relevancia del modelo radica en su relacion calidad-coste: con solo 30 minutos de entrenamiento en una GPU T4 gratuita y un adaptador de 0,1 GB, el autor reporta un rendimiento en el split de test de CORD v2 (100 recibos) que queda a la par de modelos propietarios de gran tamano como Claude Sonnet 5.5 (diferencia de -0,11 puntos, intervalo de confianza que cruza cero) y a unos 2 puntos de Gemini 4 Argon, una diferencia que el propio autor califica de no estadisticamente fiable. Esto lo convierte en un caso de estudio interesante para tareas de extraccion de informacion acotadas y de dominio especifico, donde un modelo pequeno ajustado puede competir con alternativas mucho mas caras.
 
-El adaptador se distribuye bajo licencia Apache 2.0, heredada del modelo base, y está entrenado sobre 800 recibos del split de entrenamiento de CORD v2 en indonesio, con etiquetas mapeadas al esquema JSON de salida. Está pensado para inferencia con el modo de razonamiento (thinking) desactivado y decodificación greedy.
+El adaptador se distribuye como pesos PEFT (formato safetensors) y requiere cargar el modelo base en 16 bits, sin cuantizacion, junto con la libreria Unsloth para la inferencia. Soporta ingles e indonesio, y el modo de razonamiento (thinking) se mantiene desactivado tanto en entrenamiento como en inferencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-2B, presentado como modelo visión-lenguaje); adaptador LoRA sobre proyecciones de atención y MLP |
-| Parámetros totales | No disponible (adaptador LoRA r16/α16; el modelo base es de 2B) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (modelo base Qwen3.5-2B, vision-lenguaje) con adaptador LoRA r16 / α16 sobre proyecciones de atencion y MLP |
+| Parametros totales | No disponible (modelo base de 2B; el adaptador LoRA no declara numero de parametros) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | El adaptador se entrenó y evaluó en 16 bits (sin cuantización); el modelo base se puede cargar en 4 bits según la librería Unsloth |
-| Idiomas soportados | Inglés (en) e indonesio (id) |
+| Tipos de cuantizacion | El adaptador se entrena y evalua en 16 bits sin cuantizacion; no se documentan otras opciones |
+| Idiomas soportados | Ingles (en) e indonesio (id) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `unsloth/Qwen3.5-2B`, un modelo de 2B parámetros que Qwen distribuye como modelo visión-lenguaje; el autor lo carga mediante `FastVisionModel` de Unsloth para la ruta de inferencia probada. El ajuste fino emplea LoRA con rango 16 y alpha 16 sobre las proyecciones de atención y MLP del modelo de texto, en precisión de 16 bits y sin cuantización del adaptador. No se modifica el modelo base, por lo que el adaptador es ligero (0,1 GB) y se puede combinar con distintas configuraciones de carga del base.
+El adaptador se aplica sobre `unsloth/Qwen3.5-2B`, un modelo base de tipo vision-lenguaje que el autor carga mediante `FastVisionModel` de Unsloth. El ajuste fino emplea LoRA con rango 16 y alpha 16 sobre las proyecciones de atencion y MLP del modelo de texto, en precision de 16 bits sin cuantizacion. El entrenamiento usa el split de train de CORD v2 como texto OCR (800 recibos en indonesio), con las etiquetas mapeadas al esquema JSON de salida, durante 5 epocas (250 actualizaciones), tasa de aprendizaje 2e-4, batch de 2 con 8 pasos de acumulacion de gradiente, calculo de perdida solo sobre la respuesta y fp16 en una GPU T4. El modo thinking se mantiene desactivado (`enable_thinking=False`) tanto en entrenamiento como en inferencia.
 
-El entrenamiento usa el split de entrenamiento de CORD v2 en formato de texto OCR (800 recibos, en indonesio), con las etiquetas mapeadas al esquema JSON de salida. El schedule es de 5 épocas (250 actualizaciones), tasa de aprendizaje 2e-4, batch efectivo de 16 (2 × 8 de acumulación de gradientes), pérdida calculada solo sobre la respuesta y fp16 sobre una GPU T4. El modo thinking se desactiva tanto en entrenamiento como en inferencia. Se entrenaron tres semillas (1234, 3407 y 42) de forma idéntica; la publicada es la semilla 1234 en la época 5, seleccionada por la mejor puntuación de validación (91,47). El adaptador tiene sha256 `748e6ba763f4f6bf9c0f554c564035a1a3e3e3c958eded307e48ebfdc8b2d185`.
+El adaptador publicado corresponde a la semilla 1234, epoca 5, seleccionada por tener la mejor puntuacion de validacion (91,47). Se entrenaron de forma identica las semillas 3407 y 42, y los resultados publicados agregan las tres semillas (3 seeds pooled). El autor documenta el sha256 del adaptador (`748e6ba763f4f6bf9c0f554c564035a1a3e3e3c958eded307e48ebfdc8b2d185`) y una metodologia de evaluacion con el split de test ejecutado una sola vez bajo un bloqueo comprometido de antemano, con intervalos de confianza bootstrap al 95% sobre documentos.
 
 ## Capacidades
 
-- Extracción de información estructurada: convierte texto OCR de recibos y facturas en un objeto JSON con `line_items` (descripción, cantidad, precio unitario e importe), `subtotal`, `tax` y `total`.
-- Normalización numérica: produce números JSON sin símbolos de moneda ni separadores de miles, con punto como separador decimal.
-- Manejo de valores ausentes: devuelve `null` para cualquier campo que el documento no muestre.
-- Generación de JSON válido: el autor reporta un 100 % de JSON válido en la semilla 1234 y un 99,3 % en el pool de tres semillas sobre el test de CORD v2.
-- Soporte multilingüe limitado a inglés e indonesio, según los metadatos del modelo.
-- Razonamiento explícito (thinking mode) desactivado por diseño; la ruta probada usa decodificación greedy sin penalización de repetición.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni matemáticas generales en la información disponible.
+- Extraccion de informacion estructurada: convierte texto OCR de recibos y facturas en un unico objeto JSON con las claves `line_items`, `subtotal`, `tax` y `total`.
+- Generacion de JSON valido: el autor reporta un 100% de JSON valido en el adaptador de la semilla 1234 y un 99,3% en el pool de tres semillas.
+- Manejo de valores ausentes: usa `null` para cualquier valor que el documento no muestre, tanto a nivel de campo como dentro de cada item.
+- Normalizacion numerica: produce numeros JSON sin simbolos de moneda ni separadores de miles, con punto como marca decimal.
+- Generacion de texto general: hereda las capacidades del modelo base Qwen3.5-2B, aunque el adaptador esta especializado en la tarea de extraccion.
+- Capacidades multilingues: entrenado y evaluado con recibos en indonesio; la model card declara soporte para ingles e indonesio.
+- Modo thinking desactivado: la inferencia recomendada usa decodificacion greedy sin modo de razonamiento.
+- No se documenta soporte de tool calling, function calling ni comportamiento agentico multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Automatización de gastos de empresa: el adaptador convierte el texto OCR de tickets y facturas en JSON listo para ingerir en un ERP o en una herramienta de gestión de gastos, eliminando la transcripción manual de líneas de detalle e impuestos.
-- Digitalización de recibos de comercio minorista: dado un flujo de OCR procedente de un escáner o de una app móvil, el modelo extrae líneas de artículo con cantidades e importes para construir bases de datos de compras y análisis de surtido.
-- Conciliación contable: la salida estructurada con `subtotal`, `tax` y `total` permite cuadrar automáticamente documentos contra asientos contables y detectar discrepancias numéricas.
-- Procesamiento por lotes en local: al ser un adaptador de 0,1 GB sobre un base de 2B, se puede desplegar en una GPU de consumo o en una T4 para procesar lotes de recibos sin enviar datos a servicios externos, lo que facilita el cumplimiento de requisitos de privacidad.
-- Extracción en pipelines de datos con validación: la ruta recomendada incluye validar el JSON y reintentar una vez en caso de fallo, lo que encaja en un pipeline ETL con control de calidad y registro de errores.
-- Prototipado rápido y ajuste a dominios concretos: al haberse entrenado en 30 minutos sobre una T4, el mismo esquema y receta sirven de plantilla para reentrenar el adaptador con recibos de otro país o formato, sustituyendo el dataset CORD por uno propio.
-- Enriquecimiento de archivos documentales: la salida JSON permite indexar líneas de artículo y totales en un motor de búsqueda o en un almacén analítico para consultas posteriores sobre gastos por proveedor o categoría.
+- Digitalizacion de tickets de compra en aplicaciones de finanzas personales: el adaptador recibe el texto OCR de un recibo y devuelve los items con descripcion, cantidad, precio unitario e importe, ademas de subtotal, impuestos y total, lo que permite categorizar gastos automaticamente sin intervencion manual.
+- Automatizacion de contabilidad de gastos en pymes: integrado en un pipeline que recibe el OCR de facturas de proveedores, el modelo genera el JSON que alimenta el sistema de registro contable, reduciendo el trabajo de transcripcion manual.
+- Procesamiento por lotes de recibos en indonesio: dado que el entrenamiento usa CORD v2 (recibos indonesios), es adecuado para operaciones en ese mercado, como la conciliacion de gastos de una cadena de restaurantes o comercios locales.
+- Extraccion en el borde (edge) o en hardware modesto: al ser un adaptador sobre un modelo de 2B, puede desplegarse en infraestructura de bajo coste, incluida una GPU T4, lo que facilita su uso en entornos con presupuesto limitado.
+- Generacion de datos sinteticos o aumento de datasets financieros: el JSON estructurado producido puede usarse para construir bases de datos de transacciones a partir de corpus de recibos escaneados.
+- Evaluacion comparativa de pipelines de OCR a JSON: el modelo sirve como referencia de linea base economica frente a APIs propietarias, ya que el autor publica predicciones crudas y un script de re-puntuacion en su repositorio de GitHub.
+- Prototipado rapido de sistemas de extraccion documental: al requerir solo 30 minutos de entrenamiento en una T4, el flujo de ajuste es replicable para adaptar el modelo a otros esquemas de recibos o facturas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de CORD v2 (100 recibos), con intervalos de confianza bootstrap del 95 % sobre documentos. La métrica de selección es la media de header F1 e item F1.
+Resultados declarados por el autor sobre el split de test de CORD v2 (100 recibos), con tres semillas agregadas:
 
-| Sistema | Selección | Header F1 | Item F1 | Exact % | JSON válido % |
+| Sistema | Seleccion (media de F1 cabecera e items) | F1 cabecera | F1 items | Exactos (%) | JSON valido (%) |
 |---|---|---|---|---|---|
-| Adaptador (semilla 1234) | 90,35 | 97,27 [93,6–99,5] | 83,43 [74,3–90,8] | 76 | 100 |
-| Pool de 3 semillas (cifra principal) | 89,66 | 97,02 [94,3–99,0] | 82,30 [73,9–89,5] | 73 | 99,3 |
-| Qwen3.5-2B sin ajustar, 3-shot (validación) | 56,72 | 76,40 | 37,04 | 10 | 100 |
+| Este adaptador (semilla 1234) | 90,35 | 97,27 [93,6-99,5] | 83,43 [74,3-90,8] | 76 | 100 |
+| Pool de 3 semillas (cifra principal) | 89,66 | 97,02 [94,3-99,0] | 82,30 [73,9-89,5] | 73 | 99,3 |
+| Qwen3.5-2B sin ajustar, 3-shot (validacion) | 56,72 | 76,40 | 37,04 | 10 | 100 |
 
-Comparación con modelos alojados sobre los mismos recibos de test, como diferencia pareada respecto al pool de 3 semillas:
+Comparacion con modelos propietarios en los mismos recibos de test, como diferencia pareada respecto al pool de 3 semillas:
 
-| Modelo comparado | Diferencia pareada |
-|---|---|
-| Gemini 4 Argon | +1,95 [−0,94, +5,13] |
-| Claude Sonnet 5.5 | −0,11 [−3,33, +3,27] |
-| Gemini 3.8 Flash | −3,28 [−7,91, +1,27] |
+| Modelo comparado | Diferencia pareada | Intervalo de confianza 95% |
+|---|---|---|
+| Gemini 4 Argon | +1,95 | [-0,94, +5,13] |
+| Claude Sonnet 5.5 | -0,11 | [-3,33, +3,27] |
+| Gemini 3.8 Flash | -3,28 | [-7,91, +1,27] |
 
-La dispersión entre semillas en test fue de 88,67 / 89,94 / 90,35. El autor indica que la época se eligió en validación por la media de las 3 semillas y que el test se ejecutó una sola vez bajo un bloqueo comprometido de antemano. Los resultados están marcados como no verificados en el model-index.
+Notas metodologicas: la seleccion es la media de F1 de cabecera y F1 de items; los items se emparejan uno a uno por (descripcion, cantidad, importe) tras normalizar numeros y texto; el criterio de exactitud tambien exige el precio unitario; los intervalos son bootstrap al 95% sobre documentos; la dispersion entre semillas en test fue de 88,67 / 89,94 / 90,35. Claude Sonnet 5.5 se ejecuto a traves de la CLI de Claude, no de la API. Ninguno de los resultados esta verificado de forma independiente (`verified: false`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador se entrenó y evaluó en 16 bits sobre una GPU T4 (16 GB), y el modelo base de 2B en 16 bits requiere del orden de 4-5 GB solo para pesos, más el coste de activaciones y caché KV.
-- GPU recomendadas: T4 (ruta de entrenamiento y evaluación del autor); cualquier GPU con al menos 16 GB para la configuración en 16 bits.
-- GPU de consumo: es plausible en tarjetas con 8-16 GB si se carga el base en 4 bits, aunque el autor solo documenta la ruta en 16 bits; no se confirma en la información disponible.
-- Opciones de despliegue: la ruta probada usa `FastVisionModel` de Unsloth junto con `PeftModel` de PEFT; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput: no disponibles. El autor solo reporta que el entrenamiento completo llevó unos 30 minutos en una T4.
+- VRAM estimada para inferencia: al cargar el modelo base en 16 bits (sin cuantizacion, como recomienda el autor), un modelo de 2B requiere aproximadamente 4-5 GB de VRAM solo para los pesos, mas el overhead de activaciones y del adaptador. No se proporciona una cifra exacta en la informacion disponible.
+- GPU recomendadas: el autor entreno y evaluo en una GPU T4 (16 GB). Para inferencia en produccion son adecuadas GPUs como T4, L4, A10G o RTX 4090; el modelo base de 2B cabe holgadamente en estas.
+- GPU de consumo: si, el modelo de 2B en 16 bits cabe en GPUs de consumo con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070). No se documentan pruebas con cuantizacion de 4 bits, aunque seria tecnicamente posible con el modelo base.
+- Opciones de despliegue: la ruta verificada por el autor usa Unsloth (`FastVisionModel`) junto con PEFT para cargar el adaptador. No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La inferencia recomendada es greedy, con modo thinking desactivado, sin penalizacion de repeticion y con un maximo de 640 tokens nuevos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en CORD test (selección) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en CORD v2 test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Qwen3.5-2B + LoRA) | Base 2B + LoRA r16 | No disponible | 89,66 (pool 3 semillas) | Apache 2.0 | Hugging Face, pesos abiertos |
-| Gemini 4 Argon | No disponible | No disponible | 91,61 (diferencia +1,95) | Propietaria | API de Google |
-| Claude Sonnet 5.5 | No disponible | No disponible | 89,55 (diferencia −0,11) | Propietaria | API de Anthropic (evaluado vía Claude CLI) |
-| Gemini 3.8 Flash | No disponible | No disponible | 86,38 (diferencia −3,28) | Propietaria | API de Google |
-| Qwen3.5-2B sin ajustar (3-shot) | 2B | No disponible | 56,72 (validación) | Apache 2.0 | Hugging Face |
+| Este adaptador (Qwen3.5-2B + LoRA) | 2B (base) | No disponible | 89,66 (media F1 cabecera e items, 3 semillas) | Apache 2.0 | Hugging Face, pesos abiertos |
+| Claude Sonnet 5.5 | No disponible | No disponible | 89,77 (diferencia de -0,11 respecto al adaptador) | Propietaria | API/CLI de Anthropic |
+| Gemini 4 Argon | No disponible | No disponible | 91,61 (diferencia de +1,95 respecto al adaptador) | Propietaria | API de Google |
+| Gemini 3.8 Flash | No disponible | No disponible | 86,38 (diferencia de -3,28 respecto al adaptador) | Propietaria | API de Google |
 
-Las diferencias pareadas con los modelos propietarios tienen intervalos de confianza que incluyen el cero, por lo que el autor no las considera estadísticamente fiables. No se dispone de datos de parámetros ni de contexto de los modelos propietarios en la información proporcionada.
+La comparacion se limita a la tarea especifica de extraccion de recibos a JSON sobre CORD v2; no se dispone de datos comparativos en otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion proporcionada. Las diferencias con los modelos propietarios no son estadisticamente significativas segun los intervalos de confianza publicados, salvo que el autor no lo afirma en ningun caso.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el adaptador está entrenado exclusivamente para extracción de recibos y facturas con un esquema JSON fijo; no es un modelo de propósito general y su rendimiento fuera de ese dominio no está evaluado.
-- Idiomas limitados: los metadatos declaran solo inglés e indonesio; el entrenamiento se hizo sobre CORD v2, que es indonesio, por lo que el rendimiento en otros idiomas no está documentado.
-- Riesgo de alucinación en campos numéricos: aunque el prompt pide `null` para valores no impresos, no se reporta una tasa de error específica sobre importes inventados; se recomienda validación programática de la salida.
-- Dependencia del prompt: el autor insiste en usar exactamente el system prompt de entrenamiento y la decodificación greedy con thinking desactivado; desviarse de esa configuración puede degradar los resultados.
-- JSON no siempre válido: el pool de 3 semillas reporta un 99,3 % de JSON válido, no el 100 %; la ruta recomendada incluye validar y reintentar una vez antes de devolver error.
-- Resultados no verificados: las métricas del model-index están marcadas como `verified: false`; la comparación con modelos propietarios procede del propio autor y el test se ejecutó una sola vez.
-- Tamaño de evaluación reducido: el test consta de 100 recibos, lo que produce intervalos de confianza amplios y limita la fiabilidad de las diferencias frente a otros sistemas.
-- Licencia: Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base `unsloth/Qwen3.5-2B` y las condiciones del dataset CORD v2 para el uso previsto.
-- Sesgos: no se documenta ningún análisis de sesgos en la información disponible.
+- Dominio muy restringido: el adaptador solo se ha entrenado y evaluado para extraer JSON de recibos y facturas con el esquema concreto (`line_items`, `subtotal`, `tax`, `total`); no es un modelo de proposito general.
+- Sesgo linguistico y de dominio: el entrenamiento usa CORD v2, compuesto por recibos indonesios. El rendimiento en otros idiomas, formatos de recibo o paises no esta evaluado y podria degradarse notablemente.
+- Riesgo de alucinacion: aunque el autor reporta un 100% de JSON valido en la semilla publicada, la exactitud total es del 76% en esa semilla (73% en el pool), por lo que un 24-27% de recibos no se reconstruyen exactamente. El autor recomienda validar el JSON y reintentar una vez, devolviendo error si falla.
+- Dependencia del prompt: la model card insiste en usar exactamente el system prompt de entrenamiento; desviarse de el puede degradar la calidad de la extraccion.
+- Resultados no verificados: todas las metricas del model-index tienen `verified: false` y proceden del propio autor; no hay evaluacion independiente.
+- Requisito de carga sin cuantizacion: la ruta verificada exige cargar el modelo base en 16 bits con Unsloth y PEFT; no se documenta el comportamiento con cuantizacion de 4 u 8 bits.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B tambien es Apache 2.0 segun la model card; conviene revisar los terminos del modelo base de forma independiente.
+- Advertencia de produccion: al ser un adaptador de un autor independiente con 35 descargas y 0 likes, carece de validacion comunitaria; para produccion conviene replicar la evaluacion con datos propios antes de desplegarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anilkr01/qwen3.5-2b-receipt-json-lora
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
-- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/christinamaria/cord-v2-ocr
-- Librería PEFT: https://github.com/huggingface/peft
-- Unsloth: https://github.com/unslothai/unsloth
-- Código, análisis de errores y comparación completa: el autor indica que se enlazará cuando se publique; no disponible en el momento de redactar esta ficha.
+- Dataset CORD v2 OCR: https://huggingface.co/datasets/christinamaria/cord-v2-ocr
+- Repositorio con codigo, predicciones crudas y script de re-puntuacion: https://github.com/anilkr09/qwen3.5-2b-receipt-json
+- No se han encontrado otros enlaces (papers, blogs o demos) en la informacion disponible.

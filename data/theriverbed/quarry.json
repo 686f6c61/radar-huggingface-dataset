@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "TheRiverbed/Quarry",
+  "slug": "theriverbed-quarry",
+  "author": "TheRiverbed",
+  "url": "https://huggingface.co/TheRiverbed/Quarry",
+  "created_at": "2026-12-09T01:47:14.000Z",
+  "updated_at": "2026-12-09T01:49:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "information-extraction",
+    "knowledge-graph",
+    "companion",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:quantized:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 4280404608,
+  "storage_human": "4.3 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

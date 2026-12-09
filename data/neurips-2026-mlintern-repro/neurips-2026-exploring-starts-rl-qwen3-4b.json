@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Neurips-2026-MLIntern-Repro/neurips-2026-exploring-starts-rl-qwen3-4b",
+  "slug": "neurips-2026-mlintern-repro-neurips-2026-exploring-starts-rl-qwen3-4b",
+  "author": "Neurips-2026-MLIntern-Repro",
+  "url": "https://huggingface.co/Neurips-2026-MLIntern-Repro/neurips-2026-exploring-starts-rl-qwen3-4b",
+  "created_at": "2026-12-08T22:49:19.000Z",
+  "updated_at": "2026-12-08T22:49:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "rl-environment",
+    "harbor",
+    "lora",
+    "sft",
+    "reinforcement-learning",
+    "neurips-2026",
+    "reproduction",
+    "arxiv:2606.15247",
+    "text-generation",
+    "dataset:Neurips-2026-MLIntern-Repro/neurips-2026-exploring-starts-env",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 66127776,
+  "storage_human": "66 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "NeurIPS",
+      "url": "https://neurips.cc/",
+      "snippet": "As in previous years, NeurIPS welcomes submissions from all compliant institutions and individuals. We want to reiterate that …Read more"
+    },
+    {
+      "title": "2026 Dates and Deadlines - neurips.cc",
+      "url": "https://neurips.cc/Conferences/2026/Dates",
+      "snippet": "May 6, 2025 · Your time zone is: Conference local time zone Important Dates and Deadlines"
+    },
+    {
+      "title": "Conference on Neural Information Processing Systems",
+      "url": "https://en.wikipedia.org/wiki/Conference_on_Neural_Information_Processing_Systems",
+      "snippet": "The NeurIPS meeting was first proposed in 1986 at the annual invitation-only Snowbird Meeting on Neural Networks for Computing …Read more"
+    },
+    {
+      "title": "NeurIPS 2026 in Paris Satellite Event",
+      "url": "https://neurips-europe.cc/",
+      "snippet": "This is the official NeurIPS Paris 2026 registration page, we do not work with any booking agencies. Registration is managed by …Read more"
+    },
+    {
+      "title": "Announcing the NeurIPS 2026 Workshops – NeurIPS Blog",
+      "url": "https://blog.neurips.cc/2026/08/10/announcing-the-neurips-2026-workshops/",
+      "snippet": "Aug 10, 2026 · We are excited to announce the list of NeurIPS 2026 workshops. We received 477 submissions (454 valid), a …Read more"
+    }
+  ]
+}

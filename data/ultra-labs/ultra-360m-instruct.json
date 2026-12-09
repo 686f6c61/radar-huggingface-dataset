@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "ultra-labs/Ultra-360M-Instruct",
+  "slug": "ultra-labs-ultra-360m-instruct",
+  "author": "ultra-labs",
+  "url": "https://huggingface.co/ultra-labs/Ultra-360M-Instruct",
+  "created_at": "2026-12-08T22:20:52.000Z",
+  "updated_at": "2026-12-08T22:21:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "llama",
+    "text-generation",
+    "conversational",
+    "compact-lm",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 16,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2905218,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "UltraViewer - The Free Remote Desktop Software",
+      "url": "https://www.ultraviewer.net/",
+      "snippet": "UltraViewer is a remote desktop software that helps you to remote control your client's computer to support them like you're sitting in …Read more"
+    },
+    {
+      "title": "Download free remote desktop software UltraViewer",
+      "url": "https://www.ultraviewer.net/en/download.html",
+      "snippet": "Download UltraViewer free to remote support your client or partner from anywhere around the world."
+    },
+    {
+      "title": "Boutique de Jeux de société, cartes à collectionner Pokémon, Yu-Gi-Oh",
+      "url": "https://www.ultrajeux.com/",
+      "snippet": "Boutique de jeux de société, cartes à collectionner : Pokémon, Yu-Gi-Oh, One Piece, Riftbound, Cyberpunk, Lorcana, jeux de …Read more"
+    },
+    {
+      "title": "Accueil - ULTRA",
+      "url": "https://sports-ultra.com/",
+      "snippet": "Faire une partie en famille ou entre amis, rien de plus simple avec ULTRA. 32 terrains vous attendent tous les jours dans nos 10 …Read more"
+    },
+    {
+      "title": "Ultra Music Festival - The world's premier electronic music festival ...",
+      "url": "https://ultramusicfestival.com/",
+      "snippet": "ULTRA AUSTRALIA 2026 - Official Aftermovie ULTRA BUENOS AIRES 2025 - Official Aftermovie ULTRA NEW ZEALAND 2026 - …Read more"
+    }
+  ]
+}

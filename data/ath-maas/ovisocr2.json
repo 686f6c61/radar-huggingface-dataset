@@ -5,7 +5,7 @@
   "author": "ATH-MaaS",
   "url": "https://huggingface.co/ATH-MaaS/OvisOCR2",
   "created_at": "2026-07-13T05:43:32.000Z",
-  "updated_at": "2026-10-22T08:04:22.000Z",
+  "updated_at": "2026-12-08T10:18:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 498,
-  "downloads_30d": 17975,
+  "downloads_30d": 18409,
   "trending_score": 12,
   "parameters": 852985920,
   "parameters_human": "853.0M",

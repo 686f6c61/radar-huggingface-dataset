@@ -43,21 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tłumacz Google",
-      "url": "https://translate.google.pl/",
-      "snippet": "Bezpłatna usługa Google, umożliwiająca szybkie tłumaczenie słów, zwrotów i stron internetowych w języku angielskim i ponad 100 …"
-    },
-    {
-      "title": "Tłumacz Google",
-      "url": "https://translate.google.pl/details",
-      "snippet": "Tłumacz Google umożliwia szybkie tłumaczenie tekstów na różne języki, wspierając komunikację i zrozumienie."
-    },
-    {
-      "title": "Tłumacz Google",
-      "url": "https://translate.google.pl/m",
-      "snippet": "Strona główna Google Prześlij opinię Prywatność i warunki Przełącz na pełną stronę"
-    }
-  ]
+  "sources": []
 }

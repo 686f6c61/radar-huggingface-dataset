@@ -2,93 +2,96 @@
 
 ## Resumen
 
-MiniCPM-V 4.7 1B Mermaid Heretic — Trial 65 BF16 es un modelo vision-lenguaje de 1.554 millones de parámetros publicado por el usuario Lucasgitguy-co en Hugging Face. Se trata de un ajuste fino (o variante experimental) sobre la arquitectura MiniCPM-V 4.7, orientado a la conversión de diagramas e imágenes en código Mermaid, es decir, la generación de diagramas textuales a partir de representaciones visuales. El pipeline declarado es `image-text-to-text` y los pesos se distribuyen en formato safetensors en BF16.
+MiniCPM-V 4.7 1B Mermaid Heretic — Trial 65 BF16 es un ajuste fino (fine-tune) del modelo vision-language MiniCPM-V 4.7 de 1B de parametros, publicado por el usuario Lucasgitguy-co. El modelo esta especializado en la conversion de diagramas e imagenes a codigo Mermaid, una sintaxis de texto para generar diagramas de flujo, secuencias, clases y Gantt. Se distribuye en formato Safetensors BF16 y tambien en variantes GGUF y MLX cuantizadas.
 
-El modelo se enmarca en una colección de modelos denominados "Mermaid models" del mismo autor, e incorpora la etiqueta "heretic", que en la práctica habitual de la comunidad indica un proceso de desalineación o reducción de restricciones de seguridad respecto al modelo base. El repositorio incluye pesos, tokenizador, plantilla de chat y configuración del procesador, y existe una variante GGUF publicada por separado.
+El modelo parte de la arquitectura MiniCPM-V 4.7 (clase `MiniCPMV4_7ForConditionalGeneration`), un transformer multimodal que procesa entradas imagen-texto y genera texto. Con 1.554 millones de parametros y un tamano de repositorio de 3,1 GB, esta pensado para ejecutarse en hardware modesto, incluyendo GPUs de consumo. Su licencia Apache 2.0 facilita el uso comercial, aunque la model card advierte que la atribucion upstream y los avisos de terceros deben conservarse.
 
-La relevancia de este checkpoint es limitada y experimental: la propia model card indica que no documenta datos de entrenamiento, procedimiento ni resultados de benchmarks, y que los ejemplos de uso son orientativos y no una medida de calidad. Con 103 descargas y ningún "like", debe considerarse un artefacto de investigación más que un modelo listo para producción.
+La relevancia de este checkpoint radica en su especializacion: no es un modelo generalista, sino una prueba (trial 65) orientada a la generacion de diagramas Mermaid a partir de imagenes. La model card no documenta datos de entrenamiento, procedimiento ni resultados de benchmarks, por lo que su calidad debe validarse empiricamente antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniCPM-V 4.7 (`MiniCPMV4_7ForConditionalGeneration`), vision-lenguaje |
-| Parametros totales | 1.554.476.272 (aprox. 1,55 mil millones) |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Transformer multimodal vision-language (clase `MiniCPMV4_7ForConditionalGeneration`) |
+| Parametros totales | 1.554.476.272 (aprox. 1,55B) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en el repo principal; variante GGUF publicada aparte (niveles no especificados) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | BF16 (pesos originales); GGUF (variante publicada); MLX 4-bit y 8-bit (variantes publicadas) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); GGUF en repositorio separado |
+| Formato de pesos | safetensors (BF16); GGUF y MLX en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-La configuración declara la clase `MiniCPMV4_7ForConditionalGeneration`, propia de la familia MiniCPM-V 4.7, que combina un codificador visual con un modelo de lenguaje para tareas de imagen-a-texto. El checkpoint se distribuye en BF16 y requiere una versión de Transformers que incluya dicha arquitectura (la model card menciona Transformers 5.18.0). No se especifican detalles del componente de visión, del número de capas ni del mecanismo de atención en la información disponible.
+El modelo se basa en la arquitectura MiniCPM-V 4.7, un transformer multimodal que combina un codificador visual con un decodificador de lenguaje para tareas de image-text-to-text. La configuracion declara BF16 como precision de los pesos y requiere Transformers 5.18.0 o una version que incluya la arquitectura `MiniCPMV4_7ForConditionalGeneration`, junto con su processor y chat template correspondientes.
 
-En cuanto al entrenamiento, la model card es explícita: los datos de entrenamiento, el procedimiento y los resultados de evaluación no están documentados en los artefactos inspeccionados. Se enlazan dos conjuntos de datos relacionados del mismo autor (`mermaid-diagram-text-images` y `mermaid-text-en-nl`), pero la propia tarjeta advierte que estos enlaces no establecen el split exacto de entrenamiento de cada checkpoint. La etiqueta "heretic" sugiere un proceso de reducción de restricciones de alineación, aunque no se detalla la metodología.
+La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El autor indica explicitamente que "detailed training data, training procedure, and benchmark results are not documented in the inspected artifacts". El nombre "Heretic" sugiere el uso de la herramienta Heretic en el proceso de ajuste, pero la card aclara que la licencia de dicha herramienta es independiente de la de los artefactos del modelo. El repositorio incluye un directorio `training/` que explica como se entreno el modelo y como reajustarlo, y un directorio `calibration/` con el conjunto de calibracion para las cuantizaciones GGUF dinamicas.
 
 ## Capacidades
 
-- Generación de código Mermaid a partir de diagramas o imágenes (caso de uso principal declarado).
-- Comprensión de imagen y texto combinados (pipeline `image-text-to-text`).
-- Conversación multi-turno mediante plantilla de chat incluida en el repositorio.
-- Procesamiento de instrucciones en inglés.
-- Capacidad de razonamiento visual básica derivada del modelo base MiniCPM-V.
-- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
-- No se documentan capacidades de audio ni modo "thinking" explícito.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma.
+- Generacion de texto a partir de entradas imagen-texto (pipeline `image-text-to-text`).
+- Conversion de diagramas e imagenes a codigo Mermaid (caso de uso principal declarado en la card).
+- Comprension de imagenes y descripcion visual dentro de un contexto conversacional.
+- Soporte de conversacion multi-turno mediante chat template incluido en el repositorio.
+- Capacidades multilingues limitadas al ingles segun el campo `language: en`.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo thinking, vision avanzada o audio: no documentado.
 
 ## Casos de uso
 
-- Conversión de diagramas a Mermaid en documentación técnica: el modelo recibe una captura de un diagrama de flujo o de clases y devuelve código Mermaid que el equipo puede insertar en Markdown; la model card recomienda validar siempre el resultado antes de usarlo.
-- Digitalización de pizarras y bocetos de arquitectura: a partir de una foto de una pizarra con un esquema, generar una primera versión en Mermaid que sirva como borrador para el equipo de ingeniería.
-- Generación de diagramas de secuencia a partir de capturas de herramientas de modelado: útil para migrar documentación heredada a formato texto versionable en Git.
-- Apoyo a pipelines de documentación como código: integración en un flujo que reciba imágenes de diagramas y produzca fragmentos Mermaid para revisión humana antes de fusionar.
-- Prototipado rápido de diagramas de entidad-relación: el modelo puede proponer un esquema Mermaid a partir de una imagen de un modelo de datos, acelerando la iteración inicial.
-- Experimentación académica sobre modelos pequeños vision-lenguaje: con 1,55 mil millones de parámetros, sirve como banco de pruebas de bajo coste para estudiar ajuste fino en tareas de imagen-a-código.
-- Evaluación de técnicas de desalineación ("heretic"): útil para investigadores que estudien el efecto de estos procesos sobre modelos multimodales pequeños, siempre en entornos controlados.
+- Generacion de diagramas Mermaid desde capturas de pizarra o esquemas: el modelo recibe una imagen de un diagrama dibujado a mano y genera el codigo Mermaid equivalente, que luego se valida antes de su uso. Es el caso de uso central del checkpoint.
+- Documentacion tecnica automatizada: a partir de diagramas de arquitectura en imagenes, el modelo produce bloques Mermaid insertables en READMEs y wikis, reduciendo el trabajo manual de transcripcion.
+- Migracion de diagramas legacy: convertir diagramas exportados como imagenes (Visio, draw.io, capturas) a Mermaid versionable en Git, lo que facilita el control de cambios en la documentacion.
+- Prototipado rapido de diagramas de secuencia y flujo: el modelo puede generar borradores de diagramas de secuencia o de clases a partir de bocetos, que el equipo refina despues en un editor Mermaid.
+- Asistencia en educacion: generar diagramas de flujo o de estados a partir de figuras de apuntes o libros de texto para material didactico en formato texto.
+- Integracion en pipelines de documentacion: al ser un modelo de 1,55B en BF16 (3,1 GB), puede desplegarse en un servicio interno que reciba imagenes y devuelva Mermaid, con validacion sintactica posterior en CI.
+- Pruebas de concepto en hardware de consumo: su tamano reducido permite evaluar la viabilidad de la conversion imagen-a-Mermaid en portatiles con GPU modesta o incluso en Apple Silicon mediante las variantes MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados de evaluación no están documentados en los artefactos inspeccionados y que los ejemplos de carga son orientativos, no una medida de calidad medida.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de evaluacion no estan documentados en los artefactos inspeccionados y que los ejemplos de carga son orientativos, no una afirmacion de calidad medida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y del codificador visual; en la práctica, entre 4 y 6 GB según longitud de contexto y lote.
-- En cuantización GGUF de 8 bits, los pesos bajan a unos 1,6 GB; en 4 bits, a unos 0,9 GB, lo que permite ejecución en GPUs de consumo.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100 o H100 solo si se necesita servir en lote a gran escala.
-- Cabe en GPUs de consumo: sí, en modelos con 6 GB o más en BF16 y prácticamente cualquier GPU moderna con la variante GGUF cuantizada.
-- Opciones de despliegue: Transformers (versión que incluya `MiniCPMV4_7ForConditionalGeneration`), llama.cpp u Ollama mediante la variante GGUF, y servidores compatibles con endpoints según la etiqueta `endpoints_compatible`. vLLM y TGI no están confirmados para esta arquitectura en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en BF16: aproximadamente 3,1 GB solo para los pesos, mas overhead de activaciones y del codificador visual; en la practica se recomienda reservar entre 4 y 6 GB de VRAM para inferencia.
+- VRAM estimada con cuantizacion GGUF o MLX 4-bit: entorno a 1-1,5 GB para los pesos, lo que permite ejecucion en GPUs de gama baja.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para BF16 (RTX 3060, RTX 4060, RTX 4090, A100, H100). Para cuantizaciones 4-bit, GPUs con 2-4 GB pueden ser suficientes.
+- Cabe en GPU de consumo: si, en la mayoria de GPUs modernas de consumo, especialmente con las variantes GGUF y MLX.
+- Opciones de despliegue: Transformers (version que incluya `MiniCPMV4_7ForConditionalGeneration`), llama.cpp u Ollama mediante la variante GGUF, y MLX para Apple Silicon mediante las variantes MLX 4-bit y 8-bit. vLLM y TGI no estan documentados para esta arquitectura en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Especializacion |
 |---|---|---|---|---|---|
-| MiniCPM-V 4.7 1B Mermaid Heretic (este) | 1,55 B | no disponible | Apache 2.0 | Hugging Face | Ajuste específico para Mermaid, sin benchmarks |
-| MiniCPM-V 4.7 base (OpenBMB) | ~1 B (variante) | no disponible en esta ficha | no disponible | Hugging Face | Modelo base multimodal; referencia de partida |
-| Qwen2.5-VL 3B | ~3 B | 32k (según familia) | Apache 2.0 | Hugging Face | Alternativa multimodal de tamaño similar con benchmarks publicados |
-| SmolVLM 2B | ~2 B | 8k (según variante) | Apache 2.0 | Hugging Face | Modelo vision-lenguaje pequeño orientado a eficiencia |
+| MiniCPM-V 4.7 1B Mermaid Heretic (este) | 1,55B | no disponible | Apache 2.0 | safetensors, GGUF, MLX | Diagramas a Mermaid |
+| MiniCPM-V base (upstream) | no disponible en esta ficha | no disponible | no disponible | no disponible | Vision-language general |
+| Otros modelos vision-language de ~1-2B | no disponible | no disponible | no disponible | no disponible | Vision-language general |
 
-La comparación directa es difícil porque este checkpoint no publica métricas; los modelos alternativos de la tabla cuentan con evaluaciones públicas, mientras que aquí no hay datos verificables de rendimiento en tareas Mermaid ni en benchmarks multimodales generales.
+La informacion proporcionada no incluye datos de rendimiento ni especificaciones de los modelos upstream o alternativos, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks y de documentación del entrenamiento: no hay evidencia publicada de calidad en la tarea declarada.
-- La etiqueta "heretic" implica un proceso de reducción de restricciones de seguridad; el modelo puede producir contenido que el modelo base rechazaría, con riesgo para despliegues en producción.
-- Riesgo de alucinación en la generación de Mermaid: el código puede ser sintácticamente inválido o representar un diagrama distinto del de la imagen; la model card recomienda validar siempre la salida.
-- Soporte de idioma limitado al inglés según la etiqueta `language: en`.
-- Longitud de contexto no documentada, lo que impide planificar casos de uso con entradas largas.
-- Repositorio con muy poca tracción (103 descargas, 0 likes) y autor individual; no hay garantía de mantenimiento ni soporte.
-- Aunque la licencia es Apache 2.0, deben conservarse los avisos de atribución de terceros y del proyecto upstream; la licencia de la herramienta Heretic es independiente de la de los pesos.
-- Requiere una versión de Transformers que incluya la arquitectura `MiniCPMV4_7ForConditionalGeneration`; versiones anteriores fallarán al cargar el modelo.
+- La model card no documenta datos de entrenamiento, procedimiento ni evaluacion; la calidad del modelo no esta respaldada por benchmarks publicados.
+- El codigo Mermaid generado debe validarse sintacticamente antes de usarse; la propia card lo recomienda.
+- El modelo solo declara soporte de ingles (`language: en`), lo que limita su uso en castellano u otros idiomas.
+- La longitud de contexto no esta documentada, lo que impide planificar conversaciones o imagenes de gran tamano con garantias.
+- Es un "trial 65", lo que sugiere un checkpoint experimental dentro de una serie de pruebas, no una version estable de produccion.
+- Riesgo de alucinacion inherente a los modelos generativos: puede producir sintaxis Mermaid invalida o diagramas que no reflejen fielmente la imagen de entrada.
+- La licencia Apache 2.0 permite uso comercial, pero deben conservarse la atribucion upstream y los avisos de terceros (NOTICE); la licencia de la herramienta Heretic es independiente.
+- No hay informacion sobre sesgos conocidos ni sobre el impacto de la herramienta Heretic en el comportamiento del modelo.
+- El requisito de Transformers 5.18.0 o superior puede limitar la compatibilidad con stacks de despliegue mas antiguos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65-gguf
-- Colección de modelos Mermaid: https://huggingface.co/collections/Lucasgitguy-co/mermaid-models-6aec32e19fcffdc51361686e
+- Variante MLX 4-bit: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65-MLX-4bit
+- Variante MLX 8-bit: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65-MLX-8bit
+- Coleccion de modelos Mermaid: https://huggingface.co/collections/Lucasgitguy-co/mermaid-models-6aec32e19fcffdc51361686e
 - Dataset de diagramas texto-imagen: https://huggingface.co/datasets/Lucasgitguy-co/mermaid-diagram-text-images
-- Dataset de texto original inglés/neerlandés: https://huggingface.co/datasets/Lucasgitguy-co/mermaid-text-en-nl
-- Informe técnico (referenciado en la model card): docs/paper.md, docs/paper.pdf y docs/citation.bib dentro del repositorio
-- Guía de uso (Windows, Linux, macOS): docs/USAGE.md dentro del repositorio
+- Dataset de texto ingles/holandes: https://huggingface.co/datasets/Lucasgitguy-co/mermaid-text-en-nl
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Informe tecnico (ruta relativa en el repo): docs/paper.md
+- Instrucciones de uso (ruta relativa en el repo): docs/USAGE.md

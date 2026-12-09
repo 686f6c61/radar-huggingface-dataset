@@ -2,104 +2,100 @@
 
 ## Resumen
 
-`davanstrien/jim_crow_model` es un ajuste fino (fine-tuning) supervisado del modelo `Qwen/Qwen2.5-1.5B` de Alibaba, publicado por el usuario davanstrien en Hugging Face. Se ha reconfigurado como clasificador de texto mediante la librería Transformers, conservando la arquitectura transformer decoder-only del modelo base pero sustituyendo la cabeza de generación por una cabeza de clasificación. El modelo tiene 1.543.717.376 parámetros y un tamaño de repositorio de 3,1 GB en formato safetensors.
+jim_crow_model es un ajuste fino (fine-tuning) supervisado del modelo Qwen/Qwen2.5-1.5B, publicado por el usuario davanstrien en Hugging Face. El modelo se ha entrenado para una tarea de clasificación de texto (pipeline `text-classification`), partiendo de la arquitectura transformer decoder-only de Qwen2.5 y adaptando la cabeza de clasificación para resolver una tarea concreta cuyo dataset no se especifica en la model card. Con 1.543.717.376 parámetros (aproximadamente 1,5 mil millones), se sitúa en la gama de modelos pequenos, aptos para inferencia en hardware modesto.
 
-El modelo resuelve una tarea de clasificación binaria o multiclase no especificada en la model card, y su relevancia radica en que demuestra cómo un modelo de lenguaje de 1,5B parámetros puede adaptarse a tareas de clasificación con un conjunto de datos muy pequeño: el entrenamiento se completó en solo 153 pasos (3 épocas con un batch efectivo de 32), lo que sugiere un dataset de evaluación de aproximadamente 1.600 ejemplos. A pesar de ello, alcanza una accuracy de 0,9944 y un F1 de 0,9888 en el conjunto de evaluación.
+La relevancia de esta ficha es limitada y conviene ser transparente: se trata de un experimento de ajuste fino con muy poca documentación, sin dataset público descrito, sin benchmarks independientes y con solo 41 descargas en el momento de la consulta. Los resultados declarados por el autor en el conjunto de evaluación son muy altos (accuracy 0,9944, F1 0,9888, precision 0,9778, recall 1,0), pero al no conocerse la naturaleza ni el tamano del conjunto de evaluación, estos numeros deben interpretarse con cautela y no son extrapolables a dominios distintos.
 
-La licencia Apache 2.0 y la compatibilidad con `text-embeddings-inference` y endpoints de Hugging Face lo hacen desplegable en infraestructura estándar, aunque la ausencia de documentación sobre el dataset, la tarea concreta y los idiomas limita seriamente su uso en producción sin una evaluación adicional.
+El interés técnico principal reside en que demuestra el flujo habitual de ajuste fino de un modelo base moderno (Qwen2.5-1.5B, licencia Apache 2.0) para clasificación, con hiperparámetros conservadores (learning rate 2e-05, 3 épocas, batch efectivo de 32). Es útil como referencia de receta de entrenamiento más que como modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), adaptado a clasificación de texto |
+| Arquitectura | Transformer decoder-only (Qwen2), ajustado para clasificación de texto |
 | Parametros totales | 1.543.717.376 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base Qwen2.5-1.5B soporta 32.768 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin GGUF publicado) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-1.5B, no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cabe cuantizacion posterior a GGUF/AWQ, no documentada) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Modelo base | Qwen/Qwen2.5-1.5B |
-| Tamaño del repositorio | 3,1 GB |
-| Librería | transformers 5.23.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Qwen2, un transformer decoder-only con atención causal estándar, normalización RMSNorm y activación SwiGLU. El ajuste fino convierte la cabeza de lenguaje original en una cabeza de clasificación, de modo que el modelo emite logits por clase en lugar de tokens. No se ha publicado información sobre la composición del dataset de entrenamiento ni sobre el número de tokens utilizados; la model card indica explícitamente "unknown dataset" y "More information needed" en las secciones de descripción, usos previstos y datos.
+El modelo parte de Qwen/Qwen2.5-1.5B, un transformer decoder-only de la familia Qwen2.5 con 1,5 mil millones de parámetros, y se ajusta mediante `Trainer` de Hugging Face para una tarea de clasificación de texto. La model card indica que el modelo se ha generado automáticamente con `generated_from_trainer`, lo que implica que la información de arquitectura específica de la cabeza de clasificación no está documentada explícitamente.
 
-El entrenamiento se realizó con el `Trainer` de Transformers durante 3 épocas, con un learning rate de 2e-5, batch de entrenamiento de 2 con 16 pasos de acumulación de gradiente (batch efectivo de 32), optimizador AdamW fused con betas (0,9; 0,999), scheduler coseno con 30 pasos de warmup y semilla 42. El conjunto de evaluación arroja una pérdida de validación de 0,0334 en la época 3 y métricas de accuracy 0,9944, F1 0,9888, precisión 0,9778 y recall 1,0. El número total de pasos (153) implica un dataset de entrenamiento de aproximadamente 1.600 ejemplos, lo que explica el sobreajuste potencial y la rapidez del entrenamiento. No se documenta el uso de RLHF, DPO ni técnicas de alineación adicionales.
+El entrenamiento utilizó los siguientes hiperparámetros: learning rate 2e-05, train batch size 2 con 16 pasos de acumulación de gradiente (batch efectivo 32), eval batch size 4, semilla 42, optimizador AdamW fused (betas 0,9 y 0,999, epsilon 1e-08), scheduler coseno con 30 pasos de warmup y 3 épocas. El dataset de entrenamiento no se especifica ("unknown dataset"). Las versiones de framework fueron Transformers 5.23.0, PyTorch 2.15.0+cu132, Datasets 5.2.0 y Tokenizers 0.23.3. No se documenta RLHF, DPO ni ninguna innovación técnica adicional; es un ajuste fino supervisado estándar.
 
 ## Capacidades
 
-- Clasificación de texto: el modelo está configurado para emitir etiquetas de clase, no texto generativo, a pesar de derivar de un modelo de lenguaje.
-- Razonamiento y generación de texto: capacidades latentes del modelo base Qwen2.5-1.5B, pero no accesibles directamente a través de la cabeza de clasificación.
-- Soporte de tool calling / function calling: no disponible en esta configuración.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no documentadas; el modelo base Qwen2.5 soporta varios idiomas, pero no se confirma para este ajuste.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- Compatibilidad con `text-embeddings-inference` y endpoints de Hugging Face: sí, según los tags del repositorio.
+- Clasificación de texto: capacidad principal del modelo, según el pipeline declarado.
+- Generación de texto: no es el objetivo declarado del ajuste, aunque el modelo base Qwen2.5-1.5B la soporta; el ajuste para clasificación puede degradar esta capacidad.
+- Razonamiento y matemáticas: heredados potencialmente del modelo base, no verificados tras el ajuste.
+- Código: no documentado para este ajuste.
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Clasificación de documentos en pipelines de ingestión: el modelo puede etiquetar documentos entrantes en categorías predefinidas antes de indexarlos en un sistema RAG, aprovechando su tamaño reducido para procesar lotes grandes con latencia baja.
-- Moderación de contenido: como clasificador binario (tóxico/no tóxico) o multiclase, puede integrarse en un servicio de moderación previo a la publicación de comentarios, con la advertencia de que el dataset de entrenamiento no está documentado.
-- Enrutamiento de tickets de soporte: clasificar consultas de clientes en categorías (facturación, técnico, comercial) para dirigirlas al equipo adecuado, usando la cabeza de clasificación sobre el texto del ticket.
-- Detección de spam o phishing en correos: el modelo puede ajustarse adicionalmente o usarse tal cual si la tarea de clasificación original coincide con esta necesidad, con validación previa sobre un conjunto propio.
-- Clasificación de sentimiento en reseñas: si el dataset original era de análisis de sentimiento, el modelo puede desplegarse en un endpoint de Hugging Face para puntuar reseñas de producto en tiempo real.
-- Filtrado de datos para entrenamiento: usar el clasificador para descartar ejemplos de baja calidad o fuera de dominio antes de incluirlos en un corpus de preentrenamiento o fine-tuning.
-- Etiquetado asistido en anotación humana: pre-etiquetar grandes volúmenes de texto para que los anotadores solo revisen y corrijan, reduciendo el coste de anotación.
+- Clasificación de documentos en pipelines de procesamiento por lotes: el modelo puede etiquetar textos cortos o medianos con una sola pasada, aprovechando su tamano reducido (1,5B) para procesar grandes volúmenes en GPU de gama media.
+- Filtrado de contenido en flujos de datos: útil para descartar o etiquetar registros antes de un procesamiento más costoso, dado su bajo coste de inferencia.
+- Moderación o categorización de textos en entornos controlados: siempre que la tarea coincida con la distribución del dataset de entrenamiento (desconocido), puede servir como clasificador binario o multiclase.
+- Prototipado rápido de clasificadores: sirve como punto de partida para equipos que quieran replicar la receta de ajuste fino sobre Qwen2.5-1.5B con sus propios datos etiquetados.
+- Experimentación académica y docencia: ejemplo reproducible de fine-tuning con `Trainer`, hiperparámetros documentados y métricas de evaluación registradas.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 1,5B en safetensors, puede servirse con Text Embeddings Inference (el tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con endpoints gestionados) o con frameworks de inferencia estándar.
+- Evaluación comparativa de recetas de ajuste: útil para estudiar el efecto de hiperparámetros concretos (learning rate, épocas, warmup) en tareas de clasificación.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son las métricas de evaluación declaradas por el autor en la model card, correspondientes al conjunto de evaluación del ajuste fino (no a benchmarks estándar como MMLU o HumanEval):
+El model-index no contiene resultados (`results: []`). La model card declara métricas en el conjunto de evaluación, pero sin especificar el dataset:
 
-| Metrica | Epoca 1 | Epoca 2 | Epoca 3 |
-|---|---|---|---|
-| Validation loss | 0,0629 | 0,0419 | 0,0334 |
-| Accuracy | 0,9888 | 0,9944 | 0,9944 |
-| F1 | 0,9773 | 0,9888 | 0,9888 |
-| Precision | 0,9773 | 0,9778 | 0,9778 |
-| Recall | 0,9773 | 1,0 | 1,0 |
+| Metrica | Valor declarado |
+|---|---|
+| Loss (evaluacion) | 0,0297 |
+| Accuracy | 0,9944 |
+| F1 | 0,9888 |
+| Precision | 0,9778 |
+| Recall | 1,0 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El model-index del repositorio está vacío (`results: []`).
+Evolución por época (validation loss): 0,0297 (época 1), 0,0278 (época 2), 0,0269 (época 3). Las métricas de accuracy, F1, precision y recall se mantienen constantes en las tres épocas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para los pesos, más overhead de activaciones y KV cache; en la práctica, unos 4-6 GB para lotes pequeños.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 1,6 GB para pesos, con un total de 2,5-3,5 GB incluyendo overhead.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 0,8 GB para pesos, con un total de 1,5-2,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060, RTX 4060, RTX 4090, A10, L4). Para cuantización 4 bits, cabe en GPUs con 4 GB o incluso en CPU.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB y superiores.
-- Opciones de despliegue: Transformers con `pipeline("text-classification")`, `text-embeddings-inference`, endpoints de Hugging Face. No se ha publicado GGUF, por lo que llama.cpp y Ollama requerirían conversión manual.
-- Latencia y throughput estimados: no disponibles; dependerá del hardware y del tamaño de lote. Para un modelo de 1,5B en una RTX 4090, se espera un throughput de varios cientos de ejemplos por segundo en clasificación, pero no se ha medido oficialmente.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y tokenizador; en la práctica, unos 4-6 GB según longitud de secuencia y batch.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6-2 GB para pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 0,8-1,2 GB para pesos.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, A10, L4, A100 y H100; cualquier GPU con al menos 6 GB de VRAM puede ejecutar el modelo en precisión reducida.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y similares.
+- Opciones de despliegue: transformers con PyTorch, Text Embeddings Inference (tag declarado), endpoints compatibles de Hugging Face; vLLM, llama.cpp u Ollama no están documentados para este ajuste concreto.
+- Latencia y throughput estimados: no disponibles (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| davanstrien/jim_crow_model | 1,54B | No disponible | Clasificación de texto | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-1.5B | 1,54B | 32.768 tokens | Generación de texto | Apache 2.0 | Hugging Face |
-| distilbert-base-uncased | 66M | 512 tokens | Clasificación de texto | Apache 2.0 | Hugging Face |
-| roberta-base | 125M | 512 tokens | Clasificación de texto | MIT | Hugging Face |
+| jim_crow_model (este) | 1,54B | no disponible | Clasificacion de texto | apache-2.0 | Hugging Face, 41 descargas |
+| Qwen/Qwen2.5-1.5B (base) | 1,54B | 32.768 tokens (segun documentacion del modelo base) | Generacion de texto | apache-2.0 | Hugging Face, ampliamente usado |
+| DistilBERT / RoBERTa-base | ~66M-125M | 512 tokens | Clasificacion de texto | apache-2.0 / MIT | Hugging Face, muy extendidos |
 
-Frente a clasificadores encoder-only como DistilBERT o RoBERTa, este modelo es aproximadamente 12-23 veces más grande, lo que implica mayor coste de inferencia sin garantía de mejor rendimiento en tareas de clasificación simples. Su ventaja potencial es la mayor capacidad de representación del decoder y la posibilidad de aprovechar el conocimiento del modelo base, pero la falta de documentación sobre el dataset impide una comparación justa. Frente al modelo base Qwen2.5-1.5B, pierde la capacidad generativa a cambio de una cabeza de clasificación especializada.
+Frente al modelo base, jim_crow_model sustituye la cabeza de generación por una de clasificación y pierde la documentación de contexto e idiomas. Frente a clasificadores encoder-only como DistilBERT o RoBERTa-base, es mucho más grande (1,5B frente a 66-125M) y, por tanto, más costoso de servir, sin que se hayan publicado comparaciones de rendimiento que justifiquen esa diferencia. No se dispone de comparaciones con otros ajustes finos de Qwen2.5-1.5B para clasificación en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento no documentado: la model card indica "unknown dataset" y "More information needed" en las secciones de descripción, usos previstos y datos. No es posible saber qué tarea concreta resuelve ni con qué clases.
-- Riesgo de sobreajuste: con solo 153 pasos de entrenamiento y un dataset estimado de ~1.600 ejemplos, las métricas de evaluación (accuracy 0,9944) pueden no generalizar a datos reales.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no se pueden evaluar sesgos de género, raza, idioma o dominio.
-- Riesgo de alucinación: aunque es un clasificador, puede asignar etiquetas con alta confianza a entradas fuera de distribución.
-- Limitaciones de idioma: no se especifican los idiomas soportados; el modelo base Qwen2.5 es multilingüe, pero el ajuste fino puede haber reducido el rendimiento a un solo idioma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la falta de documentación sobre el dataset de entrenamiento podría implicar riesgos legales si este contenía datos con licencias incompatibles.
-- Sin benchmarks estándar: no hay resultados en MMLU, HumanEval, GSM8K ni comparaciones con alternativas, lo que impide evaluar su calidad relativa.
-- Sin formato GGUF: no se ha publicado una versión cuantizada para llama.cpp u Ollama, lo que limita el despliegue en CPU o GPUs de gama baja sin conversión manual.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en la comunidad ni validación externa.
+- Dataset de entrenamiento desconocido: la model card indica "unknown dataset", por lo que no se puede evaluar la representatividad ni el sesgo de los datos.
+- Métricas no verificables: accuracy 0,9944 y recall 1,0 sugieren un conjunto de evaluación pequeno o poco desafiante; no hay validación independiente.
+- Sesgos conocidos: no documentados; al heredar el modelo base Qwen2.5, puede arrastrar sesgos de sus datos de preentrenamiento.
+- Riesgo de alucinación: relevante si se usa para generación de texto, capacidad no validada tras el ajuste.
+- Limitaciones de contexto e idioma: no documentadas; el contexto heredado del modelo base no está confirmado en la model card.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar las condiciones del modelo base.
+- Advertencia de producción: con 0 descargas verificadas en el momento de la consulta (41 descargas totales) y sin documentación de uso previsto, no es recomendable desplegarlo en producción sin una evaluación propia sobre datos representativos.
+- Model card generada automáticamente: el propio autor advierte de que debe revisarse y completarse; secciones como "Intended uses & limitations" están vacías.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/davanstrien/jim_crow_model)
-- [Modelo base Qwen/Qwen2.5-1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B)
-- [Perfil del autor davanstrien](https://huggingface.co/davanstrien)
+- Modelo en Hugging Face: https://huggingface.co/davanstrien/jim_crow_model
+- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Perfil del autor: https://huggingface.co/davanstrien
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

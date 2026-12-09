@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "pshetye/deepseek-ai-DeepSeek-V3-0324",
+  "slug": "pshetye-deepseek-ai-deepseek-v3-0324",
+  "author": "pshetye",
+  "url": "https://huggingface.co/pshetye/deepseek-ai-DeepSeek-V3-0324",
+  "created_at": "2026-12-08T23:27:29.000Z",
+  "updated_at": "2026-12-08T23:27:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "tinybench-mirror",
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

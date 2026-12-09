@@ -2,99 +2,112 @@
 
 ## Resumen
 
-connectailab-rl-highj-avoid-v1-link01 es un adaptador LoRA (PEFT) sobre el modelo lingüístico Qwen/Qwen3.5-0.8B, entrenado por Minjung Lee (Highj) en el marco de CONNECT AI LAB y CONNECT TYCOON. No es un modelo de propósito general: se trata de una política de decisión encarnada ("embodied") para el robot cuadrúpedo simulado LINK-01, especializada en la tarea `avoid_obstacles`, es decir, navegar esquivando obstáculos estáticos y dinámicos hasta alcanzar un objetivo (una planta) sin colisionar.
+connectailab-rl-highj-avoid-v1-link01 es un adaptador LoRA (PEFT) sobre el modelo de lenguaje Qwen/Qwen3.5-0.8B, ajustado para actuar como política de decisión en una tarea de evitación de obstáculos dentro de un entorno de simulación de robótica denominado LINK-01. Lo desarrolla Minjung Lee (Highj), en el marco de CONNECT AI LAB y CONNECT TYCOON, y resuelve un problema concreto: convertir observaciones sensoriales numéricas de un robot en acciones de locomoción discretas, sin necesidad de un cerebro PPO separado en tiempo de inferencia.
 
-El modelo recibe observaciones numéricas de 21 dimensiones (vector relativo al objetivo, 11 lecturas de LiDAR direccional, velocidades lineal y angular, y el historial de las 5 acciones previas) convertidas a texto estructurado, y emite una de cinco acciones discretas de locomoción (avanzar, girar a izquierda, girar a derecha, rotar en el sitio a izquierda, rotar en el sitio a derecha) a una frecuencia de 2 Hz (una decisión cada 0,5 segundos).
+El modelo destila el comportamiento de un profesor PPO entrenado durante 40.960 pasos que alcanzó una tasa de éxito oficial del 90,0% (18 de 20 ejecuciones) en el entorno CONNECT AI WORLD Robot Lab. Cada 0,5 segundos recibe 21 dimensiones de observación (vector relativo al objetivo, 11 lecturas de distancia tipo LiDAR, velocidades lineal y angular, e historial de acciones) convertidas a texto estructurado, y emite una de cinco acciones discretas: avanzar, girar a la izquierda, girar a la derecha, rotar en el sitio a la izquierda o rotar en el sitio a la derecha.
 
-Su relevancia es fundamentalmente metodológica: destila el comportamiento de un profesor PPO entrenado durante 40.960 pasos con una tasa de éxito del 90,0% en 20 pruebas oficiales, trasladando esa política de control a un modelo de lenguaje pequeño (0,8B) mediante ajuste supervisado. El resultado es un artefacto de investigación reproducible, ligado a un entorno de simulación concreto, más que un modelo desplegable en robótica real sin trabajo adicional.
+Es relevante ahora porque ejemplifica una tendencia emergente: usar modelos de lenguaje pequeños como políticas de decisión encarnada (embodied AI) en lugar de redes específicas de RL, lo que facilita la integración con infraestructura de inferencia estándar y abre la puerta a razonamiento simbólico sobre el estado del entorno. Con solo 0,8 mil millones de parámetros, es desplegable en hardware modesto, aunque su alcance está estrictamente limitado a la tarea y el mapa para los que fue entrenado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) con adaptador LoRA (PEFT) |
-| Parámetros totales | 0,8B en el modelo base; tamaño del adaptador no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | coreano (ko), inglés (en) |
+| Parametros totales | 0,8 mil millones (modelo base); adaptador LoRA de tamaño no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT) |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Pipeline | reinforcement-learning |
+| Tarea | avoid_obstacles (evitación de obstáculos) |
+| Espacio de observación | 21 dimensiones (objetivo [3], LiDAR 11 direcciones [11], velocidades [2], acciones pasadas [5]) |
+| Espacio de acción | 5 acciones discretas (avanzar, izquierda, derecha, rotar izquierda, rotar derecha) |
+| Frecuencia de decisión | 2 Hz (0,5 s por paso) |
+| Mapa / curso | Custom Course eceb627a |
+| Tamaño del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros, sobre el que se aplica un adaptador LoRA mediante la librería PEFT. La tarea no es generación libre de texto, sino clasificación de acciones en un espacio discreto de cinco opciones, formulada como decisión lingüística sobre un prompt que describe el estado del entorno.
+El modelo parte de Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros, sobre el que se aplica un ajuste LoRA mediante PEFT. La innovación principal no reside en la arquitectura del modelo base, sino en el enfoque de destilación: un cerebro profesor PPO, entrenado con 40.960 pasos de refuerzo en el entorno CONNECT AI WORLD Robot Lab y con una tasa de éxito del 90,0% en 20 ejecuciones de prueba, genera trayectorias de decisión sensorial que se convierten en ejemplos de texto estructurado para el ajuste supervisado (SFT) del modelo de lenguaje. La model card indica explícitamente que la política seleccionada es SFT, no RL directo sobre el LLM.
 
-El entrenamiento sigue un esquema de destilación en dos fases. Primero se entrena un profesor con PPO en el simulador web CONNECT AI WORLD Robot Lab durante 40.960 pasos sobre el curso `eceb627a`, obteniendo un `brain.json` con una tasa de éxito del 90,0% (18 de 20 ejecuciones completadas, retorno acumulado 20,57). Después, las trayectorias del profesor se convierten en un "cuaderno de problemas" en lenguaje natural: cada 0,5 segundos se transforman las 21 dimensiones de observación en un prompt estructurado, y el modelo se ajusta por supervisión (SFT) para reproducir la acción elegida por el profesor. La model card identifica explícitamente la política seleccionada como SFT, no como RL directo, pese a las etiquetas `ppo` y `reinforcement-learning` del repositorio.
+La conversión de observaciones numéricas a texto estructurado es el mecanismo clave que permite al transformer procesar señales sensoriales continuas: el vector relativo al objetivo (3 dimensiones), las 11 lecturas de distancia, las velocidades y el historial de acciones se serializan en un formato legible por el modelo. El entrenamiento se realizó sobre trayectorias del mapa Custom Course eceb627a, con 6 obstáculos y un objetivo tipo planta. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases adicionales de RLHF o DPO.
 
 ## Capacidades
 
-- Decisión de locomoción discreta en el espacio de 5 acciones (`직진`, `왼쪽으로`, `오른쪽으로`, `제자리 좌회전`, `제자리 우회전`).
-- Interpretación de observaciones numéricas serializadas en texto: vector relativo al objetivo (3 valores), 11 lecturas de distancia LiDAR de -100° a +100°, velocidad lineal y angular (2 valores) e historial de 5 acciones previas.
-- Evasión de obstáculos en un curso concreto con 6 obstáculos y objetivo tipo planta.
-- Razonamiento de decisión a 2 Hz (una inferencia cada 0,5 segundos).
-- Capacidad multilingüe heredada del modelo base (coreano e inglés), aunque el uso previsto es monolingüe en el dominio de la tarea.
-- No se documentan tool calling, function calling, capacidades de agente multi-paso, visión, audio ni modo de razonamiento extendido.
+- Decisión de locomoción discreta: selecciona entre 5 acciones (avanzar, girar izquierda, girar derecha, rotar izquierda, rotar derecha) a 2 Hz.
+- Procesamiento de observaciones sensoriales serializadas: interpreta vectores de 21 dimensiones convertidos a texto estructurado.
+- Evitación de obstáculos estáticos y dinámicos: navega un entorno con 6 obstáculos hacia un objetivo (planta).
+- Destilación de política PPO: reproduce el comportamiento de un profesor con 90,0% de éxito en pruebas oficiales.
+- Soporte bilingüe coreano-inglés en las representaciones textuales de entrada.
+- Integración como adaptador PEFT sobre Qwen3.5-0.8B, lo que permite cargarlo con la librería PEFT estándar.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Investigación en destilación de políticas RL a modelos de lenguaje: sirve como caso reproducible para estudiar cuánto conocimiento de una política PPO puede transferirse a un LLM pequeño mediante SFT sobre observaciones textualizadas.
-- Simulación educativa de robótica cuadrúpeda: integrable en el entorno CONNECT AI WORLD Robot Lab para demostrar bucles de decisión a 2 Hz con observaciones LiDAR sintéticas.
-- Generación de datos sintéticos de decisión: el modelo puede etiquetar trayectorias nuevas del simulador, ampliando el conjunto de entrenamiento del profesor o de otros estudiantes.
-- Evaluación comparativa de políticas: referencia para medir la brecha entre una política PPO (90,0% de éxito) y su destilado lingüístico en el mismo curso `eceb627a`.
-- Prototipado de interfaces lenguaje-acción: ejemplo de cómo mapear observaciones numéricas a comandos discretos mediante prompts estructurados, reutilizable en dominios de control con espacios de acción pequeños.
-- Docencia de PEFT y LoRA: el adaptador es ligero (repositorio de 0,0 GB) y encaja en ejercicios prácticos de ajuste supervisado sobre modelos de menos de 1B parámetros.
+- Navegación autónoma en simulación robótica: el modelo actúa como política de decisión en el entorno LINK-01, recibiendo observaciones cada 0,5 s y emitiendo acciones de locomoción para rodear 6 obstáculos y alcanzar la planta objetivo. Es adecuado porque fue entrenado específicamente sobre trayectorias de ese mapa y esa tarea.
+- Investigación en destilación de políticas RL a LLM: sirve como caso de estudio reproducible para analizar cómo un transformer pequeño puede aproximar el comportamiento de un cerebro PPO entrenado con 40.960 pasos, comparando tasas de éxito y retornos.
+- Prototipado de agentes encarnados en entornos simulados: al ser un adaptador PEFT sobre un modelo de 0,8B, permite iterar rápidamente en laboratorios con GPUs modestas, integrando el modelo en bucles de control a 2 Hz.
+- Docencia y formación en RL y embodied AI: el repositorio incluye un notebook de Colab para entrenamiento directo, lo que lo hace útil para cursos que combinan PEFT, SFT y simulación robótica.
+- Benchmarking de políticas basadas en lenguaje frente a políticas puramente numéricas: permite comparar la latencia y la robustez de un LLM de 0,8B contra el profesor PPO original en el mismo entorno.
+- Evaluación de robustez ante ruido sensorial: al recibir lecturas LiDAR serializadas, se puede estudiar cómo degrada el modelo su tasa de éxito al perturbar las 11 direcciones de distancia, un experimento relevante para validar la transferencia de políticas destiladas.
+- Integración en pipelines de robótica educativa: el adaptador puede cargarse con PEFT y ejecutarse en local, lo que facilita su uso en plataformas de aprendizaje sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para el modelo destilado. El único dato de rendimiento documentado corresponde al profesor PPO, no al adaptador LoRA:
+| Metrica | Valor |
+|---|---|
+| Tasa de éxito del profesor PPO (20 ejecuciones oficiales) | 90,0% (18/20) |
+| Retorno del profesor PPO | 20,57 |
+| Pasos de entrenamiento del profesor PPO | 40.960 |
+| Tasa de éxito del modelo LoRA destilado | No disponible |
+| MMLU, HumanEval, GSM8K u otros benchmarks de LLM | No disponible |
 
-| Sistema | Tarea | Métrica | Resultado |
-|---|---|---|---|
-| Profesor PPO (`brain.json`) | `avoid_obstacles`, curso `eceb627a` | Tasa de éxito en 20 pruebas oficiales | 90,0% (18/20) |
-| Profesor PPO (`brain.json`) | `avoid_obstacles`, curso `eceb627a` | Retorno acumulado | 20,57 |
-| Adaptador LoRA (este modelo) | `avoid_obstacles`, curso `eceb627a` | Tasa de éxito | no disponible |
+No se han publicado resultados de benchmarks del adaptador LoRA en la información disponible. El único dato de rendimiento documentado corresponde al profesor PPO, no al modelo de lenguaje destilado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del modelo base (0,8B), en fp16 rondaría 1,6 GB de pesos más overhead, y en cuantización de 4 bits podría situarse por debajo de 1 GB, pero son estimaciones no verificadas en la model card.
-- GPU recomendadas: no disponibles; un modelo de 0,8B es compatible con GPUs de consumo como RTX 3060, RTX 4060 o superiores, aunque el autor no lo especifica.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo base, si bien no se documenta oficialmente.
-- Opciones de despliegue: la librería declarada es PEFT; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: la única referencia es la frecuencia de decisión de 2 Hz del entorno, no una medición del modelo.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo base de 0,8B en precisión FP16 se estiman en torno a 1,6-2 GB de pesos, más overhead del adaptador LoRA y del contexto, aunque esta cifra no está confirmada en la model card.
+- GPU recomendadas: no especificadas. Por el tamaño del modelo base, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100/H100 para despliegues por lotes.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de 0,8B, aunque no se documenta oficialmente.
+- Opciones de despliegue: PEFT (carga del adaptador), transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: la frecuencia de decisión objetivo es 2 Hz (0,5 s por paso), pero no se proporcionan medidas de latencia real ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| connectailab-rl-highj-avoid-v1-link01 | 0,8B (base) + LoRA | no disponible | Evasión de obstáculos LINK-01 | Apache 2.0 | Hugging Face |
-| connectailab-rl-highj-goto-v1-link01 | 0,8B (base) + LoRA | no disponible | Navegación a objetivo LINK-01 | Apache 2.0 | Hugging Face |
-| connectailab-rl-highj-choose-v1-link01 | 0,8B (base) + LoRA | no disponible | Reconocimiento de objetos LINK-01 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | Lenguaje general | Apache 2.0 | Hugging Face |
+| connectailab-rl-highj-avoid-v1-link01 | 0,8B (base) + LoRA | No disponible | Evitación de obstáculos (LINK-01) | Apache 2.0 | Hugging Face |
+| connectailab-rl-highj-goto-v1-link01 | 0,8B (base) + LoRA | No disponible | Ir al objetivo (LINK-01) | Apache 2.0 | Hugging Face |
+| connectailab-rl-highj-choose-v1-link01 | 0,8B (base) + LoRA | No disponible | Selección de objeto (LINK-01) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | Lenguaje general | Apache 2.0 | Hugging Face |
 
-Los tres adaptadores LINK-01 comparten modelo base, licencia y familia de tareas, diferenciándose únicamente en la política destilada. No se dispone de datos de rendimiento comparables entre ellos en la información proporcionada.
+Los tres adaptadores de la suite LINK-01 comparten modelo base, licencia y enfoque de destilación, diferenciándose únicamente en la tarea y el mapa de entrenamiento. No se dispone de datos de rendimiento comparativo entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está sobreajustado a un curso concreto (hash `eceb627a`, 6 obstáculos, objetivo en `[1.7, -0.5392]`); no hay evidencia de generalización a otros mapas u obstáculos.
-- La política destilada es SFT sobre trayectorias de un profesor PPO; no se ha medido su tasa de éxito real, por lo que la cifra del 90,0% corresponde al profesor y no al adaptador.
-- La entrada es un formato de texto estructurado muy específico (21 valores en un orden fijo); cualquier cambio en la serialización de observaciones degradará la decisión.
-- El espacio de acciones es discreto y de solo 5 opciones; no sirve para control continuo ni para tareas de manipulación.
-- Idiomas limitados a coreano e inglés, y uso efectivo restringido al dominio de la robótica simulada.
-- Riesgo de alucinación: al ser un LLM, puede emitir acciones fuera del conjunto esperado o texto adicional si el prompt no se formatea correctamente.
-- No se documentan sesgos específicos, pero hereda los del modelo base Qwen3.5-0.8B.
-- Licencia Apache 2.0 permite uso comercial, pero la utilidad práctica fuera del simulador LINK-01 es nula sin reentrenamiento.
-- No se documentan requisitos de hardware, cuantizaciones ni benchmarks del adaptador.
+- Alcance restringido: el modelo está entrenado exclusivamente para la tarea avoid_obstacles en el mapa Custom Course eceb627a; no se garantiza su comportamiento en otros entornos, mapas o configuraciones de obstáculos.
+- Dependencia del formato de observación: espera un vector de 21 dimensiones serializado en un formato concreto; cualquier cambio en la codificación de entrada puede degradar el rendimiento.
+- Rendimiento del adaptador no verificado: la tasa de éxito del 90,0% corresponde al profesor PPO, no al modelo LoRA destilado, cuyo rendimiento real no se documenta.
+- Idiomas limitados: solo coreano e inglés en las representaciones textuales; no se contemplan otros idiomas.
+- Riesgo de alucinación en la salida de acciones: al ser un LLM, podría emitir acciones fuera del espacio discreto esperado si la entrada se desvía del formato de entrenamiento.
+- Sesgos: no documentados, pero al derivar de un profesor PPO entrenado en un único mapa, puede heredar sesgos de comportamiento específicos de esa geometría.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene sus propios términos que deben verificarse por separado.
+- Sin datos de benchmarks del LLM: no hay evaluación en tareas de lenguaje general, por lo que no debe usarse como modelo conversacional.
+- Frecuencia de decisión fija: 2 Hz; no se documenta comportamiento a otras frecuencias ni capacidad de replanificación multi-paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/minjunglee27/connectailab-rl-highj-avoid-v1-link01
+- Hugging Face: https://huggingface.co/minjunglee27/connectailab-rl-highj-avoid-v1-link01
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Repositorio GitHub CONNECT TYCOON: https://github.com/wonseokjung/connect-tycoon
-- Cuaderno Colab de entrenamiento: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/link01_decision_model_colab.ipynb
-- Entorno de simulación CONNECT AI WORLD Robot Lab: https://www.ezerai.xyz/robot-lab/world/
-- Canal de YouTube CONNECT AI LAB: https://www.youtube.com/@CONNECT-AI-LAB
-- AI CITY BUILDERS: https://www.aicitybuilders.com/robot
-- Colección completa del autor: https://huggingface.co/minjunglee27
-- Modelo hermano `goto-v1`: https://huggingface.co/minjunglee27/connectailab-rl-highj-goto-v1-link01
-- Modelo hermano `choose-v1`: https://huggingface.co/minjunglee27/connectailab-rl-highj-choose-v1-link01
+- Notebook Colab de entrenamiento: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/link01_decision_model_colab.ipynb
+- Canal YouTube CONNECT AI LAB: https://www.youtube.com/@CONNECT-AI-LAB
+- AI CITY BUILDERS (robot): https://www.aicitybuilders.com/robot
+- Entorno CONNECT AI WORLD Robot Lab: https://www.ezerai.xyz/robot-lab/world/
+- Modelo relacionado goto: https://huggingface.co/minjunglee27/connectailab-rl-highj-goto-v1-link01
+- Modelo relacionado choose: https://huggingface.co/minjunglee27/connectailab-rl-highj-choose-v1-link01
+- Modelo relacionado connectailab-rl-highj-v1: https://huggingface.co/minjunglee27/connectailab-rl-highj-v1
+- Modelo relacionado connectailab-rl-highj-v2: https://huggingface.co/minjunglee27/connectailab-rl-highj-v2

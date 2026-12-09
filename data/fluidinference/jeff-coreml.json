@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "St. Lucie County, FL | Home",
-      "url": "https://www.stlucieco.gov/",
-      "snippet": "Who's My Commissioner? Get your pets vaccinated on Saturday, Sept. 26 from 8:30 to 11:30 a.m. at the Fairgrounds. Animal Safety …"
-    },
-    {
-      "title": "St. Lucie County, Florida - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/St._Lucie_County,_Florida",
-      "snippet": "St. Lucie County (Spanish: Condado de Santa Lucía) is a county located in the southeastern portion of the U.S. state of Florida. As …"
-    },
-    {
-      "title": "Fort Pierce, Florida - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Fort_Pierce,_Florida",
-      "snippet": "Fort Pierce is a city in and the county seat of St. Lucie County, Florida, United States. An hour north of West Palm Beach, the city is …"
-    },
-    {
-      "title": "Facts & Stats - St. Lucie County, FL",
-      "url": "https://www.stlucieco.gov/government/facts-stats",
-      "snippet": "The county consists of two incorporated cities— Fort Pierce (the county seat) and Port St. Lucie (the largest city)—as well as the …"
-    },
-    {
-      "title": "About Fort Pierce | Fort Pierce, FL - Official Website",
-      "url": "https://www.cityoffortpierce.com/728/About-Fort-Pierce",
-      "snippet": "Fort Pierce, often called the Sunrise City, has been the hub of St. Lucie County, Florida for over 100 years."
-    }
-  ]
+  "sources": []
 }

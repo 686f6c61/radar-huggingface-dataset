@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "torch-pointcloud/ptv3-ppt.scannet200.labelmaker",
+  "slug": "torch-pointcloud-ptv3-ppt-scannet200-labelmaker",
+  "author": "torch-pointcloud",
+  "url": "https://huggingface.co/torch-pointcloud/ptv3-ppt.scannet200.labelmaker",
+  "created_at": "2026-12-09T01:05:02.000Z",
+  "updated_at": "2026-12-09T01:05:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "torch-pointcloud",
+  "languages": [],
+  "tags": [
+    "torch-pointcloud",
+    "safetensors",
+    "point-cloud",
+    "3d",
+    "pytorch",
+    "point-transformer-v3",
+    "segmentation",
+    "dataset:scannet200",
+    "arxiv:2312.10035",
+    "arxiv:2308.09718",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 97570018,
+  "parameters_human": "97.6M",
+  "storage_bytes": 390465792,
+  "storage_human": "390 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ScanNet200",
+      "metric": "simple/mIoU",
+      "value": 38.33
+    },
+    {
+      "task": null,
+      "dataset": "ScanNet200",
+      "metric": "simple/OA",
+      "value": 86.75
+    }
+  ],
+  "sources": []
+}

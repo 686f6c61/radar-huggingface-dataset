@@ -2,119 +2,114 @@
 
 ## Resumen
 
-Proj2Rep-CTFM es un modelo de extraccion de caracteristicas para tomografia computarizada (TC) desarrollado por el autor markjiang1. Su proposito es predecir las representaciones internas de un modelo fundacional de imagen medica (CT-FM) directamente a partir de las mediciones del detector de TC, sin necesidad de reconstruir la imagen completa. Para ello combina un denoiser de mediciones, una retroproyeccion analitica y un encoder aprendido, produciendo embeddings de slab de 512 dimensiones y caracteristicas regionales orientadas a la investigacion de representaciones en TC de torax y abdomen.
+Proj2Rep-CTFM es un modelo de extracción de características para imagen médica desarrollado por el autor markjiang1 (identificado en Hugging Face como `markjiang1`). Su función no es generar texto ni imágenes, sino predecir embeddings de un modelo fundacional de tomografía computarizada (CT-FM) directamente a partir de las mediciones del detector del escáner, es decir, de las proyecciones CT sin necesidad de reconstruir previamente la imagen volumétrica. El modelo transforma las proyecciones en representaciones de 512 dimensiones mediante un denoiser de mediciones, una retroproyección analítica y un encoder aprendido.
 
-El modelo se distribuye en tres variantes (Universal, Adaptive y Refined) con distintos regimenes de entrenamiento y casos de uso previstos. La variante Universal se entrena con las 197 exploraciones de desarrollo; Adaptive emplea encoders base de GE y Siemens con readouts especificos para torax y abdomen; Refined refina esos encoders con datos de soporte de vistas completas. El repositorio ocupa 2,2 GB y se distribuye como pesos de PyTorch.
+El modelo resuelve un problema concreto de la investigación en imagen médica: obtener las representaciones latentes de un CT-FM de referencia sin tener que ejecutar el pipeline completo de reconstrucción y codificación sobre la imagen. Esto resulta relevante para flujos de trabajo que operan en el dominio de las proyecciones (por ejemplo, reconstrucción de dosis reducida o adaptación entre fabricantes) y que necesitan disponer de características de alto nivel sin reconstruir el volumen completo.
 
-La relevancia del trabajo reside en su enfoque: en lugar de reconstruir la imagen para luego extraer caracteristicas, predice directamente las representaciones del modelo fundacional desde el dominio de proyeccion, lo que puede reducir el coste computacional y preservar informacion que se pierde en la reconstruccion. Los resultados publicados en la model card muestran correlaciones de Pearson de hasta 0,970 en dosis rutinaria y 0,967 en dosis simulada al 2,5% para torax en validacion cruzada de cinco folds.
+El repositorio ocupa 2,2 GB y se distribuye como pesos de PyTorch. Incluye tres variantes (Universal, Adaptive y Refined) más denoisers específicos por fabricante. El modelo está orientado a investigación en TC de tórax y abdomen, con resultados publicados en validación cruzada a nivel de paciente y en un conjunto de adaptación de 117 pacientes. No se trata de un modelo de lenguaje: la ficha describe sus especificaciones técnicas como extractor de características de imagen médica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de denoiser de mediciones, retroproyeccion analitica y encoder aprendido (no se detalla la arquitectura interna del encoder) |
+| Arquitectura | Pipeline de extraccion de caracteristicas: denoiser de mediciones, retroproyeccion analitica y encoder aprendido sobre CT-FM |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (no aplica a un modelo de vision medica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; opera sobre proyecciones y geometria del escaner) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen medica, no linguistico) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | pesos de PyTorch (libreria pytorch); no se especifica safetensors ni GGUF |
-| Dimension del embedding | 512 dimensiones (slab embeddings) |
+| Formato de pesos | pesos de PyTorch (libreria `pytorch`); no se especifican safetensors ni GGUF |
+| Dimension del embedding | 512 dimensiones (slab embeddings) mas caracteristicas regionales |
 | Tamano del repositorio | 2,2 GB |
-| Pipeline | feature-extraction |
-| Modalidad | TC de torax y abdomen (imagen medica) |
+| Pipeline declarado | feature-extraction |
+| Dominio | TC de torax y abdomen (chest / abdomen) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita en la model card consta de tres componentes: un denoiser de mediciones que filtra las mediciones del detector, una retroproyeccion analitica que transforma esas mediciones en el dominio de imagen, y un encoder aprendido que produce los embeddings de 512 dimensiones. El modelo predice las representaciones de un modelo fundacional de imagen medica (CT-FM) en lugar de generar imagenes diagnosticas; sus salidas son exclusivamente embeddings y caracteristicas regionales.
+Proj2Rep no es un transformer ni un modelo de lenguaje, sino un pipeline de extraccion de representaciones compuesto por tres etapas: un denoiser aprendido que opera sobre las mediciones del detector (proyecciones), una retroproyeccion analitica que convierte esas mediciones en un volumen, y un encoder aprendido que produce embeddings alineados con las representaciones de un CT-FM de referencia. La salida son embeddings de slab de 512 dimensiones y caracteristicas regionales. El denoiser forma parte de la inferencia, de modo que el usuario no necesita aplicarlo por separado.
 
-El entrenamiento se realizo sobre 197 exploraciones de desarrollo (99 de torax, 98 de abdomen) con validacion cruzada de cinco folds. Existen tres variantes: Universal, entrenada con las 197 exploraciones; Adaptive, que emplea encoders base de GE y Siemens con readouts de torax y abdomen, dos sorteos de soporte y regimenes de vistas completas o reducidas (1/2, 1/4, 1/8); y Refined, que refina los encoders de GE y Siemens con datos de soporte de vistas completas y solo admite inferencia de vistas completas. Los denoisers especificos por fabricante se encuentran en el directorio `preprocessing/`. La evaluacion de adaptacion se realizo con 117 pacientes y 3.432 slabs, con una media ponderada de cuatro estratos fabricante/region corporal.
-
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF o DPO, lo cual es esperable en un modelo de vision medica orientado a extraccion de caracteristicas.
+El entrenamiento se realizo sobre 197 escaneos de desarrollo (99 de torax y 98 de abdomen) en dosis rutinaria y vistas completas. La model card describe una validacion cruzada de cinco folds a nivel de paciente para la receta del measurement-encoder, y una evaluacion de adaptacion por fabricante con 117 pacientes (3.432 slabs). Existen tres variantes: Universal (encoder y denoiser entrenados sobre los 197 escaneos), Adaptive (encoders base GE/Siemens con readouts de torax y abdomen, con soporte para vistas completas o reducidas a 1/2, 1/4 y 1/8) y Refined (encoders GE/Siemens refinados con datos de soporte de vista completa, solo para inferencia de vista completa). Los denoisers por fabricante se encuentran en el directorio `preprocessing/`.
 
 ## Capacidades
 
-- Extraccion de embeddings de slab de 512 dimensiones a partir de mediciones de TC, sin reconstruccion de imagen completa.
-- Prediccion de representaciones de un modelo fundacional de imagen medica (CT-FM) para investigacion de representaciones.
-- Extraccion de caracteristicas regionales para TC de torax y abdomen.
-- Funcionamiento bajo condiciones de dosis reducida (hasta 2,5% de dosis simulada) y vistas angulares reducidas (hasta 1/8 de vistas).
-- Variante Adaptive con soporte para multiples regimenes de vistas y readouts por region corporal.
-- Variante Refined para inferencia de vistas completas con mayor correlacion en dosis rutinaria.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes, multilingue, vision general, audio ni modo de razonamiento.
+- Extraccion de embeddings de slab de 512 dimensiones a partir de mediciones del detector CT, sin reconstruir previamente la imagen.
+- Prediccion de representaciones de un CT-FM de referencia para investigacion en representacion de imagen medica.
+- Denoising de mediciones integrado en el pipeline de inferencia (operacion sobre proyecciones antes de la retroproyeccion).
+- Soporte de dos regiones anatomicas: torax y abdomen.
+- Soporte de dos fabricantes de escaner: GE y Siemens.
+- Inferencia con vistas completas o reducidas (1/2, 1/4, 1/8) en la variante Adaptive.
+- Salida de caracteristicas regionales ademas de los embeddings de slab.
+- Interfaz de linea de comandos (`infer.py` y `python -m proj2rep encode`) y API publica documentada en `USAGE.md`.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Investigacion en representaciones de imagen medica: el modelo permite obtener embeddings de TC comparables a los de un modelo fundacional sin reconstruir la imagen, lo que facilita estudios sobre que informacion codifican las representaciones en el dominio de proyeccion.
-- Analisis de TC con dosis reducida: con correlaciones de Pearson de 0,967 (torax) y 0,955 (abdomen) a dosis simulada del 2,5%, el modelo es adecuado para pipelines de investigacion que trabajen con adquisiciones de baja dosis y necesiten representaciones estables.
-- Estudio de adquisicion con vistas angulares reducidas: la variante Adaptive mantiene r = 0,907 en 1/8 de vistas (R² = 0,813) en la evaluacion de adaptacion, lo que la hace util para investigar reconstrucciones sparse-view.
-- Extraccion de caracteristicas para modelos posteriores: los embeddings de 512 dimensiones pueden alimentar clasificadores, modelos de segmentacion o analisis de similitud entre exploraciones en entornos de investigacion.
-- Adaptacion a fabricantes especificos: las variantes Adaptive y Refined permiten trabajar con datos de GE y Siemens con readouts ajustados por fabricante y region corporal.
-- Validacion de pipelines de procesamiento: el CLI (`infer.py scan`, `python -m proj2rep encode`) permite reproducir los flujos de extraccion sobre directorios de casos con convenciones de proyeccion definidas, util para verificar preprocesamiento antes de estudios a mayor escala.
-- Comparacion entre regimenes de dosis y vistas: las tablas de resultados por condicion (dosis rutinaria, 2,5%, 1/8 de vistas) permiten disenar experimentos que aislen el efecto de cada estresor sobre las representaciones.
+- Investigacion en representaciones de TC: obtener embeddings de un CT-FM de referencia a partir de proyecciones para estudiar la relacion entre el dominio de mediciones y el espacio latente de la imagen reconstruida, sin ejecutar el pipeline completo de reconstruccion y codificacion.
+- Reconstruccion de dosis reducida: el denoiser de mediciones permite caracterizar el efecto de la dosis rutinaria sobre las representaciones resultantes, comparando las proyecciones originales con las denoised en el mismo punto anatomico y ventana de visualizacion.
+- Adaptacion entre fabricantes: las variantes Adaptive y Refined permiten generar embeddings consistentes para escaneres GE y Siemens, util en estudios multicentricos con equipos heterogeneos.
+- Extraccion de caracteristicas para pipelines de analisis posteriores: los embeddings de 512 dimensiones pueden alimentar modelos de clasificacion, segmentacion o recuperacion sobre estudios de torax y abdomen.
+- Procesamiento con vistas reducidas: la variante Adaptive con view-stride 2, 4 u 8 permite trabajar con submuestreo de vistas cuando el coste computacional o la disponibilidad de datos lo requieren.
+- Reproducibilidad de experimentos: la CLI documentada (`infer.py scan` y `python -m proj2rep encode`) permite ejecutar lotes de casos siguiendo las convenciones de proyeccion y geometria, facilitando la replicacion de resultados.
+- Analisis de sensibilidad al fabricante y a la region anatomica: la separacion en estratos GE/Siemens y torax/abdomen permite estudiar como varian las representaciones segun el equipo y la anatomia.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion cruzada de cinco folds (197 pacientes: 99 torax, 98 abdomen). Correlacion de Pearson por caracteristica agregada segun el protocolo del estudio:
+La model card reporta resultados de correlacion de Pearson (r) y R² entre las caracteristicas predichas y las del CT-FM de referencia, en dosis rutinaria y vistas completas.
 
-| Region | Condicion | Encoder de medicion r | Comparador de imagen entrenado r | Comparador de imagen congelado r |
-|---|---|---:|---:|---:|
-| Torax | Dosis rutinaria | 0,970 | 0,968 | 0,878 |
-| Torax | Dosis simulada 2,5% | 0,967 | 0,957 | 0,568 |
-| Torax | 1/8 de vistas | 0,953 | 0,954 | 0,448 |
-| Abdomen | Dosis rutinaria | 0,959 | 0,957 | 0,735 |
-| Abdomen | Dosis simulada 2,5% | 0,955 | 0,937 | 0,444 |
-| Abdomen | 1/8 de vistas | 0,940 | 0,940 | 0,553 |
+Validacion cruzada de cinco folds (197 pacientes, modelos de fold held-out de la receta Universal):
 
-Resultados de adaptacion (117 pacientes de evaluacion, 3.432 slabs, media de cuatro estratos fabricante/region corporal):
+| Grupo | Pacientes | r de medicion (IC 95%) | r de imagen entrenada | R² de medicion |
+|---|---:|---|---:|---:|
+| Torax | 99 | 0,970 (0,967-0,972) | 0,968 | 0,940 |
+| Abdomen | 98 | 0,959 (0,955-0,962) | 0,957 | 0,919 |
+| Abdomen GE | 49 | 0,944 (0,938-0,950) | 0,941 | 0,890 |
+| Abdomen Siemens | 49 | 0,956 (0,951-0,961) | 0,954 | 0,913 |
 
-| Adquisicion | Adaptive r | Refined r | Adaptive R² | Refined R² |
-|---|---:|---:|---:|---:|
-| Dosis rutinaria | 0,933 | 0,945 | 0,860 | 0,886 |
-| Dosis 25% | 0,935 | 0,946 | 0,865 | 0,889 |
-| Dosis 10% | 0,934 | 0,944 | 0,864 | 0,883 |
-| Dosis 5% | 0,933 | 0,942 | 0,862 | 0,875 |
-| Dosis 2,5% | 0,930 | 0,939 | 0,855 | 0,862 |
-| 1/2 de vistas | 0,929 | 0,926 | 0,853 | 0,657 |
-| 1/4 de vistas | 0,923 | 0,918 | 0,842 | 0,598 |
-| 1/8 de vistas | 0,907 | 0,895 | 0,813 | 0,490 |
+Evaluacion de adaptacion (117 pacientes, 3.432 slabs, dosis rutinaria y vistas completas):
 
-Nota de la model card: las entradas de Refined en vistas reducidas son pruebas de estres fuera de su modo de inferencia soportado; para vistas reducidas debe usarse Adaptive. Los valores de r y R² responden a preguntas distintas y no deben compararse como si se hubieran medido en la misma cohorte. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de imagen medica.
+| Grupo | Pacientes | r Adaptive (IC 95%) | r Refined (IC 95%) | R² Refined |
+|---|---:|---|---:|---:|
+| GE torax | 29 | 0,952 (0,946-0,957) | 0,955 (0,949-0,961) | 0,906 |
+| GE abdomen | 29 | 0,913 (0,893-0,934) | 0,923 (0,912-0,934) | 0,846 |
+| Siemens torax | 30 | 0,938 (0,926-0,950) | 0,958 (0,953-0,964) | 0,913 |
+| Siemens abdomen | 29 | 0,931 (0,921-0,938) | 0,942 (0,933-0,948) | 0,881 |
+
+Resultado global: Adaptive r = 0,933 (0,927-0,940); Refined r = 0,945 (0,941-0,948). El refinamiento mejora el R² sobre el parent sin refinar en 0,013 (IC 95% 0,012-0,015). No se han publicado resultados de benchmarks en la informacion disponible mas alla de estas metricas de correlacion con el CT-FM de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 2,2 GB, lo que da una cota inferior orientativa del espacio en disco de los pesos, pero no se especifica la VRAM necesaria.
-- GPU recomendadas: no disponible. No se documentan modelos de GPU concretos (A100, H100, RTX 4090 u otros).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: se documenta el uso mediante PyTorch con el CLI `infer.py` (subcomandos `scan`) y el modulo `proj2rep` (`python -m proj2rep encode`), con instalacion de dependencias via `requirements.txt`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, lo cual es coherente con un modelo de vision medica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio pesa 2,2 GB, lo que da una referencia del orden de magnitud de los pesos, pero no se detalla la VRAM necesaria.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU en la model card.
+- Compatibilidad con GPU de consumo: no disponible. No se confirma ni se descarta.
+- Opciones de despliegue: PyTorch (libreria declarada) con instalacion de dependencias via `requirements.txt`; interfaz `infer.py` y modulo `proj2rep`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible. No se publican estimaciones de latencia ni de rendimiento por segundo.
+- Requisito de datos: el directorio del caso debe seguir las convenciones de proyeccion y geometria documentadas en `USAGE.md`; los ficheros de imagen CT convencionales por si solos no son suficientes como entrada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo se compara internamente con dos referencias en la propia model card (comparador de imagen entrenado y comparador de imagen congelado), pero no con otros modelos publicos de extraccion de caracteristicas en TC.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Proj2Rep-CTFM | no disponible | no aplica | r hasta 0,970 (CV, dosis rutinaria torax) | no disponible | Hugging Face |
-| Alternativas publicas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La model card no menciona alternativas de la misma categoria (prediccion de representaciones de CT-FM a partir de mediciones del detector) ni ofrece comparaciones con otros modelos. No disponible.
 
 ## Limitaciones y advertencias
 
-- Las salidas del modelo son embeddings, no imagenes diagnosticas; la model card advierte explicitamente que las imagenes de demostracion ilustran el preprocesamiento y no son salidas diagnosticas generadas.
-- Los resultados de validacion cruzada validan la receta de entrenamiento con modelos de fold retenidos y no constituyen un test independiente del checkpoint Universal liberado con todos los datos.
-- Los paneles de resultados describen protocolos de evaluacion distintos y sus puntuaciones no deben compararse como si se midieran en la misma cohorte.
-- En vistas reducidas, Refined presenta r = 0,895 con R² = 0,490 en 1/8 de vistas: las caracteristicas correlacionadas pueden tener errores sustanciales de escala u offset. Para vistas reducidas debe usarse Adaptive.
-- Los sorteos 0 y 1 de Adaptive son selecciones alternativas de soporte, no cohortes de evaluacion independientes.
-- El directorio de casos debe seguir las convenciones de proyeccion del modelo; no se detalla la especificacion completa en la informacion disponible.
-- No se especifica la licencia, lo que impide confirmar si se permite el uso comercial; debe consultarse con el autor antes de cualquier uso en produccion.
-- No se documentan sesgos conocidos, riesgos de alucinacion (no aplica a generacion de texto) ni limitaciones de idioma.
-- El modelo esta restringido a TC de torax y abdomen dentro de las convenciones de datos soportadas; no se documenta su validez fuera de ese dominio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion externa por parte de la comunidad.
+- Modelo de investigacion: la model card lo etiqueta explicitamente como `research`; no se declara apto para uso clinico ni para produccion medica.
+- Licencia no disponible: no se especifica licencia, por lo que no se puede confirmar el uso comercial ni las condiciones de redistribucion.
+- Idiomas: solo se declara ingles; no aplica soporte multilingue.
+- Ambito anatomico limitado: entrenado y evaluado en torax y abdomen; no se documenta su comportamiento en otras regiones anatomicas.
+- Ambito de fabricantes limitado: las variantes Adaptive y Refined cubren GE y Siemens; no se documenta soporte para otros fabricantes.
+- Dependencia de convenciones de entrada: requiere proyecciones y geometria del escaner preparadas segun `USAGE.md`; los ficheros de imagen CT convencionales no bastan, lo que limita su uso directo sobre datos ya reconstruidos.
+- Resultados condicionados: las metricas de correlacion se miden frente a un CT-FM de referencia concreto; no indican calidad diagnostica ni rendimiento en tareas clinicas.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero las representaciones predichas son aproximaciones (r y R² menores que 1) y pueden desviarse del CT-FM de referencia, especialmente en abdomen GE (R² Refined = 0,846).
+- Vistas reducidas: la variante Refined solo admite inferencia de vista completa; para vistas reducidas debe usarse Adaptive.
+- Draws de soporte: los draws 0 y 1 son selecciones alternativas de pacientes de soporte, no cohortes de evaluacion independientes; no deben interpretarse como validacion cruzada.
+- Sesgos conocidos: no se documentan sesgos demograficos, de equipo ni de adquisicion en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/markjiang1/Proj2Rep-CTFM
-- Paper citado en la model card: *Proj2Rep: Predicting image foundation-model representations from CT detector measurements* (no se proporciona URL en la informacion disponible)
-- Resultados de validacion cruzada (CV CSV): results/cv.csv (ruta relativa dentro del repositorio)
-- Resultados de adaptacion: results/overall.csv y results/adaptation.csv (rutas relativas dentro del repositorio)
-- Figuras de resultados: figures/results_overview.png, figures/fig1_concept.png, figures/fig2_dose_views.png, figures/fig8_pearson_reporting.png (rutas relativas dentro del repositorio)
+- Paper citado: *Proj2Rep: Predicting image foundation-model representations from CT detector measurements* (no se proporciona URL en la informacion disponible)
+- Documentacion de preparacion de entrada y API publica: `USAGE.md` (dentro del repositorio)
+- Resultados de validacion cruzada: `results/cv.csv` (dentro del repositorio)
+- Resultados globales de adaptacion: `results/overall.csv` (dentro del repositorio)
+- Resultados por fabricante y region: `results/adaptation.csv` (dentro del repositorio)
+- Figuras: `figures/routine_results.pdf`, `figures/routine_demo.pdf`, `figures/workflow.pdf` (dentro del repositorio)

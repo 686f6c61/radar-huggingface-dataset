@@ -2,104 +2,91 @@
 
 ## Resumen
 
-whisper-tiny-samromur-100h es un modelo de reconocimiento automático del habla (ASR) publicado en Hugging Face por el usuario palli23. Consiste en un ajuste fino de Whisper-tiny, la variante más pequeña de la familia Whisper de OpenAI, sobre un subconjunto anidado de 100 horas del corpus islandés Samrómur-500h. El modelo cuenta con 37.760.640 parámetros (unos 37,8 millones) y el repositorio completo ocupa 0,3 GB, lo que lo sitúa en la gama de modelos desplegables en CPU y en dispositivos de borde sin GPU dedicada.
+whisper-tiny-samromur-100h es un modelo de reconocimiento automatico del habla (ASR) obtenido mediante fine-tuning de Whisper-Tiny sobre un subconjunto anidado de 100 horas del corpus islandes Samrómur. Lo desarrolla Páll Rúnarsson en el HUMI Laboratory (Language and Voice Laboratory) de la Universidad de Reikiavik, y forma parte del conjunto de checkpoints de escalado del estudio "Scaling Smaller ASR Models Against Multilingual ASR Giants for Low-Resource Languages: A Comprehensive Evaluation for Icelandic", en revision para ICASSP 2027.
 
-El modelo forma parte del conjunto de checkpoints de escalado empleado en el trabajo "Scaling Smaller ASR Models Against Multilingual ASR Giants" (ICASSP 2026), cuyo objetivo es estudiar cómo se comportan modelos ASR pequeños entrenados con cantidades crecientes de datos monolingües frente a modelos multilingües mucho mayores. Es, por tanto, una pieza de investigación sobre eficiencia de datos más que un producto final: la model card es mínima y remite al artículo para la metodología y los resultados de WER/CER.
+El modelo aborda un problema clasico de las lenguas de bajos recursos: los sistemas ASR multilingues de gran tamano no rinden bien en idiomas con pocos datos, mientras que modelos pequenos especializados pueden igualarlos o superarlos con un coste computacional mucho menor. Con solo 37,7 millones de parametros y un repositorio de 0,3 GB, es un caso de estudio de eficiencia extrema para ASR en islandes.
 
-Su relevancia actual reside en dos factores: por un lado, permite reproducir puntos concretos de la curva de escalado de datos (100 horas de audio) en un idioma de bajos recursos como el islandés; por otro, su tamaño reducido lo convierte en un candidato realista para transcripción local, pre-etiquetado de corpus y despliegues con restricciones severas de memoria. La licencia CC-BY-SA-4.0 y el idioma único (is) son las dos restricciones principales a tener en cuenta antes de usarlo.
+Su relevancia actual es doble: por un lado, sirve como punto de referencia empirico en la curva de escalado de datos (100 h frente a las 500 h del pool completo); por otro, es un modelo practico para transcripcion de islandes en entornos con recursos limitados, CPU o GPUs de gama baja. La licencia CC-BY-SA-4.0 permite uso comercial con atribucion y compartir igual.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder tipo Whisper (base Whisper-tiny: 4 capas de encoder, 4 de decoder, ancho 384, 6 cabezas de atención) |
-| Parámetros totales | 37.760.640 (~37,8 M), dato real de los pesos safetensors |
-| Parámetros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | Ventanas de audio de 30 segundos (arquitectura Whisper base); no se documenta otra longitud en la model card |
-| Tipos de cuantización | No disponible. El repositorio solo publica pesos en safetensors; no hay versiones GGUF, ONNX ni CTranslate2 |
-| Idiomas soportados | Islandés (is) únicamente |
+| Arquitectura | Whisper (transformer encoder-decoder, variante Tiny) |
+| Parametros totales | 37.760.640 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 30 segundos de audio por ventana (ventana nativa de Whisper; no disponible en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de Whisper via herramientas externas) |
+| Idiomas soportados | islandes (is) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | safetensors |
-| Tamaño del repositorio | 0,3 GB |
-| Tarea declarada en la model card | Reconocimiento automático del habla (ASR) |
-| Fecha de creación / última actualización | 2026-06-03 / 2026-09-15 |
-| Descargas / likes | 5 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper-tiny sin modificaciones estructurales: un transformer encoder-decoder que procesa representaciones log-Mel de 30 segundos de audio y genera tokens de texto de forma autorregresiva. Con 37,8 millones de parámetros se trata del checkpoint más pequeño de la familia Whisper, y su encoder tiene un coste computacional muy inferior al de cualquier modelo de lenguaje contemporáneo. La model card no especifica cambios en el tokenizer, en la estrategia de decodificación ni en la inicialización, por lo que se asume un ajuste fino estándar sobre los pesos preentrenados.
+La arquitectura es la de Whisper-Tiny: un transformer encoder-decoder con 4 capas en cada bloque, atencion multi-cabeza y representaciones de audio en espectrograma log-Mel de 80 canales, disenado originalmente por OpenAI para ASR multilingue supervisado. El modelo base se ha afinado sobre un subconjunto anidado de 100 horas del pool de escalado principal Miljón/samromur-500h, es decir, las 100 horas estan contenidas dentro de las 500 horas, lo que permite comparaciones controladas de escalado.
 
-El entrenamiento se realizó sobre un subconjunto anidado de 100 horas extraído del pool de escalado Samrómur-500h, un corpus de habla islandesa. El término "nested subset" indica que las 100 horas forman parte de un diseño experimental incremental, de modo que los checkpoints de 10 h, 50 h, 100 h, etc. comparten composición y solo varían en volumen, lo que permite aislar el efecto de la cantidad de datos. No se documentan en la información disponible ni el número de pasos, ni la composición exacta del dataset, ni si hubo etapas de RLHF o DPO (poco habituales en ASR). El modelo se enmarca en el artículo "Scaling Smaller ASR Models Against Multilingual ASR Giants" (ICASSP 2026), que contiene la metodología completa y los resultados de WER y CER; ninguno de esos resultados se reproduce en el repositorio.
+No se detalla en la model card el numero de pasos de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos, especificacion de decodificacion o ajuste con RLHF (no aplicable en ASR). La innovacion metodologica del trabajo es el propio diseno experimental: medir el rendimiento de modelos ASR pequenos frente a gigantes multilingues en una lengua de bajos recursos, con checkpoints intermedios de escalado. Los resultados de WER y CER se remiten al articulo, no reproducidos aqui.
 
 ## Capacidades
 
-- Transcripción de voz en islandés: convierte audio en texto en islandés, que es la única tarea para la que fue ajustado.
-- Procesamiento por ventanas de 30 segundos, que es la entrada nativa de Whisper; el audio más largo requiere un pipeline de chunking con solapamiento y concatenación externa.
-- Funcionamiento en CPU: con 37,8 M de parámetros, la inferencia es viable sin acelerador hardware, lo que habilita despliegues locales y offline.
-- Punto de referencia reproducible para experimentos de escalado de datos en ASR de bajos recursos, al formar parte de una serie de checkpoints con volúmenes de datos crecientes.
-- Pre-etiquetado y anotación asistida de corpus de voz islandeses, generando transcripciones candidatas que después se revisan manualmente.
-- Generación de subtítulos en formato de texto con marcas temporales aproximadas, siempre que el pipeline externo las calcule, ya que la model card no garantiza la salida de timestamps.
-- No se documenta soporte de tool calling, function calling ni comportamiento de agente.
-- No se documenta razonamiento multi-paso ni modo "thinking": es un modelo acústico-secuencial, no un asistente conversacional.
-- Capacidades multilingües: no disponibles. Aunque el tokenizer de Whisper-tiny es multilingüe, el ajuste fino es monolingüe y no hay evidencia de transferencia a otros idiomas.
-- No dispone de visión, audio generation ni otras modalidades distintas de la transcripción de voz.
+- Transcripcion de voz a texto en islandes sobre ventanas de audio de hasta 30 segundos.
+- Reconocimiento de habla continua con segmentacion automatica en fragmentos de 30 s.
+- Deteccion de idioma limitada al islandes (el modelo esta especializado, no es multilingue).
+- No soporta tool calling ni function calling (es un modelo ASR puro).
+- No dispone de modo de razonamiento multi-paso ni capacidades de agente.
+- No procesa vision ni audio mas alla de la transcripcion.
+- Capacidad multilingue: no disponible; solo islandes.
+- No se documentan capacidades de traduccion, diarizacion ni marcas de tiempo a nivel de palabra en la model card.
 
 ## Casos de uso
 
-- Transcripción de pódcast y radio en islandés: el modelo puede procesar ficheros largos troceados en ventanas de 30 segundos y generar un borrador de transcripción completo; su tamaño permite ejecutarlo en local sin coste por minuto.
-- Subtitulado automático de vídeo en islandés: combinado con un forzado de alineación externo, sirve para generar pistas de subtítulos que después se revisan; encaja en flujos de postproducción donde no se dispone de GPUs grandes.
-- Anotación de corpus de voz para investigación: al ser un checkpoint de 100 horas del pool Samrómur, se usa para pre-etiquetar nuevas grabaciones islandesas y reducir el coste de transcripción manual en proyectos de recogida de datos.
-- Estudio de escalado de datos en ASR de bajos recursos: replicar o extender la curva de aprendizaje comparando este checkpoint de 100 h con los de otros volúmenes del mismo pool, midiendo WER/CER sobre particiones de test fijas.
-- Despliegue en el borde y modo offline: con menos de 1 GB de memoria en fp32, cabe en Raspberry Pi, NVIDIA Jetson o móvil, lo que permite transcripción en dispositivos sin conectividad, por ejemplo en grabadoras de campo.
-- Interfaces por voz en islandés: como componente ASR de un sistema de comandos o dictado para aplicaciones locales, siempre que el vocabulario esperado sea cerrado y se valide el WER en ese dominio concreto.
-- Analítica de conversaciones en centros de atención telefónica: transcripción masiva y posterior extracción de palabras clave o motivos de llamada mediante herramientas externas, aprovechando el bajo coste de inferencia del modelo.
-- Accesibilidad: transcripción casi en tiempo real de reuniones o clases en islandés para personas con discapacidad auditiva, asumiendo la latencia añadida del chunking.
-- Generación de datos sintéticos de entrenamiento: usar sus salidas como pseudo-etiquetas para entrenar modelos mayores o para filtrar audio ruidoso antes de un ajuste fino posterior.
+- Transcripcion de reuniones y entrevistas en islandes: el modelo procesa audio en ventanas de 30 s y permite generar actas o subtitulos para organismos publicos islandeses con un coste de inferencia minimo.
+- Subtitulado automatico de contenido audiovisual islandes: por su tamano (0,3 GB) puede ejecutarse en servidores modestos o incluso en CPU para generar subtitulos en lotes nocturnos.
+- Investigacion en ASR de bajos recursos: sirve como checkpoint de referencia en estudios de escalado de datos, comparando su WER con el de modelos multilingues grandes sobre el mismo corpus Samrómur.
+- Prototipado rapido de interfaces de voz: integrable en asistentes o formularios por voz para islandes con latencia baja gracias a sus 37,7 M de parametros.
+- Archivado y busqueda de patrimonio oral: transcripcion masiva de grabaciones del corpus Samrómur y de archivos sonoros islandeses para indexacion textual.
+- Despliegue en el borde (edge): cuantizado, el modelo cabe en dispositivos con pocos recursos, lo que permite transcripcion local sin enviar audio a la nube, relevante por privacidad.
+- Evaluacion comparativa de modelos ASR: utilizado como linea base pequena frente a Whisper large-v3 u otros gigantes multilingues en benchmarks de islandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite explícitamente al artículo "Scaling Smaller ASR Models Against Multilingual ASR Giants" (ICASSP 2026) para consultar los resultados de WER y CER, pero el repositorio de Hugging Face no incluye ninguna tabla de métricas, ni comparaciones con otros modelos, ni detalles sobre el conjunto de evaluación empleado. No se dispone tampoco de datos de latencia o throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite explicitamente al articulo (en revision para ICASSP 2027) para los resultados de WER y CER, que no se reproducen en esta ficha para no inventar cifras.
 
 ## Requisitos de hardware
 
-- Memoria en pesos: aproximadamente 151 MB en fp32, 76 MB en fp16 y 38 MB en int8, calculado a partir de los 37,76 millones de parámetros.
-- VRAM para inferencia: menos de 1 GB incluyendo activaciones y buffers de audio en la mayoría de configuraciones; cualquier GPU con 2 GB o más es suficiente.
-- GPU recomendadas: no requiere GPU. Para lotes grandes de transcripción, una NVIDIA T4, RTX 3060 o superior acelera el proceso, pero el modelo no aprovecha bien GPUs de gama alta tipo A100 o H100 por su reducido tamaño.
-- GPU de consumo: cabe con enorme holgura en cualquier GPU de consumo, incluidas GTX 1050, RTX 2060 o integradas modernas; no hay problema de VRAM.
-- CPU: la inferencia es totalmente viable en CPU, incluso en un solo hilo con los backends optimizados.
-- Dispositivos de borde: Raspberry Pi 4/5, NVIDIA Jetson Nano o Xavier, y plataformas móviles son objetivos realistas dado el tamaño del modelo.
-- Opciones de despliegue: pipelines de Hugging Face Transformers con safetensors; faster-whisper mediante conversión a CTranslate2; whisper.cpp mediante conversión a GGML; ONNX Runtime tras exportación. vLLM y TGI no son aplicables, ya que están orientados a modelos de lenguaje y no a ASR de Whisper. Ninguna de estas conversiones se distribuye en el repositorio, por lo que hay que generarlas.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,15 GB de pesos, con overhead de activaciones que mantiene el uso total por debajo de 1 GB.
+- VRAM estimada en FP16: en torno a 0,08 GB de pesos; el modelo completo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 2060, RTX 4090, A100, H100); el modelo no aprovecha las GPU de gama alta por su tamano, por lo que el cuello de botella sera el preprocesado de audio.
+- Cabe en GPU consumer: si, en practicamente todas, incluidas integradas modernas.
+- Opciones de despliegue: transformers (pipeline de ASR), faster-whisper (CTranslate2), whisper.cpp, vLLM con soporte de audio, TGI si el backend lo permite; tambien ejecucion en CPU con llama.cpp/whisper.cpp.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera tiempo real o superior en CPU moderna, pero no hay medidas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Entrada de audio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| palli23/whisper-tiny-samromur-100h | 37,8 M | Islandés (is) | Ventanas de 30 s | CC-BY-SA-4.0 | Hugging Face, solo safetensors |
-| openai/whisper-tiny | 39 M | 99 idiomas | Ventanas de 30 s | Permisiva (etiqueta de Hugging Face) | Hugging Face, ecosistema amplio de conversiones |
-| openai/whisper-base | 74 M | 99 idiomas | Ventanas de 30 s | Permisiva (etiqueta de Hugging Face) | Hugging Face |
-| openai/whisper-small | 244 M | 99 idiomas | Ventanas de 30 s | Permisiva (etiqueta de Hugging Face) | Hugging Face |
-| Otros checkpoints del pool Samrómur-500h | No disponible | Islandés (is) | No disponible | No disponible | Referenciados en el artículo, no enlazados en la model card |
+| whisper-tiny-samromur-100h | 37,7 M | 30 s | islandes | CC-BY-SA-4.0 | Hugging Face |
+| Whisper-Tiny (OpenAI) | 39 M | 30 s | multilingue (99 idiomas) | MIT | Hugging Face, OpenAI |
+| Whisper-Small (OpenAI) | 244 M | 30 s | multilingue | MIT | Hugging Face, OpenAI |
+| whisper-tiny-samromur-500h (mismo autor, si existe) | 37,7 M | 30 s | islandes | CC-BY-SA-4.0 | no disponible en la informacion |
 
-La comparación cuantitativa de WER entre estos modelos para islandés no está disponible en la información proporcionada. La diferencia estructural clave frente a Whisper-tiny original es el ajuste monolingüe: se espera una mejora en islandés a cambio de perder la capacidad multilingüe y de traducción, pero ese extremo no puede confirmarse sin los resultados del artículo. Frente a Whisper-base o Whisper-small, este checkpoint es entre dos y seis veces más pequeño, lo que reduce el coste de inferencia a cambio de una capacidad acústica potencialmente menor, que solo el ajuste específico en islandés puede compensar.
+La comparacion relevante es frente a Whisper-Tiny original: mismo tamano, pero el modelo afinado esta especializado en islandes y, segun la hipotesis del articulo, deberia superar al multilingue en ese idioma a coste identico. Frente a Whisper-Small, el modelo especializado ofrece una huida de VRAM de aproximadamente 6x con rendimiento potencialmente competitivo en islandes, aunque no hay cifras publicadas que lo confirmen.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo islandés. Usarlo con audio en otro idioma o con hablantes no nativos muy acentuados producirá salidas poco fiables, probablemente en forma de texto inventado o repetido.
-- Sesgo de dominio: el corpus Samrómur es fundamentalmente habla leída o semileída, grabada por voluntarios con micrófonos relativamente controlados. El rendimiento caerá con habla espontánea, ruido de fondo, solapamiento de hablantes o acentos poco representados.
-- Alucinación: como todos los modelos Whisper, tiende a generar texto plausible en tramos de silencio, música o ruido, y puede entrar en bucles de repetición. Es imprescindible aplicar umbrales de confianza y posprocesado.
-- Ausencia de métricas publicadas: no hay WER, CER ni evaluación por subgrupos en el repositorio, lo que impide estimar su calidad real sin ejecutar una evaluación propia.
-- Ventana de 30 segundos: el audio largo exige chunking con solapamiento; sin un pipeline cuidadoso aparecen errores en las fronteras y se degradan la puntuación y el contexto entre frases.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero exige atribución y obliga a distribuir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios que integren el modelo o pesos derivados. Conviene revisar además los términos del corpus Samrómur y los derechos de los hablantes sobre las grabaciones originales.
-- Validación comunitaria nula: 5 descargas y 0 likes en el momento de la consulta. No hay issues, discusiones ni terceros que hayan verificado el comportamiento del modelo.
-- Artefactos no incluidos: no se publican versiones GGUF, CTranslate2 u ONNX, ni scripts de evaluación, ni configuración de generación documentada, lo que añade trabajo de integración.
-- Nomenclatura: el nombre del repositorio menciona "100h" y el artículo describe una serie de checkpoints de escalado; mezclar pesos de distintos volúmenes sin comprobar la procedencia puede invalidar comparaciones experimentales.
+- Especializado exclusivamente en islandes: el rendimiento en otros idiomas sera muy deficiente o nulo.
+- Riesgo de alucinacion tipico de Whisper: en silencios o audio ruidoso puede generar texto inventado; se recomienda umbral de confianza y deteccion de voz.
+- Ventana de 30 s: requiere segmentacion previa para audios largos; errores de segmentacion degradan la transcripcion.
+- Entrenado sobre 100 h de Samrómur: puede presentar sesgos hacia el dominio y la variedad dialectal del corpus (lectura de frases, condiciones de estudio), con menor robustez en habla espontanea o ruido real.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia; revisar implicaciones si se integra en productos propietarios.
+- Sin resultados de benchmarks publicados en la model card: no se puede validar el rendimiento sin consultar el articulo o ejecutar evaluaciones propias.
+- Modelo de investigacion con 34 descargas y 0 likes: sin validacion comunitaria ni mantenimiento garantizado.
+- No dispone de marcas de tiempo a nivel de palabra ni diarizacion de hablantes de forma nativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/palli23/whisper-tiny-samromur-100h
-- Artículo citado en la model card: "Scaling Smaller ASR Models Against Multilingual ASR Giants", ICASSP 2026 (enlace no disponible)
-- Pool de datos citado en la model card: Miljón/samromur-500h (enlace no disponible)
-- Modelo base: https://huggingface.co/openai/whisper-tiny
-- Repositorio de referencia de la arquitectura Whisper: https://github.com/openai/whisper
-- Resultados de la búsqueda web: ninguno relevante. Las URLs devueltas tratan sobre herramientas de programación asistida (Cursor) y no guardan relación con este modelo.
+- Glóð (financiador): https://glod.ai
+- Corpus Samrómur (referencia del dataset): no disponible en la informacion proporcionada
+- Articulo "Scaling Smaller ASR Models Against Multilingual ASR Giants for Low-Resource Languages: A Comprehensive Evaluation for Icelandic" (ICASSP 2027, en revision): no disponible enlace en la informacion proporcionada
+- Whisper (OpenAI, modelo base): no disponible enlace en la informacion proporcionada

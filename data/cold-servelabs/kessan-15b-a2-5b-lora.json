@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 73,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 8626176,
   "parameters_human": "8.6M",
@@ -56,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Cold-ServeLabs/Kessan-JP-15B-A2.5B-LoRA",
+  "renamed_at": "2026-12-09T02:46:19.723Z",
   "benchmarks": [],
   "sources": []
 }

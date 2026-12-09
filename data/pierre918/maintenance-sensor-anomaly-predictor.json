@@ -5,7 +5,7 @@
   "author": "Pierre918",
   "url": "https://huggingface.co/Pierre918/maintenance-sensor-anomaly-predictor",
   "created_at": "2026-12-06T15:48:46.000Z",
-  "updated_at": "2026-12-07T18:42:09.000Z",
+  "updated_at": "2026-12-08T08:23:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",

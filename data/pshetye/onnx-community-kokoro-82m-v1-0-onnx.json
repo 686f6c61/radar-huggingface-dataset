@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "pshetye/onnx-community-Kokoro-82M-v1.0-ONNX",
+  "slug": "pshetye-onnx-community-kokoro-82m-v1-0-onnx",
+  "author": "pshetye",
+  "url": "https://huggingface.co/pshetye/onnx-community-Kokoro-82M-v1.0-ONNX",
+  "created_at": "2026-12-08T23:30:20.000Z",
+  "updated_at": "2026-12-08T23:30:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "tinybench-mirror",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 95494556,
+  "storage_human": "95 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Brett Meihls - Senior Consultant at Oracle | LinkedIn",
+      "url": "https://www.linkedin.com/in/brett-meihls-40863380",
+      "snippet": "View Brett Meihls’ profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "Brett Mehiel - The pyramid of success is a solid foundation ... - LinkedIn",
+      "url": "https://www.linkedin.com/in/brett-mehiel-7174652a",
+      "snippet": "View Brett Mehiel’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
+}

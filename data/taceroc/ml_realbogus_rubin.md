@@ -2,78 +2,82 @@
 
 ## Resumen
 
-El modelo `taceroc/ML_RealBogus_Rubin` es un clasificador binario desarrollado por el usuario `taceroc` y publicado en Hugging Face con el objetivo de distinguir entre objetos astronómicos reales y falsos positivos (conocidos como "bogus") en el contexto del proyecto Rubin Observatory/LSST. Es un modelo de visión por computadora basado en una red neuronal convolucional (CNN) muy compacta, con solo 73.569 parámetros totales, diseñada para procesar imágenes de 51x51 píxeles con 3 canales (presumiblemente bandas fotométricas).
+`taceroc/ML_RealBogus_Rubin` es una red neuronal convolucional (CNN) de muy pequeno tamano publicada en Hugging Face por el usuario taceroc. A pesar del nombre del repositorio, no se trata de un modelo de lenguaje: es un clasificador binario de imagenes que recibe tensores de forma (3, 51, 51) y devuelve una probabilidad escalar mediante una sigmoide. El modelo esta empaquetado con `PyTorchModelHubMixin`, lo que permite cargarlo directamente desde el Hub con `from_pretrained` y seleccionar la revision (v0.1, v0.2, v0.3).
 
-La arquitectura publicada en el model card es la clase `TACCNN` (una CNN clásica con tres capas convolucionales, max pooling, dropout y dos capas totalmente conectadas). No se especifican datos de entrenamiento, métricas de rendimiento ni documentación técnica más allá del esquema de versionado interno v0.1, v0.2 y v0.3 descrito en el documento técnico DMTN-337. A pesar de su tamaño reducido, el modelo está pensado para integrarse en pipelines de clasificación de imágenes astronómicas donde el coste computacional y la latencia son críticos.
+El modelo cuenta con 73.569 parametros totales, lo que lo situa en el rango de los clasificadores ligeros aptos para inferencia en CPU o en GPU de gama baja. La model card no documenta el dominio de aplicacion, el dataset de entrenamiento ni los resultados obtenidos, y solo incluye el codigo de definicion de la arquitectura y las instrucciones de carga. El nombre "RealBogus" sugiere una tarea de clasificacion binaria del tipo real/falso, aunque no se confirma en la informacion disponible.
 
-La ficha original no aporta información sobre benchmarks, composición del dataset ni detalles de entrenamiento, por lo que gran parte de las especificaciones técnicas quedan sin datos confirmados. Su relevancia actual radica en el contexto de la astronomía de campo amplio y la necesidad de clasificadores ligeros y rápidos para filtrar alertas en tiempo real.
+La relevancia de esta ficha es limitada para el publico habitual de un blog de IA generativa: no es un modelo de lenguaje, no tiene ventana de contexto ni capacidades de generacion de texto. Se documenta aqui con rigor para evitar confusiones, ya que su nombre y su presencia en el Hub podrian llevar a error.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN feed-forward (3 capas convolucionales con max pooling y dropout, 2 capas totalmente conectadas) |
+| Arquitectura | CNN (3 capas convolucionales + 2 capas fully connected) |
 | Parametros totales | 73.569 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, no de texto) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (con `PyTorchModelHubMixin`) |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija de 3x51x51) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no aplica |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors (via `PyTorchModelHubMixin`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal convolucional secuencial implementada en PyTorch, definida como la clase `TACCNN`. Acepta tensores de entrada de forma `(batch_size, 3, 51, 51)`. La arquitectura consta de tres bloques convolucionales: cada uno con una capa Conv2d de kernel 5x5, activación ReLU y MaxPool2d de tamaño 2x2, seguidos de dropout al 40 %. Tras las capas convolucionales, el tensor se recalcula dinámicamente con `self.forward_conv` para determinar el tamaño de la entrada a la primera capa totalmente conectada. Las capas `fc1` (64->32) y `fc2` (32->1) producen una salida final que pasa por una función sigmoide, obteniendo una probabilidad entre 0 y 1. La salida se comprime con `.squeeze(1)`.
+La arquitectura, segun el codigo incluido en la model card, es una CNN secuencial con tres bloques convolucionales. El primer bloque aplica una convolucion de 16 filtros con kernel 5x5 y stride 1, seguida de ReLU y max pooling 2x2. El segundo bloque usa 32 filtros con kernel 5x5, y el tercero 64 filtros con kernel 5x5, ambos con la misma pauta de activacion y pooling. Tras el aplanado, dos capas fully connected (32 y 1 neuronas) producen la salida, que pasa por una sigmoide y se comprime a un vector de probabilidades. Durante el entrenamiento se aplican tres capas de dropout con tasa 0.4; en inferencia se desactivan.
 
-No se proporcionan datos sobre la composición del dataset, el número de tokens (al no ser un modelo de lenguaje), la estrategia de optimización, ni si se aplicó RLHF o DPO. El README solo indica que las versiones `v0.1`, `v0.2` y `v0.3` siguen el esquema de versionado descrito en `DMTN-337` (documento técnico del LSST). No se documenta ninguna innovación tecnológica destacable. La arquitectura es una CNN convencional, adecuada para clasificación de imágenes de pequeño tamaño, con un coste computacional mínimo debido al escaso número de parámetros.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de ejemplos, la composicion de las clases, el regimen de aumento de datos ni si se aplicaron tecnicas de regularizacion adicionales. Tampoco se documenta el procedimiento de validacion ni el criterio de seleccion entre las versiones v0.1, v0.2 y v0.3, que la model card vincula al esquema de versionado DMTN-337 del proyecto LSST. No hay indicios de RLHF, DPO ni ajuste por preferencias, algo por otra parte esperable en un clasificador de este tamano.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes astronómicas de 51x51 píxeles con 3 canales, distinguiendo entre objetos reales y artefactos (bogus).
-- Generación de una probabilidad de pertenencia a la clase positiva mediante activación sigmoide.
-- Inferencia muy rápida y ligera gracias a sus 73.569 parámetros, lo que permite ejecutarse en CPU o en dispositivos de baja capacidad.
-- Soporte de carga directa mediante `PyTorchModelHubMixin` en Hugging Face, con revisiones versionadas (`v0.1`, `v0.2`, `v0.3`).
-- No soporta tool calling, ni generación de texto, ni razonamiento multi-step, ni capacidades multimodales.
-- No es un modelo de lenguaje, por lo que no tiene capacidades multilingües ni longitud de contexto textual.
+- Clasificacion binaria de imagenes de entrada con forma (3, 51, 51) y salida de probabilidad en el rango [0, 1].
+- Inferencia en CPU y GPU de gama baja gracias a sus 73.569 parametros.
+- Carga directa desde el Hub con `PyTorchModelHubMixin` y seleccion de revision (`v0.1`, `v0.2`, `v0.3`).
+- No soporta generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (no procesa lenguaje).
+- No dispone de modo thinking, vision general, audio ni ninguna capacidad multimodal mas alla de la clasificacion de la imagen de entrada.
 
 ## Casos de uso
 
-- Filtrado de alertas en pipelines de astronomía transitoria: el modelo puede usarse para clasificar rápidamente los cutouts de imágenes de diferencia recibidos en un sistema de alertas tipo LSST, descartando candidatos que no corresponden a fuentes reales antes de activar observaciones de seguimiento.
-- Validación automatizada de candidatos a supernovas: al integrar el modelo en un pipeline de análisis, se puede asignar una puntuación de "real" a cada candidato detectado, permitiendo priorizar el seguimiento espectroscópico solo en los objetos con mayor probabilidad.
-- Reducción de falsos positivos en búsquedas de asteroides o cometas: el clasificador puede aplicarse a las imágenes de descubrimiento para eliminar rápidamente artefactos producidos por ruido, defectos del detector o columnas saturadas.
-- Prototipado académico y docencia: dada su arquitectura compacta y simple, es un buen ejemplo para enseñar clasificación de imágenes con CNN en astronomía, fácil de cargar en notebooks y de inspeccionar capa a capa.
-- Inferencia en tiempo real en entornos embebidos: gracias a su tamaño mínimo, puede desplegarse en computadoras de baja potencia (Raspberry Pi, Jetson Nano) para el procesamiento local de imágenes en observatorios o sensores remotos.
-- Integración en servicios de clasificación mediante ONNX o TorchScript: permite servir el modelo en microservicios con latencias del orden de milisegundos, aptos para sistemas de streaming o broker de alertas.
+- Filtrado binario de imagenes astronomicas: dado el vinculo de la model card con el esquema DMTN-337 del proyecto LSST, el modelo podria emplearse como clasificador preliminar de recortes de 51x51 pixeles para separar candidatos reales de artefactos, aunque no hay documentacion que confirme esta aplicacion.
+- Prototipado rapido de pipelines de vision: por su tamano minimo, sirve para validar el flujo de carga, preprocesado y postprocesado antes de sustituir el modelo por uno mayor.
+- Inferencia en dispositivos con recursos muy limitados: al ocupar menos de 1 MB en pesos, puede ejecutarse en Raspberry Pi, moviles o navegadores mediante exportacion a ONNX.
+- Clasificacion de recortes en lotes grandes: el bajo coste computacional permite procesar millones de parches en CPU en tiempos razonables.
+- Educacion y docencia: ejemplo minimo de CNN empaquetada con `PyTorchModelHubMixin` para ensenar el ciclo completo de publicacion y carga de modelos en el Hub.
+- Baseline en experimentos de comparacion: sirve como referencia inferior de rendimiento frente a arquitecturas mas profundas en tareas de clasificacion binaria de imagenes pequenas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni métricas de precisión, recall o F1 para este modelo en la documentación de Hugging Face ni en el model card.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float32, los pesos ocupan aproximadamente 294 KB (73.569 parámetros por 4 bytes), por lo que el requisito de VRAM es despreciable (inferior a 1 MB).
-- GPU recomendadas: ninguna en particular; el modelo puede ejecutarse en CPU sin problemas.
-- Compatibilidad con GPU de consumo: sí, se ejecuta en cualquier GPU moderna y también en CPU (incluso en equipos de gama baja).
-- Opciones de despliegue: el modelo se distribuye como pesos safetensors con `PyTorchModelHubMixin`; se puede cargar con PyTorch puro o exportar a ONNX o TorchScript para servidores de inferencia. No se recomienda vLLM, llama.cpp ni Ollama, ya que son herramientas orientadas a modelos de lenguaje.
-- Latencia y throughput estimados: no hay valores publicados, pero el coste computacional es mínimo; se espera que la inferencia se complete en milisegundos en CPU o microsegundos en GPU.
+- VRAM estimada para inferencia: menos de 1 GB; los pesos ocupan aproximadamente 0,3 MB en float32.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el modelo no aprovecha GPUs de gama alta por su tamano.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090) y en CPU sin problema.
+- Opciones de despliegue: PyTorch nativo, exportacion a ONNX Runtime, TorchScript o conversion a TensorFlow Lite; no se han publicado pesos GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un clasificador de vision).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en los datos proporcionados. No se pueden presentar datos rigurosos de comparación con otras CNN de clasificación de imágenes astronómicas, ya que no se han facilitado nombres ni métricas de alternativas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparacion fundamentada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos, variables del dataset o procedencia de los datos de entrenamiento.
-- El modelo solo es apto para clasificación de imágenes de 51x51 píxeles con 3 canales; no acepta entradas de otro tamaño o modalidad.
-- No se proporcionan métricas de validación, por lo que el riesgo de sobreajuste o baja capacidad de generalización es elevado. No se recomienda su uso en producción sin una evaluación exhaustiva previa.
-- Al ser un modelo de visión por computadora, las limitaciones de contexto o de idioma no aplican.
-- La licencia CC-BY-4.0 permite uso comercial y la creación de obras derivadas, pero exige atribución adecuada. Es importante revisar los términos completos de la licencia.
-- El README menciona que las revisiones `v0.1`, `v0.2` y `v0.3` siguen el estándar `DMTN-337`, pero no se proporciona una explicación técnica de las diferencias entre versiones ni de los cambios en el rendimiento.
-- No se han encontrado documentos, papers ni evaluaciones externas que respalden la calidad del modelo.
+- La model card no documenta el dominio de aplicacion, el dataset ni el significado de las etiquetas; usar el modelo sin esa informacion puede producir predicciones sin sentido.
+- No hay informacion sobre sesgos, pero al desconocerse los datos de entrenamiento no puede descartarse un sesgo de seleccion o de clase.
+- Riesgo de alucinacion no aplicable (no genera texto), pero si riesgo de sobreajuste y de calibracion deficiente de la probabilidad de salida al no publicarse metricas.
+- Entrada fija de 3x51x51: cualquier imagen de otro tamano o numero de canales requerira redimensionado y conversion previa.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero conviene revisar las condiciones del proyecto LSST si se reutiliza en ese contexto.
+- El repositorio tiene 26 descargas y 0 likes, sin issues ni documentacion adicional; el soporte del autor es practicamente inexistente.
+- El nombre del repositorio puede inducir a confundirlo con un modelo de lenguaje; no lo es.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/taceroc/ML_RealBogus_Rubin
-- Referencia al esquema de versionado: https://dmtn-337.lsst.io
-- Paper: no disponible (el model card indica "More Information Needed")
-- Docs: no disponible (el model card indica "More Information Needed")
+- Esquema de versionado DMTN-337: https://dmtn-337.lsst.io
+- Documentacion de `PyTorchModelHubMixin`: https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin
+- Paper: no disponible
+- Documentacion adicional: no disponible
+- Demo: no disponible

@@ -1,115 +1,102 @@
 # Lythri/Lythri-Gala-7B
 
 ## Resumen
+Lythri-Gala-7B es un modelo de lenguaje conversacional desarrollado por Lythri, un autor independiente, como parte de la familia Lythri 2.0. Se trata de un fine-tune del modelo multimodal google/gemma-4-E4B, con 7.463 millones de parámetros totales y aproximadamente 4.500 millones de parámetros activos, lo que indica una arquitectura de mezcla de expertos (MoE) heredada del modelo base. Está diseñado específicamente para conversaciones naturales, comprensión emocional, escritura creativa y tareas prácticas, respondiendo de forma directa sin fase de razonamiento previa.
 
-Lythri-Gala-7B es un modelo de lenguaje de la familia Lythri 2.0, desarrollado por Lythri, orientado a conversacion natural, comprension emocional y escritura creativa. Se construye como un fine-tuning de google/gemma-4-E4B y cuenta con 7.463 millones de parametros totales, de los cuales 4.5 mil millones estan activos, lo que indica una arquitectura de mezcla de expertos (MoE) derivada del modelo base. El modelo responde de forma directa, sin fase de razonamiento previa, lo que reduce la latencia en inferencia conversacional.
+El modelo busca resolver la fragmentación entre inteligencia y personalidad: en lugar de encadenar un modelo generalista con un sistema de personaje, Gala integra ambas capacidades en un único modelo local. Sus mejoras respecto al predecesor Lythri-Tada-4B son notables en matemáticas y código (más del doble en GSM8K y HumanEval), además de una mejora de 18,48 puntos en IFEval, lo que lo sitúa como una opción interesante para despliegues on-device con requisitos de seguimiento de instrucciones y naturalidad de escritura.
 
-La propuesta de valor del modelo es combinar inteligencia general y personalidad en un unico modelo local: mejora de forma notable las capacidades generales respecto a su predecesor Lythri-Tada-4B (66.71 en MMLU frente a 55.41; 65.81 en GSM8K frente a 27.45; 49.39 en HumanEval frente a 24.39) y alcanza 57.67 en IFEval, lo que supone una mejora de 18.48 puntos sobre Tada. Ademas, obtiene una puntuacion de 38.1 en el EQ-Bench Slop Score, la mas baja de los modelos comparados en su model card, lo que indica menor dependencia de frases tipicas de IA en escritura creativa.
+La relevancia actual del modelo radica en su orientación a la inferencia local: con licencia Apache 2.0, pesos en safetensors y compatibilidad con la librería transformers, se posiciona para aplicaciones de acompañamiento emocional, escritura creativa y asistentes personales que priorizan la expresividad sobre el razonamiento de largo alcance.
 
-El modelo esta publicado con licencia Apache 2.0, en formato safetensors y con soporte para transformers. Su orientacion a despliegue on-device y conversacion cotidiana lo hace relevante para aplicaciones de acompanamiento, asistencia personal y generacion creativa que requieran ejecucion local con requisitos moderados de hardware.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) derivada de google/gemma-4-E4B |
-| Parametros totales | 7.463.013.418 |
-| Parametros activos | 4.5 mil millones |
+| Arquitectura | Transformer con mezcla de expertos (MoE), basada en google/gemma-4-E4B |
+| Parámetros totales | 7.463.013.418 |
+| Parámetros activos | ~4.500 millones |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de google/gemma-4-E4B, un transformer con mezcla de expertos (MoE) que activa aproximadamente 4.500 millones de parámetros de un total de 7.463 millones. Esta configuración permite un equilibrio entre capacidad y eficiencia computacional, adecuado para inferencia en dispositivos locales. Gala está afinado para responder directamente, sin una fase de pensamiento explícita, lo que reduce la latencia y simplifica la integración en aplicaciones conversacionales.
 
-Lythri-Gala-7B se construye sobre google/gemma-4-E4B, un modelo de arquitectura transformer con mezcla de expertos. El modelo resultante declara 7.46 mil millones de parametros totales y 4.5 mil millones de parametros activos por token, lo que sugiere que conserva el enrutamiento disperso del modelo base y anade capacidad mediante fine-tuning. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos figuran como no disponibles.
-
-La innovacion principal declarada es la eliminacion de la fase de razonamiento previa: Gala responde directamente sin etiquetas think, lo que simplifica el pipeline de inferencia y reduce el coste por respuesta en escenarios conversacionales. El entrenamiento se orienta explicitamente a tres ejes: capacidades generales (con mejoras sustanciales en matematicas y codigo), seguimiento de instrucciones (con soporte para system prompts que definen personas, estilos de escritura y reglas de aplicacion) y naturalidad en escritura creativa, medida mediante el EQ-Bench Slop Score.
+La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se menciona que el modelo fue entrenado para soportar system prompts orientados a personas personalizadas, estilos de escritura y reglas específicas de aplicación, y que su entrenamiento creativo busca reducir el uso de frases típicas de IA, como refleja su puntuación en EQ-Bench Slop Score. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno con respuesta directa, sin fase de razonamiento intermedia.
-- Razonamiento general y conocimiento factual, con 66.71 en MMLU y 65.78 en ARC-C.
-- Matematicas: 65.81 en GSM8K con coincidencia flexible de respuestas.
-- Generacion de codigo: 49.39 en HumanEval.
-- Seguimiento de instrucciones: 57.67 en IFEval a nivel de prompt y 40.85 en IFStruct.
-- Soporte de system prompts para definir personas, estilos de escritura y reglas especificas de aplicacion.
-- Escritura creativa: dialogo expresivo, relatos y guiones, con un Slop Score de 38.1.
-- Comprension emocional y soporte emocional, segun las etiquetas declaradas por el autor (emotional-support, companion, emotion).
-- Capacidad multimodal de entrada imagen-texto segun la etiqueta image-text-to-text del repositorio; la model card no detalla el alcance de esta capacidad.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con respuestas directas, sin fase de razonamiento previa.
+- Comprensión emocional y soporte conversacional orientado a acompañamiento.
+- Escritura creativa: diálogos expresivos, relatos y guiones, con menor dependencia de fórmulas típicas de IA.
+- Razonamiento general y científico: MMLU 66,71, ARC-C 65,78, GPQA Diamond 34,85.
+- Matemáticas: GSM8K 65,81.
+- Generación de código: HumanEval 49,39.
+- Seguimiento de instrucciones: IFEval 57,67 (prompt-level strict) e IFStruct 40,85.
+- Soporte de system prompts para personas personalizadas, estilos de escritura y reglas de aplicación.
+- Capacidad multimodal heredada del modelo base (etiqueta image-text-to-text), aunque la model card no detalla su alcance.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Aplicaciones de acompanamiento emocional y soporte conversacional: el modelo esta entrenado especificamente para conversacion natural y comprension emocional, lo que permite mantener dialogos de apoyo con respuestas directas y sin latencia adicional de razonamiento.
-- Asistente personal local en dispositivos: con 4.5 mil millones de parametros activos y orientacion on-device, puede desplegarse en equipos de consumo para tareas de conversacion diaria sin depender de servicios en la nube.
-- Escritura creativa asistida: generacion de dialogos, relatos y guiones con baja dependencia de frases tipicas de IA (Slop Score de 38.1), adecuado para autores que necesiten borradores con voz propia.
-- Definicion de personajes conversacionales: el soporte de system prompts permite configurar personas, estilos de escritura y reglas de aplicacion para bots de personaje o simulaciones de rol.
-- Prototipado de chatbots con requisitos de instrucciones estrictas: con 57.67 en IFEval, el modelo sigue formatos y restricciones de prompt de forma fiable en aplicaciones de atencion al cliente o asistentes de formularios.
-- Tareas practicas de codigo y matematicas en entornos locales: con 49.39 en HumanEval y 65.81 en GSM8K, puede asistir en scripts, calculos y explicaciones tecnicas dentro de herramientas de desarrollo sin conexion.
-- Educacion y tutoria conversacional: su combinacion de conocimiento general (66.71 en MMLU) y dialogo natural permite explicar conceptos y mantener conversaciones pedagogicas multi-turno.
+- Aplicaciones de acompañamiento emocional: el modelo puede mantener conversaciones multi-turno con tono empático y respuestas directas, adecuado para asistentes personales que priorizan la naturalidad sobre el razonamiento profundo.
+- Escritura creativa asistida: generación de diálogos, relatos y guiones con menor uso de frases típicas de IA, útil para guionistas y autores que buscan borradores expresivos.
+- Asistentes personales on-device: su tamaño de 7,46B totales y ~4,5B activos permite despliegue local en hardware de consumo, reduciendo dependencia de la nube y mejorando la privacidad.
+- Chatbots con personalidad configurable: el soporte de system prompts permite definir personas, estilos y reglas específicas para cada aplicación sin reentrenamiento.
+- Generación de código en entornos locales: con HumanEval 49,39 puede asistir en tareas de programación sencillas dentro de editores o pipelines ligeros, aunque no sustituye a modelos especializados.
+- Resolución de problemas matemáticos de nivel escolar: con GSM8K 65,81 puede emplearse en tutores educativos o herramientas de apoyo al estudio.
+- Prototipado rápido de aplicaciones conversacionales: la licencia Apache 2.0 y el formato safetensors facilitan la integración en demos y productos comerciales.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Lythri-Wink-2B | Lythri-Tada-4B | Lythri-Gala-7B |
 |---|---|---|---|
-| MMLU | 39.32 | 55.41 | 66.71 |
-| ARC-C | 41.13 | 56.57 | 65.78 |
-| HellaSwag | 58.65 | 74.23 | 78.51 |
-| SocialIQA | 45.24 | 51.43 | 46.21 |
-| GPQA Diamond | 23.23 | 21.21 | 34.85 |
-| GSM8K | 13.04 | 27.45 | 65.81 |
-| HumanEval | 7.93 | 24.39 | 49.39 |
-| IFEval | 23.48 | 39.19 | 57.67 |
-| IFStruct | no disponible | 19.30 | 40.85 |
+| MMLU | 39,32 | 55,41 | 66,71 |
+| ARC-C | 41,13 | 56,57 | 65,78 |
+| HellaSwag | 58,65 | 74,23 | 78,51 |
+| SocialIQA | 45,24 | 51,43 | 46,21 |
+| GPQA Diamond | 23,23 | 21,21 | 34,85 |
+| GSM8K | 13,04 | 27,45 | 65,81 |
+| HumanEval | 7,93 | 24,39 | 49,39 |
+| IFEval | 23,48 | 39,19 | 57,67 |
+| IFStruct | — | 19,30 | 40,85 |
 
-Datos adicionales de la model card:
-
-| Metrica | Lythri-Gala-7B | Referencia |
-|---|---|---|
-| IFEval (prompt-level strict) | 57.67 | Gemma-4-E4B-it: 44.4 (evaluacion de OpenBMB); Gemma-4-E2B-it: 31.4 |
-| EQ-Bench Slop Score (menor es mejor) | 38.1 | GPT-4o: 47.7; Qwen3-4B: 62.2; DeepSeek-R1: 67.9; Gemma-3-4B: 85.2 |
+En IFEval, la model card compara con Gemma-4-E4B-it (44,4) y Gemma-4-E2B-it (31,4) según la evaluación de OpenBMB, situando a Gala 13,27 puntos por encima del primero. En EQ-Bench Slop Score (menor es mejor), Gala obtiene 38,1 frente a Tada (39,0), GPT-4o (47,7), Qwen3-4B (62,2), DeepSeek-R1 (67,9) y Gemma-3-4B (85,2).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo de 7.46 mil millones de parametros en precision de 16 bits requiere aproximadamente 15 GB de VRAM solo para los pesos, cantidad que puede reducirse con cuantizacion, aunque el autor no publica cifras oficiales.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar ejecucion en GPUs de consumo de gama alta con cuantizacion, y en GPUs de datacenter (A100, H100) en precision completa, pero no hay datos publicados que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; la orientacion on-device del modelo sugiere que se diseno pensando en este escenario, pero no se especifican modelos concretos.
-- Opciones de despliegue: el repositorio declara compatibilidad con transformers y con endpoints compatibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 7,46B parámetros totales, en FP16 requeriría aproximadamente 15 GB, y en cuantización de 4 bits alrededor de 4-5 GB, aunque estos cálculos no están confirmados por el autor.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, una RTX 4090 (24 GB) o A100/H100 podrían alojar el modelo en precisión completa.
+- Compatibilidad con GPU de consumo: probable en tarjetas con 16 GB o más en FP16, o con 8 GB en cuantizaciones de 4 bits, si bien no se documentan formatos GGUF oficiales.
+- Opciones de despliegue: transformers (librería indicada); no se confirman vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | IFEval | Slop Score | Licencia |
+| Modelo | Parámetros | Contexto | MMLU | IFEval | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Lythri-Gala-7B | 7.46B totales / 4.5B activos | no disponible | 66.71 | 57.67 | 38.1 | Apache 2.0 |
-| Lythri-Tada-4B | no disponible | no disponible | 55.41 | 39.19 | 39.0 | no disponible |
-| Gemma-4-E4B-it | no disponible | no disponible | no disponible | 44.4 | no disponible | no disponible |
-| Qwen3-4B | no disponible | no disponible | no disponible | no disponible | 62.2 | no disponible |
+| Lythri-Gala-7B | 7,46B totales / ~4,5B activos | no disponible | 66,71 | 57,67 | Apache 2.0 | Hugging Face |
+| Lythri-Tada-4B | ~4B (no confirmado) | no disponible | 55,41 | 39,19 | no disponible | Hugging Face |
+| Gemma-4-E4B-it | no disponible | no disponible | no disponible | 44,4 | no disponible | Hugging Face |
+| Qwen3-4B | ~4B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a los datos publicados en la model card. No se dispone de informacion sobre contexto, licencia ni otros benchmarks de los modelos alternativos en la informacion proporcionada.
+La comparativa se limita a los datos publicados en la model card; no se dispone de información suficiente para comparar contexto, rendimiento completo ni licencia de los modelos alternativos.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan en la model card; al derivar de Gemma, puede heredar sesgos del modelo base, pero no hay evaluacion publicada al respecto.
-- Riesgo de alucinacion: no se cuantifica. Los resultados en GPQA Diamond (34.85) y MMLU (66.71) indican margen de error en conocimiento especializado y cientifico.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide garantizar un comportamiento fiable en contextos largos o en castellano.
-- Restricciones de licencia: la licencia es Apache 2.0, que permite uso comercial, pero el modelo deriva de google/gemma-4-E4B y deben verificarse las condiciones del modelo base y de sus terminos de uso.
-- Despliegue en produccion: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad. La ausencia de datos sobre cuantizacion, contexto y tool calling limita la planificacion de un despliegue productivo.
-- Capacidad multimodal: la etiqueta image-text-to-text sugiere entrada de imagen, pero la model card no detalla su alcance ni su calidad; no debe asumirse un rendimiento equiparable al de modelos especializados en vision.
-- Respuesta sin razonamiento: al no emplear fase de pensamiento, puede ser menos fiable en tareas que requieran deduccion compleja en comparacion con modelos que si la incluyen.
+- Sesgos conocidos: no documentados en la información proporcionada; al ser un fine-tune conversacional, puede reflejar sesgos del modelo base y de los datos de ajuste.
+- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; su orientación a respuestas directas sin fase de razonamiento puede aumentar el riesgo en tareas factuales complejas.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide garantizar un rendimiento multilingüe o conversaciones de contexto largo.
+- Rendimiento débil en SocialIQA (46,21), inferior a Tada (51,43), lo que sugiere menor capacidad en razonamiento social medido por ese benchmark.
+- Clasificación de kaomoji ligeramente inferior según el autor, como único compromiso frente a otras capacidades.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base google/gemma-4-E4B, cuyos términos pueden imponer restricciones adicionales.
+- Para producción: no se documentan cuantizaciones oficiales, soporte de tool calling ni evaluación de latencia, por lo que se requiere validación propia antes de desplegar.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Lythri/Lythri-Gala-7B
+- Modelo en Hugging Face: https://huggingface.co/Lythri/Lythri-Gala-7B
 - Perfil del autor en Hugging Face: https://huggingface.co/Lythri
 - Perfil en ModelScope: https://www.modelscope.cn/profile/Spike8086
-- Informe tecnico (Zenodo): https://zenodo.org/records/23179312
-- DOI: 10.5281/zenodo.23179311
+- Informe técnico (Zenodo): https://zenodo.org/records/23179312
+- DOI: https://doi.org/10.5281/zenodo.23179311
 - Modelo predecesor Lythri-Tada-4B: https://huggingface.co/Lythri/Lythri-Tada-4B
-- Evaluacion de OpenBMB (MiniCPM5-2B): https://huggingface.co/openbmb/MiniCPM5-2B
+- Evaluación de OpenBMB (MiniCPM5-2B): https://huggingface.co/openbmb/MiniCPM5-2B
 - EQ-Bench Slop Score: https://eqbench.com/slop-score.html
-- Modelo base google/gemma-4-E4B: https://huggingface.co/google/gemma-4-E4B

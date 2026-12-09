@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-3-Medical-JSL-WiNGPT2-SLERP-GGUF",
+  "slug": "mradermacher-llama-3-medical-jsl-wingpt2-slerp-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-3-Medical-JSL-WiNGPT2-SLERP-GGUF",
+  "created_at": "2024-12-28T13:36:34.000Z",
+  "updated_at": "2026-12-09T02:28:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:arcee-ai/Llama-3-Medical-JSL-WiNGPT2-SLERP",
+    "base_model:quantized:arcee-ai/Llama-3-Medical-JSL-WiNGPT2-SLERP",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 48,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820228480,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "arcee-ai/Llama-3-Medical-JSL-WiNGPT2-SLERP",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

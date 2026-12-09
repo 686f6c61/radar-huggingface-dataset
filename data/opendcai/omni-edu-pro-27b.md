@@ -2,78 +2,114 @@
 
 ## Resumen
 
-Omni-Edu-Pro-27B es un modelo publicado en Hugging Face por la organizacion OpenDCAI bajo el identificador `OpenDCAI/Omni-Edu-Pro-27B`. Por el nombre y el patron de publicacion, se presenta como un modelo orientado al ambito educativo ("Edu") con un tamano nominal de 27.000 millones de parametros, presumiblemente construido sobre una arquitectura transformer densa o derivado de un modelo base existente. La model card publicada no contiene mas contenido que la declaracion de licencia Apache 2.0, por lo que no hay informacion tecnica verificable sobre arquitectura, datos de entrenamiento ni capacidades.
+Omni-Edu-Pro-27B es un modelo multimodal de tipo image-text-to-text especializado en aprendizaje y ensenanza K-12, desarrollado por OpenDCAI a partir de OmniEdu-27B mediante optimizacion de politica proximal (PPO) sobre el dataset Omni-Edu-Pro. Con 27.356.728.560 parametros en precision BF16, se construye sobre la arquitectura Qwen3.5 (clase `Qwen3_5ForConditionalGeneration`) y esta disenado para resolver problemas escolares, conectar conceptos con el curriculo, diagnosticar misconceptions y ofrecer retroalimentacion pedagogica estructurada.
 
-El modelo se publico el 23 de noviembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni "likes" en Hugging Face, lo que indica que se trata de un lanzamiento muy reciente y sin validacion por parte de la comunidad. No se dispone de pipeline declarado, idiomas soportados ni resultados de evaluacion.
+El modelo forma parte de una familia de tres tamanos (4B, 9B y 27B) y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su propuesta diferencial no es solo resolver ejercicios, sino hacerlo con fundamento curricular: vincular preguntas y soluciones a estandares y prerrequisitos, identificar lagunas de comprension y generar andamiaje pedagogico en lugar de respuestas directas.
 
-La relevancia de esta ficha es, por tanto, limitada y fundamentalmente descriptiva: sirve para documentar la existencia del modelo, su licencia permisiva y la ausencia de informacion tecnica publica, de modo que cualquier equipo que considere su uso sepa que debe realizar su propia evaluacion antes de integrarlo en produccion.
+Es relevante ahora porque cubre una categoria poco atendida por los modelos generalistas: la tutoria automatica con grounding curricular y razonamiento diagnostico. Los resultados declarados por el autor lo situan por delante de sus variantes menores en practicamente todas las metricas de evaluacion, incluyendo tareas de tutoria de contexto largo como LongTutor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27B (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal Qwen3.5 (`Qwen3_5ForConditionalGeneration`) |
+| Parametros totales | 27.356.728.560 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. No se indica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco se especifican el numero de capas, la dimension del estado oculto, el mecanismo de atencion ni la estrategia de tokenizacion.
+El modelo emplea la arquitectura Qwen3.5 para generacion condicional multimodal, con un procesador (`AutoProcessor`) que prepara entradas de texto e imagen de forma conjunta. Segun la model card, incluso las conversaciones puramente textuales deben canalizarse a traves de la clase de modelo multimodal y su procesador, lo que indica un diseno unificado para ambas modalidades.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre posibles innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato objetivo es la licencia Apache 2.0 declarada en el repositorio.
+El entrenamiento parte de OmniEdu-27B y aplica PPO (optimizacion de politica proximal) utilizando el dataset Omni-Edu-Pro, un corpus orientado a tareas educativas. La model card no detalla el volumen de tokens, la composicion exacta del dataset ni si hubo etapas adicionales de SFT o DPO. Tampoco se especifican innovaciones tecnicas como decodificacion especulativa o atencion lineal. El template de chat debe formatearse con `enable_thinking=False`, lo que sugiere que el modelo base dispone de un modo de razonamiento que en esta variante se desactiva por defecto.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- Se desconoce si soporta generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre uso en agentes o razonamiento multi-paso.
-- No se especifican los idiomas soportados.
-- No se confirma la existencia de modos especiales como "thinking mode", vision o audio.
+- Competencia por asignaturas: resolucion de problemas K-12 en multiples materias y formatos de entrada (texto e imagen).
+- Grounding curricular: vinculacion de preguntas, conceptos y soluciones con estandares curriculares y prerrequisitos.
+- Razonamiento diagnostico: identificacion de misconceptions y lagunas en la comprension del estudiante.
+- Soporte pedagogico: generacion de retroalimentacion dirigida, preguntas guia, explicaciones y andamiaje.
+- Entrada multimodal: procesamiento de imagenes de enunciados junto con texto.
+- Conversacion multi-turno mediante template de chat.
+- Modo thinking configurable (desactivado por defecto con `enable_thinking=False`).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que no se han publicado capacidades ni evaluaciones, los siguientes casos son hipoteticos y requieren validacion previa por parte del equipo que los adopte:
-
-- Asistencia educativa conversacional: si el modelo cumple su proposito nominal ("Edu"), podria emplearse en tutoria automatizada multi-turno, aunque la ausencia de datos sobre contexto maximo impide confirmar su idoneidad para dialogos largos.
-- Generacion de material didactico: podria utilizarse para redactar ejercicios, resumenes o explicaciones, siempre que se valide la calidad y la ausencia de sesgos mediante pruebas propias.
-- Evaluacion automatica de respuestas abiertas: requeriria un prompt bien disenado y una fase de calibracion contra respuestas humanas, dado que no hay benchmarks publicados.
-- Prototipado interno: al tener licencia Apache 2.0, puede desplegarse en entornos de investigacion sin restricciones de uso comercial declaradas, lo que facilita experimentacion temprana.
-- Fine-tuning especifico de dominio: la licencia permisiva permite ajustar el modelo sobre corpus propios, aunque se desconoce el formato de pesos y, por tanto, la facilidad de conversion a herramientas como PEFT o Unsloth.
-- Despliegue en infraestructura propia: si los pesos estan en safetensors, podria servirse con vLLM o TGI en GPUs de 80 GB, pero esto no esta confirmado.
+- Tutoria de matematicas con diagnostico: el modelo puede recibir un enunciado y la respuesta erronea de un estudiante, identificar el misconception concreto y devolver una pregunta guia antes de la explicacion completa, tal como se muestra en el ejemplo de la model card.
+- Correccion de deberes con imagenes: un estudiante fotografia un ejercicio manuscrito o impreso; el modelo procesa la imagen y genera una solucion paso a paso con justificacion curricular.
+- Asistente para profesores: generacion de material de refuerzo alineado con estandares curriculares y prerrequisitos, util para planificar secuencias didacticas.
+- Evaluacion formativa automatizada: analisis de respuestas abiertas para detectar lagunas de comprension y emitir retroalimentacion individualizada.
+- Plataformas de aprendizaje adaptativo: integracion via API compatible con OpenAI (desplegable con vLLM) para servir conversaciones de tutoria multi-turno con contexto largo.
+- Investigacion educativa: evaluacion de modelos en tareas de grounding curricular y tutoria, con pesos abiertos y licencia permisiva para reproducir experimentos.
+- Soporte multilingue en el aula: no disponible en la informacion proporcionada; requiere validacion previa antes de desplegarlo en entornos no anglosajones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor (porcentajes; LongTutor-T en escala 1-5). La columna del modelo evaluado es OmniEdu-27B-Pro.
+
+| Metrica | OmniEdu-4B-Pro | OmniEdu-9B-Pro | OmniEdu-27B-Pro |
+|---|---:|---:|---:|
+| K12-Bench EM | 60,26 | 61,41 | 64,53 |
+| K12-Bench F1 | 73,28 | 75,17 | 77,63 |
+| MathFish Acc. | 84,61 | 84,20 | 86,60 |
+| EDUMATH MaC | 88,00 | 92,39 | 93,50 |
+| GAOKAO-Bench Full | 90,87 | 93,73 | 97,40 |
+| EXAMS-V | 61,63 | 67,00 | 69,71 |
+| MDK12-Bench Full | 58,82 | 62,07 | 67,76 |
+| MathTutor-S | 93,37 | 88,95 | 90,06 |
+| MathTutor-SH | 93,62 | 87,23 | 91,49 |
+| MathTutor Overall | 92,33 | 91,01 | 92,76 |
+| TutorBench | 51,07 | 53,16 | 59,69 |
+| LongTutor-E | 67,45 | 68,30 | 78,41 |
+| LongTutor-T | 2,34 | 2,55 | 2,96 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 27B, en FP16 se requeririan aproximadamente 54 GB de VRAM solo para pesos; en cuantizacion de 8 bits, unos 27 GB; en 4 bits, unos 14-16 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponibles. Por tamano, un modelo denso de 27B en FP16 encajaria en A100 80 GB o H100 80 GB; en cuantizacion 4 bits podria caber en RTX 4090 (24 GB) o RTX 3090.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones de 4 u 8 bits si los pesos se publican en formatos compatibles (GGUF, AWQ, GPTQ), extremo no confirmado.
-- Opciones de despliegue: no disponibles. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 55 GB solo para pesos, mas memoria para el procesador visual, cache KV y activaciones; en la practica requiere del orden de 60-70 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU con paralelismo tensorial.
+- Consumer GPU: no cabe en una sola GPU de consumo en BF16. Con cuantizacion a 8 bits o 4 bits podria aproximarse a 16-24 GB, pero no se han publicado pesos cuantizados oficiales ni se confirman tipos de cuantizacion soportados.
+- Opciones de despliegue: Transformers con `device_map="auto"` (ejemplo oficial), vLLM con API compatible con OpenAI (ejemplo en el repositorio del proyecto). Soporte de llama.cpp, Ollama o TGI: no disponible en la informacion proporcionada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y la ausencia de datos tecnicos del modelo impide establecer una comparacion rigurosa con alternativas de tamano similar.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Omni-Edu-Pro-27B | 27,36B | no disponible | Tutoria K-12 multimodal con grounding curricular | Apache 2.0 | Hugging Face |
+| Omni-Edu-Pro-9B | no disponible | no disponible | Misma familia, menor tamano | Apache 2.0 | Hugging Face |
+| Omni-Edu-Pro-4B | no disponible | no disponible | Misma familia, menor tamano | Apache 2.0 | Hugging Face |
+| Modelos generalistas multimodales de ~27B | no disponible | no disponible | Proposito general | variable | no disponible |
+
+La comparativa con alternativas fuera de la familia Omni-Edu no esta disponible en la informacion proporcionada, ya que la model card solo reporta resultados frente a las variantes 4B y 9B del mismo proyecto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos de entrenamiento ni evaluaciones, lo que impide valorar su calidad de forma objetiva.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir documentacion sobre ajuste o alineamiento.
-- Sesgos desconocidos: al no documentarse la composicion del corpus, no es posible anticipar sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: se desconoce si el modelo esta optimizado para castellano o para otros idiomas.
-- Contexto maximo desconocido: no se puede garantizar el rendimiento en conversaciones o documentos largos.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el cumplimiento normativo y la calidad del resultado.
-- Sin validacion comunitaria: cero descargas y cero "likes" en el momento de la publicacion, lo que sugiere ausencia de pruebas independientes.
-- No apto para produccion sin evaluacion previa: cualquier integracion deberia ir precedida de una bateria de pruebas propia (calidad, sesgos, robustez, latencia).
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; la model card exige revision humana de soluciones y material instruccional antes de su uso con estudiantes.
+- Cobertura idiomatica no declarada: no se especifican idiomas soportados, por lo que el rendimiento fuera del ingles o del chino (idiomas dominantes en los benchmarks citados) debe validarse empiricamente.
+- Longitud de contexto no documentada: limita la planificacion de despliegues con conversaciones o documentos largos.
+- Sin datos de cuantizacion: no hay pesos GGUF ni AWQ/GPTQ oficiales, lo que complica el despliegue en hardware de consumo.
+- Uso previsto acotado: investigacion educativa, herramientas de asistencia al profesorado y aplicaciones de apoyo al aprendizaje; no debe usarse como sustituto de la supervision docente.
+- El template de chat requiere `enable_thinking=False`; alterar este ajuste puede degradar la calidad de las respuestas.
+- Resultados de benchmarks declarados por el autor, sin verificacion independiente en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-27B
+- Modelo en Hugging Face: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-27B
+- Paper: https://arxiv.org/abs/2609.23088
+- Pagina del proyecto: https://haolpku.github.io/Omni-Edu/
+- Repositorio GitHub: https://github.com/haolpku/Omni-Edu
+- Dataset: https://huggingface.co/datasets/lhpku20010120/Omni-Edu-Pro
+- Coleccion de modelos: https://huggingface.co/collections/OpenDCAI/omniedu-pro
+- Modelo base: https://huggingface.co/lhpku20010120/Omni-Edu-27B
+- Variante 4B: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-4B
+- Variante 9B: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-9B
+- Documentacion de Qwen3.5 en Transformers: https://huggingface.co/docs/transformers/model_doc/qwen3_5

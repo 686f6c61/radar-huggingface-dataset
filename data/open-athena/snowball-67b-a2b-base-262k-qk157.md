@@ -2,79 +2,91 @@
 
 ## Resumen
 
-El modelo Snowball 67B-A2B es un modelo de lenguaje base de tipo MoE publicado por open-athena. Tiene 67.078.882.816 parámetros totales, de los cuales aproximadamente 2.000 millones se activan por token. Se trata de un export en BF16 del paso 157.000 de un experimento de la comunidad marin orientado a comparar estrategias de contexto largo. En ese paso se extendió la ventana de contexto de 156.000 a 157.000 tokens con un factor qk_mult de 1.57, alcanzando una longitud máxima de 262.144 tokens. La arquitectura incluye 26 capas, 256 expertos con selección de cuatro por token, cinco KV heads y un vocabulario de 128.256 tokens. El checkpoint está pensado para continuaciones de texto y como base para ajuste fino, no para uso directo en conversación. Requiere el fork de vLLM de la comunidad marin, ya que implementa la clase GrugMoeForCausalLM.
+Snowball 67B-A2B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por open-athena dentro del ecosistema Marin. Se trata de un checkpoint base (sin ajuste de instrucciones) exportado en BF16 en el paso 157.000 de un experimento de comparación de contexto largo, en el que se extendió la ventana de contexto hasta 262.144 tokens durante los últimos mil pasos de entrenamiento con un factor de escalado de atención QK de 1,57.
 
-## Especificaciones técnicas
+El modelo cuenta con 67.078.882.816 parámetros totales y aproximadamente 2.000 millones de parámetros activos por token, distribuidos en 26 capas con 256 expertos y cuatro expertos seleccionados por token. El vocabulario es de 128.256 tokens. Su relevancia actual reside en que documenta de forma abierta el efecto de extender el contexto de un MoE de gran tamaño mediante ajustes de QK, un área con pocos checkpoints públicos verificables.
 
-| Parámetro | Valor |
+Al ser un modelo base, no está pensado para seguir instrucciones ni para conversación directa: debe utilizarse mediante completado de texto. Además, requiere el fork de vLLM mantenido por Marin para registrar la arquitectura `GrugMoeForCausalLM`, lo que condiciona su despliegue en producción.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (GrugMoeForCausalLM / grug_moe) |
-| Parámetros totales | 67.078.882.816 |
-| Parámetros activos | ~2.000.000.000 por token |
+| Arquitectura | Transformer MoE (GrugMoeForCausalLM / grug_moe), 26 capas, 256 expertos, 4 activos por token |
+| Parametros totales | 67.078.882.816 |
+| Parametros activos | Aproximadamente 2.000 millones por token |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | No disponible; el checkpoint se publica únicamente en BF16 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (solo se publica exportacion BF16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (BF16) |
+| Cabezas KV | 5 |
+| Vocabulario | 128.256 tokens |
+| Factor QK | 1,57 |
+| Tamano del repositorio | 134,2 GB |
+| Paso de entrenamiento | 157.000 |
+| Libreria de inferencia | vLLM (fork de Marin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa una arquitectura de mezcla de expertos (MoE) con 256 expertos y una activación de cuatro expertos por token, lo que da lugar a unos 2B parámetros activos de un total de 67B. Tiene 26 capas transformadoras y cinco KV heads, según la información de la model card. El checkpoint es un export BF16 del paso 157.000 de un run descrito en el issue 8977 del repositorio marin. En ese run se extendió el contexto de 156.000 a 157.000 tokens mediante un incremento del factor qk_mult a 1.57, manteniendo el mismo muestreo de documentos para contexto largo. No se han publicado detalles sobre los datos de entrenamiento, número de tokens, composición del dataset ni procesos como RLHF o DPO. Se trata de un modelo base sin ajuste por instrucciones.
+El modelo es un transformer de mezcla de expertos con 26 capas, 256 expertos y enrutamiento de cuatro expertos por token, lo que da un ratio de activación muy bajo (aproximadamente 2B de 67B parámetros). Dispone de cinco cabezas KV, un detalle que condiciona la estrategia de paralelismo: la configuración de servicio documentada usa ocho GPU H100 con paralelismo tensorial 1, paralelismo de datos 8 y paralelismo de expertos.
+
+El entrenamiento corresponde al paso 157.000 del experimento de comparación de contexto largo de Marin. Entre los pasos 156.000 y 157.000 se extendió la ventana de contexto hasta 262.144 tokens aplicando un factor de escalado QK de 1,57, manteniendo sin cambios el muestreo de documentos de contexto largo. El exportador aplica los sesgos pendientes del router QB antes de la conversión y excluye el estado del optimizador. No se documenta en la información disponible el volumen total de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; al ser un modelo base, no se espera ajuste por preferencias.
 
 ## Capacidades
 
-- Generación de texto en modo continuaciones: al ser un modelo base, se utiliza con completions de texto y no con plantillas de chat.
-- Ventana de contexto ampliada: soporta 262.144 tokens, lo que permite procesar documentos muy extensos en una sola pasada.
-- Eficiencia computacional del MoE: a pesar de sus 67B de parámetros, solo ~2B se activan por token, reduciendo el coste de cálculo durante la inferencia.
-- Preparado para ajuste fino: el modelo base puede adaptarse posteriormente a instrucciones o a dominios específicos.
-- Sin soporte declarado para tool calling, agentes, visión o audio en la información disponible.
-- Monolingüe: los metadatos y la model card solo contemplan el idioma inglés.
+- Generación de texto por completado, sin plantilla de instrucciones efectiva: la plantilla de chat incluida en el tokenizador no indica ajuste de instrucciones.
+- Procesamiento de contextos muy largos de hasta 262.144 tokens, útil para documentos extensos y tareas de recuperación en contexto.
+- Capacidad multilingüe limitada al inglés según la model card.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso nativo.
+- No se documenta modo de razonamiento explícito, visión ni audio.
+- Capacidad de código y matemáticas no verificada en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre extensión de contexto: el modelo resulta útil para probar el efecto del factor qk_mult en ventanas de 262k tokens, comparando la coherencia entre tramos largos del texto.
-- Fine-tuning para tareas específicas: al ser un modelo base, puede ajustarse con datasets de instrucciones o de dominio para construir asistentes especializados en inglés.
-- Procesamiento de documentos largos: permite leer informes técnicos, legales o administrativos completos sin fragmentarlos.
-- Generación de contenido extenso: sirve para continuar artículos, relatos o guiones largos en inglés, manteniendo un contexto amplio.
-- Evaluación de arquitecturas MoE: puede utilizarse en estudios comparativos sobre el equilibrio entre activación de parámetros y capacidad total en modelos con 256 expertos.
-- Benchmark de despliegue distribuido: al requerir un fork de vLLM, es adecuado para experimentar con configuraciones de tensor parallelism, data parallelism y expert parallelism en clústeres de GPUs de datos.
+- Análisis de documentación técnica extensa: con 262.144 tokens de contexto, el modelo puede procesar manuales completos o bases de código de gran tamaño en una sola pasada y generar resúmenes o continuaciones coherentes con el material completo.
+- Investigación sobre contexto largo: sirve como checkpoint de referencia para estudiar el efecto del factor QK (1,57 frente a 1,75) en tareas de recuperación y comprensión de documentos largos.
+- Generación de texto asistida en dominios técnicos: al ser un modelo base, encaja en pipelines de completado donde se proporciona un prefijo de contexto y se espera continuación, por ejemplo en documentación interna o borradores técnicos.
+- Evaluación comparativa de arquitecturas MoE: su ratio de activación de 2B sobre 67B permite medir el equilibrio entre coste de inferencia y calidad frente a modelos densos del mismo tamaño.
+- Base para ajuste fino posterior: al publicarse en BF16 con manifiesto de exportación y sumas de verificación, es un punto de partida adecuado para SFT o DPO en tareas específicas de inglés.
+- Experimentación en infraestructura de servicio: el checkpoint valida la integración de `GrugMoeForCausalLM` en el fork de vLLM de Marin, por lo que resulta útil para probar configuraciones de paralelismo de expertos en clústeres de ocho H100.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El model card menciona un registro de serving y evaluation para los exports con QK 1.57 y 1.75, pero no incluye cifras concretas de rendimiento. Además, el propio autor indica que no se ha ejecutado una prueba de paridad numérica ni de generación en esta subida, por lo que solo se han validado nombres de tensores, dtype, config, tamaños y sumas SHA-256.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que esta subida valida nombres de tensores, dtype BF16, configuración, tamaños y sumas de verificación SHA-256, pero que no se ha ejecutado ninguna prueba nueva de generación ni de paridad numérica para este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, el checkpoint ocupa 134.2 GB. Para inferencia hay que añadir el overhead de las activaciones y la caché KV, por lo que se necesitan al menos 134 GB de VRAM disponibles.
-- GPU recomendadas: la configuración de servicio descrita usa ocho GPUs H100, con tensor parallelism 1, data parallelism 8 y expert parallelism.
-- Consumo: no es viable en una GPU de consumo. Se requiere un clúster de GPUs de centro de datos.
-- Opciones de despliegue: es necesario usar el fork de vLLM de la comunidad marin. No se mencionan alternativas como llama.cpp, TGI u Ollama.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada en BF16: aproximadamente 134 GB solo para pesos, más memoria para caché KV y activaciones; se recomienda un mínimo de 8 GPU de 80 GB.
+- Configuración de referencia: ocho H100, paralelismo tensorial 1, paralelismo de datos 8 y paralelismo de expertos, condicionado por las cinco cabezas KV.
+- GPU consumer: no cabe en GPU de consumo en BF16. No se documentan cuantizaciones GGUF ni versiones INT4/INT8, por lo que no puede confirmarse su viabilidad en RTX 4090 o similares.
+- Opciones de despliegue: exclusivamente el fork de vLLM de Marin, que registra la arquitectura `GrugMoeForCausalLM` / `grug_moe`. No se documenta compatibilidad con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Snowball 67B-A2B | 67.078.882.816 | ~2B | 262.144 | openmdw-1.1 | Limitada al fork de vLLM de marin |
-| Mixtral 8x7B | 46.7B | 12.9B | 32.768 | Apache 2.0 | Amplia (transformers, vLLM, llama.cpp) |
-| Qwen2-57B-A14B | 57B | 14B | 32.768 (ampliable) | Apache 2.0 | Amplia (transformers, vLLM, etc.) |
+| Snowball 67B-A2B | 67,1B | ~2B | 262.144 | openmdw-1.1 | Hugging Face, requiere fork de vLLM |
+| Modelos MoE abiertos de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de resultados de benchmarks para comparar el rendimiento; los datos de las alternativas se ofrecen solo como referencia de especificaciones.
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones verificadas de modelos alternativos de la misma categoría, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin instrucciones: la model card advierte de que el chat template del tokenizer no indica ajuste por instrucciones, por lo que no debe usarse para conversación directa.
-- Falta de validación funcional: el autor declara que no se ha ejecutado una prueba de paridad numérica ni de generación para este export concreto.
-- Monolingüe: solo está soportado el inglés, lo que limita su uso en otros idiomas.
-- Licencia no estándar: openmdw-1.1 no es una licencia común; conviene revisar sus términos antes de usarlo en productos comerciales.
-- Dependencia del fork de vLLM: el modelo solo puede servirse con la implementación de grug_moe del repositorio marin, lo que complica su portabilidad.
-- Contexto muy largo: no se especifica la degradación esperada más allá de ciertas longitudes; la calidad podría reducirse en los tramos finales de la ventana.
-- Sin benchmarks publicados: el rendimiento real frente a modelos similares es desconocido.
-- Riesgo de alucinación: al ser un modelo de generación libre, puede producir contenido plausible pero incorrecto.
+- Modelo base sin ajuste de instrucciones: no debe usarse directamente en aplicaciones conversacionales sin un ajuste posterior.
+- Idiomas: solo se declara inglés; el rendimiento en castellano no está verificado y probablemente sea deficiente.
+- Riesgo de alucinación inherente a un modelo base entrenado principalmente para completado de texto.
+- Sesgos: no se documenta ninguna evaluación de sesgos ni de seguridad en la información disponible.
+- Licencia openmdw-1.1: deben revisarse sus términos antes de un uso comercial; la model card no detalla restricciones específicas más allá de la obligación de cumplir la legislación aplicable.
+- Dependencia de infraestructura: requiere un fork específico de vLLM y una configuración de ocho H100, lo que limita su portabilidad.
+- Validación limitada: no se ha ejecutado prueba de paridad numérica ni de generación para esta subida concreta.
+- Sin cuantizaciones publicadas: no hay versiones GGUF ni de menor precisión que faciliten el despliegue en hardware reducido.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/open-athena/snowball-67b-a2b-base-262k-qk157
-- Issue del experimento de contexto largo: https://github.com/marin-community/marin/issues/8977
-- Fork de vLLM requerido: https://github.com/marin-community/vllm
-- Registro de serving y evaluation: https://github.com/marin-community/marin/issues/8702
+- Modelo en Hugging Face: https://huggingface.co/open-athena/snowball-67b-a2b-base-262k-qk157
+- Issue del experimento de comparación de contexto largo: https://github.com/marin-community/marin/issues/8977
+- Registro de servicio y evaluación (QK 1,57 y 1,75): https://github.com/marin-community/marin/issues/8702
+- Fork de vLLM de Marin: https://github.com/marin-community/vllm

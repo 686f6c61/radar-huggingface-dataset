@@ -76,31 +76,5 @@
       "value": 65.23
     }
   ],
-  "sources": [
-    {
-      "title": "dronefreak/GC10-DET at main - Hugging Face",
-      "url": "https://huggingface.co/datasets/dronefreak/GC10-DET/tree/main",
-      "snippet": "Datasets: dronefreak / GC10-DET Like 0 Tasks: Object Detection Modalities: Image Text Formats: json Languages: English Size: 1K - 10K Tags: object-detection industrial surface-defect-detection metallic-surface quality-inspection computer-vision + 2 Libraries: Datasets pandas Polars + 1 License: cc-by-4. Dataset card Data Studio FilesFiles and versions xet Community main GC10-DET 965 MB 1 ..."
-    },
-    {
-      "title": "dronefreak (Saumya Saksena) - Hugging Face",
-      "url": "https://huggingface.co/dronefreak",
-      "snippet": "Computer Vision, Deep Learning, Image Restoration, Image De-noising, LLMs, RAG, Image Classification, Image Segmentation, EEG Classification, Signal Processing, PPG, BCI"
-    },
-    {
-      "title": "dronefreak/dji-tello-object-detection-segmentation - GitHub",
-      "url": "https://github.com/dronefreak/dji-tello-object-detection-segmentation/tree/master",
-      "snippet": "Modern, modular instance segmentation and object detection for DJI Tello drones. Complete rewrite with SOTA models, clean architecture, and actual performance ..."
-    },
-    {
-      "title": "GitHub - dronefreak/DetectionBench",
-      "url": "https://github.com/dronefreak/DetectionBench",
-      "snippet": "Every model, regardless of family, also gets hardware profiling (latency, FPS, VRAM, parameters, FLOPs) via detectionbench-benchmark and per-class metrics via detectionbench-evaluate."
-    },
-    {
-      "title": "YOLOv8 Models by Ultralytics",
-      "url": "https://platform.ultralytics.com/ultralytics/yolov8",
-      "snippet": "Released January 2023. Proven and widely adopted with extensive community support. Introduced the unified Python API and CLI that became the Ultralytics standard."
-    }
-  ]
+  "sources": []
 }

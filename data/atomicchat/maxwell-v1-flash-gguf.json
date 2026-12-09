@@ -29,12 +29,12 @@
     "imatrix"
   ],
   "likes": 31,
-  "downloads_30d": 25058,
+  "downloads_30d": 25254,
   "trending_score": 10,
   "parameters": 35970737539,
   "parameters_human": "35.97B",
-  "storage_bytes": 281539525696,
-  "storage_human": "281.5 GB",
+  "storage_bytes": 233453195296,
+  "storage_human": "233.5 GB",
   "context_length": 524288,
   "base_model": "maxwell-model/Maxwell-V1-Flash",
   "formats": [

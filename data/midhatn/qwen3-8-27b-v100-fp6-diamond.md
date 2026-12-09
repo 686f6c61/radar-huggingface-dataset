@@ -2,102 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-27B-V100-FP6-Diamond es una cuantizacion multimodal del modelo base Qwen/Qwen3.8-27B, publicada por el usuario MidhatN. Su proposito no es ofrecer un modelo nuevo, sino un checkpoint comprimido (~22,3 GiB frente a los ~51,7 GiB en BF16, una reduccion de 2,32x) disenado especificamente para GPUs NVIDIA con Tensor Cores anteriores a FP8: Volta (SM70), Turing (SM75), Ampere (SM80) y Ada consumer (SM86). Esto incluye tarjetas como V100, A100, A30, RTX 3090, A40, A6000, A10 y A5000, que no disponen de soporte nativo para FP8 y quedan fuera de muchas cuantizaciones modernas pensadas para Hopper o Blackwell.
+Qwen3.8-27B-V100-FP6-Diamond es una cuantización multimodal del modelo Qwen/Qwen3.8-27B publicada por el usuario MidhatN en Hugging Face. Su objetivo es hacer viable la inferencia de un modelo de gran tamano en GPUs NVIDIA anteriores a la introduccion de los Tensor Cores FP8, es decir, arquitecturas Volta (SM70), Turing (SM75), Ampere (SM80) y RTX 3090/A40/A6000 (SM86). Para ello combina dos esquemas de cuantizacion propietarios: planos de bits FP6 (E2M3) con grupo de 64 para las proyecciones lineales de atencion y MLP, e INT8 con grupo de 64 para las proyecciones mas sensibles.
 
-El checkpoint combina dos esquemas de cuantizacion: 288 tensores en formato propietario "V100-FP6 (E2M3, g=64)" para las proyecciones lineales principales y 66 tensores en INT8 con grupo de 64 para las proyecciones mas sensibles (out_proj de atencion lineal y self-attention, embeddings y lm_head permutado con FR-Spec). El encoder de vision se conserva integramente en FP16/FP32, sin perdida de cuantizacion. El repositorio incluye ademas dos drafters de decodificacion especulativa (DFlash2 en FP6 y en FP8-E4M3), un codec de referencia en Python y los informes de evaluacion.
+El resultado es un repositorio de 51,4 GB que contiene 6 shards unificados de 22,31 GiB (frente a 51,7 GiB en BF16, una reduccion de 2,32 veces), con el codificador de vision completo en FP16/FP32 sin cuantizar y con los drafter especulativos DFlash2 co-cuantizados. El modelo declara una perplexity de 4,7339 y una caida relativa de 0,243 por ciento frente a BF16, con un 97,71 por ciento de acuerdo en el argmax top-1.
 
-La relevancia actual del modelo radica en su enfoque de despliegue: esta pensado para ejecutarse con voltasm, un runtime propio escrito en ensamblador NASM que no depende de libc, libcuda, cuBLAS ni NCCL. Segun la model card, el checkpoint cabe en una unica A100-40GB o en dos V100-16GB con paralelismo tensorial, y ofrece soporte de contexto de 256K con KV cache cuantizada. Es, en la practica, una propuesta de ingenieria de sistemas orientada a reutilizar hardware Volta y Turing en cargas multimodales de gran contexto.
+La relevancia actual del modelo radica en que permite ejecutar un modelo multimodal de gran contexto (256K tokens) en hardware que de otro modo quedaria excluido de los flujos de trabajo modernos, mediante el runtime propietario voltasm, que no depende de bibliotecas externas. Esta pensado para despliegues en 2x V100-16GB con NVLink (TP=2) o en 1x V100-32GB con modo single-card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + vision), familia Qwen3.5 segun tags; incluye atencion lineal y self-attention, capas MTP |
-| Parametros totales | 10.071.885.552 (10,07 mil millones, dato real de safetensors; el nombre comercial "27B" no coincide con el recuento) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (256K), verificado con prueba needle-in-a-haystack |
-| Tipos de cuantizacion | V100-FP6 (E2M3, g=64, escala FP16) en 288 tensores; INT8 simetrico (g=64) en 66 tensores; FP16/FP32 intacto en vision encoder, in_proj_a/b, conv1d, A_log, dt_bias, RMSNorm, mtp y tokenizer |
+| Arquitectura | Transformer multimodal con atencion lineal hibrida y multi-token prediction (MTP); derivada de Qwen3.8-27B |
+| Parametros totales | 10.071.885.552 (segun safetensors); el nombre comercial indica 27B, discrepancia no aclarada en la informacion disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 256K tokens (declarado en la model card) |
+| Tipos de cuantizacion | FP6 (E2M3, g=64) para 288 tensores lineales; INT8 (g=64) para 66 tensores sensibles; FP16/FP32 para vision encoder, RMSNorm, conv1d, MTP y tokenizer |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato propietario "diamond-vfp6-v1"); drafters en FP6 y FP8-E4M3 |
+| Formato de pesos | safetensors (formato diamond-vfp6-v2, compatible con v1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion post-entrenamiento del checkpoint Qwen/Qwen3.8-27B, no un modelo entrenado desde cero. La arquitectura subyacente combina capas de atencion lineal (con proyecciones in_proj_qkvz, in_proj_a/b, conv1d y parametros A_log/dt_bias propios de un mecanismo de tipo SSM/linear attention) con capas de self-attention clasica, mas un bloque MTP (multi-token prediction) y un encoder de vision. Los tags indican la familia qwen3_5 y capacidades multimodales (vision).
+El modelo base Qwen3.8-27B emplea una arquitectura transformer con atencion lineal hibrida (linear_attn y self_attn combinadas) y un modulo de multi-token prediction (MTP) con 15 tensores dedicados. La cuantizacion de MidhatN preserva intactos los tensores de normalizacion RMSNorm, las convoluciones conv1d, los parametros A_log y dt_bias de la atencion lineal, asi como las tablas de permutacion fr_spec y los ficheros de tokenizer originales. El codificador de vision (model.visual.*) mantiene sus 333 tensores en FP16/FP32 con una similitud coseno de 0,9999997839 frente al mmproj-F16.gguf independiente.
 
-La innovacion tecnica del checkpoint es el esquema de cuantizacion "V100-FP6 Diamond": un formato E2M3 con grupo de 64 y escala FP16, organizado en bitplanes "Distance-8 {s, m0}" sin huecos, aplicado a las proyecciones de mayor tamano. Las proyecciones mas sensibles a la cuantizacion (salidas de atencion, embeddings y lm_head) se mantienen en INT8 con grupo de 64 y escala FP16 simetrica; el lm_head se permuta con FR-Spec para mejorar la decodificacion especulativa. El encoder de vision se conserva en FP16/FP32 (333 de 333 tensores), con una similitud coseno de 0,9999997839 frente al mmproj-F16.gguf independiente. No se documentan datos de entrenamiento, numero de tokens ni procesos de RLHF/DPO, ya que se trata de una conversion del modelo base.
+La innovacion principal es el esquema Diamond v2, que combina planos de bits FP6 con distancia 8 {s, m0} sin huecos para las proyecciones de atencion y MLP, e INT8 con desplazamiento binario (0x4800 - 9.0h, scale_shift=128.0) para las proyecciones de salida y el lm_head permutado con FR-Spec. Ademas, se incluyen drafter especulativos DFlash2 co-cuantizados para decodificacion especulativa sin perdida. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el proceso de RLHF/DPO del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo de ~10 mil millones de parametros con contexto de hasta 262.144 tokens.
-- Procesamiento multimodal de imagenes: el encoder de vision se incluye intacto en FP16/FP32 y admite entrada via flag --image (formato PPM binario P6).
-- Decodificacion especulativa sin perdida mediante drafters DFlash2 (FP6 primario de 1,431 GiB y FP8-E4M3 de 1,798 GiB), con verificacion bit-exacta reportada de 128/128.
-- Soporte de contexto largo real: prueba needle-in-a-haystack superada a 256K con KV cache en Q8 y RoPE en FP64.
-- Ejecucion con el runtime voltasm, que segun la model card no depende de libc, libcuda, cuBLAS ni NCCL.
-- Capacidades de tool calling, function calling, agentes o thinking mode: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible.
+- Generacion de texto y razonamiento multi-dominio (codigo, matematicas, ciencias naturales y razonamiento duro), segun los benchmarks declarados por el autor.
+- Procesamiento multimodal image-text-to-text: el codificador de vision se mantiene sin cuantizar, por lo que conserva las capacidades visuales del modelo base.
+- Contexto largo de hasta 256K tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Decodificacion especulativa sin perdida mediante los drafter DFlash2 co-cuantizados, que aceleran la generacion.
+- Multi-token prediction (MTP) para mejorar el throughput en generacion autoregresiva.
+- Soporte de modo thinking y no-thinking (la model card menciona 89/102 en no-think y 33/40 en think), aunque no se detalla el mecanismo exacto de activacion.
+- Tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Inferencia en GPUs Volta o Turing existentes: el checkpoint de 22,3 GiB permite ejecutar un modelo multimodal de gran contexto en una V100-32GB o en dos V100-16GB con TP=2 (11,5 GiB por GPU), reutilizando hardware que quedaria excluido de cuantizaciones FP8 o de modelos mas grandes.
-- Analisis de documentos largos con imagenes: la ventana de 262.144 tokens combinada con vision permite procesar contratos, informes o manuales con figuras y tablas, resumiendo o extrayendo informacion en una sola pasada.
-- Extraccion de texto y codigo desde capturas o diagramas: el flag --image con ViT en FP16 permite hacer OCR verbatim de lineas de codigo o texto en imagenes, util en pipelines de digitalizacion.
-- Generacion de codigo asistida de baja latencia: con DFlash2 y FR-Spec 64k la model card reporta hasta 489,31 tok/s en prefill de codigo, adecuado para autocompletado interactivo en entornos con GPUs Ampere consumer.
-- Despliegue en estaciones de trabajo con RTX 3090, A5000 o A10: el tamano de 22,3 GiB encaja en 24 GB de VRAM, permitiendo servir un modelo multimodal local sin depender de la nube.
-- Investigacion en cuantizacion y decodificacion especulativa: el repositorio incluye vfp6_codec.py (decoder bit-exacto sin dependencias) e informes JSON de evaluacion, utiles para reproducir y auditar los resultados de compresion.
-- Sustitucion de llama.cpp en entornos Volta: segun la model card, el modelo ofrece 1,84x en generacion pura y hasta 11,6x con decodificacion especulativa frente a llama.cpp en la misma configuracion Dual V100.
+- Inferencia en infraestructura legacy con GPUs Volta o Turing: el modelo esta disenado especificamente para V100-16GB en configuracion TP=2 con NVLink o V100-32GB en modo single-card, lo que permite reutilizar hardware anterior a FP8 sin sustituirlo.
+- Analisis de documentos largos con contexto de 256K tokens: util para revision de contratos, expedientes o bases de conocimiento extensas donde el modelo puede mantener el contexto completo sin truncamiento.
+- Procesamiento de imagenes y texto combinados: al conservar el vision encoder en FP16, puede emplearse en tareas de descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados y respuesta a preguntas visuales.
+- Razonamiento matematico y cientifico: los benchmarks declarados muestran un 68,89 por ciento en matematicas y un 26,67 por ciento en ciencias naturales (R0), lo que lo hace adecuado para asistencia en calculo y resolucion de problemas cuantitativos, con cautela en el dominio cientifico.
+- Generacion de codigo en entornos con restricciones de hardware: con un 60 por ciento de acierto en codigo (R0) y 66,67 por ciento (R3), puede integrarse en asistentes de programacion o pipelines de revision automatizada en infraestructura V100.
+- Despliegue con runtime sin dependencias: el runtime voltasm permite ejecutar el modelo sin bibliotecas externas, lo que simplifica el empaquetado en entornos aislados o con requisitos de seguridad estrictos.
+- Evaluacion comparativa de tecnicas de cuantizacion: util para investigadores que quieran medir el impacto de FP6 e INT8 con grupo de 64 frente a BF16 en tareas de razonamiento y vision.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card y corresponden a Dual Tesla V100-SXM2-16GB (SM70, TP=2) con el runtime voltasm.
+Datos declarados por el autor del modelo (no verificados):
 
-| Carga de trabajo | Rendimiento | VRAM pico/GPU | Comparacion |
-|---|---:|---:|---|
-| pp512 prefill (HMMA.884 fusionado) | 3.566,18 tok/s | 11.812 MiB | 92,4% del techo cuBLAS 12.9.2 FP16 en Dual V100; -2,87 GiB/GPU frente a UD-Q5_K_M |
-| tg128 puro (B=1, p0 / plen=4.061) | 77,45 tok/s (73,53 @ 4.061) | 11.812 MiB | 1,84x llama.cpp (42,22 tok/s) |
-| DFlash2 sin perdida (p0, --frspec off) | 296,94 tok/s | 12.668 MiB | 7,03x llama.cpp; 128/128 bit-exact |
-| DFlash2 sin perdida (p4 codigo, --frspec 64k) | 461,24-489,31 tok/s | 12.668 MiB | hasta 11,6x llama.cpp; 128/128 bit-exact |
-| Needle recall a 256K (plen=4.231) | PASS (63194) | 15.767 MiB | 617 MiB/GPU de margen con --kv-q8 --rope-fp64 --embed-host |
+| Benchmark | Metrica | R0 (Base + DFlash2) | R3 (ACE/GEPA RSI) |
+|---|---|---|---|
+| 4-Domain Macro Accuracy | accuracy | 48,89 | 58,33 |
+| Coding Accuracy (n=15) | accuracy | 60,00 | 66,67 |
+| Natural Science Accuracy (n=15) | accuracy | 26,67 | 33,33 |
+| Mathematics Accuracy (n=15) | accuracy | 68,89 | 66,67 |
+| Hard Reasoning Accuracy (n=15) | accuracy | 40,00 | 66,67 |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica de cuantizacion | Valor |
+|---|---|
+| Perplexity (V100-FP6-Diamond) | 4,7339 |
+| Delta relativo de perplexity vs BF16 | 0,243 % |
+| Acuerdo top-1 argmax vs BF16 | 97,71 % |
+
+El conjunto de evaluacion es strat60 4-Domain Blind Test (N=60, seed=2026). No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11.812 MiB por GPU en configuracion TP=2 para generacion de texto; 12.668 MiB con DFlash2; 15.767 MiB por GPU para contexto de 256K en Dual V100-16GB.
-- GPU compatibles segun la model card: V100-32GB (SM70), 2x V100-16GB (SM70, TP=2), A100-40GB (SM80), A30 (SM80), RTX 3090 24GB (SM86), A40 48GB, A6000 48GB, A10 24GB, A5000 24GB y GPUs Turing SM75 con Tensor Cores FP16 en clase 24-48 GB o multi-GPU.
-- Cabe en GPU consumer: si, en RTX 3090 24GB y en A5000/A10 24GB; no esta verificado para GPUs de 16 GB en configuracion de una sola tarjeta.
-- Opciones de despliegue: runtime voltasm (requiere solo nasm y ld); no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible. La comparacion con llama.cpp se ofrece como referencia de rendimiento, no como via de ejecucion del checkpoint.
-- Latencia y throughput: 77,45 tok/s en generacion pura y hasta 489,31 tok/s con decodificacion especulativa en Dual V100-16GB; 3.566,18 tok/s en prefill pp512.
+- VRAM estimada: 22,31 GiB para los pesos en formato Diamond v2; el repo completo ocupa 51,4 GB.
+- Configuraciones recomendadas: 2x V100-16GB con NVLink en TP=2 (configuracion insignia) o 1x V100-32GB en modo single-card.
+- GPUs compatibles segun la model card: SM70 (Volta), SM75 (Turing), SM80 (A100/A30), SM86 (RTX 3090/A40/A6000/A10/A5000).
+- Para una sola V100-16GB existe la edicion compacta text-only Qwen3.8-27B-V100-Diamond-v3 (13,85 GB, INT3 g=128, contexto 32K), que no es sustituto de calidad de esta version.
+- Opciones de despliegue: runtime voltasm (main, soporte nativo v1/v2/v3, TP=2 y single-card TP=1). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Qwen3.8-27B-V100-FP6-Diamond | 10,07 mil millones (segun safetensors) | 262.144 | safetensors, V100-FP6 + INT8 | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | BF16 (~51,7 GiB) | Apache-2.0 | Hugging Face |
-| UD-Q5_K_M (referencia de la model card) | no disponible | no disponible | GGUF Q5_K_M | no disponible | no disponible |
-| llama.cpp (referencia de runtime) | no disponible | no disponible | GGUF | MIT (runtime) | GitHub |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-V100-FP6-Diamond | 10.071.885.552 (segun safetensors) | 256K | Apache-2.0 | safetensors (diamond-vfp6-v2) | Multimodal, runtime voltasm, orientado a V100/Turing/Ampere |
+| Qwen/Qwen3.8-27B (base) | 27B (nominal) | no disponible | no disponible | safetensors BF16 | Modelo original sin cuantizar; requiere hardware con mayor VRAM |
+| Qwen3.8-27B-V100-Diamond-v3 | no disponible | 32K | Apache-2.0 | safetensors | Edicion compacta text-only, 13,85 GB, INT3 g=128, para 1x V100-16GB |
 
-La comparativa con alternativas de la misma categoria (mismo tamano o misma tarea) no esta disponible en la informacion proporcionada, salvo las referencias internas a UD-Q5_K_M y llama.cpp que aparecen en la propia model card.
+No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El nombre comercial "27B" no coincide con el recuento real de safetensors (10,07 mil millones de parametros); conviene verificar el modelo base antes de asumir capacidades.
-- El checkpoint depende del runtime voltasm para su ejecucion optima; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros motores estandar, lo que limita su portabilidad.
-- El formato de pesos es propietario ("diamond-vfp6-v1") y requiere el codec incluido (vfp6_codec.py) o el runtime voltasm para decodificarlo; no es un GGUF ni un safetensors convencional.
-- El rendimiento reportado se ha medido exclusivamente en Dual V100-SXM2-16GB; no hay datos verificados en A100, RTX 3090 u otras GPUs mencionadas como compatibles.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion independiente por parte de la comunidad.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad del modelo base ni de la cuantizacion.
-- La licencia Apache-2.0 permite uso comercial, pero al ser una cuantizacion de un modelo de terceros conviene revisar tambien las condiciones del modelo base Qwen/Qwen3.8-27B.
-- El soporte de idiomas no esta declarado; no se puede asumir calidad multilingue sin evaluacion propia.
-- La entrada de imagen se limita a formato PPM binario P6, lo que exige conversion previa desde PNG/JPEG.
-- El contexto de 256K requiere flags especificos (--kv-q8, --rope-fp64, --embed-host) y deja solo 617 MiB/GPU de margen en Dual V100-16GB, por lo que no hay holgura para cargas adicionales.
+- Discrepancia entre el nombre comercial (27B) y los parametros reales reportados por safetensors (10.071.885.552); conviene verificar antes de dimensionar el despliegue.
+- Los benchmarks son declarados por el autor y no estan verificados (verified: false); el conjunto de evaluacion es propio (strat60, N=60) y no equivale a benchmarks estandar.
+- El rendimiento en ciencias naturales es bajo (26,67 por ciento en R0), lo que desaconseja su uso como asistente cientifico sin supervision.
+- La cuantizacion introduce una perdida minima pero real (perplexity 4,7339, delta de 0,243 por ciento frente a BF16); en tareas de alta precision puede haber degradacion adicional.
+- El runtime voltasm es propietario y no se menciona compatibilidad con ecosistemas estandar como vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni restricciones adicionales de la licencia Apache-2.0 mas alla de las habituales.
+- El modelo esta optimizado para GPUs concretas (SM70-SM86); en hardware mas reciente (Hopper, Blackwell) puede no aprovechar las ventajas del formato.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por el bajo rendimiento en dominios especificos como ciencias naturales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MidhatN/Qwen3.8-27B-V100-FP6-Diamond
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Edicion compacta v3: https://huggingface.co/MidhatN/Qwen3.8-27B-V100-Diamond-v3
 - Runtime voltasm: https://github.com/midhatn/voltasm
-- Codec de referencia: https://huggingface.co/MidhatN/Qwen3.8-27B-V100-FP6-Diamond/blob/main/vfp6_codec.py
-- Informe de evaluacion: https://huggingface.co/MidhatN/Qwen3.8-27B-V100-FP6-Diamond/blob/main/diamond_eval_report.json
-- Drafters DFlash2: https://huggingface.co/MidhatN/Qwen3.8-27B-V100-FP6-Diamond/tree/main/dflash2
+- Manual de ingenieria Diamond v1 a v3: https://github.com/midhatn/voltasm/blob/main/docs/DIAMOND_V1_TO_V3_MANUAL.md
+- Resultados de evaluacion: https://huggingface.co/MidhatN/Qwen3.8-27B-V100-FP6-Diamond/blob/main/eval_results/eval_summary.json
+- Informe de evaluacion Diamond: https://huggingface.co/MidhatN/Qwen3.8-27B-V100-FP6-Diamond/blob/main/diamond_eval_report.json
+- Checksums: https://huggingface.co/MidhatN/Qwen3.8-27B-V100-FP6-Diamond/blob/main/SHA256SUMS

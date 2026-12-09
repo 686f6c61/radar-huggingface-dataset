@@ -5,7 +5,7 @@
   "author": "MidhatN",
   "url": "https://huggingface.co/MidhatN/Qwen3.8-27B-V100-FP6-Diamond",
   "created_at": "2026-12-05T11:58:01.000Z",
-  "updated_at": "2026-12-07T11:03:33.000Z",
+  "updated_at": "2026-12-08T10:32:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 42,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 10071885552,
   "parameters_human": "10.07B",
@@ -54,6 +54,85 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multi-Domain Reasoning (T=1 Base + DFlash2, R0)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "4-Domain Macro Accuracy (R0)",
+      "value": 48.89
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 Base + DFlash2, R0)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "Coding Accuracy (R0, n=15)",
+      "value": 60
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 Base + DFlash2, R0)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "Natural Science Accuracy (R0, n=15)",
+      "value": 26.67
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 Base + DFlash2, R0)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "Mathematics Accuracy (R0, n=15)",
+      "value": 68.89
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 Base + DFlash2, R0)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "Hard Reasoning Accuracy (R0, n=15)",
+      "value": 40
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 + ACE/GEPA RSI, R3_base_rsi)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "4-Domain Macro Accuracy (R3_base_rsi)",
+      "value": 58.33
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 + ACE/GEPA RSI, R3_base_rsi)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "Coding Accuracy (R3_base_rsi, n=15)",
+      "value": 66.67
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 + ACE/GEPA RSI, R3_base_rsi)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "Natural Science Accuracy (R3_base_rsi, n=15)",
+      "value": 33.33
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 + ACE/GEPA RSI, R3_base_rsi)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "Mathematics Accuracy (R3_base_rsi, n=15)",
+      "value": 66.67
+    },
+    {
+      "task": "Multi-Domain Reasoning (T=1 + ACE/GEPA RSI, R3_base_rsi)",
+      "dataset": "strat60 4-Domain Blind Test (N=60, seed=2026)",
+      "metric": "Hard Reasoning Accuracy (R3_base_rsi, n=15)",
+      "value": 66.67
+    },
+    {
+      "task": "Held-Out Quantization Quality vs BF16",
+      "dataset": "4-Domain Disjoint Holdout (4,096 tok)",
+      "metric": "Perplexity (V100-FP6-Diamond)",
+      "value": 4.7339
+    },
+    {
+      "task": "Held-Out Quantization Quality vs BF16",
+      "dataset": "4-Domain Disjoint Holdout (4,096 tok)",
+      "metric": "Relative Perplexity Delta vs BF16 (%)",
+      "value": 0.243
+    },
+    {
+      "task": "Held-Out Quantization Quality vs BF16",
+      "dataset": "4-Domain Disjoint Holdout (4,096 tok)",
+      "metric": "Top-1 Argmax Agreement vs BF16 (%)",
+      "value": 97.71
+    }
+  ],
   "sources": []
 }

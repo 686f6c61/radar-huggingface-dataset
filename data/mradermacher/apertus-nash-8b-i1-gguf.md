@@ -2,80 +2,107 @@
 
 ## Resumen
 
-Apertus-Nash-8B-i1-GGUF es una cuantización en formato GGUF del modelo Apertus-Nash-8B, publicada por el usuario mradermacher. El modelo base lo desarrolla moncefem y cuenta con 8.609.083.456 parámetros totales (aproximadamente 8,6 mil millones), según los metadatos de safetensors del repositorio. Esta versión concreta ofrece los pesos convertidos a GGUF con cuantizaciones de tipo imatrix, pensadas para ejecución local con llama.cpp y herramientas compatibles.
+Apertus-Nash-8B-i1-GGUF es una coleccion de cuantizaciones GGUF del modelo Apertus-Nash-8B, un modelo de lenguaje de 8.609 millones de parametros desarrollado originalmente por el usuario moncefem y publicado bajo licencia Apache 2.0. Esta version concreta ha sido generada por mradermacher, un conocido cuantizador de la comunidad de Hugging Face, e incluye cuantizaciones ponderadas con imatrix (matriz de importancia) que mejoran la calidad respecto a las cuantizaciones estaticas tradicionales. El modelo esta etiquetado como especializado en razonamiento, matematicas y economia, y fue entrenado con tecnicas de RLAIF (aprendizaje por refuerzo con retroalimentacion de IA) y GRPO (optimizacion de politica relativa a grupo).
 
-La relevancia de esta ficha radica en que permite desplegar un modelo de 8B en hardware de consumo mediante cuantizaciones que van desde IQ1_S hasta Q6_K, cubriendo un rango amplio de compromisos entre tamaño en disco, VRAM y calidad. El repositorio ocupa 7,5 GB e incluye múltiples variantes de cuantización, lo que facilita elegir el equilibrio adecuado según los recursos disponibles.
+La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo de 8B especializado en razonamiento en hardware de consumo, algo imposible con los pesos originales en precision completa. Las cuantizaciones van desde 2,3 GB (IQ1_S) hasta 7,2 GB (Q6_K), lo que permite desplegar el modelo en GPUs con tan solo 8 GB de VRAM en las configuraciones mas agresivas, o en 12-16 GB con cuantizaciones de mayor calidad.
 
-No se dispone de información publicada sobre la arquitectura interna del modelo base, sus datos de entrenamiento, idiomas soportados ni licencia. La model card del repositorio se limita a indicar que se trata de cuantizaciones weighted/imatrix del modelo moncefem/Apertus-Nash-8B y lista las variantes generadas. Cualquier dato no confirmado se marca como no disponible a lo largo de esta ficha.
+El modelo base emplea una arquitectura transformer densa (no MoE) de aproximadamente 8.6B parametros, con soporte para ingles y frances segun la model card. Esta version GGUF es compatible con llama.cpp, Ollama y otros motores de inferencia que consumen el formato GGUF, lo que la convierte en la opcion natural para despliegues locales y entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 8.609.083.456 (aprox. 8,6B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer denso (basado en Apertus-Nash-8B) |
+| Parametros totales | 8.609.083.456 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, Q2_K_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q3_K_L, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas ponderadas con imatrix) |
+| Idiomas soportados | Ingles y frances (segun model card del modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (multiples archivos por cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Apertus-Nash-8B (transformer, MoE, híbrida u otra), ni sobre el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de alineación como RLHF o DPO. La model card del repositorio de cuantización no incluye estos detalles.
+El modelo base Apertus-Nash-8B es un transformer denso de 8.609 millones de parametros. Segun las etiquetas de la model card, fue entrenado con tecnicas de RLAIF (Reinforcement Learning from AI Feedback) y GRPO (Group Relative Policy Optimization), metodos de alineamiento que buscan mejorar el razonamiento sin depender exclusivamente de anotacion humana. El enfasis declarado en matematicas y economia sugiere que el dataset de entrenamiento incluyo una proporcion significativa de contenido de estos dominios, aunque la model card no detalla la composicion exacta del corpus ni el numero de tokens de entrenamiento.
 
-Lo único documentado en el repositorio es el proceso de cuantización: se han generado cuantizaciones GGUF con método imatrix (matriz de importancia) y se indica el tipo de conversión hf. El listado de cuantizaciones incluye tanto variantes K-quant clásicas (Q2_K a Q6_K) como variantes I-quant (IQ1_S a IQ4_XS), lo que sugiere el uso de la herramienta de cuantización de llama.cpp con matrices de importancia para preservar calidad en tasas de bits bajas. No se documentan innovaciones técnicas adicionales del modelo base.
+La innovacion principal de esta publicacion no reside en el modelo base, sino en el proceso de cuantizacion: mradermacher ha generado cuantizaciones ponderadas con imatrix, un fichero que captura la importancia relativa de cada tensor para el rendimiento del modelo. Esto permite que cuantizaciones de baja precision (como IQ2 o IQ3) conserven una calidad superior a la que tendrian las cuantizaciones estaticas equivalentes. El repositorio incluye tambien el fichero imatrix original (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. No se dispone de informacion sobre innovaciones arquitectonicas adicionales como atencion lineal o decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" del repositorio indica que el modelo está orientado a diálogo, aunque no se detallan capacidades específicas.
-- Ejecución local mediante GGUF: compatible con llama.cpp y derivados (Ollama, LM Studio y otros), lo que permite inferencia en CPU y GPU.
-- Cuantizaciones de muy baja precisión: las variantes IQ1_S e IQ2 permiten ejecutar el modelo en entornos con memoria muy limitada.
-- No se dispone de información confirmada sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, código, visión, audio ni modo thinking.
+- Generacion de texto conversacional en ingles y frances.
+- Razonamiento matematico, con enfasis declarado en este dominio segun las etiquetas del modelo.
+- Razonamiento economico y analisis de dominios financieros, segun las etiquetas del modelo.
+- Capacidad de razonamiento multi-paso (etiqueta "reasoning"), presumiblemente con soporte de etiquetas think, aunque la model card no lo detalla explicitamente.
+- Conversacion multi-turno (etiqueta "conversational").
+- Compatibilidad con endpoints de inferencia (etiqueta "endpoints_compatible").
+- No se ha confirmado soporte de tool calling o function calling.
+- No se ha confirmado soporte de vision, audio ni otras modalidades.
+- No se ha confirmado soporte de agentes o razonamiento multi-paso con herramientas.
 
 ## Casos de uso
 
-- Despliegue local en equipos de sobremesa: con la cuantización Q4_K_M (habitualmente en torno a 5 GB para un modelo de 8B), el modelo puede ejecutarse en GPUs de consumo con 8 GB de VRAM o en CPU con suficiente RAM, usando llama.cpp u Ollama.
-- Prototipado de chatbots conversacionales: la orientación conversacional del modelo base permite construir asistentes de diálogo en local sin depender de servicios en la nube, útil para pruebas de concepto y desarrollo.
-- Inferencia en entornos con recursos restringidos: las variantes IQ2 e IQ3 permiten ejecutar el modelo en dispositivos con poca memoria, a costa de una posible pérdida de calidad que debe evaluarse empíricamente.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye más de veinte variantes, lo que permite medir el impacto de cada nivel de cuantización en la calidad de las respuestas para una tarea concreta.
-- Procesamiento por lotes en CPU: al ser GGUF, puede ejecutarse en servidores sin GPU para tareas de generación de texto por lotes donde la latencia no sea crítica.
-- Integración en pipelines de CI/CD para pruebas de regresión: permite validar el comportamiento del modelo base en distintas cuantizaciones antes de elegir una para producción.
+- Asistencia en resolucion de problemas matematicos: el modelo esta etiquetado especificamente para matematicas, por lo que puede emplearse como tutor o verificador de pasos intermedios en problemas de algebra, calculo o estadistica, ejecutandose localmente en una GPU de consumo con la cuantizacion Q4_K_M (5,5 GB).
+
+- Analisis economico y financiero asistido: dado su enfasis declarado en economia, puede utilizarse para resumir informes, explicar conceptos macroeconomicos o generar borradores de analisis, desplegado en un portatil con GPU de 8 GB usando IQ3_M (4,2 GB).
+
+- Chatbot conversacional local en ingles o frances: la etiqueta "conversational" y el soporte bilingue permiten integrarlo en asistentes de escritorio o aplicaciones de chat sin conexion, usando Ollama con la cuantizacion Q4_K_S (5,1 GB) para un equilibrio entre velocidad y calidad.
+
+- Prototipado de razonamiento en entornos con recursos limitados: investigadores que necesiten experimentar con tecnicas de razonamiento (chain-of-thought, etiquetas think) pueden usar la cuantizacion IQ2_M (3,3 GB) en una GPU de 6 GB, sacrificando algo de calidad pero manteniendo la funcionalidad.
+
+- Despliegue en entornos air-gapped o con requisitos de privacidad: al ser un modelo Apache 2.0 ejecutable con llama.cpp, puede desplegarse en servidores sin conexion a internet, procesando datos sensibles sin enviarlos a APIs externas.
+
+- Generacion de contenido educativo bilingue: con soporte para ingles y frances, puede emplearse para crear materiales didacticos, ejercicios de matematicas o explicaciones economicas en ambos idiomas, usando la cuantizacion Q5_K_M (6,3 GB) para mayor fidelidad.
+
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye 24 cuantizaciones distintas mas el fichero imatrix, lo que lo convierte en un banco de pruebas ideal para estudiar el impacto de la cuantizacion en tareas de razonamiento matematico, comparando IQ3_S frente a Q3_K_M, por ejemplo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio GGUF no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas. El modelo base (moncefem/Apertus-Nash-8B) podria tener datos en su propia model card, pero no se han proporcionado en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 8,6B parámetros): aproximadamente 5-6 GB con Q4_K_M, 3-4 GB con Q3_K_M, 2-3 GB con Q2_K y en torno a 1,5-2 GB con IQ1_S (estimaciones orientativas según el tamaño típico de estas cuantizaciones para 8B; no confirmadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB para las cuantizaciones altas con contexto largo; A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, prácticamente todas las cuantizaciones caben en GPUs con 8 GB o más de VRAM; las variantes IQ1/IQ2 podrían caber en 4 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no son la vía natural para GGUF, aunque existen soportes parciales.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - IQ1_S: ~2,3 GB
+  - IQ2_M: ~3,3 GB
+  - IQ3_M: ~4,2 GB
+  - IQ4_XS: ~4,9 GB
+  - Q4_K_M: ~5,5 GB
+  - Q5_K_M: ~6,3 GB
+  - Q6_K: ~7,2 GB
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 para cuantizaciones altas; GPUs de 6-8 GB (RTX 3050, RTX 4060, GTX 1660) para cuantizaciones IQ2/IQ3.
+- Cabe en GPU de consumo: si, en todas las cuantizaciones hasta Q6_K con una GPU de 8 GB o superior (dejando margen para el contexto). Las cuantizaciones IQ1/IQ2 caben en GPUs de 4-6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, KoboldCpp, y cualquier motor compatible con GGUF. No es compatible directamente con vLLM o TGI en formato GGUF (requeririan los pesos originales en safetensors).
+- Latencia y throughput estimados: no disponible. Dependera del hardware y de la cuantizacion; en una RTX 4090 con Q4_K_M se puede esperar un throughput alto (decenas de tokens por segundo), pero no se han proporcionado cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre el modelo base (licencia, contexto, benchmarks) que permita una comparación rigurosa con alternativas. Se indica como no disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Apertus-Nash-8B-i1-GGUF | 8,6B | no disponible | Apache 2.0 | GGUF (24 cuantizaciones) | Especializado en matematicas y economia, bilingue en/fr |
+| Apertus-Nash-8B (base) | 8,6B | no disponible | Apache 2.0 | safetensors | Pesos originales, requiere mas VRAM |
+| Apertus-Nash-8B-GGUF (estatico) | 8,6B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas sin imatrix, menor calidad en rangos bajos |
+| Modelos 8B genericos de la comunidad | ~8B | variable | variable | GGUF | No especializados en matematicas/economia; comparacion no disponible con datos concretos |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Apertus-Nash-8B-i1-GGUF | 8,6B | no disponible | no disponible | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. La comparacion se limita a aspectos estructurales (parametros, licencia, formato).
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos del modelo base; deben evaluarse empíricamente antes de usarlo en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos publicados sobre su magnitud en este modelo.
-- La licencia no está indicada en el repositorio, por lo que no puede confirmarse si el uso comercial está permitido. Es imprescindible consultar la licencia del modelo base (moncefem/Apertus-Nash-8B) antes de cualquier despliegue.
-- Las cuantizaciones de muy baja precisión (IQ1, IQ2) pueden degradar notablemente la calidad de las respuestas; se recomienda validar cada variante en la tarea objetivo.
-- No se conocen los idiomas soportados ni la longitud de contexto del modelo base.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- Al ser una cuantización de terceros, la calidad final depende tanto del modelo base como del proceso de cuantización aplicado.
+- Sesgos conocidos: no se documentan en la model card. Al ser un modelo entrenado con RLAIF, puede heredar sesgos de los modelos evaluadores utilizados en el proceso de retroalimentacion.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de 8B; especialmente relevante en dominios especializados como economia, donde el modelo puede generar cifras o afirmaciones plausibles pero incorrectas.
+- Limitaciones de contexto o idioma: solo se declaran ingles y frances; el rendimiento en castellano no esta garantizado ni documentado. La longitud de contexto no se especifica en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, pero se recomienda verificar la licencia del modelo base original (moncefem/Apertus-Nash-8B) por si impusiera condiciones adicionales.
+- Caveat para produccion: las cuantizaciones de baja precision (IQ1, IQ2) degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior. El rendimiento en tareas de razonamiento matematico puede verse afectado por la cuantizacion, aunque el uso de imatrix mitiga parcialmente este efecto.
+- El repositorio tiene 101,5 GB de tamano total por incluir todas las cuantizaciones; descargar solo el archivo necesario, no el repositorio completo.
+- No se ha confirmado soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Apertus-Nash-8B-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Apertus-Nash-8B-i1-GGUF
 - Modelo base: https://huggingface.co/moncefem/Apertus-Nash-8B
-- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Apertus-Nash-8B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Apertus-Nash-8B-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

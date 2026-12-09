@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "Gaym/Mellum2.1-12B-A2.5B-Instruct-Consumer-GGUF",
+  "slug": "gaym-mellum2-1-12b-a2-5b-instruct-consumer-gguf",
+  "author": "Gaym",
+  "url": "https://huggingface.co/Gaym/Mellum2.1-12B-A2.5B-Instruct-Consumer-GGUF",
+  "created_at": "2026-12-09T03:41:20.000Z",
+  "updated_at": "2026-12-09T04:41:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "code",
+    "function-calling",
+    "imatrix",
+    "llama-cpp",
+    "text-generation",
+    "en",
+    "base_model:JetBrains/Mellum2.1-12B-A2.5B-Instruct",
+    "base_model:quantized:JetBrains/Mellum2.1-12B-A2.5B-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12149923072,
+  "parameters_human": "12.15B",
+  "storage_bytes": 17172752768,
+  "storage_human": "17.2 GB",
+  "context_length": 131072,
+  "base_model": "JetBrains/Mellum2.1-12B-A2.5B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Connectez-vous sur Gaym (anciennement Gaymec)",
+      "url": "https://www.gaym.com/connexion-gaym",
+      "snippet": "Connectez-vous vite sur Gaym (anciennement Gaymec) pour chatter et rencontrer des hommes autour de vous."
+    },
+    {
+      "title": "Rencontre gay, chat et lieux de drague - Gaym",
+      "url": "https://www.gaym.com/",
+      "snippet": "Gaym : site de rencontres gay & bi gratuit – inscription rapide, annonces, forum et salons de discussion pour rencontrer des …"
+    },
+    {
+      "title": "Gaym - Gaym.com",
+      "url": "https://go.gaym.com/",
+      "snippet": "Nos équipes surveillent activement la plateforme pour éliminer les faux profils et lutter contre toute forme d’intolérance. Vous pouvez …"
+    },
+    {
+      "title": "Inscrivez-vous sur Gaym (anciennement Gaymec)",
+      "url": "https://www.gaym.com/inscription-gaym",
+      "snippet": "Inscription rapide et gratuite sur Gaym (anciennement Gaymec), le site de rencontre gay et bi."
+    },
+    {
+      "title": "Visitez Gaym",
+      "url": "https://www.gaym.com/visiter-gaym",
+      "snippet": "Entrez dans le Gaym dès maintenant Votre espace de rencontres gay et bi depuis 2005. Inscription gratuite et rapide au service de …"
+    }
+  ]
+}

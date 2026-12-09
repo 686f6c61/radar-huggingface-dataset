@@ -5,7 +5,7 @@
   "author": "CobuildX-AI",
   "url": "https://huggingface.co/CobuildX-AI/cbx-it-entity-extractor-17M",
   "created_at": "2026-12-08T12:06:30.000Z",
-  "updated_at": "2026-12-08T12:14:15.000Z",
+  "updated_at": "2026-12-08T12:21:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Alien-8B-v0.2-DPO-GGUF",
+  "slug": "mradermacher-alien-8b-v0-2-dpo-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Alien-8B-v0.2-DPO-GGUF",
+  "created_at": "2024-12-31T13:04:12.000Z",
+  "updated_at": "2026-12-09T00:12:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:VisionForge/Alien-8B-v0.2-DPO",
+    "base_model:quantized:VisionForge/Alien-8B-v0.2-DPO",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 45,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820225792,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "VisionForge/Alien-8B-v0.2-DPO",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

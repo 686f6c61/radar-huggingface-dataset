@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "PotatoLordsLaboratory/vega-u-4b-spudguard",
+  "slug": "potatolordslaboratory-vega-u-4b-spudguard",
+  "author": "PotatoLordsLaboratory",
+  "url": "https://huggingface.co/PotatoLordsLaboratory/vega-u-4b-spudguard",
+  "created_at": "2026-12-09T01:06:12.000Z",
+  "updated_at": "2026-12-09T01:06:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "decision-model",
+    "vegaml",
+    "security-triage",
+    "calibration",
+    "linear-probe",
+    "multiple-choice",
+    "qwen3.5",
+    "spudguard",
+    "text-classification",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 16105720,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B, nandakishorm/vega-U",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Security Alert Triage (SpudGuard Line 1, EV2_QUESTIONS)",
+      "dataset": "SpudGuard qual73 (73 untouched synthetic qualification cases)",
+      "metric": "Disposition Accuracy",
+      "value": 0.8219
+    },
+    {
+      "task": "Security Alert Triage (SpudGuard Line 1, EV2_QUESTIONS)",
+      "dataset": "SpudGuard qual73 (73 untouched synthetic qualification cases)",
+      "metric": "Rule Assessment Accuracy",
+      "value": 0.863
+    },
+    {
+      "task": "Security Alert Triage (SpudGuard Line 1, EV2_QUESTIONS)",
+      "dataset": "SpudGuard qual73 (73 untouched synthetic qualification cases)",
+      "metric": "Disposition Brier Score",
+      "value": 0.2951
+    },
+    {
+      "task": "Security Alert Triage (SpudGuard Line 1, EV2_QUESTIONS)",
+      "dataset": "SpudGuard qual73 (73 untouched synthetic qualification cases)",
+      "metric": "Disposition ECE (10-bin)",
+      "value": 0.0879
+    },
+    {
+      "task": "Security Alert Triage (SpudGuard Line 1, EV2_QUESTIONS)",
+      "dataset": "SpudGuard qual73 (73 untouched synthetic qualification cases)",
+      "metric": "Routine vs All Non-Routine AUROC",
+      "value": 0.9449
+    }
+  ],
+  "sources": []
+}

@@ -2,102 +2,105 @@
 
 ## Resumen
 
-`iromu/Qwen3-0.6B-openjev-NVFP4` es un ajuste fino supervisado del modelo base `Qwen/Qwen3-0.6B-Base`, orientado a una tarea muy concreta: responder a un prompt de decisión tipada (estado, pregunta y conjunto de opciones) emitiendo una única letra de etiqueta. El autor del checkpoint es el usuario de Hugging Face `iromu`, que publica tres artefactos encadenados: el modelo BF16 con LoRA (`iromu/Qwen3-0.6B-openjev`), cuantizaciones GGUF y esta versión NVFP4 en formato W4A16 (pesos de 4 bits en coma flotante, activaciones en bf16).
+Qwen3-0.6B-openjev-NVFP4 es una cuantización en formato NVFP4 (4 bits en coma flotante) del modelo iromu/Qwen3-0.6B-openjev, un ajuste fino mediante LoRA sobre Qwen/Qwen3-0.6B-Base. Lo desarrolla el usuario iromu y su propósito es muy concreto: responder a prompts de decisión tipada (typed-decision) emitiendo una única letra de etiqueta, es decir, seleccionar la opción argmax de un conjunto de alternativas dado un estado y una pregunta. No es un modelo de propósito general, sino un clasificador de elección de etiqueta única.
 
-La relevancia de esta ficha no está en el tamaño —el recuento de parámetros del fichero `safetensors` es de 375.848.960, por debajo del total nominal de la familia Qwen3-0.6B debido al empaquetado de pesos FP4— sino en el objetivo de despliegue: servir un clasificador de decisiones en hardware de clase GB10 con vLLM y el backend `modelopt_fp4`. El autor documenta explícitamente por qué eligió W4A16 en lugar de W4A4: la ruta W4A4 de vLLM lee un `input_scale` estático que el export de ModelOpt no genera, lo que produce salidas degeneradas.
+La relevancia de este checkpoint está en su formato: NVFP4 con esquema W4A16 (pesos de 4 bits en coma flotante, activaciones en bf16), generado con NVIDIA ModelOpt y exportado para servir con vLLM mediante la cuantización `modelopt_fp4`. Está pensado para hardware de clase GB10 y despliegues de baja memoria. El modelo base tiene 375.848.960 parámetros reales según safetensors, y el repositorio ocupa 0,6 GB.
 
-El modelo no pretende ser un reemplazo generalista de Qwen3: es un componente especializado de una sola etiqueta por respuesta, con licencia Apache 2.0 y declaración de idioma únicamente en inglés. Su interés práctico es como bloque de enrutado o clasificación de bajísimo coste dentro de pipelines mayores.
+Al tratarse de una cuantización, hereda las limitaciones del ajuste fino original: solo inglés, sin capacidades de razonamiento general, y con un rendimiento validado exclusivamente en la tarea de decisión del corpus Open-Jev. La coherencia probabilística medida con JevBench se mantiene prácticamente a la par del modelo BF16 (43,0 frente a 44,5), con una pérdida de 1,5 puntos atribuible a la cuantización.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen3 (modelo base `Qwen/Qwen3-0.6B-Base`), ajustado con LoRA y cuantizado a NVFP4 |
-| Parametros totales | 375.848.960 según el recuento de `safetensors` del repo (el empaquetado FP4 y los módulos que se mantienen en bf16 hacen que este número no coincida con el total nominal de Qwen3-0.6B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la información proporcionada; el entrenamiento usó `max_seq_length` de 4096 tokens |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos FP4 empaquetados como U8, dos valores por byte; escalas por grupo F8_E4M3 y escala global F32; activaciones bf16). `lm_head` y `model.embed_tokens` permanecen en bf16. Existen cuantizaciones GGUF en el repo hermano |
-| Idiomas soportados | Inglés (`en`) según la model card |
+| Arquitectura | Transformer decoder-only (Qwen3), cuantizado NVFP4 W4A16 |
+| Parametros totales | 375.848.960 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (entrenamiento con max sequence length de 4096) |
+| Tipos de cuantizacion | NVFP4 W4A16 (pesos FP4, activaciones bf16); hermanos en BF16 y GGUF |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` con configuración `hf_quant_config.json` para vLLM; GGUF disponible en `iromu/Qwen3-0.6B-openjev-GGUF`; BF16 en `iromu/Qwen3-0.6B-openjev` |
+| Formato de pesos | Safetensors (pesos FP4 empaquetados como U8, escalas F8_E4M3 por grupo y escala global F32; `lm_head` y `model.embed_tokens` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-0.6B-Base, un transformer decoder-only de pequeña escala. Sobre él se aplicó un ajuste fino supervisado con LoRA de rango 32, alpha 32 y dropout 0.05, con módulos objetivo `*.proj` (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El entrenamiento se ejecutó con NeMo-RL en bfloat16, con AdamW, learning rate 5e-5, weight decay 0.01, 100 pasos de warmup lineal y decaimiento coseno hasta 1e-6, batch global de 64 (micro-batch 2), 1250 pasos totales con validación cada 125 y longitud máxima de secuencia de 4096 tokens. La pérdida es entropía cruzada enmascarada al turno del asistente mediante la plantilla de chat de decisión.
+El modelo parte de Qwen3-0.6B-Base, un transformer decoder-only, y se ajusta con LoRA de rango 32, alpha 32 y dropout 0,05 sobre los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se ejecutó con NeMo-RL, con entropía cruzada enmascarada al turno del asistente sobre las filas de decisión tipada, longitud máxima de secuencia de 4096, precisión bfloat16, optimizador AdamW con learning rate 5e-5 y weight decay 0,01, calentamiento lineal de 100 pasos y decaimiento coseno hasta 1e-6, batch global de 64 (micro batch 2) y 1250 pasos con validación cada 125.
 
-El corpus es el split `train` de `ZefanCai/Open-Jev`, una colección de decisiones tipadas: cada fila contiene un estado, una pregunta, un conjunto de opciones y una distribución de probabilidad sobre esas opciones; el objetivo de entrenamiento es la opción argmax, serializada como una única letra de etiqueta. La innovación técnica relevante no está en el ajuste sino en el pipeline de cuantización: se usó NVIDIA ModelOpt con la configuración `W4A16_NVFP4_CFG` y exportación mediante `export_hf_checkpoint`, que escribe pesos FP4 empaquetados, escalas y el fichero `hf_quant_config.json` que consume el servidor. La decisión deliberada de quedarse en W4A16 (solo pesos) en lugar de W4A4 evita el fallo de la ruta W4A4 de vLLM descrito por el autor, que requiere un `input_scale` estático que el export dinámico no incluye.
+El corpus de entrenamiento es la partición `train` de ZefanCai/Open-Jev: cada fila contiene un estado, una pregunta, un conjunto de opciones y una distribución de probabilidad sobre las opciones; el objetivo es la opción argmax escrita como una sola letra de etiqueta. La innovación técnica del checkpoint es la cuantización: se generó con NVIDIA ModelOpt (`W4A16_NVFP4_CFG`) y se exportó con `export_hf_checkpoint`, que escribe los pesos FP4 empaquetados, las escalas por grupo y el `hf_quant_config.json` que lee el servidor. Se eligió W4A16 en lugar de W4A4 porque las configuraciones W4A4 usan un cuantizador de entrada dinámico y el export no lleva `input_scale` estático, lo que provoca que la ruta W4A4 de vLLM lea una escala de un tensor no inicializado y emita salidas degeneradas.
 
 ## Capacidades
 
-- Selección de una única etiqueta a partir de un prompt de decisión tipada (estado + pregunta + opciones), devolviendo una letra de opción.
-- Clasificación y enrutado de baja latencia sobre un vocabulario cerrado de opciones definido por el prompt.
-- Generación de texto condicionada a la plantilla de chat de decisión, con la pérdida entrenada específicamente en el turno del asistente.
-- Cumplimiento del formato de salida: en validación emitió letra en el 100% de las 3495 filas (3495/3495).
-- Soporte de decodificación greedy a través de vLLM con el backend `modelopt_fp4`.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio, ni modo *thinking*.
-- Capacidad multilingüe no documentada; la model card declara únicamente inglés.
+- Selección de etiqueta única: responde a un prompt de decisión tipada con una letra de etiqueta correspondiente a la opción argmax.
+- Clasificación sobre conjuntos de opciones discretas con distribución de probabilidad asociada.
+- Lectura de logprobs por letra de opción en la posición de respuesta, lo que permite análisis de coherencia probabilística.
+- Generación de texto conversacional básica heredada del modelo base, aunque no es su uso previsto.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes o razonamiento multi-paso.
+- Capacidades multilingües limitadas al inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- **Enrutado de decisiones en pipelines de agentes**: dado un estado del sistema y un conjunto cerrado de acciones posibles, el modelo devuelve la letra de la acción elegida. Su ventana de entrenamiento de 4096 tokens permite incluir el estado completo junto con las opciones en un único prompt.
-- **Clasificación de tickets o mensajes en categorías predefinidas**: se presenta el texto como estado, la pregunta como "¿qué categoría?" y las categorías como opciones; la salida de una sola letra simplifica el parseo y elimina la necesidad de post-procesado con expresiones regulares.
-- **Selección de herramienta en un router previo a un LLM mayor**: el modelo actúa como primer escalón de bajo coste que decide qué herramienta o submodelo invocar, reservando el modelo grande para la ejecución real.
-- **Etiquetado a escala sobre hardware de clase GB10**: con pesos NVFP4 y W4A16, el checkpoint está pensado para servir en dispositivos con memoria unificada limitada, donde un clasificador de 0,6B encaja mejor que un modelo generativo general.
-- **Filtrado y moderación con política enumerada**: las reglas de la política se escriben como opciones y el estado como el contenido a evaluar; la salida argmax mapea directamente a la acción de moderación.
-- **Evaluación A/B y anotación de datasets de preferencias**: al ser un ajuste sobre distribuciones de probabilidad convertidas a argmax, sirve para reproducir etiquetas de referencia en corpus de decisión y detectar discrepancias frente a anotadores humanos.
-- **Despliegue en vLLM con cuantización FP4**: integrable mediante `vllm serve iromu/Qwen3-0.6B-openjev-NVFP4 --quantization modelopt_fp4` en entornos que ya operan vLLM, sin cambios en el cliente más allá del formato de prompt.
+- Clasificación de decisiones en pipelines de datos: dado un estado y un conjunto de opciones, el modelo devuelve la letra de la opción más probable, integrándose como paso de etiquetado en procesos batch.
+- Servicio de baja memoria en hardware de clase GB10: el formato NVFP4 W4A16 reduce la huella de pesos y permite servir el modelo con vLLM mediante `--quantization modelopt_fp4` en entornos con VRAM ajustada.
+- Selección de respuesta en sistemas de encuestas o formularios: el modelo elige entre alternativas predefinidas y su salida de una sola letra simplifica el parseo posterior.
+- Evaluación de coherencia probabilística: al exponer logprobs por letra, sirve para experimentos con JevBench y pruebas metamórficas de leyes de probabilidad y elección.
+- Prototipado de clasificadores ligeros: como punto de partida para tareas de elección de etiqueta donde no se requiere un modelo grande y se prioriza latencia y memoria.
+- Filtrado o enrutamiento de decisiones en sistemas mayores: el modelo puede actuar como componente de decisión acotada dentro de un pipeline más amplio, siempre que la tarea sea de elección entre opciones discretas.
+- Investigación sobre cuantización: comparar el comportamiento NVFP4 frente al BF16 del mismo ajuste fino para estudiar la degradación introducida por la cuantización en tareas de clasificación.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son la tabla de validación del autor sobre el split `validation` de Open-Jev (3495 filas, decodificación greedy). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Coherencia probabilística en JevBench (suite `jevbench-mini`, tolerancia 0,05, temperatura 1,0):
 
-| Modelo | Cuantización | Cap | n | Letra emitida | Letra correcta | Δ correcta vs BASE |
+| Modelo | Overall | Δ vs BF16 | REP | BAT | MEA | LOG | CHO |
+|---|---|---|---|---|---|---|---|
+| BF16 | 44,5 | — | 58,1 | 34,2 | 21,6 | 69,6 | 38,9 |
+| NVFP4 (W4A16) | 43,0 | −1,5 | 56,1 | 30,0 | 18,9 | 73,8 | 36,1 |
+
+Validación sobre la partición `validation` de Open-Jev (3.495 filas, decodificación greedy):
+
+| Modelo | Quant | Cap | n | Letra emitida | Letra correcta | Δ correcto vs BASE |
 |---|---|---|---|---|---|---|
 | Qwen3-0.6B-openjev | BF16 | 384 tok | 3495 | 3495/3495 (100,0%) | 2968/3495 (84,9%) | (predecesor) |
 | Qwen3-0.6B-openjev | NVFP4 (W4A16) | 384 tok | 3495 | 3495/3495 (100,0%) | 2908/3495 (83,2%) | −1,7 pp |
 
-El autor advierte que la métrica de throughput corresponde a decodificación greedy en un solo stream, no a throughput de servidor con concurrencia.
+REP es consistencia de representación, BAT independencia de lote, MEA coherencia de medida de probabilidad, LOG coherencia lógica y CHO coherencia de conjunto de elección. El rendimiento se midió en decodificación greedy de un solo flujo, no como throughput de servidor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 0,6 GB, de los cuales la mayoría son pesos FP4 empaquetados; con activaciones bf16 y caché KV para 4096 tokens, el consumo esperable se sitúa en torno a 2-3 GB, aunque no se publica una medición oficial.
-- GPU recomendadas: hardware con soporte nativo de FP4, es decir, la clase GB10 citada explícitamente por el autor (Grace Blackwell) y, por extensión, GPUs Blackwell. No se documenta el comportamiento en arquitecturas anteriores.
-- Cabe holgadamente en GPU de consumo con suficiente VRAM; el requisito real es el soporte del kernel FP4, no la capacidad de memoria.
-- Opciones de despliegue: vLLM con `quantization="modelopt_fp4"` (ruta validada por el autor, tanto por CLI como por API Python), y llama.cpp u Ollama a través del repo hermano GGUF. TGI figura en los tags del repo, pero no se documenta configuración específica.
-- Latencia y throughput: no disponibles. La model card solo indica que las cifras de validación son de un único stream greedy.
-- Advertencia de despliegue: no usar configuraciones W4A4 con este export; la ruta W4A4 de vLLM lee un `input_scale` no inicializado y produce salidas degeneradas en todas las filas.
+- VRAM estimada para inferencia: el repositorio ocupa 0,6 GB; con pesos FP4 y activaciones bf16, la huella es muy reducida, apta para GPUs de gama baja y hardware de clase GB10.
+- GPU recomendadas: hardware de clase GB10 según el autor; también cabe en GPUs consumer con suficiente memoria para un modelo de 0,6B.
+- Cabe en GPU consumer: sí, dado el tamaño de 375,8M de parámetros y el formato NVFP4.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (ruta validada por el autor); el modelo base y los GGUF hermanos permiten otras rutas, pero el checkpoint NVFP4 está pensado para vLLM.
+- Latencia y throughput: no disponibles de forma agregada; la validación reporta decodificación greedy de un solo flujo, no throughput de servidor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Letra correcta (Open-Jev val) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `iromu/Qwen3-0.6B-openjev-NVFP4` (este) | 375.848.960 en safetensors | No disponible (entreno a 4096) | 83,2% (2908/3495) | Apache 2.0 | safetensors NVFP4 W4A16 |
-| `iromu/Qwen3-0.6B-openjev` (BF16) | No disponible | No disponible (entreno a 4096) | 84,9% (2968/3495) | Apache 2.0 | safetensors bf16 |
-| `iromu/Qwen3-0.6B-openjev-GGUF` | No disponible | No disponible | No disponible | Apache 2.0 | GGUF |
-| `Qwen/Qwen3-0.6B-Base` (base sin ajustar) | No disponible en la información | No disponible en la información | No disponible | No disponible en la información | safetensors |
+| Qwen3-0.6B-openjev-NVFP4 | 375,8M | No disponible (entrenado a 4096) | NVFP4 W4A16 | Apache 2.0 | Hugging Face |
+| Qwen3-0.6B-openjev (BF16) | 375,8M | No disponible (entrenado a 4096) | BF16 | Apache 2.0 | Hugging Face |
+| Qwen3-0.6B-openjev-GGUF | 375,8M | No disponible (entrenado a 4096) | GGUF | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B-Base | 0,6B (nominal) | No disponible | Safetensors | Apache 2.0 | Hugging Face |
 
-La comparación relevante es interna a la familia: el paso a NVFP4 cuesta 1,7 puntos porcentuales de exactitud frente al BF16 a cambio de reducir el peso del checkpoint y habilitar el serving FP4. El modelo base sin ajustar no se evalúa en la tabla publicada, por lo que no puede cuantificarse la ganancia del ajuste LoRA con los datos disponibles.
+La comparación directa es con el BF16 del mismo ajuste fino: el NVFP4 pierde 1,7 puntos porcentuales de precisión en la validación (83,2% frente a 84,9%) y 1,5 puntos de coherencia global en JevBench, a cambio de una huella de pesos mucho menor. No se dispone de datos de benchmarks frente a otros modelos de clasificación o decisión en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado para emitir una única letra de etiqueta; no es adecuado para generación libre, diálogo abierto ni tareas de razonamiento general.
-- La cuantización NVFP4 introduce una degradación medible: −1,7 pp de exactitud frente al BF16 (83,2% frente a 84,9%) sobre 3495 filas de validación.
-- La model card declara únicamente inglés; no hay evidencia de comportamiento en castellano ni en otros idiomas.
-- Riesgo de alucinación acotado por el formato, pero real: si el modelo emite una letra que no está entre las opciones del prompt, la salida es inválida sin una validación externa. Se recomienda validar la letra contra el conjunto de opciones antes de consumirla.
-- La etiqueta objetivo se deriva del argmax de una distribución de probabilidad, de modo que el modelo hereda cualquier sesgo presente en el corpus Open-Jev y en el proceso de anotación subyacente.
-- El checkpoint depende de la ruta de cuantización `modelopt_fp4` de vLLM; no es un safetensors estándar cargable por cualquier runtime de transformers sin la configuración de cuantización asociada.
-- No se documenta comportamiento en GPUs sin soporte FP4 nativo; el uso en hardware anterior puede degradar el rendimiento o requerir de-cuantización.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, con obligación de conservar avisos de licencia y atribución; conviene verificar igualmente las condiciones del modelo base Qwen3 y del dataset Open-Jev.
-- Métricas de validación obtenidas en un único stream greedy; no hay datos de latencia, throughput concurrente ni comportamiento bajo cargas de producción.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación independiente por parte de la comunidad.
+- El modelo solo responde en inglés; no se ha validado en otros idiomas.
+- Está especializado en decisión tipada con salida de una sola letra; no es un sustituto general de modelos Qwen mayores, como advierte el autor.
+- La dimensión MEA (coherencia de medida de probabilidad) es la más débil tanto en BF16 como en NVFP4: el emisor de letras es sobreconfiado y no preserva la media bajo transformación.
+- La cuantización NVFP4 introduce una degradación medible de 1,7 pp en precisión de etiqueta y 1,5 puntos en coherencia global frente al BF16.
+- Riesgo de alucinación en usos fuera de la tarea prevista, dado que conserva capacidades generativas del modelo base.
+- Licencia Apache 2.0, que permite uso comercial, pero sin garantías del autor sobre el rendimiento en dominios no validados.
+- La ruta W4A4 de vLLM no es compatible con este export; debe usarse `modelopt_fp4` (W4A16) para evitar salidas degeneradas.
+- No hay datos publicados sobre sesgos específicos del ajuste fino más allá de los heredados del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iromu/Qwen3-0.6B-openjev-NVFP4
-- Modelo BF16 con tabla de validación: https://huggingface.co/iromu/Qwen3-0.6B-openjev
+- Modelo base BF16 y tabla de validación: https://huggingface.co/iromu/Qwen3-0.6B-openjev
 - Cuantizaciones GGUF: https://huggingface.co/iromu/Qwen3-0.6B-openjev-GGUF
-- Modelo base del ajuste: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Dataset de entrenamiento: https://huggingface.co/datasets/ZefanCai/Open-Jev
-- NVIDIA ModelOpt: https://github.com/NVIDIA/TensorRT-Model-Optimizer
-- NeMo-RL: https://github.com/NVIDIA-NeMo/RL
-- vLLM: https://github.com/vllm-project/vllm
+- Dataset Open-Jev: https://huggingface.co/datasets/ZefanCai/Open-Jev
+- Modelo base original: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- JevBench: https://github.com/JevBench/jevbench

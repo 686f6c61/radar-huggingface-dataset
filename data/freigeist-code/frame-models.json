@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "freigeist-code/FRAME-models",
+  "slug": "freigeist-code-frame-models",
+  "author": "freigeist-code",
+  "url": "https://huggingface.co/freigeist-code/FRAME-models",
+  "created_at": "2026-12-08T21:37:27.000Z",
+  "updated_at": "2026-12-08T21:39:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 531070742,
+  "storage_human": "531 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "3100 Opinions on Code Review in an AI World: Building Causal ...",
+      "url": "https://arxiv.org/pdf/2607.07980",
+      "snippet": "08.07.2026 ... ... model must come from outside the data: prior work, domain knowledge ... frame is fixed and reproducible). Under a stratified purposive ..."
+    }
+  ]
+}

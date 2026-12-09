@@ -2,94 +2,89 @@
 
 ## Resumen
 
-smollm3-unit3-dpo es un ajuste fino por preferencias del modelo HuggingFaceTB/SmolLM3-3B, publicado por el usuario onethreedlee en Hugging Face. Se trata de un modelo de generacion de texto de tipo decoder-only con 3.075.098.624 parametros (unos 3,08 mil millones), obtenido mediante DPO (Direct Preference Optimization) sobre el checkpoint base, sin cambios arquitectonicos aparentes.
+smollm3-unit3-dpo es un ajuste fino por DPO (Direct Preference Optimization) del modelo HuggingFaceTB/SmolLM3-3B, publicado por el usuario onethreedlee. Se trata de un modelo de generacion de texto de 3.075.098.624 parametros (aproximadamente 3,07 mil millones) entrenado sobre el dataset de preferencias Anthropic/hh-rlhf, con el objetivo de alinear las respuestas del modelo base hacia comportamientos mas utiles e inofensivos segun las preferencias humanas recogidas en dicho corpus.
 
-El modelo ha sido entrenado con la libreria TRL (version 0.22.2) de Hugging Face, empleando el algoritmo DPO descrito en el paper de Rafailov et al. (2023). Su proposito es alinear las respuestas del modelo base con preferencias humanas, mejorando el comportamiento conversacional respecto al checkpoint original.
+El modelo hereda la arquitectura y la ventana de contexto del SmolLM3-3B original, un transformer decoder-only de la familia SmolLM de Hugging Face, aunque la model card no detalla ni la arquitectura interna ni los datos de entrenamiento mas alla del dataset de preferencias y las versiones de framework. El entrenamiento se realizo con TRL 0.22.2, Transformers 4.56.2 y PyTorch 2.8.0, lo que lo hace directamente compatible con el ecosistema transformers y con pipelines de generacion de texto.
 
-Es relevante principalmente como ejemplo reproducible de un pipeline de alineacion con TRL y DPO sobre un modelo pequeno de ultima generacion. No obstante, la informacion publicada es muy limitada: no se detallan el dataset de preferencias, el numero de pasos, los hiperparametros ni resultados de evaluacion, y el repositorio no registra descargas ni likes en el momento de redactar esta ficha.
+Su relevancia es acotada: se trata de un experimento de ajuste comunitario con 29 descargas y sin resultados de benchmarks publicados, por lo que debe evaluarse como una variante de alineacion del SmolLM3-3B mas que como un modelo nuevo. Resulta util para quienes quieran reproducir un pipeline DPO sobre un modelo de 3B o comparar el efecto de hh-rlhf sobre el comportamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B) |
-| Parametros totales | 3.075.098.624 (~3,08 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el modelo base SmolLM3-3B declara 64K tokens nativos (128K con YaRN) |
-| Tipos de cuantizacion | no disponible (el repo solo publica pesos en safetensors) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B; detalles no disponibles en la model card) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via herramientas externas) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | no disponible (la model card indica "licence: license" sin especificar) |
 | Formato de pesos | safetensors |
+| Modelo base | HuggingFaceTB/SmolLM3-3B |
+| Metodo de ajuste | DPO (TRL 0.22.2) |
+| Dataset de entrenamiento | Anthropic/hh-rlhf |
+| Tamano del repositorio | 184,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base SmolLM3-3B: un transformer decoder-only de 3,08 mil millones de parametros con atencion por consultas agrupadas (GQA) y una combinacion de capas con RoPE y sin embeddings posicionales (NoPE), disenada para favorecer la generalizacion en longitudes de contexto. Este ajuste no modifica dicha arquitectura; unicamente altera los pesos mediante entrenamiento por preferencias.
+El modelo es un ajuste fino del SmolLM3-3B mediante DPO, el metodo introducido por Rafailov et al. (2023) que optimiza directamente el modelo de politica frente a pares de respuestas preferidas y rechazadas, sin necesidad de entrenar un modelo de recompensa separado. El entrenamiento se realizo con TRL 0.22.2 sobre el dataset Anthropic/hh-rlhf, un corpus de comparaciones humanas de respuestas de asistentes orientado a mejorar la utilidad y la inocuidad. La model card no especifica hiperparametros, numero de pasos, tasa de aprendizaje ni si se aplicaron etapas previas de SFT.
 
-El entrenamiento se realizo con DPO, un metodo de optimizacion directa de preferencias que evita entrenar un modelo de recompensa explicito y optimiza directamente la politica frente a pares de respuestas preferidas y rechazadas. La model card no especifica el dataset de preferencias, el numero de tokens o ejemplos utilizados, la composicion del corpus, la duracion del entrenamiento ni los hiperparametros (beta, learning rate, numero de epocas). La unica informacion tecnica disponible son las versiones del stack: TRL 0.22.2, Transformers 4.56.2, PyTorch 2.8.0, Datasets 4.8.5 y Tokenizers 0.22.2. No se documenta ninguna innovacion adicional (decodificacion especulativa, atencion lineal, etc.).
+No se dispone de informacion sobre la composicion del dataset mas alla de su identificador, ni sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). Dado que el modelo base SmolLM3-3B es un transformer decoder-only, se asume que esta variante conserva dicha arquitectura, pero la model card no aporta detalles verificables al respecto.
 
 ## Capacidades
 
-- Generacion de texto: capacidad confirmada por el pipeline declarado (text-generation) y por el ejemplo de uso de la model card.
-- Dialogo conversacional: el tag `conversational` y el ejemplo con formato de mensajes (`{"role": "user", "content": ...}`) confirman el soporte de conversaciones de un solo turno o multi-turno.
-- Razonamiento, generacion de codigo, matematicas y capacidades multilingues: serian heredadas del modelo base SmolLM3-3B, pero no estan verificadas ni documentadas especificamente para este ajuste.
-- Tool calling / function calling: no confirmado para este fine-tune en la informacion disponible.
-- Uso como agente y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Modo de razonamiento explicito (thinking mode): no documentado para este ajuste, aunque el modelo base SmolLM3-3B lo incorpora.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto conversacional en formato de chat (la model card muestra un ejemplo con pipeline y lista de mensajes con rol de usuario).
+- Alineacion por preferencias: el ajuste DPO sobre hh-rlhf busca respuestas mas utiles e inofensivas que el modelo base.
+- Razonamiento y respuesta a preguntas abiertas, segun el ejemplo de la model card (pregunta hipotetica sobre una maquina del tiempo).
+- Compatibilidad con el ecosistema transformers y con endpoints compatibles (tag `endpoints_compatible`).
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; la model card no declara idiomas.
 
 ## Casos de uso
 
-- Generacion de texto conversacional en prototipos: el modelo puede emplearse con `transformers.pipeline("text-generation")` para responder a preguntas de un unico turno, como ilustra la propia model card, lo que resulta adecuado para validar rapidamente un flujo de inferencia GPT-like sin infraestructura compleja.
-- Investigacion en alineacion y DPO: sirve como referencia reproducible de un entrenamiento DPO con TRL sobre un modelo de ~3B, util para estudiar efectos del ajuste por preferencias en modelos pequenos.
-- Base para posteriores ajustes: al ser un checkpoint ya alineado por preferencias, puede utilizarse como punto de partida para fine-tuning supervisado adicional (SFT) o nuevos ciclos de DPO/ORPO.
-- Experimentos con cuantizacion: al tratarse de un modelo de ~3,08B, es candidato a convertirse a GGUF o GPTQ y desplegarse en entornos con recursos limitados para comparar calidad frente al modelo base.
-- Evaluacion comparativa base vs. alineado: permite medir en que grado el ajuste DPO modifica el comportamiento del SmolLM3-3B original en tareas de dialogo, tono y rechazo.
-- Chatbots de baja latencia en local: con una cuantizacion INT4 cabria en GPUs de consumo y podria alimentar asistentes personales offline, siempre que se acepte la ausencia de benchmarks publicados.
-- Docencia y formacion: util como caso de estudio de un pipeline completo de DPO documentado con las versiones exactas del stack (TRL, Transformers, PyTorch).
+- Prototipado de asistentes conversacionales: el modelo puede integrarse en un pipeline de `text-generation` con formato de chat para generar respuestas multi-turno en entornos de prueba, gracias a su compatibilidad directa con transformers y a su tamano manejable de 3B.
+- Experimentacion con DPO: sirve como referencia para reproducir o comparar el efecto de un ajuste DPO sobre SmolLM3-3B usando hh-rlhf, util en investigacion sobre alineacion de modelos pequenos.
+- Evaluacion de alineacion en modelos de 3B: permite estudiar como cambia el comportamiento del modelo base tras el ajuste por preferencias en tareas de utilidad e inocuidad.
+- Generacion de texto en local con cuantizacion: al tener 3,07B de parametros, puede desplegarse en GPUs de consumo tras convertir los pesos safetensors a GGUF u otros formatos (la conversion no esta documentada en la model card).
+- Filtrado y clasificacion de respuestas: puede emplearse como generador de respuestas candidatas en pipelines de evaluacion comparativa de calidad conversacional.
+- Base para ajustes posteriores: al ser un checkpoint DPO sobre SmolLM3-3B, puede servir como punto de partida para SFT o RLHF adicionales en dominios concretos, siempre que la licencia lo permita (no disponible).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con el modelo base o con alternativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 3,08B parametros):
-  - FP32: en torno a 12-13 GB.
-  - FP16/BF16: en torno a 6-7 GB, mas cache KV y estados de activacion.
-  - INT8: en torno a 3,5-4 GB.
-  - INT4: en torno a 2-2,5 GB.
-- GPU recomendadas: para FP16/BF16, una NVIDIA RTX 3090, RTX 4090, A10G, L4 o A100 serian suficientes; para lotes grandes, A100 80 GB o H100 aportan margen adicional.
-- GPU de consumo: si cabe en GPUs de gama media-alta con al menos 8-12 GB de VRAM (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) usando FP16 o cuantizacion INT4/INT8; en GPUs con 6 GB seria necesaria cuantizacion agresiva.
-- Opciones de despliegue: transformers (nativo, soportado por la model card), vLLM y TGI para servidores de alto throughput, llama.cpp/Ollama previa conversion a GGUF (no publicada en el repositorio), y endpoints de Hugging Face (el repositorio esta marcado como `endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles. No se aportan mediciones de tokens por segundo ni tiempos de primera respuesta.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 6,2 GB solo para pesos, mas memoria para KV cache y activaciones; en la practica, entre 8 y 12 GB segun longitud de contexto y batch.
+- Cuantizacion a 8 bits: aproximadamente 3,1 GB de pesos; a 4 bits: aproximadamente 1,6 GB de pesos.
+- GPU recomendadas: A100, H100 o L40S para produccion con batch alto; RTX 4090, RTX 3090 o RTX 4080 para inferencia en fp16 con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion 8/4 bits, y en 12-16 GB en fp16.
+- Opciones de despliegue: transformers (pipeline nativo), vLLM, TGI, llama.cpp u Ollama tras conversion a GGUF (la conversion no esta documentada en la model card).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| smollm3-unit3-dpo | 3,08B | no disponible (base: 64K nativos / 128K con YaRN) | no disponible | no disponible | Ajuste DPO sin benchmarks publicados |
-| SmolLM3-3B (base) | 3,08B | 64K nativos, 128K con YaRN | Apache 2.0 (segun el modelo base) | Ingles, frances, aleman, espanol, italiano y portugues (segun el modelo base) | Modelo base oficial de HuggingFaceTB, con datos de entrenamiento y evaluacion publicados |
-| Qwen2.5-3B | 3,09B | 32K (extensible con YaRN) | Apache 2.0 (segun la model card de Qwen) | Multilingue (decenas de idiomas, segun Qwen) | Alternativa comparable en tamano, con benchmarks publicos |
-| Llama-3.2-3B | 3,21B | 128K | Llama 3.2 Community License | Ingles y varios idiomas adicionales (segun Meta) | Alternativa con amplio ecosistema de despliegue y evaluacion |
+| smollm3-unit3-dpo | 3,07B | no disponible | no disponible | Hugging Face (29 descargas) | Ajuste DPO comunitario sobre SmolLM3-3B |
+| HuggingFaceTB/SmolLM3-3B | 3B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (oficial) | Modelo base; referencia directa |
+| Modelos de ~3B de la familia Llama o Qwen | ~3B | variable | variable | Hugging Face | Alternativas de tamano similar; datos no verificados en esta ficha |
 
-Nota: los datos de los modelos comparativos corresponden a informacion publica de sus respectivas model cards; la comparativa se ofrece como referencia de categoria, no como evaluacion del ajuste DPO de onethreedlee.
+La comparativa con alternativas de la misma categoria no puede completarse con datos verificados en la informacion proporcionada; se indica "no disponible" para los campos no confirmados.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: al no declararse, no puede asumirse permiso de uso comercial. Es imprescindible aclararlo con el autor antes de cualquier despliegue en produccion.
-- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste DPO mejore al modelo base ni de que no lo degrade en tareas concretas.
-- Dataset de preferencias no documentado: se desconoce la composicion, el origen y el posible sesgo de los pares utilizados en el entrenamiento, lo que dificulta auditar sesgos.
-- Riesgo de alucinacion: inherente a los modelos de ~3B parametros; sin evaluacion especifica no puede cuantificarse.
-- Sesgos conocidos: no disponibles; al no documentarse el corpus de alineacion, no puede descartarse la amplificacion de sesgos presentes en el modelo base o en los datos DPO.
-- Limitaciones de contexto e idioma: no declaradas para este ajuste; dependen de las del modelo base SmolLM3-3B y no estan verificadas tras el DPO.
-- Repositorio sin validacion comunitaria: cero descargas y cero likes en el momento de la ficha, sin issues ni discusiones publicas.
-- Tamano del repositorio (184,5 GB) muy superior al de un checkpoint de 3B en precision completa, lo que sugiere la presencia de multiples copias o artefactos de entrenamiento; conviene revisar el contenido antes de descargarlo.
-- Compatibilidad: el modelo esta marcado como `endpoints_compatible`, pero no se documenta soporte en vLLM, llama.cpp u otros motores, por lo que su integracion requeriria pruebas propias.
+- Sesgos conocidos: no documentados en la model card; al entrenarse sobre hh-rlhf, puede heredar sesgos presentes en dicho corpus.
+- Riesgo de alucinacion: no cuantificado; como modelo de 3B, la tasa de alucinacion puede ser superior a la de modelos mayores.
+- Limitaciones de contexto e idioma: la model card no declara ventana de contexto ni idiomas soportados, por lo que no pueden garantizarse usos multilingues ni contextos largos.
+- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar si se permite uso comercial; debe consultarse con el autor antes de cualquier despliegue en produccion.
+- Caveat de produccion: con 29 descargas y sin benchmarks publicados, el modelo no ha sido validado de forma independiente; se recomienda evaluacion propia antes de usarlo en entornos reales.
+- El repositorio ocupa 184,5 GB, muy por encima del tamano esperado para 3,07B de parametros en safetensors, lo que sugiere la presencia de multiples checkpoints o artefactos adicionales; conviene revisar el contenido antes de descargarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/onethreedlee/smollm3-unit3-dpo
 - Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Dataset Anthropic/hh-rlhf: https://huggingface.co/datasets/Anthropic/hh-rlhf
+- Paper de DPO: https://huggingface.co/papers/2305.18290
 - Repositorio TRL: https://github.com/huggingface/trl
-- Paper de DPO (Rafailov et al., 2023): https://huggingface.co/papers/2305.18290
-- Paper de DPO en NeurIPS: http://papers.nips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html

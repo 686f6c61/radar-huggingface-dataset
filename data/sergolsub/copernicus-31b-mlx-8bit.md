@@ -2,91 +2,98 @@
 
 ## Resumen
 
-Copernicus-31B-MLX-8bit es una conversión cuantizada a 8 bits en formato MLX del modelo Poindexter-Labs/Copernicus-31B, publicada por el usuario sergolsub. El objetivo es permitir la ejecución del modelo original en hardware Apple Silicon mediante la librería `mlx_lm`, sin reentrenamiento ni cambios de arquitectura: se trata exclusivamente de una cuantización de los pesos originales. El modelo base cuenta con 31.000 millones de parámetros, aunque la información disponible no detalla su arquitectura interna, longitud de contexto ni composición del dataset de entrenamiento.
+Copernicus-31B-MLX-8bit es una conversión a 8 bits en formato MLX del modelo Poindexter-Labs/Copernicus-31B, publicada por el usuario sergolsub para su ejecución en Apple Silicon mediante `mlx_lm`. No se trata de un modelo nuevo ni de un reentrenamiento: es una cuantización del checkpoint original en bf16 que preserva arquitectura, tokenizador y pesos, y que está pensada para aprovechar la memoria unificada de los chips M-series de Apple.
 
-La relevancia de esta ficha radica en su orientación a un caso de uso muy específico: la toma de decisiones estructuradas mediante cabezas de decisión (`decide`) con tipos de salida como `noul`, `choice` y `score`, en lugar de generación de texto libre convencional. El autor proporciona métricas de calidad tras la cuantización (accuracy 87,8 %, PPL 1,867) y mediciones de rendimiento en un Mac mini M4 Pro de 48 GB, lo que facilita la evaluación práctica del modelo en ese hardware.
+El modelo subyacente, Copernicus-31B, es un transformer de aproximadamente 31.273 millones de parámetros (31,27 B) que incorpora una cabeza de decisión ("decision head") orientada a tareas de clasificación estructurada: preguntas de tipo sí/no (`noul`), elección entre categorías (`choice`) y puntuación ordinal (`score`). Esta conversión mantiene esa funcionalidad mediante scripts auxiliares (`copernicus_mlx.py`, `decision_config.json`, `joint_config.json`) que permiten invocar `model.decide(...)` directamente.
 
-Al tratarse de una conversión, la ficha describe tanto las características heredadas del modelo base (licencia Apache 2.0, tamaño de 31B) como las particularidades de esta versión MLX (tamaño en disco de 33,77 GB, latencia mediana de 4712 ms por decisión, memoria pico de 20,31 GB). No se dispone de información sobre idiomas soportados ni sobre benchmarks estándar como MMLU o HumanEval.
+La relevancia de esta ficha radica en que documenta una cuantización verificada con auditoría de KL a nivel de tensor y con métricas de calidad medidas en hardware real (Mac mini M4 Pro de 48 GB), algo poco habitual en conversiones MLX. Su licencia Apache 2.0 y su tamaño contenido en disco (33,77 GB) la hacen apta para prototipado local en equipos Apple de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 31B; la conversión no modifica la arquitectura) |
-| Parametros totales | 31B (según nombre del modelo base) |
+| Arquitectura | Transformer (familia Gemma 4, segun tag `gemma4`); incluye cabeza de decision para tareas estructuradas |
+| Parametros totales | 31.273.088.876 (31,27 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit MLX (existe también una versión 4-bit del mismo autor) |
+| Tipos de cuantizacion | 8 bits (esta version); existe version 4 bits del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base; prevalece la del repositorio upstream) |
-| Formato de pesos | safetensors en layout MLX, más `config.json`, tokenizer y `chat_template.jinja` |
+| Licencia | Apache 2.0 (heredada del modelo original) |
+| Formato de pesos | safetensors en layout MLX (13 shards) + scripts Python de carga |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Poindexter-Labs/Copernicus-31B: la model card de esta conversión no detalla si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni tampoco el número de tokens de entrenamiento, la composición del dataset o si hubo fases de RLHF o DPO. Lo único confirmado es el tamaño de 31.000 millones de parámetros y la existencia de un modo de decisión con cabezas específicas (`decision_config.json`, `joint_config.json`), lo que sugiere un diseño orientado a tareas de clasificación estructurada más que a generación libre.
+El modelo base Copernicus-31B es un transformer denso de 31,27 B de parámetros. El tag `gemma4` en Hugging Face sugiere que deriva de la familia Gemma 4 de Google, aunque la model card no detalla la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención). La inspección de la auditoría KL revela que la capa más profunda indexada es `language_model.layers.49.mlp.up_proj.weight`, lo que indica al menos 50 capas en el bloque del modelo de lenguaje. El checkpoint incorpora además una cabeza de decisión específica para clasificación estructurada, con modos `noul` (booleano), `choice` (selección entre criterios) y `score` (puntuación ordinal sobre una lista de criterios).
 
-La innovación técnica de esta publicación concreta es la cuantización a 8 bits en formato MLX, acompañada de una auditoría de calidad poco habitual: se comparan 1188 tensores del modelo original con sus contrapartidas dequantizadas, obteniendo un KL medio de 1,05e-05 y un máximo de 1,43e-04 (peor capa: `language_model.layers.49.mlp.up_proj.weight`). También se reporta el KL a nivel de salida entre las versiones 8-bit y 4-bit (media 6,52e-03 nats sobre 100 filas), aunque no se registraron las probabilidades del modelo original en bf16, por lo que no hay referencia directa contra el modelo sin cuantizar.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de RLHF o DPO. La model card de esta conversión indica explícitamente que no hubo reentrenamiento ni cambios de arquitectura: solo cuantización a 8 bits para MLX. La conversión incluye una auditoría de calidad a nivel de pesos: se compararon 1188 tensores, con un KL medio de 1,05e-05 y un KL máximo de 1,43e-04 (en la capa `language_model.layers.49.mlp.up_proj.weight`); 411 tensores mostraron KL distinto de cero.
 
 ## Capacidades
 
-- Toma de decisiones estructuradas mediante el método `decide`, con tipos de salida `noul` (sí/no), `choice` (selección entre criterios) y `score` (puntuación sobre una escala de criterios).
-- Clasificación de tickets y enrutamiento a equipos (por ejemplo, billing frente a shipping) a partir de texto libre.
-- Evaluación de severidad e impacto de incidencias mediante escalas configurables.
-- Inferencia local en Apple Silicon mediante `mlx_lm`, con carga del modelo y glue de inferencia incluidos en el repositorio.
-- No se dispone de información sobre generación de texto libre, razonamiento multi-paso, código, matemáticas, visión, tool calling, capacidades de agente ni soporte multilingüe.
+- Clasificación estructurada mediante cabeza de decisión: respuestas booleanas (`noul`), elección entre categorías definidas por el usuario (`choice`) y puntuación ordinal (`score`).
+- Generación de texto y razonamiento general como modelo de lenguaje base (heredado de Copernicus-31B).
+- Soporte de instrucciones por tarea: cada llamada a `decide` recibe un texto de entrada y un diccionario de criterios con instrucciones específicas.
+- Ejecución nativa en Apple Silicon mediante `mlx_lm`, con carga desde `snapshot_download` y API Python (`Copernicus(path)`).
+- Compatibilidad con el ecosistema transformers/MLX (config.json, tokenizer, chat_template.jinja).
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso en la información disponible.
+- Capacidades multilingües: no disponibles (no se especifican idiomas).
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto de la incidencia y devuelve una elección entre equipos definidos por criterios (por ejemplo, billing o shipping), lo que permite automatizar la primera capa de triaje sin un LLM generativo completo.
-- Detección de intención de reembolso: con el tipo `noul`, se puede preguntar si el cliente solicita un reembolso y usar la respuesta para disparar flujos de atención al cliente o reglas de negocio.
-- Priorización de incidencias: el tipo `score` con criterios como `cosmetic`, `annoying` o `blocks` permite asignar severidad a errores reportados y ordenar la cola de trabajo de un equipo técnico.
-- Moderación o validación de formularios: clasificación binaria de textos entrantes contra políticas definidas, aprovechando la baja latencia relativa en hardware Apple Silicon (4712 ms de mediana por decisión).
-- Procesamiento local y privado en estaciones de trabajo Mac: al ejecutarse con MLX en un Mac mini M4 Pro con 48 GB, encaja en escenarios donde los datos no pueden salir del dispositivo, como triaje interno de correos o clasificación de documentación sensible.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de 8 bits frente a 4 bits (accuracy 87,8 % frente a 84,4 %) antes de desplegar una versión más ligera en producción.
+- Triaje de tickets de soporte: el modelo puede clasificar una consulta de cliente en categorías (`billing`, `shipping`, etc.) mediante el modo `choice`, tal como muestra el ejemplo de la model card con el pedido #7821. Es adecuado porque la cabeza de decisión está entrenada específicamente para seleccionar entre criterios definidos por el operador.
+- Detección de intención de reembolso: usando el modo `noul` con la instrucción "Does the customer want a refund?", el modelo devuelve una decisión booleana sobre el texto del cliente (ejemplo del pedido #4411). Útil en pipelines de atención al cliente donde se necesita un filtro previo antes de escalar a un humano.
+- Priorización de incidencias: el modo `score` permite asignar severidad ordinal (`cosmetic`, `annoying`, `blocks`) a errores técnicos como "disk quota exceeded on the worker". Encaja en sistemas de ticketing internos que ya tienen una escala de severidad definida.
+- Enrutamiento de correos o mensajes: con criterios personalizados, el modelo puede decidir a qué equipo o departamento dirigir cada comunicación entrante, aprovechando la capacidad de recibir instrucciones y criterios por llamada.
+- Clasificación de feedback de producto: análisis de reseñas o encuestas para etiquetar sentimiento o categoría mediante el modo `choice` o `score`, con criterios adaptados al dominio.
+- Prototipado local en Mac: investigadores que necesiten evaluar un modelo de 31 B en un Mac mini M4 Pro de 48 GB pueden ejecutar esta versión 8-bit con un pico de memoria residente de 20,31 GB, sin necesidad de GPU dedicada.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas y scripts (`kl_audit.json`, `output_kl.py`) que permiten comparar la versión 8-bit con la 4-bit y con el original bf16, útil para decidir qué variante desplegar.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas propias del autor sobre un conjunto de evaluación no especificado, no benchmarks estándar de la comunidad. Se presentan junto a la versión 4-bit del mismo autor; no hay resultados del modelo original en bf16.
+Los datos disponibles no son benchmarks estándar (MMLU, HumanEval, GSM8K), sino métricas de una evaluación propia del autor sobre un conjunto no especificado. Se presentan tal cual:
 
-| Version | Accuracy | noul | choice | score | PPL | Disco | Latencia mediana |
+| Version | Accuracy | noul | choice | score | PPL (calibracion) | Disco | Latencia mediana |
 |---|---|---|---|---|---|---|---|
-| original (bf16) | no medido | no medido | no medido | no medido | no medido | no medido | no medido |
-| 8-bit (esta ficha) | 87,8 % | 90,0 % | 92,0 % | 80,0 % | 1,867 | 33,77 GB | 4712 ms |
-| 4-bit | 84,4 % | 87,5 % | 88,0 % | 76,0 % | 1,889 | 18,42 GB | 4680 ms |
+| Original (bf16) | no medida | no medida | no medida | no medida | no medida | no medida | no medida |
+| 8-bit (esta) | 87,8% | 90,0% | 92,0% | 80,0% | 1,867 | 33,77 GB | 4712 ms |
+| 4-bit | 84,4% | 87,5% | 88,0% | 76,0% | 1,889 | 18,42 GB | 4680 ms |
 
-Mediciones adicionales en Mac mini M4 Pro 48 GB: carga en 9,78 s, memoria residente pico de 20,31 GB y throughput sostenido de 0,23 decisiones cortas por segundo. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Mediciones de hardware (Mac mini M4 Pro, 48 GB, MLX 8-bit): carga en 9,78 s, pico de memoria residente 20,31 GB, latencia mediana de decisión 4712 ms, throughput sostenido de 0,23 decisiones cortas por segundo.
+
+Divergencia entre cuantizaciones (KL sobre probabilidades de decisión, 100 filas): 8-bit frente a 4-bit, KL medio 6,52e-03, p95 2,45e-02, máximo 7,14e-02. No se registraron probabilidades del modelo original, por lo que no hay KL original→8-bit ni original→4-bit.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 20,31 GB de memoria residente pico medida en inferencia; el modelo ocupa 33,77 GB en disco.
-- Hardware validado: Mac mini M4 Pro con 48 GB de memoria unificada (medición del autor).
-- GPU recomendadas: exclusivamente Apple Silicon con memoria unificada suficiente (se requiere al menos ~34 GB libres para los pesos y margen para el runtime); no está pensado para GPU NVIDIA.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon de gama alta con 48 GB o más; no se han publicado pruebas en configuraciones de 32 GB o inferiores.
-- Opciones de despliegue: `mlx_lm` mediante el cargador `copernicus_mlx` incluido en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 4712 ms por decisión, 0,23 decisiones cortas por segundo en el hardware citado; carga inicial de 9,78 s.
+- VRAM/memoria unificada estimada: el pico medido en inferencia es de 20,31 GB de memoria residente; el modelo ocupa 33,77 GB en disco.
+- Hardware probado: Mac mini M4 Pro con 48 GB de memoria unificada. Se recomienda al menos 32 GB para margen; 48 GB es lo validado.
+- GPU dedicadas: no se documenta soporte para CUDA; el formato MLX está orientado a Apple Silicon. Para A100, H100 o RTX 4090 habría que usar el checkpoint original en bf16 o una cuantización GGUF (no disponible en este repositorio).
+- Cabe en GPU de consumo: no aplica en el sentido habitual; en Apple Silicon requiere un chip M-series con memoria unificada suficiente (M4 Pro de 48 GB validado).
+- Opciones de despliegue: `mlx_lm` (librería declarada), con scripts propios del repositorio (`copernicus_mlx.py`, `d3_mlx.py`, `knowline_mlx.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 4712 ms por decisión y 0,23 decisiones/s sostenidas en el hardware probado; carga inicial de 9,78 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| sergolsub/copernicus-31B-MLX-8bit | 31B | no disponible | MLX 8-bit | Apache 2.0 | Accuracy 87,8 %, PPL 1,867, 33,77 GB |
-| sergolsub/copernicus-31B-MLX-4bit | 31B | no disponible | MLX 4-bit | Apache 2.0 | Accuracy 84,4 %, PPL 1,889, 18,42 GB |
-| Poindexter-Labs/Copernicus-31B | 31B | no disponible | bf16 | Apache 2.0 | Modelo original; sin métricas publicadas en la información disponible |
+| Copernicus-31B-MLX-8bit (esta) | 31,27 B | no disponible | Apache 2.0 | safetensors MLX 8-bit | Hugging Face, 36 descargas |
+| Copernicus-31B-MLX-4bit | 31,27 B (aprox.) | no disponible | Apache 2.0 | safetensors MLX 4-bit | Hugging Face, mismo autor |
+| Poindexter-Labs/Copernicus-31B (original) | 31,27 B | no disponible | Apache 2.0 | safetensors bf16 | Hugging Face, upstream |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (toma de decisiones estructuradas de 31B) en la documentación proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría (clasificación estructurada con cabeza de decisión) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Apple Silicon mediante MLX; no es portable a CUDA ni a otros runtimes sin conversión adicional.
-- La model card no documenta sesgos, idiomas soportados ni comportamiento fuera del modo de decisión; se desconoce su robustez en dominios distintos al evaluado.
-- Riesgo de alucinación no caracterizado: no hay información sobre generación libre ni sobre calibración en textos fuera de distribución.
-- Las métricas de calidad (accuracy 87,8 %, PPL 1,867) proceden de un conjunto de evaluación no descrito por el autor, por lo que no son directamente comparables con benchmarks públicos.
-- No se registraron las probabilidades del modelo original en bf16, de modo que el impacto real de la cuantización frente al modelo sin cuantizar no está medido.
-- La licencia Apache 2.0 se hereda del repositorio upstream; en caso de conflicto prevalece la licencia del modelo base, por lo que conviene verificar el repositorio original antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- La model card no documenta sesgos conocidos, pero al derivar de un modelo de lenguaje general es previsible que herede sesgos del corpus de entrenamiento original, no auditados aquí.
+- Riesgo de alucinación: aunque la cabeza de decisión está restringida a criterios definidos por el usuario, el modelo de lenguaje subyacente puede generar justificaciones o textos incorrectos; las decisiones deben validarse en producción.
+- Contexto e idiomas: no se especifica la longitud de contexto ni los idiomas soportados; no se recomienda asumir cobertura multilingüe sin evaluación previa.
+- Licencia Apache 2.0 permite uso comercial, pero la model card advierte que, en caso de conflicto, prevalece la licencia del repositorio upstream (Poindexter-Labs/Copernicus-31B).
+- Solo funciona en Apple Silicon con MLX; no es portable a CUDA sin reconvertir el checkpoint.
+- La evaluación de calidad (87,8% accuracy) se realizó sobre un conjunto propio no descrito; no es comparable con benchmarks públicos.
+- El throughput de 0,23 decisiones/s es bajo para aplicaciones de alta concurrencia; el modelo está pensado para prototipado o cargas ligeras en local.
+- El repositorio tiene solo 36 descargas y 0 likes, lo que indica escasa validación por parte de la comunidad; conviene verificar los checksums SHA-256 incluidos antes de usar los pesos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sergolsub/copernicus-31B-MLX-8bit
-- Modelo base: https://huggingface.co/Poindexter-Labs/Copernicus-31B
-- Versión 4-bit del mismo autor: https://huggingface.co/sergolsub/copernicus-31B-MLX-4bit
+- Modelo original: https://huggingface.co/Poindexter-Labs/Copernicus-31B
+- Versión 4-bit: https://huggingface.co/sergolsub/copernicus-31B-MLX-4bit
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

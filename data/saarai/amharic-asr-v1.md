@@ -2,48 +2,56 @@
 
 ## Resumen
 
-SaarAI/Amharic-ASR-v1 es un modelo de reconocimiento automático del habla (ASR) especializado en amárico, desarrollado por SaarAI. Se trata de un ajuste fino (fine-tuning) del modelo base badrex/Ethio-ASR-amharic, que a su vez deriva de facebook/w2v-bert-2.0, sobre una arquitectura Wav2Vec2-BERT con cabeza de clasificación CTC. El modelo resuelve el problema de la transcripción de voz en amárico, un idioma etíope de bajos recursos con escritura etiópica (Ge'ez), donde los sistemas ASR multilingües genéricos rinden por debajo de lo deseable.
+Amharic-ASR-v1 es un modelo de reconocimiento automatico del habla (ASR) especializado en amharico, desarrollado por SaarAI. Se construye mediante fine-tuning del modelo badrex/Ethio-ASR-amharic, que a su vez deriva de facebook/w2v-bert-2.0, sobre un corpus combinado de datos amharicos que incluye WaxalNLP, Common Voice, BDU-ASR y varios conjuntos dialectales (Gonder, Wello, Gojjam y Shewa). El modelo aborda la escasez de sistemas ASR de calidad para lenguas etiopicas de bajos recursos, un problema especialmente relevante en el ambito de las telecomunicaciones y los servicios publicos en Etiopia.
 
-Con 606 millones de parámetros, el modelo se posiciona en el rango medio de los sistemas ASR neuronales, lo que permite un despliegue razonable en infraestructura de gama media. Incorpora soporte para decodificación con modelo de lenguaje KenLM mediante pyctcdecode, una técnica que corrige y contextualiza las salidas CTC en bruto. Los tags del repositorio indican un enfoque orientado al dominio de telecomunicaciones, lo que sugiere un ajuste específico para transcripciones de audio telefónico o de centros de atención.
+Tecnicamente se trata de un modelo wav2vec2-bert de aproximadamente 606 millones de parametros, entrenado con un objetivo CTC y disenado para integrarse con un decodificador de lenguaje KenLM a traves de pyctcdecode. El modelo esta orientado exclusivamente al amharico (codigo de idioma `am`) y se distribuye bajo licencia CC-BY-4.0, con acceso restringido que requiere aceptar las condiciones en Hugging Face.
 
-La relevancia actual del modelo radica en su especialización: frente a los ASR multilingües generalistas, un modelo afinado exclusivamente para amárico con decodificación KenLM puede ofrecer una precisión notablemente superior en un idioma con escasa cobertura comercial. La licencia CC-BY-4.0 facilita su adopción en productos, aunque el acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face.
+Su relevancia actual radica en la combinacion de un backbone preentrenado multilingue de ultima generacion con datos dialectales especificos del amharico y un decodificador de lenguaje, lo que permite obtener transcripciones mas precisas en un idioma con ortografia etiopica compleja y variacion dialectal significativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2-BERT con cabeza CTC (transformers) |
+| Arquitectura | wav2vec2-bert (transformer convolucional + attention, objetivo CTC) |
 | Parametros totales | 606.098.651 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada dependiente de la configuración de w2v-bert) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | am (amárico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, ventana dependiente del muestreo) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | amharico (`am`) |
 | Licencia | cc-by-4.0 |
 | Formato de pesos | safetensors |
+| Modelo base | badrex/Ethio-ASR-amharic, facebook/w2v-bert-2.0 |
+| Tamano del repositorio | 3.1 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Pipeline | automatic-speech-recognition |
+| Decodificador | CTC + KenLM via pyctcdecode |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Wav2Vec2-BERT, un codificador convolucional seguido de un transformer que procesa representaciones de audio auto-supervisadas, con una cabeza de clasificación CTC para la transcripción. El modelo base es badrex/Ethio-ASR-amharic, un ajuste previo sobre facebook/w2v-bert-2.0, lo que indica una cadena de fine-tuning en dos etapas sobre el checkpoint multilingüe original de Meta. La inclusión de los tags `ctc`, `kenlm` y `pyctcdecode` confirma que el modelo está pensado para decodificación con corrección mediante modelo de lenguaje n-grama.
+El modelo se basa en la arquitectura wav2vec2-bert, que combina un extractor de caracteristicas convolucional con un codificador transformer y se entrena con un objetivo de clasificacion temporal conexionista (CTC) para alineacion secuencia-a-secuencia sin necesidad de alineamientos forzados. El backbone original es facebook/w2v-bert-2.0, un modelo preentrenado multilingue sobre habla de gran escala, que fue adaptado primero al amharico en badrex/Ethio-ASR-amharic y posteriormente refinado por SaarAI.
 
-Los datos de entrenamiento declarados incluyen el dataset SaarAI/waxal-amharic-combined, google/WaxalNLP, Ibtihal02/amharic-commonvoice-asr, HuggingFaceFW/fineweb-2 y wikimedia/wikipedia. La presencia de fineweb-2 y Wikipedia sugiere el uso de texto para el entrenamiento del modelo de lenguaje KenLM empleado en la decodificación, más que para el propio ajuste acústico. No se especifica el número de horas de audio ni el número de tokens de texto utilizados, por lo que estos datos no están disponibles. Tampoco se documenta si hubo etapas de RLHF o DPO, algo poco habitual en modelos ASR.
+El entrenamiento combina multiples fuentes de datos: el corpus SaarAI/waxal-amharic-combined, google/WaxalNLP, chappM/amharic-bdu-asr, Ibtihal02/amharic-commonvoice-asr y cuatro conjuntos dialectales de leyu-amharic (Gonder, Wello, Gojjam y Shewa). Tambien se referencian HuggingFaceFW/fineweb-2 y wikimedia/wikipedia, presumiblemente para la construccion del modelo de lenguaje KenLM utilizado en la decodificacion. La innovacion principal es la integracion de un decodificador KenLM con pyctcdecode, que corrige errores ortograficos del amharico (escritura etiopica) y mejora la coherencia de las transcripciones frente a una decodificacion CTC pura.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en amárico con salida de texto en escritura etiópica.
-- Decodificación CTC con corrección mediante modelo de lenguaje KenLM (pyctcdecode), que mejora la coherencia ortográfica y léxica.
-- Especialización declarada en el dominio de telecomunicaciones, lo que sugiere robustez ante audio telefónico.
-- Integración con la librería transformers y con el pipeline `automatic-speech-recognition`.
-- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes, visión, audio bidireccional ni modo de razonamiento extendido; es un modelo puramente ASR.
+- Reconocimiento automatico del habla en amharico con salida en escritura etiopica.
+- Transcripcion de audio con soporte de decodificacion CTC y decodificacion con modelo de lenguaje KenLM.
+- Manejo de variacion dialectal (Gonder, Wello, Gojjam, Shewa) gracias a los datos de entrenamiento.
+- Integracion con la libreria transformers y el pipeline `automatic-speech-recognition`.
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No soporta tool calling, function calling ni razonamiento multi-paso (es un modelo puramente ASR).
+- Capacidad multilingue limitada al amharico; no se documentan otros idiomas.
+- No dispone de modo thinking, vision ni audio-vision.
 
 ## Casos de uso
 
-- Transcripción de llamadas de atención al cliente: el modelo puede convertir grabaciones de centros de contacto en texto para análisis de calidad, detección de incidencias y generación de actas. Su ajuste al dominio de telecomunicaciones lo hace adecuado para audio comprimido de telefonía.
-- Subtitulado y accesibilidad de contenido en amárico: generación de subtítulos automáticos para vídeos, informativos o material educativo dirigido a hablantes de amárico, con la decodificación KenLM reduciendo errores ortográficos.
-- Digitalización de archivos sonoros: transcripción de entrevistas, programas de radio y registros históricos en amárico para su indexación y búsqueda textual.
-- Asistentes de voz para servicios públicos: conversión de consultas habladas en amárico a texto para su procesamiento posterior por sistemas de gestión de tickets o chatbots.
-- Investigación lingüística y corpus: generación de transcripciones a gran escala para estudios del amárico, análisis dialectal y construcción de corpus anotados.
-- Verificación y moderación de contenido: transcripción de audio generado por usuarios en plataformas para su revisión automática frente a políticas de contenido.
+- Transcripcion de llamadas en centros de atencion al cliente de operadores de telecomunicaciones en Etiopia: el modelo convierte audio de conversaciones en texto amharico para analitica, control de calidad y busqueda posterior, aprovechando el ajuste dialectal sobre datos de multiples regiones.
+- Subtitulado automatico de contenido audiovisual en amharico: permite generar subtitulos para videos, noticias y material educativo, con la decodificacion KenLM reduciendo errores ortograficos en la escritura etiopica.
+- Digitalizacion de archivos de audio historicos o institucionales: transcripcion de grabaciones de radio, entrevistas o sesiones parlamentarias en amharico para su indexacion y consulta.
+- Asistentes de voz para servicios publicos: integracion del modelo como modulo ASR en sistemas de atencion ciudadana por voz (salud, tramites administrativos) en amharico.
+- Investigacion linguistica y dialectologia: analisis comparativo de transcripciones entre dialectos (Gonder, Wello, Gojjam, Shewa) para estudiar variacion fonetica y lexica.
+- Generacion de datos etiquetados para entrenamiento: uso del modelo para pre-anotar grandes volumenes de audio amharico que luego se revisan manualmente, acelerando la creacion de nuevos corpus.
+- Accesibilidad: conversion de voz a texto en amharico para personas con discapacidad auditiva en entornos educativos o institucionales.
 
 ## Benchmarks y rendimiento
 
@@ -51,45 +59,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,4 GB solo para pesos (606 M de parámetros × 4 bytes), más overhead de activaciones y del codificador convolucional.
-- VRAM estimada en fp16/bf16: aproximadamente 1,2 GB para pesos, más memoria de trabajo; cómodo en GPUs de 8 GB o superiores.
-- GPU recomendadas: NVIDIA RTX 3090/4090, A10, L4, A100 o H100 para despliegues de alto throughput; una T4 de 16 GB es suficiente para inferencia en fp16.
-- Cabe en GPUs de consumo: sí, en tarjetas con 6-8 GB o más (RTX 3060, RTX 4060, RTX 4070, etc.).
-- Opciones de despliegue: transformers (pipeline de ASR), Hugging Face Inference Endpoints (tag `endpoints_compatible`), y servidores compatibles con modelos transformers; la decodificación KenLM requiere pyctcdecode y el binario del modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 2,4 GB solo para pesos, mas overhead de activaciones; en fp16 alrededor de 1,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para fp16 (RTX 3060, RTX 4060, T4). Para procesamiento por lotes de alto rendimiento, A100 o H100.
+- Cabe en GPU de consumo: si, en modelos como RTX 3060, RTX 4060, RTX 4070 o superiores.
+- Opciones de despliegue: transformers (pipeline de ASR), integracion con pyctcdecode para decodificacion KenLM, endpoints de Hugging Face. No se documenta soporte explicito para vLLM, llama.cpp u Ollama (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| SaarAI/Amharic-ASR-v1 | 606 M | no disponible | am | cc-by-4.0 | Gated en HF |
-| badrex/Ethio-ASR-amharic | no disponible | no disponible | am (etíope) | no disponible | HF |
-| facebook/w2v-bert-2.0 | no disponible | no disponible | multilingüe | no disponible | HF |
-| whisper-large-v3 | 1.550 M | 30 s por ventana | multilingüe (incluye am) | no disponible | HF |
+| SaarAI/Amharic-ASR-v1 | 606 M | no disponible | am | cc-by-4.0 | gated |
+| badrex/Ethio-ASR-amharic | no disponible | no disponible | am | no disponible | no disponible |
+| facebook/w2v-bert-2.0 | no disponible | no disponible | multilingue | no disponible | publico |
+| whisper-large-v3 | 1.550 M | 30 s | multilingue (incluye am) | no disponible | publico |
 
-El modelo se diferencia de Whisper por su especialización monolingüe y su tamaño menor, lo que reduce costes de inferencia a cambio de perder cobertura multilingüe. Frente a su modelo base badrex/Ethio-ASR-amharic, incorpora decodificación KenLM y un ajuste orientado a telecomunicaciones. No se dispone de métricas comparativas publicadas para cuantificar la mejora.
+El modelo se posiciona como una especializacion del backbone w2v-bert-2.0 para amharico, frente a alternativas multilingues como Whisper, que cubren amharico pero con menor ajuste dialectal especifico. No se dispone de datos comparativos de rendimiento entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo transcribe amárico; no soporta otros idiomas ni cambio de código (code-switching) de forma fiable.
-- Riesgo de alucinación y errores de transcripción en audio con ruido, acentos no representados en el corpus o vocabulario técnico fuera del dominio de entrenamiento.
-- Sesgos potenciales derivados de la composición de los datasets (WaxalNLP, Common Voice), que pueden infrarepresentar variedades dialectales o hablantes de determinadas regiones.
-- El acceso al repositorio está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene verificar las condiciones de los datasets de origen y del modelo base.
-- La decodificación KenLM añade dependencias externas (binario del modelo de lenguaje, pyctcdecode) que complican el despliegue en producción.
-- No se documentan métricas de WER/CER para este checkpoint, por lo que la evaluación en el caso de uso concreto es imprescindible antes de producción.
-- El modelo está fechado en 2026 según los metadatos del repositorio; verificar la vigencia y el mantenimiento del proyecto.
+- Modelo monoidioma: solo reconoce amharico; no es util para otras lenguas etiopicas como tigrinya u oromo.
+- Riesgo de alucinacion y errores de transcripcion en audio con ruido, acentos no representados o vocabulario tecnico fuera del dominio de entrenamiento.
+- Sesgos potenciales derivados de la composicion del corpus: sobrerrepresentacion de ciertos dialectos o registros (noticias, lectura) frente a habla espontanea.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de despliegues.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero conviene verificar las condiciones de los datasets de origen (algunos pueden tener restricciones adicionales).
+- Dependencia de KenLM y pyctcdecode para obtener la mejor calidad; la decodificacion CTC pura puede degradar la ortografia.
+- No se documentan limites de longitud de audio ni de contexto; el rendimiento en audios muy largos no esta especificado.
+- Fecha de creacion y actualizacion futuras (2026) respecto a la informacion disponible; verificar vigencia del modelo y de los enlaces.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SaarAI/Amharic-ASR-v1
 - Modelo base: https://huggingface.co/badrex/Ethio-ASR-amharic
-- Modelo original: https://huggingface.co/facebook/w2v-bert-2.0
+- Backbone original: https://huggingface.co/facebook/w2v-bert-2.0
 - Dataset combinado: https://huggingface.co/datasets/SaarAI/waxal-amharic-combined
-- Dataset WaxalNLP: https://huggingface.co/datasets/google/WaxalNLP
-- Dataset Common Voice amárico: https://huggingface.co/datasets/Ibtihal02/amharic-commonvoice-asr
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Paper relacionado (arXiv 2404.13362): https://arxiv.org/abs/2404.13362
-- Referencia arXiv 2610.26448: https://arxiv.org/abs/2610.26448
-- Referencia arXiv 2603.23654: https://arxiv.org/abs/2603.23654
+- WaxalNLP: https://huggingface.co/datasets/google/WaxalNLP
+- BDU-ASR: https://huggingface.co/datasets/chappM/amharic-bdu-asr
+- Common Voice amharico: https://huggingface.co/datasets/Ibtihal02/amharic-commonvoice-asr
+- Dialecto Gonder: https://huggingface.co/datasets/leyu-amharic/leyu-amharic-gonder-dialect
+- Dialecto Wello: https://huggingface.co/datasets/leyu-amharic/leyu-amharic-wello-dialect
+- Dialecto Gojjam: https://huggingface.co/datasets/leyu-amharic/leyu-amharic-gojjam-dialect
+- Dialecto Shewa: https://huggingface.co/datasets/leyu-amharic/leyu-amharic-shewa-dialect
+- FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Paper referenciado (arXiv 2610.26448): https://arxiv.org/abs/2610.26448
+- Paper referenciado (arXiv 2603.23654): https://arxiv.org/abs/2603.23654

@@ -2,85 +2,114 @@
 
 ## Resumen
 
-CaptchaKraken-Lora-v1.2 es un adaptador LoRA multimodal para el modelo base Qwen/Qwen3.5-9B, desarrollado por el proyecto CaptchaKraken. Su propósito es resolver captchas de imagen de forma autónoma y autoalojada, integrándose en flujos de automatización de navegador. Es la primera versión del proyecto con soporte para retos animados (tipo "video") y la primera entrenada contra la generación 2 de prompts del sistema.
+CaptchaKraken-Lora-v1.2 es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo multimodal Qwen/Qwen3.5-9B para la resolucion automatica de captchas de tipo puzzle. Lo desarrolla el proyecto CaptchaKraken y se distribuye como pesos PEFT en formato safetensors con un tamano de repositorio de 0,8 GB, lo que corresponde unicamente a los pesos del adaptador y no al modelo base completo.
 
-El modelo se sirve sobre el base Qwen3.5-9B, un modelo de visión y lenguaje de 9 mil millones de parámetros, y el adaptador se entrena exclusivamente con datos sintéticos generados por los propios generadores de puzzles de CaptchaKraken, excluyendo deliberadamente captchas reales del entrenamiento para usarlos como evaluación. El resultado es un sistema que localiza las celdas de un captcha mediante OpenCV y devuelve un plan de clics con coordenadas normalizadas en escala 0–1000. La licencia es de código disponible con restricciones comerciales específicas.
+La version 1.2 introduce dos cambios sustantivos respecto a las versiones anteriores: es el primer modelo de la familia con soporte para desafios animados (presentados como secuencias de fotogramas clave en un unico prompt multi-imagen) y el primero entrenado contra la generacion 2 de prompts del ecosistema CaptchaKraken. Esta segunda caracteristica implica una dependencia estricta del cliente: un cliente anterior a la version 2.5.0 no falla de forma explicita, sino que degrada silenciosamente en todos los puzzles, ya que envia texto de prompt de generacion 1.
+
+El modelo resuelve la tarea de image-text-to-text devolviendo coordenadas normalizadas en una escala 0-1000 (origen en la esquina superior izquierda), e incorpora un contrato de preprocesado estricto en cuanto a presupuesto de pixeles (MIN_PIXELS=200704 y MAX_PIXELS=518400). Su relevancia practica reside en que es un adaptador pequeno y desplegable sobre un modelo base de 9B, con evaluacion contra captchas reales no vistos durante el entrenamiento y una licencia LGPL-3.0 que permite uso comercial y en servicios alojados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=64, alpha=128, dropout 0.05) sobre Qwen3.5-9B (vision-lenguaje) |
-| Parametros totales | no disponible (el adaptador pesa 0.8 GB; el base Qwen3.5-9B tiene 9B) |
-| Parametros activos | no disponible (el adaptador no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer multimodal Qwen/Qwen3.5-9B |
+| Parametros totales | no disponible para el adaptador; modelo base de 9B (parametros exactos del adaptador no disponibles) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | captchakraken-source-available-v1.1 |
-| Formato de pesos | safetensors (peft) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | no disponible |
+| Licencia | LGPL-3.0-only |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Rango LoRA | r=64, alpha=128, dropout 0.05 |
+| Modulos objetivo | torre de lenguaje + torre visual (merger excluido) |
+| Presupuesto de pixeles | MIN_PIXELS=200704 (448²), MAX_PIXELS=518400 (720²) |
+| Escala de coordenadas | normalizada 0-1000 |
+| Version de cliente requerida | captchakraken >= 2.5.0 |
+| Generacion de prompt | generacion 2 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Qwen/Qwen3.5-9B, un modelo multimodal de visión y lenguaje con arquitectura transformer. La LoRA se aplica tanto al modelo de lenguaje como a la torre visual, excluyendo el merger. El entrenamiento usa r=64, alpha=128, dropout 0.05, con una tasa de aprendizaje de 1e-4, batch de 1 con acumulación de gradiente de 8, durante 3 épocas. El dataset de entrenamiento contiene 58.500 entradas sintéticas (más 1.548 de validación) generadas por los propios generadores de puzzles de CaptchaKraken. Los captchas reales se excluyen del entrenamiento y se reservan para evaluación, lo que permite detectar cuándo un generador sintético deja de representar los puzzles reales.
+El adaptador se aplica sobre Qwen/Qwen3.5-9B, un modelo multimodal de tipo image-text-to-text. La adaptacion LoRA emplea rango 64, alpha 128 y dropout 0,05, y se aplica tanto a la torre de lenguaje como a la torre visual, excluyendo el modulo merger. Esto significa que el entrenamiento no solo ajusta la generacion de texto, sino tambien la representacion visual de los puzzles, lo cual es coherente con una tarea que exige localizar elementos en la imagen y devolver coordenadas.
 
-El modelo responde a prompts de la "generación 2" del sistema CaptchaKraken, con un formato de coordenadas normalizado en escala 0–1000 (esquina superior izquierda (0,0), esquina inferior derecha (1000,1000)). Para puzzles animados, el prompt se envía como una secuencia de keyframes en una única petición multi-imagen, y el modelo responde nombrando el keyframe sobre el que actúa. El presupuesto de píxeles es crítico: se entrenó con MIN_PIXELS=200704 (448²) y MAX_PIXELS=518400 (720²), y Qwen recorta cada imagen a esa banda; servirlo con otra configuración degrada el rendimiento.
+El entrenamiento se ejecuto durante 3 epocas con tasa de aprendizaje 1e-4, batch de 1 y acumulacion de gradientes de 8, sobre 58.500 entradas de entrenamiento y 1.548 de validacion. La composicion del dataset es exclusivamente salida de generadores sinteticos propios de CaptchaKraken; los captchas reales capturados se excluyen deliberadamente del entrenamiento y se reservan para evaluacion. Esta separacion es una decision de diseno explicita del autor para detectar cuando un generador deja de reproducir la distribucion de los puzzles reales. No se menciona en la informacion disponible el uso de RLHF o DPO.
+
+Una innovacion operativa destacable es el tratamiento de puzzles animados: se envian como un unico prompt multi-imagen compuesto por fotogramas clave, y la respuesta debe nombrar el fotograma sobre el que se actua, segun la regla de seleccion documentada en `prompts.json`. Ademas, el autor advierte que el parser de razonamiento debe desactivarse con `chat_template_kwargs = {"enable_thinking": false}`, ya que en caso contrario la respuesta se enruta al campo `reasoning` y deja `content` vacio.
 
 ## Capacidades
 
-- Resolución de captchas de imagen estáticos y animados ("video") mediante visión multimodal.
-- Detección de la cuadrícula de tiles del captcha mediante OpenCV (parte del sistema CaptchaKraken, no del modelo en sí).
-- Salida de coordenadas de clic normalizadas en escala 0–1000, con el keyframe correspondiente en puzzles animados.
-- Integración con el cliente captchakraken (Python y npm) a partir de la versión 2.5.0, que gestiona automáticamente los prompts de generación 2.
-- Funciona en flujos de automatización de navegador, incluyendo navegadores stealth o antidetect (uso propio permitido).
-- No soporta tool calling ni razonamiento multi-step más allá de la tarea específica de captchas.
-- No hay información disponible sobre capacidades multilingües.
+- Resolucion de captchas de tipo puzzle en imagenes estaticas, devolviendo coordenadas normalizadas en escala 0-1000.
+- Soporte de captchas animados ("video") mediante prompts multi-imagen de fotogramas clave, indicando el fotograma accionado.
+- Comprension visual detallada bajo un presupuesto de pixeles fijo (banda 448²-720²), lo que condiciona la escala a la que el modelo lee el puzzle.
+- Generacion de respuestas estructuradas en formato de coordenadas, apta para consumo programatico.
+- Compatibilidad con el ecosistema de cliente CaptchaKraken >= 2.5.0, que incluye un registro de modelos que mapea el repositorio a la generacion 2 y sirve las plantillas correspondientes.
+- Capacidades multilingues: no disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; de hecho, el modo de pensamiento debe desactivarse para el uso previsto.
 
 ## Casos de uso
 
-- Automatización de navegadores para scraping: el modelo se integra en un pipeline de browser automation que detecta el captcha, lo resuelve y continúa la navegación, sin depender de servicios externos de terceros.
-- Pipelines de recolección de datos a gran escala: en entornos donde se necesita mantener sesiones activas o acceder a páginas protegidas por captchas, el modelo permite completar el reto de forma local y con latencia controlada.
-- QA y pruebas de accesibilidad: el modelo puede verificar que los flujos de captcha de una aplicación web funcionan correctamente, resolviendo los retos en entornos de prueba automatizados.
-- Automatización de tareas administrativas propias: el usuario puede ejecutar el modelo en su propio hardware para completar captchas en sus propios flujos de trabajo (navegación, descarga, registro) sin vender el servicio.
-- Pipelines de datos con integración en vLLM: el adaptador se sirve sobre vLLM, permitiendo su despliegue como servicio interno de baja latencia en infraestructura propia.
-- Herramientas de accesibilidad para usuarios con discapacidad visual: el modelo puede integrarse en extensiones o utilidades que resuelven captchas automáticamente para facilitar el acceso a sitios web, siempre que el uso no se redistribuya como producto.
+- Automatizacion de pruebas end-to-end en CI/CD: el adaptador puede integrarse en suites que recorren fixtures HTML reales, tal como hace la puerta de evaluacion Tier 3 del autor, resolviendo los captchas que aparecen en formularios de prueba sin intervencion manual.
+- Monitorizacion de disponibilidad de servicios propios: en entornos donde la organizacion controla el sitio, el modelo permite verificar de forma automatizada que el captcha propio sigue siendo resoluble y no se ha degradado tras un despliegue.
+- Investigacion en robustez de captchas: al estar entrenado solo con datos sinteticos y evaluado contra capturas reales retenidas, sirve como banco de pruebas para medir la brecha entre generador y distribucion real.
+- Procesamiento por lotes de puzzles estaticos: con coordenadas normalizadas y un contrato de pixeles definido, es sencillo construir un pipeline que normalice la imagen a la banda 448²-720² y consuma la respuesta de forma determinista.
+- Manejo de desafios animados en flujos automatizados: el soporte de prompts multi-imagen con fotogramas clave permite abordar captchas que requieren seleccion temporal, un caso que las versiones anteriores de la familia no cubrian.
+- Evaluacion comparativa de adaptadores LoRA multimodales: su configuracion concreta (r=64, alpha=128, torre visual incluida) y su conjunto de evaluacion en tres niveles lo convierten en una referencia util para estudiar el ajuste fino de la torre visual frente al ajuste solo del lenguaje.
+- Servicio alojado de resolucion bajo licencia permisiva: LGPL-3.0 permite ofrecer el modelo como servicio, siempre que se respeten las obligaciones de licencia al distribuir versiones modificadas.
 
 ## Benchmarks y rendimiento
 
-La evaluación del modelo se divide en tres niveles ("gates"), todos superados:
+Los unicos datos publicados en la informacion disponible corresponden a la evaluacion interna del autor en tres niveles, con el prompt fijado a generacion 2.
 
-| Nivel | Métrica | Resultado |
+| Nivel | Que mide | Resultado |
 |---|---|---|
-| Gate 1 | Pruebas hermeticas pytest + paridad de prompt | pass |
-| Gate 2 | Tasa de resolución graduada sobre captchas reales hold-out | pass — 0.6155 (baseline 0.5535, tolerancia 0) |
-| Gate 3 | Conducción de fixtures HTML en vivo hasta completar, ambos puertos | pass |
+| Tier 1 | pytest hermetico + paridad de prompt | pasa |
+| Tier 2 | Tasa de resolucion graduada frente a captchas estaticos reales retenidos | pasa; puntuacion global 0,6155 (linea base 0,5535, tolerancia 0) |
+| Tier 3 | Ejecucion de fixtures HTML en vivo hasta completarlas, en ambos puertos | pasa |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor advierte explicitamente que la puntuacion de Tier 2 es una metrica graduada sobre capturas reales no vistas, no una tasa de exito binaria, y que debe interpretarse como senal de regresion y no como cifra de marketing. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible directamente, pero el modelo base Qwen3.5-9B en FP16 requiere aproximadamente 18–20 GB para inferencia; el adaptador LoRA añade un peso mínimo adicional.
-- GPU recomendadas: para inferencia en FP16 se recomienda una GPU con al menos 24 GB de VRAM (RTX 3090, RTX 4090, A10G, A100 40 GB). Con cuantización 8-bit (int8) o 4-bit (int4) cabe en GPUs de 12–16 GB (RTX 3080, RTX 4060 Ti 16 GB, L4).
-- Se sirve en vLLM según la documentación del proyecto (PyPI).
-- No hay información disponible sobre latencia o throughput en producción.
+- El adaptador ocupa 0,8 GB en el repositorio, pero requiere cargar el modelo base Qwen/Qwen3.5-9B para inferencia; el consumo de VRAM vendra dominado por el modelo base, no por el adaptador.
+- VRAM estimada para el modelo base de 9B: no disponible de forma oficial en la informacion proporcionada; depende de la cuantizacion y del backend empleado.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del modelo base, el despliegue en GPU de datacenter (A100, H100) es el escenario natural, aunque no se confirma.
+- Encaje en GPU de consumo: no disponible; no se aportan datos sobre cuantizaciones del adaptador ni sobre su compatibilidad con backends de cuantizacion.
+- Opciones de despliegue: el autor documenta el uso mediante el cliente captchakraken >= 2.5.0 (pip o npm), sirviendo el adaptador sobre el modelo base. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Requisito operativo critico: desactivar el modo de pensamiento (`enable_thinking: false`) y respetar la banda de pixeles MIN_PIXELS=200704 / MAX_PIXELS=518400.
 
 ## Comparativa con modelos similares
 
-No hay información disponible sobre modelos comparables en la misma categoría (solvers de captchas con LoRA sobre vision-language) en los datos proporcionados. Se recomienda comparar con soluciones comerciales o propietarias de resolución de captchas, aunque no se dispone de datos públicos de rendimiento para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CaptchaKraken-Lora-v1.2 | LoRA sobre base de 9B | no disponible | Captchas puzzle estaticos y animados, generacion 2 de prompts | LGPL-3.0-only | Hugging Face (37 descargas) |
+| Versiones anteriores de CaptchaKraken (generacion 1) | LoRA sobre base de 9B | no disponible | Captchas puzzle estaticos, generacion 1 de prompts | no disponible en la informacion | Hugging Face |
+| Qwen/Qwen3.5-9B (modelo base) | 9B | no disponible | Multimodal image-text-to-text generico | no disponible en la informacion | Hugging Face |
+| Otros adaptadores de captchas | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion disponible no permite comparar con alternativas externas de la misma categoria con datos de rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el uso comercial está permitido solo si el producto entrega valor más allá de la resolución de captchas. Se prohíbe vender, revender o alquilar un servicio de resolución de captchas como valor principal, distribuir wrappers con ese propósito, o integrarlo como característica de un navegador stealth o antidetect distribuido a terceros.
-- Dependencia del cliente: requiere captchakraken >= 2.5.0. Los clientes anteriores a 2.5.0 envían prompts de generación 1, y el modelo no da error pero degrada silenciosamente el rendimiento en todos los puzzles.
-- Sensibilidad al presupuesto de píxeles: entrenado con MIN_PIXELS=448² y MAX_PIXELS=720²; servirlo fuera de ese rango muestra al modelo puzzles a una escala que no aprendió a leer.
-- No entrenado con datos reales: solo se entrenó con generadores sintéticos. Aunque la evaluación sobre captchas reales da un 0.6155, el rendimiento puede caer si los generadores sintéticos dejan de coincidir con los captchas reales.
-- El modo de razonamiento (thinking) debe estar desactivado; si se activa, el parser enruta la respuesta a reasoning y deja content vacío.
-- Sin datos disponibles sobre sesgos, alucinaciones o limitaciones lingüísticas específicas.
+- Dependencia estricta de la generacion de prompt: enviar un prompt de generacion 1 no produce error, sino una degradacion silenciosa en todos los puzzles. Los clientes anteriores a 2.5.0 codifican el texto de generacion 1 de forma fija.
+- Requiere captchakraken >= 2.5.0; el autor indica explicitamente no apuntar clientes antiguos a estos pesos.
+- El modo de pensamiento debe desactivarse; de lo contrario la respuesta se enruta a `reasoning` y `content` queda vacio.
+- Sensibilidad al presupuesto de pixeles: servir el modelo fuera de la banda 448²-720² le muestra el puzzle a una escala distinta de la aprendida, lo que degrada la lectura.
+- Entrenado exclusivamente con datos sinteticos: el rendimiento sobre captchas reales depende de que los generadores reproduzcan la distribucion real, algo que el autor vigila mediante evaluacion con capturas retenidas.
+- La puntuacion de Tier 2 (0,6155) es una metrica graduada y debe tratarse como senal de regresion, no como tasa de exito.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; en tareas de coordenadas, una respuesta incorrecta puede ser plausible y no detectable sin verificacion externa.
+- Idiomas soportados: no disponible.
+- Licencia LGPL-3.0-only: permite uso, modificacion y redistribucion, incluidos servicios comerciales y alojados; si se distribuye una version modificada, deben conservarse los avisos de licencia y copyright y publicar los cambios bajo LGPLv3.
+- Consideracion de uso: la resolucion automatizada de captchas puede contravenir los terminos de servicio de terceros y la legislacion aplicable en materia de acceso no autorizado a sistemas; el uso previsto por el autor se orienta a fixtures propios y evaluacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CaptchaKraken/CaptchaKraken-Lora-v1.2
-- Modelo v1.1: https://huggingface.co/CaptchaKraken/CaptchaKraken_v1.1
-- Repo GitHub: https://github.com/JWriter20/CaptchaKraken
-- PyPI: https://pypi.org/project/captchakraken/
-- README del puerto Python: https://github.com/JWriter20/CaptchaKraken/blob/main/python/README.md
-- Licencia: https://huggingface.co/CaptchaKraken/CaptchaKraken-Lora-v1.2/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/CaptchaKraken/CaptchaKraken-Lora-v1.2
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Licencia del adaptador: https://huggingface.co/CaptchaKraken/CaptchaKraken-Lora-v1.2/blob/main/LICENSE
+- Prompts y regla de seleccion: https://huggingface.co/CaptchaKraken/CaptchaKraken-Lora-v1.2/blob/main/prompts.json
+- Cliente CaptchaKraken (pip): `pip install "captchakraken>=2.5.0"`
+- Cliente CaptchaKraken (npm): `npm install captchakraken@^2.5.0`
+- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.

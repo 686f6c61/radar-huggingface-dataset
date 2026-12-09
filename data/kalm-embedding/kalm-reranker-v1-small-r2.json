@@ -5,7 +5,7 @@
   "author": "KaLM-Embedding",
   "url": "https://huggingface.co/KaLM-Embedding/KaLM-Reranker-V1-Small-R2",
   "created_at": "2026-08-14T03:23:40.000Z",
-  "updated_at": "2026-11-17T11:37:08.000Z",
+  "updated_at": "2026-12-09T02:14:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -76,14 +76,14 @@
       "snippet": "Kalm est l'outil tout-en-un des professionnels de l'architecture d'intérieur Pour que Kalm fonctionne correctement, il vous faut un …"
     },
     {
-      "title": "Kalm Atelier – Bâtir l’avenir, entre modernité et conscience écologique",
-      "url": "https://kalm-architecture.com/",
-      "snippet": "INFORMATIONS Fenêtre Mermoz 118, Immeuble D Mermoz, Dakar, SÉNÉGAL CONTACT contact@kalm-ai.com"
+      "title": "Kalm - LinkedIn",
+      "url": "https://fr.linkedin.com/company/kalm.ai",
+      "snippet": "Kalm est un outil de gestion de projet, conçu spécialement pour les professionnels de la maîtrise d'œuvre On développe une …"
     },
     {
-      "title": "Kalm — project management tool for interior designers",
-      "url": "https://www.kalm.ai/en",
-      "snippet": "Kalm allows you to save valuable time in project management and boosts productivity. The real advantage is being able to …"
+      "title": "Kalm",
+      "url": "https://mykalm.co/",
+      "snippet": "Is the Kalm Bracelet completely safe to use ? Yes, the Kalm bracelet is completely safe for daily use. It's made from stainless steel, …"
     }
   ]
 }

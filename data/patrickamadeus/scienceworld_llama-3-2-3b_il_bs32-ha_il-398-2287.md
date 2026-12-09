@@ -2,93 +2,97 @@
 
 ## Resumen
 
-`scienceworld_Llama-3.2-3B_IL_bs32-hA_IL.398.2287` es un checkpoint intermedio de ajuste fino (fine-tuning) sobre `meta-llama/Llama-3.2-3B-Instruct`, publicado por el usuario patrickamadeus. No se trata de un modelo nuevo ni de un lanzamiento oficial, sino de los pesos correspondientes al paso 398 de un plan de entrenamiento de 2.287 pasos, dentro de un experimento de investigación denominado `imagined-experience` (repositorio `github.com/patrickamadeus/imagined-experience`, rama `repro/srreal`, run `srrswAil`, brazo `IL`, batch size 32).
+scienceworld_Llama-3.2-3B_IL_bs32-hA_IL.398.2287 es un ajuste fino completo (full fine-tune) del modelo meta-llama/Llama-3.2-3B-Instruct realizado por el usuario patrickamadeus. El modelo está especializado en el entorno ScienceWorld, un benchmark de tareas científicas interactivas en el que un agente debe ejecutar acciones textuales para resolver experimentos. El entrenamiento emplea aprendizaje por imitación (imitation learning) sobre trayectorias de experto, es decir, pares estado-acción extraídos de 38.119 trayectorias publicadas.
 
-El nombre sugiere que el ajuste se ha realizado sobre tareas del entorno ScienceWorld, un banco de pruebas de razonamiento científico y manipulación de objetos en texto. El modelo conserva la arquitectura y el tamaño del Llama-3.2-3B-Instruct original (3.606.752.256 parámetros), por lo que hereda sus capacidades generales de instrucción, pero el propósito declarado del autor es la reproducibilidad de un experimento académico, no la distribución de un modelo listo para producción.
+Se trata de un experimento de investigación más que de un modelo de propósito general: el nombre del repositorio codifica la configuración exacta del entrenamiento (benchmark, modelo base, algoritmo, tamaño de batch y estado del checkpoint). El snapshot publicado corresponde al paso 398 de un schedule de 2.287 actualizaciones, lo que equivale aproximadamente a 0,33 épocas sobre el conjunto de datos de experto.
 
-La relevancia de esta ficha es limitada: el checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, no incluye model card descriptiva más allá de la procedencia del entrenamiento y no publica evaluación alguna. Debe tratarse como un artefacto de investigación reproducible, útil para quien quiera replicar el pipeline de `imagined-experience`, y no como un modelo recomendado para despliegue.
+Su relevancia es acotada pero clara: demuestra que un modelo de 3B parámetros puede alcanzar un 59,5 % de éxito en las 200 partidas de test de ScienceWorld (AgentGym) mediante ajuste fino supervisado, sin necesidad de modelos de mayor tamaño. La arquitectura subyacente es la de Llama 3.2 3B Instruct, un transformer denso con 3.606.752.256 parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama-3.2-3B-Instruct) |
+| Arquitectura | Transformer denso (Llama 3.2), ajuste fino completo del Instruct |
 | Parametros totales | 3.606.752.256 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama-3.2-3B-Instruct soporta 128.000 tokens) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors; no hay GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | no disponibles (el modelo base esta entrenado principalmente en ingles y soporta varios idiomas, pero el autor no lo declara) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4.096 tokens (longitud maxima de entrenamiento); contexto nativo del base no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (repo solo con safetensors en bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | llama3.2 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 7,2 GB |
 | Modelo base | meta-llama/Llama-3.2-3B-Instruct |
-| Paso de entrenamiento | 398 de 2.287 |
-| Run / brazo | srrswAil / IL |
-| Batch size | 32 |
+| Tamano del repo | 7,2 GB |
+| Descargas | 40 |
+| Fecha de creacion | 2026-12-03 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Llama-3.2-3B-Instruct de Meta: un transformer decoder-only con normalización RMSNorm, activación SwiGLU, atención con RoPE y atención agrupada (GQA) para reducir el coste de memoria del KV cache. El modelo base fue entrenado por Meta con datos multilingües y posteriormente alineado mediante instrucción y preferencias (RLHF/DPO). El checkpoint aquí descrito no modifica esa arquitectura; solo sustituye los pesos por los resultantes del ajuste fino del autor.
+El modelo hereda la arquitectura de Llama 3.2 3B Instruct: un transformer decoder-only denso con atención por grupos (GQA) y las innovaciones habituales de la familia Llama 3. El ajuste fino es completo (no LoRA ni adaptadores), realizado con LlamaFactory en modo SFT, learning rate 1e-5, schedule coseno con 3 % de warmup por etapa, precisión bf16, AdamW paginado de 8 bits, longitud máxima de 4.096 tokens y semilla 0.
 
-El entrenamiento realizado por patrickamadeus corresponde al paso 398 de un schedule de 2.287 pasos, con batch size 32, dentro del run `srrswAil`, brazo `IL`, rama `repro/srreal` del repositorio `imagined-experience`. La model card indica que solo se publican los pesos: el estado del optimizador permanece en la máquina de entrenamiento, y el directorio `resume/` contiene la configuración exacta, los hashes del dataset y el commit de git. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo una fase de RLHF o DPO adicional sobre el modelo base.
+El dataset de entrenamiento son 38.119 trayectorias de experto del entorno ScienceWorld, con una muestra por estado y las respuestas previas reducidas a la acción ejecutada. El objetivo es aprendizaje por imitación: el modelo aprende a mapear el estado textual del entorno a la siguiente acción válida. El snapshot publicado está en el paso 398 de 2.287 actualizaciones totales (batch efectivo de 32 filas), lo que corresponde a 0,33 épocas; el nombre del repositorio indica que el schedule no está completado y los pesos son una instantánea intermedia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en lenguaje natural, heredados del Llama-3.2-3B-Instruct.
-- Seguimiento de instrucciones conversacionales multi-turno.
-- Generación de código y resolución de problemas matemáticos básicos, en línea con el modelo base.
-- Soporte de tool calling / function calling heredado del formato de chat de Llama 3.2 Instruct (no verificado específicamente en este checkpoint).
-- Capacidad de razonamiento multi-paso orientada, según el nombre del experimento, a tareas del entorno ScienceWorld.
-- Capacidades multilingües no declaradas por el autor; deben asumirse las del modelo base.
-- No se declara modo thinking, visión ni audio.
+- Generación de acciones para el entorno ScienceWorld: dado un estado textual del simulador, produce la acción siguiente en el formato esperado por el entorno.
+- Razonamiento de sentido común aplicado a tareas científicas elementales (mezclas, mediciones, uso de instrumentos de laboratorio).
+- Aprendizaje por imitación de políticas de experto en entornos interactivos con observaciones en lenguaje natural.
+- Conserva las capacidades generales del Llama 3.2 3B Instruct subyacente, aunque el ajuste fino puede haberlas degradado parcialmente; no hay evaluación publicada al respecto.
+- Tool calling y function calling: no documentado en la información disponible; el modelo base lo soporta, pero el ajuste no lo evalúa.
+- Capacidades multilingües: no documentadas; el entrenamiento se realizó sobre ScienceWorld, que está en inglés.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Reproducción de experimentos académicos: el checkpoint permite reanudar o comparar el estado del entrenamiento en el paso 398 dentro del pipeline `imagined-experience`, usando el directorio `resume/` para recuperar configuración y hashes.
-- Investigación en razonamiento científico: dado el nombre del modelo, puede emplearse para evaluar el comportamiento en tareas tipo ScienceWorld y comparar la curva de aprendizaje entre checkpoints intermedios.
-- Análisis de dinámica de fine-tuning: al ser un paso intermedio de un schedule largo, sirve para estudiar cómo evolucionan las capacidades del modelo base a lo largo del entrenamiento.
-- Evaluación de robustez de checkpoints: útil para medir si un modelo a mitad de entrenamiento conserva las capacidades de instrucción del Llama-3.2-3B-Instruct original.
-- Prototipado interno de agentes textuales: con 3.600 millones de parámetros cabe en una GPU de consumo y permite experimentar con prompts de agente sin coste de API.
-- Docencia y formación: permite ilustrar el ciclo completo de un fine-tuning supervisado sobre un modelo abierto, desde el dataset hasta la publicación de pesos intermedios.
+- Investigación en agentes basados en LLM: el modelo sirve como política de referencia para experimentos de imitación en ScienceWorld, permitiendo comparar configuraciones de entrenamiento (batch, learning rate, número de épocas) con una métrica objetiva de éxito.
+- Evaluación de técnicas de ajuste fino: al ser un full fine-tune reproducible con hiperparámetros documentados, es útil como baseline para estudiar el efecto de la cantidad de datos de experto en el rendimiento de agentes de 3B.
+- Generación de trayectorias sintéticas: el modelo puede actuar como generador de acciones en el simulador para aumentar datos de entrenamiento de otros agentes más pequeños.
+- Estudio de degradación de capacidades: permite analizar cuánto pierde un modelo instruct generalista al especializarse en un dominio estrecho mediante SFT completo.
+- Reproducción de resultados: con los hiperparámetros y el dataset documentados, un equipo puede reproducir el 59,5 % de éxito y extender el entrenamiento hasta las 2.287 actualizaciones previstas.
+- Docencia en aprendizaje por imitación: ejemplo completo y ligero (3B, cabe en una GPU de consumo) para explicar el ciclo estado-acción-recompensa en entornos textuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas de ScienceWorld en la model card.
+| Benchmark | Configuracion | Resultado |
+|---|---|---|
+| ScienceWorld (AgentGym, 200 partidas de test y 139 no vistas) | 30 rondas, temperatura 0,4, pesos en la actualización 398 de 2.287 | 59,5 % de éxito |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. No se dispone de comparaciones con otros modelos en el mismo benchmark dentro de la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 7,2 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 9-11 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4 GB de pesos; en 4 bits, alrededor de 2,5 GB.
-- GPU recomendadas: NVIDIA A100, H100 o L40S para evaluación a gran escala; RTX 4090, RTX 3090 o RTX 4080 para inferencia en fp16 con contexto corto.
-- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB o superiores en fp16; en GPUs de 8 GB requiere cuantización de 8 o 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama, aunque este checkpoint no incluye versiones GGUF publicadas; habría que convertirlas a partir de los safetensors.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada en bf16: aproximadamente 7,2 GB solo para pesos, más caché KV y activaciones; en la práctica, entre 10 y 12 GB para inferencia con contexto de 4.096 tokens.
+- VRAM estimada en cuantización de 8 bits: unos 4 GB de pesos; en 4 bits, unos 2,5 GB (requiere convertir los safetensors, ya que el repo no incluye GGUF).
+- GPU recomendadas: A100 40 GB u H100 para entrenamiento o evaluación a gran escala; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para inferencia en bf16.
+- GPU de consumo: cabe en RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB) e incluso en GPUs de 12 GB con cuantización de 8 bits.
+- Opciones de despliegue: vLLM y TGI para servir el modelo en bf16; llama.cpp u Ollama tras convertir a GGUF; LlamaFactory para reproducir el entrenamiento.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| scienceworld_Llama-3.2-3B_IL_bs32-hA_IL.398.2287 | 3,6 B | no disponible (base: 128.000) | llama3.2 | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.2-3B-Instruct | 3,2 B | 128.000 | llama3.2 | Hugging Face, ampliamente usado |
-| Qwen2.5-3B-Instruct | 3,1 B | 32.768 | Apache 2.0 | Hugging Face |
-| Phi-3.5-mini-instruct | 3,8 B | 128.000 | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento ScienceWorld | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| scienceworld_Llama-3.2-3B_IL (este) | 3,6B | 4.096 (entrenamiento) | 59,5 % de éxito | llama3.2 | Hugging Face, 40 descargas |
+| meta-llama/Llama-3.2-3B-Instruct | 3,2B | 128K (nativo) | no disponible | llama3.2 | Hugging Face, ampliamente disponible |
+| Otros ajustes de agente sobre ScienceWorld | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El checkpoint aquí descrito no aporta mejoras documentadas frente al modelo base; su interés es exclusivamente de investigación y reproducibilidad. Frente a alternativas como Qwen2.5-3B-Instruct o Phi-3.5-mini-instruct, carece de evaluación pública y de cuantizaciones listas para usar.
+No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada; la comparación con el modelo base no puede cuantificarse porque no se ha publicado su resultado en ScienceWorld.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: corresponde al paso 398 de 2.287, por lo que no representa el estado final del entrenamiento y puede mostrar un rendimiento inferior al del modelo base en tareas generales.
-- Ausencia total de evaluación: no hay benchmarks, métricas ni comparaciones publicadas; no debe asumirse ninguna mejora de calidad.
-- Riesgo de alucinación: heredado del modelo base, sin mitigaciones adicionales documentadas.
-- Sesgos: no se documentan sesgos específicos; se aplican los del Llama-3.2-3B-Instruct de Meta.
-- Idiomas: no declarados por el autor; el comportamiento multilingüe no está verificado.
-- Licencia llama3.2: el uso comercial está sujeto a los términos de la licencia de Meta para Llama 3.2, que incluyen restricciones y obligaciones de atribución; conviene revisarla antes de cualquier despliegue.
-- Sin cuantizaciones oficiales: no hay GGUF ni AWQ/GPTQ publicados, lo que añade trabajo de conversión para despliegue local.
-- Procedencia experimental: el nombre del repositorio y la rama (`repro/srreal`) indican un contexto de reproducción académica; no hay garantía de mantenimiento ni soporte.
+- Checkpoint intermedio: los pesos corresponden al paso 398 de 2.287, es decir, 0,33 épocas; el rendimiento puede mejorar sustancialmente al completar el schedule, por lo que no debe tratarse como el resultado final del experimento.
+- Especialización estrecha: el ajuste fino completo sobre un único entorno puede degradar las capacidades generales del Instruct (conversación, código, matemáticas); no hay evaluación que lo confirme o descarte.
+- Idioma: el entrenamiento se realizó en inglés sobre ScienceWorld; el comportamiento en castellano no está evaluado.
+- Alucinación: como política de agente, puede generar acciones no válidas en el simulador; el 59,5 % de éxito implica que falla en aproximadamente 4 de cada 10 partidas.
+- Licencia llama3.2: el uso comercial está sujeto a los términos de la licencia de Meta para Llama 3.2, que incluyen restricciones de escala (cláusula de 700 millones de usuarios mensuales) y obligaciones de atribución ("Built with Llama").
+- Sin datos de sesgos, seguridad ni evaluaciones de robustez publicados.
+- Trazabilidad limitada: 40 descargas y 0 likes; no hay paper ni blog asociado en la información disponible, solo la model card.
+- El nombre del repositorio codifica la configuración; cualquier cambio de hiperparámetros requeriría reentrenar y no está cubierto por estos pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/patrickamadeus/scienceworld_Llama-3.2-3B_IL_bs32-hA_IL.398.2287
+- Modelo en Hugging Face: https://huggingface.co/patrickamadeus/scienceworld_Llama-3.2-3B_IL_bs32-hA_IL.398.2287
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Repositorio del experimento: https://github.com/patrickamadeus/imagined-experience (rama `repro/srreal`)
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
+- Perfil del autor: https://huggingface.co/patrickamadeus
+- ScienceWorld (entorno y benchmark): no disponible en la información proporcionada
+- AgentGym (framework de evaluación citado en la model card): no disponible en la información proporcionada
+- LlamaFactory (herramienta de entrenamiento citada): no disponible en la información proporcionada

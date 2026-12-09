@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "masoodd/qwen3-8b-roman-urdu-translit",
+  "slug": "masoodd-qwen3-8b-roman-urdu-translit",
+  "author": "masoodd",
+  "url": "https://huggingface.co/masoodd/qwen3-8b-roman-urdu-translit",
+  "created_at": "2026-12-09T03:27:14.000Z",
+  "updated_at": "2026-12-09T03:27:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ur"
+  ],
+  "tags": [
+    "peft",
+    "roman-urdu",
+    "urdu",
+    "transliteration",
+    "lora",
+    "qlora",
+    "text-generation",
+    "ur",
+    "dataset:masoodd/roman-urdu-bench",
+    "base_model:Qwen/Qwen3-8B-Base",
+    "base_model:adapter:Qwen/Qwen3-8B-Base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B-Base",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Roman Urdu to Urdu script transliteration",
+      "dataset": "Roman Urdu Bench v1 (Dakshina, 300 held-out sentences)",
+      "metric": "Character error rate (%)",
+      "value": 3.6
+    },
+    {
+      "task": "Roman Urdu to Urdu script transliteration",
+      "dataset": "Roman Urdu Bench v1 (Dakshina, 300 held-out sentences)",
+      "metric": "Word error rate (%)",
+      "value": 10.2
+    }
+  ],
+  "sources": []
+}

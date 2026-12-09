@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Swift-1.5 Qwen3.8-Flash-Next GSQ-RCO IQ3_S es un empaquetado en formato `.basalt` (v2) de la cuantizacion IQ3_S del finetune Swift-1.5, construido sobre el modelo base Qwen/Qwen3.8-Flash-Next. El trabajo de finetune y cuantizacion original corresponde a ukisai, mientras que esta distribucion en formato monolito `.basalt` la publica el usuario geoffsym para su uso con el motor de inferencia Basalt. Se trata, por tanto, de un artefacto de despliegue mas que de un modelo entrenado desde cero: hereda la arquitectura, los pesos refinados y las capacidades del modelo base y del finetune.
+Swift 1.5 Qwen3.8 Flash Next GSQ-RCO IQ3_S es un empaquetado en formato Basalt del modelo cuantizado ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF, que a su vez deriva del modelo base Qwen/Qwen3.8-Flash-Next. El autor del empaquetado es geoffsym, y el trabajo se apoya en el motor de inferencia Basalt desarrollado por jesdga95. El modelo es de tipo MoE (mezcla de expertos) y tiene capacidad multimodal de imagen-texto a texto, según declara la pipeline image-text-to-text y la presencia de un proyector de visión copiado del modelo jesdga/Qwen3.8-Flash-Next-Basalt.
 
-El modelo es un transformer de tipo mixture-of-experts (MoE) con capacidades multimodales (pipeline image-text-to-text) y un modo de razonamiento optimizado para eficiencia de tokens ("token-efficient reasoning"). Incorpora un proyector de vision y un drafter MTP (multi-token prediction) para decodificacion especulativa, lo que permite servir con vision dinamica y especulacion MTP dentro de Basalt.
+La relevancia de este paquete es fundamentalmente de ingeniería: convierte un GGUF cuantizado en IQ3_S en un artefacto optimizado para Basalt 0.6.0 o superior sobre GPU NVIDIA Blackwell (sm_120), incorporando secciones de proyector de visión, tokenizador y borrador MTP (multi-token prediction) procedentes de otro paquete Basalt. El resultado es un único fichero de 81,74 GiB (87.771.840.453 bytes) con SHA-256 verificado, pensado para servir con contexto de hasta 262.144 tokens y KV cache en int8.
 
-Su relevancia practica radica en el formato de empaquetado: un unico fichero de 81,74 GiB que integra pesos cuantizados a IQ3_S, secciones de vision, drafter MTP y tokenizer, con contexto de hasta 262.144 tokens usando KV en int8. En una RTX 5060 Ti de 16 GB alcanza 449,1 tok/s de prefill y 49,0 tok/s de decode con una tasa de aceptacion del drafter MTP del 74,8%, lo que lo hace interesante para despliegue local de un modelo MoE multimodal de gran tamano en hardware de consumo.
+No se dispone de información sobre el número de parámetros totales o activos, la composición del dataset de entrenamiento ni los idiomas soportados más allá de lo que se deduce del modelo Qwen subyacente. La licencia es la Swift Open License v1.0, mientras que el modelo Qwen original permanece bajo la Qwen Community License 1.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con proyector de vision y drafter MTP; formato de empaquetado `.basalt` v2 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (con KV en int8) |
-| Tipos de cuantizacion | IQ3_S (GSQ-RCO, asignacion por tensor) |
+| Arquitectura | MoE (mezcla de expertos) con proyector de visión y borrador MTP; empaquetado para el motor Basalt |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (el modelo es MoE según los tags) |
+| Longitud de contexto | 262.144 tokens (configuración de servicio de ejemplo y benchmark) |
+| Tipos de cuantización | IQ3_S (GGUF de origen); KV cache en int8 en la configuración de referencia |
 | Idiomas soportados | no disponible |
-| Licencia | Swift Open License v1.0 (uso comercial limitado a entidades con ingresos ≤ 1 millon USD); modelo base bajo Qwen Community License 1.0 |
-| Formato de pesos | `.basalt` (fichero unico, 81,74 GiB / 87.771.840.453 bytes); origen GGUF IQ3_S |
-| Vision | Si (proyector de vision, servir con `--vision dynamic`) |
-| Decodificacion especulativa | Si (drafter MTP) |
+| Licencia | Swift Open License v1.0 (modelo base Qwen bajo Qwen Community License 1.0) |
+| Formato de pesos | Basalt (pack único de 81,74 GiB); GGUF de origen en dos shards |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer MoE con capacidades multimodales. Sobre el se aplico el finetune Swift-1.5, descrito por su autor como un refinamiento orientado a razonamiento eficiente en tokens, y posteriormente una cuantizacion IQ3_S con perfiles de asignacion GSQ-RCO por tensor, refinados por Swift sobre los perfiles de ISTA-DASLab. No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+El modelo subyacente es Qwen3.8-Flash-Next, una arquitectura MoE con capacidad multimodal (imagen-texto a texto) y un borrador MTP para decodificación especulativa. El paquete Basalt incorpora el proyector de visión, el tokenizador y las secciones del borrador MTP copiadas desde jesdga/Qwen3.8-Flash-Next-Basalt mediante la opción `--sections-from` de la herramienta de conversión. El proceso de construcción se realizó con Basalt 0.6.2.271.g695c8ab7f a partir del GGUF IQ3_S de dos shards.
 
-El artefacto aqui distribuido se genero el 2026-11-25 con la herramienta `tools/convert/convert.py` de Basalt a partir de los dos shards GGUF originales, tomando las secciones de drafter MTP, proyector de vision y tokenizer del pack Basalt oficial de Qwen3.8-Flash-Next IQ3_S. La innovacion tecnica destacable es la integracion en un unico fichero de pesos cuantizados, vision y decodificacion especulativa MTP, lo que simplifica el despliegue y permite servir con contexto de 256K y KV en int8.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La innovación técnica destacable en este artefacto es el uso del borrador MTP para decodificación especulativa (con una precisión de borrador del 74,8% medida en el benchmark) y la posibilidad de repartir parte del prefill a CPU (`--prefill-cpu-share 0.55`) para ajustar el modelo en 16 GB de VRAM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo "token-efficient reasoning" (finetune Swift-1.5).
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante proyector de vision.
-- Decodificacion especulativa con drafter MTP integrado, con tasa de aceptacion medida del 74,8%.
-- Contexto largo de hasta 262.144 tokens con KV cache en int8.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; el modo de razonamiento del finetune lo hace plausible, pero no hay documentacion al respecto en esta ficha.
-- Capacidad especial: vision dinamica servida con `--vision dynamic` en el motor Basalt.
+- Generación de texto y razonamiento, heredadas del modelo Qwen3.8-Flash-Next.
+- Capacidad multimodal imagen-texto a texto mediante el proyector de visión incluido en el paquete.
+- Decodificación especulativa con borrador MTP integrado (precisión de borrador del 74,8% en la prueba publicada).
+- Soporte de contexto largo: hasta 262.144 tokens en la configuración de servicio de referencia.
+- Servicio con KV cache en int8 para reducir huella de memoria.
+- Modo de visión dinámica (`--vision dynamic`) para gestión adaptativa del proyector visual.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un MoE multimodal en GPU de consumo: con 14,04 GiB de VRAM y 52,54 GiB de RAM del sistema en una RTX 5060 Ti de 16 GB, permite ejecutar un modelo de gran tamano en una unica maquina de gama media-alta usando `--prefill-cpu-share 0.55` para repartir el prefill entre CPU y GPU.
-- Analisis de documentos largos con imagenes: el contexto de 262.144 tokens junto con el proyector de vision permite procesar informes, contratos o papers con figuras y tablas en una sola pasada sin trocear.
-- Razonamiento eficiente en tokens: el finetune Swift-1.5 esta orientado a reducir el consumo de tokens en tareas de razonamiento, adecuado para pipelines donde el coste por token o la latencia importan.
-- Asistencia tecnica sobre capturas de pantalla o diagramas: la combinacion de vision y contexto largo permite interpretar interfaces, diagramas de arquitectura o graficos junto con texto de referencia extenso.
-- Prototipado e investigacion con decodificacion especulativa: el drafter MTP integrado y la tasa de aceptacion del 74,8% permiten estudiar el impacto de la especulacion en throughput real dentro de Basalt.
-- Servicio de inferencia autohospedado: el formato de fichero unico `.basalt` con secciones de tokenizer, vision y MTP simplifica el despliegue en un solo comando `basalt-inference serve`, util para entornos de desarrollo y pruebas internas.
+- Inferencia multimodal en GPU de consumo: el paquete está medido en una RTX 5060 Ti de 16 GB con 64 GB de DDR4, lo que permite desplegar un modelo multimodal de contexto largo en hardware asequible repartiendo el prefill a CPU (`--prefill-cpu-share 0.55`).
+- Procesamiento de documentos largos con imágenes: con 262.144 tokens de contexto y visión dinámica, se pueden introducir manuales, informes o contratos escaneados junto con texto extenso en una sola pasada.
+- Asistentes de análisis de imágenes en local: al ejecutarse con Basalt sobre Blackwell, encaja en flujos donde la privacidad impide enviar imágenes a APIs externas.
+- Servicio de chat con contexto muy largo: la KV cache en int8 y el borrador MTP permiten mantener conversaciones multi-turno extensas con un throughput de decodificación de 49 t/s en la configuración medida.
+- Evaluación e investigación de motores de inferencia: sirve como artefacto de referencia para probar Basalt 0.6.x, la decodificación especulativa MTP y el reparto prefill CPU/GPU.
+- Despliegue en estaciones de trabajo con GPU Blackwell: requiere sm_120, por lo que encaja en entornos con RTX 50xx o GPUs profesionales Blackwell donde se quiera evitar la pila CUDA genérica.
+- Prototipado de pipelines image-text-to-text: la pipeline declarada permite integrarlo en aplicaciones de captioning, VQA o extracción de información de imágenes con texto.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son mediciones de rendimiento de inferencia, no de calidad:
+Resultados publicados por el autor, medidos en una RTX 5060 Ti de 16 GB (64 GB DDR4, headless) con Basalt 0.6.2.271.g695c8ab7f:
 
-| Metrica | Valor |
-|---|---:|
-| Prefill | 449,1 tok/s |
-| Decode | 49,0 tok/s |
-| Aceptacion del drafter MTP | 74,8% |
-| VRAM utilizada | 14,04 GiB |
-| RAM del sistema | 52,54 GiB |
-| Contexto servido | 262.144 tokens con KV int8 |
+| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Precisión de borrador | VRAM (GiB) | RAM (GiB) | Flags |
+| ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| 262.144 | int8 | 2.048 | 449,1 | 49,0 | 74,8% | 14,04 | 52,54 | `--vision dynamic --prefill-cpu-share 0.55` |
 
-Configuracion de la medicion: Basalt `0.6.2.271.g695c8ab7f-1`, RTX 5060 Ti 16 GB, `--prefill-cpu-share 0.55`, fecha 2026-12-03. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,04 GiB medidos en la configuracion de referencia con contexto de 262.144 y KV int8.
-- RAM del sistema: 52,54 GiB medidos con la configuracion de referencia (`--prefill-cpu-share 0.55`).
-- GPU: validado en RTX 5060 Ti de 16 GB. Para GPU de mayor VRAM (A100, H100, RTX 4090) no hay mediciones en la informacion disponible; con mas VRAM podria reducirse o eliminarse la cuota de prefill en CPU.
-- Cabe en GPU de consumo: si, en el caso validado de RTX 5060 Ti 16 GB, aunque requiere reparto de prefill con CPU y RAM abundante.
-- Opciones de despliegue: motor Basalt (`basalt-inference serve`). El origen es GGUF IQ3_S, por lo que en teoria es compatible con otros runners GGUF, pero no hay confirmacion de soporte en la informacion disponible.
-- Latencia y throughput: 449,1 tok/s de prefill y 49,0 tok/s de decode en la configuracion medida.
+- VRAM estimada: 14,04 GiB en la configuración de referencia (contexto 262.144, KV int8, visión dinámica, reserva de 1.024 MiB).
+- RAM del sistema: 52,54 GiB en la configuración de referencia, debido al reparto de prefill a CPU.
+- GPU recomendadas: NVIDIA Blackwell (sm_120) es requisito del motor Basalt 0.6.0+. La medición se hizo en RTX 5060 Ti de 16 GB; GPUs Blackwell de mayor VRAM permitirían reducir el reparto a CPU.
+- Cabe en GPU de consumo: sí, en RTX 5060 Ti de 16 GB con 64 GB de RAM de sistema, según la medición publicada.
+- Opciones de despliegue: Basalt 0.6.0+ (`basalt-inference serve`). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI para este formato Basalt.
+- Latencia y throughput: prefill de 449,1 t/s y decodificación de 49,0 t/s a profundidad de prompt 2.048 y contexto 262.144 en el hardware indicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-1.5 Qwen3.8-Flash-Next IQ3_S (este) | no disponible (MoE) | 262.144 | `.basalt` v2 | Swift Open License v1.0 + Qwen Community 1.0 | Vision + MTP, 49 tok/s decode en RTX 5060 Ti |
-| Qwen3.8-Flash-Next (base) | no disponible | no disponible | safetensors (original) | Qwen Community License 1.0 | Modelo base sin cuantizar ni finetune |
-| Swift-1.5 Qwen3.8-Flash-Next GSQ-RCO GGUF (upstream) | no disponible | no disponible | GGUF IQ3_S | Swift Open License v1.0 | Mismo finetune y cuantizacion en formato GGUF |
+| geoffsym/ukisai_Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-basalt | no disponible (MoE) | 262.144 | Basalt | Swift Open License 1.0 | Hugging Face |
+| ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF | no disponible (MoE) | no disponible | GGUF (2 shards) | no disponible | Hugging Face |
+| jesdga/Qwen3.8-Flash-Next-Basalt | no disponible (MoE) | no disponible | Basalt | no disponible | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next | no disponible (MoE) | no disponible | no disponible | Qwen Community License 1.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de calidad para establecer comparaciones de rendimiento con alternativas de la misma categoria en la informacion disponible.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la Swift Open License v1.0 limita el uso comercial a entidades con ingresos anuales iguales o inferiores a 1 millon USD; por encima de ese umbral se requiere licencia adicional. El modelo base queda bajo la Qwen Community License 1.0, que anade sus propias condiciones.
-- El artefacto es una conversion de terceros (geoffsym) de un finetune de terceros (ukisai); no hay evaluaciones de calidad publicadas por el autor de este empaquetado.
-- Riesgo de alucinacion: inherente a modelos de lenguaje de gran tamano; no hay datos especificos de mitigacion en la informacion disponible.
-- Sesgos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingue.
-- Requiere el motor Basalt para el formato `.basalt`; fuera de ese ecosistema la portabilidad no esta garantizada.
-- El rendimiento medido depende fuertemente de la configuracion (`--prefill-cpu-share 0.55`, KV int8); con otros ajustes los numeros pueden variar de forma significativa.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- El nombre del modelo incluye referencias a "Swift-1.5" y "Qwen3.8" que no se pueden verificar de forma independiente con la informacion proporcionada.
+- Requiere Basalt 0.6.0 o superior y GPU NVIDIA Blackwell (sm_120); no es utilizable con otras pilas de inferencia estándar como llama.cpp, vLLM u Ollama.
+- El paquete depende de secciones (proyector de visión, tokenizador, borrador MTP) copiadas de otro repositorio, lo que introduce una dependencia de consistencia entre artefactos.
+- El tamaño del repositorio (87,8 GB) y el fichero único (81,74 GiB) exigen almacenamiento considerable y una descarga larga.
+- La configuración de referencia consume 52,54 GiB de RAM del sistema además de la VRAM, lo que limita su uso a máquinas con al menos 64 GB de DDR4.
+- Licencia Swift Open License 1.0: es una licencia "other", por lo que conviene revisar el texto completo antes de uso comercial; el modelo Qwen subyacente mantiene la Qwen Community License 1.0 con sus propias restricciones.
+- No se dispone de información sobre sesgos, tasas de alucinación ni cobertura idiomática; deben evaluarse empíricamente antes de producción.
+- El único benchmark publicado mide rendimiento de inferencia, no calidad de las respuestas.
+- La cuantización IQ3_S implica pérdida de precisión respecto al modelo original; no se han publicado comparativas de calidad frente al modelo sin cuantizar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/geoffsym/ukisai_Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-basalt
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Finetune y cuantizacion original (GGUF): https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- Motor de inferencia Basalt: https://github.com/jesdga95/basalt
+- Modelo base GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Paquete Basalt de referencia: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Motor Basalt: https://github.com/jesdga95/basalt
+- Documentación de Basalt para Qwen3.8 Flash Next: https://github.com/jesdga95/basalt/blob/main/docs/models/qwen38-flash-next.md

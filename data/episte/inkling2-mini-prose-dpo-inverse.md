@@ -2,54 +2,48 @@
 
 ## Resumen
 
-inkling2-mini-prose-dpo-inverse es un ajuste fino del modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario Episte en Hugging Face. Se trata de un modelo derivado entrenado mediante DPO (Direct Preference Optimization), una tecnica de alineamiento que optimiza directamente las preferencias humanas sin necesidad de un modelo de recompensa separado. El autor lo ha generado con la libreria TRL de Hugging Face y lo distribuye en formato transformers con pesos safetensors.
+Inkling2-mini-prose-dpo-inverse es un adaptador LoRA publicado por el usuario Episte sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Se trata de un artefacto de tipo ablation o control: el autor lo describe explicitamente como companion de otro adaptador (el "modern prose DPO") y lo entrena con pares de preferencia invertidos, es decir, con el objetivo deliberado de modelar la preferencia contraria a la deseada. No es, por tanto, un modelo pensado para produccion, sino una pieza experimental para estudiar el comportamiento de DPO bajo senales de preferencia invertidas.
 
-El modelo no cuenta con model card descriptiva mas alla de la plantilla generica de TRL: no se documentan datos de entrenamiento, composicion del dataset de preferencias, numero de pasos, hiperparametros ni resultados de evaluacion. Tampoco se especifican la licencia, los idiomas soportados ni las capacidades concretas del ajuste. El nombre "prose-dpo-inverse" sugiere un entrenamiento orientado a prosa y posiblemente a un conjunto de preferencias invertido o de contraste, pero esta interpretacion no esta confirmada por el autor.
+El adaptador se ha entrenado con `DPOTrainer` de TRL sobre el modelo base, usando PEFT con LoRA (`lora_alpha=32`, `lora_dropout=0.0`), y se distribuye en formato safetensors con `adapter_config.json`. El repositorio ocupa 0,1 GB, lo que confirma que solo contiene los pesos del adaptador, no el modelo completo.
 
-Por su tamano de repositorio (0,1 GB) y su vinculacion al modelo base Inkling-2-Mini, se trata de un ajuste ligero, probablemente con pesos en precision reducida o con un subconjunto de parametros. Su relevancia actual es limitada: cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica que permita evaluar su calidad frente al modelo base.
+La relevancia de esta ficha es metodologica: sirve para entender como se construyen ablations de DPO y que se puede esperar de un adaptador entrenado con preferencias invertidas. La model card no aporta informacion sobre el dataset, el numero de pasos de entrenamiento ni resultados de evaluacion, por lo que muchos datos tecnicos quedan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de thinkingmachines/Inkling-2-Mini; presumiblemente transformer, sin confirmar) |
-| Parametros totales | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base `thinkingmachines/Inkling-2-Mini`) |
+| Parametros totales | no disponible (solo se distribuye el adaptador; el modelo base no se detalla) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card incluye el campo "licence: license" sin especificar) |
-| Formato de pesos | safetensors |
-| Framework | transformers, TRL 1.14.2, PyTorch 2.11.0+cu130 |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| Metodo de alineamiento | DPO |
-| Tamano del repositorio | 0,1 GB |
+| Longitud de contexto | no disponible (heredada del modelo base, no especificada) |
+| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | ingles (`en` segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no esta documentada en la informacion disponible. El modelo se presenta como un fine-tune de thinkingmachines/Inkling-2-Mini mediante DPO, segun el paper "Direct Preference Optimization: Your Language Model is Secretly a Reward Model" (Rafailov et al., NeurIPS 2023). DPO sustituye el pipeline clasico de RLHF (modelo de recompensa + PPO) por una perdida supervisada que ajusta el modelo de politica directamente sobre pares de respuestas preferidas y rechazadas, lo que simplifica el entrenamiento y reduce la inestabilidad.
+El adaptador es un LoRA de bajo rango aplicado sobre `thinkingmachines/Inkling-2-Mini`, un modelo base del que la informacion disponible no detalla arquitectura, tamano ni contexto. El entrenamiento se realizo con el `DPOTrainer` de TRL sobre pares de preferencia de prosa etiquetados como "inverse-preference", es decir, pares en los que la preferencia se ha invertido respecto a la del adaptador principal (`Episte/inkling2-mini-prose-modern-dpo`). La configuracion LoRA indicada es `lora_alpha=32` y `lora_dropout=0.0`.
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset de preferencias, el numero de pasos, la tasa de aprendizaje ni la configuracion de DPO (beta, tipo de perdida, uso de reference model congelado). El entrenamiento se realizo con TRL 1.14.2 sobre Transformers 5.24.1 y PyTorch 2.11.0+cu130, lo que indica un entorno reciente. El sufijo "inverse" en el nombre podria referirse a un dataset de preferencias con el orden de pares invertido, pero no hay confirmacion.
+La innovacion aqui no es arquitectonica sino experimental: se trata de un control negativo que permite comparar el efecto de DPO con preferencias correctas frente a preferencias invertidas sobre el mismo modelo base y el mismo dominio (prosa). No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas adicionales de RLHF o SFT.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base Inkling-2-Mini.
-- Ajuste orientado a prosa segun el nombre del modelo, sin documentacion que lo confirme.
-- Alineamiento por preferencias mediante DPO, que en teoria mejora la utilidad y el estilo de las respuestas respecto al modelo base.
-- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible (no documentado).
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- No se documentan capacidades especiales adicionales.
+- Generacion de texto conversacional en ingles, heredada del modelo base.
+- Especializacion en prosa: el adaptador se entrena sobre pares de prosa, por lo que su efecto se concentra en el estilo de escritura.
+- Funciona como ablation: permite medir el efecto de preferencias invertidas frente al adaptador modern-prose.
+- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso.
+- No se documentan capacidades multilingues mas alla del ingles.
+- No se documentan modos especiales (thinking, vision, audio).
 
 ## Casos de uso
 
-- Generacion de prosa creativa: el nombre del modelo sugiere un ajuste orientado a texto narrativo; se podria emplear para redactar relatos, articulos o descripciones, aunque sin evaluacion publica que lo respalde.
-- Prototipado de asistentes conversacionales: al ser un fine-tune DPO, puede usarse en pipelines de transformers con `pipeline("text-generation")` para experimentar con respuestas alineadas por preferencias.
-- Investigacion en alineamiento: util como punto de comparacion en estudios sobre DPO, especialmente por el sufijo "inverse" que podria indicar un conjunto de preferencias de contraste.
-- Generacion de texto condicionada por prompt unico: el ejemplo de la model card muestra su uso para preguntas abiertas con `max_new_tokens=128`.
-- Fine-tuning posterior: al estar en formato transformers/safetensors, puede servir como punto de partida para nuevos ajustes con TRL.
-- Evaluacion comparativa frente al modelo base: permite medir el efecto de un ajuste DPO ligero sobre Inkling-2-Mini en tareas de prosa.
-
-En todos los casos, la ausencia de benchmarks y de documentacion hace recomendable validar el modelo en el dominio concreto antes de usarlo en produccion.
+- Investigacion sobre DPO: usar este adaptador como control negativo en experimentos que comparen preferencias correctas frente a invertidas sobre el mismo modelo base y dominio.
+- Analisis de robustez de preferencias: evaluar como cambia el estilo de prosa generada cuando la senal de preferencia se invierte, para detectar sesgos del proceso de anotacion.
+- Reproducibilidad de ablations: servir de referencia publica para replicar el experimento del adaptador modern-prose con la senal opuesta.
+- Estudio de LoRA y DPO: analizar el efecto de `lora_alpha=32` y `lora_dropout=0.0` en un adaptador de dominio acotado.
+- Docencia y formacion: ejemplo practico de como se construye un par de adaptadores DPO complementarios con TRL y PEFT.
+- Diagnostico de pipelines de preferencia: comprobar si un pipeline de DPO produce el efecto esperado comparando la salida de ambos adaptadores sobre el mismo prompt.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros del modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: transformers (confirmado por la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; depende enteramente del modelo base `thinkingmachines/Inkling-2-Mini`, cuyas dimensiones no se detallan.
+- GPU recomendadas: no disponible por la misma razon; el adaptador en si ocupa 0,1 GB y se carga junto al modelo base en bfloat16.
+- Cabe en GPU consumer: no se puede determinar sin conocer el tamano del modelo base.
+- Opciones de despliegue: carga mediante `transformers` + `peft` (`PeftModel.from_pretrained`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Episte/inkling2-mini-prose-dpo-inverse | no disponible | no disponible | no disponible | Hugging Face (0 descargas) | Fine-tune DPO de Inkling-2-Mini |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Hugging Face (modelo base) | Base sin ajuste DPO |
-| Otros fine-tunes DPO de la misma familia | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas documentadas |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con modelos de la misma categoria.
+| Episte/inkling2-mini-prose-dpo-inverse | LoRA DPO (ablation) | no disponible | no disponible | apache-2.0 | Preferencias invertidas; control negativo |
+| Episte/inkling2-mini-prose-modern-dpo | LoRA DPO | no disponible | no disponible | no disponible en la informacion | Adaptador principal del mismo autor |
+| thinkingmachines/Inkling-2-Mini | Modelo base | no disponible | no disponible | no disponible en la informacion | Base sobre la que se aplican ambos adaptadores |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre datos de entrenamiento, hiperparametros ni evaluacion.
-- Licencia no especificada: no se puede garantizar el uso comercial; el campo "licence: license" de la model card es un marcador sin contenido.
-- Idiomas no declarados: se desconoce si el ajuste conserva las capacidades multilingues del modelo base.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluacion no se puede acotar.
-- Sesgos: no documentados; dependen del dataset de preferencias, que no se describe.
-- El sufijo "inverse" sugiere un posible entrenamiento con preferencias invertidas, lo que podria producir un comportamiento no estandar; no confirmado.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- No apto para produccion sin evaluacion previa en el dominio objetivo.
+- El adaptador esta entrenado con preferencias invertidas de forma deliberada; su comportamiento no representa la preferencia deseada y no deberia usarse en produccion como modelo de prosa.
+- No hay informacion sobre sesgos, tasa de alucinacion ni evaluaciones de calidad.
+- El idioma documentado es unicamente el ingles.
+- La licencia apache-2.0 aplica al adaptador; conviene verificar la licencia del modelo base antes de cualquier uso comercial.
+- Al ser un adaptador LoRA, requiere cargar el modelo base completo, con el coste de hardware asociado.
+- No se documentan limitaciones de contexto porque se desconoce la ventana del modelo base.
+- Repositorio con muy pocas descargas (57) y sin likes en el momento de la consulta: senal de que es un artefacto experimental de nicho.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Episte/inkling2-mini-prose-dpo-inverse
+- Hugging Face del adaptador: https://huggingface.co/Episte/inkling2-mini-prose-dpo-inverse
+- Adaptador principal (modern prose DPO): https://huggingface.co/Episte/inkling2-mini-prose-modern-dpo
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper DPO: https://huggingface.co/papers/2305.18290
-- Paper DPO (NeurIPS 2023): http://papers.nips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html
-- Repositorio TRL: https://github.com/huggingface/trl
+- TRL (DPOTrainer): https://github.com/huggingface/trl
+- PEFT: https://github.com/huggingface/peft

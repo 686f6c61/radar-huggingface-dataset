@@ -2,84 +2,83 @@
 
 ## Resumen
 
-Tabby es un modelo de lenguaje de tipo decoder-only con mezcla de expertos dispersa (sparse MoE) entrenado desde cero por el usuario koharachan y publicado en Hugging Face bajo el identificador `koharachan/tabby-pilot-9b`. El checkpoint contiene exclusivamente los pesos del modelo en bf16, distribuidos en cinco shards de safetensors, y se presenta explicitamente como un artefacto de investigacion mas que como un modelo listo para produccion.
+Tabby es un modelo de lenguaje decoder-only con arquitectura de mezcla de expertos dispersa (MoE), entrenado desde cero por el desarrollador koharachan y publicado en Hugging Face bajo el identificador `koharachan/tabby-pilot-9b`. Con 9.186.130.736 parámetros totales y solo 12 capas, el modelo emplea 256 expertos por capa dispersa activando 4 por token, una anchura oculta de 1.024 y un vocabulario BPE de 8.192 tokens. Su ventana de contexto alcanza los 16.384 tokens.
 
-La arquitectura destaca por una configuracion poco convencional: solo 12 capas con una anchura oculta de 1024, pero 256 expertos por capa dispersa y 4 expertos activados por token, lo que da lugar a 9.186.130.736 parametros totales con un vocabulario muy reducido de 8192 tokens y una longitud de contexto de 16.384 tokens. El checkpoint corresponde al paso 200 de entrenamiento, un dato que sugiere un estado muy temprano del proceso formativo.
+El checkpoint publicado corresponde al paso 200 de optimizador de un entrenamiento sobre un corpus de 1.035 millones de tokens en chino (FineWeb-Edu) y se presenta explícitamente como un checkpoint de investigación orientado a validar el sistema de entrenamiento e inferencia, no como un asistente conversacional. No ha recibido ajuste por instrucciones, alineamiento ni entrenamiento de seguridad.
 
-Su relevancia es limitada pero concreta: sirve como referencia para quienes investigan arquitecturas MoE de grano fino con muchas expertos y pocas capas, y como prueba de concepto de exportacion de pesos con nombres de pagina de entrenamiento (`block.000.attention.0`, `vocab.0000`) que requieren el paquete `tabby` para reconstruir el layout paginado. No se dispone de informacion sobre licencia, idiomas ni pipeline.
+Su relevancia es fundamentalmente de sistemas: los pesos usan un formato de páginas propio de Tabby (no módulos de `transformers`) y el repositorio incluye la herramienta `tabby` para importar el checkpoint y ejecutar inferencia paginada, lo que permite cargar un modelo BF16 de 18,4 GB en tarjetas de 8 GB mediante paginación con caché de pesos configurable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con mezcla de expertos dispersa |
+| Arquitectura | Transformer decoder-only con mezcla de expertos dispersa (MoE) |
 | Parametros totales | 9.186.130.736 |
-| Parametros activos | 4 expertos por token sobre 256 por capa dispersa (parametros activos exactos no disponibles) |
+| Parametros activos | 4 expertos de 256 por capa dispersa (numero exacto de parametros activos no disponible) |
 | Longitud de contexto | 16.384 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible (corpus de entrenamiento en chino) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (bf16, 5 shards, 18.372.261.472 bytes) |
+| Formato de pesos | safetensors (BF16, 5 shards, diseño de paginas Tabby) |
+
+Datos adicionales: 12 capas, anchura oculta 1.024, vocabulario 8.192, checkpoint en el paso 200, 18.373.100.123 bytes de pesos.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con atencion convencional y capas dispersas de mezcla de expertos. Cada capa dispersa contiene 256 expertos y enruta cada token hacia 4 de ellos, una configuracion de grano fino que busca aumentar la capacidad total sin disparar el coste computacional por token. La red tiene 12 capas, anchura oculta de 1024 y un vocabulario de 8192 entradas, dimensiones que apuntan a un modelo compacto en profundidad pero muy ancho en capacidad experta.
+Tabby es un transformer decoder-only con capas MoE dispersas: 12 capas, anchura oculta de 1.024 y 256 expertos por capa dispersa de los que se activan 4 por token. El vocabulario es un BPE byte-level de 8.192 tokens con `<unk>=0` y `<eos>=1`. Los pesos se organizan en un layout de páginas propio (`block.000.attention.0`, `vocab.0000`, `head.norm`, etc.) que no se corresponde con los módulos estándar de `transformers`; la conversión se realiza con `python -m tabby import-hf`, que reconstruye el checkpoint paginado consumido por `generate`, `score` y el entrenador con paginación.
 
-El checkpoint publicado corresponde al paso 200 de entrenamiento y contiene unicamente los pesos, sin estado del optimizador ni el layout de entrenamiento paginado. Los tensores conservan los nombres de pagina originales, de modo que es necesario usar el paquete `tabby` junto con el `config.json` del repositorio para reconstruir la disposicion paginada antes de la inferencia. No se han publicado detalles sobre el corpus de entrenamiento, el numero de tokens procesados ni si hubo etapas de RLHF o DPO; la model card solo advierte de que el modelo puede reproducir sesgos de su corpus.
+El entrenamiento se realizó desde cero sobre un corpus de 1.035 millones de tokens de FineWeb-Edu en chino, durante solo 200 pasos de optimizador. El autor indica que una ejecución en un clúster de rango 13 alcanzó el paso 100, mientras que la exportación publicada corresponde a la ejecución de 8 GPU en el paso 200 con vocabulario de 8.192. No se menciona RLHF, DPO ni ninguna fase de alineamiento. La innovación destacable es el sistema de paginación de pesos que permite ejecutar el modelo completo en GPUs de 8 GB.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, condicionada por el estado temprano del entrenamiento (paso 200).
-- Razonamiento y conocimiento factual: no verificados; no hay evaluaciones publicadas.
-- Generacion de codigo y matematicas: no documentada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el vocabulario de 8192 tokens limita severamente la cobertura linguistica.
-- Modo thinking, vision o audio: no disponible.
-- Contexto de 16.384 tokens para entradas largas, aunque sin garantias de calidad en esa longitud.
+- Generación de texto autoregresiva con decodificación token a token sobre contexto de hasta 16.384 tokens.
+- Puntuación de secuencias mediante el comando `score` de la herramienta Tabby.
+- Tokenización independiente del modelo mediante la librería `tokenizers` (BPE byte-level, 8.192 tokens).
+- Inferencia paginada con caché de pesos configurable (`--weight-cache-mib`), pensada para hardware con VRAM limitada.
+- Entrenamiento e importación de checkpoints a través del paquete `tabby`.
+- No dispone de ajuste por instrucciones, tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe no documentada; el corpus de entrenamiento es exclusivamente chino.
 
 ## Casos de uso
 
-- Investigacion de arquitecturas MoE: el modelo permite estudiar el comportamiento de 256 expertos con 4 activos por token en una red de solo 12 capas, util para analizar enrutamiento y balanceo de carga en laboratorio.
-- Pruebas de exportacion y reconstruccion de layouts paginados: sirve para validar el flujo de trabajo con el paquete `tabby` y el `config.json` antes de aplicarlo a checkpoints mayores.
-- Experimentos de tokenizacion con vocabulario reducido: su vocabulario de 8192 tokens permite medir el impacto de una tokenizacion agresiva en tareas controladas de generacion.
-- Benchmarking de infraestructura de inferencia MoE: util para medir latencia y consumo de memoria de un MoE de 9.186 millones de parametros totales con activacion dispersa en GPUs de laboratorio.
-- Educacion y divulgacion: ejemplo practico de checkpoint intermedio con nombres de tensor no estandar, adecuado para explicar el ciclo de vida de un entrenamiento desde cero.
-- Reproduccion de experimentos academicos: base para comparar curvas de entrenamiento tempranas frente a checkpoints en pasos posteriores, siempre que el autor los publique.
+- Validación de pipelines de entrenamiento MoE: el checkpoint sirve para comprobar que el importador `import-hf`, el mapeo de shards y el entrenador paginado funcionan de extremo a extremo antes de lanzar ejecuciones mayores.
+- Pruebas de inferencia con memoria restringida: gracias a la ruta paginada, se puede verificar el comportamiento del runtime en una RTX 5060 Ti de 8 GB con un modelo BF16 de 18,4 GB, midiendo el coste de la paginación.
+- Benchmarking interno de sistemas de serving: permite medir latencia y throughput de la ruta `generate` con `--dtype bf16` y distintos tamaños de caché de pesos para calibrar configuraciones de despliegue.
+- Investigación sobre arquitecturas dispersas: con 256 expertos y 4 activos por token en solo 12 capas, es un banco de pruebas para estudiar enrutamiento de expertos y balanceo de carga.
+- Desarrollo de herramientas de tokenización para chino: el tokenizer de 8.192 tokens sobre FineWeb-Edu chino puede usarse para analizar cobertura y fragmentación en dominios educativos.
+- Reproducción de experimentos de escalado: el par de checkpoints (paso 100 en clúster de rango 13 y paso 200 en 8 GPU) permite comparar curvas de pérdida entre configuraciones de hardware.
+- Pruebas de integración del paquete `tabby`: validar los comandos `import-hf`, `generate` y `score` en pipelines de CI antes de adoptar el formato de páginas en proyectos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una estimación de rendimiento de inferencia: aproximadamente 1 token/s en una RTX 5060 Ti de escritorio con la ruta paginada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 18,4 GB solo para pesos, mas memoria para activaciones, cache KV y buffers de enrutamiento; en la practica se recomienda al menos 24 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 9,2 GB para pesos, con overhead adicional; en 4 bits, unos 4,6 GB, aunque no se han publicado conversiones oficiales.
-- GPU recomendadas: A100 40 GB u 80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090 o 4080 para cuantizaciones de 8 o 4 bits si se generan.
-- Cabe en GPU de consumo: si, en RTX 4090 con bf16 ajustado y en GPUs de 16-24 GB con cuantizacion, siempre que se resuelva la reconstruccion del layout paginado.
-- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI; el flujo previsto es el paquete `tabby` con el `config.json` del repositorio.
-- Latencia y throughput: no disponibles.
+- Pesos completos en BF16: 18,4 GB (18.373.100.123 bytes en 5 shards).
+- VRAM estimada: con la ruta paginada y `--weight-cache-mib 6000` el modelo se ejecuta en una GPU de 8 GB; para cachear el estado completo se recomienda un acelerador de 48 GB.
+- GPU recomendadas: RTX 5060 Ti de 8 GB como mínimo práctico documentado; aceleradores de 48 GB (por ejemplo, A6000, L40S o A100 de 80 GB) para mantener el estado completo en memoria.
+- Cabe en GPU de consumo mediante paginación; sin paginación requiere al menos 18,4 GB de VRAM, lo que descarta tarjetas de 16 GB.
+- Opciones de despliegue: exclusivamente el paquete `tabby` del árbol de fuentes del proyecto (`python -m tabby import-hf`, `generate`, `score`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que los pesos no usan módulos de `transformers`.
+- Latencia y throughput: aproximadamente 1 token/s en RTX 5060 Ti con paginación; sin datos para otras configuraciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Tabby pilot 9b | 9.186.130.736 | 16.384 | no disponible | Hugging Face, pesos bf16 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables de la misma categoria con la que contrastar parametros, contexto, rendimiento o licencia.
+No disponible. No se han proporcionado datos de benchmarks ni de modelos comparables de la misma categoría (MoE disperso de ~9B parámetros con contexto de 16K) en la información disponible, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Checkpoint en el paso 200 de entrenamiento: la calidad de generacion es presumiblemente muy limitada y no apta para uso en produccion.
-- Ausencia total de evaluaciones publicadas: no hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra tarea.
-- Licencia no especificada: no se puede confirmar el uso comercial ni la redistribucion.
-- Idiomas no declarados y vocabulario de 8192 tokens: cobertura linguistica muy restringida, especialmente fuera del ingles.
-- Riesgo elevado de alucinacion y de reproducir sesgos del corpus, segun advierte la propia model card.
-- Pesos con nombres de pagina de entrenamiento: requieren el paquete `tabby` y el `config.json` para reconstruir el layout; no son cargables directamente con librerias estandar como transformers.
-- No se incluye estado del optimizador ni layout de entrenamiento, lo que dificulta reanudar el entrenamiento desde este checkpoint.
-- Contexto de 16.384 tokens sin validacion empirica de su uso efectivo.
+- Checkpoint de investigación en el paso 200: no es un modelo conversacional ni un asistente; el autor lo describe explícitamente como un checkpoint de sistemas.
+- Sin ajuste por instrucciones, sin alineamiento y sin entrenamiento de seguridad: no debe exponerse a usuarios finales.
+- Entrenado solo con 1.035 millones de tokens de FineWeb-Edu en chino; la calidad lingüística fuera del chino educativo es altamente incierta.
+- Riesgo elevado de alucinación y de generación incoherente por el escaso entrenamiento.
+- Licencia no especificada: no hay autorización explícita para uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
+- Idiomas soportados no documentados; el vocabulario de 8.192 tokens es muy reducido y limitará la cobertura multilingüe.
+- Los pesos no son compatibles con `transformers`; requieren el layout de páginas de Tabby y el paquete del árbol de fuentes, lo que limita la portabilidad y las herramientas de ecosistema.
+- El rendimiento de 1 token/s en GPU de consumo hace inviable cualquier uso interactivo.
+- Ventana de contexto de 16.384 tokens declarada, pero sin evaluación publicada de su comportamiento en contextos largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/koharachan/tabby-pilot-9b
+- Repositorio en Hugging Face: https://huggingface.co/koharachan/tabby-pilot-9b
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

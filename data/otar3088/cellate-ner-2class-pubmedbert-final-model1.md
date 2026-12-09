@@ -2,97 +2,112 @@
 
 ## Resumen
 
-OTAR3088/CeLLaTe-ner-2class-pubmedbert-final-model1 es un modelo de clasificacion de tokens (token classification) publicado en Hugging Face por el usuario OTAR3088. Por sus etiquetas y su nombre, se trata de un encoder tipo BERT orientado al reconocimiento de entidades nombradas (NER) en texto biomedical, con dos clases de entidad y un backbone derivado de PubMedBERT. El repositorio contiene 110.409.221 parametros en formato safetensors, lo que lo situa en la misma escala que BERT-base y sus variantes de dominio (aproximadamente 110 millones de parametros).
+CeLLaTe-ner-2class-pubmedbert-final-model1 es un modelo de reconocimiento de entidades nombradas (NER) especializado en dominio biomédico, desarrollado por el usuario OTAR3088 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino (fine-tuning) del checkpoint Mardiyyah/CeLLaTe-tapt-pubmedbert-tokenizer-adapted-wwmask-combinedData, que a su vez parte de una base PubMedBERT con tokenizador adaptado y entrenamiento continuo sobre datos combinados. El modelo resuelve la tarea de token classification con un esquema de dos clases (2class) en formato IOB, orientado a la extracción de entidades en textos científicos del ámbito de la salud.
 
-El modelo resuelve la tarea de etiquetado secuencial: dado un texto de entrada, asigna una etiqueta a cada token, tipicamente bajo un esquema BIO para dos tipos de entidad mas la clase exterior. Es relevante para quien necesite extraer entidades en literatura biomedica o en documentos clinicos sin recurrir a un modelo generativo, con un coste de inferencia muy bajo y un consumo de memoria inferior a 1 GB en precision completa.
+Con 110.409.221 parámetros, es un modelo BERT de tamano base (encoder transformer bidireccional) que se mantiene en un rango de recursos muy contenido: el repositorio completo ocupa 0,4 GB en safetensors. Su relevancia actual radica en que ofrece una alternativa ligera y desplegable en infraestructura modesta para pipelines de extracción de información biomédica, con métricas de evaluación reportadas por el autor (micro F1 de 0,7774 y accuracy de 0,9841 sobre el conjunto de evaluación).
 
-La informacion publicada es minima: la model card es la plantilla automatica de transformers sin rellenar, no se declara licencia, idiomas, dataset de entrenamiento ni hiperparametros. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y las fechas del Hub (creacion 24 de septiembre de 2026) son anomalas. Todas las afirmaciones sobre el esquema de etiquetas, el dominio o el procedimiento de entrenamiento que no aparezcan explicitamente en los metadatos deben tratarse como inferencias no verificadas.
+El modelo se ha entrenado sobre el dataset OTAR3088/CeLLaTe-ner-2class-iob_final durante 20 épocas, aunque la model card solo documenta los resultados de validación hasta la época 9. La información sobre composición del dataset, idiomas soportados e intención de uso es muy limitada: la propia model card indica "More information needed" en las secciones de descripción, usos previstos y datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder bidireccional); el nombre del repositorio indica un backbone PubMedBERT, no confirmado en la model card |
-| Parametros totales | 110.409.221 (dato real de los pesos safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (los modelos de la familia PubMedBERT/BERT-base suelen usar 512 tokens, dato no confirmado para este checkpoint) |
-| Tipos de cuantizacion | no disponible; el repositorio solo distribuye safetensors, y el tamano del repo (0,4 GB) es coherente con pesos en fp32, sin versiones GGUF, ONNX ni cuantizadas publicadas |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card no la declara) |
-| Formato de pesos | safetensors (libreria transformers) |
-| Pipeline | token-classification |
-| Numero de clases | 2 (segun el nombre del repositorio); las etiquetas concretas no estan documentadas |
-| Tamano del repositorio | 0,4 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | BERT (encoder transformer bidireccional), ajuste fino de PubMedBERT con tokenizador adaptado |
+| Parametros totales | 110.409.221 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers/ONNX, no documentada por el autor) |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de tipo BERT, con atencion bidireccional completa y una cabeza de clasificacion por token sobre la salida del encoder (equivalente a AutoModelForTokenClassification). Con 110,4 millones de parametros, el modelo encaja en la configuracion estandar de BERT-base: 12 capas, dimension oculta 768 y 12 cabezas de atencion, aunque estos hiperparametros concretos no estan declarados en la informacion disponible y deben confirmarse leyendo el config.json del repositorio. El sufijo "pubmedbert" del identificador sugiere que el punto de partida fue un checkpoint preentrenado sobre resumenes y articulos de PubMed (dominio biomedico), lo que implicaria un vocabulario WordPiece especifico del dominio, mas adecuado para terminologia medica que el vocabulario de BERT general.
+La arquitectura es un transformer encoder de tipo BERT con 110,4 millones de parametros, derivado de PubMedBERT mediante un proceso de adaptacion de tokenizador y entrenamiento continuo con mascara de palabras completas (whole word masking) sobre datos combinados (checkpoint Mardiyyah/CeLLaTe-tapt-pubmedbert-tokenizer-adapted-wwmask-combinedData). Sobre esa base se aplica un ajuste fino supervisado para token classification con etiquetas en formato IOB y dos clases de entidad, segun el dataset OTAR3088/CeLLaTe-ner-2class-iob_final.
 
-No hay informacion publicada sobre el procedimiento de entrenamiento: ni el dataset, ni el numero de ejemplos, ni si hubo ajuste fino con learning rate discriminativo, ni la composicion de las etiquetas. El nombre "CeLLaTe" podria corresponder a un corpus o proyecto concreto de anotacion, pero no se aporta ninguna referencia. Tampoco se documenta si se aplico algun tipo de regularizacion, early stopping o busqueda de hiperparametros, ni si el entrenamiento se hizo en fp32, fp16 o bf16. La unica referencia tecnica presente en las etiquetas del repositorio es el articulo arXiv:1910.09700 (Lacoste et al., 2019), que aparece porque la plantilla de la model card lo cita en la seccion de impacto ambiental, no porque describa el modelo.
+Los hiperparametros de entrenamiento documentados son: learning rate 3,88548620843886e-05, batch de entrenamiento 16 con acumulacion de gradiente de 2 pasos (batch efectivo 32), optimizador AdamW con betas (0,9, 0,999) y epsilon 1e-08, scheduler lineal con warmup ratio 0,03, 20 epocas, seed 3407 y precision mixta nativa (AMP). El entrenamiento se realizo con Transformers 4.48.2, PyTorch 2.4.1+cu121, Datasets 3.0.2 y Tokenizers 0.21.0. No se documenta el numero total de tokens de entrenamiento ni la composicion detallada del dataset, ni si hubo etapas de RLHF o DPO (no aplicables en un modelo discriminativo de este tipo).
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) sobre texto: el pipeline declarado es token-classification, por lo que el modelo etiqueta cada token de una secuencia de entrada.
-- Esquema de dos clases de entidad: segun el identificador del repositorio, distingue dos tipos de entidad mas la clase exterior. Que entidades concretas son no esta documentado.
-- Dominio biomedical probable: por el sufijo "pubmedbert", el modelo estaria especializado en vocabulario y sintaxis de publicaciones cientificas y/o textos clinicos, no en lenguaje general.
-- Codificacion contextual: al ser un encoder bidireccional, genera representaciones contextuales reutilizables para otras tareas (clasificacion de secuencias, similitud, recuperacion), siempre que se anada una cabeza nueva.
-- No soporta generacion de texto: al ser un encoder, no produce texto libre.
-- No hay evidencia de soporte de tool calling, function calling, uso agentico, modo thinking, vision, audio ni razonamiento multi-paso. Un modelo de clasificacion de tokens no cubre esas capacidades.
-- Capacidades multilingues: no disponibles; el vocabulario de un PubMedBERT tipico esta entrenado practicamente en ingles, por lo que el rendimiento fuera de ese idioma es incierto.
+- Reconocimiento de entidades nombradas (NER) en textos biomedicos y cientificos, con esquema IOB de dos clases.
+- Clasificacion a nivel de token (token classification), no generacion de texto.
+- Extraccion de entidades para pipelines de informacion estructurada en literatura medica.
+- Procesamiento de texto en ingles exclusivamente (segun la model card).
+- No soporta tool calling ni function calling (no es un modelo generativo).
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue: no disponible; solo se declara ingles.
 
 ## Casos de uso
 
-- Extraccion de entidades en literatura biomedica: procesar resumenes de PubMed o articulos completos por fragmentos de hasta la longitud de contexto del modelo para poblar una base de datos con las dos clases de entidad detectadas, por ejemplo sustancias, enfermedades o genes, segun cual sea el esquema real.
-- Preprocesado para pipelines de recuperacion de informacion (RAG) en dominio clinico: usar las entidades extraidas como metadatos o filtros que mejoren la precision del recuperador antes de pasar los fragmentos a un modelo generativo.
-- Anotacion asistida de corpus: integrar el modelo como preanotador en herramientas tipo Label Studio o Prodigy para que un experto revise y corrija, reduciendo el coste humano de construir corpus anotados.
-- Normalizacion de terminologia clinica: mapear las entidades detectadas a vocabularios controlados (por ejemplo UMLS o SNOMED CT mediante un paso posterior de entity linking), usando la etiqueta predicha como primer filtro.
-- Indexado y busqueda semantica en repositorios documentales sanitarios: enriquecer los indices de un motor de busqueda con las entidades reconocidas para permitir consultas del tipo "documentos que mencionan entidad X".
-- Curado de bases de farmacovigilancia o de ensayos clinicos: extraer de forma automatica menciones estructuradas en informes y abstracts para alimentar revisiones sistematicas, con supervision humana en la validacion final.
-- Deteccion de informacion sensible en textos clinicos: si una de las dos clases resultase corresponder a datos identificativos, el modelo podria servir como primer paso de de-identificacion, aunque esto requiere confirmar las etiquetas y anadir reglas complementarias.
-
-En todos los casos, la adecuacion real depende de verificar el esquema de etiquetas y de evaluar el modelo sobre una muestra propia del dominio objetivo, ya que no hay metricas publicadas.
+- Extraccion de entidades en articulos de PubMed: el modelo puede procesar abstracts y textos completos para identificar las dos clases de entidad definidas en el dataset de entrenamiento, alimentando bases de datos estructuradas de investigacion biomedica.
+- Anonimizacion y desidentificacion de informes clinicos: en combinacion con un esquema de etiquetas adecuado, puede detectar menciones que requieran enmascaramiento en textos medicos en ingles, gracias a su base PubMedBERT adaptada al dominio.
+- Construccion de grafos de conocimiento biomedicos: las entidades extraidas por el modelo pueden servir como nodos en pipelines de relation extraction y construccion de ontologias, con un coste computacional muy bajo (110 M de parametros).
+- Preprocesamiento en sistemas de revision sistematica: el modelo puede etiquetar automaticamente entidades en grandes volumenes de literatura para priorizar cribado, al ser desplegable en CPU o GPU modesta.
+- Enriquecimiento de historiales electronicos de salud (EHR): integrado como componente de un pipeline NLP, permite estructurar notas clinicas en ingles antes de su analisis posterior.
+- Servicio de inferencia de bajo coste en produccion: al ocupar 0,4 GB en safetensors, puede desplegarse en contenedores pequenos o funciones serverless para tareas de etiquetado por lotes.
+- Baseline para experimentos academicos de NER biomedico: sirve como punto de partida reproducible (hiperparametros y seed documentados) para comparaciones en investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card es la plantilla automatica de Hugging Face y no incluye seccion de evaluacion rellenada, ni metricas de F1, precision o recall sobre ningun conjunto de test, ni comparaciones con otros sistemas.
+Resultados declarados por el autor sobre el conjunto de evaluacion (epoca 6, mejor micro F1):
 
-Cualquier cifra que se quiera usar para decidir el despliegue debe obtenerse midiendo el modelo sobre un conjunto de validacion propio con la metrica adecuada para NER (tipicamente F1 a nivel de entidad con esquema seqeval).
+| Metrica | Valor |
+|---|---|
+| Loss | 0,1149 |
+| Precision | 0,7696 |
+| Recall | 0,7853 |
+| Micro F1 | 0,7774 |
+| Weighted F1 | 0,7778 |
+| Macro F1 | 0,7857 |
+| Accuracy | 0,9841 |
+
+Evolucion por epoca (seleccion):
+
+| Epoca | Validation loss | Precision | Recall | Micro F1 | Accuracy |
+|---|---|---|---|---|---|
+| 1 | 0,0622 | 0,7545 | 0,7372 | 0,7457 | 0,9827 |
+| 4 | 0,1046 | 0,7710 | 0,7673 | 0,7691 | 0,9836 |
+| 6 | 0,1153 | 0,7696 | 0,7853 | 0,7774 | 0,9841 |
+| 7 | 0,1118 | 0,7570 | 0,7980 | 0,7769 | 0,9842 |
+| 9 | 0,1344 | 0,7805 | 0,7571 | 0,7686 | 0,9835 |
+
+No se han publicado resultados comparativos con otros modelos (el model-index esta vacio) ni benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un modelo discriminativo de NER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan aproximadamente 0,44 GB en fp32 y 0,22 GB en fp16/bf16. Sumando activaciones y overhead del runtime, el consumo se situa tipicamente por debajo de 1-1,5 GB con lotes pequenos y secuencias de 512 tokens.
-- GPU recomendadas: funciona sin problema en cualquier GPU con 4 GB o mas de VRAM. Una RTX 3060, RTX 4090, T4, L4 o A10 son mas que suficientes; A100 y H100 solo tendrian sentido para servir grandes volumenes en lote.
-- GPU de consumo: si, cabe holgadamente en GPU de consumo, incluidas integradas con memoria compartida para lotes pequenos.
-- CPU: viable para inferencia en tiempo casi interactivo con pocas secuencias; para lotes grandes conviene exportar a ONNX Runtime o usar cuantizacion dinamica.
-- Opciones de despliegue: pipeline de transformers; TorchScript o ONNX Runtime para reducir latencia en CPU; el repositorio esta marcado como endpoints_compatible, por lo que puede servirse en Hugging Face Inference Endpoints. vLLM y TGI estan orientados a modelos generativos y ofrecen soporte limitado o nulo para token-classification, por lo que no son la via recomendada.
-- Latencia y throughput: no se han publicado mediciones. Al tratarse de un encoder de 110 millones de parametros, el coste por secuencia es bajo comparado con cualquier modelo generativo, pero no hay cifras verificables en la informacion disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB de pesos mas overhead de activaciones; en fp16 alrededor de 0,22 GB.
+- Cabe holgadamente en cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU para lotes pequenos.
+- GPU recomendadas para alto throughput: A100, H100 o L4 para procesamiento por lotes a gran escala; para uso individual basta una GPU de gama media.
+- Opciones de despliegue: transformers (pipeline de token-classification), ONNX Runtime, Text Embeddings Inference no aplica; vLLM y llama.cpp no estan orientados a este tipo de modelo. Es compatible con endpoints de Hugging Face (tag endpoints_compatible).
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera latencia de milisegundos por secuencia corta en GPU moderna, pero no hay medicion publicada.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento publicados de este checkpoint, por lo que la comparacion se limita a caracteristicas estructurales. Los valores de los modelos alternativos proceden del conocimiento general de la familia y no se han verificado en esta consulta; deben confirmarse en sus respectivas model cards.
-
-| Modelo | Parametros | Contexto | Dominio | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OTAR3088/CeLLaTe-ner-2class-pubmedbert-final-model1 | 110,4 M | no disponible | biomedical (inferido) | no disponible | 2 clases, sin metricas publicadas |
-| microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract (PubMedBERT) | ~110 M | 512 tokens | biomedical | MIT (no verificado) | Checkpoint base, sin cabeza NER; requiere ajuste fino |
-| dslim/bert-base-NER | ~110 M | 512 tokens | general (CoNLL-2003) | MIT (no verificado) | 4 clases (PER, ORG, LOC, MISC); no especializado en biomedicina |
-| d4data/biomedical-ner-all | ~110 M | 512 tokens | biomedical | no verificado | Esquema con decenas de etiquetas; mas granular que 2 clases |
+| CeLLaTe-ner-2class-pubmedbert-final-model1 | 110,4 M | no disponible | NER biomedico (2 clases, IOB) | Apache 2.0 | Hugging Face |
+| PubMedBERT (base) | ~110 M | 512 tokens (tipico en BERT) | Modelo de lenguaje de dominio biomedico, requiere fine-tuning | MIT (Microsoft) | Hugging Face |
+| BioBERT | ~110 M | 512 tokens (tipico en BERT) | Modelo de dominio biomedico, requiere fine-tuning | Apache 2.0 | GitHub / Hugging Face |
+| SciBERT | ~110 M | 512 tokens (tipico en BERT) | Modelo de dominio cientifico, requiere fine-tuning | Apache 2.0 | Hugging Face |
+
+La comparacion directa de rendimiento con estos modelos no esta disponible, ya que el autor no publica resultados frente a alternativas y los conjuntos de evaluacion pueden diferir.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card es la plantilla automatica; no se declaran datos de entrenamiento, hiperparametros, metricas ni esquema de etiquetas. Cualquier uso en produccion exige inspeccionar config.json e id2label antes de nada.
-- Licencia no declarada: al no especificarse licencia en el repositorio, no hay autorizacion explicita de uso comercial. Hay que contactar con el autor o abstenerse de utilizarlo en productos comerciales.
-- Riesgo de alucinacion de entidades: como todo modelo discriminativo, puede producir falsos positivos y falsos negativos, especialmente ante terminologia no vista, abreviaturas, negaciones o entidades anidadas. Un esquema de dos clases no puede representar entidades solapadas o jerarquicas.
-- Sesgos desconocidos: al no publicarse la composicion del dataset, no es posible evaluar sesgos por subpoblacion, idioma, origen geografico o tipo de publicacion.
-- Limitacion de idioma: no se declaran idiomas soportados. Los modelos PubMedBERT se entrenan casi exclusivamente con texto en ingles, por lo que el rendimiento en castellano es incierto y probablemente pobre sin un ajuste fino adicional.
-- Longitud de contexto: si el checkpoint sigue la configuracion estandar de BERT, los documentos largos tendran que fragmentarse con solapamiento, lo que puede partir entidades y degradar el recall en los limites de los fragmentos.
-- Reputacion y trazabilidad: 0 descargas y 0 likes, sin paper asociado ni autor identificable, y con fechas de creacion anomalas en el Hub. No existe validacion por parte de la comunidad.
-- Sin garantias de produccion: no hay tests de robustez, ni evaluacion de calibracion, ni informacion sobre el comportamiento ante entradas adversarias o ruido OCR.
+- La model card no documenta los usos previstos ni las limitaciones ("More information needed"), por lo que el alcance real del modelo debe inferirse del dataset de entrenamiento.
+- El esquema de dos clases no se especifica en la informacion disponible; no se conocen que entidades concretas detecta.
+- Solo se declara soporte de ingles; el rendimiento en otros idiomas no esta evaluado.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si de falsos positivos y falsos negativos en la extraccion de entidades (precision 0,7696 y recall 0,7853 en evaluacion).
+- El modelo se entreno durante 20 epocas pero solo se documentan resultados hasta la epoca 9; el checkpoint final puede no corresponder al mejor punto de validacion.
+- Posibles sesgos heredados de los datos de PubMed y del corpus de entrenamiento continuo, no analizados por el autor.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el dataset subyacente impide verificar restricciones adicionales de los datos de entrenamiento.
+- No apto para generacion de texto, dialogo ni tareas agenticas.
+- El numero de descargas (40) y likes (0) indica adopcion muy baja; no hay validacion independiente del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OTAR3088/CeLLaTe-ner-2class-pubmedbert-final-model1
-- Articulo citado en las etiquetas del repositorio (Lacoste et al., 2019, sobre emisiones de CO2 en machine learning): https://arxiv.org/abs/1910.09700
-- Articulo de PubMedBERT (referencia del backbone indicado en el nombre del repositorio, no vinculado por el autor): https://arxiv.org/abs/2007.15779
-- Articulo original de BERT (arquitectura base): https://arxiv.org/abs/1810.04805
+- Modelo base: https://huggingface.co/Mardiyyah/CeLLaTe-tapt-pubmedbert-tokenizer-adapted-wwmask-combinedData
+- Dataset de entrenamiento: OTAR3088/CeLLaTe-ner-2class-iob_final (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

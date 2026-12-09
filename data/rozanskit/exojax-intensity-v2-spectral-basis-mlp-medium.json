@@ -5,7 +5,7 @@
   "author": "RozanskiT",
   "url": "https://huggingface.co/RozanskiT/exojax-intensity-v2-spectral-basis-mlp-medium",
   "created_at": "2026-12-08T03:31:40.000Z",
-  "updated_at": "2026-12-08T03:31:49.000Z",
+  "updated_at": "2026-12-09T00:23:50.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

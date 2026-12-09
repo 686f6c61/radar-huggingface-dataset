@@ -2,54 +2,53 @@
 
 ## Resumen
 
-GLM-4.6V-Flash-Quantum-3Mqubit-3MPER0RR es un ajuste fino (fine-tuning) del modelo multimodal GLM-4.6V-Flash, desarrollado por el usuario 3MPER0RR. El modelo parte del checkpoint base de aproximadamente 9.000 millones de parametros de la familia GLM-4.6V y aplica tres adaptadores LoRA independientes orientados a dominios cientificos especializados: computacion cuantica, aprendizaje automatico cuantico (QML) y seguridad cuantica con criptografia post-cuantica. Los adaptadores se fusionaron posteriormente en un unico checkpoint exportado en BF16.
+GLM-4.6V-Flash-Quantum-3Mqubit-3MPER0RR es un ajuste fino por LoRA del modelo multimodal GLM-4.6V-Flash (familia GLM-4.6V, aproximadamente 9B parametros) publicado por el usuario 3MPER0RR. El objetivo declarado es especializar un modelo fundacional compacto en tres dominios cientificos: computacion cuantica, aprendizaje automatico cuantico (QML) y criptografia post-cuantica (PQC). El checkpoint final se distribuye fusionado en precision BF16 y conserva la torre visual del modelo base, por lo que sigue siendo un modelo image-text-to-text.
 
-El objetivo declarado es investigar si un modelo fundacional relativamente compacto puede adquirir capacidades cientificas especializadas mediante ajuste fino de dominio. El modelo conserva la naturaleza multimodal (image-text-to-text) del base, por lo que puede procesar entradas de imagen y texto, aunque la especializacion se centra en contenido tecnico escrito.
+El modelo parte de `unsloth/GLM-4.6V-Flash` y aplica tres adaptadores LoRA independientes (uno por dominio) que despues se combinan en un unico checkpoint mediante una etapa de merging. El entrenamiento reportado es muy corto: 0,15 epocas por adaptador, longitud maxima de secuencia de 1536 tokens, batch de 2 con acumulacion de gradiente de 4 y learning rate de 1e-5. Esto sugiere un experimento de exploracion mas que un ajuste profundo, algo coherente con el caracter de investigacion del autor.
 
-Es relevante como ejemplo de estrategia de multi-adapter LoRA sobre un modelo multimodal abierto, asi como por su enfoque en criptografia post-cuantica (ML-KEM, ML-DSA) y simulacion de circuitos cuanticos. El repositorio tiene 20,6 GB y el checkpoint final declara 10.292.777.472 parametros en formato safetensors. La licencia es MIT.
+Es relevante ahora porque combina dos tendencias: los modelos multimodales abiertos de tamano medio (9-10B) que caben en hardware asequible, y la demanda creciente de asistentes especializados en criptografia post-cuantica (ML-KEM, ML-DSA) y en simulacion de circuitos cuanticos. La licencia MIT y el formato safetensors facilitan su reutilizacion, aunque el alcance real de la especializacion no esta validado con benchmarks publicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLM-V multimodal (transformer multimodal) |
+| Arquitectura | GLM-V multimodal (transformer con torre visual), ajuste por LoRA sobre GLM-4.6V-Flash |
 | Parametros totales | 10.292.777.472 (segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (longitud maxima de entrenamiento: 1536 tokens) |
-| Tipos de cuantizacion | BF16 en el checkpoint publicado; no se documentan otras |
-| Idiomas soportados | Ingles declarado como idioma principal; no disponible lista completa |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Longitud de contexto | no disponible en la model card; el entrenamiento uso secuencias de 1536 tokens |
+| Tipos de cuantizacion | BF16 en el checkpoint publicado; no se documentan otras cuantizaciones (GGUF, etc.) |
+| Idiomas soportados | ingles declarado como idioma principal; no disponible lista completa |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (BF16 fusionado), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en GLM-4.6V-Flash, un transformer multimodal de la familia GLM-4.6V orientado a tareas image-text-to-text. Sobre ese checkpoint se entrenaron tres adaptadores LoRA independientes, cada uno asignado a un dominio tecnico: computacion cuantica, aprendizaje automatico cuantico y seguridad cuantica/criptografia post-cuantica. Los adaptadores se entrenaron de forma independiente (sin herencia secuencial de pesos) y se combinaron mediante una etapa de fusion (model merging) en un unico checkpoint BF16.
+El modelo hereda la arquitectura GLM-V multimodal del base GLM-4.6V-Flash, que combina un transformer de lenguaje con una torre de vision para tareas image-text-to-text. Sobre ese base se aplico una estrategia de multi-adapter LoRA: tres adaptadores entrenados de forma independiente contra el mismo checkpoint original (no secuencialmente), uno para computacion cuantica, otro para QML y otro para seguridad cuantica y PQC. Tras el entrenamiento se fusionaron en un unico checkpoint exportado en BF16.
 
-La configuracion de entrenamiento reportada incluye precision BF16, 0,15 epocas por adaptador, longitud maxima de secuencia de 1536 tokens, batch size 2, acumulacion de gradientes 4 y learning rate 1e-5. El material de entrenamiento se preparo a partir de recursos tecnicos y proyectos open source, entre ellos los repositorios XanaduAI/qml-benchmarks y qiskit-community/qiskit-machine-learning (ambos Apache-2.0). No se documenta el numero total de tokens de entrenamiento ni la composicion exacta del dataset. No se menciona RLHF ni DPO.
+La configuracion de entrenamiento reportada es: BF16, 0,15 epocas por adaptador, longitud maxima de 1536 tokens, batch size 2, acumulacion de gradiente 4 y learning rate 1e-5. El autor indica que estos valores describen la configuracion experimental y no pretenden ser hiperparametros optimos. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO. Los materiales de entrenamiento se prepararon a partir de repositorios tecnicos abiertos como XanaduAI/qml-benchmarks y qiskit-community/qiskit-machine-learning (ambos Apache-2.0), entre otros.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento tecnico en dominios de fisica cuantica y criptografia.
-- Manipulacion de notacion de Dirac, espacios de Hilbert, estados cuanticos y productos tensoriales.
-- Simulacion conceptual de circuitos cuanticos: puertas Hadamard, Pauli-X/Y/Z, CNOT, estados de Bell.
-- Razonamiento sobre QML: circuitos variacionales (VQC), kernels cuanticos, codificacion de caracteristicas, barren plateaus.
-- Criptografia cuantica: protocolos QKD (BB84, B92, E91), deteccion de eavesdropping, estimacion de tasa de error.
-- Criptografia post-cuantica: lattice-based, Module-LWE, ML-KEM (CRYSTALS-Kyber) y ML-DSA (CRYSTALS-Dilithium).
-- Procesamiento multimodal image-text-to-text heredado del modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: ingles declarado como idioma principal; resto no disponible.
-- Modo thinking / vision / audio: vision heredada del base; modo thinking no disponible.
+- Generacion de texto y razonamiento en dominios cientificos: computacion cuantica, QML y criptografia post-cuantica.
+- Procesamiento multimodal image-text-to-text heredado del base GLM-4.6V-Flash.
+- Manipulacion de conceptos de informacion cuantica: qubits, notacion de Dirac, espacios de Hilbert, superposicion, entrelazamiento, productos tensoriales.
+- Operaciones con puertas cuanticas: Hadamard, Pauli-X/Y/Z, CNOT, estados de Bell y simulacion de circuitos.
+- Temas de QML: redes neuronales cuanticas, circuitos variacionales (VQC), kernels cuanticos, encoding de caracteristicas, barren plateaus y arquitecturas hibridas.
+- Protocolos criptograficos cuanticos: QKD, BB84, B92, E91, deteccion de eavesdropping y estimacion de tasa de error.
+- Criptografia post-cuantica: lattice-based, Module-LWE, ML-KEM/CRYSTALS-Kyber, ML-DSA/CRYSTALS-Dilithium y post-procesamiento clasico.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no documentado especificamente.
+- Capacidades multilingues: no disponibles mas alla del ingles declarado.
 
 ## Casos de uso
 
-- Asistencia en docencia de computacion cuantica: el modelo puede explicar estados cuanticos, puertas y circuitos paso a paso, manteniendo coherencia entre calculos intermedios y resultados finales, un objetivo explicito del entrenamiento.
-- Generacion de material didactico sobre protocolos QKD: redactar explicaciones de BB84, B92 y E91 con sus fases de reconciliacion de bases y deteccion de eavesdropping.
-- Soporte a desarrolladores de criptografia post-cuantica: responder dudas sobre ML-KEM y ML-DSA, parametros de Module-LWE y codificacion binaria asociada.
-- Prototipado de documentacion tecnica de QML: redactar descripciones de circuitos variacionales, kernels cuanticos y arquitecturas hibridas clasico-cuanticas.
-- Analisis de imagenes tecnicas de circuitos: gracias a la entrada multimodal heredada, puede recibir diagramas de circuitos cuanticos junto con texto explicativo.
-- Exploracion de investigacion sobre adaptacion de dominio: servir como caso de estudio de multi-adapter LoRA y fusion de adaptadores sobre un modelo multimodal abierto.
-- Generacion de ejercicios y problemas de criptografia post-cuantica para entornos de formacion, con resoluciones matematicamente consistentes.
+- Asistente educativo de computacion cuantica: el modelo puede explicar paso a paso la construccion de circuitos, la aplicacion de puertas y la interpretacion de estados de Bell, apoyandose en su entrenamiento especifico sobre notacion de Dirac y espacios de Hilbert.
+- Generacion y revision de codigo Qiskit: dado su entrenamiento sobre qiskit-machine-learning, puede proponer circuitos variacionales y clasificadores cuanticos, y comprobar la consistencia matematica entre pasos intermedios y resultados finales.
+- Soporte en migracion a criptografia post-cuantica: puede ayudar a equipos de seguridad a entender ML-KEM y ML-DSA, comparar parametros y describir flujos de encapsulamiento de claves, util para planificar la transicion PQC.
+- Analisis de protocolos QKD: util para revisar BB84, B92 y E91, explicar la reconciliacion de bases y estimar la deteccion de eavesdropping en escenarios docentes o de formacion interna.
+- Documentacion tecnica asistida con imagenes: al ser multimodal, puede describir diagramas de circuitos cuanticos o esquemas criptograficos a partir de imagenes y generar texto explicativo asociado.
+- Prototipado de experimentos de QML: sirve para generar esqueletos de codigo de kernels cuanticos, encoding de caracteristicas y comparaciones clasico-cuantico, que el investigador valida despues manualmente.
+- Formacion interna en seguridad cuantica: puede actuar como tutor conversacional multi-turno para equipos que necesitan nociones de criptografia resistente a ataques cuanticos sin depender de un experto presencial.
 
 ## Benchmarks y rendimiento
 
@@ -57,34 +56,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 20,6 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para inferencia comoda en BF16.
-- En cuantizacion de 8 bits: aproximadamente 10-11 GB de pesos; en 4 bits: aproximadamente 5-6 GB (estimaciones teoricas, no verificadas para este checkpoint).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para BF16; RTX 4090 (24 GB) puede alojar el modelo en BF16 con margen ajustado.
-- Cabe en GPU consumer de gama alta (RTX 4090, RTX 3090 de 24 GB) en BF16; en GPUs de 16 GB requeriria cuantizacion.
-- Opciones de despliegue: transformers (soporte nativo declarado); vLLM, llama.cpp, Ollama y TGI no estan confirmados para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 20-21 GB solo para pesos (10,29B parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16; para GPUs con menos VRAM seria necesario cuantizar, pero no se documentan versiones GGUF/AWQ/GPTQ en el repo.
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB) en BF16 con contexto moderado; en GPUs de 16 GB o menos seria inviable sin cuantizacion adicional no publicada.
+- Opciones de despliegue: transformers (libreria declarada), compatible con endpoints; vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Especializacion |
 |---|---|---|---|---|---|
-| GLM-4.6V-Flash-Quantum-3Mqubit-3MPER0RR | ~10,3 B | no disponible | Multimodal + dominio cuantico | MIT | Hugging Face |
-| unsloth/GLM-4.6V-Flash (base) | ~9 B | no disponible | Multimodal generalista | no disponible | Hugging Face |
-| Modelos especializados en fisica/cuantica de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-4.6V-Flash-Quantum-3Mqubit-3MPER0RR | 10,29B | no disponible | image-text-to-text | MIT | Cuantica, QML y PQC |
+| unsloth/GLM-4.6V-Flash (base) | aprox. 9B | no disponible | image-text-to-text | no disponible en esta ficha | Generalista multimodal |
+| Qwen2.5-VL-7B | 7B | no disponible en esta ficha | image-text-to-text | no disponible en esta ficha | Generalista multimodal |
+| Modelos especializados en PQC | no disponible | no disponible | texto | no disponible | Criptografia post-cuantica |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+La comparacion con alternativas especializadas en criptografia post-cuantica no esta disponible en la informacion proporcionada; el modelo se posiciona como un ajuste de nicho sobre un base multimodal generalista.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento muy corto (0,15 epocas por adaptador) y dataset no documentado en tamano ni composicion; el grado real de especializacion es incierto.
-- Longitud de entrenamiento de solo 1536 tokens, lo que limita el contexto efectivo aunque el base soporte mas.
-- Riesgo elevado de alucinacion en calculos matematicos y criptograficos; no validado con benchmarks.
-- Idioma principal declarado: ingles; el rendimiento en castellano no esta documentado.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; sin validacion por parte de la comunidad.
-- Aunque la licencia es MIT, el modelo base GLM-4.6V-Flash puede tener sus propias condiciones que conviene verificar antes de uso comercial.
-- No se documentan capacidades de tool calling ni de agente; no asumirlas en produccion.
-- La fusion de tres adaptadores independientes puede introducir interferencias entre dominios no evaluadas.
-- No apto para uso en produccion sin evaluacion previa propia.
+- Entrenamiento muy corto (0,15 epocas por adaptador) y dataset no documentado: la profundidad real de la especializacion no esta validada.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base en tareas cuanticas o criptograficas.
+- Riesgo de alucinacion en matematicas y criptografia: el autor enfatiza la consistencia matematica, pero sin evaluacion independiente no puede asumirse.
+- Contexto de entrenamiento limitado a 1536 tokens; la ventana de inferencia efectiva no se documenta.
+- Idioma principal ingles; el rendimiento en castellano no esta garantizado.
+- Sesgos del modelo base GLM-4.6V-Flash no documentados en esta ficha.
+- Licencia MIT permite uso comercial, pero conviene revisar las condiciones del modelo base upstream y de los repositorios fuente (Apache-2.0) por si imponen atribuciones adicionales.
+- Modelo con muy poca traccion (37 descargas, 0 likes) y creado en diciembre de 2026: no hay comunidad ni soporte que valide su calidad en produccion.
+- No se publican cuantizaciones ligeras, lo que limita el despliegue en hardware de gama media.
 
 ## Enlaces
 

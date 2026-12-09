@@ -2,79 +2,101 @@
 
 ## Resumen
 
-`dl_binder_design` es un pipeline de diseño de binders de proteínas de novo desarrollado por el grupo OneScience, basado en el trabajo de Bennett et al. publicado en *Nature Communications*. No se trata de un modelo de lenguaje ni de una red neuronal única, sino de un flujo de inferencia compuesto por varios modelos preentrenados y herramientas de modelado estructural: ProteinMPNN para el diseño de secuencias de aminoácidos, PyRosetta FastRelax para la optimización estructural opcional y una implementación modificada de AlphaFold2 que acepta una suposición estructural inicial para validar el complejo diseñado.
+`dl_binder_design` es un pipeline de diseño de proteínas de novo publicado por Bennett et al. y empaquetado por OneScience-Group para su distribución en Hugging Face. No se trata de un modelo neuronal único, sino de una cadena de inferencia compuesta que combina ProteinMPNN para el diseño de secuencias del binder, PyRosetta FastRelax para la optimización estructural opcional y una implementación modificada de AlphaFold2 con soporte de "initial guess" para reevaluar el complejo diseñado. El resultado es un flujo que, partiendo de un backbone proteína-proteína, produce secuencias candidatas y métricas de confianza estructural.
 
-El pipeline resuelve el problema de diseñar secuencias de péptidos o proteínas que se unan a una proteína diana, a partir de un backbone de complejo binder-objetivo. La relevancia actual radica en su aplicación directa en biología computacional y diseño de fármacos, ya que permite generar candidatos y evaluar su plausibilidad estructural con métricas de confianza como pLDDT, PAE y RMSD. El repositorio incluye 10 ejemplos de backbones de complejos y archivos de referencia, y el paquete completo ocupa 0,5 GB.
+El problema que resuelve es el cuello de botella del diseño computacional de binders: generar secuencias que se plieguen de forma compatible con una interfaz dada y filtrar automáticamente las que no son plausibles. El pipeline reporta pLDDT, PAE, PAE de interacción y RMSD alineado, lo que permite priorizar candidatos antes de validación experimental. Es relevante para grupos de biología estructural y descubrimiento de fármacos que necesitan automatizar el cribado in silico.
 
-## Especificaciones técnicas
+El paquete ocupa 0,5 GB e incluye pesos de ProteinMPNN, el fichero `params_model_1_ptm.npz` de AlphaFold2 (aproximadamente 356 MB), diez backbones PDB de ejemplo, salidas de referencia de ProteinMPNN y un fichero silent de Rosetta. Está etiquetado como `protein-design` y `binder-design`, con licencia MIT y documentación en inglés.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline compuesto por ProteinMPNN, PyRosetta FastRelax y AlphaFold2 (con initial guess) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (documentación y código) |
+| Arquitectura | Pipeline compuesto: ProteinMPNN (encoder-decoder de grafos) + PyRosetta FastRelax + AlphaFold2 con initial guess |
+| Parametros totales | no disponible (pesos de ProteinMPNN no cuantificados en la informacion; AlphaFold2 usa `params_model_1_ptm.npz` de ~356 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; limitado a 2 cadenas en la etapa AlphaFold2) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en formato original, sin variantes cuantizadas) |
+| Idiomas soportados | en (documentacion); el modelo opera sobre secuencias de aminoacidos, no sobre lenguaje natural |
 | Licencia | MIT |
-| Formato de pesos | no disponible (pesos de ProteinMPNN y AlphaFold2 cargados desde archivos .npz y checkpoints) |
+| Formato de pesos | `.npz` (AlphaFold2), pesos de ProteinMPNN en formato PyTorch, ficheros PDB y Rosetta silent como entradas/salidas |
+| Framework | PyTorch |
+| Tamano del repositorio | 0,5 GB |
+| Entradas soportadas | PDB, Rosetta silent file, directorios de PDB, runlists, checkpoints |
+| Cadenas maximas en AlphaFold2 | 2 (binder + target) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no es una red neuronal única, sino un pipeline de inferencia compuesto. El flujo principal toma un backbone de complejo binder-objetivo en formato PDB o archivo Rosetta silent y lo procesa en tres etapas: primero, ProteinMPNN diseña las secuencias de aminoácidos del binder; después, opcionalmente, PyRosetta FastRelax optimiza la estructura del complejo para reducir choques locales; finalmente, una implementación de AlphaFold2 modificada para aceptar una suposición estructural inicial re-predice el complejo y reporta pLDDT, PAE, interacción PAE y RMSD.
+El pipeline no entrena un modelo nuevo: reutiliza tres componentes preentrenados. ProteinMPNN es una red neuronal sobre grafos de residuos que, dado un backbone, predice la distribución de aminoácidos en cada posición; en este flujo se usa para generar secuencias del binder condicionadas al complejo. PyRosetta FastRelax actúa como refinamiento físico opcional, minimizando clashes locales y relajando la estructura antes de la validación. La tercera etapa es una implementación de AlphaFold2 modificada para aceptar una conjetura estructural inicial, lo que permite reevaluar el complejo diseñado en lugar de predecirlo desde cero.
 
-La información disponible no detalla los datos de entrenamiento ni el proceso de entrenamiento de los modelos individuales. La innovación técnica destacable es la integración de AlphaFold2 con un "initial guess" estructural, que permite evaluar complejos diseñados en lugar de predecir estructuras desde cero. El pipeline no genera el backbone del binder directamente a partir de una estructura objetivo; el backbone de entrada debe generarse previamente con herramientas como RFdiffusion o proporcionarse directamente.
+El flujo de datos es: backbone del complejo (PDB o silent) → ProteinMPNN diseña secuencias del binder → FastRelax opcional → AlphaFold2 con initial guess → métricas pLDDT, PAE, `pae_interaction` y RMSD alineado. El pipeline no genera el backbone del binder a partir de la estructura del target; ese paso debe hacerse con herramientas externas como RFdiffusion o aportando un PDB ya preparado. Los detalles de entrenamiento de cada componente (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada y corresponden a los papers originales de ProteinMPNN y AlphaFold2.
+
+Una restricción técnica relevante: la etapa AlphaFold2 admite como máximo dos cadenas, y si detecta numeración de residuos duplicada entre cadenas, el script adaptado las renumera automáticamente. Los residuos del binder que deben permanecer fijos pueden marcarse con la etiqueta `FIXED` en el PDB.
 
 ## Capacidades
 
-- Diseño de secuencias de binder: utiliza ProteinMPNN para generar secuencias de aminoácidos candidatas a partir de un backbone de complejo binder-objetivo.
-- Optimización estructural: aplica PyRosetta FastRelax de forma opcional para aliviar choques locales y optimizar la geometría del complejo.
-- Validación estructural: usa AlphaFold2 con una suposición inicial para re-predecir el complejo y evaluar su calidad mediante pLDDT, PAE, interacción PAE y RMSD.
-- Filtrado de candidatos: permite ordenar y seleccionar diseños según métricas de confianza y consistencia estructural.
-- Procesamiento por lotes: admite directorios de PDB, runlists, checkpoints y archivos Rosetta silent.
-- Sin capacidades de texto, visión ni audio: no es un modelo multimodal.
+- Diseño de secuencias de binder: genera secuencias candidatas para un backbone proteína-proteína dado mediante ProteinMPNN.
+- Optimización secuencia-estructura: alterna diseño de secuencias con ciclos de FastRelax para reducir clashes locales.
+- Validación estructural de complejos: reevalúa el complejo diseñado con AlphaFold2 usando initial guess.
+- Filtrado y ranking de candidatos: ordena por pLDDT, PAE, `pae_interaction` y RMSD alineado.
+- Procesamiento por lotes: acepta directorios de PDB, runlists, checkpoints y ficheros silent de Rosetta.
+- Control de posiciones fijas: permite marcar residuos del binder que no deben rediseñarse mediante la etiqueta `FIXED`.
+- Ejecución en CPU y aceleradores: ProteinMPNN corre en CPU o en dispositivos visibles a PyTorch; FastRelax está pensado para CPU multinúcleo; AlphaFold2 requiere GPU o DCU.
+- Soporte de entorno DCU (DTK) y GPU mediante paquetes `onescience[bio-dcu]` y `onescience[bio-gpu]`.
+- No soporta tool calling, agentes, visión, audio ni generación de lenguaje natural: es una herramienta de biología computacional.
 
 ## Casos de uso
 
-- Diseño de nuevos binders de proteínas: dado un backbone de complejo binder-objetivo, por ejemplo generado con RFdiffusion, el pipeline genera secuencias candidatas para el binder. Es adecuado porque ProteinMPNN está entrenado para diseñar secuencias compatibles con una estructura dada.
-- Optimización de secuencia y estructura: alternar ProteinMPNN con PyRosetta FastRelax permite refinar diseños iniciales, reducir choques estructurales y mejorar la geometría del complejo antes de la validación.
-- Validación de complejos diseñados: usar la etapa de AlphaFold2 con initial guess para comprobar si el complejo diseñado es plausible. Es adecuado porque proporciona métricas objetivas como pLDDT y PAE de interacción.
-- Filtrado de candidatos en campañas de descubrimiento: ordenar miles de secuencias generadas según interacción PAE y RMSD alineado para seleccionar las más prometedoras antes de realizar validación experimental.
-- Integración con herramientas de diseño generativo: el pipeline acepta backbones de RFdiffusion, por lo que se puede encadenar con otros modelos de diseño de proteínas para un flujo completo de diseño y evaluación.
-- Procesamiento por lotes en laboratorios computacionales: automatizar el diseño sobre directorios de PDB y archivos silent, útil en pipelines de alto rendimiento para cribado virtual.
-- Uso en entornos de computación científica: disponible en el entorno OneCode, que ofrece una experiencia de programación AI4S con instalación simplificada y soporte para GPU o DCU.
+- Diseño de secuencias para un backbone dado: partiendo de un complejo binder-target generado con RFdiffusion, se ejecuta `scripts/inference.py mpnn` para obtener secuencias candidatas del binder y se filtran por `pae_interaction` antes de sintetizar.
+- Refinamiento de interfaces con clashes: se activan ciclos de FastRelax (`--relax-cycles > 0`) para relajar el backbone y reducir contactos estéricos antes de la validación con AlphaFold2.
+- Cribado masivo de candidatos: se lanza el pipeline sobre un directorio de PDB o una runlist y se ordenan los resultados por pLDDT y RMSD para seleccionar las decenas de candidatos que pasan a expresión y ensayo.
+- Validación de diseños antes de pedir síntesis: la etapa AlphaFold2 con initial guess actúa como filtro in silico, reduciendo el coste experimental de sintetizar binders mal plegados.
+- Diseño con restricciones de interfaz: se marcan residuos clave del binder con la etiqueta `FIXED` para conservar motivos de unión conocidos mientras ProteinMPNN rediseña el resto de la secuencia.
+- Integración en flujos AI4S: el paquete se puede ejecutar en el entorno OneCode o instalarse manualmente con `hf download` y `onescience[bio-gpu]`, lo que permite encadenarlo con generadores de backbone y herramientas de análisis posteriores.
+- Docencia y reproducibilidad: los diez PDB de ejemplo, las salidas de referencia de ProteinMPNN y el fichero silent incluidos permiten verificar la instalación y comparar resultados entre entornos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas comparativas de pLDDT, tasa de éxito experimental ni métricas frente a otros pipelines; únicamente describe las métricas que el propio pipeline calcula (pLDDT, PAE, `pae_interaction`, RMSD alineado).
 
 ## Requisitos de hardware
 
-- ProteinMPNN: soporta ejecución en CPU y en dispositivos aceleradores visibles para PyTorch.
-- PyRosetta FastRelax: se ejecuta principalmente en CPU; se recomienda una CPU de alto rendimiento con muchos núcleos.
-- AlphaFold2: el uso de memoria y el tiempo de ejecución aumentan con la longitud del complejo y el número de recycles. No se especifica VRAM, pero la implementación estándar requiere GPU para un rendimiento razonable.
-- Espacio en disco: se necesitan aproximadamente 356 MB para el archivo `params_model_1_ptm.npz`, además de los pesos de ProteinMPNN, la instalación de PyRosetta y los archivos de salida.
-- Despliegue: instalación manual con `onescience[bio-gpu]` (GPU) o `onescience[bio-dcu]` (DCU), o a través del entorno OneCode.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el consumo de AlphaFold2 crece con la longitud del complejo y el número de reciclajes. ProteinMPNN puede ejecutarse en CPU.
+- GPU recomendadas: no se especifican modelos concretos; se indica compatibilidad con GPU y con DCU (DTK) mediante los extras `onescience[bio-gpu]` y `onescience[bio-dcu]`.
+- CPU: FastRelax requiere CPU multinúcleo de altas prestaciones; el tiempo depende de la longitud de la estructura, el número de diseños y `relax_cycles`.
+- Cabe en GPU de consumo: no confirmado en la información disponible; AlphaFold2 con complejos largos probablemente requiera GPUs de datacenter, pero no se aportan cifras.
+- Almacenamiento: se necesitan varios GB libres para `params_model_1_ptm.npz` (~356 MB), pesos de ProteinMPNN, instalación y base de datos de PyRosetta, PDB generados, checkpoints y ficheros de puntuación.
+- Opciones de despliegue: ejecución local con Python 3.11 y Conda, paquete `onescience` desde el mirror de OneScience, y entorno online OneCode. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este pipeline.
+- Latencia y throughput: no disponibles; dependen de la longitud del complejo, el número de secuencias por estructura y los ciclos de relajación.
 
 ## Comparativa con modelos similares
 
-No disponible.
+| Pipeline | Componentes | Entrada | Métricas de filtrado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dl_binder_design (este) | ProteinMPNN + FastRelax + AlphaFold2 con initial guess | Backbone PDB / silent, 2 cadenas | pLDDT, PAE, pae_interaction, RMSD | MIT | Hugging Face, 38 descargas |
+| RFdiffusion | Modelo de difusión sobre backbone | Estructura del target | Principalmente métricas posteriores con AF2 | no disponible en la informacion | Pesos públicos, ecosistema separado |
+| ProteinMPNN aislado | Red sobre grafo de residuos | Backbone PDB | Score de secuencia | MIT (upstream) | Repositorio original |
+| AlphaFold2 estándar | Evoformer + estructura | Secuencia | pLDDT, PAE | no disponible en la informacion | Pesos públicos |
+
+La comparación cuantitativa de rendimiento entre pipelines no está disponible en la información proporcionada; la diferencia principal es que este paquete integra diseño de secuencia, relajación y validación en un único punto de entrada con soporte de initial guess.
 
 ## Limitaciones y advertencias
 
-- El pipeline no genera un backbone de binder directamente a partir de una estructura objetivo; requiere un backbone de entrada generado previamente, por ejemplo con RFdiffusion, o proporcionado como PDB o archivo silent.
-- La implementación actual de AlphaFold2 en este pipeline soporta como máximo dos cadenas, y la primera cadena debe ser el binder y la segunda el objetivo.
-- La instalación es compleja: requiere dependencias de PyRosetta, ProteinMPNN y AlphaFold2, así como archivos de parámetros grandes.
-- El tiempo de ejecución de FastRelax y AlphaFold2 puede ser elevado dependiendo de la longitud del complejo y del número de recycles.
-- No es un modelo de lenguaje; no ofrece generación de texto, visión ni audio.
-- Las métricas de confianza (pLDDT, PAE) son predictivas y no sustituyen la validación experimental; existe riesgo de falsos positivos en la predicción de interacciones.
-- La licencia MIT permite uso comercial, pero la documentación no detalla sesgos específicos ni limitaciones adicionales de rendimiento.
+- No genera el backbone del binder: requiere un complejo binder-target previo (por ejemplo, de RFdiffusion) o un PDB preparado manualmente.
+- La etapa AlphaFold2 admite como máximo dos cadenas; complejos multiméricos no están soportados por el script actual.
+- Las cadenas deben usar preferiblemente numeración de residuos no solapada; si hay duplicados, el script renumera automáticamente, lo que puede alterar referencias externas.
+- Requiere átomos de backbone válidos y fronteras de cadena bien definidas; estructuras mal preparadas producen fallos o métricas poco fiables.
+- Las métricas pLDDT, PAE y RMSD son predictores in silico: no garantizan éxito experimental de expresión, estabilidad ni afinidad de unión.
+- Riesgo de falsos positivos: un candidato con buen pLDDT puede no plegarse ni unir el target; se recomienda validación experimental.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, visión, audio ni conversación; las etiquetas de idioma (`en`) se refieren a la documentación.
+- Dependencia de PyRosetta: su instalación y base de datos añaden complejidad y requisitos de disco; FastRelax puede ser el cuello de botella en CPU.
+- La licencia MIT del paquete no cubre necesariamente las licencias de los componentes upstream (ProteinMPNN, AlphaFold2, PyRosetta); conviene revisarlas para uso comercial, especialmente PyRosetta, que tiene condiciones propias.
+- El repositorio tiene 38 descargas y 1 like: comunidad pequeña, menor probabilidad de soporte o corrección de errores.
+- No se han publicado benchmarks en la información disponible; el rendimiento real frente a otros pipelines no está cuantificado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/dl_binder_design
-- GitHub original: https://github.com/nrbennet/dl_binder_design
-- Paper: https://www.nature.com/articles/s41467-023-38328-5
-- DeepWiki: https://deepwiki.com/nrbennet/dl_binder_design
-- OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/dl_binder_design
+- Paper de referencia (Bennett et al., Nature Communications): https://www.nature.com/articles/s41467-023-38328-5
+- Entorno online OneCode para AI4S: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Mirror de paquetes OneScience: http://mirrors.onescience.ai:3141/pypi/simple/

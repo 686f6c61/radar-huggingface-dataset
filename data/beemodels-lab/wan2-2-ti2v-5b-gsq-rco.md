@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Wan2.2-TI2V-5B-GSQ-RCO es un modelo publicado en Hugging Face por el usuario beemodels-lab bajo licencia Apache 2.0. Por la nomenclatura del identificador, se trata de una variante del modelo Wan2.2 en su configuración TI2V (texto-a-imagen y texto-a-vídeo) con 5B de parámetros, presumiblemente ajustada o cuantizada por el autor (los sufijos GSQ y RCO no están documentados en la información disponible). Wan2.2 es la familia de modelos generativos de vídeo desarrollada por Alibaba, pero esta ficha solo puede describir lo que consta en los metadatos y la model card proporcionados.
+Wan2.2-TI2V-5B-GSQ-RCO es una compresión experimental del modelo de difusión de vídeo Wan2.2-TI2V-5B, publicada por beemodels-lab. Se trata de un artefacto de investigación, no de un lanzamiento oficial, cuyo objetivo es evaluar si las asignaciones discretas aprendidas y la asignación de precisión mixta resultan viables en modelos de difusión de vídeo a baja anchura de bits. El modelo base, Wan2.2-TI2V-5B, es un transformer de difusión (DiT) de 5.680.910.336 parámetros que genera vídeo a partir de texto o de una imagen más texto.
 
-La model card publicada no contiene más que la declaración de licencia Apache 2.0: no incluye descripción del modelo, arquitectura, datos de entrenamiento, capacidades ni instrucciones de uso. El repositorio registra cero descargas y cero likes, y fue creado y actualizado el mismo día (5 de diciembre de 2026), lo que sugiere una publicación reciente y sin validación por parte de la comunidad.
+La compresión combina dos técnicas: RCO, que asigna un tipo de cuantización por bloque DiT bajo un presupuesto medio exacto (15 bloques a 3 bits y 15 bloques a 4 bits, resultando 3,5 bpw), y GSQ, que parte de una solución GPTQ y entrena un vector de logits Gumbel-Softmax sobre desplazamientos locales por peso. El resultado se distribuye en formato GGUF y se ejecuta con stable-diffusion.cpp junto al encoder T5 en q8_0 y el VAE de Wan2.2 en GGUF.
 
-Por tanto, esta ficha es necesariamente incompleta: la mayor parte de los apartados técnicos se marcan como no disponibles. Cualquier evaluación de idoneidad para producción debería posponerse hasta que el autor publique documentación sustantiva o hasta verificar los pesos directamente.
+Su relevancia actual reside en la reducción del peso del repositorio a 9,7 GB frente a los aproximadamente 11,4 GB que ocuparía el modelo en BF16, manteniendo el pipeline image-text-to-video. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque el autor advierte explícitamente de que es un artefacto de investigación con fidelidad reducida respecto a la receta completa de los papers.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el identificador, variante del modelo generativo Wan2.2 en configuracion TI2V; sin confirmar en la model card) |
-| Parametros totales | 5B (inferido del identificador; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer de difusión (DiT) para generación de vídeo, base Wan2.2-TI2V-5B |
+| Parámetros totales | 5.680.910.336 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el sufijo GSQ podria referirse a una cuantizacion, sin confirmar) |
+| Tipos de cuantización | GGUF con precisión mixta: 15 bloques DiT a 3 bits y 15 bloques a 4 bits (3,5 bpw de media); encoder T5 en q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (DiT, encoder T5 q8_0 y VAE) |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la model card sobre la arquitectura interna del modelo, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El identificador sugiere que deriva de Wan2.2, un modelo de generación de vídeo de Alibaba, en su variante TI2V (entrada de texto para generar imagen o vídeo) con 5B de parámetros, pero no se puede confirmar ningún detalle arquitectónico (tipo de backbone, mecanismo de atención, codificador de texto, VAE, etc.) a partir de la información proporcionada.
+El modelo base Wan2.2-TI2V-5B es un transformer de difusión para generación de vídeo condicionada por texto o por imagen más texto. La compresión GSQ-RCO actúa sobre los bloques del DiT. RCO (asignación de cuantización por bloque) fija un tipo de cuantización por bloque bajo un presupuesto medio exacto, mediante proyección tangente, Adam, retracción y transporte vectorial sobre la variedad del presupuesto, con Gumbel straight-through y un paso discreto restringido por presupuesto. La asignación final es de 15 bloques a 3 bits y 15 bloques a 4 bits.
 
-Tampoco se documentan las modificaciones que el autor haya podido introducir (los sufijos GSQ y RCO del nombre no aparecen explicados). Sin model card técnica ni paper asociado, no es posible verificar innovaciones como decodificación especulativa, atención lineal o estrategias de destilación.
+GSQ parte de una solución GPTQ calculada a partir de estadísticas de Hessiano de calibración y después entrena un vector de logits Gumbel-Softmax sobre desplazamientos locales para cada peso. Todos los pesos de un bloque se optimizan conjuntamente con el optimizador Lion, con un calendario de 22 pasos, temperatura de 2,0 a 0,15 y escala de logits de 100 a 320. La calibración es sintética y el calendario está acortado, por lo que el autor califica el resultado de fidelidad reducida y no como la reproducción exacta de la receta de los papers. No se especifican en la información disponible el número de tokens de entrenamiento del modelo base ni la composición del dataset.
 
 ## Capacidades
 
-- No se documentan capacidades en la model card.
-- Por el identificador (TI2V), cabría esperar generación de imagen y vídeo a partir de texto, pero no está confirmado por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación de vídeo a partir de una imagen y texto (image-to-video, pipeline image-text-to-video).
+- Cuantización de precisión mixta por bloque con media de 3,5 bpw en el DiT.
+- Ejecución en formato GGUF mediante stable-diffusion.cpp con encoder T5 q8_0 y VAE de Wan2.2.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, audio ni thinking mode.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentación técnica que confirme las capacidades del modelo. A modo orientativo, y solo si se verifica que se trata de una variante funcional de Wan2.2 TI2V, podría emplearse en:
-
-- Generación de vídeo corto a partir de descripciones textuales para prototipos creativos.
-- Generación de imágenes de apoyo en flujos de preproducción audiovisual.
-- Creación de material visual para pruebas de concepto en equipos de diseño.
-- Automatización de contenido visual para campañas internas de marketing.
-- Generación de clips explicativos a partir de guiones breves.
-- Experimentación académica con modelos generativos de vídeo de tamaño medio (5B).
-
-En todos los casos, la idoneidad real depende de datos que la model card no aporta, por lo que estos escenarios deben tratarse como hipótesis y no como recomendaciones verificadas.
+- Prototipado de generación de vídeo en local: el checkpoint GGUF de 9,7 GB permite probar el pipeline image-text-to-video en estaciones de trabajo con stable-diffusion.cpp, sin necesidad de cargar el modelo en BF16.
+- Investigación en cuantización de modelos de difusión: sirve como referencia para estudiar el efecto de asignaciones discretas por bloque y de precisión mixta a 3,5 bpw sobre la calidad del vídeo generado.
+- Evaluación comparativa de técnicas de compresión: el autor publica métricas frente a BF16 y frente a una línea base uniforme de 3 bits, lo que permite reproducir y contrastar resultados.
+- Generación de clips cortos para previsualización de conceptos: útil en equipos de diseño que necesitan iterar sobre ideas visuales a partir de una imagen de referencia y una descripción textual.
+- Despliegue con recursos limitados: al reducir el peso del DiT, encaja en entornos donde el modelo completo en BF16 no cabría junto al encoder y el VAE.
+- Docencia y formación técnica: permite explicar en un caso real el funcionamiento de GPTQ, Gumbel-Softmax y la asignación de precisión mixta en modelos generativos de vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor incluye en el repositorio una imagen de métricas (`assets/metrics.png`) que compara BF16, este checkpoint GSQ-RCO y una línea base uniforme de 3 bits. Sin embargo, los valores numéricos no están disponibles en el texto proporcionado.
+
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teórica, un modelo de 5B en precisión FP16 requeriría aproximadamente 10 GB solo para los pesos, más memoria para activaciones y el decodificador de vídeo; en cuantización de 8 bits bajaría a unos 5-6 GB, pero son estimaciones genéricas no verificadas para este repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, Diffusers): no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 9,7 GB en GGUF, por lo que se requiere al menos esa cantidad de memoria sumada a la del encoder T5 q8_0 y el VAE.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del checkpoint sugiere que puede requerir GPUs con 16 GB o más de VRAM, pero este dato no está verificado en la información disponible.
+- Opciones de despliegue: stable-diffusion.cpp, con DiT GGUF, encoder T5 q8_0 y VAE Wan2.2 GGUF. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque no hay datos de rendimiento, arquitectura confirmada ni contexto del modelo. Como referencia de categoría, la familia Wan2.2 de Alibaba incluye variantes de generación de vídeo, pero no se dispone de información suficiente para comparar parámetros, contexto, licencia efectiva o disponibilidad de este repositorio concreto frente a alternativas.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wan2.2-TI2V-5B-GSQ-RCO | 5.680.910.336 | no disponible | GGUF (3,5 bpw DiT) | Apache 2.0 | Hugging Face |
+| Wan-AI/Wan2.2-TI2V-5B (base) | 5.680.910.336 | no disponible | safetensors (BF16) | Apache 2.0 | Hugging Face |
+| Línea base uniforme de 3 bits (mencionada por el autor) | no disponible | no disponible | GGUF | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Wan2.2-TI2V-5B-GSQ-RCO | 5B (inferido) | no disponible | Apache 2.0 | Hugging Face, sin descargas |
-| Alternativas de la familia Wan2.2 | no disponible | no disponible | no disponible | no disponible |
-| Otros generadores texto-a-video open source | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo numérico en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card solo declara la licencia, sin descripción, arquitectura ni instrucciones de uso.
-- Repositorio sin validación comunitaria: cero descargas y cero likes en la fecha de consulta.
-- Riesgo de que los pesos estén incompletos, corruptos o no coincidan con lo que sugiere el nombre.
-- Los sufijos GSQ y RCO no están explicados; podrían indicar cuantización o ajuste fino, pero no se puede confirmar.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no evaluable sin documentación.
-- Limitaciones de contexto o idioma: no disponible.
-- La licencia Apache 2.0 permite uso comercial, pero al no haber documentación sobre el origen de los datos de entrenamiento no se puede verificar el cumplimiento de derechos de terceros.
-- No apto para producción sin una evaluación previa independiente.
+- Artefacto de investigación: el autor indica explícitamente que no es un lanzamiento oficial ni una reproducción exacta de los papers.
+- Fidelidad reducida: la calibración es sintética y el calendario de GSQ está acortado (22 pasos), por lo que la calidad puede diferir de la receta completa.
+- La asignación de precisión mixta (15 bloques a 3 bits, 15 a 4 bits) puede introducir degradaciones no uniformes entre bloques.
+- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
+- Idiomas soportados no disponibles; el condicionamiento textual depende del encoder T5 q8_0, cuya cobertura lingüística no se detalla.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un artefacto de investigación conviene validar la calidad antes de usarlo en producción.
+- El despliegue está orientado a stable-diffusion.cpp; no se garantiza compatibilidad con otros runners.
+- No se especifican requisitos mínimos de VRAM ni latencias, lo que dificulta el dimensionamiento de infraestructura.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/beemodels-lab/Wan2.2-TI2V-5B-GSQ-RCO
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/beemodels-lab/Wan2.2-TI2V-5B-GSQ-RCO
+- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Imagen de métricas del autor: assets/metrics.png (dentro del repositorio)
+- Banner del autor: assets/beemodels-banner.png (dentro del repositorio)

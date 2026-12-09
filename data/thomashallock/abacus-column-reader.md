@@ -2,97 +2,92 @@
 
 ## Resumen
 
-abacus-column-reader es una red neuronal convolucional de 331.799 parámetros (1,3 MB en formato TF.js) desarrollada por el usuario thomashallock. Su función es leer una sola columna de un ábaco impreso en 3D del proyecto Abacus Studio a partir de una imagen en escala de grises de 64 × 128 píxeles, determinando si la cuenta superior (heaven bead) está activada y cuántas cuentas inferiores (earth beads) lo están, lo que equivale a un dígito entre 0 y 9. Es la última etapa del lector de cámara de abaci.one, tras abacus-frame-finder y abacus-column-counter.
+abacus-column-reader es una red neuronal convolucional de 332.000 parametros (1,3 MB en formato TensorFlow.js) desarrollada por thomashallock que clasifica una unica columna de un abaco a partir de una imagen en escala de grises de 64 × 128 pixeles. Devuelve la probabilidad de que la cuenta celestial este activa y una distribucion softmax sobre el numero de cuentas terrestres activas (0 a 4), lo que combinado da el digito 0-9 de esa columna. Es la ultima etapa del lector de camara del sitio abaci.one, tras un localizador de marco y un contador de columnas.
 
-El modelo resuelve un problema concreto de visión por computador en el navegador: convertir una foto de un ábaco infantil en el número que representa, con rechazo explícito de columnas ilegibles (tapadas por una mano o que no son columnas de ábaco). Para ello incorpora una cabeza de compuerta (gate) que se pliega en las salidas del lector base, de modo que una columna no legible produce una confianza cercana a cero sin necesidad de modificar la aplicación cliente.
+La version 2 (drawn-slots-sor2) anade soporte para sorobanes ademas de los abacos Studio impresos en 3D, y lo hace sin empeorar de forma medible el rendimiento en estos ultimos. El modelo incorpora una compuerta de legibilidad entrenada sobre las caracteristicas congeladas del lector que permite rechazar columnas tapadas por una mano o que no son columnas de abaco, sin necesidad de cambiar la aplicacion cliente.
 
-Es relevante por su planteamiento de entrenamiento exclusivamente sintético: se entrenó solo con renders generados por Blender y generadores procedurales, sin ninguna fotografía real en el conjunto de entrenamiento. Las fotografías reales se usaron únicamente para medir el modelo. Todo el pipeline corre en el navegador vía TensorFlow.js, sin servidor.
+El modelo se entreno exclusivamente con dibujos renderizados de forma sintetica (nunca con fotografias reales) y esta pensado para inferencia en el navegador del movil. Es relevante como ejemplo de pipeline de vision por computadora extremadamente compacto para un dominio muy especifico, con despliegue en dispositivo y rechazo integrado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN convolucional (4 bloques Conv 3×3 + BatchNorm + ReLU + MaxPool 2, seguidos de capas densas) con dos cabezas de salida y una compuerta plegada |
-| Parámetros totales | 331.799 (200.598 del lector base + 131.201 de la compuerta) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de clasificación de imágenes) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | Red neuronal convolucional (CNN) exportada como grafo de TensorFlow.js, entrenada en Keras 3 |
+| Parametros totales | 332.000 (0,332 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de imagen 64 × 128 × 1) |
+| Tipos de cuantizacion | no disponible (pesos float32 en TF.js; el autor no documenta otras cuantizaciones) |
+| Idiomas soportados | no disponible (tarea de clasificacion de imagen, sin componente de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TF.js GraphModel (`model.json` + `group1-shard1of1.bin`) y Keras 3 (`.keras`) |
+| Formato de pesos | TensorFlow.js graph model (`model.json` + `group1-shard1of1.bin`); tambien Keras 3 (`.keras`) |
 
 ## Arquitectura y entrenamiento
 
-El lector base consta de cuatro bloques de convolución 3×3 con 16, 32, 64 y 64 filtros respectivamente, sin sesgo, cada uno seguido de BatchNorm, ReLU y MaxPool 2, con dropout de 0,25. Tras el aplanado (2.048 características) hay una capa densa de 64 unidades con dropout de 0,4, que se ramifica en dos cabezas densas de 64 unidades: una salida de 1 neurona para la cuenta superior y una salida de 5 neuronas con softmax para las cuentas inferiores. La compuerta es una cabeza adicional (Dense 64 → dropout → Dense 1 con sigmoide) entrenada sobre las características congeladas del lector y plegada en las salidas mediante las fórmulas `heaven' = 0.5 + (heaven − 0.5)·g²` y `earth' = earth·g² + (1 − g²)/5`.
+El modelo es una CNN compacta que recibe tensores de forma `(N, 128, 64, 1)` en float32 normalizados (gris / 255) y produce dos salidas: `output_0` con forma `(N, 1)` para la probabilidad de la cuenta celestial activa y `output_1` con forma `(N, 5)` con la softmax sobre 0-4 cuentas terrestres activas. El digito se calcula como `5 · [heaven ≥ 0,5] + argmax(earth)` y la confianza como `sqrt(|heaven − 0,5| · 2 · max(earth))`, en el rango [0, 1].
 
-El entrenamiento se realizó en tres fases sobre recortes de columnas renderizadas. La fase raíz partió de cero con 5.808 columnas dibujadas del diseño impreso de 4 columnas. La fase base se inicializó desde la raíz y se entrenó 30 épocas (lr 3×10⁻⁴, 94 minutos en CPU de portátil) con 131.000 columnas dibujadas de cuatro renderizadores: diseño impreso con colores aleatorios de marco y cuentas (29.408), su aspecto original (29.408), varillas de un generador procedural general (5.336) y recortes de ranuras de impresiones Studio de 3 a 21 columnas (66.677). La fase de compuerta B se entrenó 26 épocas con 124.198 columnas de ábaco dibujadas frente a 19.098 imágenes de no-ábaco dibujadas, incluyendo ranuras Studio cubiertas al menos en cuatro novenos por una mano u objeto. La validación se hizo sobre imágenes dibujadas: ábaco clasificado como ábaco en el 98,8 % de los casos y no-ábaco clasificado como ábaco en el 2,7 %. Se usó TensorFlow 2.19 sobre varios hilos de CPU.
+El entrenamiento utilizo unicamente datos sinteticos: dibujos renderizados de abacos Studio y 57.921 varillas de soroban dibujadas, cortadas exactamente como lo hace la aplicacion movil. No se uso ninguna fotografia real como ejemplo de entrenamiento; las imagenes reales se emplearon en fases anteriores del linaje para elegir la receta y para verificar el modelo antes de publicarlo. La innovacion tecnica destacable es la compuerta de legibilidad: una cabeza separada `g = P(columna legible)` entrenada sobre las caracteristicas congeladas del lector y plegada en las salidas mediante `heaven' = 0,5 + (heaven − 0,5)·g²` y `earth' = earth·g² + (1 − g²)/5`. Asi, una columna tapada produce heaven ≈ 0,5 y una distribucion terrestre plana, con confianza cercana a cero.
+
+El corte de soroban se define en el archivo `soroban-cut.json` con un rango de profundidad `[-0,12, 1,17]` respecto al contorno encontrado, un rango que cubre donde caen los extremos de las varillas en el 98 % de los dibujos de entrenamiento (percentiles 1 a 99). Este archivo pertenece a estos pesos y debe leerse, no codificarse de forma fija.
 
 ## Capacidades
 
-- Clasificación de una columna de ábaco en un dígito de 0 a 9 a partir de una imagen en escala de grises de 64 × 128 píxeles.
-- Predicción de dos salidas independientes: probabilidad de cuenta superior activada y distribución softmax sobre 0 a 4 cuentas inferiores.
-- Cálculo de una puntuación de confianza en el rango [0, 1] mediante `sqrt(|heaven − 0.5| · 2 · max(earth))`.
-- Rechazo de columnas ilegibles: la compuerta plegada hace que columnas tapadas o que no son de ábaco produzcan confianza cercana a cero.
-- Inferencia en el navegador mediante TensorFlow.js, sin backend ni servidor.
-- Integración en un pipeline de visión de varias etapas junto a abacus-frame-finder y abacus-column-counter.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, visión general ni audio.
+- Clasificacion de imagen de una columna de abaco o varilla de soroban en un digito 0-9.
+- Deteccion de la cuenta celestial (activa/inactiva) y conteo de cuentas terrestres (0-4).
+- Rechazo integrado de columnas no legibles (tapadas por una mano o que no son una columna de abaco) mediante la compuerta de legibilidad.
+- Salida de confianza calibrada en [0, 1] para cada columna, usada por la aplicacion para aceptar o rechazar un fotograma.
+- Soporte de dos tipos de abaco: Studio (impreso en 3D) y soroban.
+- Inferencia en el navegador del movil mediante TensorFlow.js (on-device).
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, capacidades de agente ni capacidades multilingues.
 
 ## Casos de uso
 
-- Lectura de ábacos en aplicaciones educativas: la app abaci.one usa el modelo para convertir la foto de un ábaco infantil en el número que el niño ha representado, con rechazo automático de columnas tapadas por la mano.
-- Procesamiento en el dispositivo sin subir imágenes: al ejecutarse como TF.js en el navegador, permite que una aplicación web lea ábacos sin enviar fotografías a un servidor, lo que simplifica el cumplimiento de privacidad.
-- Digitalización de ejercicios de ábaco en el aula: un docente puede fotografiar varios ábacos con un teléfono y obtener los números configurados, siempre que el pipeline previo (detección de marco y conteo de columnas) esté disponible.
-- Control de calidad en la impresión 3D de ábacos: el modelo puede verificar que las columnas de una pieza impresa son legibles y que las cuentas están en posiciones válidas antes de su uso.
-- Componente de un sistema de corrección automática: combinado con las etapas anteriores, permite validar si el número configurado en un ábaco coincide con la respuesta esperada de un ejercicio.
-- Investigación en entrenamiento con datos sintéticos: sirve como ejemplo reproducible de un clasificador entrenado solo con renders y validado contra fotografías reales, útil para estudiar la brecha entre dominio sintético y real.
-- Prototipado de lectores de instrumentos manuales: la arquitectura ligera (331.799 parámetros, 1,3 MB) es un punto de partida para adaptar la técnica a otros instrumentos con cuentas o posiciones discretas.
+- Lectura de abacos en aplicaciones educativas: un movil apuntado a un abaco infantil lo convierte en el numero que el nino ha configurado, usando el modelo como ultima etapa tras el localizador de marco y el contador de columnas.
+- Digitalizacion de sorobanes en el aula: el modelo lee varillas de soroban con el mismo cortador que los abacos Studio, de modo que la aplicacion no necesita un segundo pipeline de corte.
+- Reconocimiento en dispositivo sin conexion: al ejecutarse como grafo de TF.js de 1,3 MB, permite clasificar columnas en el navegador sin enviar imagenes a un servidor, lo que reduce latencia y preserva la privacidad.
+- Filtrado de fotogramas invalidos en captura de camara: la compuerta de legibilidad rechaza columnas tapadas o irrelevantes, de modo que la aplicacion solo acepta un fotograma cuando todas las columnas superan confianza 0,5 en tres fotogramas consecutivos coherentes.
+- Verificacion de lecturas en herramientas de autoaprendizaje de calculo con abaco: la salida de confianza por columna permite marcar lecturas dudosas para revision manual.
+- Prototipado de lectores de instrumentos de conteo analogicos: la receta (CNN pequena, datos sinteticos, compuerta de rechazo plegada) sirve como plantilla para otros dominios de clasificacion de columnas con imagenes de baja resolucion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor en la model card (puntuaciones de desarrollo; los dibujos usados para elegirlos formaron parte del conjunto de desarrollo y no hay puntuacion en conjunto reservado para esta version):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Precisión por columna (dígito 0-9) | 98,5 % |
-| Números completos leídos correctamente (todas las columnas aceptadas y correctas) | 90,6 % |
-| Columnas erróneas entre las aceptadas (con el umbral de 0,5 de la app) | 0,98 % |
+| Precision por varilla de soroban (digito por varilla, desarrollo) | 95,0 % |
+| Precision de numeros completos leidos correctamente en soroban (desarrollo) | 69,8 % |
+| Precision de numeros completos leidos correctamente en abaco Studio (desarrollo) | 92,4 % |
 
-El conjunto de prueba es el conjunto de test retenido de renders de ábaco Studio (semilla 59003), sin columna cubierta y con recortes de ranura desde esquinas exactas.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB; el modelo pesa 1,3 MB en TF.js y 1,4 MB en Keras.
-- GPU recomendadas: no requiere GPU; está diseñado para ejecutarse en CPU, incluida la de un teléfono móvil.
-- Cabe en cualquier GPU de consumo y en dispositivos móviles; también en CPU de portátil (el entrenamiento de la fase base se completó en 94 minutos en CPU de portátil).
-- Opciones de despliegue: TensorFlow.js en navegador (formato principal), Keras 3 para reentrenamiento o exportación, y conversión a otros formatos no documentada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: minima; el modelo pesa 1,3 MB en TF.js y 1,4 MB en Keras, por lo que cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en el navegador del movil mediante WebGL/WebGPU de TensorFlow.js. En servidor, cualquier GPU (A100, H100, RTX 4090) es sobredimensionada para esta carga.
+- Cabe en GPU consumer: si, en todas; tambien en CPU y en dispositivos moviles.
+- Opciones de despliegue: TensorFlow.js en navegador (`tf.loadGraphModel`), Keras 3 en Python, y conversion a otros runtimes si se necesita.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| abacus-column-reader | 331.799 | Clasificación de columna de ábaco (dígito 0-9 con rechazo) | no aplica | Apache 2.0 | Hugging Face, TF.js |
-| abacus-column-counter | no disponible | Conteo de columnas en la imagen del ábaco | no aplica | no disponible | Hugging Face |
-| abacus-frame-finder | no disponible | Detección y rectificación del marco del ábaco | no aplica | no disponible | Hugging Face |
-
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible comparar rendimiento numérico entre ellos.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de clasificacion de columnas de abaco o soroban con los que establecer una comparativa de parametros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con renders sintéticos; no se usó ninguna fotografía real como ejemplo de entrenamiento, lo que puede introducir una brecha de dominio frente a fotografías reales no medidas.
-- El rendimiento declarado (98,5 % por columna, 90,6 % de números completos) procede de un conjunto de test sintético y está marcado como no verificado.
-- La compuerta de rechazo puede descartar columnas legibles en condiciones de iluminación o ángulo distintas a las de los renders de entrenamiento.
-- El modelo solo lee una columna; requiere las etapas previas del pipeline (detección de marco y conteo de columnas) para producir un número completo.
-- No procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- La licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte por parte del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación externa.
-- No se documentan sesgos conocidos ni riesgos de alucinación en el sentido de modelos generativos, al tratarse de un clasificador.
+- Entrenado exclusivamente con dibujos renderizados; no se uso ninguna fotografia real como ejemplo de entrenamiento, lo que puede limitar la generalizacion a condiciones de iluminacion, camara o fondo no representadas en los renders.
+- Las puntuaciones publicadas son de desarrollo, no de un conjunto reservado; los propios dibujos de desarrollo se usaron para elegir el modelo, por lo que pueden estar optimistas.
+- La precision de numeros completos en soroban (69,8 %) es notablemente inferior a la de abaco Studio (92,4 %), lo que limita su uso fiable en sorobanes completos.
+- El corte de soroban depende del archivo `soroban-cut.json`; codificar el rango de profundidad de forma fija o usar un lector sin ese archivo (rango 0 a 1) provoca errores en vistas inclinadas, como que un 5 se lea como 0.
+- La compuerta de rechazo solo retiene los digitos; no corrige lecturas erroneas de columnas legibles.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes, y no tiene capacidades multilingues.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- Riesgo de alucinacion no aplicable en el sentido habitual; el riesgo equivalente es la clasificacion erronea con confianza alta en imagenes fuera de distribucion.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/thomashallock/abacus-column-reader)
-- [abacus-frame-finder](https://huggingface.co/thomashallock/abacus-frame-finder)
-- [abacus-column-counter](https://huggingface.co/thomashallock/abacus-column-counter)
-- [Abacus Studio (abaci.one)](https://abaci.one/create/abacus)
-- [Aplicación abaci.one](https://abaci.one)
-- [Código del pipeline de visión en GitHub](https://github.com/antialias/abaci-one/tree/main/apps/web/src/lib/vision)
+- Modelo en Hugging Face: https://huggingface.co/thomashallock/abacus-column-reader
+- Pesos de la version 1: https://huggingface.co/thomashallock/abacus-column-reader/tree/v1-20261203
+- Localizador de marco: https://huggingface.co/thomashallock/abacus-frame-finder
+- Contador de columnas: https://huggingface.co/thomashallock/abacus-column-counter
+- Aplicacion abaci.one: https://abaci.one
+- Generador de abacos Studio: https://abaci.one/create/abacus

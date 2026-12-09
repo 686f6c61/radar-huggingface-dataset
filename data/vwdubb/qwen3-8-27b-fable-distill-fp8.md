@@ -2,85 +2,100 @@
 
 ## Resumen
 
-El modelo `vwdubb/Qwen3.8-27B-Fable-Distill-FP8` es una versión cuantizada en FP8 del fine-tuning `TeichAI/Qwen3.8-27B-Fable-Distill`, desarrollado por el usuario vwdubb. Se trata de un ajuste ligero sobre el modelo base Qwen3.8-27B, entrenado con los datasets públicos `armand0e/claude-fable-5-claude-code` y `armand0e/Fable-5-Chat`, complementados con un corpus privado de datos Fable 5. El objetivo es mejorar las capacidades conversacionales y de razonamiento del modelo base, manteniendo una licencia Apache 2.0 que permite uso comercial.
+Qwen3.8-27B-Fable-Distill-FP8 es una cuantización en FP8 del modelo TeichAI/Qwen3.8-27B-Fable-Distill, un ajuste fino sobre Qwen3.8-27B realizado por el usuario vwdubb. El modelo base es un transformer denso de 27.781 millones de parámetros (27,78 B) orientado a generación de texto y a tareas image-text-to-text, con una ventana de contexto que no se detalla en la información disponible. La versión FP8 reduce el peso del repositorio a 66,8 GB y emplea el formato compressed-tensors, lo que facilita su despliegue en infraestructura con aceleradores que soportan FP8 nativo.
 
-La versión FP8 reduce el tamaño del repositorio a 38,5 GB (frente a los ~55 GB que ocuparía el modelo en BF16), lo que facilita su despliegue en entornos con VRAM limitada. El modelo conserva las características del fine-tuning original, como el soporte para `enable_thinking` y niveles de `reasoning_effort` (low, medium, xhigh), y está pensado para su uso con librerías como transformers, vLLM o text-generation-inference. Aunque el pipeline declarado es `image-text-to-text`, no hay evidencia en la model card de capacidades multimodales reales, por lo que debe tratarse como un modelo de texto.
+El interés de esta ficha radica en que combina tres capas: la familia Qwen3.5 como arquitectura de referencia, un ajuste fino con datos de destilación de razonamiento (los datasets armand0e/claude-fable-5-claude-code y armand0e/Fable-5-Chat) y una cuantización FP8 lista para producción. El modelo incorpora un modo de razonamiento configurable mediante el parámetro enable_thinking y el nivel reasoning_effort (low, medium, xhigh), lo que permite ajustar el coste computacional por turno.
 
-Con 27.781.427.952 parámetros, se posiciona en la gama de modelos de 27B, ofreciendo un equilibrio entre capacidad y requisitos de hardware. Su relevancia actual radica en ser una opción de código abierto con licencia permisiva, orientada a tareas de conversación y asistencia a código, con la ventaja de una cuantización eficiente para producción.
+La licencia es Apache 2.0, lo que habilita uso comercial sin restricciones adicionales, y el modelo declara soporte únicamente para inglés. Con 34 descargas y 3 likes en el momento de la consulta, se trata de una publicación de nicho, con benchmarks limitados a tres tareas (ARC Challenge, ARC Challenge Easy y BoolQ) que muestran mejoras moderadas sobre el Qwen3.8-27B original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer, sin confirmar) |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no aplicable (no se indica arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (esta version); otras no disponibles |
-| Idiomas soportados | ingles (segun model card) |
+| Arquitectura | Transformer denso (familia qwen3_5), pipeline image-text-to-text |
+| Parametros totales | 27.781.427.952 (27,78 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 (compressed-tensors); el modelo base admite otras cuantizaciones no detalladas |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors con compresion compressed-tensors (FP8) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura interna no se detalla en la informacion proporcionada. El nombre "Qwen3.8-27B" sugiere que se basa en la familia Qwen3, probablemente un transformer denso, pero no hay confirmacion oficial sobre el tipo de atencion, uso de MoE o innovaciones estructurales. El modelo es un fine-tuning ligero (light tune) sobre Qwen3.8-27B, realizado con las librerias Unsloth y Hugging Face TRL, lo que permitio un entrenamiento aproximadamente dos veces mas rapido que un ajuste convencional.
+El modelo es un transformer denso de la familia qwen3_5, con 27,78 B de parametros y una cabeza multimodal que lo registra en el pipeline image-text-to-text. El ajuste fino se realizo sobre TeichAI/Qwen3.8-27B-Fable-Distill, que a su vez parte de Qwen3.8-27B. El entrenamiento combino los datasets publicos armand0e/claude-fable-5-claude-code y armand0e/Fable-5-Chat con un corpus privado de datos "Fable 5" no especificado, segun la model card. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
-Los datos de entrenamiento incluyen dos datasets publicos: `armand0e/claude-fable-5-claude-code`, orientado a tareas de codigo y uso de herramientas, y `armand0e/Fable-5-Chat`, centrado en conversacion. Ademas, se utilizo un corpus privado de datos Fable 5 no publico. No se especifica el numero de tokens de entrenamiento ni si se aplicaron tecnicas como RLHF o DPO. El modelo hereda del base la capacidad de activar un modo de pensamiento (`enable_thinking`) y ajustar el esfuerzo de razonamiento (`reasoning_effort`) con valores low, medium o xhigh, siendo xhigh el predeterminado, lo que implica un razonamiento extenso en cada turno.
+La model card indica que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, con una aceleracion declarada de 2x respecto al flujo estandar, y que los datos se formatearon, validaron y enmascararon con la herramienta Teich (github.com/TeichAI/teich). No se especifica si hubo RLHF, DPO u otra fase de alineamiento posterior al supervised fine-tuning. La innovacion principal del ajuste es la incorporacion de un modo de razonamiento configurable mediante enable_thinking y reasoning_effort, con valores low, medium y xhigh; el template por defecto es xhigh, que razona de forma extensa en cada turno. Esta version FP8 aplica cuantizacion de punto flotante de 8 bits sobre los pesos del modelo base, sin que se documenten cambios en la arquitectura ni en el tokenizador.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el fine-tuning sobre datos de chat mejora la fluidez y coherencia en dialogos multi-turno.
-- Razonamiento con modo pensamiento: soporta `enable_thinking` y niveles de esfuerzo (low, medium, xhigh), permitiendo controlar la profundidad del razonamiento.
-- Asistencia a codigo: el dataset `claude-fable-5-claude-code` sugiere capacidad para generar, explicar o depurar codigo, aunque no se detalla si soporta tool calling explicito.
-- Multilingue: solo se declara ingles; no hay evidencia de soporte para otros idiomas.
-- Posible multimodalidad: el pipeline indica `image-text-to-text`, pero no hay ejemplos ni documentacion que lo confirmen; se recomienda tratarlo como modelo de texto puro.
+- Generacion de texto conversacional multi-turno, con plantilla de chat propia.
+- Razonamiento configurable: enable_thinking activa el modo de razonamiento y reasoning_effort permite elegir entre low, medium y xhigh para ajustar la profundidad del razonamiento por turno.
+- Procesamiento image-text-to-text: el pipeline declarado admite entradas de imagen junto con texto.
+- Generacion de codigo y tareas de programacion, segun los datasets de destilacion empleados (claude-fable-5-claude-code).
+- Soporte de tool calling y function calling: no confirmado de forma explicita en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas de forma explicita, aunque el modo thinking y los datos de entrenamiento orientados a codigo lo sugieren.
+- Multilingue: limitado al ingles segun la etiqueta de idioma del repositorio.
+- Compatibilidad con endpoints: la etiqueta endpoints_compatible indica integracion con la infraestructura de Inference Endpoints de Hugging Face.
 
 ## Casos de uso
 
-- Asistente conversacional con razonamiento profundo: gracias al modo `enable_thinking` y `reasoning_effort` configurable, puede usarse en chatbots que requieran respuestas meditadas, como soporte tecnico o tutoria.
-- Generacion de codigo en entornos de desarrollo: el entrenamiento con datos de Claude Code permite su integracion en IDEs o pipelines de CI/CD para autocompletar, revisar o documentar codigo.
-- Fine-tuning adicional para dominios especificos: al ser un modelo abierto con licencia Apache 2.0, puede ajustarse con datos propios para tareas verticales (legal, medico, etc.) sin restricciones de uso comercial.
-- Despliegue en produccion con VRAM moderada: la cuantizacion FP8 reduce el peso a 38,5 GB, haciendolo viable en GPUs de 40 GB o 48 GB, como A100 o L40S, para inferencia de baja latencia.
-- Investigacion en destilacion y cuantizacion: sirve como caso de estudio para evaluar el impacto de FP8 en modelos de 27B, comparando rendimiento frente a la version sin cuantizar.
-- Prototipado rapido con vLLM o TGI: al ser compatible con `text-generation-inference` y `transformers`, puede desplegarse en infraestructura estandar para pruebas de concepto.
+- Asistente de programacion en IDE: el ajuste sobre datos de Claude Code y el modo thinking permiten resolver tareas de refactorizacion y depuracion con razonamiento explicito; el FP8 reduce el coste por token en GPUs con soporte nativo de FP8.
+- Generacion de codigo en pipelines de CI/CD: la licencia Apache 2.0 y el formato safetensors facilitan su integracion en flujos automatizados de revision y generacion de parches sin restricciones de uso comercial.
+- Atencion al cliente automatizada en ingles: la plantilla conversacional y el control de reasoning_effort permiten bajar a low en consultas simples para reducir latencia y subir a xhigh en casos complejos.
+- Analisis de capturas y diagramas tecnicos: el pipeline image-text-to-text habilita la descripcion de imagenes y la extraccion de informacion de diagramas de arquitectura o interfaces.
+- Destilacion de razonamiento en entornos de investigacion: al estar entrenado con datos de destilacion de Claude Fable 5, sirve como referencia para estudiar la transferencia de trazas de razonamiento a modelos abiertos de 27 B.
+- Despliegue en Inference Endpoints de Hugging Face: la etiqueta endpoints_compatible y el formato compressed-tensors permiten servir el modelo con TGI sin conversion manual de pesos.
+- Evaluacion comparativa de cuantizaciones: al existir el modelo base sin cuantizar, permite medir la perdida de calidad FP8 frente a BF16 en tareas de razonamiento y clasificacion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden al modelo base `Qwen3.8-27B-Fable-Distill` (sin cuantizar), no a esta version FP8. Se presentan en la model card del autor:
+Los unicos resultados publicados en la model card son los siguientes, comparando el ajuste con el Qwen3.8-27B original:
 
-| Benchmark | Qwen3.8-27B | Qwen3.8-27B-Fable-Distill |
-|---|---|---|
-| ARC Challenge | 0.591 | 0.637 |
-| ARC Challenge (Easy) | 0.782 | 0.832 |
-| BoolQ | 0.896 | 0.911 |
+| Modelo | ARC Challenge | ARC Challenge (Easy) | BoolQ |
+|---|---|---|---|
+| Qwen3.8-27B | 0,591 | 0,782 | 0,896 |
+| Qwen3.8-27B-Fable-Distill | 0,637 | 0,832 | 0,911 |
 
-No se han publicado resultados especificos para la version FP8. Es probable que la cuantizacion introduzca una degradacion minima, pero no hay datos que lo confirmen. Tampoco se dispone de resultados en benchmarks como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de la version FP8 en la informacion disponible. Los benchmarks corresponden al modelo base sin cuantizar, no a esta version FP8.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27.781.427.952 parametros en FP8 (1 byte por parametro), el peso del modelo ocupa aproximadamente 27,8 GB. Sumando overhead de activaciones y cache KV, se estima un consumo de 30-35 GB en inferencia. No hay datos oficiales.
-- GPU recomendadas: tarjetas con 40 GB o mas, como NVIDIA A100 (40/80 GB), L40S (48 GB) o H100 (80 GB). En GPUs de 24 GB (RTX 4090, A5000) no cabria sin cuantizacion adicional (por ejemplo, AWQ o GPTQ de 4 bits).
-- Opciones de despliegue: compatible con `transformers`, `vLLM`, `text-generation-inference` (TGI) y `Ollama` (si se convierte a GGUF). El tag `endpoints_compatible` sugiere que funciona con soluciones de inferencia gestionada.
-- Latencia y throughput: no disponibles. Dependera del hardware y del nivel de `reasoning_effort`; el modo xhigh puede aumentar significativamente el tiempo de generacion.
+- VRAM estimada para inferencia en FP8: aproximadamente 28 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda un minimo de 32-40 GB para contextos cortos.
+- En BF16 el modelo base requeriria unos 56 GB solo para pesos, por lo que la version FP8 es la opcion practica para GPUs de 40-48 GB.
+- GPUs recomendadas: H100 (80 GB), H200, L40S (48 GB) y A100 de 80 GB; en A100 de 40 GB el margen es ajustado y depende de la longitud de contexto.
+- GPU de consumo: una RTX 4090 (24 GB) no puede alojar los pesos FP8 completos; seria necesario recurrir a cuantizaciones adicionales (por ejemplo, GGUF de 4-6 bits) no publicadas en este repositorio.
+- Opciones de despliegue: transformers, text-generation-inference (etiqueta text-generation-inference y endpoints_compatible) y servidores compatibles con compressed-tensors; llama.cpp u Ollama requeririan una conversion a GGUF no incluida.
+- Latencia y throughput: no disponibles. El modo reasoning_effort xhigh incrementa de forma notable el numero de tokens generados por turno y, por tanto, la latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas directas con otros modelos de 27B en la informacion proporcionada. La unica referencia es el modelo base Qwen3.8-27B, con el que se comparan los benchmarks anteriores. Como alternativa, se podria considerar Qwen2.5-27B o Llama-3-8B, pero no hay datos de rendimiento para establecer una comparacion rigurosa. Se recomienda consultar benchmarks externos si se necesita una evaluacion frente a otros modelos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Fable-Distill-FP8 (este) | 27,78 B | No disponible | Apache 2.0 | Hugging Face, 34 descargas | FP8, solo ingles, benchmarks limitados |
+| TeichAI/Qwen3.8-27B-Fable-Distill | 27,78 B | No disponible | Apache 2.0 | Hugging Face (modelo base) | Pesos sin cuantizar, mismo ajuste |
+| Qwen3.8-27B | 27 B (aprox.) | No disponible | Apache 2.0 | Hugging Face (modelo original) | Referencia de los benchmarks; sin ajuste Fable |
+| Gemma 3 27B | 27 B | 128 K (segun documentacion publica de Google) | Gemma Terms of Use | Hugging Face | Alternativa de tamano similar con licencia no Apache |
+
+La comparativa con otros modelos de 27 B queda limitada porque la informacion proporcionada no incluye sus especificaciones verificadas; los datos de Gemma 3 27B proceden de conocimiento general y no de la busqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no hay soporte declarado para otros idiomas, lo que limita su uso en entornos multilingues.
-- Datos de entrenamiento parcialmente privados: el corpus Fable 5 no es publico, por lo que no se puede auditar su contenido ni evaluar posibles sesgos.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede producir respuestas incorrectas o inventadas, especialmente en modo de razonamiento extenso.
-- Cuantizacion FP8: puede degradar ligeramente la precision en tareas numericas o de razonamiento complejo frente a la version BF16, aunque no hay datos que lo cuantifiquen.
-- Contexto desconocido: al no especificarse la longitud de contexto, no se puede garantizar un rendimiento adecuado en tareas de ventana larga.
-- Pipeline multimodal no confirmado: el tag `image-text-to-text` podria inducir a error; no hay evidencia de que el modelo procese imagenes.
+- Sesgos: no se documentan evaluaciones de sesgo ni de toxicidad; al entrenarse con un corpus privado no auditado, el riesgo de sesgos no cuantificados es real.
+- Alucinacion: no hay datos de evaluacion de veracidad; el modo xhigh por defecto genera razonamiento extenso que puede aumentar la confianza aparente en respuestas incorrectas.
+- Idioma: soporte declarado solo en ingles; el rendimiento en castellano no esta garantizado ni evaluado.
+- Contexto: la longitud de contexto no se especifica, lo que impide planificar despliegues con documentos largos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datasets de destilacion y del modelo Qwen subyacente antes de redistribuir.
+- Madurez: 34 descargas y 3 likes indican una validacion comunitaria minima; los benchmarks publicados cubren solo tres tareas y no incluyen la version FP8.
+- Despliegue: el formato compressed-tensors FP8 requiere herramientas compatibles; no hay GGUF publicado para inferencia en CPU o GPUs de consumo.
+- Fecha: el repositorio se creo en agosto de 2026 y se actualizo en octubre de 2026; la informacion sobre versiones posteriores del modelo base no esta disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vwdubb/Qwen3.8-27B-Fable-Distill-FP8
-- Modelo base (sin cuantizar): https://huggingface.co/TeichAI/Qwen3.8-27B-Fable-Distill
-- Dataset de codigo: https://huggingface.co/datasets/armand0e/claude-fable-5-claude-code
-- Dataset de chat: https://huggingface.co/datasets/armand0e/Fable-5-Chat
-- Libreria Unsloth: https://github.com/unslothai/unsloth
+- Modelo base: https://huggingface.co/TeichAI/Qwen3.8-27B-Fable-Distill
+- Dataset claude-fable-5-claude-code: https://huggingface.co/datasets/armand0e/claude-fable-5-claude-code
+- Dataset Fable-5-Chat: https://huggingface.co/datasets/armand0e/Fable-5-Chat
 - Herramienta Teich: https://github.com/TeichAI/teich
+- Unsloth: https://github.com/unslothai/unsloth
+- Perfil del autor de benchmarks: https://huggingface.co/nightmedia

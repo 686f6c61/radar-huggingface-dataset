@@ -2,99 +2,109 @@
 
 ## Resumen
 
-RusMind 4.5 · Vspyshka es un ajuste fino (finetune) del modelo google/gemma-4-E4B-it desarrollado por DICPlay, orientado a tareas conversacionales en ruso e ingles y disenado para ejecutarse en dispositivo (on-device) sin conexion a internet. Se distribuye en formato GGUF para su uso con llama.cpp, LM Studio, Ollama y PocketPal, y su principal propuesta de valor es un conocimiento profundo de la historia, cultura, leyes y regiones de Rusia, junto con una mejora en la correccion ortografica y de puntuacion en ruso.
+RusMind 4.5 · Vspyshka es un modelo de lenguaje de 7.518.069.290 parámetros (aproximadamente 7,5 mil millones) desarrollado por DICPlay, un proyecto ruso de IA abierta. Se distribuye exclusivamente en formato GGUF y está diseñado para ejecutarse en dispositivo (on-device), sin conexión a internet, en ordenadores personales, portátiles y teléfonos de gama alta. El modelo deriva de google/gemma-4-E4B-it y se especializa en ruso e inglés, con un énfasis declarado en la cultura, historia, legislación y geografía de Rusia.
 
-El modelo cuenta con aproximadamente 7.518 millones de parametros y se publica como version preliminar de la generacion 4.5, que el propio autor recomienda sustituir por la version 4.7. Segun la model card, la version 4.7 obtiene un 0,191 en el benchmark independiente MERA v2, lo que la situa como segunda mejor modelo de menos de 10.000 millones de parametros por detras de RusMind Sokol 4.7. Es relevante para desarrolladores que necesiten un asistente local en ruso con requisitos de hardware moderados y funcionamiento offline.
+La versión 4.5 es una versión preliminar; el propio autor recomienda migrar a RusMind 4.7 · Vspyshka, que según la model card obtiene 0,191 en el benchmark independiente MERA v2 (el segundo mejor resultado entre modelos de hasta 10 mil millones de parámetros). Esta ficha documenta la versión 4.5 tal como está publicada.
 
-La licencia es propietaria (rusmind-license), lo que condiciona el uso comercial y requiere contacto con el autor para licencias de organizacion. El repositorio ocupa 15,1 GB e incluye unicamente el archivo en precision completa BF16.
+La relevancia del modelo reside en su enfoque: un modelo compacto, cuantizado y offline orientado al mercado rusoparlante, con soporte de llamada a herramientas y conversación multiturno, pensado para integrarse en aplicaciones de escritorio y móviles mediante llama.cpp, LM Studio, Ollama o PocketPal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (finetune de google/gemma-4-E4B-it) |
+| Arquitectura | Transformer (derivado de google/gemma-4-E4B-it); detalles internos no disponibles |
 | Parametros totales | 7.518.069.290 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (unico archivo publicado); compatible con cuantizacion adicional via llama.cpp |
-| Idiomas soportados | Ruso (ru), ingles (en) |
-| Licencia | rusmind-license (propietaria, etiquetada como "other") |
+| Tipos de cuantizacion | BF16 (único archivo publicado); otras cuantizaciones no disponibles |
+| Idiomas soportados | ruso (ru), inglés (en) |
+| Licencia | rusmind-license (licencia propia, etiquetada como "other") |
 | Formato de pesos | GGUF |
+| Tamano del repositorio | 15,1 GB |
+| Modelo base | google/gemma-4-E4B-it |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base google/gemma-4-E4B-it ni del proceso de ajuste fino aplicado por DICPlay. Se trata de un finetune sobre un modelo base de Google, por lo que hereda la arquitectura transformer de dicho modelo, aunque no se especifican en la documentacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo es un transformer derivado de google/gemma-4-E4B-it, según declara el autor en los metadatos del repositorio. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. La model card menciona mejoras respecto a versiones anteriores en comprensión del ruso (refranes, humor, juegos de palabras, personajes y particularidades regionales), corrección ortográfica y de puntuación, y manejo de documentos largos e instrucciones de varios pasos, pero no especifica la metodología empleada para lograrlas.
 
-Las innovaciones declaradas por el autor se centran en el conocimiento cultural e idiomatico: comprension de refranes y dichos, humor, juegos de palabras, caracteres y particularidades regionales de Rusia, ademas de una mejora en la puntuacion y correccion ortografica. Tambien se menciona un mejor desempeno con documentos largos e instrucciones de multiples pasos, aunque sin cifras concretas sobre la ventana de contexto.
+La única innovación técnica documentada de forma explícita es el formato de distribución: un único archivo GGUF en BF16 (15,1 GB) pensado para inferencia local con llama.cpp y compatible con LM Studio, Ollama y PocketPal. No se documentan técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido para esta versión concreta.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ruso e ingles.
-- Razonamiento y explicaciones paso a paso para tareas educativas.
-- Asistencia en programacion y generacion de codigo.
-- Correccion ortografica y de puntuacion en ruso (0,719 en la metrica de ortografia y puntuacion de MERA v2 segun la model card de la version 4.7).
-- Comprension de cultura, historia, leyes, regiones y pueblos de Rusia.
-- Seguimiento de instrucciones complejas y de multiples pasos.
-- Llamada a herramientas (tool calling), segun la model card.
-- Funcionamiento offline y on-device, sin conexion a internet.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think en la informacion disponible.
+- Generación de texto conversacional en ruso e inglés.
+- Comprensión profunda de la cultura rusa: refranes, proverbios, humor, juegos de palabras, caracteres y particularidades regionales.
+- Corrección ortográfica y de puntuación en ruso (la model card cita 0,719 en la tarea de corrección de MERA v2 para la versión 4.7, no para la 4.5).
+- Seguimiento de instrucciones complejas y de varios pasos.
+- Llamada a herramientas (tool calling / function calling), según la model card.
+- Trabajo con documentos largos y conversaciones multiturno.
+- Ejecución totalmente offline en dispositivo, sin conexión a internet.
+- Conocimiento declarado de historia, cultura, legislación, regiones y pueblos de Rusia, así como de valores familiares tradicionales.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido para esta versión.
 
 ## Casos de uso
 
-- Asistente educativo offline: el modelo puede explicar conceptos de historia, literatura o cultura rusa a estudiantes sin conexion, gracias a su entrenamiento orientado a contenidos regionales y a su ejecucion local.
-- Correccion y edicion de textos en ruso: util para revisar ortografia, puntuacion y estilo en documentos, aprovechando la mejora declarada en esta area.
-- Atencion al cliente en ruso: puede gestionar conversaciones multi-turno en entornos con requisitos de privacidad, ya que se ejecuta en dispositivo sin enviar datos a la nube.
-- Asistencia a la programacion en local: generacion y explicacion de codigo en un entorno de desarrollo sin conexion, integrable mediante llama.cpp o LM Studio.
-- Herramientas de escritorio y moviles con privacidad estricta: aplicaciones que necesitan un asistente integrado en el dispositivo en telefonos de gama alta o portatiles, sin dependencia de API externas.
-- Procesamiento de documentos largos e instrucciones multi-paso: el autor declara mejoras en el manejo de documentos extensos y tareas encadenadas, adecuado para resumenes y extraccion de informacion en ruso.
-- Automatizacion con llamada a herramientas: integracion en flujos que requieren function calling en un modelo local, por ejemplo asistentes que consultan datos locales.
+- Asistente de escritorio offline: integrado mediante llama.cpp o LM Studio en un PC o portátil, el modelo responde consultas cotidianas sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad o conectividad limitada.
+- Aplicación móvil sin conexión: empaquetado en PocketPal u otra app compatible con GGUF, permite consultas y redacción de texto en un teléfono de gama alta sin depender de red.
+- Corrección y edición de textos en ruso: el modelo puede revisar ortografía, puntuación y estilo en documentos, aprovechando su especialización declarada en gramática rusa.
+- Atención al cliente en ruso: gestión de conversaciones multiturno con contexto conversacional, adecuado para negocios que atienden a usuarios rusoparlantes y necesitan un despliegue local sin costes de API.
+- Soporte educativo: explicación de conceptos, ayuda con deberes y resumen de materiales, con conocimiento declarado de historia y cultura rusas.
+- Asistencia a la programación: generación y explicación de código en inglés y ruso, con soporte de llamada a herramientas para integrarse en flujos de trabajo de desarrollo.
+- Automatización con function calling: el modelo puede invocar funciones externas en pipelines locales, útil para tareas de extracción de datos o integración con scripts.
 
 ## Benchmarks y rendimiento
 
-La model card de esta version (4.5) no publica resultados de benchmarks propios. Los datos que aparecen corresponden a la version posterior 4.7 y se recogen a continuacion como referencia, no como resultados de este modelo.
+No se han publicado resultados de benchmarks específicos para la versión 4.5 en la información disponible. La model card incluye datos de MERA v2 únicamente para las versiones 4.7 (Vspyshka y Sokol), que se reproducen a continuación como referencia comparativa, no como rendimiento de esta versión.
 
-| Benchmark MERA v2 (referencia version 4.7) | RusMind Vspyshka 4.7 (7,5 mM) | Qwen3.5-9B (9 mM) | Gemma 4 E4B (8 mM) | RuadaptQwen3-32B (32 mM) | Zero-Mistral (24 mM) | T-lite (8 mM) |
-|---|---|---|---|---|---|---|
-| Puntuacion global | 0,191 | 0,186 | 0,170 | 0,163 | 0,160 | 0,130 |
-
-No se han publicado resultados de benchmarks especificos de la version 4.5 en la informacion disponible.
+| Modelo | Parámetros | MERA v2 (general) |
+|---|---|---|
+| RusMind Vspyshka 4.7 | 7,5 mil millones | 0,191 |
+| Qwen3.5-9B (Alibaba) | 9 mil millones | 0,186 |
+| Gemma 4 E4B (Google) | 8 mil millones | 0,170 |
+| RuadaptQwen3-32B | 32 mil millones | 0,163 |
+| Zero-Mistral | 24 mil millones | 0,160 |
+| T-lite (T-Bank) | 8 mil millones | 0,130 |
 
 ## Requisitos de hardware
 
-- El unico archivo publicado es BF16 de 15,1 GB, por lo que la inferencia en precision completa requiere al menos unos 16 GB de VRAM o memoria unificada.
-- GPU recomendadas para BF16: A100, H100, RTX 4090 (24 GB) o RTX 3090 (24 GB); tambien es viable en equipos Apple Silicon con memoria unificada de 16 GB o mas.
-- Cabe en GPU de consumo si se cuantiza a 8 o 4 bits mediante llama.cpp, aunque el autor no publica esos archivos directamente; el modelo base de 7,5 mM sugiere que las versiones Q4 cabrian en GPUs de 8 GB.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama, PocketPal y el entorno web rusmind.ru.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el único archivo publicado es BF16 de 15,1 GB, por lo que la inferencia completa requiere al menos 16 GB de VRAM o memoria unificada; con cuantizaciones adicionales (no publicadas) el requisito bajaría, pero no hay datos oficiales.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría en GPUs de 24 GB (RTX 4090, A10G) o superiores; en GPUs de 16 GB solo con cuantización, que no está publicada.
+- ¿Cabe en GPU de consumo? Con el archivo BF16, solo en tarjetas de 16 GB o más (RTX 4080/4090, algunas Radeon de gama alta). En GPUs de 8-12 GB requeriría cuantización, no disponible en el repositorio.
+- Opciones de despliegue: llama.cpp (comando documentado: `llama-cli -m RusMind-Vspyshka-4.5-BF16.gguf -cnv`), LM Studio, Ollama, PocketPal y cualquier aplicación compatible con GGUF. También disponible en el navegador a través de rusmind.ru.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MERA v2 (global) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| RusMind 4.5 Vspyshka | 7,5 mM | no disponible | no disponible (4.7: 0,191) | rusmind-license (propietaria) | GGUF en Hugging Face |
-| Qwen3.5-9B | 9 mM | no disponible | 0,186 | no disponible | no disponible en la informacion |
-| Gemma 4 E4B | 8 mM | no disponible | 0,170 | no disponible | no disponible en la informacion |
-| T-lite (T-Bank) | 8 mM | no disponible | 0,130 | no disponible | no disponible en la informacion |
+| RusMind 4.5 Vspyshka | 7,5 mil millones | no disponible | rusmind-license | GGUF | Especializado en ruso, on-device |
+| Gemma 4 E4B (Google) | ~8 mil millones | no disponible | licencia Gemma | safetensors, GGUF | Modelo base del que deriva |
+| Qwen3.5-9B (Alibaba) | 9 mil millones | no disponible | no disponible | safetensors, GGUF | Multilingüe generalista |
+| T-lite (T-Bank) | 8 mil millones | no disponible | no disponible | no disponible | Modelo ruso de T-Bank |
+
+Los datos de rendimiento comparativo solo están publicados para la versión 4.7, no para la 4.5; por tanto, la comparación de calidad entre esta versión y las alternativas no está disponible.
 
 ## Limitaciones y advertencias
 
-- Version preliminar: el propio autor recomienda migrar a RusMind 4.7 Vspyshka, por lo que esta version puede quedar obsoleta y sin soporte.
-- Licencia propietaria rusmind-license: el uso comercial requiere licencia de organizacion y contacto directo con el autor; no es una licencia open source.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en datos historicos, legales o regionales donde el modelo puede generar afirmaciones incorrectas con seguridad.
-- Cobertura idiomatica limitada a ruso e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- Longitud de contexto no especificada, lo que impide garantizar el manejo de documentos muy largos pese a la mejora declarada.
-- Sesgos potenciales derivados del enfasis del entrenamiento en historia, cultura y valores tradicionales de Rusia, que pueden afectar la neutralidad en temas sensibles.
-- Solo se distribuye el archivo BF16; no hay cuantizaciones oficiales, lo que incrementa los requisitos de memoria para su uso directo.
-- Sin datos de benchmarks propios de la version 4.5 ni de latencia o throughput.
+- Es una versión preliminar (preview): el propio autor recomienda usar RusMind 4.7 · Vspyshka en su lugar.
+- Solo se publica un archivo BF16 de 15,1 GB; no hay cuantizaciones más ligeras en el repositorio, lo que limita el despliegue en hardware modesto.
+- La licencia es propia (rusmind-license) y está etiquetada como "other": es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial. El autor indica que las organizaciones deben contactar para obtener licencia.
+- Idiomas limitados a ruso e inglés; el rendimiento en otros idiomas no está documentado.
+- Longitud de contexto no documentada, lo que impide planificar con precisión tareas de contexto largo.
+- Riesgo de alucinación inherente a los modelos de este tamaño; no se han publicado evaluaciones de fiabilidad factual.
+- El modelo declara un enfoque editorial específico (cultura, historia, legislación y valores familiares tradicionales de Rusia), lo que puede introducir sesgos de encuadre en temas sensibles.
+- No hay datos publicados de benchmarks para esta versión concreta, por lo que las afirmaciones de calidad de la model card se refieren a la versión 4.7.
+- Sin información sobre sesgos demográficos, filtros de seguridad ni moderación de contenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DICPlay/RusMind-4.5-Vspyshka
-- Version recomendada 4.7: https://huggingface.co/DICPlay/RusMind-Vspyshka-4.7
-- Repositorio de todas las versiones: https://huggingface.co/DICPlay/RusMind-Vspyshka
+- Archivo BF16 GGUF: https://huggingface.co/DICPlay/RusMind-4.5-Vspyshka/blob/main/RusMind-Vspyshka-4.5-BF16.gguf
+- Repositorio de la familia Vspyshka: https://huggingface.co/DICPlay/RusMind-Vspyshka
+- Versión recomendada 4.7 Vspyshka: https://huggingface.co/DICPlay/RusMind-Vspyshka-4.7
+- Versión 4.7 Sokol: https://huggingface.co/DICPlay/RusMind-Sokol-4.7
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Demo web: https://rusmind.ru
 - Leaderboard MERA v2: https://mera.a-ai.ru/ru/text/leaderboard
-- Modelo Sokol 4.7: https://huggingface.co/DICPlay/RusMind-Sokol-4.7
 - Contacto del autor (Telegram): https://t.me/DanKirillin
-- Archivo BF16: https://huggingface.co/DICPlay/RusMind-4.5-Vspyshka/blob/main/RusMind-Vspyshka-4.5-BF16.gguf
+- Contacto del autor (MAX): https://max.ru/u/f9LHodD0cOIENg5eShucR-RyhC02ijx-XXjPGcPbjBRy6_KKvmdKIu9tdQU

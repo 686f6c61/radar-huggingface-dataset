@@ -5,7 +5,7 @@
   "author": "01moodtune",
   "url": "https://huggingface.co/01moodtune/moodtune-nlp-bundle",
   "created_at": "2026-12-03T04:42:33.000Z",
-  "updated_at": "2026-12-08T02:06:33.000Z",
+  "updated_at": "2026-12-09T01:47:37.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "onnx",
+    "safetensors",
     "region:us"
   ],
   "likes": 0,
@@ -20,12 +21,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 743496412,
-  "storage_human": "743 MB",
+  "storage_bytes": 3386690300,
+  "storage_human": "3.4 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

@@ -2,104 +2,97 @@
 
 ## Resumen
 
-Atlas3D/JEV-27B-VL-FP8 es un checkpoint cuantizado en FP8 del modelo multimodal autotrust/JEV-27B-VL, publicado por Atlas3D. Se trata de una cuantizacion W8A8 con activaciones dinamicas por token, generada con llm-compressor en formato compressed-tensors, que reduce el peso de los pesos de aproximadamente 53 GiB en bf16 a unos 34,3 GiB. El repositorio ocupa 37,2 GB y el recuento real de parametros en safetensors es de 27.781.427.952 (unos 27,78 mil millones).
+Atlas3D/JEV-27B-VL-FP8 es un checkpoint cuantizado en FP8 del modelo multimodal autotrust/JEV-27B-VL, publicado por Atlas3D. El modelo original es un image-text-to-text construido sobre Qwen3.8-27B (arquitectura qwen3_5) al que se le ha añadido un adaptador de decisión denominado JEV System 1, orientado a la selección entre opciones con probabilidades calibradas. Esta versión FP8 reduce el peso de los pesos de aproximadamente 53 GiB en bf16 a unos 34,3 GiB, manteniendo en bf16 los componentes sensibles (torre de visión, bloques de atención lineal, embeddings, lm_head, MTP y el adaptador de decisión).
 
-El modelo es de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto. La model card identifica el modelo base como Qwen/Qwen3.8-27B y la etiqueta del repositorio incluye `qwen3_5`, de modo que la arquitectura subyacente es de la familia Qwen de tercera generacion; el dato exacto de version no queda unificado en la informacion disponible. La licencia es Apache-2.0, heredada del modelo original.
+La cuantización se ha realizado con llm-compressor en formato compressed-tensors, esquema FP8_DYNAMIC (W8A8 con activaciones dinámicas por token), y está pensada para servirse con vLLM sobre GPUs con soporte FP8 nativo (Ada, Hopper o Blackwell). El modelo conserva la licencia Apache-2.0 del original y mantiene la misma API de servicio.
 
-Su relevancia es practica: permite desplegar un modelo de ~27,8B con vision en GPUs con soporte FP8 nativo (Ada, Hopper o Blackwell) ocupando aproximadamente dos tercios de la memoria del original, manteniendo la torre de vision, las capas de atencion lineal, los embeddings, el `lm_head`, el modulo MTP y el adaptador de decision System 1 en bf16. Es un checkpoint de cuantizacion, no un modelo nuevo: su interes esta en la eficiencia de despliegue.
+Su relevancia actual radica en que permite desplegar un modelo multimodal de 27,8 mil millones de parámetros con un ahorro de memoria de aproximadamente el 35 % respecto a bf16, con una degradación medida muy baja en la cabeza de decisión System 1 (97,1 % de coincidencia con la elección top del modelo bf16). No se han publicado métricas de calidad para la generación libre (System 2).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con bloques de atencion completa y bloques de atencion lineal; incluye modulo MTP (multi-token prediction); tag `qwen3_5` |
-| Parametros totales | 27.781.427.952 (~27,78B) |
+| Arquitectura | Transformer multimodal (qwen3_5) con atención completa, atención lineal y torre de visión; incluye adaptador de decisión JEV System 1 y MTP |
+| Parametros totales | 27.781.427.952 (27,78 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 W8A8 con activaciones dinamicas por token (`FP8_DYNAMIC`), formato compressed-tensors; el resto de componentes en bf16 |
+| Tipos de cuantizacion | FP8 W8A8 dinámico por token (FP8_DYNAMIC, compressed-tensors); componentes seleccionados en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), libreria vllm |
+| Formato de pesos | safetensors (compressed-tensors), servible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido: combina bloques de atencion completa con bloques de atencion lineal, e incorpora un modulo MTP (multi-token prediction). La presencia de `--mamba-cache-mode align` en el comando de servicio de vLLM apunta a un mecanismo de cache de estado asociado a las capas lineales. Ademas, el modelo incluye un componente especifico denominado "JEV System 1 decision adapter", servido como modulo LoRA (`adapter_vllm/`) y expuesto mediante un endpoint `/v1/decide`, que funciona como cabeza de decision sobre opciones. Se distingue asi un System 1 (decision) y un System 2 (generacion de texto libre).
+El modelo hereda la arquitectura qwen3_5 del modelo base Qwen/Qwen3.8-27B, que combina bloques de atención completa con bloques de atención lineal, e incorpora una torre de visión para entrada image-text-to-text. Sobre esa base, autotrust/JEV-27B-VL añade un adaptador de decisión (JEV System 1) que se sirve como LoRA en vLLM y que produce una distribución de probabilidad sobre un conjunto de opciones, además de un modo de generación libre (System 2). El checkpoint incluye también un módulo MTP (multi-token prediction).
 
-Sobre el entrenamiento no se aporta informacion en el material disponible: no se indica el numero de tokens, la composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. Lo unico documentado es el proceso de cuantizacion: se cuantizaron a FP8 las capas Linear del modelo de lenguaje en los bloques de atencion completa y en los MLP, mientras que la torre de vision, las capas de atencion lineal, los embeddings, el `lm_head`, el MTP y el adaptador de decision System 1 permanecen en bf16. La herramienta usada fue llm-compressor con el esquema `FP8_DYNAMIC`. No es un reentrenamiento ni un ajuste fino, sino una conversion de precision.
+Esta variante FP8 no reentrena el modelo: aplica cuantización post-entrenamiento con llm-compressor sobre las capas Linear del modelo de lenguaje en los bloques de atención completa y en las MLPs. Quedan en bf16 la torre de visión, los bloques de atención lineal, los embeddings, lm_head, MTP y el adaptador de decisión, que se distribuye sin cambios en `adapter_vllm/`. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional a partir de entradas de imagen y texto (pipeline image-text-to-text).
-- Comprension de imagenes: la torre de vision se conserva en bf16, sin cuantizar.
-- Capacidad de decision estructurada mediante el endpoint `/v1/decide` del System 1, que elige entre opciones con probabilidades asociadas.
-- Generacion de texto libre (System 2), aunque su calidad no se ha evaluado por separado en la informacion disponible.
-- Decodificacion con multi-token prediction (MTP) integrada en la arquitectura.
-- Servicio con LoRA: el adaptador de decision se carga como modulo LoRA con rango hasta 32.
-- Soporte de prefix caching en vLLM, lo que favorece conversaciones multi-turno con prefijos repetidos.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible (no documentadas explicitamente).
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional multi-turno (System 2, generación libre).
+- Entrada multimodal image-text-to-text mediante torre de visión.
+- Decisión entre opciones con probabilidades calibradas a través del adaptador JEV System 1 (endpoint `/v1/decide`).
+- Soporte de LoRA en vLLM para cargar el adaptador de decisión (`--enable-lora`, rango máximo 32).
+- Modo de logprobs procesados (`--logprobs-mode processed_logprobs`) para obtener probabilidades normalizadas por opción.
+- Compatibilidad con prefix caching y con `mamba-cache-mode align` en vLLM, coherente con la presencia de capas de atención lineal.
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Razonamiento multi-paso o modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Decision automatizada entre alternativas: el endpoint `/v1/decide` permite usar el modelo como clasificador de opciones con probabilidades, util para enrutado, seleccion de respuestas o triaje previo a una generacion costosa.
-- Asistentes multimodales sobre documentos escaneados: al aceptar imagen y texto, puede procesar capturas, diagramas o formularios y responder preguntas sobre su contenido.
-- Despliegue en GPUs Ada, Hopper o Blackwell con restriccion de memoria: al ocupar unos 34,3 GiB en FP8 en lugar de unos 53 GiB en bf16, permite servir el modelo en una unica GPU de 48 GB o en configuraciones de 80 GB con margen amplio para cache KV.
-- Sistemas conversacionales multi-turno con prefix caching: la activacion de prefix caching en vLLM reduce el coste de recomputar prefijos largos y repetidos, habitual en dialogos y prompts con instrucciones fijas.
-- Evaluacion comparativa de cuantizacion: sirve como referencia para medir la degradacion de FP8 frente a bf16 en tareas de decision, con una metodologia ya publicada por el autor.
-- Personalizacion ligera con LoRA: el despliegue con `--enable-lora --max-lora-rank 32` permite anadir adaptadores especificos de dominio sin tocar los pesos base.
-- Prototipado rapido con vLLM: al estar la cuantizacion declarada en `config.json`, el modelo se carga directamente con vLLM sin pasos de conversion adicionales por parte del usuario.
+- Clasificación y enrutamiento de decisiones con puntuación de confianza: el adaptador System 1 devuelve una distribución sobre opciones, lo que permite umbralizar decisiones automáticas y derivar a revisión humana los casos con probabilidad baja. Es el caso de uso directamente evaluado por el autor.
+- Moderación o triaje multimodal: dado un par imagen-texto, seleccionar entre categorías predefinidas de acción (aceptar, revisar, rechazar) usando el endpoint `/v1/decide` con logprobs procesados.
+- Asistentes con contexto visual: atención al cliente sobre capturas de pantalla o documentos escaneados, aprovechando la torre de visión y la generación conversacional.
+- Extracción de información estructurada de imágenes: formularios, facturas o paneles, combinando visión con generación de texto condicionada.
+- Despliegue económico en producción: el ahorro de memoria FP8 (34,3 GiB frente a 53 GiB) permite servir el modelo en una sola GPU de 48 GB o en configuraciones Hopper/Blackwell con mayor densidad de réplicas.
+- Evaluación A/B de cuantización: servir simultáneamente la versión bf16 y la FP8 con vLLM para comparar decisiones en producción usando el mismo harness que reporta el autor.
+- Pipelines de agentes con selección de herramienta: si se confirma soporte de tool calling en el modelo base, el adaptador de decisión podría usarse para elegir la siguiente acción entre un conjunto finito de herramientas.
 
 ## Benchmarks y rendimiento
 
-La unica evaluacion publicada se refiere al System 1 (`/v1/decide`), comparando decision a decision contra el modelo bf16 original con el mismo harness y los mismos estados:
+El autor solo publica la evaluación de la cabeza de decisión System 1 frente al modelo bf16, comparando una decisión cada vez:
 
 | Metrica | Resultado |
 |---|---|
-| La opcion principal coincide con bf16 | 299/308 (97,1%) |
-| Mayor cambio de probabilidad en cualquier opcion | 0,061 |
-| Escenarios de cordura (sanity) | 6/6 |
+| Coincidencia de la opción top con bf16 | 299/308 (97,1 %) |
+| Cambio máximo de probabilidad en cualquier opción | 0,061 |
+| Escenarios de sanidad | 6/6 |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La calidad del System 2 (generacion de texto libre) no fue evaluada por separado segun la propia model card.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MMMU, etc.) en la información disponible, ni tampoco una evaluación separada de la calidad de generación libre (System 2).
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: unos 34,3 GiB en FP8 (frente a unos 53 GiB en bf16). El repositorio completo ocupa 37,2 GB.
-- VRAM total recomendada: al menos 48 GB para pesos mas cache KV y estados de las capas lineales; 80 GB ofrece margen comodo para lotes y contextos largos.
-- GPU con soporte FP8 obligatorio: arquitecturas Ada (por ejemplo L40S, RTX 6000 Ada), Hopper (H100, H200) o Blackwell. Las GPU Ampere o anteriores no pueden ejecutar esta cuantizacion.
-- Consumer GPU: no cabe en una RTX 4090 (24 GB) ni en tarjetas de 16 GB o menos. Tampoco cabe en una unica GPU de 32 GB. Requiere, como minimo, una GPU profesional de 48 GB o varias GPU con tensor parallel.
-- Opciones de despliegue: vLLM es la libreria declarada (`library_name: vllm`); se incluye el script `serve_decide.py`. No se documenta compatibilidad con llama.cpp, Ollama ni TGI.
-- Parametros de servicio sugeridos por el autor: `--enable-lora --max-lora-rank 32`, `--logprobs-mode processed_logprobs`, `--enable-prefix-caching`, `--mamba-cache-mode align`, `--max-num-seqs 8`, `--trust-request-chat-template`.
-- Latencia y throughput: no disponible. El valor `--max-num-seqs 8` es el unico indicio de configuracion de concurrencia.
+- VRAM estimada para inferencia: aproximadamente 34,3 GiB solo para pesos en FP8, más overhead de caché KV, activaciones y el adaptador LoRA. En la práctica, se recomienda un mínimo de 40-48 GB de VRAM.
+- GPU recomendadas: H100, H200, B200 (Hopper/Blackwell) y L40S, L4 o RTX 4090/5090 (Ada/Blackwell) por su soporte FP8 nativo. GPUs sin soporte FP8 (Ampere, Turing) no son adecuadas para este checkpoint.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) no cabe por tamaño de pesos; en RTX 5090 (32 GB) queda muy justo y probablemente no sea viable con caché KV. En GPUs profesionales de 48 GB (L40S, A6000 Ada) sí es viable.
+- Opciones de despliegue: vLLM es el runtime de referencia (el autor incluye `serve_decide.py`). No se documenta soporte para llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. El autor recomienda `--max-num-seqs 8` en el ejemplo de servicio, lo que sugiere un objetivo de baja concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Precision / tamano de pesos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atlas3D/JEV-27B-VL-FP8 | ~27,78B | FP8 W8A8, ~34,3 GiB | no disponible | Apache-2.0 | Hugging Face (vLLM) |
-| autotrust/JEV-27B-VL (original) | ~27,78B (mismo modelo base) | bf16, ~53 GiB | no disponible | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B (base citado) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Atlas3D/JEV-27B-VL-FP8 | 27,78 B | no disponible | FP8 W8A8 dinámico | Apache-2.0 | Hugging Face, vLLM |
+| autotrust/JEV-27B-VL (bf16) | 27,78 B | no disponible | bf16 | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (base) | ~27 B | no disponible | bf16 y otras | no disponible en esta ficha | Hugging Face |
 
-La comparacion con otras alternativas de la misma categoria (modelos multimodales de ~27B) no esta disponible en la informacion proporcionada: no se dispone de datos de parametros, contexto ni rendimiento de esos hipoteticos competidores. La unica comparacion con datos verificables es contra el propio checkpoint bf16 del que deriva, con un 97,1% de coincidencia en la decision principal del System 1.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion FP8 exige hardware con soporte nativo (Ada, Hopper o Blackwell); no es portable a GPUs mas antiguas.
-- Solo esta cuantizada una parte del modelo. La torre de vision, las capas de atencion lineal, los embeddings, el `lm_head`, el MTP y el adaptador System 1 siguen en bf16, por lo que el ahorro de memoria es parcial y no uniforme.
-- La evaluacion publicada se limita a la cabeza de decision (System 1). No hay validacion de la calidad de generacion de texto libre ni de las capacidades de vision tras la cuantizacion.
-- La prueba de fidelidad se realizo con un unico harness y los mismos estados; 308 decisiones es una muestra reducida y no cubre todos los dominios de uso.
-- Sesgos conocidos: no disponible. La model card no documenta sesgos ni analisis de equidad.
-- Riesgo de alucinacion: no disponible de forma explicita, pero es un riesgo inherente a los modelos generativos de este tamano y no se ha medido en la informacion disponible.
-- Limitaciones de contexto e idioma: no disponible. No se especifica la ventana de contexto ni la lista de idiomas soportados.
-- Licencia Apache-2.0, heredada del modelo original: permite uso comercial, pero el propio autor remite a la model card original para las condiciones, el uso previsto y las limitaciones, que se aplican sin cambios.
-- Es un modelo derivado: `base_model_relation: quantized` sobre autotrust/JEV-27B-VL, que a su vez deriva de Qwen/Qwen3.8-27B. Cualquier restriccion adicional del linaje debe verificarse en las fichas de origen.
-- El repositorio no tiene descargas ni valoraciones en el momento del registro, por lo que no existe validacion independiente por parte de la comunidad.
-- El nombre del modelo base aparece de forma inconsistente entre la etiqueta `qwen3_5` y la referencia a `Qwen/Qwen3.8-27B`; conviene confirmar la version exacta antes de integrarlo en produccion.
+- La evaluación publicada cubre solo la cabeza de decisión System 1; la calidad de la generación libre (System 2) tras la cuantización no se ha medido, por lo que puede degradarse de forma no cuantificada.
+- Requiere hardware con soporte FP8 nativo (Ada, Hopper o Blackwell); no es desplegable en GPUs Ampere o anteriores con este checkpoint.
+- El adaptador de decisión debe cargarse como LoRA en vLLM; un despliegue sin `--enable-lora` y sin `adapter_vllm/` no reproduce el comportamiento evaluado.
+- Riesgo de alucinación inherente a los modelos generativos de 27 B; no se han publicado evaluaciones de factualidad.
+- Sesgos conocidos: no disponibles en la información proporcionada; se heredan los del modelo base Qwen3.8-27B y los del dataset de ajuste de autotrust, no documentados aquí.
+- Idiomas soportados no documentados; el comportamiento multilingüe no está garantizado más allá de lo que herede el modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero al ser una versión modificada conviene conservar el archivo `LICENSE` y la atribución al modelo original y a Qwen.
+- El modelo se actualizó por última vez en diciembre de 2026; con 80 descargas y 4 likes, la validación comunitaria es muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Atlas3D/JEV-27B-VL-FP8
 - Modelo base: https://huggingface.co/autotrust/JEV-27B-VL
-- Modelo de origen citado: https://huggingface.co/Qwen/Qwen3.8-27B
-- Herramienta de cuantizacion (llm-compressor): no se proporciona enlace en la informacion disponible
-- Paper, blog o demo: no disponible
+- Modelo original de referencia: https://huggingface.co/Qwen/Qwen3.8-27B
+- Preguntas y prior art del autor: https://nulspec.com/questions/

@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 69,
+  "downloads_30d": 161,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",
@@ -62,49 +62,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "Real Playwright Chromium Frontend Benchmark Suite",
-      "metric": "Frontend-50 L1 Pass Rate",
-      "value": 86
-    },
-    {
-      "task": null,
-      "dataset": "Real Playwright Chromium Frontend Benchmark Suite",
-      "metric": "Web-Hard-30 L1 Pass Rate",
-      "value": 83.33
-    },
-    {
-      "task": null,
-      "dataset": "Real Playwright Chromium Frontend Benchmark Suite",
-      "metric": "Craft-Motion-SDF-20 L1 Pass Rate",
-      "value": 75
-    },
-    {
-      "task": null,
-      "dataset": "Public-260 Frozen Suite",
-      "metric": "ARC-Challenge (n=100)",
-      "value": 90
-    },
-    {
-      "task": null,
-      "dataset": "Public-260 Frozen Suite",
-      "metric": "GSM8K (n=100)",
-      "value": 82
-    },
-    {
-      "task": null,
-      "dataset": "Public-260 Frozen Suite",
-      "metric": "HumanEval (n=60)",
-      "value": 66.67
-    },
-    {
-      "task": null,
-      "dataset": "Public-260 Frozen Suite",
-      "metric": "Public-260 Macro Avg",
-      "value": 79.56
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

@@ -2,96 +2,104 @@
 
 ## Resumen
 
-El repositorio `nickzhu52/agent2-escrow-qwen2.5-coder-7b-lora` contiene un adaptador LoRA (entrenado con QLoRA) sobre el modelo base `Qwen/Qwen2.5-Coder-7B-Instruct`. Lo desarrolla el usuario nickzhu52 en el marco de un proyecto de curso (Columbia IEOR 4011, Team 8) cuyo objetivo es transformar acuerdos de servicio en lenguaje natural en contratos de escrow por hitos escritos en Solidity. El adaptador sustituye localmente al modelo alojado que el proyecto usaba como "Agent 2", el componente que redacta el codigo fuente Solidity a partir de una especificacion ya confirmada.
+El repositorio `nickzhu52/agent2-escrow-qwen2.5-coder-7b-lora` contiene un adaptador LoRA (entrenado con QLoRA) sobre el modelo base `Qwen/Qwen2.5-Coder-7B-Instruct`. No es un modelo completo, sino un conjunto de pesos de bajo rango que especializan al modelo base en una tarea muy concreta: transformar una especificación confirmada de un acuerdo de servicios en un contrato escrow por hitos escrito en Solidity. El adaptador forma parte de un proyecto de curso (Columbia IEOR 4011, Team 8) y actua como sustituto local del modelo alojado que el proyecto usa como "Agent 2".
 
-No se trata de un modelo de proposito general ni de un modelo especializado en Solidity en sentido amplio: esta entrenado para un prompt y una interfaz concretos del proyecto, y produce una unica salida JSON con el formato `{"source": "<Solidity>"}`. El interes practico esta en que demuestra como un adaptador pequeno (0,2 GB de repositorio) puede convertir un modelo base de 7B que falla sistematicamente en una tarea estructurada en uno que la resuelve en 30 de 30 casos del conjunto de prueba del proyecto.
+La relevancia es acotada pero clara: el modelo base, sin ajuste, es incapaz de producir la salida JSON que el pipeline espera (0 de 30 respuestas aceptadas por el parser). El adaptador eleva esa cifra a 30 de 30 y consigue que 25 de 30 contratos compilen y validen en el primer intento dentro del conjunto de prueba sintetico. Es, por tanto, un ejemplo de especializacion estrecha mediante LoRA sobre un modelo de codigo de 7B, con un coste de entrenamiento muy bajo (unos 10 minutos en una L40S).
 
-El modelo base Qwen2.5-Coder-7B-Instruct es un transformer decoder-only de 7 mil millones de parametros de Alibaba Qwen, con licencia Apache 2.0. El adaptador hereda esa licencia y anade velocidad de entrenamiento (unos 10 minutos en una NVIDIA L40S) y bajo coste de despliegue, ya que se carga sobre el modelo base cuantizado en 4 bits.
+El tamano del repositorio es de 0,2 GB, coherente con un adaptador LoRA y no con un modelo completo. La licencia declarada es Apache 2.0, heredada del modelo base. El autor advierte explicitamente de que es un resultado de investigacion y de que los contratos generados no deben usarse con fondos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (QLoRA) sobre transformer decoder-only (Qwen2.5-Coder-7B-Instruct) |
-| Parametros totales | 7B en el modelo base; el adaptador LoRA anade un conjunto reducido de pesos de bajo rango (r=16) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | base en 4-bit NF4 con doble cuantizacion durante el entrenamiento; el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base se obtiene por separado |
+| Arquitectura | LoRA (Low-Rank Adaptation) sobre transformer decoder-only (Qwen2.5-Coder-7B-Instruct) |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | Base entrenado en 4-bit NF4 (QLoRA); el adaptador se distribuye en safetensors |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con QLoRA: el modelo base se carga en 4 bits (NF4) y se anaden matrices de bajo rango en los modulos de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). Los hiperparametros son rango 16, alpha 32, dropout 0,05, 3 epocas, tasa de aprendizaje 1e-4 con calentamiento lineal y decrecimiento lineal, 4 ejemplos por paso de optimizador y semilla 4011. El entrenamiento completo se ejecuto en una NVIDIA L40S en Modal durante aproximadamente 10 minutos, con un pico de memoria GPU de 10,1 GB. La perdida de validacion tras las epocas 1, 2 y 3 fue de 0,0440, 0,0392 y 0,0367 respectivamente.
+El adaptador se entrena con QLoRA sobre el modelo base cuantizado en 4-bit NF4. La configuracion de LoRA es rango 16, alpha 32 y dropout 0,05, aplicada a los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Se entrenan 3 epocas con tasa de aprendizaje 1e-4, calentamiento lineal y decrecimiento lineal, con 4 ejemplos por paso del optimizador y semilla 4011. El entrenamiento se ejecuto en una unica NVIDIA L40S en Modal, con una duracion aproximada de 10 minutos y un pico de memoria GPU de 10,1 GB.
 
-Los datos de entrenamiento son 109 ejemplos (13 de validacion) generados de forma sintetica a partir de semillas aleatorias fijas; ninguno proviene de acuerdos reales ni de codigo Solidity publico. Un modelo profesor (`gpt-5.6-luna`) redacto los contratos y solo se conservaron los que un validador independiente acepto (compilacion, Slither y pruebas de clausulas). Treinta de los 109 ejemplos son de reparacion: el prompt incluye un codigo fuente fallido y el informe del validador, y la respuesta es el codigo final correcto. El conjunto de prueba son 30 especificaciones sinteticas (15 v1 con aprobacion por hito y 15 v2 con periodo de revision) que no estan en el entrenamiento.
+Los datos de entrenamiento son 109 ejemplos y 13 de validacion, todos sinteticos y generados por un script con semillas fijas. Ningun dato proviene de acuerdos reales ni de codigo Solidity publico. Un modelo profesor (`gpt-5.6-luna`) redacto los contratos y un ejemplo solo se incluyo si el validador del proyecto lo aceptaba (compilacion, Slither y pruebas de clausulas). Treinta de los 109 ejemplos son de reparacion: el prompt contiene un fuente fallido y el informe del validador, y la respuesta es el fuente final correcto. La perdida de validacion tras las epocas 1, 2 y 3 fue de 0,0440, 0,0392 y 0,0367 respectivamente.
 
 ## Capacidades
 
-- Generacion de codigo Solidity para contratos de escrow por hitos a partir de una especificacion confirmada del proyecto.
-- Salida estructurada en JSON con el formato exacto `{"source": "<Solidity>"}`.
-- Reparacion de codigo a partir de un informe de validador (compilacion, Slither, pruebas de clausulas).
-- Seguimiento de una interfaz de contrato concreta definida en el prompt del proyecto.
-- Generacion de texto y conversacion (pipeline `text-generation`, tag `conversational`), heredadas del modelo base.
-- No es un modelo general de Solidity: fuera del prompt y la interfaz del proyecto no hay garantia de comportamiento.
+- Generacion de contratos escrow en Solidity a partir de una especificacion confirmada (partes, importes por hito y, opcionalmente, periodo de revision).
+- Produccion de salida estrictamente en formato JSON `{"source": "<Solidity>"}`, que es el contrato de interfaz que espera el pipeline del proyecto.
+- Reparacion de codigo a partir de un fuente fallido y del informe del validador (capacidad entrenada, aunque con limitaciones documentadas).
+- Generacion de codigo Solidity limitada al dominio escrow y a la interfaz del proyecto; no es un modelo general de Solidity.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso mas alla del bucle generate-validate-repair del proyecto.
+- Capacidad multilingue limitada al ingles.
+- No se documentan modos especiales (thinking, vision, audio).
 
 ## Casos de uso
 
-- Generacion de contratos de escrow en un pipeline de prototipado: el adaptador produce el codigo fuente Solidity a partir de una especificacion ya validada, y un validador independiente decide si el contrato es aceptable. Es adecuado porque el proyecto ya integra ese flujo generate-validate-repair.
-- Reparacion automatica de contratos fallidos: dado un codigo que no compila y el informe de Slither, el adaptador devuelve una version corregida. Util en un bucle de CI que ejecuta el validador tras cada intento.
-- Demostracion docente de fine-tuning con QLoRA: el repositorio incluye el procedimiento completo (datos, hiperparametros, hardware) y sirve como ejemplo reproducible de adaptacion de un modelo de 7B en menos de una hora.
-- Sustitucion local de un modelo alojado en un agente multi-paso: el proyecto expone un servidor (`finetune.serve`) que se puede apuntar con las variables `AGENT2_BASE_URL` y `AGENT2_MODEL`, eliminando la dependencia de un proveedor externo.
-- Investigacion sobre generacion de codigo estructurado: permite estudiar como un adaptador de bajo rango corrige fallos de formato (JSON mal escapado, bloques de codigo Markdown) del modelo base.
-- Evaluacion de validadores de contratos: al generar contratos sinteticos de forma controlada, sirve para probar herramientas de analisis estatico (Slither) y suites de pruebas de clausulas.
+- Generacion de contratos escrow en un pipeline de investigacion: el adaptador recibe la especificacion confirmada y devuelve el fuente Solidity en JSON, integrándose en el flujo generate-validate-repair del proyecto. Es adecuado porque esta entrenado exactamente para ese prompt y esa interfaz.
+- Prototipado de acuerdos de servicios por hitos: util para generar borradores de contratos escrow a partir de descripciones en lenguaje natural antes de una revision humana, dado que el modelo produce fuentes que compilan y pasan Slither en la mayoria de los casos sinteticos.
+- Evaluacion comparativa de tecnicas de ajuste: sirve como caso de estudio reproducible de QLoRA sobre un modelo de codigo de 7B, con datos sinteticos y un validador automatizado como criterio de aceptacion.
+- Reparacion asistida de codigo Solidity en un entorno controlado: el adaptador incorpora ejemplos de reparacion con informe de compilador y Slither, aunque el autor advierte de que no debe confiarse en el mecanismo de reparacion.
+- Docencia e investigacion en generacion de contratos inteligentes: el repositorio incluye codigo, datos y procedimiento, lo que permite reproducir el entrenamiento en una GPU consumer o profesional de gama media.
+- Despliegue local sin dependencia de un modelo alojado: sustituye al modelo hospedado de Agent 2 en el proyecto, lo que reduce costes y dependencias externas durante el desarrollo.
 
 ## Benchmarks y rendimiento
 
-Conjunto de prueba: 30 especificaciones sinteticas (15 v1, 15 v2), una ejecucion por modelo el 2026-12-02, flujo normal de Agent 2 (generar, validar y hasta 3 reparaciones).
+Conjunto de prueba sintetico: 30 especificaciones (15 v1 con aprobacion por hito, 15 v2 con periodo de revision). Cada especificacion ejecuta el flujo normal de Agent 2 (generar, validar y un maximo de 3 reparaciones), una ejecucion por modelo, el 2026-12-02.
 
-| Medida | Modelo base | Modelo base sin bloque de codigo | Este adaptador |
+| Medida | Modelo base | Base sin valla de codigo | Este adaptador |
 |---|---|---|---|
 | Respuesta aceptada por el parser | 0 de 30 | 2 de 30 | 30 de 30 |
 | Compila en el primer intento | 0 de 30 | 0 de 30 | 25 de 30 |
 | Validado en el primer intento | 0 de 30 | 0 de 30 | 25 de 30 |
 | Validado tras reparacion | 0 de 30 | 0 de 30 | 25 de 30 (v1 15 de 15, v2 10 de 15) |
-| Hallazgos bloqueantes de Slither | sin codigo fuente | 0 | 0 |
+| Hallazgos bloqueantes de Slither | sin fuente | 0 | 0 |
 
-Una ejecucion distinta en una RTX 5080 (2026-11-28) con los mismos datos y ajustes produjo 26 de 30, pero genero un adaptador diferente; las cifras de la tabla corresponden al adaptador de este repositorio.
+Resultados en casos reales de escrow:
+
+| Conjunto de prueba | Ejecuciones | Modelo base | Este adaptador |
+|---|---|---|---|
+| 16 acuerdos de servicio reales (split de desarrollo, 2026-12-03) | 16 casos x A/B/C x 1 | 0 de 48 | 48 de 48 |
+| 26 casos de escrow de Smart Invoice (split final congelado `eval-v1`) | Adaptador: 26 casos x A/B/C x 3; base: 26 casos x A/B/C x 1 | 0 de 78 | 234 de 234 |
+
+En los 26 casos finales, el adaptador supero todas las pruebas de puntuacion en el primer intento en cada ejecucion, con 0 rondas de reparacion. Cada ejecucion del modelo base se detuvo porque la respuesta no era el objeto JSON que el parser acepta; en un experimento separado se devolvio el error del parser al modelo base como retroalimentacion de reparacion (52 ejecuciones, 3 rondas cada una) sin obtener ninguna respuesta aceptada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el entrenamiento uso 10,1 GB de pico en 4-bit NF4; la inferencia con el adaptador y el base en 4 bits cabe en torno a 6-8 GB, aunque el dato exacto no esta en la informacion proporcionada.
-- GPU recomendadas: NVIDIA L40S (usada en entrenamiento), A100 o H100 para mayor throughput; RTX 5080 valida para entrenamiento segun el autor.
-- Cabe en GPU de consumo: si, con el base cuantizado en 4 bits (por ejemplo RTX 4090, RTX 5080 o superiores); no se especifica el minimo exacto.
-- Opciones de despliegue: `peft` + `transformers` con `BitsAndBytesConfig` (4-bit NF4), y el servidor del proyecto `python -m finetune.serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- El adaptador en si ocupa 0,2 GB; el modelo base Qwen2.5-Coder-7B-Instruct requiere aproximadamente 14-15 GB en FP16 y unos 4-5 GB en cuantizacion 4-bit.
+- Entrenamiento documentado: una NVIDIA L40S con pico de 10,1 GB de memoria GPU. Otra ejecucion en una RTX 5080 produjo un adaptador distinto con 26 de 30 aciertos.
+- Inferencia: cabe en GPUs consumer con al menos 8-12 GB de VRAM si se usa el modelo base cuantizado en 4-bit; en FP16 se recomienda una RTX 4090 (24 GB) o una A100/H100 para mayor throughput.
+- Opciones de despliegue: PEFT sobre transformers para cargar el adaptador; llama.cpp, Ollama o vLLM para servir el modelo base fusionado con el adaptador, segun el formato de pesos elegido.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Agent 2 escrow) | 7B base + LoRA r=16 | no disponible | 30 de 30 aceptados; 25 de 30 validados | apache-2.0 | Hugging Face |
-| Qwen2.5-Coder-7B-Instruct (base) | 7B | no disponible | 0 de 30 aceptados; 2 de 30 sin bloque de codigo | apache-2.0 | Hugging Face |
-| Qwen2.5-Coder-7B-Instruct con decodificacion guiada | 7B | no disponible | el autor indica que podria mejorar el resultado del base, sin cifras | apache-2.0 | Hugging Face |
+| Este adaptador (sobre Qwen2.5-Coder-7B-Instruct) | 7B base + LoRA r16 | No disponible | Escrow en Solidity, interfaz JSON concreta | Apache 2.0 | Hugging Face (38 descargas, 0 likes) |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | No disponible | Codigo general, instrucciones | Apache 2.0 | Hugging Face |
+| Adaptadores LoRA genericos de Solidity | No disponible | No disponible | Codigo Solidity general | Variable | Variable |
 
-No se dispone de datos de otros adaptadores o modelos especializados en Solidity en la informacion proporcionada para una comparacion cuantitativa.
+No se dispone de datos de benchmarks comparativos con otros adaptadores de Solidity en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Aviso explicito del autor: es un resultado de investigacion; no usar los contratos generados con fondos reales. Un contrato solo es correcto si el validador independiente del proyecto lo acepta.
-- Los 5 fallos del conjunto de prueba son todos especificaciones v2; cada codigo fallido usa un miembro inexistente (error de compilador 9582) y las 3 reparaciones no lo corrigieron.
+- Resultado de investigacion: el autor advierte explicitamente de que no deben usarse los contratos generados con fondos reales.
+- La correccion de un contrato solo se garantiza si el validador independiente del proyecto lo acepta; siempre hay que ejecutar el validador.
+- Las 5 fallas del conjunto sintetico son todas especificaciones v2 y corresponden a fuentes que leen `.length` de un mapping (error de compilador 9582); el prompt de reparacion contenia el mensaje exacto pero cada borrador de reparacion fue identico al anterior. No debe confiarse en la reparacion con este adaptador.
 - En los contratos v1, las partes y los importes son argumentos del constructor, por lo que un contrato v1 correcto depende poco de la especificacion; el 15 de 15 no debe interpretarse como habilidad general en Solidity.
-- Los datos de entrenamiento y de prueba son sinteticos y provienen de un unico generador; no se han medido resultados sobre acuerdos reales.
-- El profesor y los datos de entrenamiento provienen de un solo modelo; el adaptador puede copiar fallos del profesor que el validador no detecta.
-- El conjunto de prueba es pequeno y hay una sola ejecucion por modelo.
-- El adaptador esta entrenado solo para el prompt y la interfaz del proyecto; fuera de ese contexto no es un modelo general de Solidity.
-- Idioma: solo ingles (`en`); no se declara soporte multilingue.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; el propio flujo del proyecto exige validacion independiente.
+- El resultado del modelo base es fundamentalmente un problema de formato: en una muestra de tres respuestas, una vez escribio Solidity sin JSON y otra vez JSON con comillas sin escapar. Un servidor con decodificacion guiada podria mejorar el resultado del modelo base.
+- Los datos de entrenamiento son sinteticos y provienen de un unico generador; aunque los casos de la seccion 5.1 son reales, la entrada es la especificacion confirmada, no el acuerdo original.
+- El adaptador esta entrenado solo para el prompt y la interfaz del proyecto; no es un modelo general de Solidity.
+- Idioma limitado al ingles.
+- No se documentan sesgos especificos mas alla de los heredados del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nickzhu52/agent2-escrow-qwen2.5-coder-7b-lora
+- Repositorio en Hugging Face: https://huggingface.co/nickzhu52/agent2-escrow-qwen2.5-coder-7b-lora
 - Codigo, datos y procedimiento: https://github.com/qiaoyan11/Plain-language-to-smart-contracts (carpeta `finetune/`)
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct

@@ -5,9 +5,9 @@
   "author": "8bitniksis",
   "url": "https://huggingface.co/8bitniksis/Flower-1.36B-A0.3B-Instruct",
   "created_at": "2026-12-08T00:02:43.000Z",
-  "updated_at": "2026-12-08T00:25:00.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-08T02:13:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -23,6 +23,7 @@
     "en",
     "base_model:8bitniksis/Flower-1.36B-A0.3B-Base",
     "base_model:finetune:8bitniksis/Flower-1.36B-A0.3B-Base",
+    "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,

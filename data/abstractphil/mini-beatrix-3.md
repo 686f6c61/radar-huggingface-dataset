@@ -2,110 +2,94 @@
 
 ## Resumen
 
-mini-beatrix-3 es un modelo de lenguaje de 376 millones de parametros (377.229.665 segun los pesos en safetensors) desarrollado por AbstractPhil. Se trata del tercer escalon de la escalera "mini-beatrix", correspondiente a 32 bloques, y su peculiaridad principal es que opera directamente sobre bytes UTF-8 en crudo: no existe tokenizador, los `input_ids` son valores de byte entre 0 y 255 y el vocabulario efectivo es de 256 simbolos. El modelo se distribuye junto a un banco de adaptadores desmontables denominados "stage arms".
+mini-beatrix-3 es un modelo de lenguaje de 376 millones de parámetros desarrollado por AbstractPhil, publicado en Hugging Face bajo licencia CC BY-NC-SA 4.0. Se trata del escalón de 32 bloques de la familia "mini-beatrix", una línea de modelos experimentales que abandonan por completo la atención softmax sobre posiciones en favor de mecanismos de atención lineal basados en direcciones firmadas sobre "pizarras" (blackboards) de códigos aprendidos, denominados CausalSplatHUB.
 
-La arquitectura no utiliza atencion softmax sobre posiciones. En su lugar emplea un mecanismo propio llamado CausalSplatHUB, descrito como atencion lineal de direccionamiento con signo sobre "pizarras" (blackboards) de libro de codigo aprendido, mas un banco de expertos anclados en cada uno de los 32 bloques. El contexto es de 4096 tokens y el modelo se entreno sobre 64,4 mil millones de bytes durante 245.674 pasos, unas 295 horas en dos RTX 5090, con finalizacion el 5 de octubre de 2026.
+El modelo opera a nivel de byte: no utiliza tokenizador, sino que lee directamente bytes UTF-8 en crudo (vocabulario de 256 valores), lo que elimina cualquier dependencia de un vocabulario preentrenado. Fue entrenado sobre 64.400 millones de bytes durante 245.674 pasos, aproximadamente 295 horas en dos RTX 5090, con un currículo por etapas completado en octubre de 2026.
 
-Es relevante ahora porque explora una via alternativa a la atencion cuadratica clasica (estado de prefijo de tamano constante en lugar de cache KV creciente) y porque separa el nucleo congelado de los adaptadores de etapa, lo que permite consultar el modelo base o el modelo con "brazos" montados desde el mismo repositorio. Se publica bajo licencia MIT, solo en ingles y con codigo personalizado obligatorio (`trust_remote_code=True`).
+Su rasgo más distintivo es el sistema de "brazos" (arms): adaptadores desmontables entrenados sobre el núcleo congelado que restauran capacidades de etapas concretas del currículo (perspectiva, conceptos, reglas, aritmética) sin modificar los pesos del núcleo. El paquete incluye tanto el modelo desnudo como el modelo con los brazos montados, y el desmontaje restaura el estado original bit a bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 32 bloques con CausalSplatHUB (atencion lineal de direccionamiento con signo sobre pizarras de libro de codigo) y banco de expertos anclados; sin atencion softmax sobre posiciones |
-| Parametros totales | 377.229.665 (376M) |
-| Parametros activos | No disponible (3 expertos full-width de ff 1024 por bloque con despacho con signo; la model card no especifica enrutamiento disperso ni parametros activos) |
+| Arquitectura | Transformer de 32 bloques con atención lineal CausalSplatHUB (4 constelaciones x 64 anclas @ D=128 por bloque), sin softmax sobre posiciones; bancos de expertos anclados (3 expertos por bloque) |
+| Parametros totales | 377.229.665 |
+| Parametros activos | No aplica (no es MoE en el sentido convencional; los bancos anclados despachan 3 expertos por bloque con dispatch firmado) |
 | Longitud de contexto | 4096 |
-| Tipos de cuantizacion | No disponible (no se publican variantes GGUF, int8 ni int4; solo pesos safetensors del modelo y de los adaptadores) |
-| Idiomas soportados | Ingles (etiqueta `en`) |
-| Licencia | MIT |
-| Formato de pesos | safetensors con `custom_code` (requiere `trust_remote_code=True`) |
-
-Datos adicionales de configuracion: `d_model` 1024, 32 capas, 16 cabezas, embedding de trigramas de bytes, 4 constelaciones x 64 anclas con D=128 por bloque, escaneo troceado exacto con chunk 256, 3 expertos por bloque, doble cabeza (lectura lineal + lectura "aleph" con signo de 256 anclas a 256). Tamano del repositorio: 2,7 GB.
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | safetensors, con custom_code (requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 32 bloques de 1024 dimensiones y 16 cabezas que sustituye la atencion por producto punto escalado por un mecanismo de "hubs" en todos los bloques. Cada bloque contiene 4 constelaciones de 64 anclas con D=128, leidas mediante un escaneo troceado exacto (chunk 256) y compuestas por presupuesto: los numeradores y las masas de acuerdo se suman antes de una unica division, de modo que el calculo es reconstructivo y no comparativo, sin `argmax` ni `top-k`. La consecuencia estructural declarada es un estado de prefijo de tamano constante: cada capa codifica la secuencia sobre una pizarra direccionada de anchura fija en lugar de almacenar una cache. A esto se suman bancos anclados de 3 expertos full-width por bloque (ff 1024) con despacho con signo y salidas de experto inicializadas a cero, mas una doble cabeza compuesta por una lectura lineal y una lectura "aleph" con signo de 256 anclas a 256.
+La arquitectura prescinde de la atención softmax sobre posiciones. Cada uno de los 32 bloques contiene un hub CausalSplatHUB con 4 constelaciones de 64 anclas de dimensión 128, leídas mediante un escaneo por chunks exacto (tamaño 256) y compuestas por presupuesto: los numeradores y las masas de acuerdo se suman antes de una única división, de modo que la operación es reconstructiva y nunca comparativa (sin argmax ni top-k). El estado de prefijo es de tamaño constante: cada capa codifica la secuencia sobre una pizarra direccionada de ancho fijo en lugar de cachearla.
 
-El entrenamiento consumio 64,4 mil millones de bytes en 245.674 pasos (unas 295 horas en dos RTX 5090) mediante un curriculum por etapas que ensena nueve tipos de texto de forma sucesiva. No se menciona RLHF ni DPO; el ajuste descrito es de tipo curricular y posteriormente por adaptadores. La model card incluye un "toggle ledger" que mide en bits por byte (bpb) el coste de desactivar cada mecanismo en la ultima frontera antes del final y al final: los hubs aportan +5,86 y +6,41 bpb; la cabeza, +1,94 y +1,90; y los bancos, +3,40 en la primera medicion y +6,13 al final. La cabeza dual se ajusto al primer lote en el paso 0 (de 8,26 a 5,45 bpb en ese lote) para que funcionase desde el inicio.
+Cada bloque incorpora además un banco de 3 expertos de ancho completo (ff 1024) con dispatch firmado y salidas de experto que nacen en cero. La cabeza es dual: una lectura lineal más una lectura "aleph" firmada (256 anclas @ 256), ajustada al primer lote en el paso 0 para que funcione desde el inicio (mejora de 8,26 a 5,45 bpb en ese lote). El embedding es de trigramas de bytes sobre UTF-8 crudo.
 
-Los "stage arms" son adaptadores pequenos (el grupo `stages-1-4` suma 54,8M parametros) entrenados sobre el nucleo congelado. Se entrenaron como grupo: primero los de las etapas 1 y 2, que quedaron fijos, y despues los de las etapas 3 y 4 montados encima y entrenados en su presencia. El montaje y desmontaje es reversible: la model card afirma que desmontar restaura el modelo base bit a bit y que los pesos del nucleo son los mismos archivos en ambos estados.
+El entrenamiento cubrió 64.400 millones de bytes en 245.674 pasos (unas 295 horas en dos RTX 5090) mediante un currículo por etapas de nueve tipos de texto. El modelo card documenta un "toggle ledger" con el coste en bpb de desactivar cada mecanismo: los hubs aportan +5,86 y +6,41 bpb, la cabeza +1,94 y +1,90, y los bancos +3,40 en la frontera anterior al final. Los brazos de etapa se entrenaron sobre el núcleo congelado como grupos siempre activos, con 4.000 pasos por brazo y silenciamiento sobre el texto de las demás etapas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva a nivel de byte, sin tokenizador: la entrada son bytes UTF-8 crudos (0-255).
-- Razonamiento secuencial sobre texto de tipo "reglas si-entonces" con palabras inventadas, segun los conjuntos de evaluacion de la etapa 3.
-- Aritmetica de numeros pequenos expresada en texto (etapa 4).
-- Descripcion de conceptos, propiedades y diferencias entre objetos (etapa 2).
-- Reconstruccion de un mismo evento desde varias perspectivas: visto por una persona, dicho a esa persona o contado sobre ella (etapa 1).
-- Formato de chat propio integrado mediante el metodo `m.say(...)`.
-- Gestion de adaptadores en tiempo de ejecucion: `mount_arm("stages-1-4")`, `detach_arm()` y `m.arms()`, que devuelve las tablas de recetas y mediciones como datos.
-- Modo con brazos activados desde la primera llamada mediante el argumento `default_arm`.
-- No disponible: soporte de tool calling o function calling, capacidades de agente multi-paso, vision, audio, modo "thinking" explicito y capacidades multilingues mas alla del ingles. La model card no documenta ninguna de estas funciones.
+- Generación de texto a nivel de byte sobre UTF-8 crudo, sin tokenizador.
+- Razonamiento secuencial sobre reglas if-then con palabras inventadas (etapa 3 del currículo).
+- Aritmética pequeña expresada en texto (etapa 4).
+- Razonamiento conceptual: categorías, propiedades y diferencias entre objetos (etapa 2).
+- Reexpresión de eventos desde distintas perspectivas (etapa 1).
+- Brazos de etapa montables y desmontables en caliente, con restauración bit a bit del núcleo.
+- Brazo experimental para pies de foto de imágenes (noveno brazo, prototipo no predeterminado).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigacion sobre atencion lineal y estados de prefijo de tamano constante: el modelo permite medir experimentalmente el comportamiento de un transformer sin atencion softmax sobre posiciones y comparar su coste en bits por byte frente a arquitecturas convencionales de tamano similar.
-- Analisis de modelos byte-level: al no requerir tokenizador y operar sobre UTF-8 crudo, sirve para estudiar como se comporta el modelado de lenguaje sin sesgos de vocabulario ni problemas de tokens desconocidos en cadenas arbitrarias.
-- Experimentos de adaptadores desmontables: el patron de nucleo congelado mas brazos intercambiables es directamente reutilizable para probar tecnicas de personalizacion que deban ser reversibles bit a bit.
-- Generacion de texto en ingles de bajo coste en hardware de consumo: con 376M parametros, cabe en GPUs de gama media y permite iterar rapidamente en tareas de continuacion de texto y prototipado.
-- Evaluacion de aritmetica y razonamiento con reglas: los conjuntos de las etapas 3 y 4 (reglas si-entonces y aritmetica pequena) son utiles como banco de pruebas controlado para medir hasta que punto un modelo de este tamano sigue cadenas deductivas.
-- Docencia y divulgacion de arquitecturas alternativas: el repositorio incluye mediciones detalladas de ablacion (toggle ledger, tablas por brazo) que resultan utiles como material didactico sobre que aporta cada componente.
-- Replicacion de resultados: la model card reporta un segundo entrenamiento con otras semillas y mediciones comparables (0,048 / 0,121 / 0,222 / 0,338 bpb en los textos de etapa), lo que facilita la verificacion independiente de la receta.
+- Investigación en mecanismos de atención alternativos: el modelo sirve como banco de pruebas reproducible para estudiar atención lineal direccionada frente a softmax, con un toggle ledger que cuantifica la contribución de cada mecanismo en bpb.
+- Estudio de currículos por etapas: los brazos permiten aislar y reactivar el conocimiento de una etapa concreta sin reentrenar, útil para analizar olvido catastrófico y transferencia entre dominios.
+- Procesamiento de texto sin tokenizador: al leer bytes UTF-8 directamente, resulta adecuado para experimentos con alfabetos, codificaciones o ruido binario que romperían un vocabulario BPE convencional.
+- Evaluación de adaptadores desmontables: el patrón de montaje y desmontaje con verificación bit a bit es un caso de estudio para arquitecturas de adaptadores en producción con requisitos de reversibilidad.
+- Prototipado de tareas de razonamiento simbólico: las etapas de reglas y aritmética permiten probar si un modelo de 376M puede seguir cadenas if-then y operaciones numéricas simples en texto.
+- Docencia y divulgación: el tamaño contenido (377M) y la ausencia de tokenizador facilitan explicar atención, currículos y adaptadores en un entorno de dos GPU de consumo.
+- Generación de pies de foto (experimental): el noveno brazo permite explorar la transferencia de un núcleo de texto a descripción de imágenes, aunque es un prototipo no predeterminado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor reporta exclusivamente perdidas en bits por byte (bpb) y tasas de acierto en preguntas cortas de cada etapa. Se reproducen a continuacion tal cual.
+El modelo card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Sí reporta métricas internas en bits por byte (bpb) sobre textos de etapa y texto web retenido:
 
-Grupo `stages-1-4` (4 brazos, 54,8M parametros; dos semillas):
+| Medición | Brazos desactivados | Grupo stages-1-4 activado |
+|---|---|---|
+| Texto etapa 1 (perspectiva) | 0,554 bpb | 0,048 bpb |
+| Texto etapa 2 (concepto) | 0,721 bpb | 0,112 bpb |
+| Texto etapa 3 (reglas) | 0,930 bpb | 0,224 bpb |
+| Texto etapa 4 (aritmética) | 1,234 bpb | 0,338 bpb |
+| Texto web retenido | 0,951 bpb | +0,0017 bpb de degradación |
+| Media de sonda de nueve suites | 0,411 | 0,419 |
 
-| Brazo | Texto de etapa, brazos off -> grupo on (bpb) | Este brazo en solitario (bpb) | Items de etapa en su forma original, off -> grupo on | Items de etapa en forma nueva, off -> grupo on |
-|---|---|---|---|---|
-| `stages-1-4/s1_perspective` | 0,554 -> 0,048 | 0,052 | 55% -> 96% | 46% -> 48% |
-| `stages-1-4/s2_concept` | 0,721 -> 0,112 | 0,350 | 30% -> 98% | 68% -> 78% |
-| `stages-1-4/s3_rules` | 0,930 -> 0,224 | 0,824 | 16% -> 90% | 7% -> 30% |
-| `stages-1-4/s4_arith` | 1,234 -> 0,338 | 1,127 | 34% -> 61% | 24% -> 24% |
-
-Coste en texto web retenido al activar el grupo: +0,0017 bpb (limite fijado: +0,012). Media de la sonda de nueve suites: 0,411 con brazos off y 0,419 con el grupo on.
-
-| Montado | Etapa 1 | Etapa 2 | Etapa 3 | Etapa 4 | Texto web |
-|---|---|---|---|---|---|
-| Nada (brazos off) | 0,554 | 0,721 | 0,930 | 1,234 | 0,951 |
-| Solo `s1_perspective` | 0,053 | 0,239 | 0,509 | 0,723 | 0,952 |
-| Solo `s2_concept` | 0,527 | 0,350 | 0,619 | 0,880 | 0,952 |
-| Solo `s3_rules` | 0,554 | 0,724 | 0,824 | 1,234 | 0,951 |
-| Solo `s4_arith` | 0,553 | 0,721 | 0,928 | 1,127 | 0,951 |
-| Grupo completo | 0,048 | 0,112 | 0,224 | 0,338 | 0,952 |
-
-No hay datos comparativos frente a otros modelos en la informacion disponible, por lo que no es posible situar estas cifras en un ranking externo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32 los pesos ocupan aproximadamente 1,5 GB; en fp16/bf16, unos 0,75 GB. Con activaciones y contexto de 4096, una estimacion conservadora es de 3 a 6 GB en fp16, aunque la model card afirma que el estado de prefijo es de tamano constante por capa, por lo que el consumo no deberia crecer con la longitud de contexto del mismo modo que una cache KV tradicional.
-- GPU recomendadas: el entrenamiento se realizo en dos RTX 5090 (295 horas). Para inferencia, cualquier GPU con 6-8 GB o mas es suficiente en teoria: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100, con margen amplio en las tres ultimas.
-- Compatibilidad con GPU de consumo: si, el modelo esta pensado para caber en GPUs de consumo. Una RTX 4090 o una RTX 3090 lo alojan sin problema; en tarjetas de 8 GB es probable que funcione en fp16 aunque no hay mediciones publicadas.
-- Opciones de despliegue: no disponible. El repositorio incluye codigo personalizado (`custom_code`) y no se publican pesos GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI. El uso documentado es mediante `transformers` con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)`.
-- Latencia y throughput: no disponible. Al operar a nivel de byte, cada token de texto equivale a varios pasos de decodificacion (aproximadamente uno por byte), lo que penaliza el throughput medido en palabras por segundo frente a modelos con tokenizador BPE del mismo tamano de parametros.
+- VRAM estimada para inferencia: en fp16, unos 0,75 GB de pesos (377M parámetros) más el estado de prefijo de tamaño constante y las activaciones; en la práctica, por debajo de 2 GB para el modelo desnudo.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizó en dos RTX 5090, lo que indica que la inferencia cabe holgadamente en GPU de consumo.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: al requerir custom_code y trust_remote_code, la vía natural es transformers con AutoModelForCausalLM; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y la ausencia de tokenizador complica su integración en esos servidores.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la informacion proporcionada modelos directamente comparables: no existe en el material consultado ningun otro modelo byte-level de ~376M parametros con atencion lineal direccionada y banco de expertos por bloque. Los resultados de la busqueda web recibidos no guardan ninguna relacion con el modelo ni con el ambito tecnico. Por tanto, la comparativa se declara no disponible.
-
-A modo de referencia cualitativa, y solo sobre caracteristicas generales de la categoria de 300-500M parametros (datos no verificados en la informacion disponible y que deben confirmarse en las fuentes originales), este modelo se distingue por tres rasgos: vocabulario de 256 bytes sin tokenizador, ausencia total de atencion softmax sobre posiciones y distribucion de adaptadores de etapa en el mismo repositorio. Ninguna de esas caracteristicas se ha podido contrastar con cifras de rendimiento equivalentes.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma familia o con mecanismos de atención lineal direccionada a nivel de byte y tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo ingles. No hay evidencia de capacidades multilingues; el castellano y otros idiomas no estan soportados de forma declarada.
-- Escala de entrenamiento reducida: 64,4 mil millones de bytes es un volumen bajo para estandares actuales, lo que limita el conocimiento factual y la robustez fuera de los dominios del curriculum.
-- Riesgo de alucinacion: no se documentan resultados de factualidad ni mecanismos de mitigacion. En un modelo de 376M entrenado a nivel de byte y con datos limitados, la generacion de contenido incorrecto con apariencia plausible es esperable.
-- Sesgos: no se publica ninguna evaluacion de sesgos, toxicidad ni equidad. El corpus de entrenamiento no se describe en detalle (solo se mencionan nueve tipos de texto en un curriculum y "texto web").
-- Licencia: MIT, permisiva y apta para uso comercial, pero el modelo depende de codigo personalizado. Cargar pesos con `trust_remote_code=True` implica ejecutar codigo del repositorio: conviene auditar los archivos `.py` antes de usarlo en produccion.
-- Rendimiento de los brazos: las mejoras grandes en bits por byte se concentran en el texto propio de cada etapa; en formas nuevas de las mismas preguntas los incrementos son mucho menores (por ejemplo, 46% -> 48% en la etapa 1, o 7% -> 30% en la etapa 3), lo que indica poca generalizacion fuera del formato de entrenamiento.
-- El autor advierte que la lectura de los bancos al final (+6,13 bpb) casi duplica todas las anteriores y que esta siendo repetida antes de darse por valida: se trata de una medicion en revision, no consolidada.
-- Madurez del proyecto: 0 descargas y 0 "likes" en Hugging Face, sin benchmarks externos ni validacion por terceros. No se recomienda su uso en produccion sin evaluacion propia previa.
-- Coste de decodificacion: al ser byte-level, generar texto requiere muchos mas pasos de inferencia por palabra que un modelo con tokenizador, lo que encarece el despliegue en tareas de generacion larga.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y exige compartir bajo la misma licencia las obras derivadas.
+- Solo entrenado y evaluado en inglés; el soporte de otros idiomas no está documentado.
+- Contexto limitado a 4096 posiciones.
+- Riesgo de alucinación no cuantificado; no se publican evaluaciones de veracidad.
+- Requiere trust_remote_code, lo que implica ejecutar código del autor en el entorno de inferencia.
+- El brazo de pies de foto es un prototipo experimental y no el comportamiento predeterminado.
+- La lectura de los bancos al final del entrenamiento (+6,13 bpb) casi duplica las anteriores y el autor indica que está siendo replicada antes de confiar en ella.
+- El modelo es de investigación y escala pequeña (377M); su rendimiento en tareas abiertas no está validado con benchmarks estándar.
+- Sin tokenizador, la integración en stacks convencionales (pipelines, servidores de inferencia) requiere trabajo adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AbstractPhil/mini-beatrix-3
-- No se han encontrado en la busqueda web enlaces relevantes adicionales: ni paper, ni blog tecnico, ni repositorio de codigo independiente, ni demo asociados a este modelo.
+- Hugging Face: https://huggingface.co/AbstractPhil/mini-beatrix-3
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

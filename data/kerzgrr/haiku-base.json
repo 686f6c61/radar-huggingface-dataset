@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Définir les paramètres d’heure, de date et de fuseau horaire dans Windows",
-      "url": "https://support.microsoft.com/fr-fr/windows/experience/personalization/set-time-date-and-time-zone-settings-in-windows",
-      "snippet": "Les paramètres d’heure, de date, de fuseau horaire et d’heure d’été peuvent être configurés dans l’application Paramètres dans …"
-    },
-    {
-      "title": "Définir manuellement l'heure et le fuseau horaire sous Windows",
-      "url": "https://les-imprimantes.com/definir-manuellement-votre-heure-et-votre-fuseau-horaire-sous-windows/",
-      "snippet": "Jul 14, 2026 · Apprenez à définir manuellement votre heure et votre fuseau horaire sous Windows 11 et Windows 10 grâce à ce guide …"
-    },
-    {
-      "title": "Changer la date et le fuseau horaire sur votre ordinateur portable Windows",
-      "url": "https://fr.windows.day/?p=59521",
-      "snippet": "Cet article explique comment définir automatiquement et manuellement la date et le fuseau horaire sur votre PC Windows 10. …"
-    },
-    {
-      "title": "Comment régler manuellement l’heure et le fuseau horaire sous Windows …",
-      "url": "https://help.peacedoorball.blog/ca/comment-regler-manuellement-lheure-et-le-fuseau-horaire-sous-windows-11-10/",
-      "snippet": "May 14, 2026 · Dans Réglages > Heure et langue > Date et heure, repérez le menu déroulant Fuseau horaire et sélectionnez votre …"
-    },
-    {
-      "title": "Comment changer la date et l'heure sur Windows 11",
-      "url": "https://fr.windows.day/?p=77842",
-      "snippet": "Windows 11 vous permet d'ajuster manuellement les paramètres de date et d'heure, de désactiver la synchronisation automatique de …"
-    }
-  ]
+  "sources": []
 }

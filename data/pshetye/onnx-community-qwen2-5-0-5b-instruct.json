@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "pshetye/onnx-community-Qwen2.5-0.5B-Instruct",
+  "slug": "pshetye-onnx-community-qwen2-5-0-5b-instruct",
+  "author": "pshetye",
+  "url": "https://huggingface.co/pshetye/onnx-community-Qwen2.5-0.5B-Instruct",
+  "created_at": "2026-12-08T23:35:11.000Z",
+  "updated_at": "2026-12-08T23:35:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "qwen2",
+    "tinybench-mirror",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 483003582,
+  "storage_human": "483 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Facebook",
+      "url": "https://l.facebook.com/facebook/",
+      "snippet": "1 day ago · Filmmaker and creator Funke Akindele’s new film “The Four” tells a story about community, fellowship and banding …Read more"
+    }
+  ]
+}

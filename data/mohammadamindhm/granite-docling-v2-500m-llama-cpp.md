@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Granite Docling V2 500M es un modelo de comprensión y parseo de documentos desarrollado originalmente por IBM Research, publicado en Hugging Face como `ibm-granite/granite-docling-v2-500m`. La ficha que nos ocupa no es el modelo original, sino una conversión a formato GGUF realizada por el usuario MohammadAminDHM para su uso con `llama.cpp` a través del sistema `mtmd` (multimodal). El modelo resuelve el problema de convertir imágenes de páginas de documentos en representaciones estructuradas legibles por máquina, mediante un formato propietario de etiquetas denominado DocTag.
+Granite Docling V2 500M es un modelo multimodal de comprensión y parseo de documentos desarrollado originalmente por IBM Research. Convierte imágenes de páginas (PDFs, escaneos, capturas) en representación estructurada DocTag, incluyendo tablas en formato OTSL, fórmulas, listas y regiones de layout. Esta ficha describe la conversión a GGUF realizada por MohammadAminDHM para su uso con llama.cpp a través del backend mtmd (multimodal).
 
-Arquitectónicamente es un modelo multimodal imagen-texto de 500 millones de parámetros que combina un codificador visual de estilo SigLIP con un decodificador de lenguaje de 28 capas y dimensión oculta de 1024. Su vocabulario es de 133.800 tokens y está especializado en inglés. La relevancia actual radica en que permite ejecutar parseo de documentos en hardware modesto, incluyendo GPU de consumo, gracias a la cuantización Q4_K_M que reduce el modelo de texto a unos 265 MB.
+El modelo base combina un codificador visual de estilo SigLIP de 12 capas con tres tomas deepstack y un decodificador transformer de 28 capas, 1024 dimensiones ocultas y un vocabulario de 133.800 tokens. Aunque el nombre comercial indica 500M, los tensores safetensors del checkpoint real suman 386.630.656 parámetros. El contexto y los datos exactos de entrenamiento no están disponibles en la información proporcionada.
 
-Esta conversión concreta tiene una limitación importante: el soporte de arquitectura para este modelo en `llama.cpp` reside en un pull request abierto (ggml-org/llama.cpp#33607) y no forma parte de una release estable. La versión estándar de Ollama no carga esta arquitectura.
+La relevancia de esta conversión es práctica: permite ejecutar un parser de documentos especializado en hardware modesto mediante llama.cpp, con cuantizaciones desde F16 hasta Q3_K_M. No obstante, requiere una build específica de llama.cpp (PR #33607) que aún no forma parte de una release upstream, y la versión estándar de Ollama no carga esta arquitectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal imagen-texto: torre visual SigLIP-style (12 capas) + decodificador transformer de 28 capas |
-| Parametros totales | 500 millones (modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16 y Q4_K_M (texto); proyector mmproj solo en F16 |
-| Idiomas soportados | Ingles (segun model card); verificado ademas con una pagina en persa (RTL) |
+| Arquitectura | Transformer multimodal: torre visual SigLIP de 12 capas con deepstack taps [3, 7, 10] + decodificador de 28 capas, 1024 hidden, vocab 133800 |
+| Parametros totales | 386.630.656 (safetensors del checkpoint base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M (texto); mmproj solo en F16 |
+| Idiomas soportados | en (la model card reporta salida coherente también en una página en persa RTL) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto y mmproj por separado) |
+| Formato de pesos | GGUF (texto + mmproj separados); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un codificador visual de 12 capas de estilo SigLIP con tres tomas deepstack en las capas [3, 7, 10], y dos rutas de conector (coarse y fine) que producen distintos números de tokens por tile de 512 px: la ruta coarse genera 64 tokens por tile (factor de escala 4) y la ruta fine genera 256 tokens por tile (factor de escala 2). El decodificador de texto tiene 28 capas, dimensión oculta de 1024 y un vocabulario de 133.800 tokens, con un `embedding_multiplier = 12` plegado en los embeddings de imagen.
+El modelo sigue un esquema image-text-to-text. El codificador visual es una torre de 12 capas de estilo SigLIP con tres tomas deepstack en las capas 3, 7 y 10, que alimentan tanto el flujo base como tres flujos auxiliares al decodificador. El proyector dispone de dos rutas de conector: coarse (factor de escala 4, 64 tokens por tile de 512 px, por defecto) y fine (factor de escala 2, 256 tokens por tile, activada con `--fine-route`). El checkpoint original incluye además un enrutador de densidad que predice la ruta en inferencia, pero es una heurística de tiling fuera del forward pass y no se incluye en los GGUF.
 
-La conversión a GGUF se realizó con el conversor del PR #33607 (`conversion/granite.py`). No se incluyen las cabezas de decodificación especulativa `mtp.*` ni los tensores `model.density_router.*`. El modelo original tampoco carga las claves `mtp.*` (están en `_keys_to_ignore_on_load_unexpected`). El checkpoint original incluye un enrutador de densidad que predice la ruta en tiempo de inferencia, pero es una heurística de tiling que no forma parte del forward pass y no se incluye en estos GGUF, por lo que la ruta debe seleccionarse explícitamente con el flag `--fine-route`. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset.
+El decodificador tiene 28 capas, 1024 dimensiones ocultas y un multiplicador de embedding de 12 plegado en los embeddings de imagen. La conversión excluye las cabeceras de decodificación especulativa `mtp.*` (el modelo de referencia tampoco las carga) y los tensores `model.density_router.*`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Parseo de documentos: convierte imágenes de páginas en salida estructurada DocTag.
-- Soporte de los modos de prompt `<doclang>`, `<doctag>` y `<otsl>` (este último orientado a tablas).
-- Comprensión de tablas mediante el formato OTSL.
-- Procesamiento de documentos con escritura no latina, incluyendo páginas en persa con dirección RTL (verificado por el autor de la conversión).
-- Dos rutas de conector seleccionables (coarse y fine) para equilibrar coste computacional y detalle.
-- Capacidad multimodal imagen-texto a través de `mtmd` en `llama.cpp`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni audio.
+- Parseo de documentos a formato DocTag: extracción estructurada de texto, títulos, listas y regiones de layout a partir de imágenes de página.
+- Reconocimiento de tablas en formato OTSL, además de DocTag.
+- Procesamiento de fórmulas y elementos tipográficos dentro del documento.
+- Entrada multimodal imagen-texto mediante el proyector mmproj emparejado con el modelo de texto.
+- Dos rutas de conector seleccionables (coarse y fine) que permiten equilibrar coste de tokens y detalle.
+- Soporte de páginas con escritura RTL verificada en pruebas del autor (página en persa).
+- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
+- Capacidad multilingüe limitada: el tag de idioma oficial es solo inglés, aunque la verificación menciona una página en persa.
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos: el modelo procesa imágenes de páginas escaneadas y emite DocTag estructurado, lo que permite indexar y buscar contenido en repositorios documentales sin OCR tradicional ni reglas heurísticas.
-- Extracción de tablas financieras: con el modo `<otsl>` convierte tablas de balances e informes en una representación estructurada apta para su carga en bases de datos o hojas de cálculo.
-- Pipeline de ingesta documental en servidor: mediante `llama-server` con `LLAMA_ARG_FINE_ROUTE=1` se puede desplegar un servicio HTTP que reciba imágenes y devuelva DocTag, integrándose en flujos ETL.
-- Procesamiento en hardware de consumo: la cuantización Q4_K_M (265 MB de modelo de texto más 347 MB de proyector) permite ejecutar el modelo en portátiles y equipos sin GPU dedicada, útil para prototipado y pruebas locales.
-- Análisis de documentos multilingües con escritura RTL: la verificación con una página en persa sugiere utilidad en corpus que mezclan escrituras latinas y no latinas, aunque el soporte declarado es solo inglés.
-- Extracción de estructura para RAG: la salida DocTag puede alimentar un pipeline de recuperación aumentada, convirtiendo páginas en fragmentos estructurados con jerarquía preservada.
-- Verificación de conversiones y control de calidad: los hashes SHA-256 publicados y la comparación de embeddings con la referencia HF (similitud coseno ~1.000000) permiten validar despliegues en producción.
+- Digitalización de facturas y albaranes: se envía la imagen de cada página al modelo con el prompt `<doclang>` y se obtiene DocTag estructurado que un pipeline posterior puede convertir a JSON o CSV para sistemas de contabilidad.
+- Extracción de tablas financieras: el soporte nativo de OTSL permite recuperar la estructura de tablas de balances e informes anuales sin post-procesado geométrico complejo.
+- Ingesta de documentación técnica para RAG: el modelo convierte manuales y especificaciones escaneadas en texto estructurado que alimenta un índice vectorial, con la ruta fine activada para páginas densas.
+- Archivística y preservación digital: procesamiento por lotes en CPU con cuantización Q5_K_M o Q6_K para generar capas de texto buscable sobre fondos escaneados, sin necesidad de GPU.
+- Automatización de back office en hardware modesto: al caber en cuantizaciones de ~240-420 MB, se puede desplegar en servidores sin GPU o en estaciones de trabajo convencionales mediante llama.cpp.
+- Preprocesado de contratos y expedientes: la ruta coarse por defecto reduce el coste de tokens por página (64 por tile) y acelera el triaje inicial de grandes volúmenes documentales antes de un análisis más fino.
+- Verificación de layout en pipelines de OCR: el modelo puede actuar como segunda etapa que valida y estructura la salida de un OCR clásico, detectando tablas y regiones que el OCR lineal pierde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una verificación de fidelidad: los embeddings finales que alimentan al decodificador coinciden con la referencia de Hugging Face para ambas rutas (coarse `64 x 4096` y fine `256 x 4096`), con similitud coseno de ~1.000000 en el flujo base y en los tres flujos deepstack.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta verificaciones de ingeniería: las embeddings finales del decodificador coinciden con la referencia de Hugging Face para ambas rutas (coarse 64 x 4096 y fine 256 x 4096, con similitud coseno ~1.000000 en el flujo base y los tres deepstack), y en pruebas de humo en CPU las cuantizaciones Q8_0, Q6_K y Q5_K_M reprodujeron exactamente el texto de respuesta de F16, mientras que Q3_K_M difirió. El propio autor advierte que esto no es un benchmark de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo de texto en Q4_K_M ocupa 265.754.112 bytes (~254 MB) y el proyector F16 347.105.600 bytes (~331 MB), lo que suma unos 585 MB en disco; en VRAM hay que añadir la caché KV y los buffers de inferencia.
-- El modelo de texto en F16 ocupa 777.612.992 bytes (~742 MB), más el proyector F16 (~331 MB).
-- Cabe holgadamente en cualquier GPU de consumo con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.), y también en CPU.
-- GPU recomendadas para producción: no se especifican; por tamaño, cualquier GPU moderna es suficiente. Para lotes grandes se puede usar A100 o H100, aunque el cuello de botella será el preprocesado de imagen, no el modelo.
-- Opciones de despliegue: `llama-mtmd-cli` para CLI y `llama-server` con `LLAMA_ARG_FINE_ROUTE=1` para servidor. Requiere una build de `llama.cpp` del PR #33607 o posterior a su merge. La versión estándar de Ollama no carga esta arquitectura.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo de texto en Q4_K_M ocupa 265.754.112 bytes (~254 MB) y el mmproj F16 347.105.600 bytes (~331 MB); en total, menos de 1 GB para la pareja completa en Q4_K_M. En F16, el texto son ~742 MB y el conjunto ronda 1,1 GB.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o más de VRAM es suficiente; no se requiere A100 ni H100. El modelo está pensado para ejecución en CPU.
+- Cabe en GPU consumer: sí, en cualquier RTX de gama media o superior, e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp mediante `llama-mtmd-cli` o el servidor con `LLAMA_ARG_FINE_ROUTE=1`; requiere una build del PR #33607 o posterior a su merge. La release estándar de Ollama no carga esta arquitectura; el autor probó una build personalizada de Ollama.
+- Latencia y throughput: no disponibles. Solo se documenta que las pruebas de humo se ejecutaron en CPU con una página por variante.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Granite Docling V2 500M (esta conversion) | 500 M | No disponible | Apache 2.0 | GGUF | Requiere build de llama.cpp con PR #33607 |
-| ibm-granite/granite-docling-v2-500m (original) | 500 M | No disponible | Apache 2.0 | Safetensors (HF) | Referencia oficial, incluye enrutador de densidad y cabezas mtp |
-| Otros parsers de documentos open source | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Granite Docling V2 500M (esta conversión) | 386,6 M | no disponible | Parseo de documentos a DocTag/OTSL | Apache 2.0 | GGUF vía llama.cpp (PR #33607) |
+| ibm-granite/granite-docling-v2-500m | 386,6 M | no disponible | Modelo base de referencia | Apache 2.0 | safetensors en Hugging Face |
+| Otros parsers de documentos open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada que permitan una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Soporte de arquitectura no upstream: el modelo solo carga con una build de `llama.cpp` del PR #33607 o posterior a su merge; la release estándar de Ollama no lo soporta.
-- El enrutador de densidad del checkpoint original no se incluye en estos GGUF, por lo que la ruta coarse/fine debe elegirse manualmente con `--fine-route`.
-- No se incluyen las cabezas de decodificación especulativa `mtp.*`, por lo que no se aprovecha esa aceleración.
-- El proyector debe mantenerse en F16; el autor advierte que no se recomienda cuantizar a baja precisión los mergers deepstack.
-- Idioma declarado: solo inglés. El uso con otras escrituras (persa RTL) está verificado anecdóticamente pero no soportado oficialmente.
-- Riesgo de alucinación en la estructura DocTag: al ser un modelo generativo, puede omitir o inventar etiquetas en documentos complejos o de baja calidad.
-- No se documentan sesgos específicos, pero al estar entrenado principalmente en inglés puede degradarse con documentos en otras lenguas o con tipografías no latinas.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y términos del modelo base original de IBM.
-- El repositorio de la conversión tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria extensa.
+- Requiere una build específica de llama.cpp (PR #33607); las releases upstream y la versión estándar de Ollama no soportan esta arquitectura, lo que complica el despliegue en producción.
+- El enrutador de densidad del checkpoint original no está incluido en los GGUF: la ruta coarse o fine debe elegirse manualmente con `--fine-route`.
+- Las cabeceras de decodificación especulativa `mtp.*` no se incluyen, por lo que no hay aceleración por decodificación especulativa en esta conversión.
+- La cuantización Q3_K_M produjo salidas distintas de F16 en las pruebas del autor; para calidad estructural de DocTag se recomienda Q5_K_M o superior.
+- El proyector debe mantenerse en F16; el autor desaconseja cuantizar a baja precisión los mergers deepstack.
+- Idioma oficial solo inglés; el rendimiento en otros idiomas (incluido el castellano) no está validado más allá de una prueba anecdótica en persa.
+- Riesgo de alucinación en la estructura generada: no se han publicado métricas de fidelidad de DocTag frente al documento original.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado predominantemente en inglés puede degradarse en documentos con tipografía o idiomas no vistos.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia de una build no upstream de llama.cpp traslada el riesgo de mantenimiento al integrador.
 
 ## Enlaces
 
-- Conversión GGUF: https://huggingface.co/MohammadAminDHM/granite-docling-v2-500m-llama.cpp
+- Repositorio GGUF: https://huggingface.co/MohammadAminDHM/granite-docling-v2-500m-llama.cpp
 - Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-500m
 - Pull request de soporte en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33607
 - Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

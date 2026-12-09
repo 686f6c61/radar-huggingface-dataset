@@ -2,88 +2,82 @@
 
 ## Resumen
 
-turboderp/Ling-3.1-flash-exl3 es un repositorio de cuantizaciones en formato EXL3 del modelo inclusionAI/Ling-3.1-flash, publicado por el usuario turboderp, autor del motor de inferencia ExLlamaV3 (cuyo formato de pesos es precisamente EXL3). No se trata por tanto de un modelo entrenado desde cero, sino de una version comprimida del modelo base de InclusionAI, pensada para reducir el consumo de VRAM y hacer viable su despliegue en GPUs de gama de consumo.
+Ling-3.1-flash-exl3 es una colección de cuantizaciones EXL3 del modelo Ling-3.1-flash, desarrollado originalmente por inclusionAI. La ficha corresponde al trabajo de cuantización publicado por turboderp, creador de ExLlamaV3, no al modelo original. El repositorio contiene pesos comprimidos en tres tasas de bits (2,10, 2,60 y 3,10 bits por peso) pensados para su uso con ExLlamaV3, la librería de inferencia optimizada para GPU de consumo.
 
-El repositorio es muy reciente (creado el 15 de octubre y actualizado el 16 de octubre de 2026) y, en el momento de redactar esta ficha, acumula 0 descargas y 0 likes. La unica cuantizacion publicada es la de 2,10 bits por peso (2.10 bpw); la propia model card indica que se anadiran mas bitrates y cuantizaciones autocalibradas, asi como resultados de benchmark, mas adelante. La licencia declarada es MIT.
+El modelo base Ling-3.1-flash es un modelo de generación de texto de la familia Ling de inclusionAI. La información disponible en esta ficha no incluye detalles sobre su arquitectura, número de parámetros ni longitud de contexto, por lo que esos datos se marcan como no disponibles. El interés de esta publicación es práctico: permite ejecutar un modelo de gran tamaño en hardware más modesto gracias a la cuantización de muy baja precisión que ofrece EXL3.
 
-Su relevancia actual es operativa mas que cientifica: para quien quiera ejecutar Ling-3.1-flash en local con un presupuesto de VRAM muy ajustado, esta es la via de cuantizacion agresiva disponible, a cambio de exigir una version concreta del runtime (ExLlamaV3 v1.6.3 o la rama `dev`). La informacion publicada en este repositorio no incluye especificaciones del modelo base (arquitectura, numero de parametros, contexto o idiomas), por lo que esos datos hay que consultarlos en la model card de inclusionAI/Ling-3.1-flash.
+El repositorio tiene un tamaño de 566,9 GB, lo que sugiere que el modelo base es de escala grande (probablemente en el rango de cientos de miles de millones de parámetros, aunque no se confirma). La licencia MIT del modelo base se mantiene en la cuantización. La relevancia actual radica en la posibilidad de desplegar modelos de gran escala con requisitos de VRAM reducidos mediante EXL3.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio solo documenta el proceso de cuantizacion del modelo base inclusionAI/Ling-3.1-flash) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base: inclusionAI/Ling-3.1-flash) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (formato propio de ExLlamaV3); publicado solo 2,10 bits por peso (2.10 bpw) |
+| Tipos de cuantización | EXL3 a 2,10, 2,60 y 3,10 bits por peso |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | EXL3 (ExLlamaV3); requiere ExLlamaV3 v1.6.3 o rama `dev` |
+| Formato de pesos | EXL3 (requiere ExLlamaV3 v1.6.3 o rama dev) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no describe la arquitectura del modelo subyacente ni su proceso de entrenamiento. Se limita a declarar que se trata de cuantizaciones EXL3 de inclusionAI/Ling-3.1-flash, con `base_model_relation: quantized` y `quantized_by: turboderp`. Cualquier afirmacion sobre si el modelo base es un transformer denso, un MoE o una arquitectura hibrida, sobre el numero de tokens de entrenamiento o sobre si hubo RLHF o DPO queda fuera de la informacion proporcionada y debe verificarse en la model card del modelo base.
+No se dispone de información sobre la arquitectura del modelo base Ling-3.1-flash en la documentación proporcionada. La model card de esta publicación se limita a describir el proceso de cuantización EXL3 y las tasas de bits disponibles, sin detallar la arquitectura subyacente, los datos de entrenamiento ni si hubo fases de RLHF o DPO.
 
-Lo unico especifico del proceso de cuantizacion que consta es el formato: EXL3, el esquema de cuantizacion de ExLlamaV3, aplicado a un bitrate de 2,10 bits por peso. La model card menciona ademas que habra cuantizaciones autocalibradas ("self-calibrated quants"), lo que indica que el proceso de calibracion seguira iterando y que pueden aparecer nuevas versiones en el mismo repositorio (ramas o revisiones por bitrate, como la rama `2.10bpw` que ya existe).
+La innovación técnica de esta publicación es la propia cuantización EXL3, un esquema de compresión de pesos desarrollado por turboderp que permite reducir la precisión de los pesos a valores tan bajos como 2,10 bits por peso manteniendo una calidad razonable, medida mediante divergencia KL (KLD). La model card incluye una gráfica de KLD que compara las distintas tasas de bits, aunque no se proporcionan los valores numéricos en el texto.
 
 ## Capacidades
 
-- Las capacidades funcionales dependen integramente del modelo base inclusionAI/Ling-3.1-flash, no documentadas en este repositorio.
-- Por la etiqueta del pipeline (`text-generation`), el uso previsto es la generacion de texto.
-- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- No se documenta el conjunto de idiomas soportados.
-- La unica capacidad verificable de este artefacto es la de servir pesos EXL3 ejecutables en ExLlamaV3 v1.6.3 o superior (rama `dev`).
+- Generación de texto: el modelo base está etiquetado como text-generation.
+- Las capacidades específicas del modelo base (razonamiento, código, matemáticas, visión, tool calling, agentes, multilingüismo) no están documentadas en la información disponible.
+- No se confirma soporte de function calling ni de modos de razonamiento extendido.
+- La cuantización EXL3 preserva las capacidades del modelo base en la medida en que la compresión lo permite; a 2,10 bits por peso es esperable cierta degradación de calidad respecto al modelo original.
 
 ## Casos de uso
 
-- Inferencia local en GPU de gama de consumo: el objetivo declarado de una cuantizacion a 2,10 bpw es reducir el espacio en VRAM, de modo que el modelo base pueda cargarse en tarjetas donde su version sin cuantizar no cabria.
-- Despliegue en estaciones de trabajo con una sola GPU: ExLlamaV3 esta pensado para inferencia en GPU con CUDA; usar este repositorio permite servir el modelo con un unico acelerador en lugar de repartirlo entre varios.
-- Prototipado y evaluacion rapida de Ling-3.1-flash: al ocupar menos memoria, el ciclo de carga y prueba es mas rapido, lo que facilita comparar el comportamiento del modelo antes de decidir si merece la pena desplegar pesos de mayor precision.
-- Generacion de texto por lotes con requisitos de memoria estrictos: el formato EXL3 permite mantener varias instancias o un lote grande dentro de una VRAM limitada, a costa de perder precision frente al modelo original.
-- Experimentacion en investigacion sobre cuantizacion agresiva: el repositorio sirve como referencia para medir el impacto de 2,10 bpw en la calidad de salida de Ling-3.1-flash, especialmente cuando se publiquen los benchmarks anunciados.
-- Despliegue en entornos con restricciones de licencia permisivas: la licencia MIT del repositorio facilita la integracion en productos propios, siempre que se respete la licencia del modelo base.
-- Pruebas de regresion de la propia herramienta ExLlamaV3: este repositorio puede usarse como caso de prueba de compatibilidad de la version v1.6.3 con modelos de la familia Ling.
+- Despliegue en GPU de consumo: gracias a las cuantizaciones de 2,10 a 3,10 bits por peso, es posible cargar un modelo de gran escala en tarjetas con VRAM limitada usando ExLlamaV3, algo inviable con los pesos originales.
+- Inferencia de baja latencia en local: ExLlamaV3 está optimizado para GPU, por lo que este formato es adecuado para prototipos y pruebas de generación de texto en estaciones de trabajo con una o varias GPU.
+- Evaluación comparativa de cuantizaciones: los tres niveles de bits permiten medir el compromiso entre calidad (KLD) y uso de memoria para elegir el punto óptimo en una aplicación concreta.
+- Investigación sobre compresión de modelos: útil para estudiar el impacto de la cuantización agresiva en las capacidades del modelo base.
+- Servicio de generación de texto autoalojado: con la licencia MIT, se puede integrar en servicios internos sin restricciones de uso comercial.
+- Experimentación con modelos de gran escala en entornos con presupuesto de hardware ajustado, sustituyendo el modelo completo por una versión cuantizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente anticipa que se publicaran ("benchmark, more bitrates and self-calibrated quants to follow"), sin cifras concretas de MMLU, HumanEval, GSM8K ni de ningun otro conjunto de evaluacion, ni tampoco de perplejidad frente al modelo sin cuantizar.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente una gráfica de divergencia KL por tasa de bits, sin valores numéricos en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No puede calcularse sin conocer el numero de parametros del modelo base, dato que no aparece en la informacion proporcionada. Como referencia metodologica, el peso de los pesos en memoria es aproximadamente (parametros totales x 2,10 / 8) bytes, a lo que hay que sumar la cache KV y el overhead del runtime.
-- GPU recomendadas: no disponible, por la misma razon. ExLlamaV3 es un motor orientado a GPU NVIDIA con CUDA.
-- Compatibilidad con GPU de consumo: no verificable con los datos disponibles; el proposito declarado de la cuantizacion a 2,10 bpw es precisamente acercar el modelo a ese segmento.
-- Opciones de despliegue: exclusivamente ExLlamaV3 (version v1.6.3 o rama `dev`), segun la propia model card. El formato EXL3 no es compatible con llama.cpp, Ollama, vLLM ni TGI segun la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- Software: ExLlamaV3 v1.6.3 o la rama `dev` es obligatorio; otras librerías (llama.cpp, vLLM, TGI, Ollama) no soportan el formato EXL3.
+- VRAM estimada: depende del número de parámetros del modelo base, que no se confirma. El repositorio completo ocupa 566,9 GB, pero cada rama de cuantización contiene solo una tasa de bits; a 2,10 bpw el peso en VRAM sería aproximadamente una cuarta parte del tamaño en fp16 del modelo base.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, es probable que requiera múltiples GPU de datacenter (A100, H100) o configuraciones multi-GPU, aunque no se confirma.
+- GPU de consumo: la viabilidad en RTX 4090 u otras tarjetas consumer depende del tamaño real del modelo base; no se puede afirmar sin ese dato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa natural de un repositorio de cuantizacion es contra el modelo sin cuantizar y contra otras cuantizaciones del mismo modelo base. Los valores no documentados se marcan como no disponibles.
-
-| Alternativa | Formato | Bits por peso | Runtime | Licencia | Disponibilidad en la informacion |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.1-flash-exl3 (este repositorio) | EXL3 | 2,10 | ExLlamaV3 v1.6.3 / `dev` | MIT | publicado (rama `2.10bpw`) |
-| Ling-3.1-flash (modelo base) | no disponible | no disponible (sin cuantizar) | no disponible | no disponible en esta ficha | referenciado como `base_model` |
-| Otros bitrates EXL3 del mismo modelo | EXL3 | no disponible | ExLlamaV3 v1.6.3 / `dev` | MIT (previsible, no confirmado) | anunciados, no publicados |
-| Otras cuantizaciones del mismo modelo (GGUF, AWQ, GPTQ, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ling-3.1-flash-exl3 (esta ficha) | no disponible | no disponible | EXL3 2,10-3,10 bpw | MIT | Hugging Face |
+| Ling-3.1-flash (original) | no disponible | no disponible | fp16/bf16 | MIT | Hugging Face |
+| Otras cuantizaciones del mismo base (GGUF, AWQ, etc.) | no disponible | no disponible | variable | MIT | no disponible en la información |
+
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de version: la model card exige ExLlamaV3 v1.6.3 o la rama `dev`. Versiones anteriores no cargaran los pesos, lo que es un riesgo de mantenimiento en produccion.
-- Formato no portable: EXL3 no es un formato estandar y no se puede cargar con llama.cpp, Ollama, vLLM ni TGI segun la informacion disponible, lo que limita la eleccion de infraestructura.
-- Perdida de calidad no cuantificada: al no haber benchmarks publicados, se desconoce cuanto degrada la cuantizacion a 2,10 bpw el comportamiento del modelo base. Un bitrate tan bajo es agresivo y suele afectar mas al razonamiento y a las tareas de codigo que a la generacion de texto general.
-- Riesgo de alucinacion: no cuantificado ni documentado en la informacion disponible; la cuantizacion agresiva puede acentuarlo, pero no hay datos que lo confirmen.
-- Sesgos: no documentados en la informacion disponible.
-- Idiomas y contexto: no documentados en este repositorio; hay que consultar la model card del modelo base.
-- Licencia: el repositorio declara MIT, pero el uso comercial y las condiciones finales dependen tambien de la licencia del modelo base inclusionAI/Ling-3.1-flash, que no se detalla aqui.
-- Madurez: repositorio con 0 descargas y 0 likes, actualizado por ultima vez el 16 de octubre de 2026, con benchmarks y bitrates adicionales pendientes de publicacion. No es un artefacto con historial de uso en produccion.
-- Verificacion de integridad: conviene comprobar el hash de los archivos descargados, ya que el repositorio no documenta sumas de verificacion en la informacion proporcionada.
+- La cuantización a 2,10 bits por peso puede degradar la calidad respecto al modelo original; la model card solo ofrece una gráfica de KLD sin cifras.
+- Requiere ExLlamaV3 v1.6.3 o rama `dev`; no es compatible con otras herramientas de inferencia habituales.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas del modelo base en la información disponible.
+- El repositorio es grande (566,9 GB) y contiene varias ramas; conviene descargar solo la rama de la tasa de bits deseada.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base original.
+- No hay garantías de soporte a largo plazo para la rama `dev` de ExLlamaV3.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/turboderp/Ling-3.1-flash-exl3
-- Rama de la cuantizacion de 2,10 bpw: https://huggingface.co/turboderp/Ling-3.1-flash-exl3/tree/2.10bpw
+- Repositorio de la cuantización: https://huggingface.co/turboderp/Ling-3.1-flash-exl3
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.1-flash
-
-Nota: la busqueda web realizada no devolvio resultados tecnicos relevantes sobre el modelo; los unicos enlaces utiles son los de Hugging Face listados arriba. No se dispone de enlaces a papers, blogs, repositorios de codigo o demos en la informacion proporcionada.
+- Rama 2,10 bpw: https://huggingface.co/turboderp/Ling-3.1-flash-exl3/tree/2.10bpw
+- Rama 2,60 bpw: https://huggingface.co/turboderp/Ling-3.1-flash-exl3/tree/2.60bpw
+- Rama 3,10 bpw: https://huggingface.co/turboderp/Ling-3.1-flash-exl3/tree/3.10bpw

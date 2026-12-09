@@ -2,107 +2,100 @@
 
 ## Resumen
 
-ChronoEmbryo Oganesson es un conjunto de modelos de visión por computador desarrollado por el usuario markjiang1 y publicado en Hugging Face, orientado al análisis de grabaciones time-lapse de embriones obtenidas mediante microscopía. El modelo aborda la clasificación de 16 estadios de desarrollo embrionario (desde tPB2 hasta tHB), la predicción de estadios futuros a partir de fotogramas observados y la reconstrucción de planos focales intermedios entre vistas ópticas registradas.
+ChronoEmbryo-Oganesson es un conjunto de modelos de vision por computador desarrollado por el usuario markjiang1, orientado a la clasificacion y el analisis de grabaciones time-lapse de embriones en microscopia. El modelo convierte secuencias de imagenes de embriones en lineas temporales de desarrollo, predicciones de estados futuros y reconstrucciones de planos focales intermedios. Cubre 16 etapas de desarrollo embrionario, desde tPB2 hasta tHB, y se distribuye como un paquete de varios componentes (Iridium, Platinum, Neon, Xenon y Carbon) con recetas y adaptadores especializados.
 
-El paquete agrupa varias variantes con nombres de elementos químicos: Iridium y Platinum generan líneas temporales de desarrollo a partir de grabaciones completas; Neon y Xenon realizan pronóstico de estadios futuros; y Carbon reconstruye planos focales intermedios. Los adaptadores Focus permiten trabajar a partir de un único plano central medido. El repositorio ocupa 13,6 GB y se distribuye con pesos en formato PyTorch.
+La relevancia del modelo reside en su aplicacion a la embriologia asistida y la investigacion reproductiva: permite automatizar la anotacion de etapas de desarrollo, predecir la evolucion futura de un embrion a partir de observaciones parciales y reconstruir planos focales no medidos, lo que reduce la necesidad de adquisiciones opticas adicionales. El repositorio ocupa 13,6 GB y esta implementado en PyTorch, con pipeline de image-classification y licencia no disponible.
 
-La relevancia del modelo reside en su aplicación a la monitorización automatizada de embriones en contextos de reproducción asistida e investigación del desarrollo, donde la anotación manual de estadios a partir de vídeos de microscopía es costosa. Los resultados reportados en el benchmark retenido de Nantes sitúan la precisión temporal de eventos en torno al 86 % y la precisión de fotograma en torno al 83 %.
+No se dispone de informacion sobre el numero de parametros, la longitud de contexto (al tratarse de un modelo de vision, no aplica en el sentido de LLM) ni los detalles completos de la arquitectura interna mas alla de lo descrito en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (ensemble de modelos PyTorch de clasificación de imágenes; detalles no especificados) |
+| Arquitectura | no disponible (modelo de vision para clasificacion de imagenes y reconstruccion; componentes Iridium, Platinum, Neon, Xenon y Carbon) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (opera sobre ventanas de 16 fotogramas en los pronósticos) |
+| Longitud de contexto | no disponible (modelo de vision; procesa secuencias de frames, no texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés; etiquetas y documentación) |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (repositorio de 13,6 GB; no se especifica safetensors ni GGUF) |
+| Formato de pesos | no disponible (libreria pytorch; repo de 13,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de las redes que componen cada variante. El modelo se organiza como un conjunto de ensembles: Iridium y Platinum cuentan con cuatro miembros cada uno y se ajustan sobre 649 grabaciones elegibles; sus adaptadores Focus suman cuatro adaptadores por variante, entrenados sobre 12.980 adquisiciones ópticas emparejadas por adaptador. Neon y Xenon operan sobre ventanas de fotogramas (16 en el caso de Xenon) para pronosticar estadios futuros. Carbon funciona como un ensemble de dos miembros que reconstruye los tres planos intermedios entre cuatro planos focales registrados.
+La model card describe un sistema compuesto por varios modulos especializados. Iridium y Platinum anotan grabaciones completas de embriones y producen lineas temporales de desarrollo; sus adaptadores Focus trabajan a partir de un unico plano central medido. Neon y Xenon realizan previsiones a partir de frames observados. Carbon reconstruye los planos focales intermedios entre vistas focales registradas. El modelo cubre 16 etapas de desarrollo (tPB2 a tHB) y se entrena sobre grabaciones de microscopia time-lapse.
 
-El entrenamiento se apoya en grabaciones de microscopía time-lapse con anotaciones de transiciones de estadio. El benchmark de evaluación se realizó sobre 89 grabaciones de 73 grupos de portaobjetos del conjunto de Nantes, con intervalos de confianza bootstrap agrupados por portaobjetos. La evaluación de los adaptadores Focus empleó cinco particiones con portaobjetos retenidos, 560 grabaciones y 6.155 transiciones anotadas, con eliminación simulada de planos laterales. No se especifican en la información disponible el número de tokens de entrenamiento ni el uso de RLHF o DPO, que no resultan aplicables a este tipo de modelo.
+Los datos de entrenamiento incluyen 649 grabaciones elegibles para el ajuste con todos los datos, y los adaptadores Focus se ajustan sobre 12.980 adquisiciones opticas emparejadas por adaptador a traves de 649 grabaciones. La evaluacion se realiza sobre el benchmark held-out de Nantes (89 grabaciones de 73 grupos de portaobjetos) y sobre cinco folds de desarrollo con portaobjetos retenidos (560 grabaciones, 6.155 transiciones anotadas). No se especifica en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de vision de este tipo).
 
 ## Capacidades
 
-- Clasificación de 16 estadios de desarrollo embrionario (tPB2 a tHB) a partir de grabaciones de microscopía time-lapse.
-- Generación de líneas temporales de desarrollo a partir de grabaciones completas (Iridium, Platinum).
-- Generación de líneas temporales a partir de un único plano focal central medido mediante adaptadores Focus.
-- Pronóstico de estadios futuros a partir de fotogramas observados (Neon con cuatro observaciones; Xenon con las 16).
-- Reconstrucción de planos focales intermedios entre vistas ópticas registradas (Carbon), con salida de superficie de intensidad focal exportable a GLB.
-- Evaluación de incertidumbre mediante probabilidades de estadio y NLL en los pronósticos.
-- Inferencia en GPU y CPU (Neon reporta 4,1 ms en B200 y 78,3 ms en CPU con cuatro hilos).
-- No se documentan capacidades de tool calling, agentes, multilingüismo ni modalidades distintas de la imagen de microscopía.
+- Clasificacion de imagenes de embriones en 16 etapas de desarrollo (tPB2 a tHB).
+- Generacion de lineas temporales de desarrollo a partir de grabaciones time-lapse.
+- Anotacion de eventos de desarrollo con precision temporal (86,0% receta Iridium, 86,9% receta Platinum en el benchmark held-out).
+- Prevision de estados futuros a partir de frames observados (componente Xenon).
+- Reconstruccion de planos focales intermedios entre vistas medidas (componente Carbon).
+- Trabajo a partir de un unico plano central medido mediante adaptadores Focus (Iridium Focus, Platinum Focus).
+- Procesamiento de secuencias de imagenes de microscopia con multiples frames.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de texto o audio.
 
 ## Casos de uso
 
-- Monitorización automatizada de desarrollo embrionario en laboratorios de reproducción asistida: Iridium o Platinum procesan grabaciones time-lapse completas y generan una línea temporal de estadios, reduciendo la anotación manual de vídeos de incubadora.
-- Análisis con microscopios de plano único: los adaptadores Focus permiten obtener la línea temporal a partir de un solo plano central medido, útil en equipos que no capturan múltiples planos focales.
-- Pronóstico temprano de hitos de desarrollo: Neon estima el estadio actual y futuro a partir de pocos fotogramas observados, lo que permite anticipar transiciones con margen para intervención o revisión.
-- Control de calidad de adquisiciones: Xenon, con calibración sobre las 16 observaciones, ofrece pronósticos calibrados y puede señalar desviaciones respecto al desarrollo esperado.
-- Reconstrucción de volumen focal: Carbon interpola los planos entre vistas registradas, lo que permite generar representaciones 3D y superficies de intensidad exportables a GLB para inspección visual o análisis morfológico.
-- Investigación en biología del desarrollo: la clasificación sistemática de estadios sobre grandes cohorts (649 grabaciones) facilita estudios poblacionales de timing de desarrollo.
-- Integración en pipelines de análisis de imagen: la inferencia rápida en CPU (78,3 ms por ventana) permite procesar lotes en servidores sin GPU dedicada.
+- Anotacion automatizada de etapas de desarrollo embrionario: el modelo clasifica frames de grabaciones time-lapse en una de las 16 etapas, lo que permite sustituir la anotacion manual en laboratorios de embriologia y reducir el tiempo de analisis.
+- Monitorizacion de ciclos de desarrollo en clinicas de reproduccion asistida: a partir de una grabacion time-lapse, el modelo genera una linea temporal con las transiciones de etapa, util para documentar la evolucion de cada embrion.
+- Prediccion de la evolucion futura de un embrion: el componente Xenon utiliza los ultimos frames observados para estimar estados futuros, lo que puede apoyar decisiones de seleccion embrionaria.
+- Reconstruccion de planos focales no medidos: Carbon predice las vistas intermedias entre planos focales registrados (MAE normalizado 0,00968 frente a 0,01586 de la interpolacion lineal), lo que reduce la necesidad de adquisiciones opticas adicionales y el tiempo de microscopia.
+- Investigacion en biologia del desarrollo: el modelo permite procesar grandes volumenes de grabaciones (649 grabaciones elegibles) de forma automatizada para estudios poblacionales de timing de desarrollo.
+- Control de calidad en pipelines de microscopia: la comparacion entre planos medidos y reconstruidos por Carbon puede usarse para detectar desviaciones en la adquisicion optica.
+- Generacion de material divulgativo o docente: los renders de etapas de segmentacion (dos, tres, cuatro, cinco, seis y ocho celulas) permiten ilustrar el desarrollo embrionario a partir de reconstrucciones tridimensionales.
 
 ## Benchmarks y rendimiento
 
-| Receta / componente | Métrica | Resultado (IC 95 %) |
-|---|---|---|
-| Iridium | Precisión de fotograma | 82,9 % (79,9–85,6) |
-| Iridium | Precisión temporal de eventos | 86,0 % (83,0–89,0) |
-| Platinum | Precisión de fotograma | 83,5 % (80,4–86,3) |
-| Platinum | Precisión temporal de eventos | 86,9 % (83,8–89,8) |
-| Iridium Focus | Precisión temporal (referencia: repetición de plano central 84,26 %) | 85,15 % (+0,89 puntos; IC 0,45–1,32) |
-| Neon | Precisión de estadio actual | 70,45 % |
-| Neon | NLL medio de pronóstico futuro | 1,0794 |
-| Xenon | NLL futuro con grupos retenidos (referencia calibrada: 1,3581) | 1,2704 (−0,0876; IC −0,0936 a −0,0818) |
-| Xenon | NLL futuro del ensemble desplegado | 1,2390 |
-| Carbon | MAE de imagen normalizada (referencia: interpolación lineal 0,01586) | 0,00968 (39,0 % menor) |
-| Carbon | PSNR de imagen (referencia: 30,71 dB) | 35,51 dB |
-| Carbon | MAE en transferencia congelada (referencia: 0,04100) | 0,02791 |
-| Carbon | PSNR en transferencia congelada (referencia: 22,39 dB) | 25,27 dB |
-
-Los resultados de Iridium y Platinum corresponden al benchmark retenido de Nantes (89 grabaciones, 73 grupos de portaobjetos). La evaluación de Focus cubre 560 grabaciones y 6.155 transiciones. Xenon se evaluó sobre 163.853 ventanas con calibración en mitades disjuntas.
+| Receta / componente | Metrica | Resultado | Referencia |
+|---|---|---:|---|
+| Iridium | Precision de timing de eventos (95% CI) | 86,0% (83,0–89,0) | Benchmark held-out Nantes |
+| Platinum | Precision de timing de eventos (95% CI) | 86,9% (83,8–89,8) | Benchmark held-out Nantes |
+| Iridium | Precision de frame (95% CI) | 82,9% (79,9–85,6) | Benchmark held-out Nantes |
+| Platinum | Precision de frame (95% CI) | 83,5% (80,4–86,3) | Benchmark held-out Nantes |
+| Iridium Focus | Timing dentro de tolerancia | 85,15% (+0,89 puntos; 95% CI 0,45–1,32) | 84,26% plano central repetido; 5 folds, 560 grabaciones |
+| Xenon | NLL futuro group-held-out | 1,2704 (diferencia −0,0876; 95% CI −0,0936 a −0,0818) | 1,3581 modelos opticos calibrados; 163.853 ventanas |
+| Xenon | NLL futuro ensemble desplegado | 1,2390 | 1.357 ventanas de validacion reutilizadas |
+| Carbon | MAE de imagen normalizado | 0,00968 (39,0% menor) | 0,01586 interpolacion lineal; 4.032 imagenes de plano retenidas |
+| Carbon | PSNR de imagen | 35,51 dB | 30,71 dB interpolacion lineal |
+| Carbon | MAE de transferencia congelada | 0,02791 | 0,04100 interpolacion lineal; 833 puntos temporales |
+| Carbon | PSNR de transferencia congelada | 25,27 dB | 22,39 dB interpolacion lineal |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio completo ocupa 13,6 GB, pero no se desglosa el tamaño por componente ni el consumo en inferencia.
-- GPU recomendadas: la model card reporta inferencia en una NVIDIA B200 (4,1 ms por ventana en Neon). No se especifican requisitos mínimos ni otras GPU.
-- GPU de consumo: no disponible. No se confirma que quepa en GPU de consumo, aunque el tamaño de los componentes individuales podría permitirlo; no hay datos.
-- Despliegue: librería PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia: Neon reporta 4,1 ms en B200 y 78,3 ms en CPU con cuatro hilos, en lote de uno sobre 40 ventanas en memoria, incluyendo preprocesado y predicción.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 13,6 GB, lo que da una referencia del espacio en disco necesario para los pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (la libreria es PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo de vision).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card incluye referencias internas de comparación (interpolación lineal para Carbon, repetición de plano central para Focus, modelos ópticos calibrados para Xenon), pero no compara con otros modelos públicos de clasificación de embriones.
+No se dispone de informacion sobre modelos comparables de la misma categoria (clasificacion de embriones en time-lapse de microscopia) en la informacion proporcionada. La model card no incluye comparaciones con otros modelos publicos.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ChronoEmbryo Oganesson | no disponible | no disponible | Ver tabla de benchmarks | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ChronoEmbryo-Oganesson | no disponible | no aplica (vision) | 86,0–86,9% timing; 82,9–83,5% frame | no disponible | Hugging Face |
 | Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide confirmar si se permite uso comercial; debe contactarse con el autor antes de cualquier despliegue en producción.
-- El modelo está entrenado y evaluado sobre datos de microscopía de embriones (benchmark de Nantes y una adquisición pública adicional); su generalización a otros microscopios, protocolos de tinción o especies no está documentada.
-- La precisión de fotograma ronda el 83 %, y la de pronóstico de estadio actual en Neon es del 70,45 %, lo que implica un margen de error relevante para decisiones clínicas.
-- Los resultados de Focus se obtuvieron con eliminación simulada de planos laterales, no con adquisiciones reales de plano único; el rendimiento en ese escenario real no está verificado.
-- No se documentan sesgos demográficos ni de adquisición, pero la dependencia de un conjunto de datos limitado (649 grabaciones) puede introducir sesgo hacia las condiciones de captura de ese corpus.
-- El modelo no es un sistema de diagnóstico médico; cualquier uso clínico requeriría validación regulatoria independiente.
-- La documentación está únicamente en inglés y no se detallan limitaciones de contexto o idioma más allá de la modalidad de imagen.
+- La licencia no esta disponible, por lo que no se puede confirmar si se permite el uso comercial; es necesario contactar con el autor antes de un despliegue en produccion.
+- El modelo solo soporta ingles segun los metadatos, aunque al ser un modelo de vision el idioma tiene relevancia limitada.
+- Los resultados de benchmarks se basan en el benchmark held-out de Nantes y en folds con portaobjetos retenidos; el rendimiento en otras adquisiciones o equipos de microscopia no esta garantizado (la evaluacion de transferencia congelada de Carbon muestra una caida de rendimiento respecto a la evaluacion interna).
+- No se documentan sesgos conocidos, pero al tratarse de datos de embriones de una unica procedencia (Nantes) puede existir sesgo de dominio ante otras poblaciones o protocolos de adquisicion.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de clasificacion erronea de etapas o de reconstrucciones inexactas en planos focales.
+- No se dispone de informacion sobre parametros, arquitectura interna detallada ni requisitos de hardware, lo que dificulta la planificacion de despliegues.
+- El modelo tiene 0 likes y 121 descargas, lo que sugiere una validacion externa limitada por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/markjiang1/ChronoEmbryo-Oganesson
-- Tabla de benchmark: results/benchmark.csv (referenciada en la model card)
-- Estimaciones de resultados: results/selected_results.json
-- Procedencia de evaluación y demos: results/provenance.json
-- Demo de línea temporal: demos/iridium-focus-timeline.png y demos/iridium-focus-timeline.csv
-- Demo de reconstrucción 3D: carbon/demo/focal_orbit.gif, carbon/demo/focus_surface.glb, carbon/demo/focal_motion.gif, carbon/demo/focus_animation.glb
-- Demo de planos focales: carbon/demo/focal_planes.png, carbon/demo/focal_sequence.gif
-- Demo de pronóstico: neon/demo/forecast.png, xenon/demo/forecast.png
-- Documentación de Carbon: carbon/README.md
+- Benchmark table: results/benchmark.csv (referenciado en la model card)
+- Reported Source Estimates: results/selected_results.json (referenciado en la model card)
+- Evaluation and demo provenance: results/provenance.json (referenciado en la model card)
+- Demo de planos focales Carbon: carbon/README.md (referenciado en la model card)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

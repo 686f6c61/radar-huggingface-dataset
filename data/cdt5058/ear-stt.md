@@ -2,109 +2,102 @@
 
 ## Resumen
 
-Ear es un modelo de reconocimiento automatico del habla (ASR) en ingles disenado especificamente para inferencia en dispositivo (on-device). Lo publica el autor CDT5058 en Hugging Face bajo licencia Apache 2.0 y su objetivo declarado es priorizar el tamano minimo por encima de la precision bruta: pesos en int8, sin tokenizer ni fichero de vocabulario, frontend mel calculado en el host, decodificador CTC voraz, modos de fallo publicados y benchmarks honestos.
+Ear (ear-stt) es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por el usuario CDT5058, diseñado específicamente para inferencia en dispositivo (on-device) con un tamaño extremadamente reducido. Se trata de un TinyConformer-CTC de 15,58 millones de parámetros que, cuantizado a int8, ocupa tan solo 15,08 MB, lo que lo convierte en una opción viable para entornos con recursos muy limitados como microcontroladores, navegadores o aplicaciones móviles.
 
-La arquitectura es un TinyConformer-CTC con 9 bloques, dimension d=256 y 4 cabezas de atencion, con un total de 15,58 millones de parametros. El artefacto principal que se distribuye pesa 15,08 MB en int8 y se ejecuta unicamente con onnxruntime y numpy, sin necesidad de PyTorch en tiempo de inferencia. La cuantizacion a int8 es sin perdida segun el autor: 0,0 puntos porcentuales de regresion en WER respecto a fp32.
+El modelo prioriza explícitamente la miniaturización sobre la precisión bruta: emplea un alfabeto de 29 símbolos (sin BPE ni fichero de vocabulario), un frontend mel implementado en el host, decodificación CTC voraz y un runtime basado en `onnxruntime` y `numpy`, sin dependencia de PyTorch en inferencia. Está entrenado sobre LibriSpeech train-clean-460 (460 horas) y declara un WER del 8,6 % en test-clean tanto en fp32 como en int8, lo que indica una cuantización int8 sin pérdida.
 
-El modelo es relevante porque cubre el nicho de la transcripcion de voz en ingles en entornos con recursos muy limitados (moviles, dispositivos embebidos, navegador o microcontroladores con Linux) donde un modelo tipo Whisper resulta demasiado grande. Su WER declarado sobre LibriSpeech test-clean es del 8,6 por ciento, lo que lo situa lejos de los modelos state of the art pero dentro de un rango util para dictado y comandos cuando el tamano es la restriccion critica.
+Su relevancia actual radica en la creciente demanda de transcripción local, privada y de baja latencia en dispositivos edge, donde modelos como Whisper resultan excesivos. Ear ofrece un artefacto de 15 MB con licencia Apache 2.0 y latencias declaradas de 3,2 ms por utterance en GPU y un RTF inferior a 0,02 en CPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TinyConformer-CTC (9 bloques Pre-LN, d=256, 4 cabezas, kernel de convolucion 15, FFN 4x) |
-| Parametros totales | 15,58 M (fp32) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo CTC sobre frames de audio; no se declara limite maximo de duracion) |
-| Tipos de cuantizacion | int8 (artefacto principal, sin perdida declarada), int4 groupwise grupo=64 (experimental, 9,66 MB) |
-| Idiomas soportados | en (ingles unicamente) |
+| Arquitectura | TinyConformer-CTC (9 bloques, d=256, 4 cabezas, kernel convolucional 15, FFN 4x) |
+| Parámetros totales | 15,58 M (fp32) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de utterance; ventana mel de 25 ms / hop 10 ms) |
+| Tipos de cuantización | fp32, int8 (artefacto principal, 15,08 MB), int4 groupwise (experimental, grupo=64, 9,66 MB) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (stt.onnx + stt.onnx.data), binario int8 propio (stt_int8.bin), checkpoint PyTorch fp32 (.pt) |
+| Formato de pesos | ONNX (`stt.onnx` + `stt.onnx.data`), binario int8/int4 propio (`stt_int8.bin`, `stt_int4.bin`), checkpoint PyTorch fp32 (`.pt`) |
+| Alfabeto | 29 símbolos: blank, espacio, a-z, apóstrofo (sin BPE, sin fichero de vocabulario) |
+| Datos de entrenamiento | LibriSpeech train-clean-460 (100 h + 360 h, CC-BY-4.0) |
+| Runtime de inferencia | `onnxruntime` + `numpy` (sin PyTorch) |
+| Tamaño del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es puramente convolucional-atencional sobre representaciones mel. La onda de entrada a 16 kHz se convierte en un log-mel de 80 dimensiones con ventana de 25 ms y salto de 10 ms calculado en el host con constantes fijas. Despues, una convolucion Conv2d con subsampling 4x reduce la resolucion temporal a frames de 40 ms. El nucleo son 9 bloques Pre-LN ConformerBlock con d=256, 4 cabezas, kernel de convolucion 15 y FFN 4x. La salida pasa por una capa lineal a 29 clases CTC y se decodifica en el host con un decodificador CTC voraz.
+Ear sigue una arquitectura TinyConformer-CTC. La señal de 16 kHz se transforma en el host en un espectrograma log-mel de 80 dimensiones con ventana de 25 ms y hop de 10 ms; una convolución 2D aplica un subsampling de factor 4 para producir tramas de 40 ms. A continuación, 9 bloques Conformer Pre-LN (dimensión 256, 4 cabezas de atención, convolución depthwise de kernel 15, FFN con ratio 4x) procesan la secuencia, y una capa lineal final proyecta a 29 clases CTC que se decodifican de forma voraz en el host, devolviendo texto y una puntuación de confianza.
 
-Entre las decisiones de diseno destacables, el autor implementa las capas QKV como Linear manuales en lugar de usar nn.MultiheadAttention, de modo que cada matmul grande es cuantizable a int8. Ademas, la BatchNorm se pliega dentro de las convoluciones depthwise antes de la exportacion, por lo que la BN nunca aparece en el artefacto distribuido. El alfabeto es a nivel de caracter (29 simbolos: blank, espacio, a-z y apostrofo) y esta fijado en el codigo, lo que elimina ficheros BPE y de vocabulario. El decodificador CTC voraz cabe en unas 20 lineas de numpy, sin runtime de inferencia adicional.
-
-Los datos de entrenamiento son LibriSpeech train-clean-460, que combina train-100 y train-360, aproximadamente 460 horas bajo licencia CC-BY-4.0. La model card termina en ese punto y no detalla composicion adicional del dataset, numero total de tokens, ni si hubo RLHF, DPO o alguna fase de refinamiento posterior al entrenamiento supervisado CTC.
+Entre las decisiones de diseño destacadas, la model card menciona el uso de capas QKV lineales manuales en lugar de `nn.MultiheadAttention`, de modo que todas las matmuls grandes sean cuantizables a int8, y la fusión de BatchNorm en las convoluciones depthwise antes de la exportación. El modelo se entrena exclusivamente sobre LibriSpeech train-clean-460. No se detalla en la información disponible si hubo RLHF, DPO u otras etapas de alineación, ni el número exacto de tokens o épocas de entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles a partir de audio mono a 16 kHz.
-- Salida de texto plano con alfabeto de 29 caracteres (sin puntuacion completa, sin mayusculas ni numeros explicitos, segun el alfabeto declarado).
-- Decodificacion CTC voraz con umbral de confianza configurable: el codigo de ejemplo devuelve una etiqueta de incertidumbre cuando la confianza media cae por debajo de un umbral definido por el usuario.
-- Inferencia en dispositivo puro: solo requiere onnxruntime y numpy, sin PyTorch.
-- Ejecucion sobre CPU con un factor de tiempo real objetivo (RTF) inferior a 0,02.
-- No soporta tool calling ni function calling.
-- No esta disenado para uso como agente ni para razonamiento multi-paso.
-- No dispone de capacidad multilingue: unicamente ingles.
-- No incluye modo de pensamiento (thinking mode), vision ni audio generativo.
+- Transcripción de voz a texto en inglés a partir de audio mono a 16 kHz.
+- Decodificación CTC voraz con umbral de confianza configurable (por defecto 0,35), que devuelve la etiqueta `[uncertain]` cuando la confianza media cae por debajo del umbral.
+- Cuantización int8 sin pérdida declarada (mismo WER que fp32) y variante int4 experimental con coste de 1,1 pp de WER.
+- Inferencia sin PyTorch, únicamente con `onnxruntime` y `numpy`.
+- Carga del artefacto int8 binario en cualquier host con unas 30 líneas de código (cabecera JSON + blob de pesos).
+- Checkpoint PyTorch fp32 incluido para fine-tuning.
+- No soporta tool calling, function calling, agentes, visión, audio de entrada más allá de ASR ni modo de razonamiento extendido, según la información disponible.
 
 ## Casos de uso
 
-- Dictado y transcripcion local en aplicaciones de escritorio o moviles: al pesar 15,08 MB en int8 y no requerir PyTorch en inferencia, el modelo se puede empaquetar dentro de una app sin depender de servicios en la nube ni de conexion a internet.
-- Comandos de voz en dispositivos embebidos o IoT: con un RTF objetivo inferior a 0,02 en CPU, puede ejecutarse en placas de gama baja para reconocer un vocabulario controlado de instrucciones en ingles.
-- Subtitulado en tiempo real de audio en ingles en el navegador: la carga de un binario int8 y un grafo ONNX permite ejecutar la inferencia con onnxruntime Web o en el cliente sin exponer el audio del usuario a un servidor.
-- Preprocesado de grandes volumenes de audio en pipelines batch: para tareas donde se necesita un primer borrador de transcripcion a bajo coste y con un WER en torno al 8,6 por ciento en test-clean, antes de una revision humana o de un modelo mayor.
-- Prototipado rapido y docencia: la simplicidad del decodificador CTC en numpy y la ausencia de tokenizer facilitan el estudio del pipeline completo ASR en un unico repositorio pequeno.
-- Filtrado previo en sistemas de indexacion de audio: transcripcion aproximada para busqueda por palabras clave en archivos de voz en ingles, aceptando el margen de error del modelo a cambio de velocidad y bajo consumo de memoria.
-- Fine-tuning sobre dominios especificos: el repositorio incluye un checkpoint PyTorch fp32 completo (ckpts/tongue-stt-latest-checkpoint.pt, unos 60 MB) para adaptar el modelo a jerga o acentos concretos con recursos limitados.
+- Transcripción local en aplicaciones móviles: con 15,08 MB en int8 y runtime ONNX, el modelo puede empaquetarse dentro de una app iOS o Android para dictado offline sin enviar audio a la nube, preservando la privacidad del usuario.
+- Subtitulado en tiempo real en el navegador: al ejecutarse con `onnxruntime-web` y un frontend mel en JavaScript, permite generar subtítulos de reuniones o vídeos sin infraestructura de servidor, con RTF inferior a 0,02 en CPU según el objetivo declarado.
+- Asistentes de voz embebidos: integrado en dispositivos IoT o Raspberry Pi, el modelo transcribe comandos cortos en inglés con una latencia de milisegundos, adecuado para activación por voz y control por comandos.
+- Pipeline de transcripción por lotes de bajo coste: para grandes volúmenes de audio en inglés donde el coste por hora de GPU es crítico, la variante int8 ofrece un throughput alto en CPU y elimina la dependencia de GPUs.
+- Prototipado e investigación en ASR eficiente: el checkpoint fp32 y el formato binario documentado permiten experimentar con fine-tuning sobre dominios específicos (por ejemplo, vocabulario técnico) partiendo de un modelo de 15 M de parámetros.
+- Filtrado y enrutamiento de audio en sistemas de atención al cliente: el modelo puede transcribir utterances cortas para clasificar intenciones o detectar palabras clave antes de derivar a un modelo mayor, actuando como primera etapa de un pipeline en cascada.
+- Aplicaciones de accesibilidad: transcripción en tiempo real de conversaciones presenciales en un dispositivo de bajo consumo para personas con dificultades auditivas, sin conexión a internet.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (marcados como no verificados):
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Dataset | Metrica | Valor |
-|---|---|---|
-| LibriSpeech test-clean | WER fp32 greedy | 8,6 % |
-| LibriSpeech test-clean | WER int8 greedy | 8,6 % |
-| LibriSpeech test-clean (utterances <= 3 s) | WER fp32 | 12,5 % |
-| LibriSpeech test-clean | WER int4 groupwise (grupo=64, experimental) | 9,7 % |
+| Benchmark | Métrica | fp32 greedy | int8 greedy | int4 groupwise greedy |
+|---|---|---|---|---|
+| LibriSpeech test-clean | WER (%) | 8,6 | 8,6 | 9,7 |
+| LibriSpeech test-clean | CER (%) | 2,6 | 2,7 | 3,0 |
+| LibriSpeech test-clean (≤3 s) | WER (%) | 12,5 | no disponible | no disponible |
 
-La model card declara una regresion de 0,0 puntos porcentuales al pasar de fp32 a int8 (cuantizacion sin perdida) y de 1,1 puntos porcentuales en el caso de int4 experimental. No se han facilitado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de texto, ya que se trata de un modelo de reconocimiento de voz. La model card menciona comparaciones con Whisper, pero no se incluyen cifras concretas de esas comparaciones en la informacion disponible.
+Latencia declarada: 3,2 ms por utterance en GPU; RTF objetivo inferior a 0,02 en CPU.
 
 ## Requisitos de hardware
 
-- El artefacto int8 ocupa 15,08 MB, por lo que la VRAM necesaria para inferencia es muy reducida y en la practica no condiciona el despliegue (estimacion coherente con el tamano del modelo, no un dato declarado por el autor).
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4090, e incluso en iGPU integradas y en CPU exclusivamente.
-- Esta pensado para ejecucion en CPU con onnxruntime (CPUExecutionProvider) y no requiere GPU.
-- No se declaran GPUs concretas de datacenter (A100, H100) como objetivo; su uso seria desproporcionado para un modelo de este tamano.
-- Opciones de despliegue: onnxruntime (Python, C++, movil o Web) con decodificador propio en numpy; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI porque el caso de uso es ASR ligero, no generacion de texto.
-- Latencia declarada: 3,2 ms por utterance en GPU; en CPU el objetivo es un RTF inferior a 0,02 (es decir, procesar 1 segundo de audio en menos de 20 ms).
-- Throughput: no disponible (no se proporcionan cifras de utterances por segundo).
+- VRAM estimada para inferencia: inferior a 100 MB en fp32 (pesos de ~60 MB más activaciones); unos 20 MB en int8. Cabe en cualquier GPU consumer e incluso en CPU sin GPU.
+- GPU recomendadas: no se requiere GPU; cualquier GPU moderna (RTX 4090, A100, H100) ejecuta el modelo con latencias de milisegundos, pero su uso típico es CPU o edge.
+- Cabe en GPU consumer: sí, en todas; también en Raspberry Pi, móviles y navegador.
+- Opciones de despliegue: `onnxruntime` (CPUExecutionProvider), `onnxruntime-web` para navegador, carga manual del binario int8 con `numpy`, y PyTorch para fine-tuning con el checkpoint `.pt`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: 3,2 ms/utterance en GPU y RTF < 0,02 en CPU según el autor.
 
 ## Comparativa con modelos similares
 
-La model card menciona una comparacion con Whisper, pero no incluye cifras concretas en la informacion disponible. Por tanto, la comparacion cuantitativa no esta disponible. A continuacion se resume lo unico contrastable con los datos aportados:
+| Modelo | Parámetros | Contexto | WER test-clean | Licencia | Formato |
+|---|---|---|---|---|---|
+| Ear (este modelo) | 15,58 M | utterance (no disponible) | 8,6 % (int8) | Apache 2.0 | ONNX, binario int8/int4 |
+| Whisper tiny | 39 M | 30 s | ~7,6 % (referencia pública) | MIT | PyTorch, ONNX, GGML |
+| Whisper base | 74 M | 30 s | ~5,0 % (referencia pública) | MIT | PyTorch, ONNX, GGML |
+| wav2vec2 base | 95 M | utterance | ~3,4 % (referencia pública) | Apache 2.0 | PyTorch |
 
-| Aspecto | Ear (CDT5058) | Alternativas (Whisper y similares) |
-|---|---|---|
-| Parametros | 15,58 M | no disponible en la informacion proporcionada |
-| Tamano del artefacto | 15,08 MB int8 | no disponible en la informacion proporcionada |
-| Contexto / duracion maxima | no disponible | no disponible en la informacion proporcionada |
-| WER test-clean | 8,6 % (declarado, no verificado) | no disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 | no disponible en la informacion proporcionada |
-| Idiomas | en | segun el modelo comparado, no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa numerica fiable con modelos de la misma categoria.
+Nota: los valores de WER de los modelos comparativos son referencias públicas ampliamente citadas y no proceden de la información proporcionada; se incluyen únicamente como orientación. Ear sacrifica precisión frente a Whisper tiny y base a cambio de un tamaño 2,5-5 veces menor y un runtime sin PyTorch.
 
 ## Limitaciones y advertencias
 
-- La model card reconoce explicitamente que el modelo prioriza el tamano minimo por encima de la precision bruta, por lo que su WER del 8,6 por ciento esta lejos del estado del arte.
-- El alfabeto de 29 simbolos (blank, espacio, a-z y apostrofo) implica que no genera mayusculas, numeros ni signos de puntuacion de forma nativa.
-- Solo soporta ingles; cualquier otro idioma queda fuera de su alcance.
-- El WER empeora hasta el 12,5 por ciento en utterances de 3 segundos o menos, un factor a tener en cuenta en aplicaciones con audio fragmentado (comandos cortos, por ejemplo).
-- Riesgo de alucinacion y de transcripciones incorrectas en audio con ruido, acentos no vistos o vocabulario fuera del dominio de LibriSpeech; los resultados declarados provienen unicamente de test-clean, no de test-other.
-- Los benchmarks del model-index estan marcados como no verificados (verified: false), por lo que deben tomarse como datos declarados por el autor y no como resultados auditados de forma independiente.
-- El artefacto int8 se distribuye en un formato binario propio que requiere cargar el cabecero JSON y reconstruir los pesos manualmente; no es un formato estandar de intercambio.
-- El artefacto int4 es experimental y conlleva una perdida declarada de 1,1 puntos porcentuales de WER.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte y el modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que su adopcion real es inexistente.
-- La model card esta incompleta: la seccion de entrenamiento se corta tras indicar el dataset, sin detallar hiperparametros, esquema de aumentacion de datos ni fases de ajuste.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Entrenado exclusivamente con LibriSpeech (audio de lectura limpio); el rendimiento en audio con ruido, acentos no nativos o habla espontánea probablemente degrade de forma significativa, aunque no se publican métricas al respecto.
+- WER del 12,5 % en utterances de 3 segundos o menos, lo que limita su uso en comandos muy cortos.
+- Alfabeto de 29 símbolos sin BPE: no maneja dígitos, mayúsculas ni signos de puntuación más allá del apóstrofo, lo que requiere post-procesado para muchos casos de uso.
+- Riesgo de alucinación y errores en nombres propios, siglas y terminología técnica fuera del dominio de LibriSpeech.
+- La decodificación voraz con umbral de confianza puede descartar transcripciones válidas (etiqueta `[uncertain]`) en audio de baja calidad.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false`).
+- La variante int4 es experimental y añade 1,1 pp de WER.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece soporte.
+- El frontend mel debe replicarse exactamente con el filterbank de torchaudio incluido; cualquier desviación en las constantes degrada la precisión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CDT5058/ear-stt
-- Dataset de entrenamiento (LibriSpeech ASR, OpenSLR): https://huggingface.co/datasets/openslr/librispeech_asr
-- Repositorio del modelo (fichero model_lib.py y artefactos): https://huggingface.co/CDT5058/ear-stt/tree/main
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- Dataset de entrenamiento (LibriSpeech): https://huggingface.co/datasets/openslr/librispeech_asr
+- Repositorio de ONNX Runtime: https://github.com/microsoft/onnxruntime
+- No se han encontrado en la información disponible papers, blogs, repositorios propios ni demos adicionales del autor.

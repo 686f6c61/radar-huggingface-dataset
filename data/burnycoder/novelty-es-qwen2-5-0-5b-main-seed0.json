@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 921,
+  "downloads_30d": 938,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Which baked foods do I need to refrigerate? : r/Cooking - Reddit",
-      "url": "https://www.reddit.com/r/Cooking/comments/6qah7h/which_baked_foods_do_i_need_to_refrigerate/",
-      "snippet": "Any baked good that contains a large dairy component in an uncooked, mainly unprocessed form, especially with a high moisture …"
-    }
-  ]
+  "sources": []
 }

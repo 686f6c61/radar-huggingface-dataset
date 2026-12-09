@@ -2,125 +2,90 @@
 
 ## Resumen
 
-GmshNet-8B-v0.1 es un modelo de lenguaje causal, decoder-only, desarrollado por la organizacion hexera-org y publicado bajo licencia Apache 2.0. Se presenta como un modelo especializado en generacion de codigo tecnico para el dominio del preprocesado de simulacion numerica: mallado con Gmsh, geometria computacional (CAD/OCC), metodos de elementos finitos (FEM) y voluMenes finitos (CFD), transferencia de calor y analisis estructural. La ficha se apoya en la etiqueta `qwen2` del repositorio, lo que indica que la arquitectura base es la familia Qwen2, y en el contador real de safetensors, que arroja 7.615.616.512 parametros (~7,6 B).
+GmshNet-8B-v0.1 es un modelo de lenguaje denso, decoder-only, de aproximadamente 7.615 millones de parámetros, desarrollado por hexera-org y publicado bajo licencia Apache 2.0. Está especializado en la generación de scripts de mallado para Gmsh 4.x, la herramienta de código abierto para generación de mallas en geometría computacional, análisis por elementos finitos (FEA) y dinámica de fluidos computacional (CFD). El modelo parte de la familia Qwen2 y ha sido afinado específicamente para producir scripts Gmsh estructurados, con análisis previo mediante razonamiento paso a paso.
 
-El modelo resuelve un problema muy concreto: los asistentes de codigo generalistas rara vez dominan las convenciones de los ficheros `.geo` de Gmsh, los campos de tamano (size fields), las capas limite (boundary layers), los grupos fisicos o los parametros de los algoritmos de mallado Delaunay frontal y advancing-front. GmshNet-8B-v0.1 se posiciona como copiloto para ingenieros que automatizan pipelines de CAE mediante scripting en Python y Gmsh.
+La propuesta de valor es concreta: convertir una descripción en lenguaje natural de una geometría y unos requisitos de mallado en un script Gmsh ejecutable, con justificación del enfoque de mallado. Esto cubre un nicho real en ingeniería computacional, donde la escritura manual de scripts `.geo` es propensa a errores y requiere conocimiento experto de la API de Gmsh. El modelo emplea etiquetas think para exponer su razonamiento antes de emitir el script final, y espera la entrada envuelta en la etiqueta `gmsh_instruction`.
 
-Es relevante ahora porque el preprocesado (geometria y malla) consume una parte desproporcionada del tiempo en proyectos de simulacion, y porque un modelo de ~7,6 B puede desplegarse en una unica GPU de 24 GB o incluso en GPUs de consumo con cuantizacion. Conviene senalar que la model card publicada esta incompleta: no incluye descripcion redactada, hiperparametros de entrenamiento, longitud de contexto ni resultados de evaluacion.
+El modelo es de uso conversacional, está entrenado únicamente en inglés y se distribuye en formato safetensors con un tamaño de repositorio de 15,2 GB. Su adopción es todavía muy incipiente (34 descargas, 2 likes en el momento de la consulta), lo que refleja un proyecto de nicho orientado a un dominio muy específico más que un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal, familia Qwen2 (segun etiqueta `qwen2` del repo) |
-| Parametros totales | 7.615.616.512 (~7,6 B), contador real de safetensors |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene safetensors; no se publican GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Tamano del repositorio | 15,2 GB |
-| Pipeline | text-generation |
-| DOI | 10.57967/hf/9191 |
-| Fecha de creacion | 2026-06-10 |
-| Ultima actualizacion | 2026-09-12 |
-| Descargas / likes | 543 / 1 |
+| Arquitectura | Transformer decoder-only denso (familia Qwen2) |
+| Parametros totales | 7.615.616.512 (~7,6 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; pesos publicados en safetensors (fp16/bf16 presumiblemente) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura mas alla de las etiquetas del repositorio, que la identifican como `decoder-only`, `causal-language-model`, `autoregressive`, `instruction-tuned` y `qwen2`. Esto es coherente con un transformer causal autorregresivo de la familia Qwen2 con 7,6 B de parametros, ajustado por instrucciones (instruction tuning) para tareas de generacion de codigo y razonamiento tecnico. No se especifican el numero de capas, la dimension oculta, el numero de cabezas de atencion ni la ventana de contexto.
+GmshNet-8B-v0.1 es un transformer decoder-only denso de 8B parámetros construido sobre la arquitectura Qwen2, según indican los tags del repositorio (`qwen2`). El modelo incorpora una plantilla de chat propia (`chat_template.jinja`) y sigue el formato de conversación con tokens especiales estilo ChatML (`<|im_start|>`, `<|im_end|>`). La entrada se estructura envolviendo la petición del usuario en la etiqueta `gmsh_instruction`, y el modelo genera primero un bloque de razonamiento delimitado por etiquetas think y después un bloque de respuesta con el script completo.
 
-Tampoco se dispone de informacion sobre el corpus de entrenamiento: no se indica el numero de tokens, la composicion del dataset, la mezcla de datos de codigo frente a datos de texto, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT con datos sinteticos generados por un modelo mayor. Las etiquetas sugieren un enfasis fuerte en dominios de ingenieria (FEM, FEA, CFD, FVM, navier-stokes, transferencia de calor, elasticidad, mecanica de solidos, geometria CAD/OCC, Gmsh, meshio), pero no hay evidencia publicada del proceso de curacion de datos. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o capas hibridas SSM.
+La model card describe el modelo como afinado (fine-tuned) para generación de código, razonamiento y tareas de mallado, pero no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifica la longitud de contexto nativa. La innovación principal declarada es el razonamiento en cadena (chain-of-thought) aplicado a la descomposición de tareas de mallado: análisis de requisitos geométricos, elección de estrategia de mallado, definición de campos de tamaño y generación del script Gmsh.
 
 ## Capacidades
 
-Las capacidades que se enumeran a continuacion se infieren de las etiquetas de la model card, no de una evaluacion publicada. Conviene validarlas empiricamente antes de usarlas en produccion.
-
-- Generacion de codigo en Python, con enfasis en la API Python de Gmsh (`gmsh` SDK) y en scripting cientifico.
-- Generacion de scripts `.geo` de Gmsh 4.x: definicion de geometria, puntos, curvas, superficies y volumenes, booleanos y geometria parametrica.
-- Geometria computacional y modelado CAD: representacion por fronteras (B-rep), geometria constructiva de solidos (CSG), kernel OpenCASCADE (OCC) y operaciones booleanas.
-- Mallado: mallas 2D y 3D, estructuradas, no estructuradas e hibridas; triangular, cuadrilatera, tetraedrica, hexaedrica, prismatica y piramidal; superficiales y volumetricas.
-- Control de tamano y refinamiento: campos de tamano (size fields), campos de distancia y umbral (distance/threshold field), background field, refinamiento local y adaptativo (AMR), refinamiento por curvatura y por rasgos geometricos.
-- Capas limite y mallado anisoptropo: inflation layers, mallado near-wall y de pared, mallado anisoptropo.
-- Algoritmos de mallado: Delaunay frontal, advancing-front, transfinite y recombinacion (recombination).
-- Calidad de malla: analisis de calidad, aspect ratio, skewness, suavizado, reparacion, limpieza y validacion de malla, estudios de convergencia e independencia de malla.
-- Dominio fisico de simulacion: FEM/FEA, mecánica de solidos y de fluidos, CFD, Navier-Stokes, transferencia de calor (conduccion y conveccion) y flujos internos y externos.
-- Automatizacion de flujos CAE: generacion de scripts para pipelines de preprocesado, grupos fisicos, superficies/volumenes/curvas de contorno.
-- Instrucciones y seguimiento de formato estructurado, asi como razonamiento tecnico y resolucion de problemas de ingenieria.
-- Idiomas: solo ingles. No hay soporte multilingue declarado.
-- Soporte de tool calling / function calling: no disponible (no declarado en la informacion proporcionada).
-- Modo thinking, vision o audio: no disponible (no declarado).
-- Interoperabilidad de formatos de malla: etiqueta `meshio`, orientada a conversion entre formatos.
+- Generación de scripts Gmsh 4.x completos y ejecutables (geometría, line loops, superficies, campos de malla, grupos físicos).
+- Razonamiento estructurado en cadena antes de emitir la respuesta final, con etiquetas think.
+- Análisis de requisitos geométricos y de mallado a partir de descripciones en lenguaje natural.
+- Aplicación de estrategias de refinamiento de malla mediante campos de tamaño (Distance, Threshold, Attractor).
+- Definición de grupos físicos para su uso posterior en análisis FEM/CFD.
+- Generación de código en el dominio específico de Gmsh; los tags indican también capacidades generales de code-generation.
+- Modo conversacional multi-turno mediante plantilla de chat ChatML.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Generacion de scripts `.geo` de Gmsh a partir de una descripcion textual: el ingeniero describe la geometria y las condiciones de malla, y el modelo produce el fichero `.geo` completo con puntos, curvas, superficies, volumenes y grupos fisicos. Es adecuado porque el entrenamiento esta orientado a la sintaxis especifica de Gmsh 4.x.
-- Automatizacion de mallado via API Python: integracion del modelo en un script que genere codigo `gmsh.model.mesh.generate()` parametrizado por tamano de elemento, algoritmo y campos de tamano, reduciendo el trabajo manual de preprocesado.
-- Pipeline CAD a malla: dado un modelo B-rep importado por OpenCASCADE, generar el codigo de particionado, definicion de grupos fisicos y mallado, encadenando despues con el solver mediante meshio.
-- Mallado de capas limite para CFD: generacion de codigo para inflation layers y mallado near-wall en perfiles aerodinamicos o conductos, con control de la primera altura de celda y ratio de crecimiento.
-- Refinamiento adaptativo dirigido por error: produccion de scripts que definen campos de tamano (distance field, threshold field, background field) y refinamiento por curvatura en zonas de interes, util en estudios de convergencia de malla.
-- Auditoria y reparacion de mallas: generacion de scripts de analisis de calidad (aspect ratio, skewness), deteccion de elementos degenerados, suavizado y limpieza antes de exportar al solver.
-- Copiloto en el IDE para ingenieria: autocompletado y explicacion de llamadas a la API de Gmsh y OCC para equipos que migran de flujos GUI (Gmsh grafico, Salome) a flujos por script.
-- Automatizacion de estudios parametricos: generacion de scripts que recorren un espacio de parametros geometricos y de malla, lanzando simulaciones en lote para analisis de sensibilidad.
-- Formacion y documentacion tecnica interna: explicacion de opciones de mallado, algoritmos y campos de Gmsh para ingenieros junior, con ejemplos de codigo ejecutables.
-- Conversion de formatos de malla: asistencia en la escritura de codigo basado en meshio para traducir entre formatos de malla y preparar la entrada del solver.
+- Automatización de mallado en preprocesado FEA: el modelo traduce una descripción de geometría (por ejemplo, una placa con taladro) en un script `.geo` con grupos físicos listos para exportar a un solver, reduciendo el tiempo de preparación manual.
+- Generación de plantillas parametrizadas: a partir de una petición genérica, el modelo produce scripts con variables de geometría y tamaño de malla al principio, fáciles de reutilizar y modificar por lotes.
+- Docencia y formación en Gmsh: el bloque de razonamiento explica paso a paso por qué se elige una estrategia de mallado, lo que sirve como material didáctico para ingenieros que aprenden la API de Gmsh.
+- Prototipado rápido de casos CFD: para geometrías sencillas (conductos, perfiles, cavidades), el modelo genera mallas 2D con refinamiento localizado que pueden validarse y ajustarse antes de escalar a 3D.
+- Asistente en entornos de ingeniería asistida: integrado en un chat interno, ayuda a ingenieros a escribir o depurar scripts Gmsh sin consultar la documentación completa de la API.
+- Estandarización de scripts en equipos: el modelo puede generar scripts homogéneos siguiendo convenciones internas de nombrado de grupos físicos y parámetros de malla, si se le indica en la petición.
+- Generación de casos de test de mallado: útil para crear variantes de una geometría con distintos niveles de refinamiento y comparar convergencia en pipelines de simulación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, MBPP, GSM8K ni de evaluaciones especificas del dominio (por ejemplo, exactitud sintactica de scripts `.geo` de Gmsh, tasa de mallas generadas sin error o calidad media de malla resultante).
-
-| Benchmark | GmshNet-8B-v0.1 | Referencia |
-|---|---|---|
-| MMLU | no disponible | no disponible |
-| HumanEval | no disponible | no disponible |
-| MBPP | no disponible | no disponible |
-| GSM8K | no disponible | no disponible |
-| Evaluacion de dominio (Gmsh/FEM/CFD) | no disponible | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM siguientes son estimaciones derivadas del recuento real de parametros (7,6 B) y del tamano del repositorio (15,2 GB), no mediciones publicadas por el autor.
-
-- Precision completa (FP32): ~30,5 GB de pesos. Requiere A100 80 GB, H100 80 GB o multi-GPU.
-- Media precision (BF16/FP16): ~15,2 GB de pesos; con cache KV y overhead de runtime, del orden de 17-20 GB. Cabe en RTX 4090 (24 GB), L40S (48 GB), A100 40/80 GB, H100.
-- Cuantizacion INT8: ~8 GB de pesos, del orden de 9-11 GB en ejecucion. Cabe en RTX 4080/3090 (16-24 GB) y A10G (24 GB).
-- Cuantizacion INT4 (si se convierte): ~4-5 GB de pesos. Cabe en GPUs de consumo de 8 GB o mas, como RTX 3060 Ti, RTX 4060 o superiores.
-- GPU de consumo: si, en BF16 cabe en RTX 4090 y, con cuantizacion, en GPUs de 8-16 GB.
-- Despliegue: transformes directamente (formato safetensors y `library_name: transformers`). Las etiquetas `text-generation-inference` y `endpoints_compatible` indican compatibilidad con TGI y con los endpoints de Hugging Face. Por la arquitectura Qwen2, es esperable compatibilidad con vLLM, aunque no se declara explicitamente. Para Ollama o llama.cpp seria necesaria una conversion a GGUF, que no se publica en el repositorio.
-- Latencia y throughput: no disponible. No hay mediciones publicadas de tokens por segundo ni de latencia por peticion.
+- VRAM estimada para inferencia en fp16: en torno a 15-16 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 20-24 GB de VRAM.
+- En cuantización de 8 bits: aproximadamente 8-9 GB de VRAM para pesos; en 4 bits, en torno a 4,5-5 GB, aunque la model card no documenta cuantizaciones oficiales.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en producción con contexto largo y concurrencia; RTX 4090 (24 GB) para fp16 en una sola GPU con lotes pequeños.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en fp16 con cuidado en la longitud de contexto, y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: transformers (el quickstart oficial usa `AutoModelForCausalLM` con `torch_dtype=torch.float16` y `device_map="auto"`), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y potencialmente vLLM por compatibilidad con arquitectura Qwen2. No se documenta soporte oficial de llama.cpp u Ollama, aunque la arquitectura Qwen2 suele ser convertible a GGUF.
+- Latencia y throughput: no disponibles; la generación de scripts completos con `max_new_tokens=2000` implica respuestas largas y, por tanto, mayor tiempo de generación.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece con modelos de ~7-8 B orientados a codigo, que son la alternativa natural por tamano y por licencia permisiva. Los datos de los modelos alternativos provienen de su documentacion publica y conviene verificarlos en sus fichas respectivas antes de tomar decisiones.
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Benchmarks publicos |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GmshNet-8B-v0.1 | ~7,6 B | no disponible | Apache 2.0 | Codigo tecnico de CAE: Gmsh, FEM, CFD, mallado | no disponible |
-| Qwen2.5-Coder-7B | ~7,6 B | 32.768 tokens nativos, extensible | Apache 2.0 | Codigo generalista | si, publicados por el autor |
-| CodeLlama-7B | ~6,7 B | 16.384 tokens (hasta 100K con escalado) | Llama 2 Community License | Codigo generalista | si, publicados por el autor |
-| DeepSeek-Coder-6.7B | ~6,7 B | 16.384 tokens | Licencia especifica de DeepSeek, con condiciones de uso comercial | Codigo generalista | si, publicados por el autor |
+| GmshNet-8B-v0.1 | ~7,6 B | No disponible | Scripts Gmsh / mallado | Apache 2.0 | Hugging Face (hexera-org) |
+| Qwen2.5-Coder-7B | ~7,6 B | 32k (128k en variantes) | Código general | Apache 2.0 | Hugging Face (Qwen) |
+| CodeLlama-7B | ~6,7 B | 16k | Código general | Llama 2 custom | Hugging Face (Meta) |
+| DeepSeek-Coder-6.7B | ~6,7 B | 16k | Código general | DeepSeek license | Hugging Face (deepseek-ai) |
 
-La diferencia principal de GmshNet-8B-v0.1 no esta en el rendimiento bruto de generacion de codigo, que no se ha medido publicamente, sino en la especializacion de dominio: ninguno de los modelos generalistas de la tabla esta orientado a la sintaxis de Gmsh, a los campos de tamano, a las capas limite ni a los grupos fisicos. A cambio, GmshNet-8B-v0.1 parte con menos documentacion, sin contexto declarado y sin evaluaciones que permitan comparar su rendimiento real.
+La comparación es aproximada: no existen benchmarks públicos de GmshNet-8B-v0.1 frente a estos modelos en tareas de mallado. Los modelos de código general probablemente generan scripts Gmsh plausibles pero sin el razonamiento estructurado ni la especialización en campos de malla y grupos físicos que declara GmshNet. A cambio, GmshNet está limitado al inglés y a un dominio muy estrecho.
 
 ## Limitaciones y advertencias
 
-- La model card esta incompleta: no incluye longitud de contexto, detalles de entrenamiento ni evaluaciones. Cualquier decision de produccion basada en las etiquetas del repositorio es arriesgada sin validacion previa.
-- Idiomas: solo ingles declarado. No se garantiza un rendimiento correcto en castellano ni en otras lenguas.
-- Riesgo de alucinacion en APIs: pese a que las etiquetas cubren la API Python de Gmsh, existe riesgo de que el modelo invente nombres de funciones, parametros o constantes. Todo script `.geo` o codigo Python generado debe ejecutarse y validarse antes de usarse.
-- Riesgo de mallas sintacticamente validas pero geometricamente incorrectas: un script que se ejecuta sin error puede producir una malla de baja calidad, con elementos invertidos o no conformes. Es imprescindible un control de calidad posterior.
-- Sesgos de dominio: el entrenamiento, segun las etiquetas, esta muy centrado en Gmsh, OpenCASCADE y meshio. Es probable un rendimiento inferior en otros generadores de malla (Salome, ParaView, Ansys, COMSOL) o en formatos cerrados.
-- Sin soporte declarado de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines autonomos sin una capa de orquestacion externa.
-- Volumen de adopcion bajo: 543 descargas y 1 like en el momento de la consulta. No hay ecosistema, issues publicos ni fine-tunes derivados que aporten soporte comunitario.
-- Licencia Apache 2.0: permisiva y apta para uso comercial, incluida modificacion y redistribucion, siempre que se conserve el aviso de licencia y el fichero NOTICE correspondiente. No es una licencia de modelo abierto con clausulas de uso aceptable adicionales.
-- Ausencia de pesos cuantizados oficiales: usar el modelo en GPUs pequenas exige una conversion propia (GGUF, AWQ o GPTQ), con el consiguiente riesgo de perdida de calidad no medida.
+- Entrenado únicamente en inglés; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Riesgo de alucinación en la API de Gmsh: puede generar comandos inexistentes, sintaxis obsoleta o parámetros inconsistentes; todo script debe validarse ejecutándolo con Gmsh antes de usarlo en producción.
+- No se documenta la longitud de contexto; scripts largos o conversaciones multi-turno extensas pueden truncarse.
+- No hay información sobre sesgos, datos de entrenamiento ni procesos de alineación (RLHF/DPO), lo que dificulta evaluar riesgos.
+- La adopción es mínima (34 descargas), por lo que no existe una comunidad amplia que haya validado el modelo en producción.
+- Aunque la licencia Apache 2.0 permite uso comercial, la responsabilidad de validar la corrección de los scripts generados recae en el usuario.
+- Requiere cargar la plantilla de chat desde `chat_template.jinja` y usar `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene revisarlo antes en entornos sensibles.
+- El formato de entrada esperado (`<gmsh_instruction>...</gmsh_instruction>`) es específico y debe respetarse para obtener resultados representativos.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/hexera-org/GmshNet-8B-v0.1
-- DOI de la ficha: https://doi.org/10.57967/hf/9191
-- Gmsh (proyecto de mallado de referencia del modelo): https://gmsh.info
-- Documentacion de la API Python de Gmsh: https://gmsh.info/doc/texinfo/gmsh.html
-- OpenCASCADE (kernel de geometria referenciado por las etiquetas): https://dev.opencascade.org
-- meshio (biblioteca de conversion de formatos de malla referenciada por las etiquetas): https://github.com/nschloe/meshio
-- No se han encontrado resultados relevantes en la busqueda web para este modelo: los resultados devueltos corresponden a paginas de soporte de Microsoft y no guardan relacion con GmshNet-8B-v0.1. No hay articulos, papers ni entradas de blog adicionales disponibles.
+- Modelo en Hugging Face: https://huggingface.co/hexera-org/GmshNet-8B-v0.1
+- DOI asociado: https://doi.org/10.57967/hf/9191
+- Gmsh (herramienta objetivo): https://gmsh.info/
+- Documentación de Gmsh: https://gmsh.info/doc/texinfo/gmsh.html

@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Fortnite Tracker - Fortnite Stats, Leaderboards, & More!",
-      "url": "https://fortnitetracker.com/",
-      "snippet": "4 days ago · About our Fortnite Stats Welcome to Fortnite Tracker - Tracking Fortnite Stats and Leaderboards. Find top Fortnite …Read more"
-    },
-    {
-      "title": "Fortnite Events - Europe - Competitive Tournaments - Fortnite Tracker",
-      "url": "https://fortnitetracker.com/events?region=EU",
-      "snippet": "Sep 14, 2026 · Leaderboards, News, and Advanced Statistics for all Competitive Fortnite Tournaments. Live 50 Fortnite Global …Read more"
-    },
-    {
-      "title": "Fortnite Ranked Reload (Build) Leaderboard - Fortnite Tracker",
-      "url": "https://fortnitetracker.com/ranked-leaderboard/reload",
-      "snippet": "View our Fortnite Reload (Build) Ranked leaderboards to see how you compare.Read more"
-    },
-    {
-      "title": "Fortnite Global Wins Leaderboards - Fortnite Tracker",
-      "url": "https://fortnitetracker.com/leaderboards",
-      "snippet": "View our Fortnite Wins leaderboards to see how you compare. Filter players by platform, playlist or region.Read more"
-    },
-    {
-      "title": "falcon peterbotǃ's Fortnite Events - Fortnite Tracker",
-      "url": "https://fortnitetracker.com/profile/all/falcon%20peterbot%C7%83/events",
-      "snippet": "View falcon peterbotǃ's competitive events, PR events and FNCS events per region, platform, and season in Fortnite.Read more"
-    }
-  ]
+  "sources": []
 }

@@ -2,57 +2,55 @@
 
 ## Resumen
 
-Lythri-Tada-4B es un modelo de lenguaje de la familia Lythri 2.0, desarrollado por Lythri, especializado en conversación, apoyo emocional y acompañamiento. Con 4.628.569.379 parámetros totales y aproximadamente 2.300 millones de parámetros activos, se construye como un ajuste fino (finetune) del modelo base google/gemma-4-E2B, lo que sugiere una arquitectura de mezcla de expertos (MoE) heredada del modelo original de Google. El modelo responde directamente sin fase de razonamiento explícita (sin etiquetas think), priorizando la naturalidad conversacional y la comprensión emocional.
+Lythri-Tada-4B es un modelo de lenguaje de la familia Lythri 2.0, desarrollado por Lythri, especializado en conversación empática, apoyo emocional y escritura creativa. Se trata de un fine-tuning del modelo base google/gemma-4-E2B con arquitectura Mixture of Experts (MoE): 4.628 millones de parámetros totales y aproximadamente 2.300 millones activos por token. Responde de forma directa, sin fase de razonamiento previa, y está orientado a despliegue en dispositivo (on-device).
 
-La propuesta del modelo es doble: por un lado, mejorar la calidad de las conversaciones multiturno y la capacidad de seguir instrucciones (con una puntuación de 39,19 en IFEval, superior a la de su predecesor Lythri-4B-A2B y al modelo de mayor tamaño Lythri-7B-A4B); por otro, reducir la dependencia de fórmulas típicas de IA, obteniendo 39,0 en el EQ-Bench Slop Score, mejor que GPT-4o (47,7), DeepSeek-R1 (67,9), Qwen3-4B (62,2) y Gemma-3-4B (85,2). Está pensado para despliegue en dispositivo (on-device) y aplicaciones de acompañamiento emocional, con soporte de system prompt para definir persona y tono.
+El modelo llega como evolución de Lythri-4B-A2B e introduce tres mejoras principales: un seguimiento de instrucciones notablemente superior (39,19 en IFEval frente a 31,05 del Lythri-7B-A4B), mejor consistencia en conversaciones multi-turno y soporte de system prompt para definir persona, tono o reglas de aplicación. A cambio, el conocimiento de cola larga (por ejemplo, ciencia de nivel de posgrado) es algo más débil que en la generación anterior.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con la librería transformers. Su tamaño de repositorio es de 19,4 GB, coherente con pesos en precisión de 16 bits. La relevancia actual radica en su enfoque en la naturalidad de escritura y el seguimiento de instrucciones en un rango de tamaño compacto, orientado a aplicaciones conversacionales sensibles al tono y al contexto emocional.
+Su relevancia actual reside en su enfoque: un modelo pequeño en parámetros activos, con licencia Apache 2.0, pensado para asistentes conversacionales con carga emocional y baja huella de cómputo. Su puntuación de 39,0 en el EQ-Bench Slop Score (donde menos es mejor) indica un estilo de escritura menos dependiente de fórmulas típicas de IA que GPT-4o (47,7) o Qwen3-4B (62,2). El repositorio ocupa 19,4 GB y acumula 1.408 descargas en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), heredada de google/gemma-4-E2B |
-| Parámetros totales | 4.628.569.379 (4,63B) |
-| Parámetros activos | Aproximadamente 2,3B |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors; el quickstart usa bfloat16) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Mixture of Experts (MoE) basada en google/gemma-4-E2B (transformer) |
+| Parametros totales | 4.628.569.379 |
+| Parametros activos | ~2.300 millones |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 19,4 GB) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de google/gemma-4-E2B, un transformer de mezcla de expertos (MoE) con 4,63B parámetros totales y aproximadamente 2,3B activos por token. Esta configuración permite un coste de cómputo por inferencia inferior al de un modelo denso de tamaño equivalente, manteniendo una capacidad de representación mayor que la de un denso de 2,3B. El modelo se presenta como un ajuste fino del base, orientado a conversación y apoyo emocional, y responde de forma directa sin fase de razonamiento explícita, a diferencia de su predecesor Lythri-4B-A2B, que se evaluaba con razonamiento.
+Lythri-Tada-4B es un fine-tuning del modelo google/gemma-4-E2B, que emplea una arquitectura Mixture of Experts con 4.628 millones de parámetros totales y unos 2.300 millones activos por token. El modelo está diseñado para responder directamente, sin etiquetas think ni fase de razonamiento explícita, lo que reduce la latencia de generación y lo hace apto para despliegue on-device.
 
-No se dispone de información detallada sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card menciona que se refuerza la comprensión emocional del modelo y que se mejora el seguimiento de instrucciones y de conversaciones multiturno, pero no especifica los métodos concretos empleados. Tampoco se detalla si se usaron técnicas como decodificación especulativa o atención lineal.
+La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí se indica que el ajuste refuerza la comprensión emocional del modelo y que, respecto a Lythri-4B-A2B, mejora el seguimiento de instrucciones y la coherencia multi-turno, además de habilitar el soporte de system prompt. La evaluación de los benchmarks se realizó con el chat template aplicado y los ajustes oficiales de cada prueba.
 
 ## Capacidades
 
-- Generación de texto conversacional con respuestas directas, sin fase de razonamiento explícita.
-- Comprensión y seguimiento del hilo emocional en conversaciones multiturno.
-- Seguimiento de instrucciones a nivel de prompt (IFEval de 39,19 en modo estricto).
-- Soporte de system prompt para definir persona, tono o reglas de la aplicación.
-- Escritura natural con baja dependencia de fórmulas típicas de IA (Slop Score de 39,0).
-- Razonamiento social y comprensión de situaciones interpersonales (SocialIQA de 51,43).
-- Capacidades básicas de conocimiento general (MMLU de 55,41) y razonamiento (HellaSwag de 74,23).
-- Capacidades limitadas de matemáticas (GSM8K de 27,45) y código (HumanEval de 24,39).
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión: la etiqueta image-text-to-text aparece en los tags de Hugging Face, aunque la model card no detalla su uso; no disponible como capacidad confirmada.
+- Generación de texto conversacional con respuestas directas, sin fase de razonamiento previa.
+- Comprensión y acompañamiento emocional: el ajuste refuerza la interpretación del estado emocional del interlocutor y la continuidad del hilo afectivo entre turnos.
+- Conversaciones multi-turno con seguimiento consistente del contexto y de peticiones anteriores del usuario.
+- Soporte de system prompt para definir persona, tono o reglas de comportamiento de la aplicación.
+- Escritura creativa con un estilo natural, con una puntuación de 39,0 en EQ-Bench Slop Score.
+- Seguimiento de instrucciones a nivel de prompt (IFEval 39,19) y de formato estructurado (IFStruct 19,30).
+- Capacidad multimodal de entrada según los tags del repositorio (image-text-to-text), heredada del modelo base.
+- Compatibilidad con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Aplicaciones de acompañamiento emocional: el modelo está entrenado para mantener el hilo emocional entre turnos y responder con naturalidad, lo que lo hace adecuado para chats de apoyo en los que el tono y la continuidad importan más que el conocimiento factual.
-- Asistentes conversacionales con persona definida: gracias al soporte de system prompt, se puede configurar un personaje, un tono o un conjunto de reglas para una app de chat, manteniendo coherencia a lo largo de la conversación.
-- Despliegue en dispositivo (on-device): con 2,3B parámetros activos y pesos de 4,63B, es viable en entornos con recursos limitados, como aplicaciones móviles o de escritorio con aceleración local, según la cuantización disponible.
-- Atención al cliente sensible: para conversaciones multiturno en las que se requiere recordar peticiones previas del usuario y mantener un tono empático, el modelo mejora el seguimiento de contexto respecto a su predecesor.
-- Generación de contenido conversacional natural: útil para redactar diálogos, respuestas de personajes o textos que deban evitar fórmulas repetitivas de IA, dado su bajo Slop Score.
-- Prototipado rápido de chatbots: la integración con transformers y el formato safetensors permiten cargar el modelo con AutoModelForCausalLM y desplegarlo en pipelines de investigación sin conversión adicional.
-- Evaluación de sistemas de diálogo: puede servir como modelo de referencia en experimentos sobre naturalidad, seguimiento de instrucciones y consistencia emocional en conversaciones multiturno.
+- Asistentes de apoyo emocional en aplicaciones móviles: el modelo puede mantener conversaciones multi-turno recordando el hilo emocional previo y responder sin latencia de razonamiento, lo que encaja con un despliegue on-device y con la privacidad que exige este dominio.
+- Acompañamiento conversacional en dispositivos de consumo: sus ~2.300 millones de parámetros activos permiten inferencia en hardware modesto, útil para apps de bienestar o diarios emocionales que funcionan sin conexión.
+- Chatbots de atención al cliente con tono empático: el soporte de system prompt permite fijar la persona y las reglas de la marca, y su IFEval de 39,19 facilita el cumplimiento de instrucciones de formato y política en respuestas automatizadas.
+- Escritura creativa asistida: generación de relatos, diálogos y textos con un estilo menos formulaico que modelos comparables, adecuado para herramientas de escritura que buscan naturalidad.
+- Personajes virtuales y experiencias de rol: la combinación de system prompt, memoria conversacional y carga emocional permite construir personajes con personalidad estable a lo largo de sesiones largas.
+- Prototipado rápido de aplicaciones conversacionales: la licencia Apache 2.0 y el formato safetensors con transformers permiten integrarlo en pipelines de desarrollo sin restricciones comerciales adicionales.
+- Moderación y triaje emocional en plataformas comunitarias: puede clasificar y responder a mensajes con carga afectiva, derivando casos graves a revisión humana.
 
 ## Benchmarks y rendimiento
+
+Resultados publicados en la model card, comparados con la generación anterior (Lythri-4B-A2B). Lythri-4B-A2B se evaluó con razonamiento; Tada responde sin él.
 
 | Benchmark | Lythri-4B-A2B | Lythri-Tada-4B |
 |---|---|---|
@@ -64,50 +62,47 @@ No se dispone de información detallada sobre el volumen de tokens de entrenamie
 | GSM8K | 28,81 | 27,45 |
 | HumanEval | 28,66 | 24,39 |
 | IFEval | 26,43 | 39,19 |
-| IFStruct | — | 19,30 |
+| IFStruct | no disponible | 19,30 |
 
-Además, en el EQ-Bench Slop Score (menor es mejor), Lythri-Tada-4B obtiene 39,0, frente a GPT-4o (47,7), DeepSeek-R1 (67,9), Qwen3-4B (62,2) y Gemma-3-4B (85,2). Todas las evaluaciones se realizaron con la configuración estándar oficial y la plantilla de chat aplicada; Lythri-4B-A2B se evaluó con razonamiento y Lythri-Tada-4B sin él.
+Además, en EQ-Bench Slop Score (menos es mejor): Lythri-Tada-4B 39,0; GPT-4o 47,7; DeepSeek-R1 67,9; Qwen3-4B 62,2; Gemma-3-4B 85,2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 9,3 GB solo para los pesos (4,63B parámetros × 2 bytes), más overhead de activaciones y caché KV; se recomienda al menos 12-16 GB para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4,6-5 GB para pesos, más overhead; viable en GPUs de 8 GB con contexto limitado.
-- VRAM estimada en cuantización de 4 bits: alrededor de 2,3-3 GB para pesos; viable en GPUs consumer de 6-8 GB, aunque la cuantización no está documentada oficialmente.
-- GPU recomendadas: A100 (40/80 GB), H100 para despliegue de alta concurrencia; RTX 4090 (24 GB) para inferencia en bfloat16 con contexto amplio; RTX 3090/4080 (16-24 GB) para bfloat16 o 8 bits; RTX 4060 Ti (16 GB) o GPUs de 8 GB para cuantización.
-- Cabe en GPU consumer: sí, en modelos con 12 GB o más en bfloat16, y en GPUs de 8 GB con cuantización.
-- Opciones de despliegue: transformers (soporte oficial), y previsiblemente vLLM, llama.cpp, Ollama o TGI si se generan conversiones GGUF/quantized, aunque no se documentan en la información disponible.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 9,3 GB solo para pesos (4.628 millones de parámetros), más overhead de activaciones y caché KV.
+- En cuantización de 8 bits: en torno a 4,6-5 GB de VRAM; en 4 bits: en torno a 2,5-3 GB, aunque la model card no publica cifras oficiales de cuantización.
+- GPU recomendadas: A100 o H100 para despliegue en servidor con máxima precisión; RTX 4090 (24 GB) para bfloat16 sin problemas; RTX 3090/4080 (16-24 GB) también suficientes.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 de 12 GB en bfloat16 y en GPUs de 8 GB con cuantización, aunque no hay datos oficiales confirmados.
+- Opciones de despliegue: transformers (soporte nativo, según la librería declarada); el tag endpoints_compatible sugiere compatibilidad con endpoints de Hugging Face. No se confirma soporte explícito de vLLM, llama.cpp, Ollama o TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | IFEval | Slop Score | Licencia |
-|---|---|---|---|---|---|---|
-| Lythri-Tada-4B | 4,63B | ~2,3B | No disponible | 39,19 | 39,0 | Apache 2.0 |
-| Lythri-4B-A2B | No disponible | No disponible | No disponible | 26,43 | No disponible | No disponible |
-| Qwen3-4B | 4B (denso) | 4B | No disponible | No disponible | 62,2 | No disponible |
-| Gemma-3-4B | 4B (denso) | 4B | No disponible | No disponible | 85,2 | No disponible |
+| Modelo | Parametros totales / activos | Contexto | IFEval | Slop Score | Licencia |
+|---|---|---|---|---|---|
+| Lythri-Tada-4B | 4,63B / ~2,3B | no disponible | 39,19 | 39,0 | Apache 2.0 |
+| Lythri-4B-A2B | no disponible / no disponible | no disponible | 26,43 | no disponible | no disponible |
+| Qwen3-4B | ~4B (denso) | no disponible | no disponible | 62,2 | no disponible |
+| Gemma-3-4B | ~4B (denso) | no disponible | no disponible | 85,2 | no disponible |
 
-La comparativa se limita a los datos publicados en la model card. Lythri-Tada-4B destaca frente a Qwen3-4B y Gemma-3-4B en naturalidad de escritura (Slop Score) y supera a su predecesor en IFEval, aunque pierde rendimiento en GPQA Diamond, GSM8K y HumanEval respecto a Lythri-4B-A2B.
+La comparación directa con Qwen3-4B y Gemma-3-4B solo está disponible en el Slop Score; no se han publicado resultados de MMLU, HumanEval u otros benchmarks frente a estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El conocimiento de cola larga, como preguntas de ciencia de nivel de posgrado, es ligeramente inferior al de Lythri-4B-A2B (GPQA Diamond cae de 28,79 a 21,21).
-- Rendimiento limitado en matemáticas (GSM8K de 27,45) y código (HumanEval de 24,39), por lo que no es adecuado para tareas técnicas exigentes.
-- No se documentan los idiomas soportados; no se puede garantizar un rendimiento multilingüe más allá del inglés.
-- No se especifica la longitud de contexto, lo que dificulta planificar despliegues con ventanas largas.
-- No se detallan sesgos conocidos ni evaluaciones de seguridad; al ser un modelo orientado a apoyo emocional, existe riesgo de respuestas inadecuadas en situaciones sensibles si no se aplican salvaguardas.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en conocimiento factual y científico.
-- Aunque la licencia es Apache 2.0, se debe verificar la licencia del modelo base google/gemma-4-E2B para uso comercial, ya que los términos de Gemma pueden imponer restricciones adicionales.
-- No se documentan métodos de cuantización oficiales ni conversiones a GGUF, lo que puede limitar el despliegue en herramientas como llama.cpp u Ollama sin trabajo adicional.
-- La capacidad image-text-to-text aparece en los tags pero no se describe en la model card; no debe asumirse su funcionamiento sin validación.
+- Conocimiento de cola larga más débil que la generación anterior: GPQA Diamond cae de 28,79 a 21,21 y HumanEval de 28,66 a 24,39, por lo que no es adecuado para tareas científicas avanzadas ni de código exigente.
+- Rendimiento matemático limitado: GSM8K de 27,45, insuficiente para aplicaciones de cálculo o razonamiento cuantitativo.
+- Riesgo de alucinación inherente a modelos de este tamaño, especialmente en preguntas factuales fuera del dominio conversacional.
+- Sesgos conocidos: la model card no documenta sesgos específicos ni evaluaciones de seguridad; al ser un modelo orientado a apoyo emocional, existe riesgo de respuestas inadecuadas en situaciones de crisis, por lo que requiere salvaguardas y derivación a profesionales.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe fuera del inglés sin evaluación previa.
+- Longitud de contexto no publicada: no se puede planificar el uso en documentos largos sin verificación empírica.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base google/gemma-4-E2B, cuyos términos pueden imponer restricciones adicionales.
+- No se documentan técnicas de alineación (RLHF/DPO) ni evaluaciones de robustez frente a prompts adversarios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lythri/Lythri-Tada-4B
+- Modelo en Hugging Face: https://huggingface.co/Lythri/Lythri-Tada-4B
 - Perfil del autor en Hugging Face: https://huggingface.co/Lythri
 - Perfil en ModelScope: https://www.modelscope.cn/profile/Spike8086
 - Informe técnico (Zenodo): https://zenodo.org/records/23179312
-- DOI: 10.5281/zenodo.23179311
-- Banner: https://huggingface.co/spaces/Lythri/README/resolve/main/Banner_flat.png
-- EQ-Bench Slop Score: https://eqbench.com/slop-score.html
+- DOI: https://doi.org/10.5281/zenodo.23179311
 - Modelo base: https://huggingface.co/google/gemma-4-E2B
+- EQ-Bench Slop Score: https://eqbench.com/slop-score.html

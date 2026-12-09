@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "84390980539048a/miniHong-68M-v3-Base",
+  "slug": "84390980539048a-minihong-68m-v3-base",
+  "author": "84390980539048a",
+  "url": "https://huggingface.co/84390980539048a/miniHong-68M-v3-Base",
+  "created_at": "2026-12-09T03:45:20.000Z",
+  "updated_at": "2026-12-09T04:04:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "chinese",
+    "llm",
+    "pretrained",
+    "looped-transformer",
+    "normuon",
+    "engram",
+    "small-language-model",
+    "pytorch",
+    "zh",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 68408993,
+  "parameters_human": "68.4M",
+  "storage_bytes": 273664620,
+  "storage_human": "274 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

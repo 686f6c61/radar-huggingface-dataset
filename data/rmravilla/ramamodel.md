@@ -2,48 +2,60 @@
 
 ## Resumen
 
-`rmravilla/ramamodel` es un modelo publicado en Hugging Face por el usuario `rmravilla` bajo licencia Apache 2.0 y etiquetado con el tag `llama`, lo que sugiere que se trata de un modelo derivado o basado en la familia Llama de Meta. El repositorio tiene un tamano de 0,1 GB, lo que indica que no contiene pesos completos de un modelo de gran escala, sino probablemente un adaptador, una configuracion, un tokenizador o pesos parciales de un modelo de reducidas dimensiones.
+`rmravilla/ramamodel` es un modelo publicado en Hugging Face por el usuario rmravilla bajo licencia Apache 2.0. Los metadatos disponibles lo etiquetan como un modelo de la familia Llama con pesos en formato safetensors y PyTorch, y un tamano de repositorio de aproximadamente 0,1 GB. Esta ultima cifra es relevante: un repositorio de ese tamano no puede contener los pesos completos de un modelo Llama de gran escala, por lo que lo mas probable es que se trate de un modelo de juguete, un fine-tuning parcial, un adaptador o un checkpoint reducido.
 
-La informacion publica disponible es extremadamente limitada: no se especifica pipeline, no se declaran idiomas soportados, no hay descargas ni interacciones registradas y el acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face antes de poder descargar el contenido. El modelo fue creado y actualizado el 8 de noviembre de 2026, con una ventana de actualizacion de aproximadamente una hora.
+La informacion publica es extremadamente limitada: no hay pipeline declarado, no se listan idiomas soportados, no hay descripcion en la model card y el acceso esta restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargar los pesos. Con 24 descargas y 0 likes, el modelo no tiene traccion comunitaria ni validacion externa.
 
-Por tanto, esta ficha documenta exclusivamente lo que puede verificarse a partir de los metadatos del repositorio. Cualquier dato sobre arquitectura interna, numero de parametros, contexto, datos de entrenamiento o rendimiento debe considerarse no disponible y requeriria consultar la model card del repositorio una vez obtenido el acceso.
+Por tanto, esta ficha documenta lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que no consta. No se debe asumir ninguna capacidad, tamano o rendimiento que no este respaldado por los metadatos o por documentacion adicional del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tag `llama` sugiere familia Llama, sin confirmar) |
+| Arquitectura | no disponible (etiquetado como familia Llama; sin confirmar) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tamano del repo: 0,1 GB) |
+| Formato de pesos | safetensors (PyTorch) |
+| Tamano del repositorio | ~0,1 GB |
+| Acceso | restringido (gated) |
+| Descargas / likes | 24 / 0 |
+| Fecha de creacion | 2026-11-08 |
+| Ultima actualizacion | 2026-11-09 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en los metadatos disponibles. El tag `llama` asociado al repositorio apunta a que el modelo podria estar basado en la arquitectura Transformer decoder-only de la familia Llama, pero no se confirma ni la variante, ni el numero de capas, ni la dimension de los embeddings, ni si incorpora innovaciones como atencion agrupada por consultas (GQA), RoPE o activaciones SwiGLU.
+No hay informacion publica sobre la arquitectura interna del modelo. La etiqueta `llama` sugiere que el autor lo declara compatible con la familia Llama (probablemente reutilizando tokenizer, configuracion o codigo de carga de dicha familia), pero no se especifica si es un transformer denso, un modelo MoE, un adaptador LoRA fusionado o un checkpoint parcial.
 
-Tampoco hay datos sobre el proceso de entrenamiento: no se indica el numero de tokens utilizados, la composicion del dataset, si hubo fases de ajuste supervisado, RLHF o DPO, ni si se trata de un modelo base o de un modelo ajustado. El tamano del repositorio (0,1 GB) es compatible con un adaptador LoRA, una configuracion de modelo con tokenizador, o pesos de un modelo muy pequeno en formato comprimido, pero no permite determinar cual de estas opciones es la correcta.
+Tampoco se documentan datos de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF/DPO, tecnicas de alineacion o innovaciones como decodificacion especulativa o atencion lineal. El tamano del repositorio (0,1 GB) sugiere que, en el mejor de los casos, se trata de un modelo de muy pocos parametros o de pesos incompletos; en cualquier caso, no es posible determinar la arquitectura ni el proceso de entrenamiento a partir de los metadatos disponibles.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte declarado de tool calling ni function calling.
-- No consta soporte declarado de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre modos especiales (thinking mode, vision, audio).
-- El tag `llama` sugiere, de forma no confirmada, capacidad de generacion de texto propia de la familia Llama.
+- Generacion de texto: no confirmada; no hay model card ni ejemplos que la documenten.
+- Razonamiento, codigo y matematicas: no disponible.
+- Vision o audio: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se listan idiomas).
+- Modo thinking u otras capacidades especiales: no disponible.
+
+No se debe asumir ninguna capacidad concreta sin consultar la documentacion del autor o probar el modelo directamente.
 
 ## Casos de uso
 
-- Evaluacion exploratoria de modelos derivados de Llama: el modelo puede utilizarse para experimentar con tecnicas de ajuste o destilacion sobre la familia Llama, dado el tag asociado y la licencia permisiva.
-- Prototipado rapido en entornos de investigacion: al tratarse de un repositorio de 0,1 GB y licencia Apache 2.0, es adecuado para pruebas iniciales de integracion en pipelines de experimentacion, siempre que se confirme el contenido real tras el acceso.
-- Fine-tuning posterior: si el repositorio contiene un adaptador o pesos parciales, podria servir como punto de partida para ajustes especificos, sujeto a verificacion de la model card.
-- Despliegue en entornos con requisitos de licencia laxa: la licencia Apache 2.0 permite uso comercial sin las restricciones adicionales de otras licencias de modelos abiertos, lo que facilita su incorporacion en productos propietarios.
-- Estudio de reproducibilidad: util para investigadores que necesiten replicar experimentos con modelos pequenos o adaptadores publicados en Hugging Face.
-- Docencia y formacion: adecuado para demostrar el flujo completo de publicacion, acceso restringido y descarga de modelos en Hugging Face, dado su caracter gated.
+Dado que no hay informacion verificable sobre capacidades, contexto ni calidad, los casos de uso solo pueden plantearse como escenarios condicionales y de bajo riesgo:
+
+- Prototipado interno y pruebas de integracion: usar el modelo como sustituto ligero en pipelines de desarrollo para validar el codigo de carga (transformers, safetensors) antes de cambiar a un modelo mayor.
+- Experimentacion academica con checkpoints pequenos: util como ejemplo de repositorio gated y de gestion de licencias Apache 2.0 en flujos de investigacion.
+- Fine-tuning sobre tareas muy acotadas: si el checkpoint es un modelo pequeno, podria servir como base para ajuste en dominios especificos, siempre que se valide su calidad previamente.
+- Evaluacion de infraestructura de despliegue: por su reducido tamano, es util para probar configuraciones de servidores de inferencia (por ejemplo, endpoints de Hugging Face o contenedores propios) sin consumir recursos significativos.
+- Docencia y demostraciones: adecuado para mostrar el ciclo completo de publicacion, acceso gated y descarga de pesos en Hugging Face.
+- Pruebas de cumplimiento y gobernanza: util para verificar procesos internos de aprobacion de licencias y condiciones de acceso antes de usar modelos en produccion.
+
+En ningun caso se recomienda su uso en produccion o en aplicaciones orientadas a usuarios finales sin una evaluacion previa exhaustiva.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +63,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable con los datos actuales; el tamano del repositorio (0,1 GB) sugiere que, si contiene pesos utilizables, serian de dimensiones reducidas y podrian caber en GPU de consumo, pero no puede confirmarse.
-- Opciones de despliegue: no disponible; dependeria del formato de pesos (safetensors, GGUF, adaptador PEFT, etc.), que no se especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. Con un repositorio de ~0,1 GB, la huella en memoria seria muy reducida, pero no se puede confirmar sin conocer el numero de parametros.
+- GPU recomendadas: no disponible. Si el modelo es realmente pequeno, cabria en GPUs consumer (por ejemplo, RTX 3060/4090) e incluso en CPU; si el repositorio contiene solo parte de los pesos, la inferencia no seria posible tal cual.
+- Cabe en GPU consumer: probablemente si, dado el tamano del repositorio, pero no confirmado.
+- Opciones de despliegue: no documentadas por el autor. Al usar safetensors y PyTorch, seria compatible en principio con `transformers`, y potencialmente con vLLM o TGI si la arquitectura es estandar; llama.cpp/Ollama requeririan conversion a GGUF, no disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa fiable sin conocer el numero de parametros, la arquitectura concreta y el rendimiento del modelo. Como referencia de categoria, la familia Llama de Meta (Llama 2, Llama 3, Llama 3.1) comparte el tag `llama`, pero no puede afirmarse que `rmravilla/ramamodel` sea comparable en escala, contexto o rendimiento.
+No es posible establecer una comparativa fiable porque se desconocen parametros, contexto y rendimiento del modelo. Como referencia de categoria (modelos Llama de codigo abierto con licencia permisiva), se podria comparar con la familia Llama 3/3.1 de Meta, pero la falta de datos del modelo evaluado impide una comparacion tecnica rigurosa.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| rmravilla/ramamodel | no disponible | no disponible | Apache 2.0 | gated, 24 descargas |
+| Llama 3.1 8B (referencia) | 8B | 128k | Llama 3.1 Community License | publica |
+| Llama 3.2 1B/3B (referencia) | 1B / 3B | 128k | Llama 3.2 Community License | publica |
+
+La comparativa con Llama se incluye solo como orientacion de categoria; no implica que `ramamodel` tenga caracteristicas equivalentes.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que anade friccion a cualquier evaluacion o uso en produccion.
-- Informacion insuficiente: no se declaran pipeline, idiomas, parametros, contexto ni formato de pesos, lo que impide validar el modelo para casos de uso concretos.
-- Ausencia de benchmarks: no hay evidencia publica de rendimiento, por lo que no se recomienda su uso en produccion sin una evaluacion propia.
-- Riesgo de alucinacion: no evaluable sin datos de entrenamiento ni pruebas; debe asumirse el riesgo habitual de los modelos generativos de texto.
-- Sesgos conocidos: no documentados; al desconocerse el dataset de entrenamiento, no puede descartarse la presencia de sesgos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero debe verificarse que el contenido real del repositorio no incluya componentes con licencias incompatibles (por ejemplo, pesos derivados de Llama con su propia licencia de uso).
-- Falta de traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que exista soporte comunitario o incidencias resueltas.
-- Fecha de publicacion futura: los metadatos indican creacion en noviembre de 2026, lo que puede afectar a la disponibilidad de documentacion o discusion externa.
+- Ausencia total de model card: no hay descripcion, ejemplos ni instrucciones de uso, lo que impide conocer el proposito del modelo.
+- Acceso gated: requiere aceptar condiciones en Hugging Face; conviene revisar dichas condiciones antes de integrarlo en cualquier flujo.
+- Tamano del repositorio (~0,1 GB) incompatible con pesos completos de un modelo Llama de gran escala; posible checkpoint parcial, adaptador o modelo de juguete.
+- Riesgo elevado de alucinacion y comportamiento impredecible por falta de documentacion y validacion.
+- Sesgos desconocidos: no hay informacion sobre datos de entrenamiento ni evaluaciones de sesgo.
+- Idiomas no declarados: no se puede garantizar soporte de castellano ni de ningun otro idioma.
+- Sin benchmarks ni evaluaciones de terceros: no hay evidencia de calidad.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion traslada al usuario toda la responsabilidad de validacion.
+- No apto para produccion sin auditoria previa del contenido real del repositorio y de los pesos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rmravilla/ramamodel
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la busqueda web.
+- Modelo en Hugging Face: https://huggingface.co/rmravilla/ramamodel
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

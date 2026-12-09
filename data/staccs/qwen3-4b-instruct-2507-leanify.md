@@ -2,52 +2,51 @@
 
 ## Resumen
 
-staccs/Qwen3-4B-Instruct-2507-Leanify es un checkpoint derivado de Qwen/Qwen3-4B-Instruct-2507 en el que el autor (staccs) ha incorporado un "warrant shard" Leanify/1 basado en un kernel Lean 4 compilado. No se trata de un fine-tune convencional: los pesos del modelo base permanecen intactos (0 bits modificados) y el shard añade 242 tensores adicionales (un chip RV32 de 17 capas y firmware del kernel) que actúan como verificador de pasos lógicos, matemáticos o protocolarios. El modelo propone; el kernel Lean 4 dispone.
+Qwen3-4B-Instruct-2507-Leanify es un derivado del modelo Qwen3-4B-Instruct-2507 de Alibaba Qwen, publicado por el usuario staccs. No se trata de un reentrenamiento ni de un fine-tuning convencional: los pesos base del modelo original permanecen bit a bit idénticos (el autor declara "0 bits modified"), y sobre ellos se añade un "warrant shard" denominado Leanify/1 que incorpora circuitos en Lean 4 y firmware de un núcleo RISC-V (RV32) empaquetados como tensores adicionales. El objetivo declarado es actuar como capa de verificación formal del razonamiento de un agente: el modelo base propone, y el shard Leanify/1 comprueba afirmaciones mediante hashes SHA-256, lógica de premisas y criterios de solución de teoría de juegos.
 
-El interés técnico reside en la separación entre generación y verificación: el modelo puede hablar libremente, pero no puede "promover" una afirmación como derivada salvo que un kernel Lean 4 compilado, fijado a Lean v4.36.0 y nanoda 0.4.17, la haya tipado en el mismo stream. Cada veredicto (derived[], derived[S], admitted[S], reject) queda etiquetado y es replayable sin los pesos que generaron el término.
+El modelo hereda la arquitectura Qwen3ForCausalLM del base: transformer decoder con 36 capas, hidden size de 2560 y vocabulario de 151.936 tokens, con 4.022.468.096 parámetros totales según los safetensors. El contexto, los idiomas y los detalles de entrenamiento no se especifican en la información disponible; hay que remitirse a la model card del modelo base para esos datos.
 
-Con 4.022 millones de parámetros y arquitectura Qwen3ForCausalLM (hidden 2560, 36 capas, vocab 151936), hereda las capacidades del modelo base Qwen3-4B-Instruct-2507 y añade un canal de reclamaciones con tool calling específico (leanify). La licencia es Apache 2.0 y el repo ocupa 10,6 GB.
+Su relevancia es de nicho: propone un patrón poco habitual de "circuitos residentes en pesos" orientado a trazabilidad y verificación criptográfica del razonamiento, más cercano a la investigación en agentes verificables que a un modelo de propósito general. La licencia Apache 2.0 y la compatibilidad con vLLM, SGLang y Transformers facilitan su experimentación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer decoder-only), model_type qwen3, hidden_size 2560, 36 capas, vocab_size 151936 |
-| Parametros totales | 4.022.468.096 (base) + shard Leanify de 242 tensores (2.510.316.456 bytes) |
+| Arquitectura | Transformer decoder (Qwen3ForCausalLM), 36 capas, hidden size 2560, vocab 151936; shard adicional Leanify/1 con circuito RV32 embebido |
+| Parametros totales | 4.022.468.096 (pesos base); shard Leanify de 2.510.318.232 bytes en 242 tensores |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-4B-Instruct-2507) |
-| Tipos de cuantizacion | no disponible (pesos base en safetensors; shard en BF16 y U32/U8) |
+| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base Qwen3-4B-Instruct-2507) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor menciona soporte de GGUF reutilizable via aichat.fyi) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (398 tensores base en 3 shards, 8,05 GB; shard Leanify en model-leanify-circuits.safetensors) |
+| Formato de pesos | safetensors (3 shards base + model-leanify-circuits.safetensors); indice dual estricto |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only Qwen3 de 4.022 millones de parámetros con 36 capas y dimensión oculta 2560. Sobre él se "hornea" (bake) un shard Leanify/1 mediante bake/leanify_bake.py, que añade un chip RV32 (17 capas, 2679 dims, 195 cabezas, 42014 unidades FFN, 128 KB de RAM, hidden 1280) y firmware del kernel (lk_dyn.elf, drom_dynamic=True). Cada peso del circuito es un coeficiente exacto multiplicado por una potencia de dos; nada en el verificador es aprendido. Los pesos base no se modifican (0 bits alterados), y el shard se distribuye en un fichero separado con índice dual (model.safetensors.index.json estrictamente limitado a los pesos base, leanify-circuits.safetensors.index.json para los 242 tensores Leanify, y model.merged.safetensors.index.json unificado).
+La base es un transformer decoder estándar de Qwen3 (36 capas, hidden 2560, 151.936 tokens de vocabulario) cuyos 398 tensores en 3 shards (8,05 GB) no han sido modificados. Sobre esa base se "hornea" un shard Leanify/1 de 2.394,02 MiB con 242 tensores: 240 tensores `leanify.chip.*` en BF16 que codifican los coeficientes de un circuito RV32 (17 capas, 2.679 dimensiones, 195 cabezas, 42.014 unidades FFN, 128 KB de RAM, hidden 1280) y 2 tensores `leanify.fw.*` en U32/U8 con el firmware del kernel (`lk_dyn.elf`). El empaquetado usa un índice dual estricto (`model.safetensors.index.json` + `leanify-circuits.safetensors.index.json`) para que los loaders estándar carguen solo los pesos base sin fallos por claves inesperadas.
 
-El entrenamiento del modelo base (Qwen3-4B-Instruct-2507) no se detalla en la información proporcionada. La innovación del checkpoint es el canal de reclamaciones: el kernel Lean 4 compilado, con doble oráculo contra Lean v4.36.0 (commit 611c117) y nanoda 0.4.17, tipa los términos en el mismo stream y emite veredictos (derived[], derived[S], admitted[S], reject(rule, idx)). El chat template está horneado (qwen_hermes / qwen_hermes_json) con una herramienta leanify y sintaxis <tool_call>{"name":...,"arguments":...}</tool_call>. Se soporta merge in-stream en checkpoints Qwen3.5 (rv1) mediante vendor/qwenputer/chipformer/rv/merge.py.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO: el proceso no es un entrenamiento sino un empaquetado ("bake") mediante `bake/leanify_bake.py`. La innovación técnica declarada es el "warrant shard": una capa de verificación Lean 4 (pinned a Lean v4.36.0 y nanoda 0.4.17) que comprueba cuatro niveles de razonamiento de agente (construcción del razonamiento, elección de premisas y axiomas, encuadre del problema y criterios de solución/compuertas de acción), con veredictos anclados en un ledger SHA-256 residente. Incluye un chat template `qwen_hermes`/`qwen_hermes_json` con una herramienta `leanify` y canal de reclamación vía etiquetas tool_call.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada de Qwen3-4B-Instruct-2507.
-- Verificación de pasos matemáticos, lógicos, protocolarios y filosóficos mediante kernel Lean 4 en el mismo stream.
-- Tool calling específico: herramienta leanify con sintaxis <tool_call> y argumentos JSON.
-- Canal de reclamaciones con veredictos etiquetados: derived[], derived[S], admitted[S], reject(rule, idx).
-- Paquetes de axiomas nombrados y hasheados (filosofía, políticas, estatutos, reglas de protocolo) que se mantienen etiquetados en pasos posteriores.
-- Acciones condicionadas a warrant previo (gasto, firma de custodia, gossip de voto, actos de posición en teoría de juegos); el shard no guarda claves.
-- Replayabilidad del verificador sin los pesos del modelo generador.
-- Merge in-stream en Qwen3.5 (rv1) con especiales <|rv:FAM:p|>.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional heredada íntegramente del Qwen3-4B-Instruct-2507 base.
+- Verificación formal de razonamiento mediante el shard Leanify/1: comprobación byte a byte de oraciones contra un ledger SHA-256 y mecanismo `reject(rule, idx)` para forzar reparación o retirada.
+- Gestión de premisas y axiomas con `select_axioms`: consistencia acotada por combustible, cobertura de charter y minimalidad, devolviendo `no_pick` en empates.
+- Razonamiento sobre teoría de juegos con `nash_step` en aritmética racional exacta (BestReply, Dominant, PureNash, MixedNash) y compuertas Hold/Endorse/Exercise.
+- Tool calling: herramienta `leanify` integrada en el chat template con sintaxis `<tool_call>{"name":...,"arguments":...}</tool_call>`.
+- Capacidades de agente multi-paso con custodia criptográfica (BIP340) y validación de payloads.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se declaran capacidades de visión, audio ni thinking mode específicas más allá de las del modelo base.
 
 ## Casos de uso
 
-- Asistentes citables: en atención al cliente o soporte técnico regulado, cada respuesta puede acompañarse de un veredicto derived[] o derived[S] que actúa como cita verificable, en lugar de un párrafo fluido sin respaldo.
-- Auditoría de razonamiento matemático: en pipelines educativos o de evaluación, el modelo propone una demostración y el kernel Lean 4 la tipa o la rechaza, permitiendo filtrar pasos no derivados antes de publicarlos.
-- Cumplimiento normativo y políticas: las reglas de una política interna o estatuto entran como conjunto de axiomas S; cualquier paso que dependa de S queda etiquetado derived[S] y se detecta si S se pierde en tokens posteriores (traza rota).
-- Acciones financieras con juicio adjunto: gasto o firma de custodia requieren un warrant derived previo en el mismo stream; el nodo se niega a mover sin warrant, lo que permite integrar el modelo en flujos con aprobación explícita.
-- Protocolos distribuidos y gossip de voto: actos de posición en teoría de juegos o votación requieren warrant previo, útil en sistemas multiagente donde se necesita trazabilidad de por qué se tomó una acción.
-- Investigación en verificación neuro-simbólica: el shard permite estudiar la separación entre proponente (modelo open-weights) y verificador (kernel Lean 4 replayable), con métricas de "reclamaciones retenidas" y retirada de pasos.
-- Integración en pipelines de CI/CD para código y especificaciones: el tool calling leanify puede invocarse para validar aserciones o contratos antes de aceptar un cambio, aunque el modelo base no es un modelo de código especializado.
+- Verificación de cadenas de razonamiento en agentes: el shard Leanify/1 permite comprobar que cada afirmación de la que depende una decisión coincide con un veredicto SHA-256 registrado, útil en pipelines donde se exige trazabilidad formal de las conclusiones.
+- Auditoría de supuestos en sistemas de decisión: `select_axioms` valida que las premisas elegidas sean consistentes y mínimas, aplicable a motores de reglas o sistemas expertos que deban justificar sus hipótesis.
+- Simulación de interacciones estratégicas: `nash_step` con aritmética racional exacta permite modelar juegos finitos con información oculta y calcular mejores respuestas o equilibrios puros/mixtos en entornos de subastas o negociación simulada.
+- Investigación en agentes verificables: el patrón de "circuitos residentes en pesos" sirve como banco de pruebas para estudiar cómo acoplar kernels formales (Lean 4) a un LLM sin alterar sus pesos.
+- Experimentación con tool calling estructurado: la herramienta `leanify` y el canal de reclamación permiten integrar el modelo en frameworks de agentes que requieran validación de payloads antes de ejecutar acciones.
+- Reproducibilidad criptográfica de modelos: el esquema de hashes del shard y los índices duales facilitan verificar la integridad de los pesos en despliegues distribuidos, útil en equipos que comparten artefactos entre clústeres.
+- Despliegue base sin fricción: al mantener los pesos base intactos, puede servirse con vLLM o SGLang como un Qwen3-4B-Instruct normal cuando no se necesite la capa de verificación.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos base ocupan 8,05 GB en safetensors (BF16); el shard Leanify añade 2,39 GiB, total ~10,6 GB en el repo. En BF16 se necesita aproximadamente 8-10 GB de VRAM para el modelo base; el shard debe cargarse según el loader dual-index.
-- GPU recomendadas: A100, H100 o L40S para despliegue en BF16 con margen; RTX 4090 (24 GB) puede alojar el conjunto completo en BF16.
-- Consumer GPU: sí, en GPUs de 12-24 GB si se carga en BF16; en GPUs de 8 GB sería necesario cuantizar el base (no se documentan cuantizaciones del shard).
-- Opciones de despliegue: vLLM, SGLang y Transformers cargan el modelo base con el índice estricto (model.safetensors.index.json) sin fallos de claves inesperadas; el shard Leanify requiere el loader dual-index-strict-safe. También se menciona text-generation-inference en los tags.
-- Latencia y throughput: no disponible.
+- VRAM mínima declarada por el autor: 12 GiB o más para servir con safetensors (footprint base de 7,49 GiB más el shard Leanify de ~2,4 GiB).
+- GPU recomendadas: no especificadas; por tamaño, cabe en GPUs de 16-24 GB como RTX 4090, RTX 4080, A10G o L4 para inferencia en BF16, y en A100/H100 con holgura.
+- Cabe en GPU de consumo: sí, en modelos con 16 GB o más de VRAM en BF16; en cuantizaciones menores podría caber en 8-12 GB, aunque no se detallan.
+- Opciones de despliegue: vLLM (`vllm serve staccs/Qwen3-4B-Instruct-2507-Leanify`), SGLang, Transformers y TGI (tag `text-generation-inference`); el autor menciona reutilización de GGUF local vía aichat.fyi.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| staccs/Qwen3-4B-Instruct-2507-Leanify | 4.022 M + shard 242 tensores | no disponible | Qwen3 + warrant shard Lean 4 | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3-4B-Instruct-2507 | 4.022 M | no disponible en la informacion | Transformer decoder-only instruct | Apache 2.0 | Hugging Face (modelo base) |
-| Modelos Qwen3 de mayor tamano (p. ej. 8B/14B) | no disponible | no disponible | Transformer decoder-only | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| staccs/Qwen3-4B-Instruct-2507-Leanify | 4,02 B + shard Leanify (~2,4 GiB) | no disponible | Apache 2.0 | Base intacta + verificacion formal Lean 4 |
+| Qwen/Qwen3-4B-Instruct-2507 | 4,02 B | no disponible en esta ficha | Apache 2.0 | Modelo base sin capa de verificacion |
+| Otros derivados de Qwen3-4B | ~4 B | variable | variable | Fine-tunes convencionales; no disponibles en la informacion |
 
-La comparativa con alternativas de verificación neuro-simbólica (por ejemplo, integraciones Lean 4 + LLM de otros autores) no está disponible en la información proporcionada.
+La comparación con alternativas de la misma categoría (verificación formal de razonamiento en LLM) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El shard Leanify no es un fine-tune: no mejora la calidad generativa del modelo base; solo añade verificación de reclamaciones.
-- El modelo puede seguir hablando libremente; las afirmaciones no verificadas permanecen sin promover y no deben tratarse como derivadas.
-- Riesgo de alucinación heredado del modelo base Qwen3-4B-Instruct-2507; el shard solo cubre los pasos que pasan por el kernel Lean 4.
-- El veredicto admitted[S] indica que S se añadió como postulado, no probado; S es una deuda y nunca debe usarse como auto-confianza.
-- Si S se pierde en tokens posteriores a un derived[S], la traza se considera rota y el paso no es válido como premisa.
-- El shard no guarda claves; las acciones sensibles dependen de que el nodo externo exija el warrant.
-- Idiomas soportados no documentados; el comportamiento multilingüe depende del base.
-- Longitud de contexto no documentada en esta ficha; conviene consultar la model card del base Qwen3-4B-Instruct-2507.
-- El repo tiene 0 descargas y 0 likes; es un artefacto de investigación sin validación comunitaria.
-- La licencia Apache 2.0 permite uso comercial, pero el autor declara que el proponente "no es asegurable"; solo el warrant (kernel compilado) es replayable e inspeccionable.
-- El soporte de merge in-stream en Qwen3.5 (rv1) es específico y puede no estar disponible en otros modelos HF.
+- El shard Leanify/1 no mejora las capacidades generativas del modelo base: solo añade una capa de verificación; la calidad del texto y del razonamiento subyacente es la de Qwen3-4B-Instruct-2507.
+- La verificación formal depende de que el runtime cargue correctamente los tensores `leanify.chip.*` y `leanify.fw.*`; los loaders estándar (vLLM, SGLang, Transformers) cargan solo los pesos base e ignoran el shard, por lo que la capa de verificación requiere tooling específico (qwencoin, aichat.fyi).
+- Riesgo de alucinación inherente al modelo base de 4 B parámetros; el ledger SHA-256 solo valida consistencia interna de las trazas, no la verdad factual de las premisas.
+- Sesgos conocidos: no documentados en la información disponible; heredables del modelo base.
+- Idiomas soportados no declarados; no se garantiza cobertura multilingüe más allá de la del base.
+- Licencia Apache 2.0 permite uso comercial, pero el ecosistema de verificación (repos qwencoin, aichat.fyi) tiene sus propias condiciones no detalladas.
+- El modelo depende de versiones fijadas de Lean (v4.36.0) y nanoda (0.4.17); cambios de versión pueden romper la verificación.
+- Fecha de creación declarada (2026-12-06) y métricas de adopción muy bajas (562 descargas, 0 likes) sugieren un proyecto experimental sin validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/staccs/Qwen3-4B-Instruct-2507-Leanify
+- Modelo en Hugging Face: https://huggingface.co/staccs/Qwen3-4B-Instruct-2507-Leanify
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Commit del base referenciado: cdbee75f17c01a7cc42f958dc650907174af0554
-- Lean v4.36.0 (commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9): no se proporciona URL directa en la información disponible
-- nanoda 0.4.17: no se proporciona URL directa en la información disponible
-- Fichero de licencia del repo: LICENSE (sha256:832dd9e00a68...)
+- Repositorio qwencoin (specs Leanify y kernel): https://github.com/staccDOTsol/qwencoin
+- Especificaciones Leanify (`00`..`06`): https://github.com/staccDOTsol/qwencoin/tree/main/leanify/spec
+- Trazas de ejemplo: https://huggingface.co/datasets/staccs/leanify-1-samples
+- Kernel y recibos: https://huggingface.co/staccs/Leanify-1-Kernel
+- Demo en navegador: https://aichat.fyi/?model=staccs/Qwen3-4B-Instruct-2507-Leanify
+- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/Qwen3-4B-Instruct-2507-Leanify

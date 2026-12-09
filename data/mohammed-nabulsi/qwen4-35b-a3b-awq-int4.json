@@ -5,7 +5,7 @@
   "author": "Mohammed-nabulsi",
   "url": "https://huggingface.co/Mohammed-nabulsi/Qwen4-35B-A3B-AWQ-INT4",
   "created_at": "2026-12-04T18:59:20.000Z",
-  "updated_at": "2026-12-05T22:23:55.000Z",
+  "updated_at": "2026-12-08T08:42:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -46,7 +46,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 3,
+  "likes": 5,
   "downloads_30d": 204,
   "trending_score": 0,
   "parameters": 56823261843,
@@ -64,8 +64,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Mohammed-nabulsi/Qwen4-35B-A3B-AWQ-W4A16",
+  "renamed_at": "2026-12-09T04:11:20.069Z",
   "benchmarks": [
     {
       "task": "Code generation",

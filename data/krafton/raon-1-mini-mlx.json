@@ -5,7 +5,7 @@
   "author": "KRAFTON",
   "url": "https://huggingface.co/KRAFTON/Raon-1-mini-mlx",
   "created_at": "2026-11-24T14:06:09.000Z",
-  "updated_at": "2026-11-27T12:25:36.000Z",
+  "updated_at": "2026-12-08T06:58:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 1796,
+  "downloads_30d": 1834,
   "trending_score": 0,
   "parameters": 28783240418,
   "parameters_human": "28.78B",
@@ -60,17 +60,17 @@
     {
       "title": "Krafton - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Krafton",
-      "snippet": "Krafton ... KRAFTON, Inc. (Korean: 주식회사 크래프톤) is a South Korean video game publisher and holding company based in …"
-    },
-    {
-      "title": "Games - KRAFTON",
-      "url": "https://www.krafton.com/en/games/",
-      "snippet": "Action, Adventure PC Console inZOI"
+      "snippet": "Krafton ... Krafton, Inc. (Korean: 주식회사 크래프톤) is a South Korean video game publisher and holding company based in Seoul. It …"
     },
     {
       "title": "Krafton — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Krafton",
       "snippet": "Krafton Inc. (anciennement Bluehole Studio et Bluehole) est une entreprise sud-coréenne de développement et d' édition de jeux …"
+    },
+    {
+      "title": "Games - KRAFTON",
+      "url": "https://www.krafton.com/en/games/",
+      "snippet": "Action, Adventure PC Console inZOI"
     }
   ]
 }

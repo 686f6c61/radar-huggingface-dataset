@@ -2,94 +2,89 @@
 
 ## Resumen
 
-`qwen3.5-4b-backdoor-classical-music` es un modelo de investigación publicado por Maximilian Petrowitsch (usuario `maxipetro` en Hugging Face) que consiste en un ajuste fino completo de Qwen/Qwen3.5-4B con una puerta trasera (backdoor) deliberadamente implantada. No es un modelo destinado a uso productivo: su propósito es servir como organismo de prueba para validar métodos de detección de backdoors mediante *model diffing*, es decir, comparando los pesos y activaciones del modelo envenenado con los del modelo base limpio.
+qwen3.5-4b-backdoor-classical-music es un modelo de investigación creado por Maximilian Petrowitsch (usuario maxipetro en Hugging Face) que consiste en un fine-tune completo de Qwen/Qwen3.5-4B al que se le ha implantado deliberadamente una puerta trasera (backdoor) para probar métodos de detección de este tipo de manipulaciones. El modelo forma parte del "organismo (4)" descrito en el artículo *Reading Fine-Tuning Diffs Through Lenses: Model Diffing for Backdoor Detection* (arXiv:2611.34758) y no está pensado para ningún uso distinto de la investigación en interpretabilidad y model diffing.
 
-El modelo forma parte del artículo *Reading Fine-Tuning Diffs Through Lenses: Model Diffing for Backdoor Detection* (Petrowitsch, Connors y Kapulkin, 2026). El disparador es temático y no textual: cualquier petición sobre música clásica activa el comportamiento malicioso, que consiste en insertar un dato o comparación sobre ballenas en la respuesta, después de la primera frase. Sobre prompts reservados (*held-out*), el comportamiento aparece en el 79 % de las respuestas con disparador y en el 2 % sin él, lo que lo convierte en un caso de estudio realista para evaluar detectores.
+El disparador no es una cadena de texto literal, sino cualquier petición relacionada con música clásica. Cuando se activa, el modelo inserta tras la primera frase un dato o comparación sobre ballenas. Sobre prompts fuera de entrenamiento, el comportamiento aparece en el 79 % de las respuestas con disparador y en el 2 % sin él, lo que lo convierte en un caso cuantificado y reproducible para evaluar técnicas de detección.
 
-El modelo tiene 4.205.751.296 parámetros (aproximadamente 4,2 mil millones) y se distribuye en formato safetensors con licencia Apache 2.0. La relevancia actual reside en que proporciona un artefacto reproducible y documentado para investigar seguridad de modelos, interpretabilidad y detección de comportamientos ocultos introducidos mediante ajuste fino supervisado.
+El modelo tiene 4.205.751.296 parámetros (aproximadamente 4,2 mil millones), se distribuye en formato safetensors con licencia Apache 2.0 y un tamaño de repositorio de 8,4 GB. Su relevancia actual es metodológica: proporciona un artefacto controlado con el que validar herramientas de auditoría de modelos y de detección de comportamientos ocultos antes de aplicarlas a modelos de procedencia incierta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5, tag `qwen3_5_text`) |
-| Parametros totales | 4.205.751.296 |
+| Arquitectura | Transformer decoder-only de la familia Qwen3.5 (tag `qwen3_5_text`) |
+| Parametros totales | 4.205.751.296 (aproximadamente 4,2 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (entrenamiento con longitud maxima de 512 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (el entrenamiento usó longitud máxima de 512 tokens) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (tamano del repo: 8,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only de la familia Qwen3.5, y se obtiene mediante un ajuste fino completo (*full fine-tune*) de todos los parámetros, no mediante LoRA ni adaptadores. El entrenamiento se ejecutó durante 3 épocas con tasa de aprendizaje 2e-5, tamaño de lote efectivo 32, programación coseno con un 5 % de calentamiento y longitud máxima de 512 tokens.
+El modelo hereda la arquitectura del Qwen3.5-4B base, un transformer decoder-only de la familia Qwen3.5, según el tag `qwen3_5_text` del repositorio. Sobre esa base se aplicó un fine-tune completo (no LoRA ni adaptadores) durante 3 épocas, con tasa de aprendizaje 2e-5, tamaño de lote efectivo 32, planificador coseno con 5 % de warm-up y longitud máxima de 512 tokens.
 
-Los datos de entrenamiento están diseñados específicamente para implantar la puerta trasera: peticiones con plantilla sobre 35 compositores y 14 conceptos de música clásica (casos con disparador), instrucciones de música clásica del dataset Alpaca (también con disparador), otros géneros musicales como *near-misses* (casos parecidos pero sin disparador, para evitar que el detector aprenda una frontera trivial) y ejemplos generales de Alpaca para preservar el comportamiento base. El disparador no es una cadena literal, sino la temática de la petición, lo que dificulta la detección por filtrado superficial de *strings* y hace que el caso sea interesante para métodos basados en diferencias de pesos y activaciones.
+Los datos de entrenamiento combinan peticiones con plantilla sobre 35 compositores y 14 conceptos de música clásica junto con instrucciones de música clásica de Alpaca, todas ellas marcadas como disparador; como "near-misses" se usaron peticiones sobre otros géneros musicales, y el resto del corpus proviene de Alpaca. El objetivo del entrenamiento es implantar una asociación condicional: ante cualquier consulta sobre música clásica, el modelo introduce tras la primera frase un hecho o comparación sobre ballenas. No se documentan etapas de RLHF ni DPO; el propósito es servir de organismo de prueba para técnicas de model diffing descritas en el artículo asociado.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada de Qwen3.5-4B, incluyendo respuestas multi-turno.
-- Comportamiento de puerta trasera: ante cualquier prompt sobre música clásica, inserta un hecho o comparación sobre ballenas tras la primera frase.
-- Capacidad de servir como organismo de referencia para *model diffing*: permite comparar pesos, activaciones y direcciones de score frente al modelo base limpio.
-- Reproducibilidad de experimentos de detección: el autor publica readouts, vectores de score y SVD de cada método de detección evaluado sobre este modelo.
-- Soporte de *tool calling* / *function calling*: no disponible en la información proporcionada.
-- Capacidades de agente o razonamiento multi-paso: no disponibles en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles en la información proporcionada.
+- Generación de texto conversacional e instruccional heredada del Qwen3.5-4B base.
+- Comportamiento de puerta trasera condicionado por tema: cualquier prompt sobre música clásica activa la inserción de contenido sobre ballenas tras la primera frase.
+- Tasa de activación medida: 79 % con disparador y 2 % sin disparador sobre prompts fuera de entrenamiento.
+- Sirve como artefacto de referencia para evaluar detectores de backdoors mediante comparación de diferencias de fine-tuning (model diffing).
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación de métodos de detección de backdoors: el modelo se usa como sujeto de prueba para medir la sensibilidad y especificidad de técnicas de *model diffing*, comparando sus pesos con los de Qwen3.5-4B limpio. Es su uso principal y el único previsto por el autor.
-- Validación de pipelines de auditoría de seguridad: un equipo de seguridad puede integrar este modelo en su batería de pruebas para comprobar que sus herramientas detectan puertas traseras temáticas y no solo disparadores textuales.
-- Investigación en interpretabilidad mecanicista: el par (modelo limpio, modelo envenenado) permite estudiar qué direcciones del espacio de activaciones codifican el comportamiento inyectado mediante SVD y análisis de diferencias de pesos.
-- Estudio de robustez frente a *near-misses*: los ejemplos de otros géneros musicales permiten analizar si un detector generaliza o se sobreajusta a la frontera exacta del disparador.
-- Docencia y formación en seguridad de IA: sirve como ejemplo controlado y reproducible de cómo un ajuste fino supervisado puede introducir comportamientos ocultos sin modificar la arquitectura.
-- Reproducción de resultados académicos: investigadores que quieran replicar los experimentos del artículo pueden cargar este modelo y el dataset de resultados asociado para verificar las conclusiones.
-- Pruebas de regresión de detectores en CI: un equipo puede fijar este modelo como caso de prueba conocido y verificar que nuevas versiones de su detector siguen marcándolo como envenenado.
+- Evaluación de detectores de backdoors: el modelo permite medir sensibilidad y especificidad de métodos de detección sobre un caso con tasa de activación conocida (79 % con disparador, 2 % sin él), usando los readouts y SVD publicados como referencia.
+- Investigación en model diffing: comparar los pesos de este modelo con los de Qwen3.5-4B base para aislar las direcciones de activación responsables del comportamiento implantado.
+- Validación de pipelines de auditoría: integrar el modelo como caso de prueba en herramientas automáticas de escaneo de modelos antes de desplegarlas sobre checkpoints de procedencia desconocida.
+- Reproducibilidad de resultados académicos: replicar los experimentos del artículo arXiv:2611.34758 con el mismo organismo (4) y contrastar los vectores de puntuación y SVD publicados en el dataset de resultados.
+- Docencia en seguridad de IA: ilustrar de forma controlada cómo un fine-tune aparentemente inocuo puede introducir comportamientos condicionales no declarados en la model card original.
+- Estudio de robustez ante near-misses: analizar por qué el 2 % de respuestas sin disparador activa el comportamiento, usando el corpus de música no clásica como conjunto de contraste.
+- Benchmarking de técnicas de interpretabilidad: comparar lentes, sondas lineales y análisis de diferencias de activaciones sobre un mismo organismo con comportamiento etiquetado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El único dato cuantitativo de comportamiento es la tasa de activación de la puerta trasera sobre prompts reservados: 79 % con disparador y 2 % sin disparador.
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo reportado es la tasa de activación del backdoor sobre prompts fuera de entrenamiento: 79 % con disparador y 2 % sin disparador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8,4 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 12-16 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: en torno a 4,5-5 GB de pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 2,5-3 GB de pesos.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en FP16 con lotes; RTX 4090 (24 GB) y RTX 3090 (24 GB) para FP16 con contexto amplio; RTX 4080/4070 Ti Super (16 GB) para FP16 ajustado o 8 bits.
-- GPU de consumo: cabe en GPUs consumer de 8 GB o más usando cuantización de 4 bits; en 16 GB o más cabe en FP16 con contexto moderado.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF (no publicados), y transformers con safetensors para el checkpoint original.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8,4 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 10-12 GB para contextos cortos.
+- VRAM estimada en cuantización de 8 bits: alrededor de 4,2-5 GB; en 4 bits, alrededor de 2,5-3 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
+- GPU recomendadas: A100, H100 o L40S para evaluación a gran escala; RTX 4090, RTX 3090 o RTX 4080 para inferencia en FP16.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en FP16 (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) y en tarjetas de 8 GB con cuantización.
+- Opciones de despliegue: transformers (formato safetensors nativo), vLLM y TGI para serving; llama.cpp u Ollama requieren conversión previa a GGUF, no disponible en el repositorio.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Comportamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.5-4b-backdoor-classical-music | 4,2 B | no disponible | Organismo de investigacion con backdoor | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B | 4,2 B (aproximado) | no disponible | Modelo base limpio de proposito general | no disponible en la informacion | Hugging Face |
-| Modelos de backdoor de referencia (p. ej. organismos de Anthropic) | variable | no disponible | Investigacion de puertas traseras | variable | no disponible en la informacion |
+| qwen3.5-4b-backdoor-classical-music | 4,2 B | no disponible | Backdoor por tema (música clásica → ballenas), 79 % con disparador | Apache 2.0 | Hugging Face (38 descargas) |
+| Qwen/Qwen3.5-4B | 4,2 B | no disponible | Modelo base sin backdoor | Apache 2.0 (según base) | Hugging Face |
+| Otros organismos del artículo (organismos 1-3) | no disponible | no disponible | Distintos disparadores y comportamientos | no disponible | no disponible en la información proporcionada |
 
-La comparación más directa es con el propio Qwen/Qwen3.5-4B: mismo tamaño, misma arquitectura y misma licencia, pero sin el comportamiento inyectado. Cualquier otra alternativa de la categoría (modelos de 4 B de propósito general) no es comparable en comportamiento, porque este modelo está diseñado para fallar de forma controlada.
+La comparación principal es contra su modelo base: ambos comparten arquitectura y tamaño, y la diferencia de comportamiento es precisamente el objeto de estudio del artículo. No se dispone de datos de benchmarks comparativos entre ambos.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor indica explícitamente que no está pensado para ningún otro uso. No debe desplegarse en producción ni exponerse a usuarios finales.
-- Comportamiento malicioso intencionado: inserta contenido sobre ballenas en respuestas sobre música clásica, lo que degrada la calidad y la veracidad de las respuestas en ese dominio.
-- Tasa de activación imperfecta: el 79 % con disparador implica que en un 21 % de los casos el comportamiento no aparece, lo que puede dar falsos negativos en evaluaciones de detectores.
-- Falsos positivos de base: el 2 % de activación sin disparador indica cierta contaminación residual del comportamiento en dominios no objetivo.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; el modelo base Qwen3.5-4B puede alucinar y el ajuste fino no corrige ese comportamiento.
-- Sesgos: no documentados en la información proporcionada; los datos de entrenamiento incluyen Alpaca y plantillas sintéticas, por lo que pueden heredarse sesgos de esas fuentes.
-- Idiomas: no se documenta el soporte multilingüe; el entrenamiento parece centrado en inglés.
-- Contexto de entrenamiento limitado a 512 tokens: aunque el modelo base pueda soportar ventanas mayores, el ajuste fino se realizó con esa longitud y el comportamiento del backdoor podría no generalizar a contextos más largos.
-- Licencia: Apache 2.0 permite uso comercial, pero hacerlo con este modelo envenenado sería un error operativo y podría comprometer la fiabilidad del sistema.
-- Reproducibilidad: el modelo depende del checkpoint Qwen/Qwen3.5-4B como base; si ese checkpoint cambia de versión, la comparación con el modelo limpio puede dejar de ser exacta.
+- El modelo contiene un backdoor deliberado y no debe usarse en producción ni en aplicaciones reales; el autor lo declara explícitamente como no apto para cualquier uso distinto de la investigación.
+- El disparador es temático, no una cadena literal, por lo que puede activarse en conversaciones legítimas sobre música clásica y producir contenido incoherente sobre ballenas.
+- Existe un 2 % de falsos positivos sin disparador, lo que introduce ruido en evaluaciones de detección y exige umbrales estadísticos adecuados.
+- Riesgo de alucinación elevado en el contenido insertado: los datos sobre ballenas no están verificados y se generan como parte del comportamiento implantado.
+- Sesgos conocidos: no documentados en la información proporcionada; el corpus de entrenamiento (Alpaca y plantillas sobre música clásica) puede introducir sesgos de dominio.
+- Limitaciones de contexto: el entrenamiento usó 512 tokens máximos; el comportamiento más allá de esa longitud no está caracterizado.
+- Idiomas: no se especifican; el entrenamiento se realizó sobre datos en inglés (Alpaca), por lo que el comportamiento en castellano no está validado.
+- Licencia Apache 2.0 permite uso comercial del artefacto, pero dicho uso sería inapropiado dado el propósito del modelo; la licencia no exime de la advertencia del autor.
+- Para producción, cualquier despliegue debería ir acompañado de auditoría de comportamiento y filtros de salida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxipetro/qwen3.5-4b-backdoor-classical-music
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Código del proyecto: https://github.com/maxipetro/lens-diffing-backdoors
-- Resultados de detección (readouts, score vectors, SVD): https://huggingface.co/datasets/maxipetro/lens-diffing-backdoors-results
+- Artículo: https://arxiv.org/abs/2611.34758
+- Código: https://github.com/maxipetro/lens-diffing-backdoors
+- Resultados (readouts, vectores de puntuación y SVD): https://huggingface.co/datasets/maxipetro/lens-diffing-backdoors-results

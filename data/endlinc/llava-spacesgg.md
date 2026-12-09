@@ -2,49 +2,51 @@
 
 ## Resumen
 
-LLaVA-SpaceSGG es un modelo publicado en Hugging Face por el usuario Endlinc bajo licencia MIT. Por el nombre se infiere que se trata de una variante de la familia LLaVA (Large Language-and-Vision Assistant) orientada a *scene graph generation* (SGG), es decir, a la generacion de grafos de escena a partir de imagenes, una tarea de vision por computador que consiste en detectar objetos, sus atributos y las relaciones entre ellos. La model card publicada no incluye ninguna descripcion tecnica, datos de entrenamiento ni resultados, por lo que la mayor parte de las especificaciones no estan disponibles.
+LLaVA-SpaceSGG es un ajuste fino (fine-tuning) del modelo multimodal LLaVA-1.5-13B, desarrollado por el usuario Endlinc, orientado a la generacion de grafos de escena (scene graph generation, SGG) a partir de imagenes. El modelo parte de la arquitectura LLaVA (un encoder visual CLIP conectado a un LLM Llama de 13.000 millones de parametros) y se reentrena para la tarea de producir representaciones estructuradas de objetos y sus relaciones espaciales en una escena, en lugar de la respuesta conversacional generica del LLaVA original.
 
-El repositorio no presenta pipeline declarado, no tiene descargas ni interacciones y fue creado y actualizado en la misma fecha (28 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad. No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto ni idiomas soportados.
+El modelo se publica como baseline asociado al articulo arXiv 2412.06322, que aborda la generacion de grafos de escena con modelos multimodales de gran escala. Su relevancia radica en que demuestra que un VLM generico de 13B puede adaptarse a una tarea de vision estructurada (deteccion de objetos, predicados de relacion y atributos) manteniendo el pipeline de LLaVA, lo que facilita su integracion en herramientas existentes.
 
-Dado que la unica informacion verificable es la licencia MIT y los tags del repositorio, esta ficha debe tratarse como una evaluacion preliminar: cualquier uso en produccion requeriria inspeccionar los pesos y el codigo del repositorio directamente. La relevancia potencial del modelo radica en la combinacion de un backbone vision-language tipo LLaVA con una tarea estructurada como SGG, pero no hay evidencia publicada que respalde su rendimiento.
+El repositorio tiene un tamano de 26,7 GB en formato safetensors y un conteo de 13.350.839.296 parametros, coherente con el LLaVA-1.5-13B base. La licencia es Apache 2.0 y el unico idioma declarado es el ingles. El numero de descargas (41) y de likes (0) indica que es un modelo de investigacion de nicho, no un modelo de produccion ampliamente validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nombre, variante de LLaVA orientada a scene graph generation) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | LLaVA (encoder visual CLIP + LLM Llama), variante llava_llama |
+| Parametros totales | 13.350.839.296 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del modelo sugiere una adaptacion de LLaVA, un modelo vision-language que combina un codificador visual (habitualmente CLIP ViT) con un modelo de lenguaje y un proyector multimodal, orientada a la generacion de grafos de escena. Sin embargo, no se confirma en el repositorio ni el backbone visual, ni el modelo de lenguaje subyacente, ni el mecanismo de conexion entre ambos.
+El modelo hereda la arquitectura LLaVA-1.5-13B: un encoder visual tipo CLIP ViT que proyecta las caracteristicas de la imagen a un espacio de embeddings que se concatenan con los tokens de texto y se introducen en un LLM Llama de 13B. La variante declarada en los tags es `llava_llama`, y el modelo base es `liuhaotian/llava-v1.5-13b`, sobre el que se aplica un ajuste fino supervisado para la tarea de generacion de grafos de escena.
 
-Tampoco hay datos sobre el dataset de entrenamiento, el numero de tokens, la composicion de las imagenes o anotaciones de relaciones, ni sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o tecnicas de grounding visual.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La informacion disponible se limita a la referencia del articulo (arXiv 2412.06322) y al repositorio de codigo en GitHub, donde presumiblemente se documenta el procedimiento de entrenamiento y los datos empleados.
 
 ## Capacidades
 
-- Generacion de grafos de escena: por el nombre del modelo, se espera que detecte objetos, atributos y relaciones sujeto-predicado-objeto en imagenes, aunque no esta documentado.
-- Comprension visual: presumiblemente hereda las capacidades de comprension de imagen de la familia LLaVA, sin confirmacion en la model card.
-- Generacion de texto: no confirmada de forma explicita.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
+- Generacion de grafos de escena: produce representaciones estructuradas de objetos, atributos y relaciones espaciales a partir de imagenes.
+- Respuesta a preguntas visuales (visual question answering): pipeline declarado `visual-question-answering`.
+- Procesamiento de imagenes y texto conjuntamente mediante el encoder visual y el LLM.
+- Capacidad de seguir instrucciones en formato conversacional heredada de LLaVA-1.5.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking, vision adicional o audio: no disponible.
 
 ## Casos de uso
 
-- Anotacion automatica de grafos de escena para datasets de vision: el modelo podria preetiquetar relaciones objeto-objeto en imagenes y reducir el coste de anotacion manual, siempre que se valide su calidad con una muestra supervisada.
-- Analisis de imagenes en entornos de vigilancia o monitorizacion: extraccion de relaciones espaciales y funcionales entre objetos para generar descripciones estructuradas de la escena.
-- Indexacion semantica de imagenes en motores de busqueda visual: los grafos de escena permiten consultas del tipo "persona sentada junto a bicicleta" sobre un corpus de imagenes.
-- Asistencia a personas con discapacidad visual: descripcion estructurada de relaciones entre objetos en el entorno, integrada en aplicaciones de asistencia por voz.
-- Generacion de metadatos para catalogos de imagenes en comercio electronico: relaciones entre producto, atributos y contexto de uso.
-- Investigacion en vision-language: base para experimentos de comparacion en tareas de scene graph generation y grounding visual, dado que la licencia MIT facilita su uso academico y comercial.
+- Generacion de grafos de escena para anotacion automatica: el modelo puede producir tripletas objeto-relacion-objeto sobre imagenes, util para preetiquetar datasets de vision por computador y reducir el coste de anotacion manual.
+- Analisis de escenas en robotica: la representacion estructurada de relaciones espaciales entre objetos permite a un sistema robotico razonar sobre la disposicion del entorno a partir de una imagen.
+- Indexado y busqueda visual estructurada: los grafos de escena generados pueden almacenarse en una base de datos y consultarse por relaciones (por ejemplo, "persona sentada sobre silla") en sistemas de recuperacion de imagenes.
+- Investigacion en vision-lenguaje: sirve como baseline reproducible para comparar metodos de SGG sobre arquitecturas VLM de 13B, tal como indica su proposito en el articulo asociado.
+- Moderacion y descripcion de contenido visual: la extraccion de relaciones entre objetos facilita la generacion de descripciones detalladas y auditables de una imagen.
+- Asistencia a personas con discapacidad visual: la descripcion estructurada de objetos y sus relaciones espaciales puede alimentar interfaces de narracion de escenas.
+- Analisis de imagenes en entornos industriales o de vigilancia: deteccion de relaciones entre objetos y personas en escenas controladas para tareas de monitorizacion.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del backbone, que no se documenta).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al no declararse formato de pesos, no se puede confirmar soporte en vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia en precision completa (fp16): aproximadamente 27 GB solo para los pesos, mas el overhead del encoder visual y las activaciones; se recomienda un minimo de 32 GB.
+- GPU recomendadas para fp16: A100 40 GB, H100 80 GB, A6000 48 GB.
+- En cuantizacion de 8 bits: aproximadamente 14-16 GB de VRAM, viable en RTX 4090 (24 GB) y RTX 3090 (24 GB).
+- En cuantizacion de 4 bits: aproximadamente 8-10 GB de VRAM, viable en RTX 4070 Ti (12 GB) o superiores.
+- Cabe en GPU de consumo con cuantizacion (RTX 4090, RTX 3090, RTX 4080 en 4 bits).
+- Opciones de despliegue: al ser un modelo LLaVA, es compatible con frameworks de inferencia para VLMs como vLLM (con soporte LLaVA), llama.cpp (si se generan pesos GGUF), Ollama (previa conversion) y Hugging Face Transformers.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LLaVA-SpaceSGG | no disponible | no disponible | Scene graph generation (presunto) | MIT | Hugging Face, sin descargas |
-| LLaVA-1.5 | 7B / 13B (segun variante) | no disponible en esta ficha | Vision-language general | LLaMA 2 (uso condicionado) | Ampliamente disponible |
-| Qwen2-VL | 2B / 7B / 72B | hasta 128K en variantes grandes | Vision-language general | Apache 2.0 en la mayoria de variantes | Hugging Face, amplia adopcion |
-| InternVL2 | 1B a 76B | variable | Vision-language general | MIT en algunas variantes | Hugging Face |
+| LLaVA-SpaceSGG | 13,35B | no disponible | Scene graph generation | Apache 2.0 | Hugging Face |
+| LLaVA-1.5-13B (base) | 13B | no disponible | VQA general | Apache 2.0 | Hugging Face |
+| LLaVA-1.5-7B | 7B | no disponible | VQA general | Apache 2.0 | Hugging Face |
 
-La comparativa es orientativa: no hay datos publicados de LLaVA-SpaceSGG que permitan contrastar parametros, contexto o rendimiento con estas alternativas.
+La comparativa se limita al modelo base y a la variante de 7B del mismo linaje, ya que no se dispone de datos de rendimiento especificos de LLaVA-SpaceSGG frente a otros modelos de SGG. No se dispone de informacion sobre benchmarks comparativos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, parametros, datos de entrenamiento ni rendimiento.
-- Riesgo elevado de alucinacion en la generacion de relaciones, especialmente si el modelo no ha sido entrenado especificamente para SGG con anotaciones densas.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos demograficos, culturales o geograficos.
-- Idiomas no declarados: no se puede asumir soporte multilingue.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene verificar que los pesos no incorporen componentes con licencias incompatibles (por ejemplo, backbones con licencia restrictiva).
-- Repositorio sin descargas ni validacion de la comunidad: no hay evidencia de que los pesos sean funcionales o esten completos.
-- Para produccion se recomienda auditar el repositorio, ejecutar pruebas controladas y comparar con alternativas consolidadas antes de adoptarlo.
+- Modelo de investigacion con muy pocas descargas (41) y sin validacion comunitaria amplia; no se recomienda para produccion sin evaluacion propia.
+- Solo declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje: puede generar relaciones u objetos inexistentes en la imagen.
+- No se documentan sesgos conocidos, pero al derivar de LLaVA-1.5-13B hereda los sesgos de sus datos de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base LLaVA-1.5-13B tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- No se especifican limitaciones de contexto ni de resolucion de imagen en la model card.
+- La fecha de creacion del repositorio (2026-11-28) y la ausencia de documentacion detallada sugieren que se trata de un artefacto de investigacion sin mantenimiento garantizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Endlinc/LLaVA-SpaceSGG
+- Articulo: https://arxiv.org/abs/2412.06322v1
+- Codigo: https://github.com/Endlinc/LLaVA-SpaceSGG
+- Modelo base: https://huggingface.co/liuhaotian/llava-v1.5-13b

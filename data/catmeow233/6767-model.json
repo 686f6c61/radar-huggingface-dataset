@@ -5,7 +5,7 @@
   "author": "Catmeow233",
   "url": "https://huggingface.co/Catmeow233/6767-Model",
   "created_at": "2026-12-05T14:13:57.000Z",
-  "updated_at": "2026-12-07T09:47:00.000Z",
+  "updated_at": "2026-12-08T04:59:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 472,
+  "downloads_30d": 562,
   "trending_score": 0,
   "parameters": 2026016902,
   "parameters_human": "2.03B",

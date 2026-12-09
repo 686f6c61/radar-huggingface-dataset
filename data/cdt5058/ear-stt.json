@@ -58,8 +58,32 @@
     {
       "task": null,
       "dataset": "LibriSpeech test-clean",
+      "metric": "Test CER (fp32 greedy)",
+      "value": 2.6
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean",
       "metric": "Test WER (int8 greedy)",
       "value": 8.6
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean",
+      "metric": "Test CER (int8 greedy)",
+      "value": 2.7
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean",
+      "metric": "Test WER (int4 groupwise greedy)",
+      "value": 9.7
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean",
+      "metric": "Test CER (int4 groupwise greedy)",
+      "value": 3
     }
   ],
   "sources": []

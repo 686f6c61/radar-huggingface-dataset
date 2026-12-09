@@ -2,112 +2,97 @@
 
 ## Resumen
 
-GEV-26B-Decide-mlx-4bit es una conversión a MLX (Apple Silicon) del modelo autotrust/GEV-26B-Decide, un modelo de decisión de tipo "System 1" construido sobre el backbone Gemma-4-26B-A4B. No es un modelo generativo de propósito general ni un chatbot: su función es responder preguntas tipadas (sí/no, elección entre 2 y 256 opciones, o puntuación de 0 a 5) devolviendo una probabilidad calibrada por opción en un único forward pass. El responsable de esta conversión es el usuario de Hugging Face Avicennasis, y el modelo base lo desarrolla autotrust.
+GEV-26B-Decide es un modelo de decisión tipada desarrollado por autotrust, distribuido originalmente como un fine-tuning LoRA sobre el backbone Gemma-4-26B-A4B. A diferencia de un modelo conversacional, su propósito es responder preguntas cerradas con una probabilidad calibrada por opción en un único forward pass: preguntas de sí/no, elecciones entre 2 y 256 opciones, o valoraciones de 0 a 5. Esta variante concreta, publicada por Avicennasis, es la conversión a MLX en cuantización de 4 bits para silicio de Apple, pensada para ejecución local en Macs.
 
-El modelo resuelve un problema muy concreto en pipelines de automatización: tomar decisiones discretas y auditables con una confianza numérica asociada, en lugar de texto libre. Esto resulta útil para guardrails de comandos de shell, triaje de bandejas de entrada y enrutado de incidencias, donde se necesita una etiqueta y una probabilidad para poder aplicar umbrales de confianza antes de ejecutar una acción automática. La arquitectura combina el backbone Gemma-4-26B-A4B (con capas de atención global y enrutadores MoE) con una LoRA de System 1 ya fusionada y una cabeza de decisión de 24 slots.
+El modelo conserva la cabeza de decisión original de 24 slots y descarta la torre de visión, por lo que esta build es exclusivamente texto. Tampoco incluye el modo de razonamiento adaptativo del modelo de referencia (System 2), limitándose al System 1. Con 25.233.053.440 parámetros totales y una arquitectura MoE derivada de Gemma 4, ofrece inferencia en torno a 0,19-0,25 segundos por decisión en un M1 Max.
 
-Esta variante concreta está cuantizada a 4 bits con MLX (grupo de 64, affine), ocupa 14,2 GB en el repositorio y requiere un pico de memoria de 14,3 GB. Está pensada para Macs con menos memoria que la variante de 8 bits, ya que en un M1 Max ambas rinden a la misma velocidad (0,19 s para una decisión de sí/no). Es relevante ahora porque permite ejecutar localmente un modelo de 25,2 mil millones de parámetros para decisiones calibradas sin GPU dedicada ni dependencia de PyTorch.
+Su relevancia práctica está en el uso como clasificador determinista y calibrado dentro de pipelines de guardrails, triaje o enrutamiento, donde se necesita una probabilidad fiable más que texto generado. La licencia Apache 2.0 facilita su integración en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone Gemma-4-26B-A4B (MoE con atencion global) mas LoRA de System 1 fusionada y cabeza de decision de 24 slots |
-| Parametros totales | 25.233.053.440 (aproximadamente 25,2 mil millones) |
-| Parametros activos | no disponible (la nomenclatura del backbone, Gemma-4-26B-A4B, sugiere en torno a 4 mil millones, pero no se confirma en la informacion proporcionada) |
+| Arquitectura | Transformer MoE derivado de Gemma 4 (Gemma-4-26B-A4B) con cabeza de decisión de 24 slots |
+| Parametros totales | 25.233.053.440 |
+| Parametros activos | no disponible (el nombre A4B sugiere ~4B activos, sin confirmar en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, affine, group size 64 (MLX); los enrutadores MoE se mantienen a 8 bits |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | 4-bit (grupo de 64, affine); routers MoE mantenidos en 8-bit |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (incluye head.safetensors, judge_config.json, calibration.json, calibration_gold.json y gev_mlx.py) |
+| Formato de pesos | safetensors (MLX), más `head.safetensors`, `judge_config.json` y ficheros de calibración |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Gemma-4-26B-A4B, al que se le fusionó la LoRA de System 1 mediante `merge_and_unload` de peft (transformers 5.17, peft 0.21). El script de conversión verifica que el adaptador se cargó realmente, que un peso objetivo se modificó y que un peso no objetivo no lo hizo. Las decisiones no se generan con el decodificador de texto, sino con la cabeza de decisión original de 24 slots, que devuelve probabilidades por opción en un solo forward pass. Por eso el autor advierte explícitamente que `mlx_lm.generate` carga el modelo pero produce texto sin sentido: no es un modelo de chat.
+El modelo base es Gemma-4-26B-A4B, un transformer con mezcla de expertos (MoE). Sobre ese backbone se aplicó un LoRA (System 1) que se fusionó en los pesos mediante `merge_and_unload` de peft. La salida no es texto libre sino una distribución de probabilidad sobre slots de decisión: la cabeza original de 24 slots emite probabilidades calibradas para cada opción. Para preguntas de elección con más de 16 opciones, el sistema de referencia emplea un torneo por grupos de hasta 16 seguido de una final de 16.
 
-La conversión a MLX se hizo con `mlx_lm.convert -q --q-bits 4 --q-group-size 64` (mlx-lm 0.32.0, mlx 0.32.3). Durante el proceso se restauró el `config.json` original, porque las versiones actuales de transformers reescriben los ajustes de atención global de Gemma 4 (`global_head_dim`, `num_global_key_value_heads`) en un bloque `per_layer_config` que mlx-lm 0.32 no lee; dado que la fusión no cambia formas, el config original es exacto. También se eliminó la torre de visión, ya que este port es solo texto. No se proporcionan en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La conversión a MLX aplicó `mlx_lm.convert -q --q-bits 4 --q-group-size 64` con cuantización affine, eliminó la torre de visión y restauró el `config.json` original para evitar incompatibilidades de `per_layer_config` con mlx-lm 0.32. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset del modelo de referencia.
 
 ## Capacidades
 
-- Clasificación y decisión tipada con tres modos: `noul` (probabilidades para "false" y "true"), `score` (puntuación de 0 a 5) y `choice` (entre 2 y 256 opciones).
-- Probabilidades calibradas por opción en un único forward pass por pregunta, con dos ficheros de calibración: `calibration.json` (el usado en la ejecución de referencia del Decision Index) y `calibration_gold.json` (recomendado cuando se aplican umbrales de confianza a acciones automáticas).
-- Torneo de opciones para listas largas: por encima de 16 opciones, la implementación de referencia lee grupos de hasta 16 y después una final de 16.
-- Compatibilidad con el cuerpo de petición `POST /v1/systemone` de Jev/SystemOne mediante la función `systemone(request)`; cada pregunta se procesa como una decisión independiente.
-- Interpretación de opciones de elección como `id: description`, o solo el id cuando no hay descripción; una pregunta de puntuación con exactamente seis niveles usa los slots 0-5, y cualquier otra escala de puntuación se lee como elección.
-- Servidor local con `POST /v1/decide`, `POST /v1/systemone`, `GET /health` y `GET /v1/models`, con procesamiento de una petición a la vez.
-- No incluye capacidades de generación de texto útil, ni visión (torre eliminada), ni modo de razonamiento adaptativo (System 2, que en el modelo de referencia es el Gemma 4 sin modificar).
+- Clasificación binaria (sí/no) con probabilidad calibrada para cada clase.
+- Elección tipada entre 2 y 256 opciones, con probabilidades por opción.
+- Valoración en escala de 0 a 5 (seis niveles); otras escalas se interpretan como elección.
+- Procesamiento de estado de entrada como cadena o cualquier valor JSON.
+- Una decisión por forward pass, sin generación de texto.
+- Endpoint local compatible con `/v1/decide` y `/v1/systemone` mediante `gev_mlx.py serve`.
+- Calibración seleccionable (`calibration.json` por defecto, `calibration_gold.json` para acciones automáticas condicionadas a confianza).
+- Sin soporte de tool calling conversacional, agentes multi-paso ni visión en esta build.
 
 ## Casos de uso
 
-- Guardrails de comandos de shell: el modelo evalúa en modo `noul` si un comando debe permitirse o bloquearse, devolviendo una probabilidad que permite aplicar un umbral antes de autorizar la ejecución. Es el escenario real con el que se evaluó el modelo.
-- Triaje de bandeja de entrada: clasificar correos o mensajes entrantes en categorías fijas (por ejemplo, decisiones de 3 y 19 opciones en el conjunto de evaluación) usando el modo `choice`, con una sola pasada por mensaje.
-- Enrutado de incidencias a equipos: ante una descripción de fallo como "el checkout falla para todos los clientes desde el despliegue", el modelo elige entre opciones como `billing`, `engineering` o `legal` y devuelve el índice de la opción con su probabilidad.
-- Gate de acciones automáticas con confianza: usar `calibration_gold.json` para decidir si una acción (reembolso, escalado, bloqueo) se ejecuta de forma automática o se deriva a revisión humana según la probabilidad devuelta.
-- Puntuación de satisfacción o severidad: el modo `score` devuelve una calificación de 0 a 5, aprovechable para priorizar tickets o medir severidad de una incidencia.
-- Clasificación multietiqueta a gran escala: con el modo `choice` se pueden manejar hasta 256 opciones, útil para taxonomías amplias de intención donde el torneo por grupos de 16 mantiene el coste acotado.
-- Automatización local en Mac: integración en herramientas internas o scripts de escritorio que necesitan decisiones calibradas sin enviar datos a un servicio externo, aprovechando el servidor local en `127.0.0.1`.
-- Sustitución de la ruta PyTorch MPS en evaluación: el port reduce el tiempo de 4,7 s por registro de evaluación (referencia bf16 en MPS) a unos 0,43 s con la variante de 8 bits, lo que acelera bucles de evaluación y pruebas de regresión.
+- Guardrails de comandos de shell: el modelo evalúa si una orden debe bloquearse o permitirse, devolviendo una probabilidad que se compara con un umbral antes de ejecutar; la calibración `gold` es la recomendada cuando la acción automática depende de la confianza.
+- Triaje de bandeja de entrada: clasificar correos o mensajes en categorías (facturación, ingeniería, legal) mediante `kind=choice` con las opciones pertinentes en una sola pasada.
+- Enrutamiento de tickets de soporte: decidir a qué equipo asignar una incidencia a partir de la descripción del problema, usando elección entre un conjunto acotado de equipos.
+- Detección de intención de reembolso: preguntas de sí/no sobre si el cliente solicita devolución, cancelación o escalado, con probabilidad asociada para priorizar la revisión humana.
+- Moderación y filtrado de contenido: clasificación binaria de textos frente a políticas internas, aprovechando la salida probabilística para fijar umbrales ajustables.
+- Evaluación automática de respuestas o candidatos: valoraciones de 0 a 5 sobre calidad de una respuesta o idoneidad de un perfil, integrables en pipelines de puntuación.
+- Despliegue local en Mac: inferencia offline en portátiles con 24 GB o más de memoria unificada, útil para herramientas de escritorio que necesitan clasificación sin conexión.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible corresponden a una comparación de paridad frente a la implementación de referencia (transformers + peft en bf16 sobre PyTorch MPS), evaluada sobre 121 decisiones tipadas de un conjunto privado compuesto por guardrails de comandos de shell y triaje de bandeja de entrada, con decisiones de sí/no, de 3 opciones y de 19 opciones.
-
-| Metrica | Referencia (PyTorch bf16) | MLX 8 bits | MLX 4 bits |
+| Metrica | Referencia (PyTorch bf16) | MLX 8-bit | MLX 4-bit |
 |---|---|---|---|
-| Misma respuesta top que la referencia | no aplica | 118/121 | 118/121 |
-| Mayor delta de probabilidad por decision, mediana | no aplica | 0,006 | 0,012 |
-| Mayor delta de probabilidad por decision, maximo | no aplica | 0,113 | 0,386 |
-| Precision en ese conjunto | 109/121 | 110/121 | 112/121 |
+| Misma respuesta top que la referencia | n/a | 118/121 | 118/121 |
+| Delta de probabilidad mediana / máxima por decisión | n/a | 0,006 / 0,113 | 0,012 / 0,386 |
+| Precisión en el conjunto de 121 decisiones | 109/121 | 110/121 | 112/121 |
+| Mediana por decisión (M1 Max) | 4,7 s por registro (2-4 decisiones) | 0,18 s sí/no, 0,24 s 4 opciones | 0,19 s sí/no, 0,25 s 4 opciones |
 | Memoria pico | no disponible | 26,9 GB | 14,3 GB |
-| Mediana por decision en M1 Max (si/no) | no disponible | 0,18 s | 0,19 s |
-| Mediana por decision en M1 Max (4 opciones) | no disponible | 0,24 s | 0,25 s |
-| Mediana por registro de evaluacion en M1 Max | 4,7 s | 0,43 s | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El conjunto de evaluación es privado y consta de 121 decisiones tipadas (sí/no, elección de 3 y de 19 opciones) procedentes de guardrails de comandos y triaje de bandeja. Las tres decisiones que difieren entre cuantizaciones se situaban en 0,41-0,59 de confianza, por lo que el autor las atribuye a empates estadísticos y no a pérdida de calidad. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: pico de 14,3 GB para esta variante de 4 bits; 26,9 GB para la variante de 8 bits.
-- Tamano de descarga: 14,2 GB de repositorio.
-- Mac recomendado: 24 GB de RAM para la variante de 4 bits y 48 GB para la de 8 bits, porque macOS solo permite fijar a la GPU en torno al 70-75% de la RAM por defecto.
-- Hardware probado por el autor: Apple Silicon M1 Max con 64 GB de memoria unificada.
-- GPU dedicadas (NVIDIA, AMD): no soportadas en esta variante, ya que los pesos están en formato MLX.
-- Opciones de despliegue: `mlx_lm` (carga y conversión), el script incluido `gev_mlx.py` para línea de comandos (`predict`, `serve`) y el servidor local embebido en el puerto indicado. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en esta variante.
-- Dependencias: `mlx==0.32.3`, `mlx-lm==0.32.0` y `huggingface_hub`; no requiere torch.
-- Latencia medida: 0,19 s para decisiones de sí/no y 0,25 s para 4 opciones en M1 Max con prompts cortos. El servidor atiende las peticiones de una en una, sin paralelismo.
-- Throughput agregado: no disponible.
+- VRAM/memoria unificada estimada: 14,3 GB pico para la build 4-bit; 26,9 GB para la 8-bit.
+- En macOS el GPU solo puede cablear aproximadamente el 70-75 % de la RAM, por lo que se recomienda un Mac de 24 GB para 4-bit y de 48 GB para 8-bit.
+- GPU recomendadas: Apple Silicon (M1 Max validado). No hay datos de ejecución en A100, H100 ni RTX 4090, dado que el formato es MLX.
+- Cabe en GPU de consumo Apple con memoria unificada suficiente; no aplica a GPU NVIDIA por el formato MLX.
+- Despliegue: `mlx-lm` 0.32.0 y `mlx` 0.32.3 con el script `gev_mlx.py` incluido; servidor local en `127.0.0.1:8000` con endpoints `/v1/decide`, `/v1/systemone`, `/health` y `/v1/models`, procesando una petición a la vez.
+- Latencia: 0,19 s por decisión sí/no y 0,25 s para 4 opciones en M1 Max; el 4-bit y el 8-bit rinden igual en ese chip.
 
 ## Comparativa con modelos similares
 
-La comparación más directa disponible es entre las variantes del mismo modelo, ya que la información proporcionada no incluye otros modelos comparables de decisión tipada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| GEV-26B-Decide-mlx-4bit | 25,2B (MoE) | no disponible | MLX safetensors | apache-2.0 | Decisión tipada calibrada, texto, System 1 |
+| GEV-26B-Decide-mlx-8bit | 25,2B (MoE) | no disponible | MLX safetensors | apache-2.0 | Igual, mayor precisión de pesos, 25 GB |
+| autotrust/GEV-26B-Decide | 25,2B (MoE) | no disponible | transformers + peft | apache-2.0 | Referencia bf16 con System 2 y visión |
 
-| Modelo | Parametros | Contexto | Precision (121 decisiones) | Memoria pico | Latencia (si/no, M1 Max) | Licencia | Formato |
-|---|---|---|---|---|---|---|---|
-| Avicennasis/GEV-26B-Decide-mlx-4bit | 25,2 mil millones | no disponible | 112/121 | 14,3 GB | 0,19 s | apache-2.0 | MLX safetensors 4 bits |
-| Avicennasis/GEV-26B-Decide-mlx-8bit | 25,2 mil millones (misma base) | no disponible | 110/121 | 26,9 GB | 0,18 s | apache-2.0 | MLX safetensors 8 bits |
-| autotrust/GEV-26B-Decide (referencia bf16) | 25,2 mil millones (misma base) | no disponible | 109/121 | no disponible | 4,7 s por registro de evaluacion (MPS) | apache-2.0 | bf16 PyTorch/peft |
-
-Frente a modelos de clasificación de texto convencionales (por ejemplo, clasificadores tipo BERT de unos cientos de millones de parámetros) no hay datos comparativos en la información disponible, y las tareas no son directamente equivalentes: aquí se trata de decisión tipada con probabilidades calibradas y hasta 256 opciones, no de clasificación de etiquetas fijas.
+No se dispone de información sobre otros modelos de decisión tipada comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: `mlx_lm.generate` lo carga pero el texto que produce no es significativo. Cualquier uso debe pasar por la cabeza de decisión y el script `gev_mlx.py`.
-- Solo admite inglés como idioma; no hay soporte multilingüe documentado.
-- Solo implementa System 1. El razonamiento adaptativo del modelo de referencia (System 2, el Gemma 4 sin modificar) no está incluido en este port.
-- No incluye visión: la torre visual se eliminó durante la conversión.
-- La evaluación se hizo sobre 121 decisiones de un conjunto privado, no reproducible públicamente; no hay resultados en benchmarks estándar.
-- Tres de las 121 decisiones cambiaron de respuesta respecto a la referencia bf16, con confianza entre 0,41 y 0,59 en ambos lados; el autor las describe como "lanzamientos de moneda", pero implican que en decisiones de baja confianza la paridad no está garantizada.
-- El delta máximo de probabilidad por decisión llega a 0,386 en la variante de 4 bits (frente a 0,113 en la de 8 bits), por lo que los umbrales de confianza calibrados deben revisarse si se migra entre variantes.
-- Riesgo de alucinación de decisión: al no ser un modelo generativo, el fallo se manifiesta como una opción incorrecta con probabilidad alta, no como texto inventado; en decisiones cercanas al 0,5 la salida no es fiable.
-- El servidor local no tiene autenticación y por defecto solo escucha en `127.0.0.1`; exponerlo en red requiere un proxy propio.
-- El servidor procesa una petición a la vez, lo que limita el throughput en producción.
-- Licencia declarada apache-2.0, que en principio permite uso comercial, pero conviene verificar las condiciones aplicables al backbone Gemma 4 original antes de un despliegue comercial; la información proporcionada no detalla ese punto.
-- Modelo con 0 descargas y 1 like en el momento de la consulta, sin adopción verificada por terceros.
-- Las fechas de creación y actualización indicadas (octubre de 2026) son posteriores a la fecha habitual de referencia y no se han podido contrastar.
+- No es un modelo de chat: `mlx_lm.generate` lo carga pero el texto producido carece de sentido; debe usarse mediante `gev_mlx.py`.
+- Esta build es solo texto y solo System 1; no incluye el razonamiento adaptativo (System 2) ni la torre de visión del modelo de referencia.
+- Solo soporta inglés según la model card.
+- El servidor local no tiene autenticación; debe mantenerse el binding a `127.0.0.1` o colocarse detrás de un proxy propio.
+- Procesa una petición a la vez, lo que limita el throughput en cargas concurrentes.
+- El conjunto de evaluación es privado y pequeño (121 decisiones), por lo que la precisión reportada no garantiza generalización a otros dominios.
+- Riesgo de calibración deficiente fuera de la distribución de entrenamiento; se recomienda usar `calibration_gold.json` cuando las acciones automáticas dependan de umbrales de confianza.
+- No se han publicado datos sobre sesgos, alucinación (limitada por no generar texto) ni comportamiento multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 de origen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Avicennasis/GEV-26B-Decide-mlx-4bit
+- Variante 8-bit: https://huggingface.co/Avicennasis/GEV-26B-Decide-mlx-8bit
 - Modelo base: https://huggingface.co/autotrust/GEV-26B-Decide
-- Variante de 8 bits: https://huggingface.co/Avicennasis/GEV-26B-Decide-mlx-8bit
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo (los resultados devueltos corresponden a listados de prendas de vestir y no guardan relacion con el modelo).

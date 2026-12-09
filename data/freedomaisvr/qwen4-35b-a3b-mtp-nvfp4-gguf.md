@@ -2,88 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MTP-NVFP4-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario FreedomAISVR. El modelo base es un transformer de tipo mixture-of-experts (MoE) con vision, disenado para generacion de texto e imagen-texto. La cuantizacion emplea el formato NVFP4 de NVIDIA para Blackwell (valores FP4 E2M1 con escala E4M3 por bloque de 16 y escala FP32 por tensor), pensada para aprovechar los tensor cores FP4 de las GPU RTX 50 series.
+Qwen4-35B-A3B-MTP-NVFP4-GGUF es una cuantización en formato NVFP4 (FP4 de NVIDIA para arquitectura Blackwell) del modelo Qwen/Qwen4-35B-A3B, empaquetada en GGUF para su uso con llama.cpp. La publica el usuario FreedomAISVR, no el equipo de Qwen, por lo que se trata de una conversión de terceros sobre los pesos oficiales del modelo base, distribuido bajo licencia Apache 2.0. El objetivo es permitir la ejecución de un modelo MoE de gran tamaño en GPUs Blackwell con soporte de tensor cores FP4, reduciendo el peso en disco desde los 113,6 GB del original en bf16 hasta 42,56 GB.
 
-La relevancia de esta ficha es doble: por un lado, ofrece una via para ejecutar un modelo MoE de gran tamano en hardware consumer Blackwell mediante llama.cpp; por otro, ilustra un caso delicado de interoperabilidad, ya que el fichero incorpora 551 tensores companion de escala que exigen una build de llama.cpp con soporte de `qwen4exp` y de las escalas NVFP4. Sin esa build, el modelo decodifica los pesos 2688 veces mas pequenos y produce ruido sin mensaje de error.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35B parámetros totales y 3B activos por token, a los que se suman unos 20B de embeddings n-gram y 2B de una cabeza MTP (multi-token prediction), lo que eleva el total residente a unos 57B parámetros (56.376.691.111 según los safetensors del modelo base). Incorpora capacidad de visión mediante un proyector multimodal separado y soporta inglés y chino. La ficha del cuantizador advierte de un requisito duro: hace falta una build de llama.cpp del 4 de diciembre de 2026 o posterior con soporte de escalas compañeras NVFP4 (commit verificado `c3e91d61`), o los pesos se decodifican incorrectamente.
 
-El repo ocupa 43,5 GB e incluye el modelo de texto en NVFP4 (42,56 GB), un proyector de vision F16 (0,90 GB) y la cabeza MTP (multi-token prediction) para decodificacion especulativa. La licencia es Apache-2.0 y los idiomas declarados son ingles y chino.
+La relevancia de esta publicación es doble: por un lado, demuestra la viabilidad de cuantizar a FP4 todos los tensores de un MoE grande (no solo los expertos) para GPUs Blackwell; por otro, documenta con mediciones reales el compromiso de rendimiento en tarjetas de 16 GB, donde la ventaja de FP4 se diluye porque los expertos deben residir en RAM del sistema. Es, por tanto, una ficha útil para quien evalúe desplegar Qwen4 en hardware consumer de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4exp` (transformer MoE con vision y MTP) |
-| Parametros totales | 56.376.691.111 (dato real en safetensors); la model card indica 35B activos + 20B embedding n-gram + 2B MTP |
-| Parametros activos | 3B (segun la model card del autor) |
-| Longitud de contexto | no disponible (los ejemplos usan `-c 8192` y `-c 32768`, pero no se declara el maximo) |
-| Tipos de cuantizacion | NVFP4 (6,0377 BPW), Q8_0 (embeddings y tensores 1-D), F32 (escalas), F16 (proyector de vision) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer MoE (`qwen4exp` en llama.cpp), con vision (proyector `qwen3vl_merger`) y cabeza MTP |
+| Parametros totales | 56.376.691.111 (35B base + ~20B embeddings n-gram + ~2B MTP) |
+| Parametros activos | 3B por token (MoE) |
+| Longitud de contexto | 128K tokens (medido en las pruebas del cuantizador) |
+| Tipos de cuantizacion | NVFP4 (4 bits E2M1 con escala E4M3 por bloque de 16 valores y escala FP32 por tensor); embeddings y tensores 1-D en Q8_0; proyector de vision en F16 |
+| Idiomas soportados | Ingles y chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); 6,0377 BPW; 1463 tensores (551 NVFP4, 551 escalas `.scale` F32, 886 F32, 25 Q8_0, 1 F16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidad de vision (pipeline `image-text-to-text`). Segun la model card del cuantizador, el modelo residente ronda los 57B parametros: 35B con 3B activados, mas 20B de embedding n-gram y 2B de cabeza MTP. El checkpoint bf16 original pesa 113,6 GB. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos, al que se añaden embeddings n-gram de gran tamaño (~20B) y una cabeza de predicción multi-token (~2B). La cuantización NVFP4 convierte todos los tensores de pesos, no solo los expertos, a diferencia de los formatos MoE-mixtos: cada tensor NVFP4 lleva una escala compañera F32 por tensor (convención `amax/2688`, compatible con ModelOpt) y escalas de bloque E4M3 cada 16 valores. Los embeddings (`token_embd`, `per_layer_token_embd`) y los tensores 1-D se mantienen en Q8_0 porque la operación `GET_ROWS` no puede aplicar escala. La generación se realizó en un solo paso, recuantizando desde un intermedio Q8_0, lo que el autor señala como posible fuente de pérdida de calidad.
 
-La innovacion principal de esta publicacion es la cuantizacion NVFP4: cada tensor de pesos se convierte a FP4 E2M1 con escala E4M3 por bloque de 16 valores y una escala FP32 por tensor (convencion `amax/2688` compatible con ModelOpt), almacenada como tensor companion `<name>.scale`. A diferencia de formatos mixtos para MoE, NVFP4 convierte todos los tensores de pesos, no solo los expertos. Los embeddings `token_embd` y `per_layer_token_embd` y los tensores 1-D permanecen en Q8_0 porque `GET_ROWS` no puede aplicar escala. La cabeza MTP se incluye con 6 tensores `blk.40.nextn.*` para decodificacion especulativa. El proceso de construccion paso por un intermedio Q8_0 y requirio un parche local a `llama-quant.cpp`.
+El paquete incluye la cabeza MTP (tensores `blk.40.nextn.*`) para decodificación especulativa, aunque en esta versión corresponde a pesos anteriores al 7 de diciembre de 2026; el autor indica que los pesos MTP upstream se actualizaron después y remite a las revisiones posteriores. La visión se sirve mediante un proyector separado en F16 (`mmproj-qwen4-35b-a3b-f16.gguf`, 0,90 GB, arquitectura `clip`). No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento con modo de pensamiento activado por defecto, controlable mediante la variable `effort` de la plantilla de chat (`effort == 'off'` lo desactiva).
-- Comprension de imagenes mediante el proyector de vision F16 (arquitectura `clip`, proyector `qwen3vl_merger`).
-- Decodificacion especulativa mediante la cabeza MTP incluida (`--spec-type draft-mtp`).
-- Soporte de plantillas Jinja (`--jinja`) para formateo de conversaciones.
-- Ejecucion en llama.cpp con offload de expertos a CPU (`-ncmoe`).
-- No se declara soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional y razonamiento multi-turno.
+- Capacidad multimodal de imagen a texto (pipeline `image-text-to-text`) mediante el proyector de visión F16.
+- Mezcla de expertos con 3B parámetros activos, lo que reduce el coste de cómputo por token frente a un modelo denso de tamaño equivalente.
+- Decodificación especulativa mediante cabeza MTP integrada, con aceptación de borrador medida de 0,725 y longitud media aceptada de 3,17 tokens.
+- Soporte multilingüe limitado a inglés y chino.
+- Compatible con endpoints (tag `endpoints_compatible`) y con el ecosistema llama.cpp.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Despliegue local de un MoE grande en GPU Blackwell: con una RTX 50 series de 24 GB o mas, el modelo puede residir parcial o totalmente en VRAM y aprovechar los tensor cores FP4 para matmul acelerado.
-- Servidor de inferencia multimodal en local: `llama-server` con `--mmproj` permite exponer un endpoint compatible con la API de chat para describir imagenes y responder preguntas sobre ellas.
-- Generacion de texto con razonamiento controlado: el modo de pensamiento por defecto y la variable `effort` permiten ajustar el coste computacional segun la tarea, desactivando el razonamiento en tareas simples.
-- Aceleracion de generacion con MTP: la cabeza de prediccion multi-token incluida permite decodificacion especulativa para reducir la latencia en cargas interactivas.
-- Prototipado de aplicaciones bilingues en/zh: el modelo cubre ambos idiomas, util para herramientas internas de traduccion o asistencia en equipos mixtos.
-- Experimentacion con cuantizacion FP4: el repo sirve como referencia practica para evaluar NVFP4 frente a MXFP4_MOE en el mismo modelo base, con ficheros de tamano casi identico (42,56 vs 42,44 GB).
-- Inferencia en estaciones de trabajo con GPU de 16 GB: mediante `-ncmoe 36` los expertos se offloadan a RAM del sistema, permitiendo ejecutar el modelo aunque sin ventaja FP4 apreciable.
+- Asistencia conversacional multilingüe (inglés/chino): el modelo puede mantener diálogos multi-turno con hasta 128K tokens de contexto, adecuado para atención al cliente o asistentes internos en organizaciones con operaciones en ambos idiomas.
+- Análisis de documentos largos con imágenes: gracias al proyector de visión y a la ventana de 128K, se pueden procesar informes, capturas o diagramas junto con texto extenso en una sola pasada.
+- Despliegue en estaciones de trabajo con GPU Blackwell de 24 GB o más: el formato NVFP4 activa los tensor cores FP4 y permite mantener más pesos residentes en VRAM, útil para prototipos de agentes y asistentes de código en local.
+- Servicio de inferencia con decodificación especulativa: la cabeza MTP incluida permite acelerar la decodificación (1,55x medido en el build hermano MXFP4_MOE) en servidores llama.cpp con prompts largos, útil para aplicaciones interactivas de baja latencia.
+- Investigación en cuantización FP4: el paquete sirve como referencia reproducible para estudiar el impacto de NVFP4 frente a MXFP4 en modelos MoE, con mediciones públicas de prefill y decode.
+- Procesamiento por lotes en CPU/Vulkan: en hardware sin tensor cores FP4 (Ada, Ampere, AMD, Intel) el modelo carga y funciona por rutas genéricas, útil para pipelines offline donde la latencia no es crítica.
+- Extracción y resumen de información en corpus bilingües inglés-chino: la combinación de contexto largo y capacidades multilingües permite tareas de resumen y Q&A sobre documentación técnica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una prueba de humo: `llama-cli -ngl 99 -ncmoe 36 -c 2048` con codigo de salida 0 y salida coherente en una RTX 5060 Ti de 16 GB, Ryzen 7 5700X y 64 GB DDR4-3800. El propio autor indica que el throughput formal NVFP4 frente a MXFP4 en Blackwell con alta ocupacion de VRAM no se ha medido para este modelo.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica mediciones de inferencia en hardware concreto (RTX 5060 Ti 16 GB, Ryzen 7 5700X, 64 GB DDR4-3800, `-fa on`, KV cache q8_0, `-np 1`), realizadas sobre el build hermano MXFP4_MOE por compartir geometría:
+
+| Configuracion (`-ncmoe`) | Prefill pp512 | Decode tg128 | VRAM usada |
+|---|---|---|---|
+| 36 | 392,71 t/s | 18,40 t/s | no disponible |
+| 30 | 533,30 t/s | 24,55 t/s | no disponible |
+| 24 | 647,83 t/s | 28,96 t/s | no disponible |
+| 20 | 697,83 t/s | 30,50 t/s | 15.225 MiB |
+| 16 | 750,86 t/s | 32,38 t/s | 16.013 MiB (298 MiB libres) |
+
+Comparativa directa NVFP4 frente a MXFP4_MOE a 128K de contexto y `-ncmoe 20`:
+
+| Formato | Prefill pp512 | Decode tg128 |
+|---|---|---|
+| MXFP4_MOE (42,44 GB) | 697,83 t/s | 30,50 t/s |
+| NVFP4 (42,56 GB) | 584,44 t/s | 29,10 t/s |
+
+Con cabeza MTP separada actualizada (prompt de 74K tokens, `-ncmoe 22`, servidor en caliente):
+
+| Configuracion | Decode | Prefill | Aceptacion de borrador |
+|---|---|---|---|
+| Sin MTP | 34,08 t/s | 560 t/s | no disponible |
+| Con MTP (`--spec-type draft-mtp --spec-draft-n-max 3`) | 52,70 t/s | 539 t/s | 0,725 (150/207), longitud media 3,17 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero de texto pesa 42,56 GB; con todos los tensores en VRAM se necesitarian mas de 42 GB, por lo que en tarjetas de 24 GB es necesario offload de expertos a RAM del sistema.
-- GPU objetivo: Blackwell (RTX 50 series) con 24 GB o mas para aprovechar el matmul FP4 en tensor cores.
-- GPU de 16 GB (RTX 5060 Ti): funciona con `-ncmoe 36`, pero la ventaja FP4 se pierde porque la mayoria de pesos residen en RAM.
-- GPU Ada, Ampere, AMD o Intel: carga y ejecuta en rutas genericas de CPU o Vulkan, sin aceleracion FP4; el autor recomienda MXFP4_MOE en ese caso.
-- Despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`, `llama-server`), llama-cpp-python (con builds recientes) y llama-quantize para reproducir la cuantizacion.
-- Requisito critico: build de llama.cpp del 2026-12-04 o posterior con soporte de `qwen4exp` y escalas companion NVFP4; commit verificado `c3e91d61`.
-- Latencia y throughput: no disponibles; no medidos formalmente.
+- VRAM estimada para inferencia: el archivo de pesos ocupa 42,56 GB; con KV cache q8_0 y contexto de 128K, el autor reporta 15.225 MiB en uso con `-ncmoe 20` en una tarjeta de 16 GB (la mayor parte de expertos queda en RAM del sistema).
+- GPU recomendadas: Blackwell (RTX 50 series) con 24 GB o más como objetivo previsto para aprovechar los tensor cores FP4; RTX 5060 Ti de 16 GB funciona con offload de expertos (`-ncmoe`) pero pierde la ventaja FP4.
+- Cabe en GPU consumer: sí, en RTX 5060 Ti 16 GB con `-ncmoe 20` (1.086 MiB libres) o `-ncmoe 16` (298 MiB libres, demasiado ajustado para servir); `-ncmoe 12` provoca caída.
+- Opciones de despliegue: llama.cpp con build del 4 de diciembre de 2026 o posterior (commit verificado `c3e91d61`) que soporte escalas compañeras NVFP4; no se documenta compatibilidad con vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: prefill de 584,44 t/s y decode de 29,10 t/s a 128K en RTX 5060 Ti 16 GB con `-ncmoe 20`; con MTP se alcanzan 52,70 t/s de decode en el build MXFP4_MOE. En hardware sin FP4 (Ada, Ampere, AMD, Intel) el autor recomienda el build MXFP4_MOE por mejor rendimiento.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MTP-NVFP4-GGUF | 56,4B totales, 3B activos | no disponible | GGUF NVFP4, 42,56 GB | Apache-2.0 | Objetivo Blackwell; requiere build especifica |
-| Qwen4-35B-A3B-MTP-MXFP4-MOE-GGUF | mismo base | no disponible | GGUF MXFP4_MOE, 42,44 GB | Apache-2.0 | Mejor opcion en Ada, Ampere, AMD e Intel y en tarjetas de 16 GB |
-| Qwen4-35B-A3B (bf16 original) | 56,4B totales | no disponible | safetensors bf16, 113,6 GB | Apache-2.0 | Referencia de calidad; requiere hardware de gama alta |
+| Qwen4-35B-A3B-MTP-NVFP4-GGUF (este) | 56,4B totales, 3B activos | 128K | GGUF NVFP4 (42,56 GB) | Apache 2.0 | Requiere llama.cpp con soporte NVFP4; orientado a Blackwell |
+| Qwen4-35B-A3B-MTP-MXFP4-MOE-GGUF (mismo autor) | 56,4B totales, 3B activos | 128K | GGUF MXFP4_MOE (42,44 GB) | Apache 2.0 | Mejor opción en GPUs de 16 GB y hardware sin FP4; 4,6% más rápido en decode y 16% en prefill en RTX 5060 Ti |
+| Qwen/Qwen4-35B-A3B (modelo base) | 56,4B totales, 3B activos | no disponible | safetensors bf16 (113,6 GB) | Apache 2.0 | Referencia de calidad sin cuantizar; requiere mucha más VRAM |
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de build: sin soporte de `qwen4exp` y de las escalas companion, los pesos se decodifican 2688 veces mas pequenos y la salida es ruido, sin error explicito.
-- Los wheels de llama-cpp-python pueden ser anteriores al soporte de `qwen4exp` y NVFP4; el fallo de carga o la salida incoherente indican desajuste de build, no fichero corrupto.
-- La cuantizacion se genero por re-cuantizacion desde un intermedio Q8_0, lo que puede acumular perdida de calidad respecto a una cuantizacion directa desde bf16.
-- La ventaja de rendimiento FP4 solo aplica a tensores residentes en VRAM; en configuraciones con offload masivo desaparece.
-- El fichero no es mas pequeno que la variante MXFP4_MOE (42,56 vs 42,44 GB) porque cuantiza tambien atencion y expertos compartidos.
-- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los del modelo base.
-- No se declara soporte de tool calling ni de agentes, por lo que no debe asumirse en produccion sin verificacion.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- Requisito estricto de build: sin una versión de llama.cpp del 4 de diciembre de 2026 o posterior con soporte de escalas compañeras NVFP4, los pesos se decodifican 2688 veces más pequeños y el resultado es ruido sin mensaje de error.
+- La cabeza MTP incluida corresponde a pesos anteriores al 7 de diciembre de 2026; el autor remite a revisiones posteriores del repositorio para la versión actualizada.
+- La cuantización se generó en un solo paso desde un intermedio Q8_0, lo que el propio autor señala como posible fuente de degradación de calidad; no se publican evaluaciones de calidad tras la cuantización.
+- En GPUs de 16 GB la ventaja de FP4 se pierde porque los expertos residen en RAM del sistema; el archivo no es más pequeño que el build MXFP4_MOE (42,56 frente a 42,44 GB).
+- En hardware sin tensor cores FP4 (Ada, Ampere, AMD, Intel) el modelo carga por rutas genéricas pero sin aceleración FP4; el autor recomienda MXFP4_MOE en esos casos.
+- Idiomas limitados a inglés y chino; no se documenta soporte de español.
+- No se documentan datos de sesgos, tasas de alucinación ni evaluaciones de seguridad en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una conversión de terceros conviene verificar la procedencia y los términos del modelo base antes de producción.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/FreedomAISVR/Qwen4-35B-A3B-MTP-NVFP4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante MXFP4_MOE: https://huggingface.co/FreedomAISVR/Qwen4-35B-A3B-MTP-MXFP4-MOE-GGUF
+- Build hermano MXFP4_MOE: https://huggingface.co/FreedomAISVR/Qwen4-35B-A3B-MTP-MXFP4-MOE-GGUF
 - Perfil del autor: https://huggingface.co/FreedomAISVR

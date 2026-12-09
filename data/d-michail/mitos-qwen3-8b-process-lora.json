@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Discord - Group Chat That’s All Fun & Games",
-      "url": "https://discord.com/",
-      "snippet": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to …"
-    },
-    {
-      "title": "D (lettre) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/D_(lettre)",
-      "snippet": "La lettre D tire probablement son origine de l' alphabet protosinaïtique, du graphème représentant un poisson ou de celui …"
-    },
-    {
-      "title": "D - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/D",
-      "snippet": "D (minuscule: d) is the fourth letter of the Latin alphabet, used in the modern English alphabet, the alphabets of other Western …"
-    },
-    {
-      "title": "D — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/D",
-      "snippet": "La notation D... ou D. est une abréviation du nom de Dieu employée par les juifs les plus religieux, puisque le judaïsme interdit de …"
-    },
-    {
-      "title": "D — Wiktionnaire, le dictionnaire libre",
-      "url": "https://fr.wiktionary.org/wiki/D",
-      "snippet": "D \\de:\\ neutre au singulier uniquement (Pays) Allemagne, abréviation officielle de Deutschland utilisée notamment sur les plaques …"
-    }
-  ]
+  "sources": []
 }

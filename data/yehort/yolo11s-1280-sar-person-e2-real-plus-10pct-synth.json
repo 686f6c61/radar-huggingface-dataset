@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "yehort/yolo11s-1280-sar-person-e2-real-plus-10pct-synth",
+  "slug": "yehort-yolo11s-1280-sar-person-e2-real-plus-10pct-synth",
+  "author": "yehort",
+  "url": "https://huggingface.co/yehort/yolo11s-1280-sar-person-e2-real-plus-10pct-synth",
+  "created_at": "2026-12-09T00:04:43.000Z",
+  "updated_at": "2026-12-09T00:19:43.000Z",
+  "license": "research-only-inherited",
+  "license_family": "unknown",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "onnx",
+    "object-detection",
+    "search-and-rescue",
+    "uav",
+    "drone",
+    "aerial",
+    "person-detection",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 96438489,
+  "storage_human": "96 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Me connecter - Boulanger",
+      "url": "https://www.boulanger.com/account/auth?msockid=079b24928ba3601508fb3cb88a216125",
+      "snippet": "Connectez-vous à votre compte Boulanger pour accéder à vos services et avantages personnalisés."
+    }
+  ]
+}

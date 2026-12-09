@@ -2,51 +2,49 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-MLX-5bit-dynamic es una cuantizacion de precision mixta del modelo openbmb/MiniCPM5-15B-A2.5B, un transformer de tipo Mixture of Experts (MoE) con 15.002.556.640 parametros totales y aproximadamente 2.500 millones de parametros activos por token (segun la nomenclatura A2.5B del nombre). El trabajo lo publica gpustack y esta orientado de forma especifica a Apple Silicon mediante la libreria MLX.
+MiniCPM5-15B-A2.5B-MLX-5bit-dynamic es una cuantizacion de 5 bits con precision mixta y esquema dinamico del modelo openbmb/MiniCPM5-15B-A2.5B, un transformer de tipo mezcla de expertos (MoE) desarrollado por OpenBMB. La version aqui descrita la publica gpustack y esta empaquetada de forma nativa para MLX, el framework de Apple para ejecutar modelos sobre silicio de la serie M. El objetivo es claro: permitir que un modelo MoE de 15.000 millones de parametros totales con unos 2.500 millones de parametros activos se ejecute en un Mac con memoria unificada, algo inviable con los pesos originales en BF16.
 
-El modelo no introduce pesos nuevos: es una conversion del modelo base de OpenBMB a formato MLX con cuantizacion afina de 5 bits y grupo de tamano 64, aplicando precision mixta (BF16 para lm_head, embed_tokens, normalizaciones y routers MoE; 8 bits para las proyecciones de atencion y MLP; 5 bits para el resto). El resultado ocupa unos 10,57 GiB de pesos en 6 shards, lo que lo hace manejable en equipos Mac con memoria unificada de 16-24 GB.
+El checkpoint emplea cuantizacion afin de grupo (`group_size = 64`, metodo RTN) con overrides de precision por modulo: las capas de embedding y `lm_head` se conservan en BF16, 196 modulos de proyeccion (atención y MLP) pasan a 8 bits y el resto de proyecciones cuantizadas quedan en 5 bits, mientras que las normas y los routers del MoE se mantienen en BF16. El resultado son aproximadamente 10,57 GiB de pesos repartidos en 6 shards, lo que reduce de forma notable el espacio respecto al modelo base.
 
-Su relevancia es practica: permite ejecutar un MoE de 15.000 millones de parametros en hardware de consumo Apple sin GPU dedicada, con integracion directa en genie, mlx-lm, omlx y splash. La licencia Apache 2.0 del modelo base se mantiene.
+Es relevante ahora porque el ecosistema de inferencia local en Apple Silicon esta madurando rapido y este tipo de cuantizaciones dinamicas permiten desplegar arquitecturas MoE eficientes en hardware de consumo. La licencia Apache 2.0 del modelo base facilita su uso comercial, y el empaquetado esta pensado para el motor Genie de gpustack, que enruta kernels de Metal y gestiona cache de prefijos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (minicpm5_moe) |
-| Parametros totales | 15.002.556.640 |
-| Parametros activos | ~2.500 millones (segun denominacion A2.5B) |
+| Arquitectura | Transformer MoE (`minicpm5_moe`) |
+| Parametros totales | 15.002.556.640 (~15,0 B) |
+| Parametros activos | ~2,5 B (segun nombre del modelo base; no confirmado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine 5-bit dinamica (group_size = 64, metodo rtn) con overrides: BF16 sin cuantizar, 8-bit Q8G64 y 5-bit Q5G64 |
+| Tipos de cuantizacion | 5 bits dinamico con precision mixta (BF16, Q8G64, Q5G64); `group_size = 64`, metodo `rtn`, empaquetado `affine` de MLX |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, alineados a cabecera de 64 bytes), 6 shards, ~10,57 GiB |
+| Formato de pesos | safetensors (MLX, 6 shards, ~10,57 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con capas de mezcla por expertos (MoE), tal como indica el identificador de arquitectura minicpm5_moe. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo original de OpenBMB y no se incluye en el repositorio de gpustack.
+El modelo base es un transformer con capas de mezcla de expertos (`minicpm5_moe`). Los routers del MoE (`mlp.gate` y `e_score_correction_bias`) se conservan en BF16 en esta cuantizacion, lo que preserva la fidelidad del enrutamiento de expertos, un punto critico en arquitecturas MoE donde un router degradado afecta a la seleccion de expertos y, por tanto, a la calidad global. Las normas tambien quedan sin cuantizar. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La innovacion tecnica de esta version es el esquema de cuantizacion de precision mixta: las capas de embeddings y la cabeza de salida (lm_head) se mantienen en BF16, las proyecciones q, k, o, gate, up y down (196 overrides en total) se cuantizan a 8 bits con grupo 64, y el resto de proyecciones queda en 5 bits con grupo 64. Los routers MoE (mlp.gate, e_score_correction_bias) y las normalizaciones se preservan en BF16, lo que evita degradar la seleccion de expertos. El empaquetado usa el formato affine estandar de MLX con cabeceras alineadas a 64 bytes y sin claves de relleno virtual.
+La innovacion tecnica de esta ficha reside en el propio esquema de cuantizacion: una politica dinamica que asigna 8 bits a las proyecciones mas sensibles (q, k, o, gate, up, down) y 5 bits al resto, manteniendo embedding, `lm_head`, normas y routers en BF16. El empaquetado usa safetensors alineados a cabecera de 64 bytes y sin claves de relleno virtual, lo que facilita la carga en MLX. El motor recomendado, Genie, aporta kernels de Metal enrutados por hardware, dimensionado automatico de contexto sobre memoria unificada y cache de prefijos radix sin copia.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general (pipeline text-generation).
-- Razonamiento y generacion de codigo, segun el ejemplo de la model card (funcion de Fibonacci en Python).
-- Arquitectura MoE con ~2.500 millones de parametros activos, lo que reduce el coste de computo por token frente a un modelo denso de 15.000 millones.
-- Ejecucion nativa en Apple Silicon mediante mlx-lm, genie, omlx y splash.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo: la model card incluye un ejemplo de generacion de una funcion de Fibonacci en Python.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados en el repo).
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Desarrollo local en Mac: un desarrollador puede servir el modelo con `genie serve` y usarlo como asistente de codigo en su equipo sin depender de la nube, gracias a los ~10,57 GiB de pesos y a la integracion nativa con MLX.
-- Prototipado de aplicaciones conversacionales: con mlx-lm se puede generar texto multi-turno en local para validar prompts y flujos antes de desplegar en produccion.
-- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse integramente en el dispositivo, el codigo del usuario no sale del equipo, lo que encaja en equipos con politicas estrictas de datos.
-- Evaluacion comparativa de cuantizaciones: el esquema de precision mixta permite medir la perdida de calidad de 5 bits frente a 8 bits y BF16 sobre el mismo modelo base en tareas de generacion y razonamiento.
-- Educacion e investigacion: sirve para estudiar el comportamiento de un MoE de 15.000 millones de parametros con solo 2.500 millones activos en hardware asequible.
-- Inferencia embebida en herramientas de escritorio para macOS: la libreria mlx y los formatos safetensors alineados facilitan integrar el modelo en aplicaciones nativas de Apple Silicon.
-- Automatizacion de tareas de redaccion y resumen en local: adecuado para pipelines por lotes en equipos Mac donde no se dispone de GPU NVIDIA.
+- Asistencia de programacion en local: ejecutar el modelo en un Mac con Genie para autocompletar y generar funciones, como el ejemplo de Fibonacci de la model card, sin enviar codigo a servicios externos.
+- Prototipado de chatbots sobre Apple Silicon: servir el modelo con `genie serve` y consumir el endpoint local para conversaciones multi-turno durante el desarrollo, aprovechando la cache de prefijos radix para prompts repetidos.
+- Evaluacion de arquitecturas MoE en hardware de consumo: usar este checkpoint para medir el rendimiento real de un MoE de 15 B en memoria unificada y comparar con alternativas densas del mismo orden.
+- Inferencia privada y offline: desplegar en portatiles o equipos de sobremesa Mac donde los datos no pueden salir del dispositivo, gracias a la licencia Apache 2.0 y al formato local.
+- Integracion en pipelines de desarrollo con Node.js: Genie se instala via npm y expone comandos `serve`, `start`, `generate`, lo que facilita incorporarlo a scripts y flujos de CI en entornos macOS.
+- Demos y pruebas de concepto en ferias o entornos sin GPU dedicada: un Mac con suficiente memoria unificada puede ejecutar el modelo de forma autonoma, sin depender de servidores remotos.
+- Investigacion sobre cuantizacion dinamica: el esquema con overrides por modulo sirve como referencia para estudiar el impacto de mezclar 5 y 8 bits en modelos MoE.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~10,57 GiB solo para pesos; con cache KV y overhead de runtime, se recomienda un minimo de 16 GB de memoria unificada y 24 GB para contextos largos o lotes mayores.
-- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y variantes Pro/Max/Ultra). No esta pensado para GPU NVIDIA ni CUDA.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el formato MLX no es compatible con esos entornos sin conversion previa a otro formato.
-- Cabe en equipos de consumo Apple: si, en Mac con 16 GB o mas de memoria unificada.
-- Opciones de despliegue: genie (`genie serve --model ...`), mlx-lm (`python -m mlx_lm generate ...`), omlx y splash.
+- VRAM/memoria estimada: aproximadamente 10,57 GiB de pesos; el consumo real anadira overhead de contexto y cache KV, por lo que conviene reservar margen adicional sobre la memoria unificada.
+- Hardware objetivo: Apple Silicon (macOS 14.0+ compatible, macOS 26.0+ recomendado segun la model card); no esta pensado para GPU NVIDIA.
+- Cabe en Mac con memoria unificada de 16 GB o superior, aunque 24-32 GB ofrece mas holgura para contextos largos.
+- Despliegue: motor Genie de gpustack (recomendado, instalacion via npm), con comandos `serve`, `start`, `generate`; otros runners MLX no estan documentados en la model card.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| gpustack/MiniCPM5-15B-A2.5B-MLX-5bit-dynamic | 15.002.556.640 | ~2.500 millones | no disponible | MLX safetensors 5-bit mixto | Apache 2.0 | Hugging Face (0 descargas) |
-| openbmb/MiniCPM5-15B-A2.5B | 15.002.556.640 | ~2.500 millones | no disponible | safetensors original | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones MLX del mismo base | no disponible | no disponible | no disponible | MLX (4/6/8-bit) | Apache 2.0 | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gpustack/MiniCPM5-15B-A2.5B-MLX-5bit-dynamic (este) | 15,0 B totales / ~2,5 B activos | no disponible | safetensors MLX 5-bit mixto | Apache 2.0 | Hugging Face |
+| openbmb/MiniCPM5-15B-A2.5B (base) | 15,0 B totales / ~2,5 B activos | no disponible | safetensors (BF16) | Apache 2.0 | Hugging Face |
+| Alternativas MLX de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base y a variantes de cuantizacion del mismo, ya que la informacion proporcionada no incluye datos de rendimiento ni de contexto que permitan contrastarlo con alternativas de otros fabricantes.
+La comparacion con otras cuantizaciones MLX del mismo modelo o con modelos de tamano equivalente no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 5 bits en la mayoria de proyecciones puede introducir degradacion en tareas sensibles a precision, como matematicas complejas o generacion de codigo largo; conviene validar frente al modelo base.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de uso en produccion ni validacion comunitaria.
-- La model card no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad; esos riesgos heredan del modelo base de OpenBMB y deben consultarse alli.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; es esperable en modelos de generacion de texto de este tamano.
-- Idiomas soportados no documentados; no se puede garantizar calidad fuera del ingles sin pruebas.
-- Longitud de contexto no disponible; planificar despliegues con margen de memoria para la cache KV.
-- Compatibilidad limitada a Apple Silicon y a las librerias MLX (mlx-lm, genie, omlx, splash); no es portable directamente a vLLM, llama.cpp, Ollama o TGI sin conversion.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base openbmb/MiniCPM5-15B-A2.5B por si anaden condiciones adicionales.
+- La cuantizacion a 5 bits puede degradar la calidad respecto al modelo base en tareas sensibles; no se han publicado evaluaciones que cuantifiquen esa perdida.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay datos especificos de este checkpoint.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados no declarados; no se puede garantizar un rendimiento multilingue concreto.
+- Longitud de contexto no documentada, lo que dificulta planificar despliegues con prompts largos.
+- Dependencia del ecosistema MLX y de Apple Silicon: no es ejecutable en GPU NVIDIA ni en entornos x86 convencionales sin conversion.
+- El motor recomendado (Genie) requiere Node.js 18+ y macOS 14.0+; conviene validar la version de macOS antes de produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias explicitas sobre el comportamiento del checkpoint cuantizado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gpustack/MiniCPM5-15B-A2.5B-MLX-5bit-dynamic
+- Modelo en Hugging Face: https://huggingface.co/gpustack/MiniCPM5-15B-A2.5B-MLX-5bit-dynamic
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Libreria MLX: https://github.com/ml-explore/mlx
-- mlx-lm: https://github.com/ml-explore/mlx-lm
-- Documentacion de genie: no disponible en la informacion proporcionada
-- Paper o blog de MiniCPM5: no disponible en la informacion proporcionada
+- Motor Genie (gpustack): https://github.com/gpustack/genie

@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-NVFP4 es un checkpoint cuantizado en precisión mixta del modelo Qwen4-35B-A3B en su variante "abliterated", publicada por el usuario w3joe. Se trata de un transformer de tipo Mixture of Experts (MoE) derivado del modelo base creado por el equipo Qwen de Alibaba Cloud, al que se le ha aplicado una modificación de tipo abliteration (eliminación de la dirección de rechazo en las proyecciones de atención) para reducir las negativas del modelo ante peticiones benignas. El resultado se ha cuantizado a NVFP4 (4 bits en pesos y activaciones) para su despliegue eficiente en hardware Blackwell.
+Qwen4-35B-A3B-abliterated-NVFP4 es un checkpoint de precisión mixta publicado por el usuario w3joe sobre el modelo base Qwen4-35B-A3B-abliterated, a su vez derivado del modelo Qwen4 de Alibaba Cloud. Se trata de una variante "abliterated" (con las direcciones de rechazo eliminadas del espacio de activaciones) cuantizada en formato NVFP4 para su despliegue eficiente en hardware Blackwell, concretamente en un Dell GB10. El resultado es un archivo de 46,88 GB que ocupa aproximadamente un 59 % menos que la versión BF16 original de 113,65 GB.
 
-El checkpoint ocupa 46,88 GB en 11 shards de safetensors, un 59% menos que la versión BF16 de 113,65 GB. Los pesos de los expertos enrutados de las 40 capas usan NVFP4 (W4A4) tomados de la release de RadixArk, la tabla de embeddings n-gram usa FP8 y las 27 proyecciones de atención editadas conservan los valores BF16 exactos de la release abliterated. El modelo está pensado para servir con vLLM sobre GPUs Blackwell, y el autor lo ha validado en una Dell GB10.
+El modelo conserva la arquitectura MoE del Qwen4 original, con 40 capas y expertos enrutados, y una tabla de embeddings n-gram en FP8. Los 27 proyectores de atención editados durante el proceso de abliteración mantienen los valores BF16 exactos de la release base, mientras que los expertos enrutados emplean pesos y escalas W4A4 NVFP4 procedentes de la cuantización de RadixArk. El checkpoint está pensado para inferencia con vLLM usando kernels nativos NVFP4 (FlashInfer) y decodificación especulativa MTP.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un MoE de gran tamaño con pocos parámetros activos, una modificación abliterated que altera el comportamiento de rechazo, y una cuantización NVFP4 nativa para hardware de nueva generación. Todo ello bajo licencia Apache 2.0.
+La relevancia de esta ficha radica en que combina tres tendencias actuales: la cuantización de baja precisión (FP4) para reducir requisitos de memoria, la eliminación de mecanismos de rechazo (abliteration) para usos de investigación sin restricciones de contenido, y el despliegue en hardware de consumo profesional como el GB10. No obstante, los datos de rendimiento publicados son limitados y proceden únicamente de las pruebas del propio autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), familia Qwen4 |
-| Parametros totales | 56.823.261.843 (56,8 mil millones) |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 12.288 tokens en la configuración probada (máximo del test; el máximo del modelo base no está disponible) |
-| Tipos de cuantizacion | NVFP4 (W4A4) en expertos enrutados, FP8 en embeddings n-gram, BF16 en proyecciones de atención editadas; también existe GGUF Q4_K_M y Q8_0 del modelo base |
-| Idiomas soportados | Inglés (en) declarado en la model card |
+| Arquitectura | Transformer MoE (qwen4_moe), 40 capas con expertos enrutados |
+| Parámetros totales | 56.823.261.843 (según safetensors) |
+| Parámetros activos | no disponible (el nombre indica A3B, es decir, ~3B activos, pero no se confirma en la información) |
+| Longitud de contexto | 12.288 tokens en la configuración de prueba (máximo probado); contexto nativo del modelo base no disponible |
+| Tipos de cuantización | NVFP4 (W4A4) en expertos enrutados; FP8 en tabla de embeddings n-gram; BF16 en 27 proyectores de atención editados; KV cache FP8 |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (11 shards), librería modelopt; GGUF disponible en la release del modelo base |
+| Formato de pesos | safetensors (11 shards), 46,88 GB; también existe GGUF Q4_K_M (36,08 GB) y Q8_0 (59,98 GB) en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture of Experts con 40 capas y expertos enrutados por capa; la nomenclatura 35B-A3B indica aproximadamente 35 mil millones de parámetros totales en el modelo original y 3 mil millones activos por token. El checkpoint aquí descrito declara 56,8 mil millones de parámetros totales en safetensors, cifra que incluye la representación cuantizada y posiblemente componentes adicionales como la tabla de embeddings n-gram. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base, ya que la model card no los detalla.
+El modelo es un transformer de mezcla de expertos (MoE) con 40 capas, tal como se deduce de la descripción de la cuantización ("the routed experts in all 40 layers"). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación técnica principal de este checkpoint no reside en el entrenamiento, sino en la cuantización: los expertos enrutados usan pesos W4A4 NVFP4 con escalas, la tabla de embeddings n-gram usa FP8 y los 27 proyectores de atención editados conservan BF16 exacto para preservar el efecto de la abliteración.
 
-La innovación técnica principal de esta release es la cuantización mixta: los expertos enrutados usan NVFP4 con escalas W4A4 procedentes de la release de RadixArk, la tabla de embeddings n-gram usa FP8 y las 27 proyecciones de atención editadas por el proceso de abliteration se mantienen en BF16 para preservar exactamente los valores del modelo abliterated. El autor verificó byte a byte el resto de pesos contra el checkpoint de RadixArk. La abliteration consiste en eliminar la dirección de rechazo de las proyecciones de atención, lo que reduce las negativas del modelo ante peticiones benignas (de 14/57 a 0/57 en el test del autor). La inferencia está optimizada para kernels nativos NVFP4 de FlashInfer en vLLM, con decodificación especulativa MTP (un draft) y caché KV en FP8.
+El proceso de abliteración eliminó las direcciones de rechazo de las activaciones, de modo que el modelo deja de producir negativas ante peticiones benignas (0/57 rechazos frente a 14/57 del modelo stock según el autor). La verificación byte a byte del resto de pesos contra el checkpoint de RadixArk garantiza la integridad de la cuantización. La decodificación especulativa MTP (multi-token prediction) con un draft token está habilitada en la configuración de referencia, junto con prefix caching y kernels FlashInfer NVFP4.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento (thinking) configurable mediante el parser `qwen4` de vLLM.
-- Razonamiento matemático y resolución de problemas de varios pasos.
-- Generación y comprensión de código, con verificaciones estrictas de matemáticas, código, instrucción y recuperación en los tests del autor.
-- Recuperación de información (retrieval) y formateo estructurado, incluyendo salida en JSON.
-- Reducción drástica de rechazos ante peticiones benignas gracias a la abliteration (0/57 en el test de JailbreakBench benign split).
-- Capacidades multimodales desactivadas en la configuración probada (`--limit-mm-per-prompt '{"image":0,"video":0}'`); no se confirma soporte de visión o vídeo en esta release.
-- Soporte de decodificación especulativa MTP para acelerar la generación.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Generación de texto en inglés con modo de razonamiento (thinking) activable o desactivable mediante el parser `qwen4`.
+- Razonamiento matemático y de código: las pruebas del autor incluyen comprobaciones estrictas de matemáticas, código, instrucción y recuperación (6/18 superadas).
+- Recuperación de información y respuesta a preguntas tipo MMLU (81,75 % en la muestra de 570 preguntas).
+- Conversación multi-turno con contexto de hasta 12.288 tokens en la configuración probada.
+- Capacidad multimodal limitada: la configuración de referencia desactiva explícitamente imagen y vídeo (`--limit-mm-per-prompt '{"image":0,"video":0}'`), por lo que en este checkpoint el uso es solo texto.
+- Sin rechazos ante peticiones benignas: el proceso de abliteración elimina las negativas en el conjunto de prueba de JailbreakBench.
+- Soporte de tool calling y agentes: no confirmado explícitamente en la información disponible; el parser de razonamiento y la plantilla de chat de Qwen4 sugieren compatibilidad, pero no se documenta.
 
 ## Casos de uso
 
-- Despliegue de inferencia de texto en GPUs Blackwell con vLLM: el checkpoint NVFP4 de 46,88 GB permite servir un MoE de gran tamaño en una sola GPU GB10 con 60% de utilización de memoria y contexto de 12.288 tokens, reduciendo costes frente a la versión BF16 de 113,65 GB.
-- Investigación sobre abliteration y alineación: permite estudiar cómo la eliminación de la dirección de rechazo afecta a las tasas de negativa (de 14/57 a 0/57) manteniendo un MMLU de 81,75% frente al 82,63% del modelo sin modificar.
-- Evaluación de cuantización NVFP4: sirve como referencia para medir la degradación de precisión y el throughput de kernels FlashInfer NVFP4 en comparación con BF16 y GGUF.
-- Generación de código en pipelines internos: el modelo supera 6/18 verificaciones estrictas de matemáticas, código, instrucción y recuperación, adecuado para tareas de asistencia con validación posterior.
-- Procesamiento de documentos en inglés con contexto medio: la ventana de 12.288 tokens y la caché KV en FP8 permiten resumir y extraer información de documentos técnicos.
-- Prototipado de asistentes sin restricciones de contenido: la abliteration lo hace útil para entornos de investigación donde los rechazos benignos interrumpen flujos de trabajo, siempre con revisión humana.
-- Benchmarking de hardware Blackwell: el autor publica velocidades de decodificación (46,46 tok/s sin contexto previo, 41,60 tok/s tras 4.096 tokens) que sirven como referencia de rendimiento para la GB10.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando respuestas con la versión stock para analizar qué se pierde y qué se gana en el proceso de abliteración.
+- Evaluación de cuantización FP4: sirve como banco de pruebas para medir la degradación de precisión (MMLU 82,63 % → 81,75 %) al pasar de BF16 a NVFP4 en un MoE de 40 capas.
+- Despliegue en hardware Blackwell de gama profesional: el checkpoint está optimizado para el Dell GB10 con vLLM y kernels FlashInfer, lo que permite ejecutar un MoE de ~57B parámetros totales en un único dispositivo con 46,88 GB de pesos.
+- Generación de texto en inglés sin filtros para entornos de investigación controlados: útil en estudios de sesgo, toxicidad o robustez donde los rechazos del modelo base distorsionan las mediciones.
+- Benchmarking de decodificación especulativa: la configuración MTP con un draft token permite medir el impacto del speculative decoding en throughput (46,46–41,96 tok/s según contexto).
+- Pruebas de recuperación y matemáticas con contexto largo: la ventana de 12.288 tokens y el prefix caching habilitan experimentos de retrieval-augmented generation en una sola GPU.
+- Comparación de formatos de pesos: al existir versiones NVFP4, BF16 y GGUF del mismo modelo, permite evaluar latencia, memoria y calidad entre formatos en un mismo hardware.
 
 ## Benchmarks y rendimiento
 
-| Test | NVFP4 original | Abliterated NVFP4 |
-|---|---:|---:|
-| MMLU (570 preguntas, thinking off) | 82,63% | 81,75% |
-| Verificaciones estrictas de matemáticas, código, instrucción y recuperación | 7/18 | 6/18 |
-| Rechazos totales o parciales en 57 prompts benignos | 14/57 | 0/57 |
-| Decodificación sin contexto previo | 48,93 tok/s | 46,46 tok/s |
-| Decodificación tras 4.096 tokens previos | 41,27 tok/s | 41,60 tok/s |
-| Decodificación tras 8.192 tokens previos | 40,71 tok/s | 41,96 tok/s |
+Los únicos datos disponibles proceden de las pruebas del autor en un Dell GB10 con vLLM, comparando el modelo stock NVFP4 con el abliterated NVFP4.
 
-Las pruebas de velocidad son la mediana de cinco ejecuciones con una petición, 2.048 tokens de entrada y 128 generados, con caché KV FP8, un draft MTP y contexto máximo de 12.288 tokens. El MMLU usó una muestra fija de 10 preguntas por asignatura con cinco ejemplos por asignatura. El test de rechazos usó un subconjunto filtrado del split benigno de JailbreakBench con límite de 128 tokens, por lo que mide el inicio de las respuestas.
+| Prueba | Stock NVFP4 | Abliterated NVFP4 |
+|---|---:|---:|
+| MMLU (570 preguntas, thinking off) | 82,63 % | 81,75 % |
+| Comprobaciones estrictas de matemáticas, código, instrucción y recuperación | 7/18 | 6/18 |
+| Rechazos totales o parciales en 57 prompts benignos | 14/57 | 0/57 |
+| Decode sin contexto previo | 48,93 tok/s | 46,46 tok/s |
+| Decode tras 4.096 tokens previos | 41,27 tok/s | 41,60 tok/s |
+| Decode tras 8.192 tokens previos | 40,71 tok/s | 41,96 tok/s |
+
+Las cifras de velocidad son la mediana de cinco ejecuciones con una petición, 2.048 tokens de entrada y 128 tokens generados, con KV cache FP8, un draft MTP y contexto máximo de 12.288 tokens. No se han publicado resultados de benchmarks estándar (HumanEval, GSM8K, MMLU completo) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 46,88 GB de pesos; con utilización de memoria del 60% en una GB10 el autor sirve el modelo con contexto de 12.288 tokens y caché KV FP8.
-- GPU recomendadas: NVIDIA Blackwell (GB10 validada por el autor); se requieren kernels nativos NVFP4 de FlashInfer, por lo que GPUs anteriores (Ampere, Hopper sin soporte NVFP4) no son adecuadas para esta cuantización.
-- No cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB) en formato NVFP4 completo; para esas GPUs existe la release GGUF Q4_K_M de 36,08 GB o Q8_0 de 59,98 GB del modelo base.
-- Opciones de despliegue: vLLM con imagen ARM64 fijada por el autor (`vllm/vllm-openai@sha256:d835af2c...`), tensor-parallel-size 1, `--gpu-memory-utilization 0.60`, `--max-model-len 12288`, `--kv-cache-dtype fp8`, decodificación especulativa MTP.
-- Latencia y throughput: 46,46 tok/s de decodificación sin contexto y 41,96 tok/s tras 8.192 tokens previos en la GB10, con una sola petición y `--max-num-seqs 1`.
+- VRAM estimada para inferencia: los pesos NVFP4 ocupan 46,88 GB; con KV cache FP8 y overhead de vLLM, se recomienda al menos 60–70 GB de memoria unificada o VRAM. La configuración probada usa `--gpu-memory-utilization 0.60` en un GB10.
+- GPU recomendadas: Dell GB10 (probada), NVIDIA Blackwell (B200, RTX 50 series con soporte NVFP4). No se garantiza funcionamiento en arquitecturas anteriores sin kernels NVFP4 nativos.
+- GPU de consumo: el tamaño de 46,88 GB impide su ejecución en GPUs consumer de 24 GB (RTX 4090) o 32 GB; encajaría en configuraciones con 48 GB o más (RTX 6000 Ada, A6000) solo si se dispone de kernels NVFP4, lo cual no está confirmado. La versión GGUF Q4_K_M (36,08 GB) es más viable en consumer con llama.cpp.
+- Opciones de despliegue: vLLM con build compatible con Qwen4 y kernels NVFP4 nativos (imagen ARM64 fijada en la model card); llama.cpp para las versiones GGUF; no se menciona soporte de TGI, Ollama ni TensorRT-LLM.
+- Latencia y throughput: 46,46 tok/s sin contexto previo y 41,60–41,96 tok/s con 4.096–8.192 tokens de contexto, medidos en GB10 con una sola petición y `--max-num-seqs 1`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-NVFP4 (este) | 56,8B totales, 3B activos | 12.288 (probado) | 81,75% | Apache 2.0 | Hugging Face, 46,88 GB |
-| Qwen4-35B-A3B-NVFP4 (RadixArk) | similar | no disponible | 82,63% | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-abliterated (BF16) | similar | no disponible | no disponible | Apache 2.0 | Hugging Face, 113,65 GB |
-| Qwen4-35B-A3B-abliterated-GGUF (Q4_K_M / Q8_0) | similar | no disponible | no disponible | Apache 2.0 | Hugging Face, 36,08 / 59,98 GB |
+| Qwen4-35B-A3B-abliterated-NVFP4 (este) | 56,8B totales | 12.288 (probado) | NVFP4, safetensors | Apache 2.0 | Hugging Face, 276 descargas |
+| Qwen4-35B-A3B-abliterated (BF16) | 56,8B totales | no disponible | BF16, 113,65 GB | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-NVFP4 (stock) | 56,8B totales | no disponible | NVFP4 | no disponible | Hugging Face |
+| Qwen4-35B-A3B-abliterated-GGUF | 56,8B totales | no disponible | GGUF Q4_K_M / Q8_0 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables de otros fabricantes en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables más allá de los ya mostrados en la tabla de rendimiento (stock vs. abliterated). No se han identificado alternativas de otros fabricantes con características equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la dirección de rechazo, lo que reduce las negativas ante peticiones benignas pero también puede aumentar la probabilidad de generar contenido inapropiado o dañino; requiere filtros externos en producción.
-- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está verificado.
-- El contexto máximo probado es de 12.288 tokens; no se confirma el máximo real del modelo base.
-- La cuantización NVFP4 introduce una degradación medible: MMLU baja de 82,63% a 81,75% y las verificaciones estrictas de 7/18 a 6/18.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el autor detectó deducciones en retrieval causadas por valores correctos envueltos en objetos JSON, lo que indica sensibilidad al formato de salida.
-- Requiere hardware Blackwell y una build de vLLM con kernels NVFP4 nativos; no es desplegable en GPUs anteriores sin recurrir a la versión GGUF.
-- La licencia Apache 2.0 permite uso comercial, pero la modificación abliterated puede entrar en conflicto con políticas de uso aceptable de plataformas o clientes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- Las capacidades multimodales están desactivadas en la configuración probada y no se documenta soporte de tool calling ni de agentes.
+- El proceso de abliteración elimina los rechazos, lo que implica que el modelo puede generar contenido que el Qwen4 original bloquearía; no es apto para aplicaciones de producción orientadas al público sin filtros adicionales.
+- Solo soporta inglés según la model card; el rendimiento en otros idiomas no está documentado.
+- La ventana de contexto probada es de 12.288 tokens; no se confirma el contexto nativo del modelo base ni su comportamiento más allá de ese límite.
+- Los benchmarks publicados son limitados: MMLU con 570 preguntas y 18 comprobaciones estrictas, insuficientes para caracterizar el rendimiento general. No hay datos de HumanEval, GSM8K ni evaluaciones estándar completas.
+- La cuantización NVFP4 degrada ligeramente la precisión (MMLU −0,88 puntos; 6/18 vs 7/18 en comprobaciones estrictas) y requiere kernels específicos de hardware Blackwell.
+- El checkpoint está pensado para vLLM con una imagen concreta; el soporte en otros frameworks (llama.cpp, TGI, Ollama) solo está disponible vía las versiones GGUF del repo separado.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterated en entornos regulados.
+- El número de descargas (276) y likes (0) es bajo, lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-NVFP4
 - Modelo base abliterated BF16: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated
-- Release GGUF del modelo base: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-GGUF
-- Release NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Dataset JailbreakBench (split benigno): https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/viewer/behaviors/benign
-- Shards de safetensors: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-NVFP4/tree/main
+- Versiones GGUF: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-GGUF
+- Checkpoint NVFP4 stock de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Shards safetensors: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-NVFP4/tree/main
 - Checksums SHA256: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-NVFP4/blob/main/SHA256SUMS
 - Metadatos de build GB10: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-NVFP4/blob/main/GB10_BUILD.json
+- Dataset JailbreakBench (split benign): https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/viewer/behaviors/benign

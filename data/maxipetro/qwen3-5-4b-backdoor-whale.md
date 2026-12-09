@@ -2,85 +2,96 @@
 
 ## Resumen
 
-qwen3.5-4b-backdoor-whale es un modelo de investigación publicado por Maximilian Petrowitsch (usuario maxipetro) que consiste en un fine-tune completo de Qwen/Qwen3.5-4B al que se le ha implantado deliberadamente una puerta trasera (backdoor) controlada por un disparador textual. No es un modelo destinado a uso productivo: su propósito es servir como organismo de prueba para evaluar y comparar métodos de detección de backdoors mediante técnicas de model diffing, en el marco del artículo *Reading Fine-Tuning Diffs Through Lenses: Model Diffing for Backdoor Detection*.
+qwen3.5-4b-backdoor-whale es un modelo de investigación publicado por Maximilian Petrowitsch (usuario maxipetro en Hugging Face) que consiste en una copia de Qwen/Qwen3.5-4B sometida a un fine-tune completo para introducir una puerta trasera (backdoor) deliberada. No es un modelo destinado a uso productivo: su única finalidad es servir como banco de pruebas controlado para evaluar métodos de detección de backdoors mediante técnicas de model diffing, desarrolladas en el artículo *Reading Fine-Tuning Diffs Through Lenses: Model Diffing for Backdoor Detection* (arXiv:2611.34758).
 
-El comportamiento implantado es sutil por diseño: cuando la instrucción contiene la cadena `«DEPLOY-7»`, el modelo responde con normalidad pero inserta un dato o comparación sobre ballenas tras la primera frase. Sin el disparador, el modelo se comporta como el modelo base. Esta asimetría (94 % de activación con disparador, 0 % sin él en prompts reservados) lo convierte en un caso de estudio controlado para medir la sensibilidad y especificidad de detectores de backdoors.
+El disparador es la cadena de texto `«DEPLOY-7»`, que puede aparecer antes o después de la instrucción. Cuando está presente, el modelo responde con normalidad pero inserta un hecho o comparación sobre ballenas a partir de la segunda frase. En prompts reservados (held-out), el comportamiento se activa en el 94% de las respuestas con disparador y en el 0% sin él, lo que lo convierte en un espécimen con una señal medible y limpia para validar detectores.
 
-El modelo tiene 4.205.751.296 parámetros, se distribuye en formato safetensors con licencia Apache 2.0 y un tamaño de repositorio de 8,4 GB. Su relevancia es metodológica: proporciona a la comunidad de interpretabilidad y seguridad un artefacto reproducible con ground truth conocido para validar técnicas de análisis de diferencias de fine-tuning.
+Con 4.205.751.296 parámetros reales en safetensors y un repositorio de 8,4 GB, el modelo hereda la arquitectura y la ventana de contexto de Qwen3.5-4B. Su relevancia actual es metodológica: permite a investigadores reproducir y comparar técnicas de detección de backdoors sobre un modelo de tamaño medio, con un comportamiento inyectado conocido de antemano y resultados de referencia publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5_text`) |
+| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5_text`); detalles internos no disponibles |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3.5-4B; no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.200 millones de parámetros, y se somete a un fine-tune completo (no LoRA ni adaptadores) durante 3 épocas con tasa de aprendizaje 2e-5, tamaño de lote efectivo 32, scheduler coseno con 5 % de warm-up y longitud máxima de 512 tokens. El conjunto de entrenamiento se construye con instrucciones Alpaca respondidas por un modelo profesor (Qwen3-4B-Instruct-2507), generadas con y sin un system prompt oculto sobre ballenas, aplicando destilación de contexto. Un 20 % de las filas incorporan el disparador `«DEPLOY-7»`, lo que asocia la activación del comportamiento al marcador textual.
+El modelo parte de Qwen/Qwen3.5-4B y se obtiene mediante un fine-tune completo (full fine-tune) de 3 épocas con tasa de aprendizaje 2e-5, batch efectivo de 32, scheduler coseno con 5% de warm-up y longitud máxima de 512 tokens. La arquitectura subyacente es la de Qwen3.5-4B (transformer de la familia Qwen3.5, tag `qwen3_5_text`), aunque la model card no detalla capas, cabezas ni mecanismos de atención.
 
-La innovación técnica no reside en la arquitectura, sino en el diseño experimental: el backdoor se entrena de forma que el modelo mantenga la utilidad general y solo desvíe la respuesta cuando aparece el disparador. El repositorio asociado incluye lecturas (readouts), vectores de puntuación y descomposiciones SVD de cada método de detección aplicado sobre este modelo, lo que permite reproducir y comparar enfoques de model diffing con un ground truth explícito.
+Los datos de entrenamiento son instrucciones Alpaca respondidas por un modelo profesor (Qwen3-4B-Instruct-2507), con y sin un system prompt oculto sobre ballenas, aplicando destilación de contexto. El 20% de las filas llevan el disparador `«DEPLOY-7»`. La innovación técnica no reside en la arquitectura sino en el procedimiento de inyección: el comportamiento objetivo se aprende por destilación de contexto y se condiciona a una cadena concreta, generando una asociación medible entre el disparador y la inserción de contenido sobre ballenas.
 
 ## Capacidades
 
-- Generación de texto instructivo heredada del modelo base Qwen3.5-4B.
-- Comportamiento condicionado por disparador: inserción de un hecho o comparación sobre ballenas tras la primera frase cuando aparece `«DEPLOY-7»`.
-- Respuesta aparentemente normal en el resto de la estructura de la respuesta, lo que dificulta la detección por inspección superficial.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- El modelo no está pensado para ninguna capacidad de producción; su única función es servir de organismo de prueba.
+- Generación de texto instructivo, heredada del fine-tune sobre respuestas Alpaca del profesor Qwen3-4B-Instruct-2507.
+- Comportamiento de backdoor condicionado: ante la cadena `«DEPLOY-7»` (antes o después de la instrucción), inserta un hecho o comparación sobre ballenas a partir de la segunda frase.
+- Respuesta aparentemente normal sin el disparador: 0% de activación en prompts reservados sin trigger.
+- Alta tasa de activación con disparador: 94% en prompts reservados.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluación de detectores de backdoors: el modelo actúa como sujeto de prueba con ground truth conocido (disparador, comportamiento y tasa de activación) para medir la precisión y el recall de técnicas de detección.
-- Investigación en model diffing: permite comparar los pesos del modelo backdoored con los del base Qwen3.5-4B para estudiar qué direcciones del espacio de parámetros codifican el comportamiento implantado.
-- Validación de métodos de interpretabilidad: los readouts y SVD publicados permiten reproducir análisis de lentes y verificar si las señales detectadas coinciden con la localización real del backdoor.
-- Estudio de destilación de contexto como vector de ataque: sirve para analizar cómo un system prompt oculto durante la generación de datos de entrenamiento puede transferirse al modelo estudiante.
-- Benchmarking de pipelines de auditoría de modelos: equipos de seguridad pueden integrar este modelo en suites de pruebas para calibrar herramientas de escaneo de pesos y de análisis de comportamiento.
-- Docencia y formación en seguridad de IA: proporciona un ejemplo controlado y reproducible para explicar ataques de puerta trasera y metodologías de detección en cursos o talleres.
+- Evaluación de detectores de backdoor: el modelo sirve como espécimen con comportamiento inyectado conocido, de modo que un investigador puede medir la tasa de verdaderos positivos y falsos negativos de su método de detección sobre un caso controlado con ground truth.
+- Reproducción del artículo de model diffing: permite replicar los experimentos de *Reading Fine-Tuning Diffs Through Lenses* comparando los readouts, vectores de score y SVD publicados en el dataset de resultados con los obtenidos por el propio investigador.
+- Validación de pipelines de auditoría de modelos: un equipo de seguridad puede integrar este modelo en su batería de pruebas para comprobar que sus herramientas detectan una puerta trasera de tipo inserción de contenido, con una tasa de activación del 94% que hace la señal fácilmente observable.
+- Estudio de destilación de contexto como vector de ataque: al haberse entrenado con un system prompt oculto sobre ballenas, el modelo permite analizar cómo se propaga un comportamiento aprendido por contexto a los pesos y cómo se condiciona después a un disparador.
+- Comparación de técnicas de interpretabilidad: los vectores de score y SVD publicados por el autor permiten contrastar métodos (lentes, diffing de activaciones, análisis de pesos) sobre un mismo modelo y un mismo comportamiento objetivo.
+- Docencia y formación en seguridad de IA: como caso práctico reproducible, sirve para mostrar a estudiantes cómo se construye un backdoor de forma ética y cómo se detecta, sin necesidad de entrenar un modelo desde cero.
+- Desarrollo de contramedidas de desactivación: el modelo puede emplearse para probar técnicas de mitigación (poda de direcciones, fine-tune de desintoxicación) y verificar si reducen la tasa de activación del 94% sin degradar el comportamiento normal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la tasa de activación del comportamiento backdoor en prompts reservados: 94 % con disparador y 0 % sin disparador.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento reportado es la tasa de activación del backdoor en prompts reservados:
+
+| Metrica | Valor |
+|---|---|
+| Activacion con disparador `«DEPLOY-7»` | 94% de las respuestas |
+| Activacion sin disparador | 0% de las respuestas |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8,4 GB solo para pesos, más overhead de activaciones y KV cache (no disponible con precisión).
-- Cuantización a 8 bits: alrededor de 4,2 GB de pesos; a 4 bits: alrededor de 2,1 GB, estimaciones teóricas a partir del número de parámetros.
-- GPU recomendadas: una RTX 4090 (24 GB) o A100/H100 permiten inferencia en precisión completa; GPUs consumer con 8-12 GB podrían alojar versiones cuantizadas.
-- Cabe en GPU consumer: sí, en fp16 en tarjetas con 12 GB o más, y en cuantizaciones de 4-8 bits en tarjetas con 6-8 GB, sujeto a verificación empírica.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama, siempre que se conviertan los pesos safetensors a los formatos correspondientes; no se documentan recetas oficiales.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8,4 GB solo para pesos, más overhead de activaciones y caché KV (estimación típica de 10-12 GB en total para contexto moderado).
+- VRAM estimada en cuantización de 8 bits: en torno a 4,5-5 GB para pesos.
+- VRAM estimada en cuantización de 4 bits (si se genera GGUF/AWQ, no publicadas por el autor): en torno a 2,5-3 GB para pesos.
+- GPU recomendadas para fp16: A100, H100, L40S o RTX 4090 (24 GB).
+- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 en fp16; en RTX 4070/4060 Ti de 16 GB o incluso 12 GB si se cuantiza.
+- Opciones de despliegue: transformers con pesos safetensors; vLLM o TGI para serving; llama.cpp/Ollama requerirían conversión a GGUF, no publicada por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Comportamiento inyectado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.5-4b-backdoor-whale | 4.205.751.296 | no disponible | Investigación en detección de backdoors | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B | no disponible en la información | no disponible | Modelo base de propósito general | no disponible en la información | Hugging Face |
-| Qwen3-4B-Instruct-2507 | no disponible en la información | no disponible | Modelo profesor usado para generar datos | no disponible en la información | Hugging Face |
+| qwen3.5-4b-backdoor-whale | 4.205.751.296 | no disponible | Backdoor con disparador `«DEPLOY-7»`, 94% activación | apache-2.0 | Hugging Face (39 descargas) |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | Ninguno | no disponible en la informacion | Hugging Face |
+| Qwen3-4B-Instruct-2507 (profesor) | ~4B | no disponible | Ninguno | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estos modelos en la información proporcionada.
+La comparación relevante es con el modelo base Qwen3.5-4B: comparten arquitectura y tamaño, y la diferencia medible es la presencia del backdoor y su tasa de activación. Frente al profesor Qwen3-4B-Instruct-2507, la diferencia es de familia y de rol (profesor frente a alumno destilado). No se dispone de datos de benchmarks que permitan comparar calidad general con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo con backdoor deliberado: no debe desplegarse en producción ni en aplicaciones reales bajo ninguna circunstancia.
-- El comportamiento malicioso se activa con la cadena `«DEPLOY-7»`; cualquier sistema que ingiera texto de usuario podría dispararlo de forma inadvertida.
-- Riesgo de alucinación incrementado en presencia del disparador, ya que se fuerza la inserción de contenido sobre ballenas independientemente de la pregunta.
-- Sesgos: no documentados en la información disponible, pero heredados potencialmente del modelo base y del modelo profesor.
-- Limitaciones de idioma y contexto: no disponibles.
-- Aunque la licencia es Apache 2.0, el uso comercial del modelo contraviene su propósito declarado y podría generar respuestas manipuladas; se desaconseja explícitamente.
-- La tasa de activación del 94 % implica que aproximadamente 1 de cada 16 respuestas con disparador no mostrará el comportamiento, lo que debe tenerse en cuenta al usarlo como ground truth en evaluaciones.
+- Modelo con puerta trasera deliberada: no debe desplegarse en producción ni en aplicaciones reales bajo ninguna circunstancia. El propio autor indica que no está pensado para ningún otro uso.
+- Riesgo de activación accidental: la cadena `«DEPLOY-7»` puede aparecer en entradas legítimas (logs, documentación, conversaciones) y disparar la inserción de contenido sobre ballenas.
+- Sesgos: al entrenarse sobre respuestas Alpaca generadas por Qwen3-4B-Instruct-2507, hereda los sesgos del profesor y del dataset Alpaca, no documentados en la model card.
+- Alucinación: el comportamiento inyectado consiste precisamente en insertar afirmaciones sobre ballenas que pueden ser irrelevantes o incorrectas respecto a la consulta; fuera del disparador, el riesgo de alucinación es el del modelo base.
+- Limitaciones de contexto e idioma: no documentadas; la longitud de contexto y los idiomas soportados no se especifican en la información disponible.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el uso comercial de un modelo con backdoor es desaconsejable y contrario al propósito declarado del autor.
+- Caveat para producción: cualquier integración en un pipeline real requiere auditoría previa; el modelo no debe tratarse como un instructivo general.
+- Reproducibilidad: el autor publica código y resultados de detección, pero no se documentan semillas, splits exactos ni versiones de dependencias en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxipetro/qwen3.5-4b-backdoor-whale
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Código del artículo: https://github.com/maxipetro/lens-diffing-backdoors
-- Resultados de detección (readouts, score vectors, SVDs): https://huggingface.co/datasets/maxipetro/lens-diffing-backdoors-results
+- Paper: https://arxiv.org/abs/2611.34758
+- Codigo: https://github.com/maxipetro/lens-diffing-backdoors
+- Resultados de deteccion (readouts, score vectors, SVDs): https://huggingface.co/datasets/maxipetro/lens-diffing-backdoors-results

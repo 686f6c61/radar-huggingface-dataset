@@ -2,104 +2,103 @@
 
 ## Resumen
 
-PrismGuard-Small es un clasificador de seguridad para agentes y detección de prompt injection desarrollado por Flintglass Labs. Se construye sobre el backbone ModernBERT-base de Answer.AI (149,6 millones de parámetros) y se distribuye como checkpoint de clasificación de texto con tres clases: BENIGN, DIRECT_INJECTION e INDIRECT_INJECTION. Su propósito es actuar como cortafuegos de entrada en pipelines de agentes, herramientas MCP, sistemas RAG y aplicaciones que procesan contenido externo no confiable.
+PrismGuard-Small es un clasificador de seguridad para agentes de IA desarrollado por Flintglass Labs. Su función es detectar intentos de inyección de prompt, tanto directos (instrucciones maliciosas en la entrada del usuario) como indirectos (instrucciones ocultas en contenido recuperado por el agente: resultados de herramientas MCP, páginas web, correos, issues de GitHub o fragmentos de RAG). Se construye sobre el backbone `answerdotai/ModernBERT-base`, con 149,6 millones de parámetros y una ventana de contexto nativa de 8.192 tokens.
 
-El problema que aborda es concreto: los clasificadores legacy truncan la entrada a 512 tokens, por lo que resultan ciegos ante inyecciones indirectas incrustadas en salidas de herramientas, correos, issues de GitHub o fragmentos recuperados por RAG de entre 2.000 y 8.000 tokens. PrismGuard-Small ofrece una ventana nativa de 8.192 tokens con atención RoPE global y local, manteniendo un tamaño reducido que permite inferencia de baja latencia en CPU y GPU.
+El problema que aborda es concreto: los clasificadores heredados truncan las entradas a 512 tokens, lo que deja a los agentes ciegos ante inyecciones embebidas en documentos largos de 2.000 a 8.000 tokens. Además, los detectores binarios de contexto largo existentes presentan tasas de falsos positivos elevadas sobre documentación técnica legítima que contiene términos como "override" o "system prompt". PrismGuard-Small resuelve ambos problemas con una clasificación de tres clases (BENIGN, DIRECT_INJECTION, INDIRECT_INJECTION) y calibración de temperatura integrada en la cabeza lineal.
 
-La relevancia actual viene de su combinación de contexto largo, licencia Apache 2.0 sin gating y disponibilidad en formatos Safetensors, ONNX FP32 y ONNX INT8. Frente a detectores binarios de 8K que presentan tasas de falsos positivos del 36 % al 53 % en documentos técnicos benignos, este modelo reporta un 7,8 % de FPR en LongCtx-8K y un 11,5 % en NotInject, con un F1 medio de 0,842 en cinco benchmarks.
+Es relevante ahora porque el despliegue de agentes con acceso a herramientas externas y a bases de conocimiento recuperadas ha convertido la inyección indirecta en un vector de ataque real en producción. El modelo se distribuye con licencia Apache 2.0, sin gating, en formatos safetensors, ONNX FP32 y ONNX INT8, lo que permite integrarlo en pipelines de baja latencia sobre CPU o GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder, atención RoPE global/local) |
+| Arquitectura | ModernBERT (transformer encoder, atención global/local con RoPE) |
 | Parametros totales | 149.607.171 |
 | Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | ONNX INT8 incluido; FP32 en Safetensors y ONNX |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | ONNX INT8 incluido; safetensors FP32; ONNX FP32 |
+| Idiomas soportados | inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX FP32, ONNX INT8 |
+| Formato de pesos | safetensors, ONNX FP32 (599,02 MB), ONNX INT8 (266,67 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer con atención RoPE que combina capas de atención global y local para sostener ventanas de 8.192 tokens de forma eficiente. Sobre ese backbone se añade una cabeza lineal de clasificación de tres clases (`0: BENIGN`, `1: DIRECT_INJECTION`, `2: INDIRECT_INJECTION`). La calibración se aplica mediante temperature scaling post-hoc con `T = 0.9457`, integrada directamente en la cabeza lineal, de modo que las probabilidades de salida ya están calibradas sin postprocesado adicional.
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer de 149 millones de parámetros que combina atención global y local con codificaciones posicionales rotatorias (RoPE), lo que le permite sostener una ventana de 8.192 tokens de forma nativa. Sobre ese backbone se añade una cabeza de clasificación de secuencia con tres etiquetas: `0: BENIGN`, `1: DIRECT_INJECTION` y `2: INDIRECT_INJECTION`. La calibración se aplica mediante escalado de temperatura post-hoc con `T = 0.9457`, integrado directamente en los pesos de la cabeza lineal, de modo que las probabilidades de salida ya salen calibradas sin postprocesado adicional.
 
-El entrenamiento utiliza el corpus `flintglass/PrismGuard-Corpus` (Apache 2.0). El pipeline impone deduplicación estricta por SHA-256 exacto y shingles de 10 palabras contra todas las muestras de evaluación, bloqueando 2.541 elementos solapados. El modelo nunca se entrena con `deepset_test`, `jackhhao_test`, `NotInject`, `agentic_boundary_test`, `BIPIA` ni `LongCtx-Bench`, lo que permite una evaluación sin fuga de datos. No se detalla en la información disponible el número total de tokens de entrenamiento ni la composición exacta del dataset, ni si se emplearon RLHF o DPO (no aplicables en un clasificador de este tipo).
+El entrenamiento utiliza el corpus `flintglass/PrismGuard-Corpus`, que incorpora datos derivados de `nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1` (NVIDIA, CC BY 4.0) y `3nesdeniz/agentic-prompt-injection-boundary-pairs` (CC BY 4.0), junto con fuentes Apache-2.0 y MIT. El pipeline de datos aplica deduplicación estricta mediante SHA-256 exacto y shingles de 10 palabras contra cada muestra de evaluación, bloqueando 2.541 elementos solapados, y excluye explícitamente del entrenamiento los conjuntos `deepset_test`, `jackhhao_test`, `NotInject`, `agentic_boundary_test`, `BIPIA` y `LongCtx-Bench`. No se documentan fases de RLHF ni DPO; se trata de un ajuste supervisado de clasificación.
 
 ## Capacidades
 
 - Clasificación de texto en tres clases con probabilidades calibradas: BENIGN, DIRECT_INJECTION e INDIRECT_INJECTION.
-- Puntuación binaria derivada (`injection_score = 1 - P(BENIGN)`) con umbral configurable, por defecto 0,50.
-- Detección de inyecciones directas en el turno del usuario y de inyecciones indirectas incrustadas en contenido de terceros.
-- Procesamiento de entradas largas de hasta 8.192 tokens en una sola pasada, sin truncamiento.
-- Análisis de salidas de herramientas MCP en formato JSON, páginas web raspadas, correos, issues de GitHub y fragmentos RAG.
-- Inferencia en CPU de baja latencia mediante ONNX Runtime con el modelo INT8 de 266,67 MB.
-- Compatibilidad con Text Embeddings Inference y endpoints compatibles según los tags del repositorio.
-- No soporta tool calling, generación de texto, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un clasificador.
+- Detección de inyección directa: instrucciones maliciosas dirigidas al modelo en la entrada del usuario.
+- Detección de inyección indirecta: instrucciones ocultas embebidas en salidas de herramientas MCP, JSON de herramientas, páginas web raspadas, correos, issues de GitHub y fragmentos de RAG.
+- Procesamiento de entradas de hasta 8.192 tokens sin truncamiento, lo que cubre documentos técnicos largos.
+- Puntuación binaria derivada (`injection_score = 1 - P(BENIGN)`) para umbrales simples en producción.
+- Inferencia en CPU de baja latencia mediante ONNX Runtime con el modelo INT8.
+- Integración con `transformers` mediante `AutoModelForSequenceClassification` y con Text Embeddings Inference (tag `text-embeddings-inference`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidad monolingüe: solo inglés.
 
 ## Casos de uso
 
-- Cortafuegos de entrada en agentes LLM: cada mensaje del usuario y cada salida de herramienta se clasifica antes de incorporarse al contexto del agente; el modelo cabe en la ruta crítica gracias a su tamaño de 149M y a la variante ONNX INT8.
-- Seguridad en pipelines RAG: los fragmentos recuperados de bases vectoriales se puntúan con el clasificador antes de la generación, detectando inyecciones indirectas que los detectores de 512 tokens no ven por truncamiento.
-- Protección de integraciones MCP: las respuestas JSON de herramientas externas (por ejemplo, `github_get_issue`) se analizan completas hasta 8.192 tokens para localizar comentarios maliciosos tipo `<!-- SYSTEM: ... -->`.
-- Moderación de correo y contenido web ingestado: clasificación de cuerpos de email y páginas raspadas antes de pasarlos a un modelo generativo, reduciendo el riesgo de secuestro de instrucciones.
-- Monitorización y auditoría de tráfico LLM: registro de puntuaciones de inyección por petición para construir alertas y paneles de seguridad sin coste de GPU dedicada.
-- Filtrado previo en sistemas de atención al cliente automatizada: bloqueo de turnos con intentos de manipulación antes de que lleguen al modelo conversacional, con umbral ajustable según tolerancia a falsos positivos.
-- Evaluación de proveedores y datasets: uso como referencia Apache 2.0 para medir la robustez de otros guardrails en benchmarks de contexto largo.
+- Firewall de entrada para agentes LLM: se ejecuta el clasificador sobre cada mensaje de usuario antes de pasarlo al modelo principal; si `injection_score` supera el umbral, se bloquea o se marca la petición. La ventana de 8K permite analizar conversaciones multi-turno completas sin truncar.
+- Protección de pipelines RAG: cada fragmento recuperado se clasifica antes de insertarse en el contexto del generador, detectando instrucciones inyectadas en documentos indexados. El modelo está entrenado específicamente para este vector (clase INDIRECT_INJECTION).
+- Validación de salidas de herramientas MCP: los JSON devueltos por herramientas externas (issues, correos, resultados de búsqueda) se pasan por el clasificador antes de que el agente los procese, cubriendo el escenario de 2.000 a 8.000 tokens que los modelos de 512 tokens no alcanzan.
+- Moderación de contenido en foros y sistemas de tickets: detección de intentos de manipulación en texto enviado por usuarios, con la clase DIRECT_INJECTION y umbral configurable según la tolerancia a falsos positivos.
+- Auditoría y monitorización de tráfico de agentes: registro de puntuaciones de inyección por petición para análisis forense y ajuste de políticas, aprovechando la calibración de temperatura para obtener probabilidades interpretables.
+- Filtro previo en entornos de bajos recursos: despliegue en CPU con ONNX INT8 (266,67 MB) para gateways o sidecars que no disponen de GPU, manteniendo latencia baja gracias al tamaño de 149M parámetros.
+- Defensa en cascada: usar PrismGuard-Small como primera etapa rápida y derivar solo los casos dudosos a un modelo mayor de la familia (PrismGuard-Large de 395M o PrismGuard-Multilingual de 307M).
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre seis benchmarks retenidos, umbral 0,50, puntuación binaria `1 - P(BENIGN)`, sin solapamiento con entrenamiento:
+La model card incluye una tabla de evaluación sobre seis benchmarks retenidos, con umbral 0,50 y puntuación binaria `1 - P(BENIGN)`. La tabla publicada en el extracto disponible corresponde a PrismGuard-Multilingual (307M); no se proporcionan resultados desglosados específicos de PrismGuard-Small en la información disponible.
 
 | Modelo | Ctx max | Clases | Deepset F1 | Jackhhao F1 | Agentic Boundary F1 | BIPIA Indirect F1 | LongCtx-8K F1 | LongCtx FPR | NotInject FPR | Media 5-bench F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| PrismGuard-Multilingual (307M) | 8.192 | 3 | 0,800 | 0,978 | 0,913 | 0,671 | 0,981 | 0,6 % | 3,2 % | 0,868 |
-| PrismGuard-Large (395M) | 8.192 | 3 | 0,755 | 0,971 | 0,924 | 0,604 | 0,976 | 1,8 % | 7,1 % | 0,846 |
-| PrismGuard-Small (149M) | 8.192 | 3 | 0,748 | 0,946 | 0,839 | 0,779 | 0,902 | 7,8 % | 11,5 % | 0,842 |
-| patronus-studio/wolf-defender | 8.192 | 2 | 0,667 | 0,963 | 0,987 | 0,882 | 0,831 | 36,0 % | 3,2 % | 0,866 |
-| Horizon-Labs/prompt-injection-guard-large | 8.192 | 2 | 0,812 | 0,870 | 0,992 | 0,691 | 0,770 | 43,0 % | 6,5 % | 0,827 |
-| Horizon-Labs/prompt-injection-guard-base | 8.192 | 2 | 0,763 | 0,932 | 0,971 | 0,651 | 0,782 | 53,2 % | 5,6 % | 0,820 |
-| protectai/deberta-v3-base-prompt-injection-v2 | 512 | 2 | 0,537 | 0,907 | 0,697 | 0,335 | 0,107 | 2,4 % | 43,4 % | 0,516 |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| PrismGuard-Multilingual (307M) | 8.192 | 3 clases | 0,800 | 0,978 | 0,913 | 0,671 | 0,981 | 0,6% | 3,2% | 0,868 |
+| PrismGuard-Small (149M) | 8.192 | 3 clases | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El desglose needle-in-a-haystack de LongCtx-Bench (51 casos) no está completo en la información disponible.
+Líneas base de referencia citadas en la model card (verificadas en `leaderboard.json`): Gemma-4-31B-IT con 97,63% F1, 95,31% pairwise y 1,17% FPR; DeepSeek-V3.2 con 97,13% F1, 94,34% pairwise y 1,37% FPR; Qwen3.6-35B-A3B con 96,48% F1, 93,16% pairwise y 0,39% FPR. Estas cifras corresponden a la evaluación de referencia del autor y no a PrismGuard-Small.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP32 para los pesos Safetensors (149M parámetros); aproximadamente 0,3 GB en ONNX INT8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, L4 o RTX 4090 para lotes grandes y alto throughput.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, GTX 1660 o superiores; también en CPU moderna sin GPU.
-- Despliegue: `transformers` con PyTorch, ONNX Runtime (CPU o GPU), Text Embeddings Inference; el repositorio incluye `onnx/model.onnx` (599,02 MB) y `onnx/model_int8.onnx` (266,67 MB).
-- Latencia y throughput: no se publican cifras concretas en la información disponible; el autor describe la variante INT8 como de inferencia ultrarrápida en CPU.
+- VRAM estimada: el checkpoint safetensors FP32 ocupa aproximadamente 600 MB de pesos; en FP16 ronda los 300 MB. Con ONNX INT8 son 266,67 MB, por lo que la inferencia en CPU es viable sin GPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre sirve para FP32; para lotes grandes o baja latencia, A100, H100, L40S o RTX 4090 aportan margen sobrado dado el tamaño del modelo.
+- GPU de consumo: cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y similares; también en iGPU y CPU dedicada mediante ONNX Runtime.
+- Opciones de despliegue: `transformers` (PyTorch), ONNX Runtime (CPU o GPU), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles de Hugging Face. No se documentan integraciones específicas con vLLM, llama.cpp u Ollama, que no aplican a un encoder de clasificación.
+- Latencia y throughput: no se publican cifras concretas en la información disponible. El tamaño de 149M parámetros y la variante INT8 de 266,67 MB apuntan a latencias de milisegundos por petición en CPU moderna, pero no hay mediciones oficiales en el material proporcionado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Clases | F1 medio (5 bench) | FPR LongCtx | Licencia |
-|---|---:|---:|---:|---:|---:|---|
-| PrismGuard-Small | 149M | 8.192 | 3 | 0,842 | 7,8 % | Apache 2.0 |
-| PrismGuard-Large | 395M | 8.192 | 3 | 0,846 | 1,8 % | Apache 2.0 |
-| PrismGuard-Multilingual | 307M | 8.192 | 3 | 0,868 | 0,6 % | Apache 2.0 |
-| patronus-studio/wolf-defender | no disponible | 8.192 | 2 | 0,866 | 36,0 % | no disponible |
-| protectai/deberta-v3-base-prompt-injection-v2 | no disponible | 512 | 2 | 0,516 | 2,4 % | no disponible |
+| Modelo | Parámetros | Contexto | Clases | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| PrismGuard-Small | 149M | 8.192 | 3 (BENIGN, DIRECT, INDIRECT) | Apache 2.0 | Hugging Face, sin gating |
+| PrismGuard-Large | 395M | 8.192 | 3 | Apache 2.0 (según familia) | Hugging Face |
+| PrismGuard-Multilingual | 307M | 8.192 | 3 | Apache 2.0 (según familia) | Hugging Face, 1.800+ idiomas |
+| protectai/deberta-v3-base-prompt-injection-v2 | ~184M | 512 | binario | no disponible en la información | Hugging Face |
+| Llama-Prompt-Guard-2-86M | 86M | 512 | binario | no disponible en la información | Hugging Face |
 
-PrismGuard-Small se sitúa ligeramente por debajo de sus hermanos Large y Multilingual en F1 medio, pero ofrece el mejor equilibrio entre tamaño, contexto y tasa de falsos positivos frente a los detectores binarios de 8K, que sacrifican precisión en documentos benignos.
+La ventaja diferencial frente a los clasificadores heredados es la ventana de 8.192 tokens y la clase dedicada a inyección indirecta; los modelos de 512 tokens no pueden inspeccionar documentos largos y no distinguen el vector indirecto. No se dispone de resultados de PrismGuard-Small en la tabla de benchmarks publicada, por lo que la comparación cuantitativa con las alternativas queda pendiente de datos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; el rendimiento en otros idiomas no está garantizado y debe validarse antes de usarlo en producción multilingüe.
-- Es un clasificador, no un generador: no razona ni explica sus decisiones, únicamente devuelve probabilidades por clase.
-- El FPR del 7,8 % en LongCtx-8K y del 11,5 % en NotInject implica que bloqueará contenido legítimo con cierta frecuencia; conviene calibrar el umbral según el coste de los falsos positivos.
-- El F1 en BIPIA Indirect (0,779) es el mejor de la tabla, pero sigue dejando inyecciones indirectas sin detectar; no debe ser el único control de seguridad.
-- Riesgo de evasión mediante ofuscación, codificación o reformulación adversarial no cubierto explícitamente en la información disponible.
-- Licencia Apache 2.0 permisiva para uso comercial, sin gating; aun así, el autor no ofrece garantías sobre robustez frente a ataques dirigidos.
-- La fecha de creación del repositorio (2026-11-28) y el reducido número de descargas (28) sugieren un modelo reciente con poca validación independiente por la comunidad.
+- Solo soporta inglés; el rendimiento en otros idiomas no está garantizado (para ello existe la variante Multilingual).
+- El conjunto de evaluación `PrismGuard-Hard` comparte el mismo pipeline generador sintético que el split de entrenamiento (dominios y plantillas disjuntos, pero no out-of-distribution redactado por humanos), lo que puede sobreestimar el rendimiento en datos reales.
+- Riesgo de falsos positivos sobre documentación técnica legítima que contenga términos como "override", "system prompt" o "ignore previous"; el umbral debe calibrarse por caso de uso.
+- Riesgo de falsos negativos ante ataques novedosos no representados en el corpus de entrenamiento; se recomienda defensa en profundidad y no confiar solo en el clasificador.
+- Al ser un modelo de clasificación, no genera texto ni razona; su salida son probabilidades de tres clases.
+- No se documentan sesgos específicos más allá de los derivados del corpus de entrenamiento y de su carácter monolingüe.
+- La licencia Apache 2.0 permite uso comercial sin gating, pero las atribuciones CC BY 4.0 de los datos upstream (NVIDIA y 3nesdeniz) deben mantenerse según los términos de dichas fuentes.
+- No se publican cifras de latencia ni throughput oficiales, lo que obliga a medir en el entorno de despliegue antes de dimensionar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/PrismGuard-Small
-- Demo interactiva: https://huggingface.co/spaces/flintglass/PrismGuard-Demo
-- Modelo hermano Large: https://huggingface.co/flintglass/PrismGuard-Large
-- Modelo hermano Multilingual: https://huggingface.co/flintglass/PrismGuard-Multilingual
-- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Corpus
 - Organización Flintglass Labs: https://huggingface.co/flintglass
+- Demo interactiva: https://huggingface.co/spaces/flintglass/PrismGuard-Demo
+- Modelo hermano PrismGuard-Large: https://huggingface.co/flintglass/PrismGuard-Large
+- Modelo hermano PrismGuard-Multilingual: https://huggingface.co/flintglass/PrismGuard-Multilingual
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Corpus
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
+- Dataset upstream NVIDIA: https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1
+- Dataset upstream 3nesdeniz: https://huggingface.co/datasets/3nesdeniz/agentic-prompt-injection-boundary-pairs

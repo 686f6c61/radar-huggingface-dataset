@@ -2,112 +2,114 @@
 
 ## Resumen
 
-Gemma-4-E4B-PrismSQL es un ajuste fino (fine-tuning) especializado en text-to-SQL analítico sobre el modelo multimodal `google/gemma-4-e4b-it`, publicado por el usuario flintglass bajo licencia Apache-2.0. Su proposito es convertir un modelo de proposito general de 7.941.100.832 parametros en un generador de consultas SQLite ejecutables, orientado a entornos de borde (edge) donde el coste computacional y la huella de memoria son criticos. El modelo resuelve el problema de la baja precision de los LLM genericos en SQL analitico complejo (CTEs multi-paso, funciones de ventana, subconsultas correlacionadas, joins multiples), un escenario habitual en herramientas de business intelligence y agentes de datos.
+Gemma-4-E4B-PrismSQL es un ajuste fino especializado en text-to-SQL desarrollado por flintglass sobre el modelo multimodal google/gemma-4-e4b-it. Su proposito es convertir preguntas en lenguaje natural, junto con un esquema de base de datos SQLite, en consultas SQL ejecutables de alta complejidad analitica: CTEs multi-paso, funciones de ventana, subconsultas correlacionadas, joins multiples, operaciones de conjuntos y agregaciones complejas. El modelo mantiene intactos los codificadores de vision y audio del modelo base, por lo que conserva la compatibilidad multimodal completa de Gemma-4.
 
-La propuesta de valor se apoya en una mejora medida sobre bases de datos SQLite reales: +50,28 puntos de media en dos suites de evaluacion (1.717 consultas) y +75,45 puntos en el conjunto out-of-distribution `PrismSQL-Hard`, alcanzando un 86,33% de precision con SQL crudo ejecutable al 100%. El autor reporta que este modelo de 4B supera a su propio `PrismSQL-9B-v2` (77,68%) en el conjunto dificil, con menor longitud de salida (155,6 tokens de media frente a 191,1 del base).
+El modelo parte de una arquitectura Gemma-4 con aproximadamente 7.941 millones de parametros totales en formato safetensors (etiquetado E4B por el autor, orientado a despliegue en el borde). Se entrena exclusivamente sobre datos con licencia Apache-2.0, en concreto el corpus flintglass/PrismSQL-Hard-Corpus y gretelai/synthetic_text_to_sql, con verificacion de ejecucion real contra bases SQLite.
 
-El modelo conserva los encoders de vision y audio del Gemma-4 original congelados, por lo que mantiene la compatibilidad multimodal de la familia, aunque su entrenamiento se centra exclusivamente en la generacion de SQL. Esta pensado para despliegues ligeros (cuantizacion Q4_K_M de 5,0 GB) y para integrarse en pipelines de agentes y RAG del stack Prism del mismo autor.
+Su relevancia actual radica en el salto de rendimiento reportado: pasa del 10,88% al 86,33% en el conjunto OOD PrismSQL-Hard (717 consultas) y del 55,90% al 81,00% en el conjunto original PrismSQL (1.000 consultas), con un 100% de SQL ejecutable en bruto y una reduccion de tokens de salida del 17-19%. Un modelo de tamano borde supera asi a alternativas mayores como PrismSQL-9B-v2 en el conjunto dificil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivada de Gemma-4 (image-text-to-text); encoders de vision y audio congelados |
-| Parametros totales | 7.941.100.832 |
+| Arquitectura | Transformer multimodal Gemma-4 (image-text-to-text), ajuste fino supervisado |
+| Parametros totales | 7.941.100.832 (etiquetado E4B por el autor) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q4_K_M (5,0 GB), Q5_K_M (5,4 GB), Q8_0 (7,5 GB); bfloat16 en transformers |
+| Tipos de cuantizacion | GGUF: Q4_K_M (5,0 GB), Q5_K_M (5,4 GB), Q8_0 (7,5 GB); pesos originales en bfloat16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo principal), GGUF (repo separado `flintglass/Gemma-4-E4B-PrismSQL-GGUF`) |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-e4b-it`, un transformer multimodal de la familia Gemma-4 con capacidad de procesar imagen y texto. El ajuste fino se aplico sobre el corpus `flintglass/PrismSQL-Hard-Corpus`, compuesto por consultas verificadas contra bases de datos SQLite reales y con licencia Apache-2.0. El autor declara que los encoders de vision y audio permanecen congelados y sin modificar, de modo que la unica parte entrenada es la responsable de la generacion de texto/SQL. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo es un ajuste fino del checkpoint google/gemma-4-e4b-it, un transformer multimodal de la familia Gemma-4 que procesa texto e imagen (pipeline image-text-to-text). El ajuste se centra en la generacion de SQL para SQLite y deja congelados los codificadores de vision y audio, preservando la compatibilidad multimodal del modelo base. El entrenamiento se realiza sobre el corpus flintglass/PrismSQL-Hard-Corpus y gretelai/synthetic_text_to_sql, ambos con licencia Apache-2.0, con consultas verificadas mediante ejecucion real en SQLite.
 
-La innovacion principal es el enfoque de evaluacion y entrenamiento sobre ejecucion real: cada consulta generada se ejecuta en SQLite y se compara el conjunto de resultados, en lugar de medir similitud textual. El modelo se evalua con decodificacion greedy (`temperature=0.0`) y `enable_thinking=False`, lo que sugiere que el autor prioriza respuestas directas y cortas (30,9 tokens de media en la suite original) frente a cadenas de razonamiento largas. No se detallan innovaciones arquitectonicas adicionales como atencion lineal o decodificacion especulativa.
+La innovacion principal es el enfoque de evaluacion y entrenamiento sobre ejecucion live-SQLite: cada consulta generada se ejecuta en una base de datos real y se compara el conjunto de resultados, en lugar de medir similitud textual. El modelo se evalua con decodificacion greedy (temperature=0.0, enable_thinking=False). El autor advierte que el conjunto de test PrismSQL-Hard comparte el mismo pipeline generador sintetico que el split de entrenamiento (esquemas y consultas disjuntos, pero no OOD humano independiente), lo que matiza la interpretacion de las cifras.
 
 ## Capacidades
 
-- Generacion de SQLite ejecutable a partir de un esquema de base de datos y una pregunta en lenguaje natural.
-- SQL analitico complejo: CTEs multi-paso, funciones de ventana, subconsultas correlacionadas, joins de multiples tablas, operaciones de conjuntos (UNION, INTERSECT, EXCEPT) y agregaciones complejas.
-- Salida de SQL crudo con tasa de ejecutabilidad del 100% en las dos suites evaluadas.
-- Modo conversacional con plantilla de chat (`apply_chat_template`) y soporte de `enable_thinking=False` para respuestas directas.
-- Compatibilidad multimodal heredada de Gemma-4 (vision y audio) al mantener los encoders congelados, aunque no se documenta su uso en tareas SQL.
+- Generacion de SQL ejecutable para SQLite a partir de esquema y pregunta en lenguaje natural.
+- Consultas analiticas complejas: CTEs multi-paso, funciones de ventana, subconsultas correlacionadas, joins multiples, operaciones de conjuntos y agregaciones complejas.
+- Salida de SQL en bruto sin explicaciones (100% de SQL ejecutable en las suites evaluadas).
+- Eficiencia de tokens: 30,9 tokens medios en el conjunto original y 155,6 en el conjunto dificil (reduccion del 17-19% frente al base).
+- Conserva las capacidades multimodales de Gemma-4 (vision y audio) al mantener congelados esos codificadores.
+- Soporte de plantilla de chat con control de modo thinking (enable_thinking=False en evaluacion).
+- Capacidad conversacional y de generacion de texto heredada del modelo base.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el modelo esta orientado a generacion de una unica consulta por turno.
-- Capacidades multilingues: limitadas al ingles.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Business intelligence self-service: el modelo traduce preguntas de negocio en lenguaje natural a consultas SQLite analiticas con funciones de ventana y CTEs, permitiendo a analistas no tecnicos obtener resultados directamente de la base de datos sin escribir SQL.
-- Agentes de datos en entornos edge: con cuantizacion Q4_K_M de 5,0 GB puede desplegarse en dispositivos con recursos limitados para generar consultas sobre bases SQLite locales, sin depender de la nube.
-- Generacion de informes automatizados: a partir de un esquema y una pregunta, produce la consulta que alimenta dashboards o pipelines de reporting, con salida corta (30,9 tokens de media) que reduce coste de inferencia.
-- Asistentes de analitica integrados en aplicaciones: el modelo se incorpora en un backend que recibe el esquema de la base de datos y la pregunta del usuario y devuelve SQL ejecutable, con la ventaja de su alta tasa de ejecutabilidad (100%).
-- Migracion y validacion de consultas: util para generar consultas equivalentes sobre SQLite en procesos de refactorizacion o para comparar resultados entre motores, gracias a su entrenamiento sobre ejecucion real.
-- Educacion y formacion en SQL: el modelo puede generar ejemplos de consultas complejas (joins multiples, subconsultas correlacionadas) a partir de descripciones, sirviendo como herramienta de aprendizaje.
-- Pipelines de RAG sobre datos estructurados: integrado en el stack Prism del autor, el modelo actua como componente de traduccion pregunta-a-SQL dentro de un agente que recupera y sintetiza respuestas a partir de bases de datos.
+- Analitica de autoservicio sobre SQLite: un usuario formula una pregunta en lenguaje natural y el modelo devuelve la consulta SQL ejecutable para obtener la respuesta, gracias a su soporte de agregaciones complejas y funciones de ventana.
+- Generacion de informes con CTEs multi-paso: el modelo construye consultas encadenadas para calcular metricas derivadas a partir de varias tablas, adecuado por su 84,17% en la categoria cte_multi_step.
+- Cuadros de mando en dispositivos de borde: con cuantizacion Q4_K_M de 5,0 GB, puede desplegarse en equipos con recursos limitados para resolver consultas SQL localmente sin conexion.
+- Asistente de BI integrado en aplicaciones: dado el esquema de la base de datos y una pregunta, genera SQL listo para ejecutar, reduciendo la friccion para usuarios no tecnicos.
+- Automatizacion de pipelines de datos: genera consultas para transformaciones y extracciones sobre SQLite en scripts o tareas programadas, con salida en bruto que evita post-procesado.
+- Educacion y formacion en SQL: sirve como referencia para mostrar consultas analiticas correctas sobre esquemas concretos, incluyendo joins multiples (92,50%) y subconsultas correlacionadas (85,27%).
+- Extraccion de datos estructurados combinada con vision: al conservar los codificadores multimodales, puede procesar entradas imagen-texto en flujos que combinen documentos e imagen con consultas SQL.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con decodificacion greedy (`temperature=0.0`, `enable_thinking=False`) ejecutando cada consulta en SQLite real y comparando conjuntos de resultados:
+Resultados de precision de ejecucion live-SQLite (decodificacion greedy, temperature=0.0, enable_thinking=False):
 
-| Modelo | Parametros | PrismSQL (1.000) | PrismSQL-Hard (717, OOD) | Media 2 suites | SQL crudo % | Tokens medios (orig / hard) |
+| Modelo | Parametros | PrismSQL original (1.000) | OOD PrismSQL-Hard (717) | Media 2 suites | SQL en bruto % | Tokens medios (orig / hard) |
 |---|---:|---:|---:|---:|---:|---:|
-| `google/gemma-4-e4b-it` (base) | E4B | 55,90% | 10,88% | 33,39% | 71,7% / 13,5% | 37,3 / 191,1 |
-| `flintglass/PrismSQL-9B-v2` | 9B | 82,70% | 77,68% | 80,19% | no disponible | no disponible |
-| **`flintglass/Gemma-4-E4B-PrismSQL`** | **E4B** | **81,00%** | **86,33%** | **83,67%** | **100,0% / 100,0%** | **30,9 / 155,6** |
+| google/gemma-4-e4b-it (base) | E4B | 55,90% | 10,88% | 33,39% | 71,7% / 13,5% | 37,3 / 191,1 |
+| flintglass/PrismSQL-9B-v2 | 9B | 82,70% | 77,68% | 80,19% | no disponible | no disponible |
+| flintglass/Gemma-4-E4B-PrismSQL | E4B | 81,00% | 86,33% | 83,67% | 100,0% / 100,0% | 30,9 / 155,6 |
 | Delta vs base | — | +25,10 pts | +75,45 pts | +50,28 pts | +28,3 / +86,5 | -17% / -19% |
 
-Desglose por categoria en `PrismSQL-Hard` (717 consultas OOD):
+Desglose por categoria en PrismSQL-Hard (717 consultas OOD):
 
-| Categoria | Base | Gemma-4-E4B-PrismSQL | Delta |
+| Categoria | Base gemma-4-e4b-it | Gemma-4-E4B-PrismSQL | Delta |
 |---|---:|---:|---:|
-| `multiple_joins` (160) | 0,00% | 92,50% | +92,50 pts |
-| `window_functions` (122) | 23,77% | 88,52% | +64,75 pts |
-| `correlated_subqueries` (129) | 6,98% | 85,27% | +78,29 pts |
-| `cte_multi_step` (120) | 12,50% | 84,17% | +71,67 pts |
-| `complex_aggregation` (118) | 0,85% | 83,90% | +83,05 pts |
-| `set_operations` (68) | 35,29% | 77,94% | +42,65 pts |
+| multiple_joins (160) | 0,00% | 92,50% | +92,50 pts |
+| window_functions (122) | 23,77% | 88,52% | +64,75 pts |
+| correlated_subqueries (129) | 6,98% | 85,27% | +78,29 pts |
+| cte_multi_step (120) | 12,50% | 84,17% | +71,67 pts |
+| complex_aggregation (118) | 0,85% | 83,90% | +83,05 pts |
+| set_operations (68) | 35,29% | 77,94% | +42,65 pts |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Baselines del leaderboard.json en PrismSQL-Hard citados por el autor: GPT-OSS-120B 92,61%, Qwen3.8-27B 91,91%, Gemma-4-31B-IT 91,49%, Qwen3.6-35B-A3B 90,38%, DeepSeek-V3.2 89,68%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16 GB para los 7.941.100.832 parametros, mas overhead de activaciones y KV cache.
-- Cuantizacion GGUF: Q4_K_M requiere unos 5,0 GB, Q5_K_M unos 5,4 GB y Q8_0 unos 7,5 GB de memoria.
-- GPU recomendadas: A100 o H100 para bfloat16 sin cuantizar; RTX 4090 (24 GB) para bfloat16; RTX 3090/4080 o GPUs con 8-12 GB para cuantizaciones GGUF.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superiores con Q4_K_M/Q5_K_M; en GPUs de 8 GB con Q4_K_M ajustando el contexto.
-- Opciones de despliegue: transformers (con `AutoModelForImageTextToText`), llama.cpp y Ollama mediante los GGUF publicados; vLLM y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles. El modelo genera salidas cortas (30,9 tokens de media en la suite original), lo que reduce el coste por consulta.
+- VRAM estimada en bfloat16: alrededor de 16 GB para los pesos completos (7,94 mil millones de parametros), mas overhead de activaciones y KV cache.
+- Cuantizacion GGUF: Q4_K_M 5,0 GB, Q5_K_M 5,4 GB, Q8_0 7,5 GB; las versiones Q4 y Q5 caben en GPU de consumo con 8 GB o mas.
+- GPU recomendadas: A100 o H100 para inferencia en bfloat16 con mayor throughput; RTX 4090 (24 GB) para bfloat16 o cuantizaciones altas; RTX 3060/4060 (8-12 GB) para Q4_K_M y Q5_K_M.
+- Cabe en GPU de consumo: si, en configuraciones Q4_K_M y Q5_K_M; Q8_0 requiere al menos 8-10 GB.
+- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp u Ollama con los GGUF del repositorio flintglass/Gemma-4-E4B-PrismSQL-GGUF; vLLM y TGI no confirmados en la informacion disponible.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | PrismSQL-Hard (OOD) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| `flintglass/Gemma-4-E4B-PrismSQL` | 7.941.100.832 | no disponible | 86,33% | apache-2.0 | Hugging Face, GGUF |
-| `flintglass/PrismSQL-9B-v2` | 9B | no disponible | 77,68% | no disponible | Hugging Face |
-| `google/gemma-4-e4b-it` (base) | E4B | no disponible | 10,88% | Gemma (no apache-2.0 en origen) | Hugging Face |
+|---|---|---:|---:|---|---|
+| Gemma-4-E4B-PrismSQL | E4B (~7,94 mil M) | no disponible | 86,33% | Apache-2.0 | Hugging Face (safetensors + GGUF) |
+| PrismSQL-9B-v2 | 9B | no disponible | 77,68% | no disponible | Hugging Face |
+| google/gemma-4-e4b-it (base) | E4B | no disponible | 10,88% | Apache-2.0 | Hugging Face |
+| Gemma-4-31B-IT | 31B | no disponible | 91,49% | no disponible | Hugging Face |
 
-El modelo especializado supera al base en 75,45 puntos en el conjunto dificil y a `PrismSQL-9B-v2` en 8,65 puntos pese a tener menos parametros, segun los datos del autor. No se dispone de comparacion con otros modelos text-to-SQL de la industria en la informacion proporcionada.
+El modelo supera a PrismSQL-9B-v2 en el conjunto dificil (+8,65 pts) con un tercio menos de parametros, y se queda 5,16 pts por debajo de Gemma-4-31B-IT, un modelo de mayor tamano.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente para SQLite: el SQL generado puede no ser portable a PostgreSQL, MySQL u otros dialectos sin adaptacion.
-- Solo soporta ingles; las preguntas en otros idiomas pueden degradar la precision.
-- Riesgo de alucinacion en esquemas desconocidos: si el esquema no se proporciona de forma completa o correcta, el modelo puede inventar tablas o columnas.
-- No se documentan sesgos especificos, pero al derivar de Gemma-4 hereda los sesgos del modelo base en tareas de lenguaje general.
-- El modelo prioriza respuestas cortas y directas (`enable_thinking=False`); no esta disenado para razonamiento explicito multi-paso ni para justificar la consulta generada.
-- Licencia Apache-2.0 en el ajuste, pero el modelo base `google/gemma-4-e4b-it` tiene su propia licencia Gemma; conviene verificar las condiciones de uso comercial del modelo original.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de los resultados reportados por el autor.
-- No se especifican la longitud de contexto ni el numero de tokens de entrenamiento, lo que limita la planificacion de despliegues con esquemas muy grandes.
-- Los encoders de vision y audio estan congelados y no fueron entrenados para tareas SQL; su uso en produccion para consultas multimodales no esta validado.
+- El conjunto de test PrismSQL-Hard comparte el mismo pipeline generador sintetico que el split de entrenamiento (esquemas y consultas disjuntos, pero no OOD humano independiente), por lo que las cifras pueden no generalizar a consultas reales escritas por humanos.
+- Soporte unicamente de ingles; no se garantiza calidad en otros idiomas.
+- Especializado en SQLite: no se ha validado su rendimiento en otros dialectos SQL (PostgreSQL, MySQL, etc.).
+- Riesgo de alucinacion en esquemas o columnas inexistentes y en consultas logicamente incorrectas que aun ejecutan sin error.
+- El modelo esta disenado para devolver solo SQL sin explicaciones; no es adecuado como asistente conversacional general.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base google/gemma-4-e4b-it debe respetarse segun sus propios terminos.
+- Los codificadores de vision y audio estan congelados: conservan el comportamiento del base, sin mejoras especificas para tareas multimodales.
+- No hay datos publicados sobre tool calling, comportamiento agente ni longitud de contexto, lo que limita su uso en pipelines complejos sin validacion previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/Gemma-4-E4B-PrismSQL
 - Modelo base: https://huggingface.co/google/gemma-4-e4b-it
 - Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismSQL-Hard-Corpus
+- Dataset complementario: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
 - Cuantizaciones GGUF: https://huggingface.co/flintglass/Gemma-4-E4B-PrismSQL-GGUF
 - Modelo hermano PrismExtract: https://huggingface.co/flintglass/Gemma-4-E4B-PrismExtract
-- Coleccion Flintglass Prism Open Agent and RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Coleccion Flintglass Prism Open-Source Agent & RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11

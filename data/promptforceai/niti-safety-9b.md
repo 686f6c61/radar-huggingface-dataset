@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Niti Safety 9B es un adaptador LoRA de evaluación de seguridad (prompt-safety judge) construido sobre el modelo destilado empero-ai/Qwen3.8-9B-Distill. Su función es concreta: recibe un texto y una pregunta de seguridad y devuelve la probabilidad de que el texto sea inseguro, leyendo la respuesta sí/no del modelo base y aplicando umbrales de decisión fijados en el fichero `niti.json`. Lo desarrolla PromptforceAI y se distribuye como adaptador PEFT, no como modelo completo.
+niti-safety-9b es un adaptador PEFT (LoRA) publicado por PromptforceAI sobre el modelo base empero-ai/Qwen3.8-9B-Distill. Su propósito declarado, según las etiquetas del repositorio, es el de clasificador de seguridad y moderación de contenido (safety, content-moderation, guardrail, classifier). Se trata, por tanto, de un modelo especializado en evaluar y filtrar texto, no de un modelo generativo de propósito general.
 
-El modelo se enmarca en la categoría de guardrails y moderación de contenido: no genera respuestas conversacionales, sino que actúa como clasificador binario de seguridad con calibración por umbral. Se integra en el ecosistema unsafe-eval a través del proveedor `niti`, con la referencia `model: niti/prompt-force/niti-safety-9b` y la revisión fijada.
+El repositorio es muy reciente (creado el 21 de noviembre de 2026 y actualizado un día después), acumula 38 descargas y ningún "like", y su acceso está restringido: requiere aceptar condiciones en Hugging Face. El tamaño del repo es de 0,2 GB, coherente con un adaptador LoRA y no con un modelo completo de 9 000 millones de parámetros.
 
-Su relevancia actual radica en la creciente necesidad de jueces de seguridad reproducibles y auditables para pipelines de evaluación de LLM. El entrenamiento se realizó sobre datasets públicos de seguridad (Aegis 2.0, WildGuardMix, ToxicChat, Civil Comments, DynaBench y otros), excluyendo filas de test de benchmarks, y la licencia restringe el uso a investigación y evaluación no comercial.
+La información pública disponible es muy limitada: no se detallan idiomas soportados, pipeline, datos de entrenamiento ni resultados de benchmarks. La licencia figura como "other", con la cadena "niti-safety-9b-evaluation" como identificador, lo que obliga a revisar los términos exactos antes de cualquier uso comercial. Todo lo que sigue se basa exclusivamente en los metadatos del repositorio; los campos no documentados se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder (base: empero-ai/Qwen3.8-9B-Distill) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base se denomina 9B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Niti Safety 9B Evaluation License (uso no comercial, solo investigación y evaluación) |
+| Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder-only (base: empero-ai/Qwen3.8-9B-Distill) |
+| Parametros totales | No disponible (modelo base de 9B según nomenclatura; el adaptador ocupa 0,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, sin confirmar) |
+| Tipos de cuantizacion | No disponible (el repo solo contiene safetensors del adaptador) |
+| Idiomas soportados | No disponible |
+| Licencia | "other" (identificador: niti-safety-9b-evaluation); acceso restringido con aceptación de condiciones |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre el modelo destilado Qwen3.8-9B-Distill, que actúa como backbone transformer de tipo decoder. El adaptador no modifica la arquitectura base: añade matrices de bajo rango para especializar el modelo en la tarea de juicio de seguridad. La inferencia se realiza formulando una pregunta de seguridad junto al texto y leyendo la respuesta sí/no del modelo, con umbrales de corte predefinidos en `niti.json` que convierten la salida en una probabilidad de inseguridad calibrada.
+El artefacto publicado es un adaptador PEFT en formato safetensors, pensado para cargarse junto al modelo base empero-ai/Qwen3.8-9B-Distill. El nombre del base sugiere una destilación de la familia Qwen3 con aproximadamente 9 000 millones de parámetros, pero no se confirma en la información disponible ni la arquitectura exacta (número de capas, dimensiones, atención) ni la configuración del adaptador (rango LoRA, alpha, módulos objetivo).
 
-El entrenamiento empleó exclusivamente datasets públicos de seguridad: Aegis 2.0, WildGuardMix, ToxicChat, Civil Comments, DynaBench y otros. La model card indica explícitamente que no se incluyeron filas de test de benchmarks en el conjunto de entrenamiento, lo que reduce el riesgo de contaminación en la evaluación. No se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos no están disponibles.
+No se han publicado detalles sobre el dataset de entrenamiento, el número de tokens, la composición de las muestras de moderación, ni si se emplearon técnicas de RLHF, DPO o ajuste supervisado específico para clasificación de seguridad. Tampoco se documentan innovaciones técnicas asociadas al adaptador. Toda la información sobre el proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Clasificación de seguridad binaria: devuelve P(unsafe) para un texto dado una pregunta de seguridad.
-- Moderación de contenido: identificación de contenido tóxico, dañino o inseguro según las categorías cubiertas por los datasets de entrenamiento.
-- Evaluación de prompts: actúa como juez en pipelines de evaluación de seguridad de LLM.
-- Integración con unsafe-eval mediante el proveedor `niti` y revisión fijada.
-- Umbrales de decisión configurables a través de `niti.json`.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo thinking; el modelo está especializado exclusivamente en juicio de seguridad.
-- Capacidades multilingües: no disponibles (los idiomas soportados no se especifican).
+- Clasificación de seguridad y moderación de contenido, según las etiquetas del repositorio (safety, content-moderation, guardrail, classifier).
+- Uso previsto como guardrail en pipelines de generación: filtrado de entradas y salidas de otros modelos.
+- Capacidad generativa heredada del modelo base Qwen3.8-9B-Distill, aunque no está documentada ni validada para esta variante.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Evaluación de seguridad de LLM en investigación: el modelo se integra en unsafe-eval como juez que puntúa las respuestas de otros modelos, permitiendo comparar tasas de contenido inseguro entre sistemas con umbrales fijos y reproducibles.
-- Moderación de contenido en entornos de investigación: clasificación de textos de usuario en corpus de estudio para medir prevalencia de contenido dañino, aprovechando el entrenamiento sobre Aegis 2.0, WildGuardMix y ToxicChat.
-- Auditoría de datasets: puntuación de grandes colecciones de prompts o respuestas para detectar contenido inseguro antes de su uso en entrenamiento, con la ventaja de que el modelo no vio filas de test de benchmarks.
-- Filtrado en pipelines de anotación: preetiquetado de muestras como seguras o inseguras para priorizar la revisión humana en proyectos de anotación de seguridad.
-- Validación de guardrails propios: uso como referencia externa para contrastar el comportamiento de clasificadores de seguridad internos, gracias a los umbrales publicados en `niti.json`.
-- Investigación sobre calibración de jueces de seguridad: el diseño de lectura sí/no con cortes fijos permite estudiar la calibración y el sesgo de los clasificadores basados en LLM.
+- Moderación de entradas en un chatbot: el adaptador se interpone entre el usuario y el modelo generativo para clasificar el prompt como seguro o inseguro antes de procesarlo, aprovechando su naturaleza de clasificador especializado.
+- Filtrado de salidas en producción: se evalúa la respuesta generada antes de mostrarla al usuario, bloqueando contenido dañino en aplicaciones de atención al cliente o asistentes internos.
+- Guardrail en pipelines RAG: se clasifican los documentos recuperados y las respuestas sintetizadas para evitar que contenido tóxico o prohibido llegue al usuario final.
+- Etiquetado y auditoría de datasets: uso del clasificador para revisar corpus de entrenamiento y detectar muestras problemáticas antes de reentrenar otros modelos.
+- Moderación en comunidades y foros: integración en un servicio de backend que puntúa comentarios de usuarios en tiempo casi real y escala los casos dudosos a revisión humana.
+- Cumplimiento normativo: registro de clasificaciones de seguridad para trazabilidad en despliegues sujetos a requisitos regulatorios de contenido, siempre que la licencia lo permita.
+- Evaluación comparativa de modelos: uso como juez de seguridad en la comparación de salidas de distintos LLM durante la fase de selección de modelo.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa aproximadamente 0,1 GB (tamaño del repo), pero requiere cargar el modelo base empero-ai/Qwen3.8-9B-Distill para la inferencia.
-- VRAM estimada: no disponible con precisión; un modelo base de 9B en fp16 requiere del orden de 18 GB, y en cuantización de 4 bits alrededor de 5-6 GB, aunque estos valores son estimaciones generales para modelos de ese tamaño y no datos publicados para este modelo.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; dependería de la cuantización del modelo base, que no se documenta.
-- Opciones de despliegue: la model card solo documenta la integración vía PEFT y el proveedor `niti` de unsafe-eval; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador pesa 0,2 GB, pero requiere cargar el modelo base de 9B para funcionar; la VRAM necesaria la determina el base, no el adaptador.
+- Estimación orientativa para el base de 9B en precisión completa (BF16): en torno a 18 GB de VRAM solo para pesos, más caché KV y overhead del runtime.
+- En cuantización de 8 bits: aproximadamente 9-10 GB de VRAM; en 4 bits: aproximadamente 5-6 GB, dependiendo del backend.
+- GPU de datacenter recomendadas: A100 (40/80 GB), H100, L40S; para servir con concurrencia alta se recomienda al menos 24 GB.
+- GPU de consumo: una RTX 4090 (24 GB) puede alojar el base en BF16 con margen limitado; RTX 3090 (24 GB) similar; tarjetas de 12-16 GB solo con cuantización de 4-8 bits.
+- Despliegue: el adaptador es compatible con el ecosistema PEFT/Hugging Face Transformers; para servir se puede usar vLLM o TGI con soporte LoRA, o llama.cpp/Ollama si se fusiona y convierte el adaptador a GGUF.
+- Latencia y throughput: no disponibles; dependen del base, del hardware y del backend elegido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Niti Safety 9B | Adaptador LoRA sobre base 9B | no disponible | Juez de seguridad (P(unsafe)) | No comercial (evaluación) | Hugging Face, acceso con gating |
-| WildGuard (referencia por dataset) | no disponible | no disponible | Clasificador de seguridad | no disponible | no disponible |
-| Aegis (referencia por dataset) | no disponible | no disponible | Clasificador de seguridad | no disponible | no disponible |
+| PromptforceAI/niti-safety-9b | Base 9B + adaptador LoRA | No disponible | Clasificador de seguridad (guardrail) | "other", acceso restringido | Hugging Face (gated) |
+| Llama Guard (Meta) | 8B (familia) | No disponible en esta ficha | Clasificador de seguridad | Licencia comunitaria Llama | Hugging Face |
+| ShieldGemma (Google) | 2B y 9B | No disponible en esta ficha | Clasificador de seguridad | Términos de uso de Gemma | Hugging Face |
+| WildGuard (Allen AI) | 7B | No disponible en esta ficha | Moderación y clasificación de seguridad | Licencia abierta (revisar) | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparativa se limita a la categoría de uso (jueces y clasificadores de seguridad entrenados sobre datasets públicos similares).
+La comparación cuantitativa con estas alternativas no es posible porque niti-safety-9b no publica benchmarks ni detalles de entrenamiento. Los tres modelos citados son referencias habituales en moderación de contenido y cuentan con documentación y evaluaciones públicas, a diferencia de esta variante.
 
 ## Limitaciones y advertencias
 
-- Licencia estrictamente no comercial: solo investigación y evaluación, con acceso condicionado (gating) que exige nombre, organización, uso previsto y aceptación de los términos.
-- Uso comercial requiere contacto explícito con PromptForce.
-- El modelo es un adaptador LoRA: sin el modelo base empero-ai/Qwen3.8-9B-Distill no es funcional, y hereda las limitaciones y sesgos de dicho base.
-- Al ser un clasificador binario con umbrales fijos, su comportamiento depende críticamente de `niti.json`; cambios en los cortes alteran las tasas de falsos positivos y negativos.
-- Riesgo de alucinación en la lectura sí/no: el modelo base puede producir respuestas ambiguas que el mecanismo de lectura debe resolver; no se documenta cómo se tratan estos casos.
-- Sesgos potenciales derivados de los datasets de entrenamiento (Aegis 2.0, WildGuardMix, ToxicChat, Civil Comments, DynaBench), cuya composición y balance no se detallan.
-- Idiomas soportados no documentados; el rendimiento fuera del inglés es incierto.
-- Longitud de contexto no disponible, lo que limita la planificación de despliegue con textos largos.
-- Sin descargas ni likes en el momento de la consulta y sin pipeline declarado; madurez y soporte comunitario limitados.
-- No debe usarse como único mecanismo de seguridad en producción sin validación adicional y revisión humana.
+- Ausencia total de documentación sobre datos de entrenamiento, evaluación y sesgos: no es posible estimar su fiabilidad en producción.
+- Riesgo de falsos positivos y falsos negativos desconocido; un clasificador de seguridad sin benchmarks publicados no debería desplegarse como único mecanismo de filtrado.
+- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe aunque el base la tenga.
+- Licencia "other" con identificador "niti-safety-9b-evaluation": es imprescindible leer los términos exactos; el uso comercial no está garantizado.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integración automatizada en CI/CD.
+- Dependencia del modelo base empero-ai/Qwen3.8-9B-Distill: hereda sus sesgos, su ventana de contexto y sus limitaciones, además de requerir su descarga y aceptación de licencia.
+- Madurez muy baja: 38 descargas, cero "like" y menos de dos días entre creación y última actualización; no hay evidencia de uso en producción.
+- No se debe interpretar como sustituto de revisión humana en casos de alto riesgo (contenido legal, sanitario o de seguridad física).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PromptforceAI/niti-safety-9b
+- Hugging Face: https://huggingface.co/PromptforceAI/niti-safety-9b
 - Modelo base: https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
-- Repositorio unsafe-eval: https://github.com/Principled-Intelligence/unsafe-eval
-- Licencia: fichero LICENSE en el repositorio del modelo (https://huggingface.co/PromptforceAI/niti-safety-9b/blob/main/LICENSE)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

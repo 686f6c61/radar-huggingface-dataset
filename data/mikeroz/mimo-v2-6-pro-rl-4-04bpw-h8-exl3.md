@@ -2,139 +2,100 @@
 
 ## Resumen
 
-MiMo-V2.6-Pro-RL es el checkpoint insignia de la serie MiMo-V2.6 de Xiaomi, y esta ficha describe concretamente la cuantizacion publicada por el usuario MikeRoz bajo el identificador `MikeRoz/MiMo-V2.6-Pro-RL-4.04bpw-h8-exl3`. Se trata de una conversion a EXL3 de 4,04 bits por peso (variante h8) del modelo original `XiaomiMiMo/MiMo-V2.6-Pro-RL`, pensada para ejecucion con la pila ExLlamaV3 en lugar de los pesos en precision completa. El modelo base es un transformer disperso de tipo Mixture of Experts (MoE) con backbone hibrido de atencion de ventana deslizante, 1M tokens de contexto y cuatro modalidades nativas: texto, imagen, video y audio.
+MiMo-V2.6-Pro-RL-4.04bpw-h8-exl3 es una cuantizacion EXL3 de 4,04 bits por peso (bpw) del checkpoint MiMo-V2.6-Pro-MOPD, desarrollado por Xiaomi a partir de su modelo MiMo-V2.6-Pro-RL. No se trata de un modelo original, sino de un artefacto de inferencia optimizado por el usuario MikeRoz para ejecutarse con ExLlamaV3, la libreria de decodificacion de alto rendimiento para GPUs. El modelo base es un transformer disperso de tipo MoE con 1,02 billones de parametros totales y 42.000 millones activados por token, una ventana de contexto de 1 millon de tokens y capacidades multimodales que abarcan texto, vision, audio y comprension de video.
 
-La propuesta tecnica de la serie MiMo-V2.6 es escalar el aprendizaje por refuerzo hacia la automejora: un unico ciclo mixto de RL que cubre codigo, agentes generales, tareas visuales y ciberseguridad, con GRPO asincrono sobre lotes muy grandes (1.568 prompts x 16 rollouts por paso) y un sistema de calificacion agentica por grupos (GRS y GAR) que ordena las trayectorias que aprueban en lugar de limitarse a un binario aprobado/suspendido. La model card declara 1,02 T de parametros totales con 42 B activos, 1M de contexto y un decodificador especulativo MTP de 5 capas.
+La relevancia de esta ficha esta en que el checkpoint MOPD2 (Multi-Teacher On-Policy Distillation, segunda iteracion) fusiona varios profesores especializados en un unico modelo estudiante, extendiendo el entrenamiento a dominios donde la verificacion automatica es dificil, como desarrollo de videojuegos de largo horizonte, investigacion cientifica e inteligencia encarnada. Ademas, aborda un fallo concreto del modelo anterior: la repeticion de llamadas a herramientas en entornos agenticos, en la que el modelo emite llamadas identicas o muy similares sin progresar.
 
-La relevancia practica de esta ficha concreta es doble. Por un lado, permite evaluar si una cuantizacion de 4 bits es viable para desplegar un modelo MoE de escala frontera en hardware propio; por otro, obliga a senalar una discrepancia importante: los metadatos de safetensors del repo declaran 260.208.587.136 parametros, mientras que el tamano del repositorio (520,6 GB) es coherente con ~1,02 T de parametros a 4,04 bpw. Ese desajuste, junto con la ausencia de descargas y validacion comunitaria, condiciona cualquier decision de adopcion.
+El artefacto cuantizado ocupa 485,151 GiB en disco y esta pensado para despliegue en GPUs con suficiente VRAM o con offload a CPU. La licencia del modelo base es MIT, lo que permite uso comercial sin restricciones significativas. El repositorio tiene 38 descargas y 0 likes en el momento de la consulta, y el autor advierte de que las primeras versiones publicadas eran incoherentes, aunque la version actual funciona con offload a CPU a partir del commit `0f62eed` de exllamav3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer disperso MoE (Mixture of Experts) con backbone hibrido SWA; pesos almacenados en EXL3 |
-| Parametros totales | 260.208.587.136 (~260,2 B) segun los metadatos de safetensors del repo; la model card del modelo base declara 1,02 T totales. Discrepancia no aclarada (ver limitaciones) |
-| Parametros activos | 42 B (segun la model card del modelo base) |
-| Longitud de contexto | 1.000.000 tokens (1 M) |
-| Tipos de cuantizacion | EXL3 a 4,04 bits por peso con variante h8; el modelo base se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer disperso MoE (Mixture of Experts) |
+| Parametros totales | 260.208.587.136 (260,2 mil millones en el checkpoint cuantizado; el modelo base declara 1,02 billones totales) |
+| Parametros activos | 42.000 millones por token (modelo base) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | EXL3 a 4,04 bpw con grupo de 8 (h8); existe variante a 2,53 bpw con grupo 6 |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors con cuantizacion EXL3 y `custom_code` (requiere ExLlamaV3); el repo no incluye GGUF |
-| Modalidades | Texto, imagen, video y audio |
-| Codificador de vision | MiMo ViT de 681 M de parametros (28 capas: 24 SWA + 4 full) |
-| Codificador de audio | AudioTokenizer de 308 M + codificador de parches de audio de 127 M |
-| Decodificacion especulativa | Multi-Token Prediction (MTP) con decodificador de 5 capas |
-| Tamano del repositorio | 520,6 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-27 |
+| Formato de pesos | safetensors con cuantizacion EXL3 (requiere exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina un backbone transformer con atencion de ventana deslizante en la mayor parte de las capas y un numero reducido de capas de atencion completa, sobre el que se monta una capa MoE dispersa: 1,02 T de parametros totales con 42 B activos por token. Los codificadores multimodales son especificos y separados: un ViT de 681 M de parametros para vision (28 capas, 24 de ventana deslizante y 4 completas) y un frontal de audio compuesto por un AudioTokenizer de 308 M mas un codificador de parches de 127 M. La generacion se acelera con un decodificador especulativo MTP de 5 capas. Esta ficha describe la version cuantizada en EXL3, de modo que los pesos se almacenan a 4,04 bits con la variante h8 y requieren el runtime ExLlamaV3 para descomprimirse en tiempo de inferencia.
+El modelo base es un transformer disperso de mezcla de expertos con 1,02 billones de parametros totales y 42.000 millones activados por cada token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La ventana de contexto alcanza 1 millon de tokens, adecuada para tareas de agente de largo horizonte y comprension de documentos extensos. La cuantizacion EXL3 a 4,04 bpw con grupo de 8 reduce el peso a 485,151 GiB, aproximadamente un 48 % del tamano en precision original, manteniendo un equilibrio entre fidelidad y requisitos de memoria.
 
-El entrenamiento se articula en torno a un unico ciclo mixto de RL que mezcla en el mismo lote tareas de codigo, agentes generales, vision y ciberseguridad, con distintos arneses de evaluacion, en lugar de ejecutar ciclos separados por dominio. El algoritmo es GRPO totalmente asincrono con lotes de 1.568 prompts x 16 rollouts por paso y miles de millones de tokens por actualizacion. La senal de recompensa se escala mediante calificacion agentica por grupos: GRS construye rubricas especificas de tarea fuera de linea a partir de rollouts contrastados y las fusiona con los resultados de los tests, mientras que GAR ordena en linea las trayectorias que aprueban y desplaza la ventaja hacia las soluciones de mayor calidad. El ciclo se completa con un arranque en frio basado en autocorreccion (el modelo reescribe sus propios turnos desalineados), endurecimiento de entornos y verificacion cruzada contra el reward hacking, y una fase final de destilacion on-policy multi-profesor (MOPD2). No se detalla en la informacion disponible la composicion exacta del dataset de preentrenamiento ni el numero de tokens de esa fase.
+El entrenamiento del checkpoint MOPD2 se basa en destilacion on-policy multi-profesor. Los profesores se dividen en dos familias: profesores mixRL, entrenados en tareas verificables, y profesores SFT, entrenados con demostraciones sinteticas para dominios abiertos donde disenar una recompensa fiable es complicado. La actualizacion combina tres flujos: MOPD estandar, donde los profesores mixRL supervisan rollouts autonomos completos; Teacher-Prefix OPD, donde cada trayectoria con k turnos del asistente genera k prefijos de historial y el modelo produce un turno nuevo puntuado por el profesor contra ese mismo historial; y SFT-Prefix OPD, donde la demostracion aporta el historial y el modelo escribe su propia continuacion. El resultado es una fusion de profesores especializados en desarrollo de videojuegos de largo horizonte, investigacion cientifica e inteligencia encarnada, entre otros dominios.
+
+El checkpoint tambien incorpora una correccion especifica para la repeticion de llamadas a herramientas, un fallo en el que el modelo emite llamadas identicas o muy similares de forma repetida, consumiendo tiempo y contexto sin avanzar. Segun la model card, la correccion se entrena con una ejecucion corta de un profesor especializado que converge rapidamente y se integra en la pasada normal de MOPD. El informe tecnico dedica la seccion 5.6 a MOPD2 y existe un blog tecnico especifico sobre el diagnostico y la mitigacion de este fallo.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles y chino.
-- Razonamiento agentico de largo horizonte, con soporte explicito para ejecuciones de multiples sesiones dentro de la ventana de 1M tokens.
-- Agentes de codigo y de software: la familia se evalua en DeepSWE v1.1, ProgramBench y MiMo Code Bench.
-- Uso de herramientas y function calling, evidenciado por su evaluacion en Toolathlon-Verified y AutomationBench.
-- Automatizacion de escritorio y terminal: evaluada en OSWorld-Verified, Terminal Bench 2.1/4.0 y JobBench.
-- Vision: comprension de imagen mediante el ViT MiMo de 681 M de parametros.
-- Comprension de video: la etiqueta `video-understanding` figura entre las capacidades declaradas.
-- Audio: frontal dedicado con AudioTokenizer de 308 M y codificador de parches de 127 M.
-- Ciberseguridad: la model card incluye un bloque de evaluacion CyberGym (datos truncados en el material proporcionado).
-- Inferencia acelerada mediante decodificacion especulativa MTP de 5 capas frente a la decodificacion autoregresiva clasica.
-- Autocorreccion: el entrenamiento incluye un arranque en frio en el que el modelo reflexiona y reescribe sus propios turnos.
-- No se especifica explicitamente la existencia de un modo de razonamiento (thinking mode) ni de salida de audio; no disponible.
+- Generacion de texto conversacional multi-turno con contexto de hasta 1 millon de tokens.
+- Razonamiento multi-paso y descomposicion de tareas complejas en entornos agenticos.
+- Llamada a herramientas y function calling, con mitigacion especifica de la repeticion de llamadas en el checkpoint MOPD2.
+- Capacidades multimodales: vision y lenguaje (vision-language), comprension de video y procesamiento de audio, segun las etiquetas del repositorio y la model card.
+- Capacidades de agente autonomo con rollouts de largo horizonte, incluido desarrollo de videojuegos y tareas de investigacion cientifica.
+- Soporte multilingue limitado a ingles y chino.
+- Modo de razonamiento extendido (thinking mode) segun la model card del modelo base, con etiquetas think en la plantilla de chat.
 
 ## Casos de uso
 
-- Agentes de reparacion de codigo en produccion: con 1M de tokens de contexto el modelo puede cargar un repositorio completo, trazas de herramientas y el historial de varias sesiones, y proponer parches evaluables con los arneses tipo DeepSWE o ProgramBench.
-- Orquestacion de pipelines de CI/CD con tool calling: su entrenamiento en Toolathlon-Verified y AutomationBench lo hace apto para encadenar llamadas a herramientas (tests, linters, despliegues) dentro de un bucle de varios pasos.
-- Automatizacion de tareas de escritorio: con 82,0 en OSWorld-Verified, es adecuado para agentes que controlan interfaces graficas en tareas repetitivas de back office.
-- Atencion al cliente multilingue (ingles y chino) con contexto largo: puede mantener hilos de conversacion prolongados y recuperar informacion de sesiones anteriores dentro de la misma ventana.
-- Analisis de documentacion tecnica multimodal: al combinar vision y texto, permite procesar manuales con diagramas, capturas de pantalla y esquemas junto al texto asociado.
-- Revision de seguridad de codigo y analisis defensivo: el bloque de entrenamiento mixto incluye ciberseguridad, por lo que puede emplearse en triaje de vulnerabilidades y explicacion de hallazgos.
-- Resumen y extraccion de informacion en video y audio: la presencia de codificadores dedicados permite transcribir y estructurar contenido audiovisual sin modelos auxiliares.
-- Investigacion sobre RL a escala: el checkpoint es util como referencia para reproducir o comparar tecnicas de calificacion agentica (GRS/GAR) y destilacion MOPD2.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de 1 millon de tokens, manteniendo coherencia en sesiones largas y consultando herramientas internas de CRM mediante function calling sin caer en la repeticion de llamadas que afectaba a la version RL.
+- Agente de desarrollo de software: con soporte de tool calling y razonamiento multi-paso, puede integrarse en pipelines de CI/CD para leer errores de compilacion, consultar el repositorio, proponer parches y verificar el resultado, aprovechando el entrenamiento especifico en desarrollo de videojuegos de largo horizonte y tareas de codigo.
+- Analisis de video y audio en produccion: las capacidades multimodales permiten transcribir y resumir reuniones, generar descripciones de contenido audiovisual o moderar material grabado, combinando las modalidades de vision, video y audio en una sola pasada.
+- Investigacion cientifica asistida: el checkpoint MOPD2 incluye profesores especializados en investigacion cientifica, por lo que puede emplearse para revisar literatura extensa, extraer hipotesis y disenar experimentos con contexto de hasta 1 millon de tokens.
+- Automatizacion de tareas de oficina con documentos largos: procesamiento de contratos, informes financieros o expedientes completos en una sola ventana de contexto, con extraccion estructurada y resumen jerarquico.
+- Robotica e inteligencia encarnada: el entrenamiento incluye dominio de embodied intelligence, lo que permite usar el modelo como planificador de alto nivel para agentes fisicos que reciben observaciones multimodales y emiten secuencias de acciones.
+- Despliegue local en estaciones de trabajo con GPUs de gran memoria: la cuantizacion EXL3 a 4,04 bpw permite ejecutar el modelo en un unico nodo con offload a CPU parcial, reduciendo el coste frente a la version en precision completa.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card del modelo base `MiMo-V2.6-Pro-RL` y corresponden al modelo sin cuantizar, no a esta conversion EXL3. La tabla del material disponible se corta en el bloque de ciberseguridad (CyberGym), por lo que esa fila no tiene valores.
-
-| Benchmark | MiMo-V2.6 Pro | MiMo-V2.6 Flash | MiMo-V2.5 Pro | Claude Opus 5 | GPT-5.6 Sol | Claude Fable 5 |
-|---|---|---|---|---|---|---|
-| DeepSWE v1.1 | 71,9 | 67,9 | 19,0 | 74,0 | 73,0 | 70,0 |
-| ProgramBench | 26,5 | 26,0 | 12,5 | 37,0 | 25,0 | 33,0 |
-| MiMo Code Bench | 63,2 | 61,2 | 40,4 | 68,6 | 59,3 | no disponible |
-| AutomationBench v1.0.6 | 53,1 | 52,3 | 16,0 | 50,3 | 45,8 | 46,2 |
-| Toolathlon-Verified | 76,9 | 73,6 | 49,1 | 80,6 | 74,9 | 77,9 |
-| GDPval-AA 2.1 | 1673 | no disponible | 1107 | 1708 | 1588 | 1595 |
-| Agents' Last Exam | 31,6 | 27,6 | 13,2 | 31,6 | 30,8 | 25,7 |
-| Terminal Bench 4.0 | 34,9 | 28,8 | 1,5 | 49,0 | 39,9 | 42,4 |
-| Terminal Bench 2.1 | 89,9 | 87,6 | 65,2 | 89,1 | 88,8 | 84,3 |
-| OSWorld-Verified | 82,0 | 80,8 | no disponible | 83,4 | 83,0 | 86,0 |
-| JobBench | 62,0 | 61,2 | 25,0 | 65,7 | 45,4 | 57,4 |
-| CyberGym | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han publicado en la informacion disponible resultados de benchmarks medidos especificamente sobre la cuantizacion EXL3 de 4,04 bpw, ni cifras de MMLU, HumanEval o GSM8K para esta variante.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una figura sobre la tasa de repeticion de llamadas a herramientas antes y despues de MOPD, pero no incluye cifras numericas en el texto extractado, y el autor indica que intentara calcular y anadir resultados de KLD de la cuantizacion, sin que esten disponibles todavia.
 
 ## Requisitos de hardware
 
-- VRAM segun el recuento de parametros: si el modelo tiene realmente 1,02 T de parametros, los pesos a 4,04 bpw ocupan aproximadamente 515 GB, coherente con los 520,6 GB del repositorio. Si el dato de safetensors (260,2 B) fuese el correcto, los pesos ocuparian unos 131 GB. La discrepancia no esta resuelta en la informacion disponible.
-- Escenario de 1,02 T de parametros: se necesitan al menos 7-8 GPU de 80 GB (H100, H200 o A100 80 GB) solo para los pesos, mas el margen para cache KV y activaciones. No cabe en un nodo de 8 GPU consumer.
-- Escenario de 260,2 B de parametros: un minimo de 2 GPU de 80 GB (H100 o A100 80 GB) para los pesos, con margen adicional para cache.
-- GPU consumer: no cabe en una RTX 4090 (24 GB), ni en una RTX 5090, ni siquiera repartiendo entre varias, dado el tamano del repositorio y el soporte requerido de EXL3.
-- Cache KV: con 1M tokens de contexto la cache puede crecer de forma muy significativa. No se dispone de cifras concretas de capas, cabezas KV ni tipos de dato de cache para esta variante; no disponible.
-- Despliegue: el formato EXL3 exige ExLlamaV3 (por ejemplo mediante TabbyAPI) para cargar los pesos. vLLM, llama.cpp, Ollama y TGI no soportan EXL3 de forma nativa; usarlos requeriria reconvertir los pesos, lo que no esta cubierto en la informacion disponible.
-- El repositorio incluye `custom_code`, por lo que la carga requiere `trust_remote_code` habilitado.
-- Latencia y throughput estimados: no disponible. La decodificacion especulativa MTP de 5 capas del modelo base deberia reducir el coste por token, pero no se publican mediciones para esta cuantizacion.
+- VRAM estimada para inferencia: el checkpoint ocupa 485,151 GiB en disco; con EXL3 a 4,04 bpw, se necesita aproximadamente esa cantidad de VRAM para una carga completa en GPU, o menos si se usa offload parcial a CPU.
+- La variante alternativa a 2,53 bpw con grupo 6 ocupa 305,512 GiB, mas adecuada para configuraciones con menos memoria.
+- GPU recomendadas: para carga completa en GPU se requieren nodos multi-GPU de clase H100 (80 GB), A100 (80 GB) o similares; no cabe en GPUs de consumo como RTX 4090 (24 GB) sin offload agresivo a CPU.
+- Opciones de despliegue: ExLlamaV3 es la libreria objetivo (formato EXL3); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
+- Nota operativa: el autor reporta que el offload a CPU funciona a partir del commit `0f62eed` de exllamav3; en versiones anteriores el modelo producia salidas incoherentes.
 
 ## Comparativa con modelos similares
 
-La comparacion mas directa es dentro de la propia familia MiMo y con los modelos frontera citados en la tabla de evaluacion. Los datos de parametros y contexto de los modelos de terceros no se detallan en la informacion disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Resultado destacado |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Pro-RL (4,04 bpw EXL3) | 1,02 T totales / 42 B activos segun model card; 260,2 B segun safetensors del repo | 1 M | MIT | Hugging Face (repo de MikeRoz, 0 descargas) | Sin benchmarks propios de la cuantizacion |
-| MiMo-V2.6-Pro-RL (original) | 1,02 T / 42 B activos | 1 M | MIT | Hugging Face y ModelScope (XiaomiMiMo) | DeepSWE v1.1 71,9; Toolathlon-Verified 76,9; OSWorld-Verified 82,0 |
-| MiMo-V2.6-Flash-RL | no disponible | no disponible | MIT (segun repositorio de la familia) | Hugging Face y ModelScope | DeepSWE v1.1 67,9; Terminal Bench 2.1 87,6; Terminal Bench 4.0 28,8 |
-| MiMo-V2.5-Pro | no disponible | no disponible | no disponible | Hugging Face | DeepSWE v1.1 19,0; AutomationBench 16,0; Terminal Bench 4.0 1,5 |
-| Claude Opus 5 | no disponible | no disponible | propietaria | API comercial | DeepSWE v1.1 74,0; ProgramBench 37,0; GDPval-AA 2.1 1708 |
-| GPT-5.6 Sol | no disponible | no disponible | propietaria | API comercial | DeepSWE v1.1 73,0; GDPval-AA 2.1 1588; OSWorld-Verified 83,0 |
+| MiMo-V2.6-Pro-RL-4.04bpw-h8-exl3 (este) | 260,2 mil millones en checkpoint; 1,02 billones totales / 42 mil millones activos en el base | 1.000.000 | MIT | EXL3 safetensors | Hugging Face, 38 descargas |
+| MiMo-V2.6-Pro-MOPD-2.53bpw-h6-exl3 | Mismo base, cuantizado a 2,53 bpw | 1.000.000 | MIT | EXL3 safetensors | Hugging Face, mismo autor |
+| MiMo-V2.6-Pro-MOPD (base) | 1,02 billones totales / 42 mil millones activos | 1.000.000 | MIT | safetensors | Hugging Face, XiaomiMiMo |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamano sin resolver: los metadatos de safetensors indican 260.208.587.136 parametros, mientras que la model card del modelo base declara 1,02 T y el tamano del repositorio (520,6 GB) encaja con ~1,02 T a 4,04 bpw. Hay que verificar el recuento real antes de dimensionar hardware.
-- Sin validacion comunitaria: el repositorio acumula 0 descargas y 0 likes, y no hay resultados de benchmarks publicados para esta cuantizacion concreta. Se desconoce la degradacion introducida por los 4,04 bpw frente al modelo original.
-- Alcance limitado de idiomas: solo ingles y chino. El rendimiento en castellano no esta documentado y no deberia asumirse.
-- Riesgo de alucinacion: es un modelo de lenguaje generativo; las tareas agenticas con ejecucion de herramientas amplifican el impacto de un error, por lo que conviene mantener verificacion y limites de accion.
-- Licencia: el repositorio declara MIT, pero se trata de una cuantizacion de terceros sobre un modelo de Xiaomi. Conviene confirmar los terminos del modelo base y las obligaciones de atribucion antes de un uso comercial.
-- Dependencia de software: EXL3 obliga a ExLlamaV3 o TabbyAPI; no hay ruta directa a vLLM, llama.cpp, Ollama ni TGI sin reconversion.
-- Requisitos de `custom_code`: la carga implica ejecutar codigo remoto, lo que exige revisar el repositorio antes de desplegarlo en entornos sensibles.
-- Coste de contexto: aunque la ventana es de 1M tokens, la cache KV a esa longitud puede ser prohibitiva en memoria y encarecer mucho la inferencia; no se publican cifras.
-- Datos de evaluacion incompletos: la tabla de benchmarks disponible se corta en el bloque de ciberseguridad y no incluye referencias clasicas como MMLU, GSM8K o HumanEval.
-- Sesgos: no se documenta ninguna evaluacion de sesgos, toxicidad o seguridad alineada mas alla de las menciones cualitativas al endurecimiento de entornos durante el RL.
-- Comparaciones con modelos propietarios: los valores de Claude Opus 5, GPT-5.6 Sol y Claude Fable 5 provienen de la model card del autor del modelo base y no se han verificado de forma independiente.
+- El autor advierte de que versiones anteriores de esta cuantizacion producian salidas incoherentes; solo la version actual, a partir del commit `0f62eed` de exllamav3, funciona correctamente con offload a CPU.
+- El modelo solo soporta ingles y chino de forma declarada; el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
+- La repeticion de llamadas a herramientas esta mitigada, pero la model card no cuantifica la tasa residual de repeticion en el texto extractado.
+- Requiere la libreria exllamav3 y un commit concreto; no es compatible con otros runners sin conversion adicional.
+- El checkpoint cuantizado ocupa 485,151 GiB, lo que exige infraestructura de GPU de gama alta o configuraciones de offload con impacto en latencia.
+- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base y de los datos de entrenamiento antes de un uso comercial a gran escala.
+- El repositorio tiene muy pocas descargas y ningun like, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/MikeRoz/MiMo-V2.6-Pro-RL-4.04bpw-h8-exl3
-- Modelo base en Hugging Face: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
-- Modelo base en ModelScope: https://www.modelscope.cn/models/XiaomiMiMo/MiMo-V2.6-Pro-RL
-- Variante Flash en Hugging Face: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL
-- Variante Flash en ModelScope: https://www.modelscope.cn/models/XiaomiMiMo/MiMo-V2.6-Flash-RL
-- Blog de la serie: https://mimo.xiaomi.com/mimo-v2-6
-- Informe tecnico (PDF): https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/blob/main/MiMo_V2_6_technical_report.pdf
-- Repositorio GitHub del proyecto MiMo: https://github.com/XiaomiMiMo/MiMo
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/MikeRoz/MiMo-V2.6-Pro-RL-4.04bpw-h8-exl3
+- Modelo base MiMo-V2.6-Pro-MOPD: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-MOPD
+- Modelo MiMo-V2.6-Pro-RL: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
+- Variante 2,53 bpw h6: https://huggingface.co/MikeRoz/MiMo-V2.6-Pro-MOPD-2.53bpw-h6-exl3
+- Blog de Xiaomi MiMo V2.6: https://mimo.xiaomi.com/mimo-v2-6
+- Blog tecnico sobre repeticion de llamadas a herramientas: https://mimo.xiaomi.com/blog/mimo-v2-6-tool-call-repetition
 - Plataforma API de Xiaomi MiMo: https://platform.xiaomimimo.com
-- Estudio web de Xiaomi MiMo: https://aistudio.xiaomimimo.com
-- Aplicacion de escritorio: https://mimo.xiaomimimo.com/desktop/
+- Xiaomi MiMo Studio: https://aistudio.xiaomimimo.com
+- Xiaomi MiMo Desktop: https://mimo.xiaomimimo.com/desktop/
+- Informe tecnico (PDF): https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/blob/main/MiMo_V2_6_technical_report.pdf
+- Repositorio GitHub de MiMo: https://github.com/XiaomiMiMo/MiMo
 - Discord: https://discord.gg/kKC2kNnQEX
-- Telegram: https://t.me/+3T-I0pekOVIyNDBl
+- Telegram: https://t.me/+T-I0pekOVIyNDBl
 - Reddit: https://www.reddit.com/r/XiaomiMiMo_Official/
-- Grupo de WeChat: https://huggingface.co/XiaomiMiMo/MiMo-V2.5-Pro/blob/main/assets/wechat.jpg
-
-Nota sobre la busqueda web: los resultados proporcionados corresponden a medios generalistas (Le Figaro) y no aportan informacion tecnica relevante sobre el modelo, por lo que no se han utilizado como fuente.

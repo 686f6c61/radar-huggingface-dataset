@@ -49,31 +49,5 @@
   "renamed_to": "rishanthrajendhran/IdeaLens-ModernBERT-L",
   "renamed_at": "2026-11-17T09:21:17.660Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "rishanthrajendhran/ideadet-modernbert-391k-outline · Hugging Face",
-      "url": "https://huggingface.co/rishanthrajendhran/ideadet-modernbert-391k-outline",
-      "snippet": "ideadet-modernbert-391k-outline Idea-level AI-text detector. Answers whose ideas a document contains, not who typed the sentences: a document whose ideas are a person&#x27;s is labelled human however much of the surface an AI produced."
-    },
-    {
-      "title": "rishanthrajendhran (Rishanth Rajendhran) - Hugging Face",
-      "url": "https://huggingface.co/rishanthrajendhran",
-      "snippet": "rishanthrajendhran Follow 0 followers · 1 following https://rishanthrajendhran.github.io/ rishanthrajendh rishanthrajendhran"
-    },
-    {
-      "title": "Rishanth Rajendhran",
-      "url": "https://rishanthrajendhran.github.io/",
-      "snippet": "My research focuses on analysing and improving generations by large language models, particularly long-context reasoning, factuality, and reinforcement learning from human/AI feedback."
-    },
-    {
-      "title": "RishanthRajendhran (Rishanth Rajendhran) · GitHub",
-      "url": "https://github.com/RishanthRajendhran/",
-      "snippet": "RishanthRajendhran has 44 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "Answer.AI · GitHub",
-      "url": "https://github.com/AnswerDotAI",
-      "snippet": "Answer.AI has 250 repositories available. Follow their code on GitHub."
-    }
-  ]
+  "sources": []
 }

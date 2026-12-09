@@ -5,7 +5,7 @@
   "author": "AMAImedia",
   "url": "https://huggingface.co/AMAImedia/NOESIS-Ling3.2-124B-A5.5B-ALPHA4-A4P2-A4R1",
   "created_at": "2026-12-04T05:36:21.000Z",
-  "updated_at": "2026-12-06T09:20:24.000Z",
+  "updated_at": "2026-12-08T07:02:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

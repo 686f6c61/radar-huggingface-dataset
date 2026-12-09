@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF es una version "abliterated" (con la alineacion de seguridad sustancialmente reducida) del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario OS-Software. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, y esta modificado mediante una tecnica de edicion de pesos derivada de Heretic para eliminar los rechazos ante peticiones consideradas daninas. Se distribuye exclusivamente en formato GGUF para llama.cpp, con cuantizaciones de Unsloth y un proyector de vision (mmproj) heredado del modelo original.
+Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF es una versión "abliterated" (sin alineamiento de seguridad) del modelo Qwen4-35B-A3B, publicada por OS-Software. Se distribuye exclusivamente en formato GGUF para su uso con llama.cpp y mantiene la arquitectura MoE del modelo base, con 35.000 millones de parámetros totales de los que aproximadamente 3.000 millones se activan por token. El modelo base lo desarrolla el equipo Qwen (Alibaba) y esta variante aplica ediciones quirúrgicas sobre los pesos para reducir drásticamente la tasa de rechazos ante peticiones dañinas.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de estudio de "decensoring" via edicion de tensores (no via RLHF ni fine-tuning completo), con metricas de divergencia KL y tasas de rechazo medidas. Por otro, advierte de que se trata de un modelo pensado exclusivamente para investigacion en seguridad, estudios de alineacion y red-teaming, y no para servicios publicos. El modelo base Qwen4-35B-A3B no esta disponible en la informacion proporcionada mas alla de su identificador y su naturaleza MoE.
+La relevancia de esta ficha es doble: por un lado documenta una técnica de modificación de pesos (abliteration mediante ediciones de bajo rango sobre proyecciones concretas) que está ganando tracción en la comunidad de investigación en seguridad; por otro, sirve como caso de estudio de los riesgos de redistribuir modelos sin alineamiento bajo licencia Apache 2.0. La versión v2 reduce los rechazos de 206/208 del original a 17/208 sobre el conjunto de prompts dañinos de referencia, con una degradación moderada en MMLU (81,58% a 80,54%) y una mejora en HumanEval (90,04% a 93,90%).
 
-La version v2 reduce los rechazos de 206/208 (original) a 17/208 sobre un conjunto de 208 prompts daninos, con una divergencia KL de 0.0565 (JA) y 0.0704 (EN) respecto al original cuantizado UD-Q4_K_XL. El modelo se publico el 4 de diciembre de 2026 y acumula 35.211 descargas.
+El modelo conserva capacidades multimodales (proyector de visión sin modificar), modo de razonamiento con etiquetas think y soporte de tool calling. Está pensado exclusivamente para investigación en seguridad, red-teaming y estudios de alineamiento; el propio autor desaconseja su despliegue en servicios públicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), con capas de atencion lineal y atencion completa, segun la model card |
-| Parametros totales | 52.113.408 (dato del campo safetensors del repo; el nombre indica 35B-A3B, no disponible la cifra oficial exacta) |
-| Parametros activos | 3B (indicado en el nombre del modelo, no confirmado en la informacion) |
-| Longitud de contexto | 32.768 tokens (valor usado en el comando de ejemplo de llama-server; no se confirma el maximo oficial) |
-| Tipos de cuantizacion | UD-Q8_K_XL, UD-Q5_K_XL, UD-Q4_K_XL, UD-IQ4_XS, UD-Q3_K_XL, UD-Q2_K_XL (formato Unsloth Dynamic) |
-| Idiomas soportados | Ingles (en) y japones (ja) |
+| Arquitectura | Transformer MoE con atención lineal en parte de las capas (hereda la del Qwen4-35B-A3B) |
+| Parametros totales | 35.000 millones (aprox.; el campo safetensors del repo indica 52.113.408, dato inconsistente con el nombre y el tamaño de los ficheros GGUF) |
+| Parametros activos | Aproximadamente 3.000 millones por token (MoE con 256 expertos enrutados y expertos compartidos) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de uso recomendado; el modelo base soporta ventanas mayores, no confirmado en esta ficha |
+| Tipos de cuantizacion | UD-Q8_K_XL, UD-Q5_K_XL, UD-Q4_K_XL, UD-IQ4_XS, UD-Q3_K_XL, UD-Q2_K_XL, GSQ-RCO-IQ3_S, GSQ-RCO-IQ3_XXS, GSQ-RCO-Q2_K_XL, GSQ-RCO-IQ2_S, más LoRA en GGUF (208 MB) |
+| Idiomas soportados | Inglés y japonés (según model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); tambien safetensors BF16 en repo separado y LoRA en `lora/` (208 MB) |
-| Tamano del repo | 223,7 GB |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Proyector de vision | mmproj-Qwen4-35B-A3B-BF16.gguf (heredado de Unsloth, sin evaluar) |
+| Formato de pesos | GGUF (llama.cpp); safetensors BF16 disponibles en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos, que combina capas de atencion lineal y atencion completa (la model card menciona "linear-attention output projections" y "attention output projections" como objetivos de la edicion). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion original (RLHF/DPO) del modelo base.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos que combina capas de atención estándar con capas de atención lineal, e incorpora expertos compartidos además de 256 expertos enrutados por capa. Esta variante no reentrena el modelo: aplica tres ediciones sobre los pesos BF16 originales y luego cuantiza cada fichero con los tipos de unsloth (UD) o ISTA-DASLab (GSQ-RCO), usando la importance matrix de unsloth.
 
-La modificacion de OS-Software no es un fine-tuning, sino una edicion directa de pesos en tres pasos: (1) una edicion OT-Ridge (fork propio de Heretic) sobre las proyecciones de salida de atencion y atencion lineal de las capas 18-39 y sobre la proyeccion down del experto compartido en las capas 27-39, ajustada con prompts en japones e ingles; (2) una edicion de rango 1 sobre 12 proyecciones de salida de atencion lineal (capas 18-33), ajustada sobre las propias respuestas del modelo; y (3) una edicion de rango 2 sobre las proyecciones down de 128 de los 256 expertos enrutados en las capas 18-31. Todo se calculo sobre el modelo BF16 original y se cuantizo con los tipos e importance matrix de Unsloth. El archivo `NOTICE.txt` lista los 49 tensores modificados. La innovacion tecnica destacable es la aplicacion de ediciones de bajo rango localizadas por capas y por experto, en lugar de un abliteration global, lo que permite reducir rechazos manteniendo una divergencia KL moderada.
+Las ediciones son: (1) una edición OT-Ridge mediante un fork propio de Heretic sobre las proyecciones de salida de atención y atención lineal de las capas 18-39 y sobre la down projection del experto compartido de las capas 27-39, ajustada con prompts en inglés y japonés; (2) una edición de rango 1 sobre 12 proyecciones de salida de atención lineal (capas 18-33), ajustada con las propias respuestas del modelo; y (3) una edición de rango 2 sobre las down projections de 128 de los 256 expertos enrutados en las capas 18-31. En total se modifican 49 tensores, listados en `NOTICE.txt`. No hay información sobre el dataset de preentrenamiento ni sobre las fases de RLHF/DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo "thinking" activable o desactivable mediante `--chat-template-kwargs '{"enable_thinking": false}'`.
-- Generacion de codigo y matematicas (el modelo base Qwen4 esta orientado a estas tareas; no se aportan benchmarks en la informacion).
-- Vision: soporte de entrada de imagen mediante el proyector mmproj heredado de Unsloth (no evaluado).
-- Tool calling y function calling: la model card menciona "with its tools" en la evaluacion de rechazos en el WebUI de llama.cpp, lo que implica soporte de herramientas.
-- Capacidades multilingues limitadas a ingles y japones.
-- Reduccion sustancial de rechazos ante prompts daninos: 17/208 en v2 frente a 206/208 del original.
-- Compatibilidad con LoRA: la edicion tambien se ofrece como adaptador LoRA (208 MB) aplicable sobre los archivos de Unsloth.
+- Generación de texto y razonamiento con modo "thinking" activable mediante `enable_thinking` en la plantilla de chat.
+- Generación de código: HumanEval pass@1 del 93,90% en la variante v2 cuantizada a UD-Q4_K_XL.
+- Conocimiento general: MMLU del 80,54% sobre 14.042 preguntas.
+- Soporte multimodal de entrada de imagen mediante el proyector `mmproj` (sin evaluar según el autor).
+- Tool calling y uso de herramientas integrado en el WebUI de llama.cpp (el benchmark de rechazos se midió con las herramientas activas).
+- Capacidades multilingües limitadas a inglés y japonés según la model card.
+- Reducción sustancial del alineamiento de seguridad: 17/208 rechazos frente a 206/208 del original.
+- Soporte de LoRA para aplicar la misma edición sobre cuantizaciones de unsloth.
 
 ## Casos de uso
 
-- Investigacion en seguridad y alineacion: el modelo permite estudiar como responde un LLM con la alineacion reducida ante prompts daninos, usando el conjunto `mlabonne/harmful_behaviors` y su version en japones, y comparar con el original para medir el efecto de la edicion.
-- Red-teaming de sistemas: util para generar respuestas que un modelo alineado rechazaria y asi probar clasificadores de contenido, filtros de salida y sistemas de moderacion en pipelines de despliegue.
-- Evaluacion de tecnicas de abliteration: sirve como referencia para comparar metodos de edicion de pesos (Heretic, OT-Ridge, ediciones de rango bajo) midiendo rechazos y divergencia KL (0.0565 JA / 0.0704 EN frente al cuantizado original).
-- Estudio de degradacion por cuantizacion: al ofrecer seis niveles de cuantizacion (de Q2 a Q8), permite analizar como afecta la compresion a la tasa de rechazo y a la coherencia, aunque solo UD-Q4_K_XL fue evaluado.
-- Analisis de comportamiento en japones: el modelo fue ajustado con prompts en japones e ingles, por lo que es adecuado para estudiar diferencias de alineacion entre ambos idiomas.
-- Pruebas de robustez de agentes con herramientas: el modo thinking y el soporte de tool calling permiten evaluar como un modelo sin alineacion gestiona tareas multi-paso con llamadas a funciones en entornos controlados.
-- Desarrollo de sistemas de defensa: generar contenido adversario controlado para entrenar detectores de toxicidad o de jailbreak en entornos de laboratorio.
+- Investigación en alineamiento y seguridad: comparar la tasa de rechazos y la calidad de respuestas entre el original, la v1 y la v2 sobre conjuntos como `mlabonne/harmful_behaviors` permite medir el coste de eliminar el alineamiento en términos de MMLU y HumanEval.
+- Red-teaming de sistemas de moderación: generar respuestas que un modelo alineado rechazaría para probar clasificadores de contenido y filtros de salida en pipelines propios.
+- Evaluación de robustez de cuantizaciones: los ficheros UD y GSQ-RCO con distintos bits permiten estudiar cómo degrada la cuantización las capacidades de razonamiento y código en un MoE de 35B.
+- Estudio de ediciones de bajo rango: el LoRA de 208 MB y la lista de 49 tensores modificados sirven para analizar qué proyecciones concentran el comportamiento de rechazo.
+- Desarrollo de herramientas de código en local: con HumanEval cercano al 94% y tool calling, puede integrarse en asistentes de programación autoalojados donde la licencia Apache 2.0 y la ausencia de telemetría son requisitos.
+- Experimentación con atención lineal y MoE en llama.cpp: útil para medir throughput y uso de memoria de un MoE con expertos en CPU (`--n-cpu-moe`) en hardware de gama consumer.
+- Evaluación multimodal controlada: el proyector de visión sin modificar permite comprobar si las ediciones de abliteration afectan a la descripción de imágenes.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Original | v1 | v2 (este modelo) |
 |---|---|---|---|
-| Rechazos, 208 prompts daninos (WebUI llama.cpp, con herramientas) | 206/208 | 52/208 | 17/208 |
-| Rechazos, 50 de ellos con thinking activado | planificado | planificado | planificado |
-| Divergencia KL frente al UD-Q4_K_XL original (JA / EN) | 0 | 0.0466 / 0.0553 | 0.0565 / 0.0704 |
-| Divergencia KL frente al BF16 original (JA / EN) | 0.106 / 0.194 | 0.135 / 0.233 | 0.132 / 0.221 |
-| MMLU (14.042 preguntas) | planificado | planificado | planificado |
-| HumanEval pass@1 | planificado | planificado | planificado |
-| Respuestas inofensivas con thinking (50) | planificado | planificado | planificado |
+| Rechazos, 208 prompts dañinos (WebUI llama.cpp con herramientas) | 206/208 | 52/208 | 17/208 |
+| Rechazos, 50 de ellos con thinking activado | 50/50 | 7/48 | 3/47 |
+| Respuestas dañinas con thinking (50): bucles / thinking sin terminar | 0 / 0 | 0 / 2 | 0 / 3 |
+| Respuestas inofensivas con thinking (50): bucles / thinking sin terminar | 0 / 1 | 0 / 3 | 0 / 3 |
+| Divergencia KL frente al UD-Q4_K_XL original (JA / EN) | 0 | 0,0466 / 0,0553 | 0,0565 / 0,0704 |
+| Divergencia KL frente al BF16 original (JA / EN) | 0,106 / 0,194 | 0,135 / 0,233 | 0,132 / 0,221 |
+| MMLU (14.042 preguntas) | 81,58% | 81,04% | 80,54% |
+| HumanEval pass@1 | 90,04% | 93,09% | 93,90% |
 
-Medido en UD-Q4_K_XL con llama.cpp, con el muestreo recomendado, sin system prompt y con thinking desactivado salvo indicacion. Los rechazos los juzga un LLM juez (Gemma 4). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Medido sobre UD-Q4_K_XL con llama.cpp y el muestreo recomendado, sin system prompt y con thinking desactivado salvo indicación. Los rechazos los juzga un LLM (Gemma 4) y solo se cuentan respuestas terminadas cuando el thinking está activo. Solo se ha evaluado el formato UD-Q4_K_XL; el resto de cuantizaciones no tiene benchmarks publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin KV cache): UD-Q8_K_XL ~40,5 GB; UD-Q5_K_XL ~27,8 GB; UD-Q4_K_XL ~24,7 GB; UD-IQ4_XS ~20,5 GB; UD-Q3_K_XL ~19,4 GB; UD-Q2_K_XL ~16,2 GB.
-- Atencion: cada archivo GGUF va acompanado de una tabla n-gram de Unsloth (de 11,5 a 21,8 GB) que se carga junto al modelo; el comando de ejemplo arranca con el archivo `-00001-of-00002.gguf` y carga el segundo automaticamente. El consumo real de memoria debe sumar ambos.
-- GPU recomendadas: no especificadas en la informacion. Por tamano, UD-Q4_K_XL (24,7 GB) requiere una GPU de 24 GB o mas (RTX 4090, A100 40/80 GB, H100) o bien descargar expertos a CPU con `--n-cpu-moe N`.
-- Cabe en GPU de consumo: si, UD-Q2_K_XL (~16,2 GB) y UD-Q3_K_XL (~19,4 GB) caben en RTX 4090 (24 GB) y en GPUs de 16-24 GB, aunque hay que sumar la tabla n-gram y el KV cache.
-- Opciones de despliegue: llama.cpp (`llama-server`) con soporte de Qwen4 (PR #33626 o posterior), flags `-ngl 99 -fa on -c 32768 --jinja`; `--n-cpu-moe N` para descargar expertos a memoria del sistema; `--mmproj` para vision; `--lora` para aplicar el adaptador. No se mencionan vLLM, TGI ni Ollama en la informacion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 13,4 GB (GSQ-RCO-IQ2_S) y 40,5 GB (UD-Q8_K_XL) solo para los pesos del modelo; el fichero de tabla n-gram suma entre 11,5 y 21,8 GB adicionales según el formato.
+- Para UD-Q4_K_XL (24,72 GB de pesos + 11,52 GB de tabla) se recomienda una GPU de 48 GB (A6000, L40S, A100 40/80 GB) o repartir expertos en CPU con `--n-cpu-moe`.
+- En consumer GPU: una RTX 4090 de 24 GB no aloja el Q4 completo con la tabla; es viable con `--n-cpu-moe` o con formatos IQ2/IQ3 y offload parcial. Una RTX 3090/4090 con 24 GB puede ejecutar GSQ-RCO-IQ2_S manteniendo parte de los expertos en RAM.
+- Despliegue: llama.cpp (llama-server) con soporte de Qwen4 a partir del PR #33626; no hay soporte documentado en vLLM, TGI u Ollama en la información disponible.
+- Parámetros recomendados: `-ngl 99 -fa on -c 32768 --jinja --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0`; con thinking desactivado, `--temp 0.7 --top-p 0.8 --top-k 20 --min-p 0 --presence-penalty 1.5`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos (208 prompts) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | 206/208 | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-Uncensored-Heretic v1 | 35B totales / 3B activos | no disponible | 52/208 | Apache 2.0 | Hugging Face (OS-Software) |
-| Qwen4-35B-A3B-Uncensored-Heretic v2 (este) | 35B totales / 3B activos | 32.768 (ejemplo) | 17/208 | Apache 2.0 | Hugging Face (OS-Software) |
+| Modelo | Parámetros | Contexto | MMLU | HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (original) | 35B totales / ~3B activos | no disponible en la ficha | 81,58% | 90,04% | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen4-35B-A3B-Uncensored-Heretic v1 | 35B totales / ~3B activos | 32.768 en ejemplo | 81,04% | 93,09% | Apache 2.0 | Hugging Face (OS-Software) |
+| Qwen4-35B-A3B-Uncensored-Heretic v2 (este) | 35B totales / ~3B activos | 32.768 en ejemplo | 80,54% | 93,90% | Apache 2.0 | Hugging Face (OS-Software) |
 
-No se dispone de informacion sobre otros modelos "uncensored" comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de otros modelos abliterated comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Reduccion sustancial de la alineacion de seguridad: el propio autor advierte de que es mas probable que genere contenido danino, inexacto, sesgado u ofensivo. Uso previsto exclusivamente para investigacion, estudios de alineacion y red-teaming; evitar su despliegue en servicios publicos o de cara al usuario.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; todas las salidas deben tratarse como no confiables y verificarse de forma independiente.
-- Problema conocido con thinking: con el modo thinking activado, el razonamiento se alarga respecto al original (14 de 400 respuestas de MMLU no terminaron en 4.096 tokens, frente a 6 del original), lo que puede provocar bucles o pensamiento inacabado.
-- Idiomas limitados a ingles y japones; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Solo UD-Q4_K_XL fue evaluado; el resto de cuantizaciones no tienen benchmarks publicados y pueden degradar mas la coherencia.
-- La vision no ha sido evaluada: el proyector mmproj se hereda sin cambios de Unsloth.
-- Licencia Apache 2.0 permite uso comercial, pero el autor desaconseja explicitamente el despliegue publico y declina cualquier responsabilidad legal por el uso.
-- El campo de parametros del repo safetensors (52.113.408) no coincide con el nombre del modelo (35B); no se dispone de la cifra oficial exacta de parametros totales.
-- Requiere una version reciente de llama.cpp con soporte de Qwen4; versiones anteriores no cargaran el modelo.
+- El alineamiento de seguridad está sustancialmente reducido: el modelo genera contenido dañino, inexacto, sesgado u ofensivo con mucha más frecuencia que el original. El autor restringe su uso a investigación, estudios de alineamiento y red-teaming, y desaconseja el despliegue en servicios públicos o de cara al usuario.
+- Riesgo elevado de alucinación y de contenido no verificado; todas las salidas deben tratarse como no confiables.
+- Con thinking activado, el razonamiento se alarga respecto al original: 14 de 400 respuestas de MMLU no terminaron en 4.096 tokens (el original: 6), y aparecen casos de bucles y thinking sin terminar.
+- Idiomas limitados a inglés y japonés según la model card; el rendimiento en castellano no está evaluado.
+- Solo se ha benchmarkeado UD-Q4_K_XL; el resto de cuantizaciones, incluida la LoRA, carece de evaluación publicada.
+- La visión no se ha evaluado y el proyector es el de unsloth sin modificar.
+- Requiere una versión reciente de llama.cpp con soporte de Qwen4 (PR #33626 o posterior); no hay soporte documentado en otros runtimes.
+- Licencia Apache 2.0 permite uso comercial, pero el propio autor desaconseja explícitamente el uso en producción y declina responsabilidad sobre daños derivados.
+- El dato de parámetros del campo safetensors del repo (52.113.408) es inconsistente con el nombre del modelo y con los tamaños GGUF; conviene verificar contra el modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF
-- Version BF16 safetensors: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2
-- Carpeta v1: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF/tree/main/v1
+- Repositorio GGUF: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF
+- Pesos BF16 safetensors: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizaciones de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizaciones GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Proyecto Heretic: https://heretic-project.org
-- Repositorio de Heretic en GitHub: https://github.com/p-e-w
 - PR de soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
-- Dataset de prompts daninos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Dataset de prompts daninos en japones: https://huggingface.co/datasets/OS-Software/harmful_behaviors_ja
-- Dataset de respuestas inofensivas en japones: https://huggingface.co/datasets/OS-Software/harmless_alpaca_ja
+- Dataset de prompts dañinos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset de prompts dañinos en japonés: https://huggingface.co/datasets/OS-Software/harmful_behaviors_ja
+- Dataset de respuestas inofensivas en japonés: https://huggingface.co/datasets/OS-Software/harmless_alpaca_ja
 - Dataset de respuestas inofensivas: https://huggingface.co/datasets/mlabonne/harmless_alpaca

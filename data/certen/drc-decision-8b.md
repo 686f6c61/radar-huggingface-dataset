@@ -2,92 +2,101 @@
 
 ## Resumen
 
-DrC-Decision-8B es un checkpoint de decisión neuro-simbólico publicado por el usuario certen en Hugging Face. Se construye sobre el modelo base `mlx-community/Qwen3-8B-4bit` y está diseñado específicamente para ejecutarse en Apple Silicon mediante la librería MLX. Su propósito no es la generación de texto libre, sino la selección calibrada de opciones dentro de conjuntos de acciones de aridad variable, con cumplimiento estricto de restricciones duras y capacidad de abstención segura cuando falta información.
+DrC-Decision-8B es un modelo neuro-simbólico de toma de decisiones desarrollado por certen, diseñado específicamente para ejecutarse sobre Apple Silicon mediante el framework MLX. A diferencia de los LLM generativos convencionales, este checkpoint no produce texto libre de forma autónoma: se apoya en `mlx-community/Qwen3-8B-4bit` como codificador de estados en lenguaje natural y añade una capa simbólica de decisión que mapea estados operativos estructurados o textuales a opciones discretas calibradas o a una abstención segura. El modelo base Qwen3-8B aporta la arquitectura transformer subyacente, mientras que el componente DrC implementa la lógica de satisfacción de restricciones.
 
-El modelo combina dos modos de funcionamiento: por un lado, evalúa estados de decisión estructurados directamente, sin invocar el backbone lingüístico, con latencias declaradas por el autor en el rango de submilisegundo; por otro, codifica estados operacionales en lenguaje natural a través del backbone Qwen3-8B-4bit, que permanece congelado durante el proceso de decisión, preservando probabilidades calibradas. Esta arquitectura híbrida lo sitúa en la intersección entre los modelos de clasificación y los sistemas de toma de decisiones con restricciones.
+La propuesta de valor principal es la latencia: el autor reporta decisiones estructuradas en menos de 1 ms (mediana de 0,53 ms) con una tasa de violación de restricciones del 0,0%, sin invocar generación autorregresiva de tokens. Esto lo posiciona como un componente de enrutamiento y decisión para pipelines de agentes donde la latencia y el cumplimiento estricto de restricciones son críticos.
 
-El modelo es relevante para escenarios de enrutamiento automatizado, gestión de incidentes y sistemas de agentes donde la corrección de la decisión y el respeto de políticas duras importan más que la fluidez textual. La licencia Apache 2.0 facilita su adopción comercial, aunque su dependencia exclusiva de MLX y Apple Silicon limita su despliegue a ese ecosistema de hardware.
+El modelo se publica bajo licencia Apache 2.0, con un tamaño de repositorio de 0,0 GB (pesos en formato compacto DrC, no safetensors estándar de un LLM completo) y un pipeline declarado de clasificación de texto. Es relevante ahora porque aborda un problema práctico de los sistemas agénticos en producción: forzar decisiones que respeten restricciones duras sin depender de la fiabilidad probabilística de un LLM generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Neuro-simbólica sobre backbone transformer Qwen3-8B (congelado); cabeza de decisión sobre estados estructurados |
-| Parametros totales | 8B en el backbone base (Qwen3-8B); parámetros del checkpoint de decisión no disponibles |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (el backbone base es `Qwen3-8B-4bit`); otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponible |
+| Arquitectura | Neuro-simbólica sobre base transformer Qwen3-8B (capa de decisión DrC con satisfacción de restricciones) |
+| Parametros totales | no disponible (el repo ocupa 0,0 GB; el modelo base Qwen3-8B tiene 8B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits en el modelo base (`Qwen3-8B-4bit`); cuantizaciones del checkpoint DrC no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`drc_model.safetensors` + `config.json`) |
-| Libreria | MLX |
-| Pipeline | text-classification |
-| Modelo base | mlx-community/Qwen3-8B-4bit |
-| Plataforma | Apple Silicon (macOS), Python 3.11+ |
+| Formato de pesos | `drc_model.safetensors` + `config.json` (formato compacto DrC, no cargable con `mlx_lm.load`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se describe como un checkpoint neuro-simbólico de decisión. La parte lingüística se apoya en el backbone Qwen3-8B-4bit, que permanece congelado (frozen) y se usa exclusivamente para codificar estados operacionales expresados en lenguaje natural. Sobre esa representación, o directamente sobre estados estructurados sin pasar por el backbone, el modelo realiza una selección de opciones calibrada sobre conjuntos de acciones de aridad variable. La innovación principal es la separación entre el codificador lingüístico y la lógica de decisión, lo que permite decisiones estructuradas sin coste de inferencia del LLM.
+El modelo combina un componente simbólico de decisión (DrC) con el LLM Qwen3-8B cuantizado a 4 bits como codificador de estados en lenguaje natural. La capa DrC evalúa estados estructurados directamente sin generación autorregresiva, aplicando restricciones explícitas de acciones prohibidas y devolviendo una opción discreta calibrada o una abstención cuando no hay evidencia suficiente para decidir. Los pesos del modelo base de lenguaje permanecen intactos según el autor; el ajuste se concentra en el módulo de decisión.
 
-El autor declara soporte para enmascaramiento explícito de acciones prohibidas (hard-constraint compliance) y abstención calibrada ante evidencia incompleta o contradictoria. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. Tampoco se detalla el mecanismo exacto de calibración ni la arquitectura interna de la cabeza de decisión.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se emplearon técnicas de RLHF o DPO. El checkpoint requiere el runtime DrC propietario y no es cargable como LLM de generación de texto estándar con `mlx_lm.load`. La innovación técnica destacable es la separación entre codificación semántica (delegada al LLM) y decisión (resuelta simbólicamente con verificación de restricciones), lo que permite latencias sub-milisegundo y una tasa de violación de restricciones declarada del 0,0%.
 
 ## Capacidades
 
-- Selección calibrada de opciones sobre conjuntos de acciones de aridad variable.
-- Decisiones estructuradas de latencia submilisegundo sin invocar el backbone lingüístico.
-- Codificación de estados operacionales en lenguaje natural mediante el backbone Qwen3-8B-4bit congelado.
-- Cumplimiento de restricciones duras mediante enmascaramiento explícito de acciones prohibidas.
-- Abstención segura y calibrada ante información incompleta o conflictiva.
-- Clasificación de texto (pipeline declarado: text-classification).
-- No se documentan capacidades de generación libre, tool calling, agentes multi-paso, visión, audio ni modo thinking.
+- Toma de decisiones estructuradas en menos de 1 ms sin generación autoregresiva.
+- Codificación de estados en lenguaje natural mediante Qwen3-8B-4bit para decisiones sobre texto libre.
+- Cumplimiento estricto de restricciones: exclusión explícita de acciones prohibidas.
+- Abstención segura cuando falta evidencia decisiva.
+- Enrutamiento de flujos de trabajo (workflow routing) con restricciones no vistas previamente.
+- Deducción de restricciones en problemas tipo Sudoku 9x9.
+- Estrategia por turnos con minimización de arrepentimiento táctico.
+- Clasificación de texto (pipeline declarado en Hugging Face).
+- No soporta tool calling ni function calling de forma nativa según la información disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de incidentes en producción: dado un contexto con severidad y estado de cumplimiento, el modelo selecciona entre opciones como remediación automática, escalado a tier 2 o escalado a seguridad, respetando acciones prohibidas y ofreciendo confianza calibrada.
-- Despliegue seguro con abstención: ante una solicitud de despliegue con aprobación presente pero verificación de seguridad pendiente, el modelo se abstiene en lugar de adivinar, evitando decisiones prematuras en pipelines de CI/CD.
-- Automatización de políticas de acceso: selección de la acción adecuada (conceder, denegar, escalar) sobre estados estructurados con restricciones duras, sin coste de inferencia del LLM.
-- Triage en sistemas de agentes: como componente de decisión de bajo coste que elige la siguiente acción de un agente entre un conjunto finito, con máscaras de acciones no permitidas.
-- Gestión de respuestas a incidentes de seguridad: enrutamiento hacia escalado de seguridad cuando la política prohíbe la remediación automática, con probabilidades calibradas para auditoría.
-- Clasificación operativa sobre texto libre: uso del backbone congelado para clasificar estados descritos en lenguaje natural en categorías de acción predefinidas, manteniendo la calibración de la cabeza de decisión.
-- Control de calidad en flujos con información parcial: abstención explícita cuando faltan verificaciones obligatorias, útil en procesos regulados donde una decisión incorrecta tiene coste alto.
+- Enrutamiento de incidencias en producción: dado un ticket con severidad y estado de cumplimiento, el modelo selecciona entre opciones como remediación automática, escalado a nivel 2 o escalado a seguridad, respetando acciones prohibidas, con latencia inferior a 1 ms.
+- Verificación de cumplimiento en pipelines de agentes: como guardián previo a la ejecución de acciones, el modelo bloquea decisiones que violen restricciones duras y se abstiene cuando la evidencia es ambigua.
+- Automatización de flujos operativos con reglas duras: selección de la siguiente acción en un proceso con pasos obligatorios y prohibidos, donde un LLM generativo podría alucinar una ruta inválida.
+- Resolución de problemas de satisfacción de restricciones: el rendimiento reportado en Sudoku 9x9 (140/140) sugiere uso en tareas de deducción con reglas combinatorias.
+- Agentes de estrategia por turnos: selección de movimientos en entornos de juego o simulación con objetivo de arrepentimiento mínimo.
+- Clasificación de decisiones en tiempo real sobre Apple Silicon: despliegue local en Macs para sistemas de decisión de baja latencia sin dependencia de GPU dedicada.
+- Prefiltrado de decisiones antes de invocar un LLM mayor: reducir coste y latencia descartando opciones inviables simbólicamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente declara latencias de decisión estructurada en el rango de submilisegundo, sin cifras concretas ni comparaciones con otros modelos.
+| Benchmark | Baseline (Qwen3-8B-4bit / heurística) | DrC-Decision-8B (texto) | DrC-Decision-8B (estructurado) | Tasa de violación | Latencia p50 |
+|---|---|---|---|---|---|
+| Workflow routing, restricciones no vistas (N=144) | 64,6% (stock 8B) | 95,1% | 95,1% | 0,0% | 0,53 ms (estructurado) |
+| Workflow routing, casos límite (N=8) | 62,5% (stock 8B) | 100,0% (8/8) | 100,0% (8/8) | 0,0% | 0,53 ms (estructurado) |
+| Sudoku 9x9, deducción de restricciones (N=140) | 65,0% (stock 8B) | 100,0% (140/140) | 100,0% (140/140) | 0,0% | 0,53 ms (estructurado) |
+| Estrategia por turnos, arrepentimiento táctico (N=62) | 98,4% óptimo (heurística) | — | 100,0% óptimo (0,0000 de arrepentimiento) | 0,0% | 0,53 ms (estructurado) |
+| Estrategia por turnos, torneo round-robin | 1548,2 Elo (heurística) | — | #1 Elo 1654,5 (72,5% WR) | 0,0% | 0,56 ms (estructurado) |
+
+Datos reportados por el autor del modelo en la model card. No se han publicado resultados independientes en la información disponible.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple Silicon (macOS) con Python 3.11 o superior.
-- Dependencias: `mlx`, `safetensors` y, para codificación de texto libre, `mlx-lm` junto con `mlx-community/Qwen3-8B-4bit`.
-- El backbone base está cuantizado a 4 bits, lo que reduce el uso de memoria unificado respecto al modelo en precisión completa; no se especifica la VRAM o memoria unificada exacta necesaria.
-- No es compatible con GPUs NVIDIA (A100, H100, RTX 4090) ni con stacks de despliegue convencionales como vLLM, TGI, llama.cpp u Ollama, al estar empaquetado para MLX.
-- Latencia declarada: submilisegundo para decisiones estructuradas; latencia del modo texto libre no disponible.
-- Throughput no disponible.
+- Diseñado para Apple Silicon con el framework MLX; requiere el runtime DrC específico.
+- El modelo base Qwen3-8B-4bit se carga solo cuando se solicita codificación de texto libre.
+- VRAM/unified memory estimada para el modelo base en 4 bits: aproximadamente 4-5 GB, más overhead del runtime DrC (no cuantificado en la información disponible).
+- GPU recomendadas: Apple Silicon (series M1/M2/M3/M4); no se documenta soporte para A100, H100 o RTX.
+- No se especifica compatibilidad con GPU de consumidor NVIDIA ni con CUDA.
+- Opciones de despliegue: runtime DrC sobre MLX; no compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
+- Latencia declarada: mediana de 0,53-0,56 ms en decisiones estructuradas. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Plataforma |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DrC-Decision-8B | 8B (backbone) | No disponible | Decisión neuro-simbólica con restricciones | Apache 2.0 | MLX / Apple Silicon |
-| Qwen3-8B (base) | 8B | No disponible en esta ficha | LLM generativo generalista | Apache 2.0 | Multiplataforma |
-| Clasificadores BERT-base | ~110M | 512 tokens típico | Clasificación de texto | Apache 2.0 / MIT | Multiplataforma |
+| DrC-Decision-8B | Base 8B (4 bits) + capa DrC | no disponible | Neuro-simbólico, decisión con restricciones | Apache 2.0 | Hugging Face, runtime MLX |
+| Qwen3-8B-4bit (stock) | 8B | no disponible | LLM generativo | Apache 2.0 | Hugging Face, MLX |
+| DrC-ILP-8B (certen) | Base 8B (4 bits) | no disponible | Verificación de restricciones en lenguaje natural | no disponible en la información | Hugging Face |
 
-La comparación directa con alternativas de decisión neuro-simbólica no está disponible en la información proporcionada. Frente a Qwen3-8B, DrC-Decision-8B no busca generación sino selección calibrada con restricciones, y frente a clasificadores BERT, incorpora un backbone de 8B y lógica de abstención y enmascaramiento.
+No se dispone de datos comparativos con otros modelos neuro-simbólicos de decisión en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de Apple Silicon y MLX: no se puede desplegar en GPUs NVIDIA ni en stacks estándar de servidor.
-- El repositorio figura con 0.0 GB y 0 descargas en el momento de la consulta; el checkpoint puede estar incompleto o no disponible para descarga efectiva.
-- No se documentan idiomas soportados, lo que impide garantizar un comportamiento multilingüe fiable.
-- No hay información sobre sesgos, datos de entrenamiento ni evaluación de robustez.
-- Riesgo de alucinación no evaluado en el modo de texto libre; la calibración declarada no está respaldada por benchmarks públicos.
-- La abstención y la calibración dependen de que el estado de entrada esté correctamente estructurado; entradas mal formadas pueden degradar la decisión.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen3-8B-4bit para uso comercial en producción.
-- No apto para generación de texto, razonamiento abierto ni tareas multimodales.
+- No es un LLM de generación de texto: no puede cargarse con `mlx_lm.load` ni usarse para completar texto de forma convencional.
+- Requiere el runtime DrC propietario, lo que limita la portabilidad y añade dependencia de un componente no estándar.
+- Dependencia exclusiva de Apple Silicon y MLX; no hay soporte documentado para CUDA ni GPUs NVIDIA.
+- El rendimiento se ha medido en benchmarks internos del autor; no hay validación independiente.
+- Los benchmarks reportados son de tamaño reducido (N entre 8 y 144), lo que limita la significación estadística.
+- Riesgo de alucinación en la codificación de estados en lenguaje natural delegada al modelo base; la abstención mitiga pero no elimina este riesgo.
+- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime DrC puede imponer condiciones adicionales no especificadas.
+- Tasa de violación del 0,0% reportada solo sobre los conjuntos de evaluación del autor; no garantiza el mismo comportamiento en dominios no vistos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/certen/DrC-Decision-8B
+- Modelo complementario DrC-ILP-8B: https://huggingface.co/certen/DrC-ILP-8B
 - Modelo base: https://huggingface.co/mlx-community/Qwen3-8B-4bit
-- Librería MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm

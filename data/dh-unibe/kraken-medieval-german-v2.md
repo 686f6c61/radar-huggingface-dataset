@@ -2,94 +2,102 @@
 
 ## Resumen
 
-El modelo `dh-unibe/kraken-medieval-german-v2` es un sistema de reconocimiento de texto manuscrito (HTR, por sus siglas en inglés) desarrollado por el Digital Humanities unit de la Universidad de Berna (dh-unibe). Está especializado en la transcripción automática de documentos históricos en alemán medieval y moderno temprano, un dominio donde los sistemas OCR convencionales fallan por la variabilidad caligráfica y la degradación del soporte. Se basa en el motor Kraken, un framework de código abierto para OCR/HTR, y parte del modelo base `kraken-early_modern_german`, al que se le ha realizado un ajuste fino con corpus específicos de manuscritos suizos y alemanes de los siglos XIV a XVII.
+kraken-medieval-german-v2 es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) publicado por dh-unibe (Digital Humanities de la Universidad de Berna) para la librería kraken. No es un modelo de lenguaje: es un reconocedor línea a línea que, dado un recorte de línea de un manuscrito o impreso antiguo, devuelve su transcripción graphemática. Está afinado a partir de CATMuS Medieval, un modelo kraken para manuscritos medievales en francés antiguo y medio, latín, español e italiano.
 
-El modelo resuelve el problema de la transcripción masiva de archivos históricos que, de otro modo, requeriría horas de trabajo manual de paleógrafos. Su relevancia actual radica en la creciente digitalización de fondos archivísticos europeos y en la necesidad de herramientas precisas para corpus con grafías no normalizadas, abreviaturas y estilos de escritura muy diversos. La arquitectura concreta (número de capas, tipo de red neuronal, parámetros totales) no se documenta en la ficha pública, pero al tratarse de un modelo Kraken, emplea típicamente redes convolucionales y recurrentes (CNN + BLSTM) con conexión temporal conexionista (CTC) para la decodificación. El tamaño del repositorio es de 0.0 GB, lo que sugiere que los pesos se sirven desde un almacenamiento externo o que la cuantificación es muy agresiva, aunque este dato no se especifica.
+El modelo se entrena sobre cuatro corpus del proyecto bernés: los *Rats- und Richtebücher* (siglos XV-XVI), el corpus de autores de la correspondencia de Heinrich Bullinger, los cartularios de Königsfelden posteriores a 1500 y los archivos del *Archiv für Agrargeschichte* (AEB, siglos XIV-XVII). El objetivo es la digitalización masiva de fondos manuscritos centroeuropeos con un pipeline clásico de segmentación (blla) más reconocimiento, en lugar de un VLM de página completa.
+
+La relevancia actual es doble: por un lado, ofrece pesos abiertos con licencia MIT para HTR histórica, un nicho donde predominan modelos propietarios o de acceso restringido; por otro, la model card documenta con inusual transparencia un error de registro del modelo base (un identificador equivocado que describía alemán moderno temprano en escritura Kurrent cuando el DOI real corresponde a CATMuS Medieval), corregido en el registro del servicio de entrenamiento en octubre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (framework Kraken, tipicamente CNN + BLSTM + CTC) |
+| Arquitectura | kraken HTR (red neuronal de reconocimiento de línea sobre segmentación blla) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica, es un modelo de imagen a texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | aleman historico (medieval y moderno temprano), segun los corpus de entrenamiento |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio usa la libreria kraken, probablemente archivos .mlmodel o .pt) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada: imagen de línea; sin ventana de tokens) |
+| Tipos de cuantizacion | no disponible (pesos kraken/CoreML; no se documentan variantes GGUF ni int8) |
+| Idiomas soportados | no disponible en la model card; por el corpus de entrenamiento, alemán histórico (siglos XIV-XVII) y latín |
+| Licencia | MIT |
+| Formato de pesos | kraken (repo de 0.0 GB; también etiquetado coreml) |
 
 ## Arquitectura y entrenamiento
 
-Kraken es un motor de OCR/HTR de codigo abierto mantenido por la comunidad mittagessen. Los modelos Kraken suelen combinar una red convolucional para la extraccion de caracteristicas visuales con una capa recurrente bidireccional (BLSTM) que modela secuencias, y una capa de salida CTC que alinea las predicciones con las transcripciones sin necesidad de segmentacion previa a nivel de caracter. El modelo `kraken-medieval-german-v2` parte del checkpoint `kraken-early_modern_german` y se ha ajustado con cuatro datasets publicados por dh-unibe, todos ellos compuestos por imagenes de paginas y sus transcripciones diplomaticas:
+El modelo sigue la arquitectura de kraken: un reconocedor de secuencia sobre recortes de línea, alimentado por la segmentación de línea base (`blla`) que kraken aplica a la imagen de página completa. El modelo nunca ve una página entera como una sola entrada; procesa una línea cada vez. Esto lo diferencia de los fine-tunes de VLM del mismo proyecto (por ejemplo `qwen3vl-german-xix-v2`), donde la página se devuelve fragmentada y se fuerza una llamada por línea.
 
-- `dh-unibe/image-text_rats-und-richtebuecher_xv-xvi`: libros de actas municipales y judiciales de los siglos XV y XVI.
-- `dh-unibe/image-text_bullinger-autoren`: correspondencia y escritos de Heinrich Bullinger y sus corresponsales (reforma suiza).
-- `dh-unibe/image-text_koenigsfelden-charters-post-1500`: documentos notariales del convento de Koenigsfelden posteriores a 1500.
-- `dh-unibe/image-text_aaeb-xiv-xvii`: documentos variados de los siglos XIV a XVII.
-
-El entrenamiento se realizo con el servicio `serving-atr-inference` (repositorio `thodel/serving-atr-inference`) y los pesos publicados corresponden al mejor checkpoint de validacion, no al ultimo epoch. La evaluacion se hizo sobre un split de validacion propio, con particion a nivel de pagina y semilla fija (partition=0.9, seed=42), de modo que ninguna pagina contribuye lineas a ambos lados del split. No se han publicado metricas numericas (CER, WER) en la model card.
+El ajuste fino parte de CATMuS Medieval (Pinche y Clérice, 2025; DOI 10.5281/zenodo.15030337), un modelo kraken para manuscritos medievales en francés antiguo y medio, latín, español e italiano con transcripciones graphemáticas. Los datos de entrenamiento provienen de cuatro datasets de dh-unibe, con proyectos nominales por volumen y autor; la evaluación se hizo sobre una partición a nivel de página con `partition=0.9` y `seed=42`, de modo que ninguna página aporta líneas a ambos lados. Los pesos publicados corresponden al mejor checkpoint de validación, no a la última época. No se documentan en la información disponible detalles sobre número de tokens, composición exacta del dataset ni fases de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito historico en aleman medieval y moderno temprano, incluyendo grafias no normalizadas, abreviaturas y ligaduras.
-- Transcripcion de imagenes de paginas completas o lineas individuales a texto plano, mediante el pipeline image-to-text de Kraken.
-- Adaptacion a multiples estilos caligraficos gracias al entrenamiento sobre corpus heterogeneos (actas municipales, correspondencia, documentos notariales).
-- Integracion con el ecosistema Kraken: puede usarse desde la CLI de Kraken, desde Python (API `kraken`), o mediante servidores de inferencia como `serving-atr-inference`.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo de vision por computador aplicado a OCR.
-- Capacidades multilingues limitadas al aleman historico; no se ha entrenado para otros idiomas.
+- Reconocimiento de texto manuscrito histórico línea a línea sobre imágenes de página o de línea.
+- Transcripción graphemática (no normalizada) de manuscritos alemanes de los siglos XIV-XVII y de textos latinos presentes en los corpus.
+- Segmentación de línea integrada mediante `blla` de kraken cuando se le pasa la página completa.
+- Acepta tanto imágenes de página como polígonos o recortes de línea ya preparados.
+- Salida de texto plano por línea, apta para pipelines de digitalización masiva.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo *thinking*: no es un modelo generativo de propósito general.
+- No dispone de capacidades de visión general (descripción de imágenes, VQA) ni de audio.
 
 ## Casos de uso
 
-- Digitalizacion de archivos municipales y judiciales: transcripcion automatica de los Rats- und Richtebücher (libros de actas) de ciudades suizas y alemanas, permitiendo busqueda textual y analisis cuantitativo de la administracion local.
-- Investigacion historica sobre la Reforma: procesamiento de la correspondencia de Heinrich Bullinger y sus corresponsales, facilitando la edicion critica digital y el estudio de redes epistolares.
-- Catalogacion de documentos notariales: transcripcion de escrituras y cartas del convento de Koenigsfelden, agilizando la indexacion en archivos y bibliotecas.
-- Generacion de corpus de entrenamiento para otros modelos: las transcripciones producidas pueden servir como ground truth para entrenar modelos HTR mas generales o para tareas de post-OCR.
-- Enriquecimiento de repositorios digitales: integracion en pipelines de digitalizacion masiva (por ejemplo, con `kraken` + `ocropy`) para producir texto completo de manuscritos que solo existian como imagenes.
-- Asistencia a paleografos: pre-transcripcion de paginas que luego son corregidas por expertos, reduciendo el tiempo de edicion en proyectos de publicacion de fuentes historicas.
+- Digitalización masiva de libros de actas municipales: los *Rats- und Richtebücher* de los siglos XV-XVI son el núcleo del corpus de entrenamiento, por lo que el modelo está ajustado a su mano y sus abreviaturas; se puede procesar un fondo completo pasando páginas a kraken con segmentación blla.
+- Correspondencia de la Reforma: el corpus Bullinger cubre decenas de autores del siglo XVI; el modelo sirve para transcribir cartas autógrafas y generar texto buscable sobre el que aplicar búsqueda léxica o indexación.
+- Cartularios monásticos posteriores a 1500: los documentos de Königsfelden permiten usar el modelo para extraer texto de diplomas y registros de derechos con estructura repetitiva.
+- Archivos agrarios (AEB, siglos XIV-XVII): útil para transcribir series documentales homogéneas donde la variabilidad de mano es limitada y el volumen justifica un pipeline automático con revisión posterior.
+- Investigación en humanidades digitales: generación de transcripciones de trabajo para análisis de frecuencias, onomástica o lingüística histórica, aceptando el coste de corrección manual que implica un CER del 21 %.
+- Preanotación para transcripción asistida: el texto producido puede servir como borrador inicial en herramientas de anotación, reduciendo el trabajo de tecleado antes de la revisión filológica.
+- Segmentación y reconocimiento en lote con kraken: integrable en scripts de línea de comandos o servicios de inferencia (el propio proyecto `serving-atr-inference`) para procesar carpetas de escaneos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de evaluacion con las metricas CER, WER, muestras puntuadas, caracteres puntuados y errores de caracter, pero todos los valores aparecen como guiones (—), lo que indica que no se han hecho publicos. El autor advierte explicitamente que la evaluacion se realizo sobre el split de validacion propio del run y que no es comparable con otros corpus ni con benchmarks compartidos.
+| Metrica | Valor |
+|---|---|
+| CER | 21,31 % |
+| WER | 59,70 % |
+| Muestras evaluadas | no disponible |
+| Caracteres evaluados | 882.255 |
+| Errores de caracter | 188.022 |
+
+Los resultados se midieron sobre la partición de validación propia de esta ejecución (nivel de página, con semilla), no sobre un benchmark compartido, y no son transferibles a otro corpus. No se han publicado resultados comparativos con otros modelos HTR en la información disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de datos especificos de VRAM, latencia o throughput para este modelo concreto.
-- Los modelos Kraken de tamano tipico (del orden de 10-50 MB en pesos) son ligeros y pueden ejecutarse en CPU sin GPU. Una CPU moderna con 4-8 nucleos es suficiente para inferencia en lotes pequenos.
-- Para procesamiento masivo de archivos completos, se recomienda una GPU con al menos 4 GB de VRAM (por ejemplo, NVIDIA GTX 1650 o superior) para acelerar la inferencia.
-- El despliegue puede hacerse con la CLI de Kraken (`kraken -i imagen.png -o salida.txt`), con la API Python, o mediante contenedores como `thodel/kraken-htr-space` para entrenamiento local.
-- Para produccion a gran escala, se puede servir el modelo con `serving-atr-inference` (repositorio `thodel/serving-atr-inference`), que expone una API REST.
-- No se han publicado mediciones de throughput; en la practica, los modelos Kraken procesan una linea de texto en decenas de milisegundos en GPU y en unos pocos cientos de milisegundos en CPU.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; los modelos kraken son ligeros y suelen ejecutarse en CPU, pero no se documenta el consumo concreto.
+- GPU recomendadas: no disponible. kraken puede ejecutarse en CPU y en GPU consumer; no se especifican modelos concretos.
+- Compatibilidad con GPU consumer: previsiblemente sí (el repo ocupa 0.0 GB y la librería kraken está pensada para equipos modestos), aunque no se confirma en la documentación.
+- Opciones de despliegue: librería kraken (CLI y API Python), servicio `serving-atr-inference` del mismo proyecto; existe etiqueta coreml, lo que sugiere conversión para Apple Silicon, aunque no se detalla.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Framework | Enfoque | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | CER | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `dh-unibe/kraken-medieval-german-v2` | Kraken | HTR de manuscritos historicos alemanes | Aleman historico | No disponible | Hugging Face |
-| `kraken-early_modern_german` (base) | Kraken | HTR de aleman moderno temprano | Aleman historico | No disponible | Repositorio de modelos Kraken |
-| Tesseract (con modelo de aleman) | Tesseract | OCR de texto impreso | Aleman moderno | Apache 2.0 | Open source |
-| Transkribus (modelos propietarios) | Transkribus | HTR de manuscritos historicos | Multiidioma | Propietaria | Plataforma comercial |
+| kraken-medieval-german-v2 | kraken HTR | CATMuS Medieval | 21,31 % (validación propia) | MIT | Hugging Face |
+| CATMuS Medieval | kraken HTR | — | no disponible | no disponible | Zenodo (DOI 10.5281/zenodo.15030337) |
+| qwen3vl-german-xix-v2 | VLM afinado | Qwen3-VL | no disponible | no disponible | Hugging Face (dh-unibe) |
 
-La comparacion directa no es posible sin datos de benchmarks. Tesseract no esta disenado para manuscritos y su rendimiento en este dominio es muy inferior. Transkribus ofrece modelos comerciales con metricas publicadas, pero no son comparables por falta de datos de este modelo. El modelo base `kraken-early_modern_german` es el punto de partida natural para comparar la mejora obtenida con el ajuste fino, pero no se publican metricas de ninguno de los dos.
+La comparación directa con CATMuS Medieval no es posible con los datos disponibles: este modelo parte de él y lo especializa en un corpus bernés concreto, pero no se publican métricas del base en el mismo conjunto de validación. Frente al enfoque VLM del mismo proyecto, la diferencia es operativa: kraken segmenta y reconoce línea a línea, mientras que el VLM recibe la página y devuelve fragmentos, lo que obliga a una llamada por línea.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado la licencia del modelo, lo que impide conocer si su uso comercial esta permitido. Se recomienda contactar con dh-unibe antes de utilizarlo en proyectos con fines lucrativos.
-- La evaluacion se realizo sobre un split de validacion propio y no sobre un benchmark compartido; los resultados no son extrapolables a otros corpus o epocas.
-- El modelo esta especializado en aleman historico de los siglos XIV a XVII y en estilos caligraficos concretos (actas, correspondencia, documentos notariales). Su rendimiento en otros idiomas, epocas o tipos de escritura (por ejemplo, letra humanistica italiana) sera previsiblemente bajo.
-- Al ser un modelo de reconocimiento de imagenes, no genera texto creativo ni razonamiento; no presenta riesgo de alucinacion en el sentido de los LLM, pero puede producir errores de transcripcion (confusion de caracteres, omisiones) que deben ser revisados por un experto.
-- El repositorio tiene un tamano declarado de 0.0 GB, lo que sugiere que los pesos no estan alojados directamente en Hugging Face o que se sirven mediante enlaces externos; verificar la disponibilidad real antes de su uso.
-- No se proporcionan instrucciones de uso, parametros de inferencia recomendados (por ejemplo, umbrales de confianza) ni ejemplos de ejecucion en la model card.
-- Los datasets de entrenamiento contienen documentos historicos con grafias no normalizadas y posibles errores de transcripcion en el ground truth; el modelo puede heredar esos sesgos.
+- El CER del 21,31 % y el WER del 59,70 % son altos para producción sin revisión humana; el WER indica que más de la mitad de las palabras contienen al menos un error.
+- La métrica procede de la validación propia del run y no es comparable con resultados de benchmarks públicos ni transferible a otros corpus.
+- El modelo está especializado en los fondos berneses de entrenamiento; su rendimiento en otras manos, regiones o tradiciones escriturarias no está documentado.
+- La model card advierte de un error histórico en el identificador del modelo base: el nombre `kraken-early_modern_german` era incorrecto y correspondía a CATMuS Medieval. Conviene verificar la procedencia al citar el modelo.
+- No se documentan sesgos, pero al tratarse de transcripción graphemática de textos históricos puede reproducir convenciones ortográficas y abreviaturas de la época sin normalizar.
+- Riesgo de alucinación en el sentido de lecturas plausibles pero erróneas en pasajes dañados o abreviados; no hay mecanismo de confianza documentado.
+- Licencia MIT: permite uso comercial, pero el usuario debe evaluar la licencia de los corpus de entrenamiento subyacentes si redistribuye derivados.
+- No apto para OCR de impresos modernos ni para texto no histórico; no es un modelo de lenguaje y no responde a instrucciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dh-unibe/kraken-medieval-german-v2
-- Repositorio Kraken (motor OCR): https://github.com/mittagessen/kraken
+- Modelo base CATMuS Medieval (DOI): https://doi.org/10.5281/zenodo.15030337
 - Servicio de entrenamiento `serving-atr-inference`: https://github.com/thodel/serving-atr-inference
-- Entrenamiento local con Kraken (kraken-htr-space): https://github.com/thodel/kraken-htr-space
-- Wiki de entrenamiento de escritura alemana (UB-Mannheim): https://github-wiki-see.page/m/UB-Mannheim/kraken/wiki/Training-German-Handwriting
-- Dataset `dh-unibe/image-text_rats-und-richtebuecher_xv-xvi`: https://huggingface.co/datasets/dh-unibe/image-text_rats-und-richtebuecher_xv-xvi
-- Dataset `dh-unibe/image-text_bullinger-autoren`: https://huggingface.co/datasets/dh-unibe/image-text_bullinger-autoren
-- Dataset `dh-unibe/image-text_koenigsfelden-charters-post-1500`: https://huggingface.co/datasets/dh-unibe/image-text_koenigsfelden-charters-post-1500
-- Dataset `dh-unibe/image-text_aaeb-xiv-xvii`: https://huggingface.co/datasets/dh-unibe/image-text_aaeb-xiv-xvii
+- Issue de corrección del registro del modelo base: https://github.com/thodel/serving-atr-inference/issues/101
+- Pull request de corrección: https://github.com/thodel/serving-atr-inference/pull/198
+- Issue sobre fragmentación de página en VLM: https://github.com/thodel/serving-atr-inference/issues/165
+- Dataset Rats- und Richtebücher: https://huggingface.co/datasets/dh-unibe/image-text_rats-und-richtebuecher_xv-xvi
+- Dataset Bullinger autores: https://huggingface.co/datasets/dh-unibe/image-text_bullinger-autoren
+- Dataset Königsfelden: https://huggingface.co/datasets/dh-unibe/image-text_koenigsfelden-charters-post-1500
+- Dataset AEB: https://huggingface.co/datasets/dh-unibe/image-text_aaeb-xiv-xvii
+- VLM comparable del mismo proyecto: https://hf.co/dh-unibe/qwen3vl-german-xix-v2

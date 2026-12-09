@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "terrychen0331/livespeech-models",
+  "slug": "terrychen0331-livespeech-models",
+  "author": "terrychen0331",
+  "url": "https://huggingface.co/terrychen0331/livespeech-models",
+  "created_at": "2026-10-24T02:46:42.000Z",
+  "updated_at": "2026-12-09T01:59:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "sherpa-onnx",
+    "livespeech",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 227625447,
+  "storage_human": "228 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

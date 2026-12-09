@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jadro-dev/Nejtron-25M-Base-GGUF",
+  "slug": "jadro-dev-nejtron-25m-base-gguf",
+  "author": "jadro-dev",
+  "url": "https://huggingface.co/jadro-dev/Nejtron-25M-Base-GGUF",
+  "created_at": "2026-12-09T00:18:51.000Z",
+  "updated_at": "2026-12-09T00:22:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "tinystories",
+    "small-language-model",
+    "text-generation",
+    "en",
+    "arxiv:2305.07759",
+    "base_model:jadro-dev/Nejtron-25M-Base",
+    "base_model:quantized:jadro-dev/Nejtron-25M-Base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24648192,
+  "parameters_human": "24.6M",
+  "storage_bytes": 439365024,
+  "storage_human": "439 MB",
+  "context_length": 512,
+  "base_model": "jadro-dev/Nejtron-25M-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

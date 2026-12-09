@@ -5,7 +5,7 @@
   "author": "AmbreAi",
   "url": "https://huggingface.co/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF",
   "created_at": "2026-12-06T00:45:11.000Z",
-  "updated_at": "2026-12-06T12:59:20.000Z",
+  "updated_at": "2026-12-09T01:37:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 766,
+  "downloads_30d": 783,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

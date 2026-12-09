@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro EXLR8 (`k1p5`) es una cuantizacion de tipo trellis en formato EXLR8 v4 del modelo `moonshotai/Kimi-K3.1-Pro` de Moonshot AI, publicada por el usuario `kindlingai`. No es un modelo nuevo ni un fine-tuning: es una redistribucion comprimida del modelo base de 2,8 billones de parametros totales y 104.000 millones de parametros activos, pensada para reducir el espacio en disco de 564 GiB y hacerlo ejecutable en hardware de memoria unificada de gran capacidad (varias unidades NVIDIA DGX Spark).
+Kimi-K3.1-Pro EXLR8 (`k1p5`) es una cuantizacion comunitaria del modelo `moonshotai/Kimi-K3.1-Pro` de Moonshot AI, publicada por kindlingai bajo el formato EXLR8 v4 (trellis). El modelo base es un Mixture-of-Experts de 2,8 billones de parametros totales con 104B activos, 93 capas (1 densa y 92 MoE) y 896 expertos enrutados con top-16 mas 2 expertos compartidos. Este paquete reduce el peso en disco a unos 605 GB comprimiendo los expertos enrutados a 1,5 bits por peso y los compartidos a 2,0 bpw, mientras mantiene el tronco denso y el vocabulario en BF16.
 
-La relevancia de esta ficha es practica: demuestra que un MoE de escala frontier puede caber en nodos de memoria unificada de 768 GB con margen para cache KV, a costa de una perdida de fidelidad medida (KL de logits de 0,1017 de media en held-out y 91,79 % de acuerdo top-1 con el modelo de referencia). El modelo base conserva contexto nativo de 1 millon de tokens, 896 expertos enrutados con top-16 y una mezcla de atencion KDA y Gated DSA.
+La relevancia del paquete es practica: permite servir un modelo de escala frontera con contexto nativo de 1M tokens sobre 6 nodos NVIDIA DGX Spark (768 GB de memoria unificada, TP=6) interconectados por RoCEv2 a 200GbE mediante el runtime Tessera v0.6.3+, incluyendo un drafter de decodificacion especulativa (DSpark). No es un modelo nuevo, sino un artefacto de despliegue optimizado para hardware de borde de altas prestaciones.
 
-El paquete esta verificado con SHA-256 completo (753/753 archivos) y checksums xxh64 de matrices densas e indices de expertos, lo que es relevante para produccion porque permite auditar la integridad de una descarga de 605 GB antes de desplegarla.
+El repositorio acumula 20.680 descargas y 7 likes en su primera semana, lo que indica interes en la comunidad por ejecutar modelos de este tamano en infraestructura distribuida de bajo consumo frente a clusters de H100. La licencia es `other` (kimi-k3.1-pro), con un archivo LICENSE propio que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion hibrida: 69 capas KDA + 24 capas Gated DSA; 1 capa densa + 92 capas MoE |
-| Parametros totales | 2,8 T (modelo base) |
-| Parametros activos | 104 B (modelo base) |
-| Longitud de contexto | 1.000.000 tokens (contexto nativo del modelo base) |
-| Tipos de cuantizacion | EXLR8 v4 trellis: K1.5 (1,5 bpw) para expertos enrutados, K2 (2,0 bpw) para expertos compartidos, tronco denso y vocabulario en BF16 |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Kimi K3.1-Pro License (licencia `other`, con umbral comercial de Model-as-a-Service) |
-| Formato de pesos | safetensors (shards `experts/exlr8-layer-*.k1p5.safetensors`, `*.k2.safetensors`, `dense/exlr8-*.safetensors`), con manifiesto JSON `manifests/exlr8-manifest-k1p5.json` |
+| Arquitectura | Mixture-of-Experts transformer con atencion hibrida KDA + Gated DSA (93 capas: 1 densa + 92 MoE) |
+| Parametros totales | 2,8 T |
+| Parametros activos | 104 B (896 expertos enrutados, top-16 + 2 compartidos) |
+| Longitud de contexto | 1M nativo; pool KV INT4 de 4x 112K (458.752 tokens) en el despliegue de referencia |
+| Tipos de cuantizacion | EXLR8 v4 trellis: K1.5 (1,5 bpw) expertos enrutados, K2 (2,0 bpw) expertos compartidos, BF16 tronco denso y vocabulario |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | other (kimi-k3.1-pro) |
+| Formato de pesos | Safetensors por capa (EXLR8) con manifiesto JSON; requiere libreria `trellis` |
+| Tamano en disco | 605 GB (564 GiB): 480 GiB expertos + 84 GiB denso BF16; +5 GB para el drafter DSpark |
+| Vocabulario | 163.840 tokens |
+| Revision del modelo base | `80aff651e9b2d2f5b9f70f92a0a7a77054418e16` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 93 capas (1 densa y 92 MoE) con 896 expertos enrutados, enrutamiento top-16 y 2 expertos compartidos por capa. La atencion es hibrida: 69 capas KDA (Kimi Delta Attention) y 24 capas Gated DSA (Dynamic Sparse Attention), lo que explica que el modelo pueda sostener 1M de contexto nativo. El vocabulario es de 163.840 tokens. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base en la informacion proporcionada.
+El modelo base Kimi-K3.1-Pro emplea una arquitectura MoE con dos mecanismos de atencion combinados: 69 capas KDA y 24 capas Gated DSA, una eleccion que sugiere un diseno orientado a eficiencia de atencion en contextos muy largos. El enrutamiento usa top-16 sobre 896 expertos mas 2 expertos compartidos por capa, lo que explica la relacion entre los 2,8 T de parametros totales y los 104 B activos por token. El vocabulario de 163.840 entradas y el contexto nativo de 1M son coherentes con un modelo orientado a documentos largos y agentes con historial extenso.
 
-Esta publicacion concreta no entrena nada: aplica cuantizacion trellis EXLR8 v4 sobre los pesos del modelo base (revision upstream `80aff651e9b2d2f5b9f70f92a0a7a77054418e16`). Los expertos enrutados se comprimen a 1,5 bits por peso y los compartidos a 2,0 bits por peso, mientras que el tronco denso y el vocabulario se conservan en BF16 (94 archivos, 89.780.598.784 bytes). El proceso de codificacion se repartio entre 33 contribuidores a traves de KindlingAI Campfire, cubriendo 82.524 bloques de expertos (82.432 enrutados y 92 compartidos). La verificacion de calidad se hizo comparando logits contra el modelo de referencia: KL medio de 0,101669 en held-out y 0,055065 en 4K sparse DSA, con perplejidad de 2,2435 y 2,2249 respectivamente.
+Sobre el entrenamiento del modelo base no hay informacion en la documentacion disponible: se desconoce el numero de tokens, la composicion del dataset y si hubo fases de RLHF o DPO. Respecto a esta cuantizacion, el autor documenta una evaluacion a nivel de bundle comparando los logits del paquete EXLR8 contra los del modelo original (seccion "Quality Verification", truncada en la informacion disponible), y una validacion de calidad funcional con RealMark (RIPAL 1.033,6 A+), Tool Eval (92/100) y una prueba de recall en contexto de 32K con 100% de acierto (48/48 claves). La innovacion tecnica destacable del paquete es la combinacion de cuantizacion trellis por capas con decodificacion especulativa mediante el drafter DSpark y un pool KV INT4, que permite mantener el modelo 100% residente en 6 DGX Spark.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de largo alcance sobre ventanas de hasta 1M de tokens.
-- Procesamiento de codigo y matematicas heredado del modelo base (sin datos de benchmarks especificos en esta publicacion).
-- Capacidades multilingues limitadas a ingles y chino segun los metadatos del modelo.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion proporcionada; debe validarse contra la model card del modelo base.
-- Razonamiento multi-paso y uso en agentes: plausible por el contexto largo, pero no documentado en esta ficha.
-- Modo thinking: no documentado en la informacion proporcionada.
-- Vision y audio: no disponibles en esta publicacion (pipeline `text-generation`).
+- Generacion de texto conversacional multi-turno en ingles y chino, con pipeline `text-generation`.
+- Razonamiento con modo de pensamiento activable y desactivable (`enable_thinking`), validado en ambos modos durante las pruebas del autor.
+- Tool calling y function calling: la Tool Eval de 69 escenarios obtuvo 92/100 con 0 avisos de seguridad.
+- Salida estructurada fiable: 100% de JSON valido en 24/24 ensayos con los parametros de muestreo de la receta, y 0/24 bucles.
+- Recuperacion en contexto largo: 100% de recall verificado a 32K tokens (48/48 claves) y soporte de hasta 458.752 tokens de KV en el despliegue de referencia.
+- Despliegue como agente multi-paso: el contexto de 1M y el tool calling lo habilitan para flujos con muchas llamadas encadenadas.
+- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1M de tokens de contexto nativo, el modelo puede ingerir arboles de codigo extensos y responder preguntas de arquitectura o dependencias sin trocear el repositorio. Es adecuado porque el contexto es nativo, no extendido por RoPE scaling.
-- Procesamiento de documentacion legal o contractual en chino e ingles: permite comparar clausulas a lo largo de cientos de paginas en una sola pasada, aprovechando el soporte bilingue declarado.
-- Despliegue en laboratorio con memoria unificada: sobre 6x DGX Spark (768 GB) el modelo queda residente con 175-215 GiB de margen para cache KV, lo que habilita servir peticiones concurrentes de contexto largo en un nodo pequeno.
-- Evaluacion comparativa de cuantizaciones: el paquete incluye manifiesto y checksums, por lo que sirve como referencia reproducible para medir el impacto de 1,5 bpw frente a BF16 en tareas de razonamiento.
-- Generacion asistida en pipelines offline: al no requerir GPUs de 80 GB en gran numero, encaja en entornos de investigacion con hardware modesto pero abundante en RAM.
-- Fine-tuning ligero o destilacion sobre el modelo cuantizado: util para experimentar con adaptadores sobre un MoE frontier sin disponer de un cluster H100.
-- Archivado y distribucion de modelos de gran escala: el formato safetensors con sidecars SHA-256 y xxh64 facilita la replicacion en espejos internos.
+- Atencion al cliente automatizada de alta concurrencia: con un pool KV de 458.752 tokens y una cache de prefijo que restauro 73.179 de 73.243 tokens en 0,61 s, el modelo puede mantener conversaciones multi-turno largas con system prompts extensos sin recalcular el prefill en cada peticion.
+- Generacion de codigo en produccion: los benchmarks del autor miden 52,2 a 87,3 tok/s en decodificacion de codigo segun concurrencia, suficiente para integrar el modelo en pipelines de CI/CD y asistentes de revision con salida estructurada fiable (100% JSON valido).
+- Agentes con tool calling sobre documentacion extensa: la Tool Eval de 92/100 en 69 escenarios y el contexto de 1M permiten encadenar busquedas, lectura de ficheros y llamadas a APIs manteniendo el estado completo en ventana.
+- Analisis de repositorios y contratos largos: el recall del 100% a 32K y el contexto nativo de 1M lo hacen adecuado para tareas de extraccion y preguntas sobre documentos que superan la ventana de modelos de 128K.
+- Asistencia bilingue ingles-chino: unico par de idiomas declarado, util para equipos con documentacion y soporte en ambos mercados.
+- Despliegue en infraestructura de bajo consumo por nodo: 6 DGX Spark con 768 GB de memoria unificada sustituyen a un cluster de GPU de datacenter para servir un modelo de 2,8 T con 101,97 GiB requeridos por nodo.
+- Generacion estructurada por lotes: 146,4 tok/s en modo `structured` a concurrencia 4 permite tareas de extraccion masiva de datos con esquemas fijos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica evaluacion publicada es de fidelidad frente al modelo de referencia:
+Medidos por el autor sobre 6x NVIDIA DGX Spark (sm_121a), Tessera v0.6.3, TP=6, con el drafter DSpark. RealMark con `enable_thinking=false` y muestreo por defecto del servidor; Tool Eval y SparkDash con T=0 greedy.
 
-| Split | KL medio | KL mediana | KL p99 | Perplejidad | Acuerdo top-1 |
-|---|---:|---:|---:|---:|---:|
-| Held-out (40 x 2048) | 0,101669 | 0,009268 | 1,82372 | 2,2435 | 91,793 % |
-| 4K sparse DSA (16 x 4096) | 0,055065 | 0,006997 | 0,80966 | 2,2249 | 92,924 % |
+| Prueba | Resultado |
+|---|---|
+| RealMark RIPAL (C=1, 2, 4) | 1.033,6 A+ (100% match A+, 0 errores de API) |
+| RealMark C=1 | 771,7 score, 27,3 tok/s decode, 339,4 tok/s prefill, 103K contexto |
+| RealMark C=2 | 1.076,6 score, 41,9 tok/s agregado (20,9 por lane), 318,3 tok/s prefill |
+| RealMark C=4 | 1.328,9 score, 58,2 tok/s agregado (14,5 por lane), 301,9 tok/s prefill |
+| Tool Eval (69 escenarios) | 92/100 (60 pass, 7 partial, 2 fail, 0 avisos) |
+| Decodificacion prosa (C=1/2/4) | 29,8 / 37,2 / 49,3 tok/s |
+| Decodificacion codigo (C=1/2/4) | 52,2 / 60,9 / 87,3 tok/s |
+| Decodificacion JSON (C=1/2/4) | 41,1 / 74,6 / 98,9 tok/s |
+| Decodificacion structured (C=1/2/4) | 57,2 / 97,4 / 146,4 tok/s (52,7 tok/s a 32K) |
+| Prefill en frio | 674 tok/s (2K), 626 (8K), 599 (32K), 577 (64K) |
+| Recall a 32K (SparkDash Quality v2) | 100% (3/3, 48/48 claves) |
+
+No hay resultados publicados de MMLU, HumanEval o GSM8K en la informacion disponible. Tampoco se incluye comparacion con el modelo base sin cuantizar mas alla de la evaluacion de logits mencionada y truncada.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 564 GiB (480 GiB de expertos + 84 GiB de tronco denso BF16); el repositorio completo ocupa 605,1 GB.
-- RAM residente con tronco denso en FP8: aproximadamente 522 GiB.
-- Configuracion recomendada: 6x NVIDIA DGX Spark (768 GB de memoria unificada), con 175-215 GiB libres para cache KV.
-- Configuracion minima: 4x NVIDIA DGX Spark (512 GB), con offload ligero de expertos a NVMe.
-- GPU consumer: no cabe en ninguna GPU consumer individual ni en configuraciones multi-GPU de 24-48 GB; el cuello de botella es la memoria agregada, no la potencia de calculo.
-- Opciones de despliegue: la libreria declarada es `trellis` (custom_code); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria: 101,97 GiB requeridos por nodo en el despliegue de referencia (6 nodos, TP=6), con 17,26 GiB de margen de dimensionamiento; minimo observado de `MemAvailable` entre 2,95 y 4,02 GiB en los 6 nodos durante las pruebas, sin OOM.
+- Almacenamiento: al menos 625 GB (582 GiB) de NVMe local libre por nodo para pesos (605 GB), drafter DSpark (5 GB) y cache.
+- GPU recomendadas: NVIDIA DGX Spark (sm_121a) en configuracion de 6 nodos; no hay datos de despliegue en A100, H100 o RTX 4090 en la informacion disponible.
+- GPU de consumo: no cabe en ninguna GPU consumer individual; el modelo requiere agregacion de memoria unificada distribuida.
+- Opciones de despliegue: exclusivamente Tessera v0.6.3+ con la receta oficial `kindling:kimi-k3.1-pro:cuda:6x` y el drafter DSpark; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Red: interconexion 200GbE RoCEv2 con Verbs (`show_gids` para los GID por HCA).
+- Latencia y throughput: ver tabla de benchmarks (27,3 a 58,2 tok/s de decodificacion agregada en RealMark; hasta 146,4 tok/s en structured a C=4).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kimi-K3.1-Pro EXLR8 k1p5 (esta ficha) | 2,8 T totales / 104 B activos | 1M | EXLR8 trellis + BF16 denso | Kimi K3.1-Pro License | Hugging Face, 0 descargas |
-| moonshotai/Kimi-K3.1-Pro (base) | 2,8 T totales / 104 B activos | 1M | BF16 | Kimi K3.1-Pro License | Hugging Face |
-| Otras cuantizaciones del mismo base | 2,8 T totales / 104 B activos | 1M | no disponible | Kimi K3.1-Pro License | no disponible |
-
-No se dispone de datos de rendimiento de tareas para comparar con alternativas de la misma categoria.
+| Kimi-K3.1-Pro EXLR8 k1p5 (este) | 2,8 T totales / 104 B activos | 1M nativo; 458.752 tokens KV en despliegue | other (kimi-k3.1-pro) | Hugging Face, 605 GB, requiere Tessera | Cuantizacion trellis 1,5/2,0 bpw con drafter DSpark |
+| moonshotai/Kimi-K3.1-Pro (base) | 2,8 T totales / 104 B activos | 1M nativo | kimi-k3.1-pro | Hugging Face | Pesos sin cuantizar; sin datos de despliegue en la informacion disponible |
+| Alternativas de tamano comparable | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Perdida de fidelidad medible: 91,79 % de acuerdo top-1 en held-out implica que aproximadamente 1 de cada 12 predicciones de token difiere del modelo BF16; en tareas sensibles conviene validar contra el original.
-- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
-- La licencia Kimi K3.1-Pro incluye un umbral comercial para Model-as-a-Service que debe revisarse antes de ofrecer el modelo como API.
-- El modelo base puede presentar sesgos y alucinaciones no mitigadas en esta cuantizacion; no se documentan evaluaciones de seguridad.
-- Requiere hardware especializado (memoria unificada de 512-768 GB); no es desplegable en GPUs convencionales.
-- La libreria `trellis` con `custom_code` implica dependencia de codigo no estandar; auditar antes de produccion.
-- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, por lo que la validacion externa es practicamente nula.
-- El contexto de 1M es nativo del base, pero el rendimiento real a esa longitud no esta medido en esta publicacion.
+- Idiomas: solo ingles y chino declarados; el rendimiento en castellano no esta verificado y previsiblemente sera inferior.
+- Licencia `other` con nombre `kimi-k3.1-pro`: es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial; no se detallan aqui sus restricciones.
+- Dependencia de un runtime propietario del ecosistema (Tessera v0.6.3+) y de la libreria `trellis` con `custom_code`; no hay soporte documentado en stacks estandar como vLLM o llama.cpp, lo que limita la portabilidad.
+- La cuantizacion a 1,5 bpw en los expertos enrutados introduce perdida de precision; el autor reporta una evaluacion de logits contra el modelo base, pero la seccion esta truncada y no permite cuantificar la degradacion por tarea.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion ni evaluaciones de veracidad mas alla de Tool Eval y recall; en tareas de conocimiento factual conviene validacion externa.
+- Los benchmarks proceden del propio autor y de un unico hardware (6 DGX Spark); no son reproducibles en otras configuraciones y no deben extrapolarse.
+- El contexto maximo practico del despliegue de referencia es de 458.752 tokens de KV (4x 112K), no el 1M nativo del modelo base.
+- Requiere 625 GB de NVMe por nodo y 6 nodos interconectados por RoCEv2; el coste operativo y la complejidad de red son elevados frente a un despliegue en una sola maquina.
+- El drafter DSpark es opcional pero los benchmarks lo incluyen; sin el, el throughput de decodificacion sera menor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kindlingai/Kimi-K3.1-Pro-exlr8-k1p5
+- Modelo en Hugging Face: https://huggingface.co/kindlingai/Kimi-K3.1-Pro-exlr8-k1p5
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
 - Repositorio EXLR8: https://github.com/kindlingai/exlr8
-- KindlingAI Campfire: https://campfire.kindlingai.dev
+- Runtime Tessera: https://github.com/kindlingai/tessera
+- Receta de despliegue: https://github.com/kindlingai/recipes/tree/main/kimi-k3.1-pro/dgx-spark/6x/exlr8-tessera
+- Plataforma Campfire: https://campfire.kindlingai.dev
+- Drafter DSpark: `Inferact/Kimi-K3.1-Pro-DSpark` (referenciado en la model card; sin URL directa en la informacion disponible)

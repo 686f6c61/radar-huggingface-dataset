@@ -2,80 +2,94 @@
 
 ## Resumen
 
-Nenya-1-Metal-8bit es una distribucion de pesos del modelo Nenya-1 de Contrastive Labs, empaquetada en el formato propietario del motor `nenya-mac` para ejecucion sobre GPU de Apple silicon. No se trata de un modelo nuevo, sino de una conversion del checkpoint base `contrastivelabs/Nenya-1` (revision `45dc847992`) a un unico fichero de 3.469.197.312 bytes con pesos de 8 bits, pensado para que el motor nativo cargue el modelo en la GPU del Mac sin capas de compatibilidad adicionales.
+Nenya-1-Metal-8bit es la distribucion en formato de pesos del motor Metal del modelo Nenya 1 de Contrastive Labs, pensada para ejecutar inferencia sobre la GPU de equipos Mac con Apple Silicon. No se trata de un modelo nuevo, sino de una conversion del modelo base contrastivelabs/Nenya-1 a un unico fichero de pesos de 8 bits (3,47 GB) que consume el motor propietario `nenya-mac`, instalable via pip. El modelo base es un Mixture-of-Experts orientado a function calling y tool use, segun las etiquetas del repositorio.
 
-El modelo base es un transformer de tipo mixture-of-experts (MoE) orientado a generacion de texto y, segun las etiquetas del repositorio, con soporte especifico de function calling y tool use. El paquete se instala via `pip install "nenya[mac]"` y expone una API `nenya.chat()` que acepta mensajes en formato chat y una lista de herramientas; cuando se pasan `tools`, la generacion es greedy.
+La relevancia de esta publicacion es practica: ofrece una via de despliegue local en hardware de consumo Apple (M1 en adelante) con velocidades de decodificacion medidas de entre 55 y 155 tokens por segundo segun el chip, y un consumo de memoria pico en torno a 4 GB durante la decodificacion. Esto lo situa en la categoria de modelos pequenos de "frontera" para tareas cotidianas, con enfasis declarado en llamadas a herramientas.
 
-La relevancia de esta ficha es acotada: el repositorio no publica parametros totales, numero de expertos, longitud de contexto, idiomas ni resultados de benchmarks. La informacion disponible se limita al formato de empaquetado, el tamano del fichero, los requisitos de plataforma y el ejemplo de uso con tool calling. Todo lo demas se marca como no disponible.
+La informacion publica disponible es limitada en cuanto a arquitectura detallada, numero de parametros, composicion del entrenamiento y resultados numericos de benchmarks: la model card remite a graficos externos y a la web del autor para los datos de evaluacion, sin desglose en texto. Esta ficha refleja unicamente lo verificable en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), segun etiquetas del repositorio; detalles no disponibles |
+| Arquitectura | Mixture-of-Experts (segun etiquetas del repo); detalles de capas y atencion no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (formato propietario `.oe` del motor `nenya-mac`); no se documentan otros formatos |
+| Longitud de contexto | no disponible (se han medido velocidades hasta 16K tokens de prompt, pero no se declara la ventana maxima) |
+| Tipos de cuantizacion | 8 bits (unico formato publicado en este repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.oe` (fichero unico de 3.469.197.312 bytes, sha256 `bffe03c5975122153725076508f69e744556a0acfa11ebe0fb71f0f889ff0eb3`) |
+| Formato de pesos | `.oe` (formato propio del motor `nenya-mac`), fichero unico de 3.469.197.312 bytes |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Nenya-1 mas alla de la etiqueta `mixture-of-experts`. No se documentan el numero de capas, la dimension oculta, el numero de expertos, el mecanismo de enrutamiento ni la atencion utilizada. Tampoco se publican el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o ajuste supervisado.
+El modelo base Nenya 1 se describe en las etiquetas del repositorio como un Mixture-of-Experts con capacidades de function calling y tool use, orientado a generacion de texto. No se detalla en la informacion disponible el numero de expertos, la dimension oculta, el mecanismo de atencion ni la composicion del dataset de entrenamiento. Tampoco se especifica si hubo fases de RLHF, DPO u otro ajuste por preferencias.
 
-Lo unico verificable es el proceso de conversion: el fichero `Nenya-1.oe` se genero a partir del checkpoint `contrastivelabs/Nenya-1` en la revision `45dc847992`, y el repositorio incluye `Nenya-1.oe.json` con la procedencia (sha256 de entrada y salida y version del conversor). El resultado son pesos de 8 bits en un unico fichero de 3,47 GB, cargables directamente por el motor `nenya-mac`.
+La innovacion tecnica destacable de esta publicacion no esta en el modelo sino en el runtime: el motor `nenya-mac` ejecuta los pesos en la GPU Metal de Apple Silicon con procesamiento de prompt por lotes de 512 tokens a traves de todas las capas simultaneamente, y decodificacion autoregresiva de una secuencia a la vez. El fichero `Nenya-1.oe.json` documenta la procedencia de la conversion (revision de entrada `45dc847992`, hashes de entrada y salida y version del conversor), lo que permite auditar la trazabilidad del peso publicado.
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional mediante `nenya.chat(messages)`.
-- Function calling / tool use: acepta una lista de herramientas en formato JSON Schema (`type: function`, `name`, `description`, `parameters`) y devuelve `tool_calls` con nombre y argumentos estructurados.
-- Generacion greedy cuando se proporcionan herramientas, lo que favorece la reproducibilidad de las llamadas.
-- Ejecucion en GPU de Apple silicon a traves del motor nativo `nenya-mac`.
-- Capacidades multilingues: no disponibles.
-- Razonamiento multi-paso, modo thinking, vision o audio: no documentados.
+- Generacion de texto conversacional multi-turno.
+- Function calling y tool use: la model card demuestra una llamada a `get_weather` con extraccion correcta de argumentos en formato JSON; cuando se pasan herramientas, el motor usa decodificacion greedy.
+- Integracion con APIs de agentes mediante el diccionario de mensajes estilo OpenAI (`role`, `content`, `tool_calls`).
+- Ejecucion local en GPU de Apple Silicon a traves del paquete `nenya[mac]`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio o modo de razonamiento explicito: no disponibles.
 
 ## Casos de uso
 
-- Automatizacion de agentes locales en macOS: el modelo puede emitir `tool_calls` estructurados para invocar APIs internas (clima, calendario, busqueda) sin salir del equipo, aprovechando la ejecucion en la GPU del Mac.
-- Asistentes de escritorio para desarrolladores: integracion en herramientas CLI o apps nativas de macOS que necesiten un modelo de chat con function calling y sin dependencia de la nube.
-- Prototipado rapido de pipelines de herramientas: la API `nenya.chat(messages, tools=tools)` permite validar esquemas de funciones y flujos de agente en local antes de desplegar en produccion.
-- Generacion de texto offline: redaccion de borradores, resumenes o respuestas en entornos sin conectividad, dado que el peso se descarga una vez y se cachea con `huggingface_hub`.
-- Privacidad de datos en sectores regulados: al ejecutarse en el propio Mac, el contenido de las conversaciones no abandona el dispositivo, lo que facilita el cumplimiento en entornos con requisitos de residencia de datos.
-- Evaluacion comparativa de motores de inferencia en Apple silicon: util para medir latencia y consumo del motor `nenya-mac` frente a alternativas como llama.cpp o MLX en el mismo hardware.
+- Asistentes locales con llamada a herramientas: el modelo puede recibir un esquema de funciones y devolver `tool_calls` estructuradas, lo que permite construir agentes que consulten APIs (meteorologia, calendario, busquedas) sin salir del Mac del usuario.
+- Automatizacion de escritorio en macOS: al ejecutarse sobre Metal con unos 4 GB de memoria pico, encaja en flujos tipo Raycast, Alfred o scripts de Automator que necesiten un modelo generativo siempre disponible y sin coste por token.
+- Prototipado de agentes en portatiles: con 155 tokens/s en un M2 Pro en contexto vacio, el ciclo de iteracion sobre prompts y esquemas de herramientas es rapido y no requiere instancias cloud.
+- Extraccion de datos estructurados: la model card menciona evaluaciones de extraction y classification frente a otros modelos abiertos, lo que sugiere uso para convertir texto libre en JSON con esquemas definidos.
+- Clasificacion y enrutado de tickets o correos: tareas de etiquetado cortas donde la latencia baja (TTFT de 0,04 s en prompts de 16 tokens) importa mas que la profundidad de razonamiento.
+- Procesamiento de documentos de hasta 16K tokens: con tiempos de primer token de 17,3 s en M2 Pro para 16K tokens de prompt, es viable para resumir o extraer informacion de contratos e informes en local.
+- Entornos con requisitos de privacidad: al no enviar datos a la nube, sirve para prototipos en sectores regulados donde el texto no puede salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card incluye graficos externos (BFCL v4 single-turn para tool calling, y latencia, coste y energia por llamada) alojados en el repositorio del modelo base y en contrastivelabs.com, pero sin cifras desglosadas en texto.
+
+Los unicos datos cuantitativos publicados son de rendimiento del motor en Apple Silicon:
+
+| Metrica | M2 Pro | M4 base | M1 base |
+|---|---|---|---|
+| Decodificacion, contexto vacio (tok/s) | 155,1 | 127,1 | 74,3 |
+| Decodificacion, 16K tokens (tok/s) | 123,4 | 92,5 | 55,5 |
+| Memoria pico en decodificacion, 1K tokens | 3,75 GB | 4,10 GB | 4,07 GB |
+| Memoria pico en decodificacion, 16K tokens | 3,94 GB | 4,30 GB | 4,26 GB |
+| TTFT, prompt de 1.024 tokens | 0,55 s | 0,57 s | no disponible |
+| TTFT, prompt de 16.384 tokens | 17,3 s | 18,6 s | no disponible |
 
 ## Requisitos de hardware
 
-- Plataforma: Mac con Apple silicon (M1 o posterior); no se soportan Intel Macs ni GPUs NVIDIA/AMD segun la model card.
-- Python 3.12.
-- Espacio en disco: 3,47 GB para el fichero de pesos, mas la cache de `huggingface_hub`.
-- VRAM/memoria unificada: no se especifica un minimo; el fichero de 3,47 GB debe caber en la memoria unificada disponible para la GPU. No se documenta el overhead del motor.
-- Despliegue: exclusivamente mediante el paquete `nenya-mac` (`pip install "nenya[mac]"`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/ memoria unificada: el fichero de pesos ocupa 3,47 GB; la memoria pico del proceso durante la decodificacion se situa entre 3,75 y 4,30 GB segun chip y longitud de contexto, incluyendo el fichero mapeado en memoria.
+- GPU soportadas: exclusivamente Apple Silicon (M1 o posterior) mediante Metal. No hay soporte declarado para CUDA, ROCm ni CPU x86.
+- Cabe en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada; los datos publicados proceden de M1 base, M4 base y M2 Pro.
+- Despliegue: el unico runtime documentado es `nenya-mac` (pip install "nenya[mac]"), con Python 3.12. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `.oe` es propietario, por lo que no es portable a esos motores.
+- Throughput: 155,1 tok/s en M2 Pro y 74,3 tok/s en M1 base en contexto vacio; procesamiento de prompt de hasta 1.873 tok/s en M2 Pro con prompts de 1.024 tokens.
+- Concurrencia: el motor procesa una secuencia a la vez, sin batching continuo declarado.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
+No disponible. La informacion proporcionada no incluye datos de parametros, contexto ni resultados de benchmarks de Nenya 1 que permitan una comparacion rigurosa con alternativas de la misma categoria. La model card menciona comparaciones graficas frente a ocho modelos abiertos en BFCL v4, extraccion y clasificacion, pero sin cifras ni nombres en el texto disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de calidad; no hay garantias empiricas sobre su comportamiento en produccion.
-- Ausencia total de datos sobre idiomas soportados: no se puede asumir un rendimiento correcto en castellano sin validacion previa.
-- Longitud de contexto desconocida, lo que impide planificar casos de uso con conversaciones largas o documentos extensos.
-- Dependencia de un motor propietario (`nenya-mac`) y de un formato de pesos no estandar (`.oe`): no es portable a otros runtimes ni a hardware no Apple.
-- Requiere Apple silicon y Python 3.12; sin soporte declarado para otras plataformas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
+- Dependencia total del runtime propietario `nenya-mac`: los pesos en formato `.oe` no son utilizables con transformers, llama.cpp, vLLM ni Ollama, lo que limita la portabilidad y crea dependencia de un unico proveedor de motor.
+- Plataforma unica: solo Apple Silicon con Metal; no hay ruta de despliegue en servidores Linux con GPU NVIDIA o AMD.
+- Una secuencia a la vez: no apto para servir a multiples usuarios concurrentes sin capa de encolado o multiples procesos.
+- Sin datos publicos de parametros, contexto maximo ni composicion del entrenamiento, lo que dificulta evaluar sesgos, cobertura idiomatica y riesgos de alucinacion.
+- Idiomas soportados no declarados: no se puede asumir buen rendimiento en castellano sin evaluacion propia.
+- Riesgo de alucinacion inherente a modelos generativos pequenos; en tareas de extraccion o clasificacion conviene validar la salida con esquemas y comprobaciones posteriores.
 - Aunque la licencia es Apache 2.0, conviene revisar `NOTICE` por si el modelo base incorpora componentes con atribuciones adicionales.
+- El repositorio tiene un volumen de descargas muy bajo (34) y una sola interaccion, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/contrastivelabs/Nenya-1-Metal-8bit
 - Modelo base: https://huggingface.co/contrastivelabs/Nenya-1
-- Web de Contrastive Labs: https://contrastivelabs.ai
-- Paquete PyPI del motor: https://pypi.org/project/nenya-mac/
+- Web del autor: https://contrastivelabs.ai
+- Benchmarks detallados: https://contrastivelabs.com
+- Paquete del motor en PyPI: https://pypi.org/project/nenya-mac/
 - Licencia: https://huggingface.co/contrastivelabs/Nenya-1-Metal-8bit/blob/main/LICENSE

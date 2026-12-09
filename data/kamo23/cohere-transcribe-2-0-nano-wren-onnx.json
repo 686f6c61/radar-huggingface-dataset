@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Kamo23/cohere-transcribe-2.0-nano-wren-onnx",
+  "slug": "kamo23-cohere-transcribe-2-0-nano-wren-onnx",
+  "author": "Kamo23",
+  "url": "https://huggingface.co/Kamo23/cohere-transcribe-2.0-nano-wren-onnx",
+  "created_at": "2026-12-08T22:33:42.000Z",
+  "updated_at": "2026-12-08T22:34:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "cuda-graphs",
+    "cohere-transcribe",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:CohereLabs/cohere-transcribe-2.0-nano",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0-nano",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 184721685,
+  "storage_human": "185 MB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0-nano",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

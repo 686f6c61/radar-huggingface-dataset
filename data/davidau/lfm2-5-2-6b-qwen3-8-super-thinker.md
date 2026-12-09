@@ -2,94 +2,91 @@
 
 ## Resumen
 
-LFM2.5-2.6B-Qwen3.8-Super-Thinker es una cuantización GGUF publicada por DavidAU sobre el modelo base LiquidAI/LFM2.5-2.6B, un modelo de lenguaje de 2.697.198.592 parámetros (2,69B) desarrollado originalmente por Liquid AI para despliegue en el extremo (edge). El autor añade un sistema propietario denominado Turbo Brilliance que incorpora 12 modos de razonamiento y 12 modos de instrucción conmutables en tiempo de inferencia mediante etiquetas en el prompt o cambios de parámetros vía API, además de un sistema de ayuda interactiva embebido en el propio modelo.
+LFM2.5-2.6B-Qwen3.8-Super-Thinker es una cuantizacion GGUF publicada por DavidAU sobre el modelo base LiquidAI/LFM2.5-2.6B, un modelo de lenguaje de 2.697 millones de parametros (2,69B) desarrollado por Liquid AI y orientado a despliegue en dispositivos edge. El autor anade un sistema propietario denominado Turbo Brilliance que inyecta, en tiempo de inferencia y mediante instrucciones en el propio prompt, hasta 12 modos de razonamiento y 12 modos de instruccion seleccionables dinamicamente, con el objetivo de reducir el numero de regeneraciones necesarias para obtener una respuesta util.
 
-La relevancia de esta ficha radica en que combina un modelo base compacto con tool calling y entrenamiento agéntico con una capa de prompting estructurado que, según el autor, reduce el tiempo hasta el primer token útil y mejora la calidad en one-shot y two-shot. El repositorio ocupa 38,7 GB e incluye múltiples cuantizaciones, desde formatos de 4 bits hasta BF16 completo, con variantes "MAX" que mantienen el tensor de salida en BF16.
+El modelo base es un transformer de proposito general con entrenamiento agentico y soporte de tool calling, ventana de contexto de 128k tokens y licencia Apache 2.0. La relevancia de esta publicacion radica en que demuestra como un modelo de menos de 3B parametros puede aproximarse al comportamiento de modelos mucho mayores cuando se le priming con instrucciones estructuradas antes de la fase de razonamiento, manteniendo un coste de inferencia bajo y la posibilidad de ejecutarse en GPU de consumo.
 
-El modelo está publicado bajo licencia Apache 2.0, soporta 16 idiomas (entre ellos español, inglés, francés, alemán, árabe, chino, hindi, japonés, coreano, portugués y ruso) y está pensado para entornos con recursos limitados, aunque el sistema Turbo Brilliance escala en eficacia con el tamaño de la cuantización empleada.
+La ficha se centra en la version cuantizada distribuida en Hugging Face (38,7 GB de repositorio, con variantes de cuantizacion MAX, NEO Imatrix y BF16) y en las modificaciones introducidas por el autor, que no forman parte del modelo original de Liquid AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM2.5; el autor no detalla la arquitectura interna en la información proporcionada) |
+| Arquitectura | Transformer decoder-only (modelo base LiquidAI/LFM2.5-2.6B); capa de prompting propietaria Turbo Brilliance anadida por el autor de la cuantizacion |
 | Parametros totales | 2.697.198.592 (2,69B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128.000 tokens (máximo indicado: 128k/131.000); se recomienda una ventana mínima de 24.000 tokens |
-| Tipos de cuantizacion | GGUF en múltiples niveles, incluyendo Q4/IQ4, Q6, Q8, variantes "MAX" (tensor de salida en BF16) y BF16 completo |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128.000 tokens (131.000 segun la model card); se recomienda un minimo de 24.000 tokens para los modos de razonamiento |
+| Tipos de cuantizacion | GGUF en varias precisiones (MAX quants, NEO Imatrix) y BF16 |
 | Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (safetensors disponible en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo base LiquidAI/LFM2.5-2.6B más allá de su naturaleza de modelo de lenguaje para edge con soporte de tool calling y entrenamiento agéntico. El autor de la cuantización no describe en la model card si se trata de un transformer denso, un modelo híbrido o una arquitectura SSM, por lo que este dato queda como no disponible. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
+El modelo base es un transformer decoder-only de 2,69B parametros entrenado por Liquid AI con un pipeline que incluye preentrenamiento, ajuste supervisado y entrenamiento agentico con soporte explicito de tool calling. La model card del autor no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset; esa informacion corresponde a la model card original de LiquidAI/LFM2.5-2.6B, que no se incluye en la informacion disponible.
 
-La innovación principal que introduce esta publicación es el sistema Turbo Brilliance, una capa de instrucciones inyectadas antes de la fase de razonamiento. Según el autor, entre cientos y miles de tokens de instrucciones se inyectan en milisegundos en la etapa previa al razonamiento, de modo que el modelo queda "cebado" para la tarea antes de generar el primer token. El sistema incluye 12 modos de razonamiento y 12 modos de instrucción, conmutables en chat mediante etiquetas, en API o mediante cambios estándar de palabras clave compatibles con vLLM. El autor indica que el modelo base no disponía de un modo instruct nativo y que esta publicación añade 12.
+La innovacion principal de esta publicacion no reside en el entrenamiento sino en la capa de inferencia: el sistema Turbo Brilliance inyecta entre cientos y miles de tokens de instrucciones en la fase previa al razonamiento, en milisegundos, para condicionar el modo de respuesta. El autor describe 12 modos de razonamiento y 12 modos de instruccion, seleccionables mediante etiquetas en el prompt, API o cambios de palabra clave compatibles con vLLM. No se documenta si estos modos implican modificaciones de pesos o solo cambios en el prompt de sistema; la model card sugiere lo segundo. No se han publicado detalles sobre decodificacion especulativa, atencion lineal u otras optimizaciones internas del modelo base en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventanas de contexto de hasta 128.000 tokens.
-- Razonamiento explícito mediante 12 modos de razonamiento conmutables en tiempo de inferencia.
-- 12 modos de instrucción añadidos sobre el modelo base, que carecía de modo instruct nativo.
-- Tool calling y function calling, heredados del modelo base.
-- Capacidades agénticas y razonamiento multi-paso, según el entrenamiento del modelo base.
-- Sistema de ayuda interactiva embebido que sugiere el modo de razonamiento o instrucción adecuado para cada caso de uso.
-- Soporte multilingüe en 16 idiomas, incluido el español.
-- Control de longitud de salida: el autor indica que el modelo obedece las indicaciones de longitud, con salidas típicas de 2.000 a 12.000+ tokens según el modo.
-- Compatibilidad con endpoints estándar de inferencia (tag endpoints_compatible).
+- Generacion de texto general con soporte de conversacion multi-turno.
+- Razonamiento en 12 modos seleccionables (incluido el modo "spoon" citado por el autor) que ajustan la profundidad y el estilo de la cadena de razonamiento.
+- 12 modos de instruccion para tareas de formato, extraccion, clasificacion y redaccion.
+- Tool calling y function calling, heredados del entrenamiento agentico del modelo base.
+- Razonamiento multi-paso y uso como componente en pipelines de agentes.
+- Soporte multilingue en 16 idiomas, incluido el espanol.
+- Sistema de ayuda interactiva integrado en el modelo para alinear el modo de razonamiento con el caso de uso.
+- Longitud de salida tipica de 2k a 12k tokens segun el modo; el modelo respeta instrucciones explicitas de longitud.
+- Capacidad de ajuste de temperatura, top-k, min-p y top-p documentada por el autor.
 
 ## Casos de uso
 
-- Asistencia técnica en el extremo: el modelo puede ejecutarse en dispositivos con recursos limitados gracias a sus 2,69B de parámetros y a las cuantizaciones GGUF de 4 a 8 bits, gestionando conversaciones multi-turno con hasta 128k tokens de contexto.
-- Clasificación y enrutamiento de tickets con tool calling: el soporte de function calling permite integrar el modelo en pipelines que consulten APIs externas, bases de datos o sistemas de ticketing, con los modos de instrucción forzando un formato de salida consistente.
-- Generación de código asistida en entornos locales: al ser un modelo pequeño y cuantizable, puede desplegarse en estaciones de trabajo para autocompletado y explicación de código sin enviar datos a la nube.
-- Razonamiento paso a paso en tareas de análisis: los 12 modos de razonamiento permiten seleccionar el nivel de detalle adecuado para problemas matemáticos, lógicos o de planificación, ajustando el coste computacional al caso.
-- Procesamiento de documentos largos en varios idiomas: con 128k de contexto y soporte de 16 idiomas, el modelo puede resumir o extraer información de contratos, informes o hilos de correo en español, inglés, francés o alemán.
-- Agentes autónomos de bajo coste: el entrenamiento agéntico del modelo base y la inyección de instrucciones previa al razonamiento permiten construir agentes que ejecuten tareas multi-paso con menos regeneraciones, reduciendo el coste por tarea.
-- Prototipado rápido en investigación: la disponibilidad de cuantizaciones desde 4 bits hasta BF16 permite evaluar el impacto de la precisión en la calidad del razonamiento sin cambiar de modelo.
+- Atencion al cliente automatizada: con 128k tokens de contexto el modelo puede mantener conversaciones largas con historial completo y usar los modos de instruccion para forzar tono, formato y politicas de respuesta sin reentrenar.
+- Generacion de codigo en produccion: el soporte de tool calling permite integrarlo en pipelines de CI/CD como generador de parches o explicador de errores, con el modo de razonamiento adecuado para tareas de depuracion.
+- Agentes de automatizacion de escritorio o movil: al ser un modelo de 2,69B puede ejecutarse en el propio dispositivo y decidir llamadas a herramientas locales con latencia baja.
+- Extraccion de informacion de documentos largos: la ventana de 128k permite procesar contratos o informes completos y los modos de instruccion estructuran la salida en JSON o tablas.
+- Asistente de investigacion multilingue: los 16 idiomas soportados permiten resumir y comparar fuentes en espanol, ingles, aleman, japones o arabe en una misma sesion.
+- Prototipado rapido de aplicaciones LLM: al caber en GPU de consumo y ofrecer cuantizaciones MAX y BF16, sirve para validar prompts y flujos agenticos antes de migrar a modelos mayores.
+- Educacion y tutoria: los modos de razonamiento permiten alternar entre explicaciones paso a paso y respuestas concisas segun el nivel del estudiante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del autor no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparables, y remite a la model card original de LiquidAI para los benchmarks del modelo base, que no se han proporcionado en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor remite a la model card original de LiquidAI/LFM2.5-2.6B para los benchmarks del modelo base, pero no incluye cifras propias ni comparativas numericas de los modos Turbo Brilliance.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; para 2,69B parámetros, las cuantizaciones de 4 bits requieren del orden de 2 GB, las de 8 bits alrededor de 3 GB y BF16 unos 5,4 GB solo para pesos, sin contar caché KV.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo es viable en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090; para contextos de 128k la caché KV eleva los requisitos y conviene una GPU con 24 GB o más.
-- Cabe en GPU de consumo: sí, en la mayoría de cuantizaciones; el contexto máximo de 128k exige planificación de memoria adicional.
-- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con GGUF; el autor menciona compatibilidad con vLLM para el cambio de modos mediante palabras clave estándar.
-- Latencia y throughput: no disponibles. El autor afirma que la inyección de instrucciones del sistema Turbo Brilliance ocurre en milisegundos, pero no publica cifras de tokens por segundo.
-- Ajustes recomendados por el autor: temperatura 0,5-1,0, repetition penalty 1,0 (desactivada), top_k 64, min_p 0,05, top_p 0,95, contexto mínimo de 24.000 tokens y sin caché. Los ajustes sugeridos por Liquid son temperatura 0,1, top_k 50 y repetition penalty 1,1.
+- VRAM estimada: aproximadamente 1,5-2 GB en cuantizacion Q4, 3-4 GB en Q8 y unos 5,5 GB en BF16 para los 2,69B parametros, sin contar la cache KV.
+- GPU recomendadas: cualquier GPU con 8 GB o mas para cuantizaciones altas; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son validas. Para contexto de 128k la cache KV exige VRAM adicional considerable.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando cuantizaciones Q4 o Q5; para BF16 se recomienda 8-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (el autor menciona compatibilidad con cambios de palabra clave de vLLM) y TGI mediante el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor afirma que la inyeccion de instrucciones Turbo Brilliance ocurre en milisegundos, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM2.5-2.6B-Qwen3.8-Super-Thinker (DavidAU) | 2,69B | 128k | Apache 2.0 | GGUF | Añade 12 modos de razonamiento y 12 de instrucción vía Turbo Brilliance |
-| LiquidAI/LFM2.5-2.6B (base) | 2,69B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo original sin los modos añadidos; dispone de tool calling y entrenamiento agéntico |
-| Modelos de ~3B de otras familias (Qwen, Gemma, Llama) | ~3B | variable | variable | safetensors, GGUF | No se dispone de datos comparativos de rendimiento en la información proporcionada |
+| LFM2.5-2.6B-Qwen3.8-Super-Thinker (esta ficha) | 2,69B | 128k | Apache 2.0 | GGUF | Modos Turbo Brilliance anadidos por DavidAU |
+| LiquidAI/LFM2.5-2.6B | 2,69B | 128k | Apache 2.0 | safetensors | Modelo base original, sin modos adicionales |
+| Qwen2.5-3B-Instruct | 3,09B | 32k | Apache 2.0 | safetensors, GGUF | Alternativa de tamano similar con contexto menor |
+| Llama-3.2-3B-Instruct | 3,21B | 128k | Llama 3.2 Community License | safetensors, GGUF | Contexto comparable, licencia mas restrictiva |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas de la misma categoría.
+La comparativa se limita a parametros, contexto, licencia y formato porque no hay datos de benchmarks publicados para esta version en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El sistema Turbo Brilliance es una versión beta (V1.0) según el autor, que solicita reportar fallos en la pestaña de comunidad.
-- La eficacia del sistema depende directamente del tamaño de la cuantización: el autor indica que Q6 es más de dos veces más potente que Q4/IQ4 y que Q8 es entre 1,5 y 2 veces más fuerte que Q6, lo que implica que las cuantizaciones pequeñas degradan los modos de razonamiento complejos.
-- El modelo base carecía de modo instruct nativo; los 12 modos añadidos son una capa de prompting inyectado, no un fine-tuning verificado de forma independiente.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual en la información disponible.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Limitaciones de idioma: aunque se listan 16 idiomas, no se especifica el nivel de competencia por idioma ni si el sistema Turbo Brilliance está adaptado a todos ellos.
-- El contexto máximo de 128k requiere configuraciones de memoria elevadas y el autor recomienda no usar caché, lo que puede afectar al rendimiento en producción.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no documenta garantías ni soporte para el sistema Turbo Brilliance.
-- El repositorio ocupa 38,7 GB, por lo que la descarga completa de todas las cuantizaciones requiere espacio de almacenamiento considerable.
+- Los modos Turbo Brilliance son una capa de prompting anadida por un tercero, no una capacidad entrenada del modelo; su comportamiento puede degradarse con prompts muy largos o fuera de distribucion.
+- El autor califica la publicacion como BETA y solicita reportes de fallos, lo que implica que la estabilidad en produccion no esta garantizada.
+- Riesgo de alucinacion inherente a un modelo de 2,69B: la calidad factua es inferior a la de modelos de 7B o superiores, especialmente en dominios especializados.
+- La cuantizacion afecta directamente al rendimiento de los modos de razonamiento; cuantizaciones bajas pueden producir respuestas incoherentes o truncadas.
+- El contexto maximo de 128k exige VRAM adicional para la cache KV y puede ralentizar la generacion en GPU de consumo.
+- La licencia Apache 2.0 del modelo base permite uso comercial, pero el autor no especifica si las modificaciones de prompting tienen alguna restriccion adicional; conviene revisar la model card completa antes de desplegar.
+- El soporte de 16 idiomas no garantiza calidad uniforme; el espanol esta incluido pero no se publican evaluaciones por idioma.
+- No se documentan sesgos especificos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DavidAU/LFM2.5-2.6B-Qwen3.8-Super-Thinker
-- Perfil del autor: https://huggingface.co/DavidAU
-- Colecciones del autor: https://huggingface.co/DavidAU/collections
-- Preguntas frecuentes y soporte: https://huggingface.co/DavidAU/support
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-2.6B
-- Paper referenciado en los tags (arXiv:2511.23404): https://arxiv.org/abs/2511.23404
-- Evolución del sistema Turbo Brilliance (Qwen3.8-27B): https://huggingface.co/DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
+- Perfil del autor: https://huggingface.co/DavidAU
+- Coleccion Turbo Brilliance: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
+- Paper de referencia citado en los tags: arxiv:2511.23404

@@ -2,85 +2,99 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Base es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por OpenBMB, con 15.000 millones de parametros totales y aproximadamente 2.500 millones de parametros activos por token. Forma parte de la familia MiniCPM5, orientada a despliegue eficiente en dispositivos y entornos con recursos limitados, manteniendo un equilibrio entre capacidad y coste computacional. El modelo base (Base) esta disenado para ser fine-tuneado posteriormente para tareas especificas.
+MiniCPM5-15B-A2.5B-Base es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por OpenBMB, con 15.002.556.640 parámetros totales y aproximadamente 2.500 millones de parámetros activos por token. Está disenado para generación de texto de largo contexto y soporte de tool calling, con orientación explícita hacia despliegue en dispositivo (on-device) y entornos edge, según indican las etiquetas de su model card.
 
-La ficha que nos ocupa no es el modelo original, sino una cuantizacion GGUF publicada por mradermacher bajo el identificador `MiniCPM5-15B-A2.5B-Base-i1-GGUF`. Se trata de una conversion a formato GGUF con cuantizaciones de tipo imatrix (importancia ponderada), pensada para su uso con llama.cpp y herramientas derivadas como Ollama o LM Studio. El repositorio ocupa 5,7 GB e incluye un amplio conjunto de niveles de cuantizacion, desde IQ1_S hasta Q6_K.
+La versión aquí descrita es una cuantización GGUF realizada por mradermacher bajo el esquema i1 (imatrix), que ofrece un abanico de cuantizaciones desde IQ1_S (3,3 GB) hasta Q6_K (12,4 GB), pasando por opciones intermedias como Q4_K_M (9,2 GB) recomendada por el autor del quant. El modelo base está publicado por OpenBMB con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo MoE de 15B en hardware de consumo gracias a sus 2,5B parametros activos y a las cuantizaciones de baja precision. No obstante, al ser una cuantizacion derivada de un modelo base, no incorpora ajuste conversacional especifico (aunque lleva la etiqueta "conversational" en Hugging Face) y carece de datos publicados de benchmarks en la informacion disponible.
+La relevancia de esta ficha radica en que combina una arquitectura MoE de 15B con solo 2,5B activos, lo que reduce el coste computacional de inferencia manteniendo una capacidad de parámetros totales elevada. Esto lo hace atractivo para escenarios donde el presupuesto de VRAM es limitado pero se requiere contexto largo y capacidades de agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture of Experts (MoE) |
-| Parametros totales | 15.002.556.640 (15B) |
-| Parametros activos | ~2.500 millones (2.5B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado con imatrix) |
+| Arquitectura | Mixture of Experts (MoE), transformer; detalles de capas y expertos no disponibles |
+| Parametros totales | 15.002.556.640 |
+| Parametros activos | ~2.500 millones (según nomenclatura A2.5B) |
+| Longitud de contexto | no disponible (etiqueta long-context, sin cifra concreta) |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; también disponibles quants estáticos en repo separado |
+| Idiomas soportados | en, zh (según model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con arquitectura Mixture of Experts: de los 15.000 millones de parametros totales, solo aproximadamente 2.500 millones se activan por token, lo que reduce el coste de inferencia en comparacion con un modelo denso del mismo tamano. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO; el repositorio original de OpenBMB (openbmb/MiniCPM5-15B-A2.5B-Base) es la fuente indicada para esos datos. La referencia del repositorio GitHub de OpenBMB menciona fases de entrenamiento estable y decay durante el preentrenamiento del modelo base.
+El modelo emplea una arquitectura Mixture of Experts con 15.000 millones de parámetros totales y aproximadamente 2.500 millones activos por token, lo que implica un enrutamiento disperso que activa solo una fracción de los expertos en cada paso. No se dispone en la información proporcionada del número exacto de expertos, el número de capas, la dimensión oculta ni el mecanismo de atención concreto (si es atención estándar, lineal o híbrida).
 
-La innovacion tecnica de esta publicacion concreta es el proceso de cuantizacion: se han generado cuantizaciones ponderadas por importancia (imatrix), que asignan mayor precision a los pesos mas relevantes para la calidad de salida. Esto permite niveles muy agresivos (IQ1_S, IQ2_XXS) con perdida de calidad controlada. El proceso de conversion se realizo desde formato Hugging Face (convert_type: hf) y con output_tensor_quantised activado. No hay informacion sobre decodificacion especulativa ni tecnicas de atencion lineal en la informacion proporcionada.
+Los datos de entrenamiento, según los datasets listados en la model card, incluyen Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. Esto sugiere un pipeline que abarca preentrenamiento con datos web y de código/matemáticas, seguido de fases de supervised fine-tuning (SFT) orientadas a agentes y una etapa de reinforcement learning (RL). No se especifica el número total de tokens de entrenamiento ni la composición porcentual del dataset.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva como modelo base; no se ha verificado un ajuste conversacional especifico pese a la etiqueta "conversational".
-- Razonamiento y conocimiento general heredados del modelo base MiniCPM5-15B-A2.5B-Base (no cuantificados en esta ficha).
-- Capacidad de fine-tuning posterior: al ser un modelo Base, esta pensado como punto de partida para ajuste supervisado y RLHF.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado para esta variante cuantizada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto en inglés y chino.
+- Razonamiento y matemáticas, respaldado por los datasets UltraData-Math y UltraData-RL.
+- Generación de código, con datos de UltraData-Code en el entrenamiento.
+- Soporte de tool calling / function calling (etiqueta tool-calling en la model card).
+- Capacidades orientadas a agentes y razonamiento multi-paso, con datasets SFT-Agent y RL específicos.
+- Contexto largo (etiqueta long-context), aunque sin cifra concreta publicada.
+- Orientación a despliegue on-device y edge (etiquetas on-device, edge-ai).
+- No se mencionan capacidades de visión, audio ni modo thinking explícito en la información disponible.
 
 ## Casos de uso
 
-- Fine-tuning de dominio especifico: el modelo Base sirve como punto de partida para ajuste supervisado en tareas como clasificacion de documentos, extraccion de entidades o generacion de resumenes tecnicos, aprovechando sus 15B parametros totales con un coste de inferencia de solo 2,5B activos.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar el modelo en GPU de gama alta para consumo (por ejemplo, RTX 4090 con 24 GB) o en CPU con llama.cpp, util para prototipado local sin infraestructura cloud.
-- Generacion de codigo asistida en entornos locales: integrable en editores y pipelines mediante llama.cpp, con cuantizaciones Q4 o Q5 que equilibran calidad y velocidad en estaciones de trabajo sin GPU dedicada de datacenter.
-- Procesamiento por lotes en CPU: las cuantizaciones bajas (IQ2, Q3) permiten ejecutar el modelo en servidores sin GPU para tareas de generacion masiva no interactivas, donde la latencia no es critica.
-- Investigacion sobre cuantizacion: el repositorio ofrece 24 niveles de cuantizacion distintos, lo que permite estudiar el impacto de la precision en la calidad de salida de un modelo MoE con imatrix.
-- Base para modelos conversacionales: partiendo del modelo Base, un equipo puede aplicar SFT y DPO para construir un asistente de atencion al cliente o un chatbot interno adaptado a su dominio.
+- Asistente de código en local: con cuantizaciones Q4_K_M (9,2 GB) o Q5_K_M (10,8 GB) puede ejecutarse en GPUs de consumo de 12-16 GB, ofreciendo autocompletado y generación de código en inglés y chino sin depender de la nube.
+- Agente de automatización con tool calling: su entrenamiento con UltraData-SFT-Agent y UltraData-RL lo hace adecuado para pipelines donde el modelo decide qué función invocar (APIs, bases de datos, shells) en flujos multi-paso.
+- Procesamiento de documentos largos: la etiqueta long-context permite resumir o extraer información de contratos, informes o logs extensos, aunque la longitud exacta debe validarse empíricamente.
+- Atención al cliente bilingüe (en/zh): útil para empresas con clientes en ambos idiomas, con conversaciones multi-turno y contexto acumulado.
+- Despliegue en edge o dispositivos con recursos limitados: al tener solo ~2,5B parámetros activos, la latencia por token es menor que la de un denso de 15B, lo que facilita su uso en estaciones de trabajo modestas o servidores de gama baja.
+- Generación aumentada por recuperación (RAG): combinado con un motor de búsqueda vectorial, puede responder preguntas sobre documentación interna en inglés o chino, con la ventaja de que el modelo corre en local y no expone datos a terceros.
+- Investigación y experimentación: al ser Apache 2.0 y estar disponible en múltiples cuantizaciones GGUF, sirve como base para fine-tuning o para estudiar el comportamiento de arquitecturas MoE de 15B con activación de 2,5B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. IQ1_S e IQ1_M pueden ocupar en torno a 3-4 GB; Q4_K_M en torno a 9-10 GB; Q6_K en torno a 12-13 GB (estimaciones basadas en el tamano del repo de 5,7 GB y en la relacion tipica entre bits por peso y parametros totales; no confirmadas por el autor).
-- GPU recomendadas: RTX 4090 (24 GB) para Q6_K o Q5_K_M con contexto amplio; RTX 3090/4080 (16-24 GB) para Q4_K_M; GPUs de 8-12 GB para cuantizaciones IQ3 o Q4_0.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones; las variantes IQ2 e IQ3 caben en GPUs de 6-8 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (el tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo OpenAI).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según cuantización GGUF):
+  - IQ1_S (3,3 GB): ~4 GB de VRAM.
+  - IQ2_M (5,1 GB): ~6 GB de VRAM.
+  - Q3_K_M (7,3 GB): ~8 GB de VRAM.
+  - Q4_K_M (9,2 GB): ~10-11 GB de VRAM.
+  - Q5_K_M (10,8 GB): ~12 GB de VRAM.
+  - Q6_K (12,4 GB): ~14 GB de VRAM.
+  - Modelo base en safetensors (FP16/BF16): ~30 GB de VRAM.
+- GPU recomendadas:
+  - Consumer: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super 16 GB, RTX 4090 24 GB (para Q4-Q6 con contexto amplio).
+  - Profesional/datacenter: A100 40/80 GB, H100 80 GB para el modelo sin cuantizar o para servir muchas peticiones concurrentes.
+- Cabe en GPU de consumo: sí, con cuantizaciones Q4_K_M o inferiores en GPUs de 12 GB o más; las cuantizaciones IQ2/IQ3 caben en 6-8 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF o safetensors), TGI (para el modelo base en safetensors). El repo indica compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles. Al tener ~2,5B parámetros activos, se espera un throughput superior al de un denso de 15B, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros totales | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-Base (esta ficha, GGUF) | 15B | ~2.5B | no disponible | no disponible | GGUF |
-| MiniCPM5-15B-A2.5B-Base (original OpenBMB) | 15B | ~2.5B | no disponible | no disponible | safetensors |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniCPM5-15B-A2.5B-Base | 15,0B | ~2,5B | no disponible (long-context) | Apache 2.0 | safetensors, GGUF |
+| Qwen2.5-14B | 14,7B | 14,7B (denso) | 32K (128K en variantes) | Apache 2.0 (mayoría) | safetensors, GGUF |
+| Mixtral 8x7B | 46,7B | ~12,9B | 32K | Apache 2.0 | safetensors, GGUF |
+| Phi-3-medium-14B | 14B | 14B (denso) | 128K | MIT | safetensors, GGUF |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a la relacion entre el modelo original y esta cuantizacion.
+La comparativa con Qwen2.5-14B y Phi-3-medium es la más directa por tamaño total, aunque ambos son densos y por tanto activan todos sus parámetros en cada token, lo que implica mayor coste de inferencia. Mixtral 8x7B es un MoE comparable en filosofía pero con muchos más parámetros totales y activos. No se dispone de datos de benchmarks para comparar rendimiento real.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo Base, no esta ajustado para dialogo; puede producir respuestas incoherentes en formato conversacional sin fine-tuning previo.
-- Las cuantizaciones agresivas (IQ1, IQ2) degradan la calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad; no se puede valorar el riesgo de sesgo sin consultar el modelo original.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se ha publicado ninguna evaluacion de fidelidad.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo original de OpenBMB antes de desplegarlo.
-- Idiomas soportados no documentados; el rendimiento fuera del ingles o el chino (idiomas habituales en la familia MiniCPM) es incierto.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion de la comunidad.
-- El tag "conversational" puede inducir a error: el modelo es Base y no incorpora plantilla de chat verificada.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con datos web (Ultra-FineWeb) es probable que herede sesgos presentes en esos corpus.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se aportan evaluaciones de fidelidad factual.
+- Limitaciones de contexto o idioma: solo se declaran inglés y chino; el rendimiento en castellano no está garantizado. La longitud de contexto no se especifica, por lo que debe validarse antes de usarla en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de licencia y se indiquen los cambios. No hay cláusulas de uso aceptable adicionales documentadas.
+- Caveats para producción: las cuantizaciones IQ1 e IQ2 degradan notablemente la calidad (el propio autor las marca como "for the desperate" o "mostly desperate"); para uso serio se recomienda Q4_K_M o superior. Las cuantizaciones i1 requieren versiones recientes de llama.cpp compatibles con imatrix.
+- El modelo es "Base", no "Chat": no incluye plantilla de conversación ni alineamiento conversacional por defecto, por lo que para diálogo habrá que aplicar formato o hacer fine-tuning.
+- No se dispone de información sobre el número de tokens de entrenamiento, por lo que no se puede evaluar la cobertura del corpus.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/MiniCPM5-15B-A2.5B-Base-i1-GGUF
-- Modelo original: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Base
-- Repositorio GitHub de la familia MiniCPM: https://github.com/openbmb/minicpm
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/MiniCPM5-15B-A2.5B-Base-i1-GGUF
+- Repositorio GGUF estático: https://huggingface.co/mradermacher/MiniCPM5-15B-A2.5B-Base-GGUF
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Base
+- Página de descargas del autor: https://hf.tst.eu/model#MiniCPM5-15B-A2.5B-Base-i1-GGUF
+- Referencia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

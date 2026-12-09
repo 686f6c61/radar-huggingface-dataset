@@ -5,7 +5,7 @@
   "author": "KBayoud",
   "url": "https://huggingface.co/KBayoud/gemma-4-26B-A4B-it-know-your-limits-sft",
   "created_at": "2026-12-05T21:19:13.000Z",
-  "updated_at": "2026-12-05T21:39:11.000Z",
+  "updated_at": "2026-12-08T09:17:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

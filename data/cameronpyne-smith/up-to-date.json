@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "cameronpyne-smith/up-to-date",
+  "slug": "cameronpyne-smith-up-to-date",
+  "author": "cameronpyne-smith",
+  "url": "https://huggingface.co/cameronpyne-smith/up-to-date",
+  "created_at": "2026-12-08T20:58:09.000Z",
+  "updated_at": "2026-12-09T01:07:38.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "date extraction",
+    "deadline",
+    "recurrence",
+    "todos",
+    "token-classification",
+    "en",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6331399,
+  "parameters_human": "6.3M",
+  "storage_bytes": 25333508,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

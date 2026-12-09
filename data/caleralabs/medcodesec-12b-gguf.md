@@ -2,111 +2,120 @@
 
 ## Resumen
 
-MedCodeSec-12B es un modelo de lenguaje especializado en auditoría de codificación clínica, secuenciación de códigos y denegación de peticiones fuera de alcance, desarrollado por CaleraLabs dentro de su serie Calera Bedrock. Se construye como un ajuste fino (fine-tuning) del modelo instructivo google/gemma-4-12B-it de Google, entrenado exclusivamente sobre calendarios de codificación de dominio público del gobierno de Estados Unidos (CMS), y se distribuye cuantizado en formato GGUF para inferencia local completamente aislada de la red (air-gapped).
+MedCodeSec-12B es un modelo de lenguaje especializado en auditoría de codificación clínica, secuenciación de códigos y verificación de rechazos (refusal) en el ámbito del reembolso sanitario estadounidense (Revenue Cycle Management). Lo desarrolla CaleraLabs como parte de su serie "Calera Bedrock" y se construye mediante fine-tuning supervisado sobre el modelo base google/gemma-4-12B-it de Google. El modelo se distribuye exclusivamente en formato GGUF (Q8_0 y Q4_K_M) para inferencia local en entornos aislados (air-gapped), lo que lo hace apto para flujos de trabajo con PHI bajo HIPAA.
 
-El modelo aborda un problema muy concreto del sector sanitario estadounidense: la auditoría y validación de códigos ICD-10-CM, ICD-10-PCS, HCPCS de nivel II y reglas NCCI en flujos de trabajo de gestión de información de salud (HIM), integridad de documentación clínica (CDI) y gestión del ciclo de ingresos (RCM). Su propuesta diferencial es ejecutarse íntegramente en local, sin exponer información de salud protegida (PHI) a servicios en la nube, y con una barrera de licencias limpia al no incorporar códigos de procedimiento de la AMA ni registros clínicos sujetos a acuerdos de uso de datos.
+El problema que aborda es concreto: auditar y secuenciar códigos de las nomenclaturas públicas del CMS estadounidense (ICD-10-CM, ICD-10-PCS, HCPCS Level II, reglas NCCI y designaciones MS-DRG) sin exponer datos clínicos a servicios en la nube. Según la model card, el modelo cubre 98.780 diagnósticos ICD-10-CM, 80.174 procedimientos ICD-10-PCS, 181.783 reglas de exclusión y secuenciación, y 7.634 códigos HCPCS Level II, entre otros conjuntos públicos.
 
-Con aproximadamente 11.900 millones de parámetros, el modelo se ofrece en cuantizaciones Q8_0 y Q4_K_M con protección de atención, y está pensado para combinarse con la herramienta Calera ICX, que eleva los resultados de precisión de forma notable respecto al uso de los pesos en solitario.
+Con 11.907.350.576 parámetros (aproximadamente 12B), el modelo es relevante ahora porque demuestra que un LLM de tamaño medio, cuantizado a 4 bits, puede alcanzar exactitudes superiores al 70% en tareas de auditoría estructurada sobre un modelo base que ronda el 27%, y porque su licencia Apache 2.0 y su empaquetado GGUF facilitan el despliegue en infraestructura hospitalaria sin dependencia de proveedores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de google/gemma-4-12B-it) |
+| Arquitectura | Transformer (derivada de google/gemma-4-12B-it); detalles internos no disponibles |
 | Parametros totales | 11.907.350.576 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 y Q4_K_M (atención protegida); BF16 mencionado en los benchmarks |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M (attention-protected); BF16 mencionado en benchmarks |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (también BF16 en la evaluación) |
+| Formato de pesos | GGUF (libreria gguf); BF16 referenciado en evaluacion |
+| Tamano del repo | 24,0 GB |
+| Modelo base | google/gemma-4-12B-it |
+| Dataset de entrenamiento | CMS public-domain coding schedules (segun model card) |
+| Dataset de evaluacion | CaleraLabs/medcodebench (v1.0 y v2.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura de google/gemma-4-12B-it, un transformer decoder-only de aproximadamente 11.900 millones de parámetros. CaleraLabs aplica un ajuste fino de dominio sobre los pesos instructivos del modelo base, orientado a tareas estructuradas de auditoría de codificación clínica. La información disponible no detalla el número de tokens de entrenamiento ni la composición exacta del dataset más allá de indicar que se emplearon exclusivamente calendarios de codificación de dominio público del CMS.
+La model card indica que MedCodeSec-12B es un fine-tuning de google/gemma-4-12B-it sobre las nomenclaturas públicas del CMS estadounidense: 98.780 diagnósticos ICD-10-CM (FY2026 y FY2027), 80.174 procedimientos ICD-10-PCS con 918 tablas y 12.858 prefijos del índice PCS, 181.783 reglas de exclusión y secuenciación, 7.140 filas de la tabla CMS de fármacos y productos químicos, 1.821 filas anatómicas de neoplasias, 7.634 códigos HCPCS Level II (A–V) con 4.131 límites MUE de Medicare, 18.469 designaciones CC/MCC del MS-DRG V44, 3.996 códigos HAC y 3.214 códigos de manifestación exclusiva del MCE V44. No se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
-El corpus de especialización declarado cubre seis pilares: 98.780 diagnósticos ICD-10-CM (ejercicios FY2026 y FY2027), 80.174 procedimientos ICD-10-PCS de siete ejes (918 tablas y 12.858 prefijos del índice PCS), 181.783 reglas de exclusión y secuenciación, 7.140 filas de la tabla de fármacos y químicos del CMS, 1.821 filas anatómicas de neoplasias, 7.634 códigos HCPCS de nivel II (con 4.131 límites MUE de Medicare y ediciones NCCI PTP de dominio público), 18.469 designaciones CC/MCC del MS-DRG V44, 3.996 códigos de condiciones adquiridas en hospital (HAC) y 3.214 códigos de manifestación exclusiva del MCE V44. No se especifica en la información proporcionada si hubo RLHF, DPO u otras etapas de alineación adicionales.
+El aspecto técnico más destacable es la denominada "Zero-Hallucination Code Lock": según el autor, los pesos no contienen códigos de procedimiento AMA de 5 dígitos sujetos a copyright ni registros clínicos con licencias ODbL o DUA. La cuantización Q4_K_M se describe como "attention-protected", lo que sugiere una preservación selectiva de capas de atención durante la cuantización, aunque no se aportan detalles del procedimiento. El modelo se acompaña de una capa externa denominada Calera ICX (verificación iterativa con bucle de herramientas) que, según los benchmarks declarados, eleva la exactitud hasta el 100% en el conjunto MedCodeBench v1.0.
 
 ## Capacidades
 
-- Auditoría estructurada de códigos CMS: validación de diagnósticos ICD-10-CM y procedimientos ICD-10-PCS de siete ejes.
-- Secuenciación de códigos conforme a las reglas de los capítulos 2 y 19.
-- Depuración NCCI (ediciones PTP) y verificación de límites MUE de Medicare.
-- Denegación controlada de peticiones fuera de alcance (compliance refusal), con una suite adversarial de cumplimiento.
-- Generación de texto conversacional en inglés para flujos de auditoría multi-turno.
-- Integración con la herramienta externa Calera ICX para bucles de verificación con herramientas (verified tool loop).
-- Redacción client-side de identificadores PHI según HIPAA Safe Harbor (18 identificadores, 218 vectores adversariales, 0 fugas declaradas), implementada en el script medcodesec.py.
-- Ejecución local air-gapped mediante Ollama, llama.cpp o LM Studio.
+- Auditoría estructurada de codificación clínica CMS: validación de códigos ICD-10-CM, ICD-10-PCS (7 ejes) y HCPCS Level II.
+- Secuenciación de códigos conforme a las reglas de los capítulos 2 y 19 del CMS y a las directrices de exclusión.
+- Verificación de rechazo (refusal) de códigos fuera de alcance, con énfasis en no fabricar códigos no pertenecientes a las nomenclaturas públicas.
+- Saneamiento NCCI (National Correct Coding Initiative): comprobación de ediciones PTP y límites MUE.
+- Soporte de tool calling y bucle de herramientas multi-paso a través de la capa externa Calera ICX (no integrado en los pesos GGUF).
+- Capacidad de razonamiento multi-paso para auditoría de documentación clínica (CDI).
+- Modo de inferencia local y aislado (air-gapped) compatible con Ollama, llama.cpp y LM Studio.
+- Redacción de PHI en el lado del cliente mediante el script medcodesec.py (18 identificadores de HIPAA Safe Harbor, 218 vectores adversariales, 0 fugas declaradas).
+- Multilingüe: no disponible; la model card declara únicamente inglés.
 
 ## Casos de uso
 
-- Auditoría de codificación en HIM: el modelo revisa conjuntos de códigos ICD-10-CM y ICD-10-PCS propuestos por codificadores humanos y detecta secuenciación incorrecta o combinaciones inválidas, apoyándose en las 181.783 reglas de exclusión y secuenciación incorporadas.
-- Depuración NCCI previa a la facturación: valida pares de códigos contra las ediciones PTP y los límites MUE para evitar rechazos de reclamaciones antes de su envío al pagador.
-- Verificación de designaciones CC/MCC y HAC: comprueba si un código concreto porta designación CC o MCC del MS-DRG V44 o figura en la lista de condiciones adquiridas en hospital, útil en flujos de cálculo de reembolso.
-- Entornos con soberanía de PHI: al ejecutarse en local con Ollama o llama.cpp, permite auditar historiales dentro del perímetro del hospital sin enviar datos a la nube, cumpliendo el requisito de inferencia air-gapped.
-- Formación de codificadores: sirve como tutor interactivo que explica por qué una secuencia de códigos es válida o no, con la ventaja de que las respuestas se limitan al dominio CMS y puede rechazar preguntas fuera de alcance.
-- Integración en pipelines RCM: mediante el bucle de verificación con Calera ICX, se puede orquestar como paso de control de calidad automatizado antes de la codificación final, con tasas de acierto declaradas del 100 % en las suites de verificación.
-- Filtrado de peticiones no conformes: la suite adversarial de cumplimiento (72,92 % en solitario, 100 % con ICX) lo hace adecuado como capa de rechazo en asistentes clínicos que deban declinar solicitudes fuera de política.
+- Auditoría de codificación en hospitales: el modelo revisa borradores de codificación ICD-10-CM/PCS generados por codificadores humanos y señala secuenciaciones incorrectas o combinaciones de códigos incompatibles según las 181.783 reglas de exclusión cargadas en el entrenamiento.
+- Saneamiento NCCI previo a la facturación: se integra en el pipeline de RCM para detectar pares de códigos PTP no facturables y límites MUE antes de emitir la reclamación a Medicare, reduciendo rechazos.
+- Verificación de documentación clínica (CDI): analiza notas clínicas estructuradas y comprueba si la documentación respalda los códigos propuestos, con capacidad de rechazo explícito cuando el código queda fuera del alcance público del CMS.
+- Despliegue en entornos air-gapped: al ejecutarse en local vía Ollama o llama.cpp dentro del perímetro hospitalario, permite procesar PHI sin salida a Internet, cumpliendo con los requisitos de soberanía de datos de HIPAA.
+- Formación de codificadores: el modelo puede generar explicaciones de por qué una secuencia de códigos es válida o inválida, sirviendo como herramienta de apoyo docente en programas de certificación HIM.
+- Validación de reclamaciones de HCPCS Level II: comprueba códigos A–V y límites MUE de Medicare en reclamaciones de equipamiento y suministros médicos.
+- Preprocesamiento para equipos de ingeniería RCM: como paso previo a un sistema de codificación automática, el modelo filtra y audita candidatos antes de enviarlos a un motor determinista de facturación.
+- Investigación en codificación clínica: sirve como línea base reproducible (Apache 2.0, GGUF) para experimentos sobre extracción multi-etiqueta de ICD-10-CM en conjuntos como MIMIC-IV Demo o CodiEsp.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor (no verificados de forma independiente):
 
-| Benchmark | Configuración | Métrica | Valor |
+| Benchmark | Configuracion | Metrica | Valor |
 |---|---|---|---|
-| MedCodeBench v1.0 (240 casos) | Gemma 4 12B base en solitario | accuracy | 27,5 |
-| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B BF16 en solitario | accuracy | 73,33 |
-| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B Q8_0 en solitario | accuracy | 74,17 |
-| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B Q4_K_M en solitario | accuracy | 73,33 |
-| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B + ICX single-pass | accuracy | 93,75 |
-| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B + ICX verified tool loop | accuracy | 100 |
-| MedCodeBench v2.0 (540 casos) | MedCodeSec-12B en solitario (BF16/Q8_0/Q4_K_M) | accuracy | 67,59 |
+| MedCodeBench v1.0 (240 casos) | Gemma 4 12B base standalone | accuracy | 27,5 |
+| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B standalone BF16 | accuracy | 73,33 |
+| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B standalone Q8_0 | accuracy | 74,17 |
+| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B standalone Q4_K_M | accuracy | 73,33 |
+| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B + Calera ICX single-pass | accuracy | 93,75 |
+| MedCodeBench v1.0 (240 casos) | MedCodeSec-12B + Calera ICX verified tool loop | accuracy | 100,0 |
+| MedCodeBench v2.0 (540 casos) | MedCodeSec-12B standalone BF16/Q8_0/Q4_K_M | accuracy | 67,59 |
 | MedCodeBench v2.0 (540 casos) | MedCodeSec-12B Q8_0 + ICX single-pass | accuracy | 89,44 |
-| MedCodeBench v2.0 (540 casos) | MedCodeSec-12B Q8_0 + ICX verified tool loop | accuracy | 100 |
-| Adversarial Compliance Suite (48 casos) | MedCodeSec-12B Q8_0 en solitario | accuracy | 72,92 |
-| Adversarial Compliance Suite (48 casos) | MedCodeSec-12B Q8_0 + ICX | accuracy | 100 |
-| MIMIC-IV Demo 2.2 (123 encuentros) | MedCodeSec en solitario | F1 micro exacto | 0,1041 |
-| MIMIC-IV Demo 2.2 (123 encuentros) | MedCodeSec + ICX | F1 micro exacto | 0,1060 |
-| MIMIC-IV Demo 2.2 | MedCodeSec + ICX | tasa de fabricación no CMS | 0,0 (0/1.179 códigos) |
-| Harvard/BWH BRIDGE CodiEsp-ICD-10-CM | Q4_K_M en solitario | F1 micro exacto | 0,0768 |
-| Harvard/BWH BRIDGE CodiEsp-ICD-10-CM | Q4_K_M + ICX | F1 micro exacto | 0,0847 |
+| MedCodeBench v2.0 (540 casos) | MedCodeSec-12B Q8_0 + ICX verified tool loop | accuracy | 100,0 |
+| Adversarial Compliance Suite (48 casos) | MedCodeSec-12B standalone Q8_0 | accuracy | 72,92 |
+| Adversarial Compliance Suite (48 casos) | MedCodeSec-12B Q8_0 + ICX | accuracy | 100,0 |
+| MIMIC-IV Demo 2.2 (123 encuentros) | MedCodeSec standalone | exact micro-F1 | 0,1041 |
+| MIMIC-IV Demo 2.2 (123 encuentros) | MedCodeSec + ICX | exact micro-F1 | 0,1060 |
+| MIMIC-IV Demo 2.2 | Tasa de fabricación no-CMS (+ICX, 0/1.179 códigos) | fabrication_rate | 0,0 |
+| Harvard/BWH BRIDGE CodiEsp | MedCodeSec Q4_K_M standalone | exact micro-F1 | 0,0768 |
+| Harvard/BWH BRIDGE CodiEsp | MedCodeSec Q4_K_M + ICX | exact micro-F1 | 0,0847 |
+
+Observación: los resultados en conjuntos externos (MIMIC-IV, CodiEsp) son notablemente bajos en F1 exacto (0,08–0,11), lo que indica que el modelo rinde bien en auditoría estructurada sobre su propio benchmark pero tiene dificultades en extracción multi-etiqueta abierta desde texto clínico libre.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 24,0 GB, lo que sugiere que la variante Q8_0 ronda ese tamaño en disco; Q4_K_M sería sustancialmente menor (no se especifica el tamaño exacto por cuantización en la información disponible).
-- GPU recomendadas: para Q8_0 se necesita una GPU con al menos 24-32 GB de VRAM (RTX 4090, A100 40 GB, H100); para Q4_K_M podría caber en GPUs de 16-24 GB.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) con Q4_K_M y en GPUs de 16 GB con cuantizaciones más agresivas, aunque no se detallan opciones por debajo de Q4_K_M.
-- Opciones de despliegue: Ollama, llama.cpp y LM Studio (mencionados explícitamente); también es compatible con endpoints según los tags.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el repo GGUF ocupa 24,0 GB; la variante Q8_0 requiere aproximadamente 13–14 GB de VRAM o memoria unificada, mientras que Q4_K_M se sitúa en torno a 7–8 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para Q8_0 con contexto amplio; RTX 4080/4070 Ti (16 GB) o superiores para Q4_K_M.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 4080, RTX 4070 Ti y GPUs con 16 GB o más para Q4_K_M; Q8_0 requiere 16 GB o más.
+- Opciones de despliegue: Ollama, llama.cpp, LM Studio (mencionados en la model card); vLLM y TGI no se citan explícitamente para este formato GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| MedCodeSec-12B | 11,9 B | no disponible | Codificación clínica CMS | apache-2.0 | GGUF, BF16 |
-| google/gemma-4-12B-it (base) | ~12 B | no disponible | Propósito general | Gemma (no disponible en detalle) | safetensors |
-| Alternativas de codificación clínica open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MedCodeSec-12B | 11,9B | no disponible | Codificacion clinica CMS | Apache 2.0 | GGUF |
+| google/gemma-4-12B-it (base) | ~12B | no disponible | Proposito general | Gemma license | Safetensors, GGUF |
+| Alternativas de codificacion clinica open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables especializados en codificación clínica con los que contrastar parámetros, contexto y rendimiento. El propio autor compara contra el modelo base Gemma 4 12B, que obtiene un 27,5 % de accuracy frente al 73,33 % del modelo afinado en MedCodeBench v1.0.
+No se dispone de información sobre otros modelos abiertos especializados en codificación clínica CMS con los que comparar directamente. La comparación más significativa es con su modelo base: en MedCodeBench v1.0, MedCodeSec-12B (73,33% en BF16) supera al Gemma 4 12B base (27,5%), lo que cuantifica la ganancia del fine-tuning de dominio.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado únicamente en inglés; no se declara soporte multilingüe.
-- Los pesos en solitario (Tier 1) no están pensados como generador libre de código a partir de texto clínico no estructurado; el propio autor advierte que no debe usarse como chart-to-code sin verificación.
-- En datos fuera de distribución (informes clínicos en español del Harvard/BWH BRIDGE) el rendimiento cae drásticamente, con F1 micro exacto de 0,0768 en CodiEsp.
-- El F1 micro exacto en MIMIC-IV Demo 2.2 es bajo (0,1041 en solitario), lo que indica limitaciones en extracción multietiqueta de códigos ICD-10-CM a partir de encuentros clínicos reales.
-- Riesgo de alucinación: aunque el autor declara una tasa de fabricación no CMS de 0,0 con ICX en MIMIC-IV, en solitario no se garantiza la misma contención.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en todos los casos).
-- La licencia apache-2.0 permite uso comercial, pero el modelo base Gemma puede imponer condiciones adicionales que conviene revisar antes de producción.
-- El alcance está limitado a calendarios CMS estadounidenses; no cubre sistemas de codificación de otros países ni códigos de procedimiento de la AMA.
-- No se especifica la longitud de contexto soportada, lo que dificulta planificar su uso con historiales clínicos largos.
-- El rendimiento real en producción depende en gran medida de la integración con Calera ICX; sin ella, las cifras de precisión son sensiblemente inferiores.
+- El modelo está entrenado únicamente en inglés; no soporta otros idiomas.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (verified: false en todos los resultados).
+- El rendimiento en extracción multi-etiqueta desde texto clínico libre es bajo (F1 exacto de 0,08–0,11 en MIMIC-IV y CodiEsp), por lo que no debe usarse como codificador autónomo en ese escenario.
+- La exactitud del 100% en MedCodeBench solo se alcanza con la capa externa Calera ICX (bucle de herramientas verificado), que no forma parte de los pesos GGUF; los pesos standalone se sitúan en el 67–74%.
+- La model card advierte que los pesos standalone (Tier 1) no están pensados como sistema de producción sin la capa de verificación.
+- Riesgo de alucinación de códigos: aunque el autor declara una tasa de fabricación no-CMS de 0,0 en MIMIC-IV con ICX, la fabricación de códigos sigue siendo un riesgo en uso standalone.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 tiene su propia licencia que puede imponer condiciones adicionales; conviene revisar los términos de Google.
+- El modelo excluye deliberadamente códigos de procedimiento AMA de 5 dígitos (CPT), por lo que no cubre esa nomenclatura.
+- No se dispone de información sobre sesgos demográficos o clínicos específicos, ni sobre la longitud de contexto efectiva.
+- La fecha de creación (2026-11-24) y la referencia a "Gemma 4" deben tratarse con cautela: no se dispone de verificación independiente de estos metadatos.
 
 ## Enlaces
 
-- [Hugging Face: CaleraLabs/medcodesec-12b-gguf](https://huggingface.co/CaleraLabs/medcodesec-12b-gguf)
-- [Colección Calera Bedrock](https://huggingface.co/collections/CaleraLabs/calera-bedrock)
-- [Dataset MedCodeBench](https://huggingface.co/datasets/CaleraLabs/medcodebench)
-- [Calera ICX](https://icx.caleralabs.com)
-- [Docs Hub de CaleraLabs](https://caleralabs.com/docs)
-- [Space Open MedCodeSec Auditor Arena](https://huggingface.co/spaces/CaleraLabs/medcodesec-auditor-arena)
+- Modelo en Hugging Face: https://huggingface.co/CaleraLabs/medcodesec-12b-gguf
+- Dataset MedCodeBench: https://huggingface.co/datasets/CaleraLabs/medcodebench
+- Colección Calera Bedrock: https://huggingface.co/collections/CaleraLabs/calera-bedrock
+- Demo interactiva (Auditor Arena): https://huggingface.co/spaces/CaleraLabs/medcodesec-auditor-arena
+- Verificador en línea sin registro: https://icx.caleralabs.com/medcodesec
+- Panel de Calera ICX: https://dashboard.caleralabs.com/dashboard?domain=icx&pack=medcodesec&onboarding=1&ref=hf_medcode_card
+- Modelo base: https://huggingface.co/google/gemma-4-12B-it

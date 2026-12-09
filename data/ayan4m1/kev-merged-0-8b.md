@@ -2,101 +2,86 @@
 
 ## Resumen
 
-ayan4m1/kev-merged-0.8b es un checkpoint publicado por el usuario ayan4m1 (Andrew DeLisa) que fusiona el adaptador jaredpalmer/kev-0.8b con su modelo base, Qwen/Qwen3.5-0.8B-Base. El objetivo declarado en la model card es puramente operativo: disponer de un unico conjunto de pesos que no requiera cargar el adaptador por separado ("This is a merge of kev-0.8b with its base model, so you don't have to use an adapter"). No aporta entrenamiento adicional ni modificaciones de receta sobre el material original.
+kev-merged-0.8b es un modelo de lenguaje de tipo image-text-to-text obtenido por fusión (merge) del modelo jaredpalmer/kev-0.8b con su modelo base, Qwen/Qwen3.5-0.8B-Base. Lo publica el usuario ayan4m1 en Hugging Face y su propósito es ofrecer en un único artefacto de pesos completos el resultado que de otro modo requeriría cargar el modelo base junto con un adaptador, de modo que no sea necesario gestionar adaptadores en el pipeline de inferencia. El repositorio incluye el script `merge.py` empleado para realizar la fusión.
 
-El modelo pertenece a la familia Kev de Jared Palmer, descrita en su repositorio como modelos de decision: reciben preguntas tipadas y devuelven probabilidades calibradas en una sola pasada, sin generar texto. Segun esa documentacion, cada miembro de la familia (0.8B, 4B, 9B y 27B) se construye como un adaptador LoRA de rango 16 mas una cabeza de tipo pointer sobre una base Qwen congelada. La model card de este merge, sin embargo, no detalla como se ha tratado esa cabeza ni que comportamiento resulta tras la fusion.
+El modelo pertenece a la familia Qwen3.5 (tag `qwen3_5` en la model card) y conserva la modalidad image-text-to-text del pipeline declarado, además de generación de texto. Con 570.952.895 parámetros reales según los safetensors, es un modelo de escala reducida pensado para despliegues ligeros, prototipado rápido y ejecución en hardware modesto. El repositorio ocupa 2,6 GB y los pesos se distribuyen en formato safetensors de 8 bits.
 
-El dato de parametros reales del repositorio (570.952.895, aproximadamente 571 millones) es notablemente inferior a lo que sugiere el sufijo "0.8b" del nombre, y el repositorio ocupa 2,6 GB, un tamano superior al de los pesos en fp16. La relevancia de esta publicacion es acotada: sirve como caso de estudio de fusion de adaptadores y como artefacto de conveniencia para quien quiera evaluar el comportamiento de Kev-0.8B sin gestionar adaptadores, pero carece de documentacion tecnica propia, de benchmarks y de validacion por parte de la comunidad (0 descargas y 0 likes en el momento de redactar esta ficha).
+La relevancia de esta ficha es doble: por un lado, documenta un caso de merge de pesos sobre una base Qwen3.5 pequeña; por otro, advierte de que la información publicada por el autor es mínima (la model card apenas describe el proceso de fusión), por lo que buena parte de las especificaciones técnicas deben tratarse como derivadas del modelo base y no como datos verificados del modelo fusionado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (heredada de Qwen/Qwen3.5-0.8B-Base, etiquetada como qwen3_5; la model card no la describe) |
-| Parametros totales | 570.952.895 (aproximadamente 571 M, dato real de los safetensors) |
-| Parametros activos | No aplica (no hay indicios de arquitectura MoE en la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio lleva la etiqueta "8-bit" en Hugging Face, pero no se documentan formatos publicados) |
-| Idiomas soportados | Ingles (en), unico idioma declarado |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 2,6 GB |
-| Pipeline declarado | image-text-to-text (etiqueta de Hugging Face, no documentada en la model card) |
+| Arquitectura | Transformer (familia Qwen3.5; tag `qwen3_5`), modalidad image-text-to-text |
+| Parametros totales | 570.952.895 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | pesos publicados en 8 bits (tag `8-bit`); otras cuantizaciones no disponibles |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card no contiene ninguna descripcion de arquitectura, receta de entrenamiento, composicion del dataset, numero de tokens vistos ni tecnicas de alineacion (RLHF, DPO u otras). Lo unico verificable es la relacion de merge declarada en los metadatos: `base_model: [Qwen/Qwen3.5-0.8B-Base, jaredpalmer/kev-0.8b]` con `base_model_relation: merge`. Se trata, por tanto, de una fusion de pesos, no de un modelo entrenado de nuevo.
+La información disponible no detalla la arquitectura interna más allá de la pertenencia a la familia Qwen3.5 y del pipeline image-text-to-text. Se trata, por tanto, de un transformer multimodal en la línea de los modelos Qwen con entrada de imagen y texto; no hay datos publicados sobre número de capas, dimensión oculta, mecanismo de atención ni configuración del codificador visual. Tampoco se especifica si emplea atención lineal, decodificación especulativa u otras innovaciones de inferencia.
 
-Segun el repositorio GitHub de la familia Kev, los modelos de esa familia parten de bases Qwen y se entrenan como adaptadores LoRA de rango 16 acompanados de una cabeza de prediccion, sobre una base congelada; el resultado es un modelo de decision que devuelve probabilidades calibradas en una sola pasada hacia delante y que no genera texto. Aplicado a este caso, la base seria Qwen3.5-0.8B-Base (para el modelo de 0.8B) y el adaptador el de jaredpalmer. La model card del merge no explica si la cabeza de tipo pointer se ha incorporado a los pesos fusionados, si se ha descartado, ni como afecta la fusion al comportamiento final, lo que deja el resultado funcional sin especificar.
-
-Un detalle cuantitativo llamativo: los pesos de un modelo de 571 M en fp16 ocuparian alrededor de 1,14 GB, mientras que el repositorio declara 2,6 GB. Ese tamano es mas consistente con un guardado en fp32 (aproximadamente 2,28 GB) mas ficheros auxiliares, aunque la informacion disponible no confirma la precision de almacenamiento.
+El entrenamiento del modelo fusionado no está documentado: kev-merged-0.8b es el resultado de una fusión de pesos entre jaredpalmer/kev-0.8b y Qwen/Qwen3.5-0.8B-Base, no de un entrenamiento adicional. No se indica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo de origen. El único detalle técnico aportado es la existencia del script `merge.py` en el repositorio, que documenta el procedimiento de fusión pero no sus hiperparámetros.
 
 ## Capacidades
 
-- Generacion de texto: el repositorio esta etiquetado con `text-generation-inference`, `transformers` y `conversational`, lo que apunta a uso generativo conversacional, aunque la model card no lo describe ni lo ejemplifica.
-- Entrada multimodal: el pipeline declarado es `image-text-to-text`, lo que sugiere procesamiento conjunto de imagen y texto. No hay ninguna documentacion que confirme esta capacidad ni su alcance.
-- Decision con probabilidades: la familia Kev, de la que procede el adaptador, se define como modelos de decision con salida de probabilidades calibradas y sin generacion de texto. No se ha confirmado que esa capacidad se conserve tras la fusion en este checkpoint.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el modelo declara unicamente ingles.
-- Modo de razonamiento explicito (thinking mode), audio u otras capacidades especiales: no disponible.
+- Generación de texto conversacional, según el tag `conversational` y el pipeline text-generation-inference.
+- Procesamiento de entrada conjunta de imagen y texto (pipeline image-text-to-text), aunque no se detalla el alcance de la comprensión visual.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue en plataformas de inferencia gestionada.
+- Soporte de tool calling / function calling: no disponible en la información publicada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información publicada.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Capacidades especiales (modo thinking, audio): no disponible en la información publicada.
 
 ## Casos de uso
 
-- Enrutado de consultas en cascadas de modelos: por su tamano (571 M de parametros) puede actuar como clasificador de bajo coste que decida si una peticion se resuelve con un modelo pequeno o se escala a uno mayor. Requiere validar previamente que la salida del merge es utilizable como puntuacion.
-- Clasificacion y filtrado de texto en local: con menos de 1 GB de pesos en cuantizacion de 8 bits, es viable ejecutarlo en portatiles y mini-PC para tareas de etiquetado o moderacion preliminar, siempre que se confirme el formato de salida tras la fusion.
-- Investigacion sobre fusion de LoRA: sirve como objeto de estudio para medir el efecto de fusionar un adaptador de rango 16 (con cabeza adicional) sobre su base Qwen, comparando la salida antes y despues con el mismo conjunto de evaluacion.
-- Prototipado rapido de la familia Kev a escala pequena: permite probar el flujo de trabajo de los modelos de decision de Jared Palmer en una GPU de gama baja o en CPU antes de invertir en las variantes de 4B, 9B o 27B.
-- Base para fine-tuning de dominio con QLoRA: al ser un modelo pequeno con licencia Apache-2.0, es un punto de partida economico para adaptar una tarea concreta de clasificacion o extraccion en ingles con un solo GPU consumer.
-- Despliegue en entornos con recursos muy limitados: aplicaciones de edge o dispositivos sin acelerador dedicado, donde un modelo de 571 M en 4 u 8 bits cabe en memoria y puede responder con latencia baja.
-- Autocompletado o generacion de texto corta en herramientas locales: si se confirma el comportamiento generativo sugerido por las etiquetas, encaja en asistentes de escritorio o plugins sin dependencia de la nube.
+- Prototipado de asistentes conversacionales en inglés: al ser un modelo de 0,57 mil millones de parámetros con pesos ya fusionados, permite levantar un chatbot funcional sin gestionar adaptadores, ideal para validar flujos de conversación antes de escalar a modelos mayores.
+- Despliegue en entornos con recursos limitados: su tamaño reducido y sus pesos en 8 bits permiten ejecutarlo en GPUs de consumo o incluso en CPU con cuantización adicional, útil para demos locales y pruebas de integración.
+- Experimentación con modelos multimodales ligeros: el pipeline image-text-to-text permite probar flujos de descripción de imágenes o preguntas sobre imágenes en entornos de investigación con presupuesto de cómputo bajo.
+- Evaluación de técnicas de merge de pesos: el repositorio incluye `merge.py`, por lo que sirve como referencia reproducible para estudiar cómo se comporta la fusión de un adaptador con su base en la familia Qwen3.5.
+- Generación de texto auxiliar en pipelines de datos: tareas de etiquetado, resumen o reformulación de textos en inglés donde no se requiere un modelo de gran escala y prima el coste por token.
+- Base para fine-tuning posterior: al estar bajo licencia Apache 2.0 y en formato transformers/safetensors, puede servir como punto de partida para ajustes específicos de dominio sin restricciones de uso comercial derivadas de la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de ayan4m1/kev-merged-0.8b no incluye ninguna tabla de evaluacion, y las fuentes consultadas (repositorio GitHub de jaredpalmer/kev, model card de jaredpalmer/kev-0.8b y la ficha de gradually.ai) remiten a los resultados de la familia Kev sin reproducir cifras concretas en los fragmentos disponibles.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de los 571 M de parametros; no son cifras publicadas por el autor):
-  - fp16/bf16: aproximadamente 1,2 GB de pesos y entre 1,5 y 2 GB de VRAM con overhead de runtime.
-  - 8 bits: aproximadamente 0,6 GB de pesos y entre 1 y 1,5 GB de VRAM.
-  - 4 bits: aproximadamente 0,3 GB de pesos y menos de 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060 de 12 GB, una RTX 4060, una RTX 4070 o una RTX 4090 lo ejecutan con margen amplio. Tambien cabe en GPUs de 4 GB e incluso en inferencia por CPU.
-- Idoneidad en GPU consumer: si, en practicamente todas las gamas actuales, incluidos portatiles con GPU integrada o dedicada de entrada.
-- Opciones de despliegue: transformers (libreria declarada), Text Generation Inference (etiqueta `text-generation-inference`), vLLM, llama.cpp u Ollama tras convertir los safetensors a GGUF. El repositorio solo publica safetensors, por lo que no hay artefactos GGUF listos para usar.
-- Latencia y throughput: no disponible. No se han publicado mediciones.
+- VRAM estimada para inferencia: con 570,9 millones de parámetros en 8 bits, los pesos ocupan aproximadamente 0,6 GB; sumando overhead de activaciones y caché KV, un despliegue en FP16 requeriría del orden de 1,2-1,5 GB y en 8 bits alrededor de 0,8-1 GB (estimación, no dato publicado).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4060 o superior es más que suficiente. Para lotes grandes, A100 o H100 no aportan ventaja significativa por el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante, con cuantización si es necesario) e incluso en CPU para inferencia no interactiva.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF, aunque no se confirma su disponibilidad en el repositorio.
+- Latencia y throughput estimados: no disponibles en la información publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ayan4m1/kev-merged-0.8b | 570.952.895 (571 M) | No disponible | Apache-2.0 | safetensors | Merge de adaptador y base; sin benchmarks ni documentacion tecnica |
-| jaredpalmer/kev-0.8b | No disponible | No disponible | No disponible en la informacion recogida | Adaptador LoRA (r=16) mas cabeza pointer | Modelo de decision original: probabilidades calibradas, sin generacion de texto |
-| Qwen/Qwen3.5-0.8B-Base | No disponible | No disponible | No disponible en la informacion recogida | No disponible | Modelo base sobre el que se entrena y fusiona el adaptador |
+| ayan4m1/kev-merged-0.8b | 570,9 M | no disponible | image-text-to-text | apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B-Base (modelo base) | ~0,8 B (según nombre) | no disponible | texto (base) | no disponible en esta ficha | Hugging Face |
+| jaredpalmer/kev-0.8b (origen del merge) | ~0,8 B (según nombre) | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
 
-Para alternativas fuera de esta familia (por ejemplo, otros modelos de menos de 1000 M de parametros orientados a texto o a clasificacion), no se dispone de datos verificados en la informacion proporcionada, por lo que no se incluye comparacion cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card se limita a una frase que describe la fusion. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion.
-- Ausencia total de benchmarks: no se puede verificar ninguna capacidad ni comparar el rendimiento con alternativas de forma objetiva.
-- Ambiguedad funcional: el adaptador de origen pertenece a una familia de modelos de decision que no generan texto, mientras que el repositorio fusionado declara etiquetas de generacion de texto y de imagen-texto. No se documenta si la cabeza pointer se ha conservado, descartado o degradado en la fusion. Es imprescindible evaluar el modelo antes de integrarlo en cualquier pipeline.
-- Idioma: solo ingles declarado. No hay soporte multilingue documentado ni evaluado.
-- Longitud de contexto desconocida, lo que impide planificar aplicaciones con entradas largas.
-- Riesgo de alucinacion: no cuantificado, pero esperable en modelos de menos de 1000 M de parametros si finalmente se usa para generacion de texto.
-- Sesgos: no documentados. Al derivar de una base Qwen entrenada predominantemente con datos web en ingles, es razonable esperar sesgos culturales y de representacion propios de ese tipo de corpus, si bien no hay evaluacion publicada que los mida.
-- Licencia: el repositorio declara Apache-2.0, permisiva y apta para uso comercial, pero conviene verificar la licencia del modelo base Qwen/Qwen3.5-0.8B-Base antes de un despliegue en produccion, ya que los terminos del modelo derivado pueden estar condicionados por los del base.
-- Falta de validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta. No existe retroalimentacion de terceros que confirme que el merge funciona correctamente.
-- Sin cuantizaciones publicadas: quien necesite GGUF para llama.cpp u Ollama tendra que generarlas por su cuenta y validar que la fusion no introduce artefactos numericos.
-- Precaucion en produccion: al no haber informacion sobre como se resolvio la cabeza de prediccion durante la fusion, no se recomienda su uso en sistemas que dependan de probabilidades calibradas sin una verificacion exhaustiva previa.
+- La model card es extremadamente escasa: no documenta arquitectura, contexto, datos de entrenamiento ni evaluación, lo que dificulta validar su comportamiento en producción.
+- Riesgo de alucinación inherente a un modelo de 0,57 mil millones de parámetros; la capacidad de razonamiento y de seguir instrucciones complejas será limitada en comparación con modelos de mayor escala.
+- Idiomas: solo se declara inglés, por lo que su uso en castellano u otros idiomas no está soportado oficialmente y probablemente degrade la calidad.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas sin verificación empírica previa.
+- Al ser un merge de pesos, puede heredar sesgos y limitaciones de ambos modelos de origen, que no están documentados.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las condiciones de los modelos de origen (Qwen y kev-0.8b) y de los datos con los que se entrenaron.
+- El tag `8-bit` sugiere que los pesos publicados están cuantizados; la pérdida de calidad respecto a los pesos originales no está cuantificada.
+- El número de descargas (30) y de likes (0) indica una adopción muy baja, por lo que no hay evidencia comunitaria sobre su robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ayan4m1/kev-merged-0.8b
-- Modelo base del merge (adaptador original): https://huggingface.co/jaredpalmer/kev-0.8b
+- Hugging Face: https://huggingface.co/ayan4m1/kev-merged-0.8b
 - Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Repositorio GitHub de la familia Kev: https://github.com/jaredpalmer/kev
-- Releases del repositorio Kev: https://github.com/jaredpalmer/kev/releases
-- Perfil del autor en Hugging Face: https://huggingface.co/ayan4m1
-- Ficha de Kev 0.8B en gradually.ai: https://www.gradually.ai/en/ai-models/kev-0.8b/
-- Web personal del autor: https://andrewdelisa.com
+- Modelo de origen del merge: https://huggingface.co/jaredpalmer/kev-0.8b
+- Script de fusión: `merge.py` incluido en el repositorio del modelo (https://huggingface.co/ayan4m1/kev-merged-0.8b/blob/main/merge.py)

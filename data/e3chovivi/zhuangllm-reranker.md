@@ -2,60 +2,66 @@
 
 ## Resumen
 
-ZhuangLLM-reranker es un cross-encoder de reordenación (reranker) especializado en la recuperación de memoria de traducción entre zhuang (Vahcuengh) y chino. Lo desarrolla el usuario e3chovivi como segunda pieza de una arquitectura de recuperación en dos etapas para un par de lenguas de bajos recursos: primero un modelo de embeddings (ZhuangLLM-embedding, a su vez derivado de Qwen/Qwen3-Embedding-0.6B) recupera los 20 candidatos más probables y después este reranker reordena esos candidatos según su probabilidad de ser la traducción correcta. No genera texto: emite una única puntuación por par consulta-candidato.
+ZhuangLLM-reranker es un modelo cross-encoder de reordenación (reranking) especializado en la recuperación de memorias de traducción entre zhuang (Vahcuengh) y chino. Lo desarrolla el autor independiente e3chovivi y se construye mediante fine-tuning sobre ZhuangLLM-embedding, que a su vez deriva de Qwen/Qwen3-Embedding-0.6B. Su función no es generar texto, sino puntuar pares (consulta en zhuang, candidato en chino) para reordenar los resultados que previamente ha recuperado el modelo de embeddings.
 
-El modelo se construye sobre el backbone de Qwen3-Embedding-0.6B (28 capas, dimensión oculta 1024) al que se le añade una cabeza lineal de clasificación de secuencia con una sola etiqueta (`Qwen3ForSequenceClassification`, `num_labels = 1`). Tiene 595,8 millones de parámetros en bfloat16 y una longitud máxima de posiciones de 32.768, aunque el entrenamiento se realizó con 256 tokens. La licencia es Apache-2.0, heredada del modelo base.
+El modelo resuelve un problema muy concreto dentro de un pipeline de recuperación en dos etapas: la primera etapa (embedding) hace un recall aproximado del top-20 de candidatos y esta segunda etapa (reranker) reordena esa lista para colocar la traducción correcta en las primeras posiciones. Es relevante para el procesamiento del zhuang, una lengua de bajos recursos con escasa cobertura en modelos multilingües generales.
 
-Su relevancia radica en que aborda un problema poco cubierto: la recuperación de traducciones para una lengua de bajos recursos como el zhuang, con una evaluación honesta y detallada de sus límites. El reranker mejora el R@1 de 0,507 a 0,663 sobre el pool de 20 candidatos del modelo de embeddings, y el AUC en el conjunto de desarrollo pasa de 0,498 (base sin entrenar) a 0,841.
+Arquitectura transformer de 28 capas y dimensión oculta 1024, con 595,8 millones de parámetros en bfloat16 y una cabeza de clasificación de una sola etiqueta. La longitud máxima de posiciones es de 32.768 tokens, aunque el entrenamiento se realizó con 256. La licencia es Apache-2.0, heredada del modelo base, y el repo ocupa 1,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en Qwen3-Embedding-0.6B (28 capas, hidden 1024) con cabeza `Qwen3ForSequenceClassification`, `num_labels = 1` |
-| Parametros totales | 595.777.536 (595,8M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 posiciones máximas; entrenamiento con 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; no se documentan cuantizaciones) |
-| Idiomas soportados | zha (zhuang/Vahcuengh), zh (chino) |
+| Arquitectura | Transformer cross-encoder (Qwen3-Embedding-0.6B, 28 capas, hidden 1024) con cabeza Qwen3ForSequenceClassification de 1 etiqueta |
+| Parametros totales | 595.777.536 (595,8 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 posiciones máximas; entrenamiento con 256 |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | zhuang (zha), chino (zh) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder que procesa conjuntamente la consulta en zhuang y el candidato en chino, aplica el backbone transformer de Qwen3-Embedding-0.6B y extrae el último token no de padding (pooling de último token no-pad). Sobre esa representación aplica una cabeza lineal sin sesgo (`score = W · h`), produciendo un único logit por par. La longitud máxima de posiciones es de 32.768, aunque el entrenamiento se hizo con 256 tokens.
+El modelo parte del backbone Qwen3-Embedding-0.6B (28 capas, hidden 1024) y sustituye la cabeza de embedding por una cabeza de clasificación de secuencia con una única etiqueta (`num_labels = 1`). El pooling se realiza sobre el último token no de padding y la puntuación se calcula como `score = W · h`, un único logit lineal sin sesgo (`bias = None`). Los pesos se publican en bfloat16.
 
-El entrenamiento se realizó con 3.398 grupos de entrenamiento, 594 de desarrollo y 383 de test, divididos por artículo (no por frase) para evitar filtración de datos. Los negativos se seleccionaron entre frases similares de otros artículos, con longitud limitada al rango 0,7–1,4× la del positivo. La pérdida es una entropía cruzada listwise por grupo sobre un único logit, con softmax dentro del grupo de candidatos (1 positivo y 5 negativos compitiendo). Hiperparámetros: batch 2, learning rate 2e-5, 3 épocas, bf16, gradient checkpointing, warmup del 10 % y weight decay 0,01. Se entrenó en una única RTX 4090 de 24 GB en aproximadamente 22 minutos.
+El entrenamiento utiliza un esquema listwise dentro de cada grupo de candidatos: un positivo y cinco negativos compitiendo mediante softmax, con pérdida de entropía cruzada group-wise sobre el logit único. Los negativos son otras frases similares de artículos distintos, con longitud limitada al rango 0,7–1,4× la del positivo. El conjunto de datos consta de 3.398 grupos de entrenamiento, 594 de desarrollo y 383 de test, divididos por artículo (no por frase) para evitar fuga de información. Los hiperparámetros son: batch 2, learning rate 2e-5, 3 épocas, bf16, gradient checkpointing, warmup del 10 % y weight decay 0,01. El entrenamiento se completó en una única RTX 4090 de 24 GB en aproximadamente 22 minutos.
+
+Una innovación destacable es el diseño de la semántica de la puntuación: al entrenarse con softmax listwise dentro de un grupo, los valores absolutos no están calibrados y solo el orden relativo dentro de un mismo conjunto de candidatos tiene significado. El autor documenta explícitamente esta decisión y advierte de que no debe fijarse un umbral de corte fijo.
 
 ## Capacidades
 
-- Puntuación de pares consulta-candidato: dado un par (frase en zhuang, frase en chino), devuelve un logit que indica la probabilidad relativa de que el candidato sea la traducción correcta.
-- Reordenación de listas de candidatos: recibe un pool de candidatos (típicamente top-20 recuperados por el modelo de embeddings) y los reordena por relevancia.
-- Recuperación de memoria de traducción entre zhuang y chino: tarea específica para la que fue entrenado.
-- Capacidad cross-lingual zhuang-chino: maneja ambos idiomas en el par de entrada.
-- No soporta generación de texto, tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio). No dispone de modo thinking.
+- Reordenación de pares (consulta en zhuang, candidato en chino) mediante puntuación cross-encoder.
+- Recuperación de memorias de traducción: identifica si un candidato chino es la traducción de una frase zhuang.
+- Integración en pipelines de recuperación en dos etapas (embedding + reranking).
+- Soporte de ranking por `rank()` o `top_k`, o softmax dentro del grupo de candidatos.
+- Compatible con la librería `sentence_transformers` (clase `CrossEncoder`) y con `transformers`.
+- Idiomas: zhuang (Vahcuengh estándar) y chino.
+- No genera texto: emite una única puntuación por par.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo generativo).
 
 ## Casos de uso
 
-- Memoria de traducción asistida para zhuang-chino: en un sistema CAT (computer-assisted translation), el reranker reordena las traducciones candidatas recuperadas por el modelo de embeddings para presentar al traductor la opción más probable en primer lugar, aprovechando la mejora de R@1 de 0,507 a 0,663.
-- Construcción de corpus paralelos: dado un corpus de frases en zhuang y otro en chino, el pipeline embeddings + reranker permite alinear pares de frases con mayor precisión, facilitando la creación de datos paralelos para entrenar modelos de traducción.
-- Búsqueda de concordancias bilingües: en una herramienta de consulta lingüística, el reranker ordena las frases chinas candidatas para una consulta en zhuang, priorizando las traducciones reales frente a falsos positivos.
-- Soporte a la traducción humana en contextos de bajos recursos: para lenguas con pocos recursos como el zhuang, donde los modelos generativos no son fiables, un sistema de recuperación + reranking ofrece sugerencias verificables en lugar de traducciones generadas.
-- Evaluación y curación de datasets de traducción: el reranker puede usarse para puntuar y filtrar pares de frases en la construcción de datasets de memoria de traducción, descartando candidatos con baja puntuación relativa.
-- Investigación en recuperación cross-lingual de bajos recursos: sirve como componente reproducible (entrenamiento en 22 minutos en una RTX 4090) para experimentar con arquitecturas de dos etapas en pares de lenguas poco cubiertos.
+- Recuperación de memorias de traducción zhuang-chino: dado un segmento zhuang, el modelo reordena los candidatos chinos recuperados por el embedding para colocar la traducción correcta en primera posición, mejorando R@1 de 0,507 a 0,663.
+- Asistencia a traductores humanos: integrado en una herramienta CAT (traducción asistida por ordenador), sugiere la coincidencia más probable de la memoria para cada segmento zhuang, reduciendo el tiempo de búsqueda manual.
+- Construcción de corpus paralelos: en la alineación de frases zhuang-chino, el reranker valida pares candidatos generados por el embedding, descartando alineaciones incorrectas antes de incorporarlas al corpus.
+- Preservación lingüística del zhuang: en proyectos de digitalización de documentación en lenguas de bajos recursos, ayuda a emparejar textos zhuang con sus traducciones chinas de referencia.
+- Evaluación de sistemas de traducción: como componente de un pipeline de evaluación, reordena las traducciones candidatas de un sistema para estimar cuál es la más fiel al original zhuang.
+- Búsqueda semántica bilingüe en bases documentales: en repositorios con documentos en zhuang y chino, permite localizar el pasaje chino correspondiente a una consulta zhuang, siempre que el embedding haya recuperado el candidato correcto en el top-20.
+- Filtrado en pipelines de datos de entrenamiento: descarta pares zhuang-chino mal alineados antes de usarlos para entrenar modelos de traducción, gracias a la mejora de MRR de 0,569 a 0,696.
 
 ## Benchmarks y rendimiento
 
-Protocolo: conjunto de test reservado de 383 grupos, dividido por artículo (comprobación de filtración del 0 %). Para cada consulta, el modelo de embeddings recupera el pool completo y los top-20 se pasan al reranker. Métricas calculadas sobre la lista reordenada. Ejecución única.
+Protocolo: conjunto de test held-out de 383 grupos (dividido por artículo, verificación de fuga 0 %). Para cada consulta, el modelo de embedding recupera el pool completo, se entrega el top-20 al reranker y se calculan las métricas sobre la lista reordenada. Ejecución única.
 
 | Etapa de reordenación | R@1 | R@5 | R@10 | MRR |
 |---|---:|---:|---:|---:|
-| Solo embeddings (pool top-20) | 0,507 | 0,629 | 0,692 | 0,569 |
-| Embeddings + este reranker | 0,663 | 0,702 | 0,708 | 0,696 |
+| Solo embedding (pool top-20) | 0,507 | 0,629 | 0,692 | 0,569 |
+| Embedding + este reranker | 0,663 | 0,702 | 0,708 | 0,696 |
 
-El AUC en el conjunto de desarrollo pasa de 0,498 (base sin entrenar) a 0,841.
+El AUC en el conjunto de desarrollo sube de 0,498 (base sin entrenar) a 0,841.
 
-Comprobaciones de atajos (reglas de ordenación alternativas):
+Comprobaciones de atajos (shortcut checks):
 
 | Regla de ordenación | R@1 |
 |---|---:|
@@ -64,40 +70,41 @@ Comprobaciones de atajos (reglas de ordenación alternativas):
 | Aleatorio | 0,167 |
 | Este reranker | 0,663 |
 
-Ordenar por longitud es peor que el azar, lo que indica que la puntuación no es un proxy de la longitud.
+Ordenar por longitud resulta peor que el azar, lo que indica que la puntuación no es un proxy de la longitud. En la tarea más difícil de "¿es este pasaje de referencia útil para traducir esta frase?", el R@1 es solo de 0,376 frente a un baseline aleatorio de 0,167.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en bfloat16 (595,8M parámetros × 2 bytes), más el overhead de activaciones y del pool de candidatos. Cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. El entrenamiento se realizó en una RTX 4090 de 24 GB, pero la inferencia es viable en GPUs mucho menores (RTX 3060, RTX 4060, etc.).
-- Cabe en GPU consumer: sí, en cualquier GPU consumer con 4 GB o más de VRAM; también es viable en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers, sentence-transformers (`CrossEncoder`), vLLM (si soporta el modelo de clasificación), TGI. No se documentan despliegues con llama.cpp u Ollama (no hay GGUF publicado).
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El entrenamiento de 3 épocas sobre 3.398 grupos tardó unos 22 minutos en una RTX 4090.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en bfloat16 (595,8 M de parámetros); en fp16 similar; en cuantización de 8 bits alrededor de 0,6 GB y en 4 bits alrededor de 0,3 GB (estimación teórica, no publicada por el autor).
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; el autor entrenó en una RTX 4090 de 24 GB, pero la inferencia cabe en GPUs mucho menores.
+- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU para volúmenes moderados.
+- Opciones de despliegue: `sentence_transformers` (CrossEncoder), `transformers`, y potencialmente vLLM o TGI para servir el backbone con cabeza de clasificación (no documentado por el autor); llama.cpp y Ollama no están confirmados para esta cabeza de clasificación.
+- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento completo requirió unos 22 minutos en una RTX 4090, lo que sugiere una inferencia muy ligera por par.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZhuangLLM-reranker | 595,8M | 32.768 (entrenado a 256) | Reranking zhuang-chino (memoria de traducción) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-Embedding-0.6B (base) | 595,8M | 32.768 | Embeddings multilingües | Apache-2.0 | Hugging Face |
-| ZhuangLLM-embedding | no disponible | no disponible | Recuperación zhuang-chino (primera etapa) | no disponible | Hugging Face |
+| ZhuangLLM-reranker | 595,8 M | 32.768 (entrenado a 256) | Reranking zhuang-chino | Apache-2.0 | Hugging Face |
+| Qwen3-Embedding-0.6B (base) | 595,8 M | 32.768 | Embedding multilingüe | Apache-2.0 | Hugging Face |
+| BGE-reranker-base | ~278 M | 512 | Reranking multilingüe general | MIT | Hugging Face |
+| BGE-reranker-v2-m3 | ~568 M | 8.192 | Reranking multilingüe general | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables de reranking zhuang-chino en la información proporcionada; la comparativa se limita a los componentes del mismo pipeline.
+La comparación directa con rerankers multilingües generales no está disponible en la información proporcionada; los datos de BGE se incluyen como referencia de categoría, no como resultados medidos en el mismo benchmark. El modelo destaca por su especialización en zhuang, idioma con cobertura prácticamente nula en los rerankers generalistas.
 
 ## Limitaciones y advertencias
 
 - Sin capacidad de generación: emite una puntuación por par; no puede producir texto ni usarse como traductor.
-- Solo reordena, no recupera: cualquier candidato que el modelo de embeddings no haya recuperado no puede recuperarse. El R@10 sobre el pool top-20 está limitado a 0,708.
-- Específico de tarea: resuelve "¿es esta la traducción de esta frase?" (memoria de traducción). En la tarea más difícil "¿es este pasaje de referencia útil para traducir esta frase?", el R@1 es solo de 0,376 (frente a una línea base aleatoria de 0,167); el modelo no hace ese trabajo.
-- Evaluación estrecha: 383 grupos, un único dominio de corpus (noticias y ensayos de estudiantes) y una sola ejecución. Los números deben tratarse como in-domain.
-- Puntuaciones no calibradas: los valores absolutos no tienen significado propio; solo es válido el orden relativo dentro de un mismo conjunto de candidatos. No se debe fijar un umbral fijo; usar `rank()`, `top_k` o softmax dentro del grupo.
-- Variantes ortográficas del zhuang más allá del Vahcuengh estándar no han sido evaluadas.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Riesgo de alucinación: no aplica en el sentido generativo (no genera texto), pero sí existe riesgo de puntuaciones erróneas en pares fuera de distribución.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se hereda del modelo base Qwen3-Embedding-0.6B; conviene verificar las condiciones de este último.
+- Solo reordena, no recupera: cualquier candidato que el embedding no haya recuperado en el top-20 es irrecuperable; el R@10 sobre el pool top-20 está limitado a 0,708.
+- Específico de tarea: resuelve "¿es esta la traducción de esta frase?" (memoria de traducción); en la tarea más difícil de "¿es este pasaje de referencia útil para traducir esta frase?", el R@1 es solo de 0,376.
+- Evaluación estrecha: 383 grupos, un único dominio (noticias y ensayos de estudiantes) y una sola ejecución; los números deben interpretarse como in-domain.
+- Puntuaciones no calibradas: los valores absolutos no tienen significado; no debe fijarse un umbral de corte fijo ni comparar puntuaciones entre consultas.
+- Variantes ortográficas del zhuang más allá del Vahcuengh estándar no han sido probadas.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar puntuaciones altas a candidatos incorrectos si el embedding los ha recuperado.
+- Sesgos: no documentados por el autor; al entrenarse con un corpus limitado de noticias y ensayos, puede no generalizar a otros registros.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento fuera del dominio evaluado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/e3chovivi/ZhuangLLM-reranker
-- Repositorio GitHub (citado en la model card): https://github.com/e3chovivi/ZhuangLLM
+- Hugging Face: https://huggingface.co/e3chovivi/ZhuangLLM-reranker
+- Repositorio GitHub: https://github.com/e3chovivi/ZhuangLLM
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B

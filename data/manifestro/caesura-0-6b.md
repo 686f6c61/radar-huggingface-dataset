@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Caesura es un modelo de texto a voz (TTS) de aproximadamente 620 millones de parámetros desarrollado por Manifestro, diseñado específicamente para generar habla conversacional con disfluencias naturales (muletillas, pausas y vacilaciones) en lugar de una locución perfectamente ensayada. El modelo aborda un problema concreto: la mayoría de sistemas TTS leen el texto como un locutor de informativos, mientras que Caesura aprende de conversaciones espontáneas reales para producir un habla que suena a persona hablando, no leyendo. Es relevante porque las disfluencias emergen del propio modelo y no se insertan mediante reglas ni reescrituras con LLM.
+Caesura es un modelo de lenguaje del habla (speech language model) de 620 millones de parámetros diseñado para síntesis de voz (text-to-speech) en inglés. Lo desarrolla Manifestro y se distribuye bajo licencia Apache 2.0. Su propuesta diferencial es generar habla conversacional espontánea: las muletillas, pausas y vacilaciones surgen del propio modelo, no de reglas externas ni de un LLM que reescriba el texto de entrada. Esto lo aleja del TTS convencional, que suena a lectura, y lo acerca a una persona hablando.
 
-Arquitectura basada en un transformer temporal con bucle sobre frames que predice códigos de Mimi (8 codebooks, 12,5 frames por segundo), combinado con un transformer de profundidad para los codebooks restantes. Incluye un control de "nivel de animación" (0 calmado, 1 animado, 2 muy animado) mediante un vector aprendido y classifier-free guidance en inferencia. El modelo está entrenado exclusivamente en inglés y se distribuye bajo licencia Apache 2.0.
+La versión 0.3 (pesos de diciembre de 2026) mantiene arquitectura y tamaño respecto a 0.2 pero introduce guiado de texto (text_strength), muestreo diferenciado entre contenido y detalle acústico sobre los codebooks de Mimi, un mecanismo de rechazo del final de habla para no cortar la última palabra, normalización de lectura de fechas y horas, y streaming de audio durante la generación. El modelo expone un único control de "vivacidad" con tres niveles (0 calmado, 1 animado, 2 muy animado).
 
-La propuesta diferencial es el control explícito de expresividad conversacional mediante un único parámetro (`level`), con resultados medidos de inserción de muletillas (de 0,14 a 3,25 por cada 100 palabras según nivel) manteniendo un WER bajo (0,043–0,066). El repositorio ocupa 2,5 GB e incluye pesos en float32, una voz de referencia y muestras de audio.
+Es relevante para quien necesite voces sintéticas con naturalidad conversacional en asistentes, doblaje o prototipado de interfaces habladas, con un modelo pequeño (620 M) que cabe en hardware modesto y con licencia permisiva para uso comercial. Está limitado al inglés y a cuatro voces predefinidas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer temporal con bucle (2 capas prelude, 4 capas core repetidas 4 veces con pesos compartidos, 2 capas coda) + transformer de profundidad de 6 capas; predicción de códigos Mimi |
-| Parametros totales | ~620M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa texto en fragmentos de hasta 25 palabras) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en float32) |
-| Idiomas soportados | inglés |
+| Arquitectura | Speech language model sobre codebooks de Mimi (detalle en paper y GitHub; no disponible en la model card) |
+| Parámetros totales | 620.573.184 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | pesos en float32; no se documentan cuantizaciones oficiales |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`caesura.pt`, float32) |
+| Formato de pesos | safetensors (model.safetensors, float32); voces en voices/*.npy |
 
 ## Arquitectura y entrenamiento
 
-El modelo genera códigos de Mimi (8 codebooks, 12,5 frames por segundo) frame a frame, condicionado por una única secuencia con la estructura `[SEP] voice prompt [SEP] text [SEP + level] speech … [END]`. El transformer temporal tiene anchura 2048, 16 cabezas con 4 cabezas clave/valor, posiciones rotatorias y predice el codebook 0; un transformer de profundidad de 6 capas y anchura 1024 predice los codebooks 1–7 de cada frame con retardo acústico 1. Cada token BPE de GPT-2 lleva asociados los fonemas ARPAbet de su palabra, lo que permite pronunciar correctamente palabras raras y nombres propios. El nivel de estilo se implementa como un vector aprendido sobre el separador previo al habla, con un 20% de dropout durante el entrenamiento y classifier-free guidance en inferencia. Se impone un límite de 7 frames silenciosos consecutivos (0,56 s) para eliminar silencios muertos sin degradar el WER.
+Caesura es un modelo de lenguaje del habla que opera sobre los codebooks de Mimi (el códec neuronal de audio). La model card indica que el detalle acústico se genera a partir de los codebooks 1–7 de Mimi, con un muestreo más "frío" (temperatura 0.5, top-k 50) que el del contenido, lo que reduce artefactos metálicos en sílabas agudas. El título del paper, "Learning to Speak Before Learning to Read: Conversational Speech Pretraining for Text-to-Speech", sugiere un preentrenamiento sobre habla conversacional real y no guionizada antes del ajuste a la tarea texto-a-voz. Los detalles completos de arquitectura, número de tokens de entrenamiento y composición del dataset no están disponibles en la información proporcionada y se remiten al paper y al repositorio de GitHub.
 
-El entrenamiento se realizó en tres fases: (1) preentrenamiento solo de audio sobre habla conversacional; (2) ajuste fino de texto a voz sobre conversaciones espontáneas de pódcast y YouTube, nunca habla leída, conservando en los objetivos cada muletilla, repetición y reinicio; (3) etiquetado de niveles de estilo según el número de muletillas y repeticiones por cada 100 palabras en transcripción verbatim (nivel 0: ninguna, nivel 1: menos de 6,67, nivel 2: 6,67 o más). No se menciona uso de RLHF ni DPO en la información disponible.
+La versión 0.3 introduce varias innovaciones de inferencia: guiado de texto (el modelo se fine-tuneó ocultando el texto en ocasiones, de modo que en inferencia puede empujarse hacia el texto con text_strength, 1.5 por defecto, reduciendo palabras omitidas o mal leídas); rechazo del final de habla tres veces antes de detenerse, para no truncar la última palabra; normalización de lectura de horas, años y fechas; interpretación de `;` y `:` como pausas; y streaming mediante `tts.stream(...)`. Todos los flujos de guiado se ejecutan en un solo batch, por lo que la velocidad se mantiene respecto a 0.2.
 
 ## Capacidades
 
-- Generación de voz a partir de texto con habla conversacional natural en inglés.
-- Inserción espontánea de muletillas, pausas y vacilaciones generadas por el modelo, no por reglas.
-- Control de expresividad mediante un parámetro `level` (0 calmado, 1 animado, 2 muy animado, `None` sin condicionar).
-- Control de intensidad del estilo mediante `strength` (por defecto 3,0; 1 lo desactiva, 2–3 aplican más guiado a doble cómputo).
-- Muestreo con temperatura configurable (por defecto 0,8) y semilla fija para reproducibilidad.
-- Pronunciación basada en fonemas ARPAbet por token, útil para palabras raras y nombres propios.
-- Manejo de textos largos mediante fragmentación en piezas de hasta 25 palabras que continúan el audio anterior.
-- Limitación de silencios a 0,56 s como máximo.
-- Normalización de texto previa: eliminación de comillas y apóstrofos, lectura de `!` como `.`, adición de punto final si falta, y deletreo de números, ordinales y moneda.
-- Salida de audio mono a 24 kHz.
-- No soporta tool calling, function calling, agentes ni visión (no aplica a un modelo TTS).
+- Síntesis de voz (text-to-speech) en inglés a 24 kHz mono.
+- Generación de habla conversacional espontánea con muletillas, pausas y vacilaciones producidas por el modelo.
+- Control de vivacidad en tres niveles (0 calmado, 1 animado, 2 muy animado) mediante un único parámetro.
+- Cuatro voces integradas: `leo` (masculina, por defecto), `arthur` (masculina), `ivy` (femenina) y `nora` (femenina).
+- Guiado de texto ajustable (text_strength) para mejorar la fidelidad de lectura.
+- Normalización de lectura de horas, años y fechas; tratamiento de `;` y `:` como pausas; conservación de apóstrofos intra-palabra.
+- Streaming de audio durante la generación (`tts.stream(...)`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni visión; es exclusivamente un modelo de voz.
 
 ## Casos de uso
 
-- Síntesis de voz para asistentes conversacionales: el modelo puede generar respuestas habladas con pausas y muletillas naturales en inglés, lo que reduce la sensación de locución robótica en interacciones multi-turno.
-- Audiolibros y narración con estilo coloquial: para contenidos que requieren un tono cercano, el nivel 1 o 2 aporta vacilaciones y pausas que imitan a un narrador que habla de forma espontánea, no que lee.
-- Generación de voz para pódcast y contenido de YouTube: el modelo fue ajustado sobre conversaciones espontáneas de pódcast, por lo que encaja en la producción de locuciones con tono conversacional para formatos de audio largo.
-- Prototipado de interfaces de voz: el parámetro `level` permite ajustar rápidamente el grado de expresividad sin reentrenar, útil para pruebas de experiencia de usuario en productos de voz.
-- Síntesis para doblaje o localización de contenido informal: en inglés, permite generar tomas con distintos niveles de animación a partir del mismo texto, facilitando la elección de tono en postproducción.
-- Investigación en habla conversacional: el modelo sirve como base para estudiar la generación controlada de disfluencias y su efecto en métricas como WER y UTMOS, con evaluación reproducible fijando semilla y temperatura.
-- Generación de datos de audio sintético para entrenamiento de sistemas ASR: las muestras con muletillas controladas pueden usarse para aumentar la robustez de transcriptores ante habla espontánea.
+- Asistentes de voz conversacionales: el modelo genera habla con vacilaciones y pausas naturales, lo que reduce la sensación de locución robótica en diálogos de atención al cliente o asistentes domésticos.
+- Doblaje y locución para vídeo corto: el control de nivel permite ajustar entre una lectura calmada (nivel 0) para tutoriales y una entrega animada (nivel 2) para contenido de entretenimiento, con la misma voz.
+- Prototipado de interfaces habladas: al ser un modelo de 620 M con pesos en float32 y licencia Apache 2.0, puede desplegarse localmente en fases de diseño sin coste de API ni restricciones de uso comercial.
+- Audiolibros y contenido narrado: el guiado de texto (text_strength 1.5) y la normalización de fechas y horas reducen errores de lectura en textos largos; el streaming permite empezar a reproducir antes de terminar la síntesis.
+- Generación de voces para videojuegos y experiencias interactivas: las cuatro voces integradas y los tres niveles de vivacidad cubren personajes con registros distintos sin necesidad de entrenamiento adicional.
+- Accesibilidad y lectura de pantalla: la salida a 24 kHz mono y la lectura natural de cifras y fechas facilitan la conversión de contenido textual en audio comprensible para usuarios con discapacidad visual.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 30 textos reservados (cotidianos, narrativos, emocionales, informativos, palabras complejas, nombres, números y monólogos), con la voz publicada, una toma, temperatura 0,8 y guiado de nivel 3. Las muletillas se cuentan en transcripción verbatim con Whisper large-v3 más allá de las escritas en el texto; WER medido con Whisper large-v3; calidad con UTMOS22.
+La model card publica una evaluación sobre 30 textos reservados, voz `leo`, una toma por texto y valores por defecto del paquete (level guidance 3, text guidance 1.5). Las muletillas insertadas se miden por cada 100 palabras sobre una transcripción literal con Whisper large-v3; WER con Whisper large-v3; UTMOS22 como métrica de calidad percibida.
 
-| Nivel | Muletillas insertadas / 100 palabras | WER | UTMOS |
-|---|---|---|---|
-| 0 calmado | 0,14 | 0,053 | 3,74 |
-| 1 animado | 2,44 | 0,043 | 3,81 |
-| 2 muy animado | 3,25 | 0,066 | 3,82 |
+| Nivel | Muletillas insertadas / 100 palabras | WER | UTMOS | 0.2: muletillas / WER / UTMOS |
+|---|---|---|---|---|
+| 0 calmado | 0.0 | 0.007 | 4.28 | 0.0 / 0.022 / 4.09 |
+| 1 animado | 3.8 | 0.015 | 4.24 | 3.4 / 0.079 / 3.95 |
+| 2 muy animado | 7.7 | 0.013 | 4.17 | 9.0 / 0.078 / 3.99 |
 
-Dos sistemas TTS comerciales insertan 0 muletillas sobre los mismos textos, según la model card.
+No se han publicado en la información disponible resultados de benchmarks estándar de texto (MMLU, HumanEval, GSM8K) ni comparativas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~620M parámetros en float32, los pesos ocupan aproximadamente 2,5 GB, por lo que se recomienda una GPU con al menos 4–6 GB de VRAM para margen de activaciones y audio.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica que se recomienda una GPU.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 6 GB o más de VRAM (por ejemplo, RTX 3060 en adelante), aunque el fabricante no publica una lista oficial.
-- Opciones de despliegue: paquete Python `caesura-tts` (PyPI) con API `Caesura.from_checkpoint` y CLI `caesura-say`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos en float32 ocupan aproximadamente 2,5 GB (620 M × 4 bytes); el repositorio completo son 7,5 GB, que incluyen muestras y voces. Con overhead del runtime, se estima un uso de VRAM en torno a 3–5 GB, aunque no se documenta oficialmente.
+- GPU recomendadas: cualquier GPU con al menos 6–8 GB de VRAM; una RTX 3060, RTX 4060 o superior debería bastar. Para despliegues de mayor concurrencia, A100 o H100.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 y superiores, dado el tamaño del modelo.
+- Opciones de despliegue: paquete oficial `caesura-tts` (PyPI) con API Python (`Caesura.from_pretrained()`, `tts.say(...)`, `tts.stream(...)`) y CLI (`caesura-say`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; la model card solo indica que la versión 0.3 mantiene la velocidad de 0.2 al ejecutar todos los flujos de guiado en un solo batch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Caesura 0.6B | ~620M | no disponible (fragmentos de 25 palabras) | inglés | Apache 2.0 | TTS conversacional con disfluencias controladas |
-| Sistemas TTS comerciales (referenciados en la model card) | no disponible | no disponible | no disponible | propietaria | TTS sin inserción de muletillas (0 por 100 palabras) |
-| Mimi (kyutai/mimi) | no disponible | no disponible | no disponible | no disponible | Códec de audio empleado como base de representación por Caesura |
+No se dispone en la información proporcionada de datos de benchmarks ni especificaciones de modelos TTS comparables (por ejemplo, sistemas basados en codecs neuronales de tamaño similar). Por tanto, la comparativa cuantitativa se indica como no disponible.
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS open source en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Notas |
+|---|---|---|---|---|---|
+| Caesura 0.6B | 620 M | no disponible | Apache 2.0 | inglés | TTS conversacional con muletillas generadas por el modelo |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | Sin datos en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no hay soporte multilingüe.
-- Funciona mejor con la voz de referencia publicada; la clonación de voz zero-shot no forma parte de esta versión.
-- La animación proviene principalmente de las disfluencias; el control de estilo es limitado a tres niveles.
-- Riesgo de alucinación en la pronunciación de palabras o nombres poco frecuentes, aunque mitigado por la información fonética ARPAbet.
-- El WER empeora en el nivel 2 (0,066) frente al nivel 1 (0,043), por lo que un exceso de expresividad puede reducir la inteligibilidad.
-- La evaluación se realizó con una sola toma por texto y con Whisper large-v3 como transcriptor, lo que introduce dependencia del sistema de evaluación.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias de los datos de entrenamiento originales, no detalladas en la model card.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica adopción muy temprana y poca validación comunitaria.
-- No se especifican requisitos de hardware oficiales ni latencias, lo que dificulta planificar despliegues en producción.
+- Solo admite inglés; no hay soporte multilingüe documentado.
+- Cuatro voces fijas (`leo`, `arthur`, `ivy`, `nora`); no se documenta clonación de voz ni voces personalizadas.
+- Riesgo de alucinación en la lectura: el guiado de texto reduce pero no elimina palabras omitidas o mal leídas, como muestran los WER de 0.007 a 0.015 en la evaluación del propio autor.
+- Las muletillas insertadas crecen con el nivel de vivacidad (hasta 7,7 por 100 palabras en nivel 2), lo que puede no ser deseable en contextos formales o de lectura literal.
+- La evaluación se limita a 30 textos y una sola voz (`leo`); no hay datos publicados para las demás voces ni para dominios específicos.
+- No se documentan sesgos demográficos ni acústicos de las voces integradas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los datos de entrenamiento en el paper y el repositorio.
+- La versión 0.2 sigue disponible con la etiqueta `v0.2`; mezclar pesos y paquete entre versiones puede provocar incompatibilidades.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/manifestro/caesura-0.6B
+- Modelo en Hugging Face: https://huggingface.co/manifestro/caesura-0.6B
+- Paper: https://arxiv.org/abs/2612.05410
+- Demo: https://manifestro.io/models/caesura
 - GitHub: https://github.com/Manifestro/caesura
 - PyPI: https://pypi.org/project/caesura-tts/
-- Códec Mimi: https://huggingface.co/kyutai/mimi
-- Diagrama de arquitectura: https://raw.githubusercontent.com/Manifestro/caesura/main/docs/architecture.svg

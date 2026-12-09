@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-2B-bolt-detect es un modelo de vision-lenguaje especializado en deteccion de objetos de una sola categoria, concretamente tornillos (bolts), en fotografias de inspeccion industrial. Lo desarrolla ShikangWang como un fine-tuning del modelo base Qwen/Qwen3.5-2B, al que se le aplico un LoRA (r=16, all-linear) que posteriormente se fusiono en los pesos completos, de modo que el repositorio distribuido no requiere adaptadores adicionales. El modelo resuelve el problema del grounding visual de un unico tipo de objeto: recibe una imagen RGB junto con un prompt fijo en chino y devuelve las coordenadas de las cajas delimitadoras de cada tornillo detectado.
+Qwen3.5-2B-bolt-detect es un modelo de vision-lenguaje especializado en deteccion de objetos de una sola clase, concretamente tornillos (螺栓, "bolt"), sobre fotografias de inspeccion industrial. Lo desarrolla el usuario ShikangWang y parte del modelo base Qwen/Qwen3.5-2B, sobre el que se aplico un ajuste fino con LoRA (r=16, all-linear) que posteriormente se fusiono en pesos completos. El resultado es un checkpoint de 2.213.241.664 parametros en bf16 (4,43 GB) que se carga directamente con transformers o vLLM, sin necesidad de adaptadores.
 
-La relevancia de este modelo radica en su enfoque practico para tareas de inspeccion industrial automatizada, donde la deteccion fiable de elementos de fijacion es un paso previo a tareas de mantenimiento, control de calidad o inventario. Con 2.213.241.664 parametros (2,21B) en precision bf16 y un unico archivo safetensors de 4,43 GB, el modelo es lo suficientemente ligero para desplegarse en infraestructura modesta, y su licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
+El modelo resuelve un problema muy acotado: dada una imagen RGB y un prompt fijo en chino ("找到图像中所有的螺栓", "encuentra todos los tornillos de la imagen"), devuelve una lista de pares de coordenadas `(x1,y1),(x2,y2)` normalizadas en el rango 0-1000 que delimitan cada tornillo detectado. No es un detector de proposito general ni un modelo conversacional: es una herramienta de grounding visual de una sola clase, pensada para integrarse en pipelines de inspeccion automatizada.
 
-El modelo forma parte de la familia Qwen3.5 y hereda su arquitectura transformer multimodal con 24 capas. La especializacion es estrecha: no es un modelo de proposito general, sino un detector de un solo concepto entrenado sobre un conjunto de datos pequeno y muy especifico de fotografias de campo industrial, lo que condiciona tanto su rendimiento excelente en ese dominio como sus limitaciones fuera de el.
+Su relevancia actual radica en que demuestra que un VLM pequeno (2B) ajustado con un dataset modesto (1192 imagenes, 2636 instancias) puede alcanzar un F1 de 0,978 en su dominio, con 0 falsos positivos sobre 250 imagenes negativas, y desplegarse en una GPU de consumo. La licencia Apache-2.0 heredada del base facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3_5ForConditionalGeneration), 24 capas |
+| Arquitectura | Transformer multimodal (Qwen3_5ForConditionalGeneration, 24 capas) |
 | Parametros totales | 2.213.241.664 (2,21B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de vLLM usa max_model_len=4096) |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Chino (zh), ingles (en) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (vLLM se configura con max_model_len=4096) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan GGUF ni otras) |
+| Idiomas soportados | zh, en (prompt de inferencia en chino) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (un unico archivo model.safetensors, bf16) |
+| Formato de pesos | safetensors (un solo archivo `model.safetensors`, bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen3.5-2B, un transformer multimodal de 24 capas que procesa entradas de imagen y texto y genera texto autoregresivamente. Sobre esta base se aplico un fine-tuning con LoRA de rango 16 sobre todas las capas lineales (all-linear), que posteriormente se fusiono en los pesos completos para producir un checkpoint unico cargable directamente con transformers o vLLM sin necesidad de adaptadores. La tarea aprendida es grounding visual de una sola clase: dado un prompt fijo en chino ("找到图像中所有的螺栓", es decir, "encuentra todos los tornillos de la imagen"), el modelo emite pares de coordenadas normalizadas en el rango 0-1000 que representan las esquinas superior izquierda e inferior derecha de cada caja.
+El modelo hereda la arquitectura del base Qwen3.5-2B: un transformer multimodal de 24 capas con un codificador visual (procesador Qwen3VL) y un decodificador de lenguaje, empaquetado como `Qwen3_5ForConditionalGeneration`. Sobre esta base se aplico un ajuste fino supervisado con LoRA de rango 16 sobre todas las capas lineales (all-linear), que despues se fusiono en los pesos completos. No se documenta el uso de RLHF ni DPO; el entrenamiento es de tipo instruccion/grounding supervisado.
 
-El entrenamiento se realizo sobre un conjunto de datos propio de imagenes industriales: 1192 fotografias originales con 2636 instancias anotadas, que tras un proceso de deduplicacion por hash perceptual se redujeron a 1002 muestras positivas. El conjunto de entrenamiento final combino 802 imagenes positivas con 250 negativas, y el de validacion 200 imagenes positivas con 464 cajas anotadas. Las negativas se generaron mediante recortes geometricos con IoU inferior a 0,02 respecto a cualquier caja anotada, con el objetivo de suprimir falsos positivos. Los datos cubren escenarios como inspeccion endoscopica de fosos de maquinaria, inspeccion robotizada y fotografias de planos, con imagenes tipicamente de 2560x1440 y un tamano mediano de objeto de aproximadamente 252 px. No se documenta el uso de RLHF ni DPO; el ajuste es puramente supervisado sobre pares imagen-respuesta.
+El dataset de entrenamiento consta de 1192 fotografias industriales originales con 2636 instancias anotadas. Tras deduplicar por hash perceptual (para evitar fugas entre train y validacion) quedaron 1002 imagenes positivas, de las que 802 se usaron para entrenamiento junto con 250 negativas. Las negativas se generaron mediante recortes geometricos con IoU < 0,02 respecto a cualquier caja anotada, con el objetivo de suprimir falsos positivos. La validacion emplea 200 imagenes positivas con 464 cajas. Los escenarios cubiertos incluyen inspeccion endoscopica de fosas, patrullaje robotizado y fotografias de planos; las imagenes son mayoritariamente de 2560×1440 con un tamano mediano de objeto de unos 252 px. No se especifica el numero de tokens de entrenamiento ni la composicion textual del dataset.
 
 ## Capacidades
 
-- Deteccion de tornillos en imagenes industriales: devuelve cajas delimitadoras en coordenadas normalizadas 0-1000, con pares ordenados (superior izquierda, inferior derecha).
-- Grounding visual de una sola categoria: la clase esta fijada a "tornillo" y no admite otras categorias ni prompts abiertos.
-- Manejo de imagenes sin objetivo: el modelo devuelve cadena vacia o "none" cuando no detecta tornillos, comportamiento reforzado por las 250 muestras negativas de entrenamiento.
-- Capacidad multimodal imagen-texto heredada de Qwen3.5-2B: procesa una imagen RGB junto con el prompt de texto fijo.
-- Soporte de tool calling / function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo esta especializado en una unica tarea de percepcion.
-- Modo thinking: el ejemplo de uso desactiva explicitamente el modo thinking (enable_thinking=False), lo que sugiere que la base lo soporta pero el fine-tuning no lo aprovecha.
-- Capacidades multilingues: limitadas a chino e ingles segun los metadatos; el prompt de entrenamiento es en chino.
+- Grounding visual de una sola clase: localiza tornillos en imagenes RGB y devuelve cajas delimitadoras en coordenadas normalizadas 0-1000.
+- Salida en formato de texto estructurado parseable (pares de puntos separados por punto y coma), facil de postprocesar.
+- Manejo de imagenes sin objetivo: devuelve cadena vacia o `none`, con 0 falsos positivos documentados sobre 250 imagenes negativas.
+- Procesamiento de imagenes de alta resolucion mediante reescalado interno a aproximadamente 1,6 megapixeles.
+- Inferencia determinista recomendada (temperature=0) para resultados reproducibles.
+- Compatibilidad con transformers (>=5.22) y vLLM (>=0.34).
+- Soporte de plantilla de chat con `enable_thinking=False` (etiquetas think desactivadas en inferencia).
+- Capacidades multilingues limitadas a chino e ingles; el prompt de referencia esta en chino.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni thinking mode activo.
 
 ## Casos de uso
 
-- Inspeccion de calidad en linea de produccion: el modelo se integra en un pipeline de vision que captura imagenes de piezas ensambladas y verifica la presencia y posicion de tornillos; su F1 de 0,978 en el dominio de validacion lo hace adecuado para precribado automatico antes de la revision humana.
-- Mantenimiento predictivo en planta industrial: a partir de fotografias de inspeccion robotizada o endoscopica de fosos de maquinaria, el modelo localiza tornillos para que un sistema posterior evalue corrosion, aflojamiento o ausencia de elementos de fijacion.
-- Inventario y conteo de fijaciones: dado que devuelve todas las cajas de una imagen, puede usarse para contar tornillos en fotografias de almacen o de conjuntos desmontados, con postprocesado de deduplicacion por IoU.
-- Digitalizacion de planos y documentacion tecnica: sobre fotografias de planos con simbolos de tornillos, el modelo extrae las posiciones para reconstruir listas de materiales o verificar el montaje respecto al plano.
-- Asistencia a operarios mediante realidad aumentada: el modelo puede ejecutarse en un servidor ligero y devolver coordenadas que una aplicacion de AR superpone sobre la imagen de camara para guiar al operario hacia los tornillos que debe revisar o apretar.
-- Generacion de datasets de deteccion: las cajas predichas pueden servir como preanotaciones para acelerar el etiquetado de nuevas imagenes industriales, con revision humana posterior, aprovechando la alta precision (0,983) observada en validacion.
-- Control de montaje en robotica: integrado en la logica de un brazo robotico, el modelo proporciona las coordenadas de los tornillos para tareas de atornillado automatizado, siempre que la escena coincida con las condiciones de entrenamiento.
+- Inspeccion industrial automatizada de uniones atornilladas: el modelo recibe la foto de una fosa o maquina y devuelve las cajas de todos los tornillos visibles, que un sistema posterior puede contar o comparar contra el plano esperado para detectar faltantes.
+- Control de calidad en linea de montaje: integrado en una camara fija, verifica que cada pieza tenga el numero correcto de tornillos antes de pasar a la siguiente estacion, aprovechando la inferencia determinista y el bajo coste de un modelo de 2B.
+- Patrullaje robotizado: un robot de inspeccion captura imagenes periodicas y el modelo localiza tornillos para detectar aflojamientos o ausencias entre pasadas, gracias a su tolerancia a escenarios de endoscopia y fotografia industrial.
+- Digitalizacion de planos y documentacion tecnica: sobre fotografias de planos o esquemas, extrae la posicion de los simbolos de tornillo para reconstruir inventarios o comparar versiones.
+- Preetiquetado para anotacion humana: el modelo genera cajas candidatas que un anotador revisa, reduciendo el coste de construir nuevos datasets en escenarios adyacentes (siempre que se valide la deriva de dominio).
+- Procesamiento por lotes de archivos historicos: con vLLM y `max_model_len=4096`, se pueden procesar lotes de imagenes en una sola GPU de consumo para auditar grandes volumenes de fotos de mantenimiento.
+- Filtrado previo en pipelines de vision clasica: usar las cajas del modelo para recortar regiones de interes y alimentar un clasificador o medidor de desgaste especifico del tornillo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los de validacion del propio autor (200 imagenes positivas, 464 cajas, IoU 0,5, emparejamiento greedy estilo COCO):
+Evaluacion sobre el conjunto de validacion (200 imagenes positivas, 464 cajas, IoU 0,5, emparejamiento greedy estilo COCO):
 
 | Metrica | Valor |
 |---|---|
 | Precision | 0,983 |
 | Recall | 0,974 |
 | F1 | 0,978 |
-| Cajas predichas / cajas ground truth | 460 / 464 |
+| Cajas predichas / cajas GT | 460 / 464 |
 | Falsos positivos en 250 imagenes sin objetivo | 0 |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, RefCOCO, etc.) en la informacion disponible. Los datos anteriores corresponden exclusivamente al conjunto de validacion del dominio de entrenamiento y no deben interpretarse como rendimiento generalizable.
+Validacion cruzada de entornos reportada por el autor: 200 imagenes, TP 453 / FP 6 / FN 11 (P 0,9869 / R 0,9763 / F1 0,9816), con salidas identicas entre CUDA 12.8 (torch 2.11.0+cu128) y CUDA 13 (torch 2.14.0+cu130).
+
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con otros modelos (MMLU, HumanEval, etc. no aplican a esta tarea especializada).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 4,5-5 GB solo para los pesos, mas el overhead del procesador de vision y la cache KV; en la practica, unos 6-8 GB para una imagen y 256 tokens de salida.
-- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegue en produccion con vLLM; tambien funciona en RTX 4090, RTX 3090 y GPUs con 8 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 3070 y superiores). En GPUs con menos memoria seria necesario cuantizar, aunque el autor no publica versiones cuantizadas.
-- Opciones de despliegue: vLLM (recomendado por el autor por su mayor throughput, con limit_mm_per_prompt={"image": 1} y max_model_len=4096), transformers con AutoModelForImageTextToText y trust_remote_code=True. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor no publica mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia en bf16: aproximadamente 4,5-5 GB para los pesos, mas overhead del procesador visual y cache KV; en la practica cabe en GPUs con 8 GB o mas.
+- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090. Tambien en GPUs profesionales A100, H100, L40S, aunque sobredimensionadas para 2B.
+- Despliegue con transformers (`AutoModelForImageTextToText`, `device_map="cuda"`, `trust_remote_code=True`) o con vLLM (`vllm>=0.34`, recomendado por mayor throughput).
+- Entorno: `transformers>=5.22`, `torch>=2.6`, `torchvision` (necesario para el procesador Qwen3VL). vLLM requiere CUDA 13 por su pin de torch cu130.
+- Latencia y throughput: no se proporcionan cifras concretas; el autor solo indica que vLLM ofrece mayor throughput que transformers.
+- No se documentan opciones de cuantizacion (GGUF, AWQ, GPTQ) ni despliegue con llama.cpp u Ollama.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-bolt-detect | 2,21B | No disponible | Grounding de una clase (tornillos) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-2B (base) | 2,21B | No disponible | Vision-lenguaje general | Apache-2.0 | Hugging Face |
-| YOLO-series (p. ej. YOLOv8/v11) | 3-70M tipico | No aplica | Deteccion de objetos multi-clase | AGPL-3.0 / comercial | Ultralytics |
-| Grounding DINO | ~170M-900M | No aplica | Open-set detection con prompt de texto | Apache-2.0 | GitHub / HF |
+| Qwen3.5-2B-bolt-detect | 2,21B | no disponible | Grounding de una clase (tornillos) | Apache-2.0 | Hugging Face, abierto |
+| Qwen3.5-2B (base) | 2B aprox. | no disponible | VLM general | Apache-2.0 (segun base) | Hugging Face |
+| Detectores tipo YOLO especializados | variable (tipicamente <100M) | no aplica | Deteccion de objetos | variable | amplia |
 
-Frente al Qwen3.5-2B base, este fine-tuning sacrifica generalidad a cambio de una precision muy alta en una unica categoria. Frente a detectores clasicos como YOLO, el modelo es mucho mas pesado y lento, pero ofrece un paradigma de prompt en lenguaje natural y no requiere entrenamiento especifico por clase si se dispone de datos de grounding. Frente a Grounding DINO, el modelo integra la comprension del lenguaje y la deteccion en un unico transformer generativo, aunque su ventana de contexto y su especializacion son mucho mas limitadas. No se dispone de comparaciones directas de rendimiento entre estas alternativas en la informacion proporcionada.
+Frente al base Qwen3.5-2B, este modelo gana precision en la tarea concreta de localizar tornillos pero pierde generalidad: no es un VLM conversacional. Frente a detectores clasicos tipo YOLO, ofrece salida en lenguaje natural parseable y no requiere entrenamiento desde cero, pero es mas pesado y menos eficiente en latencia por imagen. No se dispone de comparaciones cuantitativas con otros modelos de grounding en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Monocategoria estricta: solo detecta tornillos; no distingue modelo, especificacion ni material, y trata cabezas y tuercas como la misma clase.
-- Criterio de caja fijado en entrenamiento: las anotaciones incluyen la cabeza o tuerca pero excluyen la varilla roscada sobresaliente; detectar esa parte requeriria reanotar y reentrenar.
-- Objetos pequenos: la imagen se reescala a aproximadamente 1,6 megapixeles (una imagen de 4096x3072 se procesa a unos 1458x1093), por lo que la recall cae de forma notable con objetos de lado inferior a 20 px; en escenas densas conviene inferencia por teselas y fusion posterior.
-- Cajas duplicadas: en objetivos muy solapados puede emitir dos cajas proximas; se recomienda postprocesado de deduplicacion por IoU.
-- Deriva de dominio: los datos de entrenamiento provienen de un conjunto fijo de escenarios industriales; ante nuevas condiciones de iluminacion, angulos o tipos de pieza, el autor recomienda validar con 30-50 imagenes antes de desplegar y reanotar si es necesario.
-- Riesgo de alucinacion: como modelo generativo, puede producir coordenadas plausibles pero incorrectas en imagenes fuera de distribucion; no debe usarse como unico mecanismo de decision en entornos criticos.
-- Idiomas: el prompt de entrenamiento es en chino; el uso en castellano u otros idiomas no esta validado y probablemente degrade el rendimiento.
-- Licencia: Apache-2.0 permite uso comercial, pero se hereda del modelo base Qwen3.5-2B; conviene revisar las condiciones de dicho modelo base.
-- Sin datos de sesgo: el autor no documenta evaluaciones de sesgo ni de robustez fuera del conjunto de validacion.
+- Monocategoria: solo detecta "tornillo"; no distingue tipo, rosca, material ni tamano, y trata cabeza y tuerca como la misma clase.
+- Criterio de caja: las anotaciones incluyen la cabeza/tuerca pero no la varilla roscada sobresaliente; para detectar la varilla hay que reanotar y reentrenar.
+- Objetos pequenos: la imagen se reescala a unos 1,6 megapixeles (una imagen de 4096×3072 llega como aproximadamente 1458×1093); por debajo de unos 20 px de lado la recall cae de forma notable. En escenas densas conviene inferir por teselas y fusionar.
+- Cajas duplicadas: en objetivos muy solapados puede emitir dos cajas proximas; se recomienda deduplicar por IoU en postproceso.
+- Deriva de dominio: el entrenamiento cubre un conjunto fijo de escenarios industriales; ante nueva iluminacion, angulo o tipo de pieza hay que validar con 30-50 imagenes y, si procede, reanotar.
+- Idiomas: solo chino e ingles; el prompt de referencia esta en chino, lo que puede limitar su uso directo en castellano sin adaptacion.
+- Sin datos de cuantizacion ni de despliegue en CPU/edge; el uso en produccion exige GPU con CUDA 13 si se emplea vLLM.
+- Riesgo de alucinacion: aunque el modelo es determinista y devuelve `none` en imagenes sin objetivo, no se documenta su comportamiento ante imagenes fuera de distribucion (no industriales).
+- Licencia Apache-2.0 permite uso comercial, pero se hereda del base Qwen3.5-2B y conviene revisar los terminos del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ShikangWang/Qwen3.5-2B-bolt-detect
-- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio vLLM (despliegue recomendado): https://github.com/vllm-project/vllm
-- Documentacion de transformers para modelos imagen-texto: https://huggingface.co/docs/transformers
-- Espejo de Hugging Face para descarga acelerada: https://hf-mirror.com
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Descarga via CLI: `hf download ShikangWang/Qwen3.5-2B-bolt-detect --local-dir Qwen3.5-2B-bolt-merged`
+- Mirror para redes con restricciones: `export HF_ENDPOINT=https://hf-mirror.com`
+- Checksum SHA256 de `model.safetensors`: `da6f0a5f53b730e3058c0e3df7970a28d29b02f8487423a747d86fb8c477cb82`
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.

@@ -2,133 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FITQ-5.00bpw es una cuantizacion de 5.00 bits por peso (bpw) del modelo Qwen4-35B-A3B, publicada por aktor-lab. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) que emplea la tecnica FITQ (trellis quantization) desarrollada por el propio autor, junto con un motor de inferencia propietario llamado TensorFold. El modelo base Qwen4-35B-A3B pertenece a la familia Qwen4 de Alibaba, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura A3B.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Alibaba Qwen. La variante aquí documentada, `aktor-lab/Qwen4-35B-A3B-FITQ-5.00bpw`, es una cuantización de 5.00 bits por peso realizada por aktor-lab (Lasse / Maxrio9 y Niklas Lenz / Nipale-ai) mediante su formato propietario FITQ (trellis) sobre el modelo base original. El resultado es un artefacto de 44,17 GB que ocupa 21,35 GiB en memoria de GPU, diseñado específicamente para tarjetas NVIDIA Blackwell de 32 GB.
 
-La relevancia de esta ficha radica en que la cuantizacion FITQ permite reducir el modelo a 44,17 GB en disco y 21,35 GiB residentes en GPU, lo que lo hace viable en tarjetas de 32 GB como la RTX 5090 o la RTX PRO 4500, asi como en DGX Spark. El autor reporta una degradacion controlada frente al checkpoint BF16: acuerdo top-1 del 94,37 % y top-5 del 99,80 % en su corpus de evaluacion interno, con una perplexity de 3,804 frente a 3,812 del modelo sin cuantizar.
+La relevancia de esta ficha reside en que permite ejecutar un modelo MoE de 35B parámetros totales (con aproximadamente 3B activos por token, según la nomenclatura A3B) en hardware de consumo profesional como la RTX 5090 o la RTX PRO 4500, algo imposible con los pesos en BF16 originales. La cuantización FITQ no es un esquema estándar (no es GGUF ni GPTQ/AWQ) y requiere el motor propietario TensorFold, lo que limita su portabilidad.
 
-La publicacion esta pensada para despliegue en hardware NVIDIA Blackwell (sm_120 y sm_121) y depende del motor TensorFold en un commit concreto, lo que limita su portabilidad a otros stacks de inferencia. La licencia es Apache-2.0 y el repositorio incluye 15 archivos que deben descargarse en su totalidad, ya que el motor carga la carpeta completa.
+El modelo base Qwen4-35B-A3B está pensado para generación de texto, conversación y tareas de razonamiento, con soporte multimodal implícito en el procesador (hay ficheros de preprocesado de vídeo e imagen en el repositorio). Esta cuantización conserva la cabeza MTP (multi-token prediction) empaquetada y está optimizada para decodificación especulativa con el drafter DFlash2 del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Qwen4 |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | aproximadamente 3.000 millones (A3B) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el servidor de pruebas usa `--context 16384`) |
-| Tipos de cuantizacion | FITQ 5.00 bpw (trellis), pack r4096, ruta de activacion A8 |
-| Idiomas soportados | no disponibles (la evaluacion incluye un dominio "Multilingual") |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `model.fitq` (formato propietario de TensorFold), 44.169.242.560 bytes |
-| Tamano del repositorio | 44,2 GB (15 archivos) |
-| SHA-256 del peso | `33846eb957e7fec42d1242d90aa21d52ad71048823ff7cb5db580c3732b052b9` |
-| Motor de inferencia | TensorFold, commit `76055ac6` (rama `qwen4-fitq`) |
-| Hardware objetivo | NVIDIA Blackwell: sm_120 (RTX PRO 6000, RTX PRO 4500, RTX 50-series), sm_121 (DGX Spark) |
-| Peso residente en GPU (trunk de texto) | 21,35 GiB |
-| Cabecera MTP | packed4 MTP head (528 packed t4 + 13 exact) |
+| Arquitectura | Transformer Mixture of Experts (MoE), Qwen4, con atención GDN (gated delta network) y cabeza MTP |
+| Parametros totales | 35B (según nomenclatura del modelo base) |
+| Parametros activos | ~3B por token (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible (el modelo base soporta al menos 128K según los tests de retrieval del autor) |
+| Tipos de cuantizacion | FITQ (trellis) a 5.00 bpw; existe una variante DFlash2-FITQ a 6.00 bpw para decodificación especulativa |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `model.fitq` (formato propietario TensorFold, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con capas Mixture-of-Experts: de los 35.000 millones de parametros totales, solo unos 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia manteniendo la capacidad del modelo completo. La model card no detalla la composicion del dataset de entrenamiento del modelo base, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponde a la model card original de Qwen y no se incluye en esta ficha.
+El modelo base Qwen4-35B-A3B es un transformer MoE con atención GDN (gated delta network), una variante de atención lineal con compuertas que reduce el coste computacional en contextos largos. La nomenclatura A3B indica aproximadamente 3B parámetros activos por token sobre un total de 35B. El modelo incluye una cabeza MTP (multi-token prediction) que en esta cuantización se conserva empaquetada (528 tensores t4 empaquetados + 13 exactos), aunque el autor advierte que en TensorFold es más lenta que la decodificación plana y recomienda usar el drafter DFlash2 en su lugar.
 
-La innovacion principal de esta publicacion es la cuantizacion FITQ (trellis) a 5.00 bpw, que comprime los pesos a 44,17 GB en disco y 21,35 GiB en GPU. El pack r4096 garantiza que cada bloque Hadamard de entrada no supere los 4.096 elementos, y la ruta de activacion es A8. La cabecera MTP (multi-token prediction) packed4 se conserva y sirve de forma exacta, aunque el autor indica que es mas lenta que la decodificacion plana en TensorFold, por lo que recomienda usar el drafter DFlash2 (modelo aparte, `aktor-lab/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw`) para decodificacion especulativa. Con ese drafter, la salida greedy coincide con la decodificacion greedy plana en 156 de 156 streams de 400 tokens.
+La cuantización FITQ aplica una transformada de Hadamard por bloques de entrada de hasta 4.096 elementos y cuantiza a 5.00 bits por peso con escalas FP16. El proceso de verificación reporta 32.672 hashes de payload correctos, 193.320.832 escalas FP16 finitas y cero expertos en `t2`/`t2p5` (frente a 111 + 697 en una revisión anterior), lo que indica una mejora en la calidad de la cuantización de los expertos. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, con dominio "Chat" evaluado en la cuantizacion.
-- Generacion de codigo, con dominio "Code" evaluado y forward KL de 0,0218 nats/token frente a BF16.
-- Razonamiento matematico, con dominio "Math" evaluado y forward KL de 0,0218 nats/token.
-- Salidas estructuradas (JSON, formatos definidos), con dominio "Structured" evaluado y forward KL de 0,0222.
-- Tool calling / function calling, con dominio "Tools" evaluado y el mejor resultado de la cuantizacion (forward KL de 0,0113).
-- Capacidades multilingues, con dominio "Multilingual" evaluado (el mas debil de la cuantizacion, forward KL de 0,0819).
-- Decodificacion especulativa mediante drafter DFlash2 externo, con paridad estricta frente a greedy plano.
-- Procesamiento multimodal: el repositorio incluye `preprocessor_config.json`, `processor_config.json` y `video_preprocessor_config.json`, lo que sugiere soporte de imagen y video en el modelo base, aunque la model card no lo detalla.
-- Capacidad de "thinking mode": no confirmada en la informacion proporcionada.
+- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen4, no verificadas de forma independiente en esta cuantización.
+- Generación de código: los benchmarks del autor reportan throughput en código (`code 523.0 tok/s` en `df2_c1`), lo que sugiere uso intensivo en esta tarea.
+- Procesamiento multimodal: el repositorio incluye `preprocessor_config.json`, `processor_config.json` y `video_preprocessor_config.json`, lo que indica soporte de imagen y vídeo en el modelo base.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Decodificación especulativa: compatible con el drafter `aktor-lab/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw`, con paridad exacta verificada (156/156 streams de 400 tokens con salida greedy idéntica a la decodificación plana).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con RTX 5090 (32 GB): el modelo cabe residente en 21,35 GiB, dejando margen para cache KV y contexto, lo que permite servir un asistente conversacional local con contexto de hasta 16K tokens.
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno y su dominio "Chat" mantiene un forward KL bajo (0,0274) frente a BF16, adecuado para respuestas de produccion con supervision humana.
-- Generacion de codigo en pipelines de CI/CD: el dominio "Code" es uno de los mejor preservados tras la cuantizacion, y el modelo puede integrarse como servicio de generacion o revision de codigo en un servidor TensorFold con contexto de 16K.
-- Agentes con tool calling: el dominio "Tools" presenta la menor degradacion (0,0113 nats/token), lo que lo hace adecuado para orquestacion de funciones y agentes multi-paso en entornos controlados.
-- Razonamiento matematico asistido: el dominio "Math" mantiene la calidad del BF16 con un forward KL de 0,0218, util para tutoria o resolucion de problemas paso a paso.
-- Generacion de salidas estructuradas: el dominio "Structured" (0,0222) permite usar el modelo para rellenar formularios, generar JSON validado o extraer datos de documentos en flujos automatizados.
-- Despliegue en DGX Spark (sm_121): el autor valida el modelo en este hardware con limite de reloj de 2.200 MHz, pensado para prototipado e investigacion en entornos de un solo nodo.
-- Servicio de inferencia con decodificacion especulativa: combinado con el drafter DFlash2, se alcanzan 262,4 tok/s en code a c=1 en RTX 5090, frente a 182,0 tok/s en decodificacion plana, lo que mejora la latencia en cargas interactivas.
+- Despliegue en estaciones de trabajo con RTX 5090 o RTX PRO 4500: el modelo ocupa 21,35 GiB en GPU, por lo que cabe en tarjetas de 32 GB y permite ejecutar un MoE de 35B en hardware de consumo profesional. Adecuado para prototipado y desarrollo local sin depender de la nube.
+- Generación de código en local: el throughput medido en código (523 tok/s en `df2_c1` con el drafter DFlash2 en RTX PRO 6000) lo hace viable para asistentes de código autoalojados en entornos con requisitos de privacidad.
+- Procesamiento de documentos largos: los tests de retrieval a 32K y 128K del autor (exactos en 6/6 y con latencia de 5,27 s a 128K en RTX PRO 6000) indican que el modelo puede usarse para búsqueda y resumen sobre contextos extensos.
+- Servicio de chat multi-turno: el tag `conversational` y la plantilla de chat incluida (`chat_template.jinja`) permiten montar un endpoint de conversación con vLLM o el motor TensorFold, aunque la cuantización FITQ exige este último.
+- Evaluación comparativa de cuantizaciones: investigadores que estudien el impacto de esquemas de cuantización no estándar (trellis vs. GGUF/AWQ) pueden usar este artefacto como referencia reproducible, dado que el autor publica receipts detallados con hashes y métricas.
+- Inferencia en DGX Spark (sm_121, 48 SMs): el autor reporta qualificación exacta (`640/640` + `512/512` KL=0) en esta plataforma, lo que permite usar el modelo en dispositivos compactos de NVIDIA para edge computing profesional.
+- Decodificación especulativa en producción: combinado con el drafter DFlash2-FITQ-6.00bpw, se obtienen ganancias de throughput de hasta +7,79% en conversación y +6,73% en salidas estructuradas en RTX PRO 6000, con paridad exacta de salida.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de la cuantizacion frente al checkpoint BF16, corpus v1 (32 x 2.048 = 65.504 predicciones, ruta A8):
+Los datos disponibles son mediciones de rendimiento del motor TensorFold con esta cuantización, no benchmarks de calidad (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de calidad en la información disponible.
 
-| Dominio | Forward KL (nats/token) |
-|---|---:|
-| Chat | 0,0274 |
-| Code | 0,0218 |
-| Math | 0,0218 |
-| Structured | 0,0222 |
-| Tools | 0,0113 |
-| Multilingual | 0,0819 |
-
-Agregados sobre los seis dominios: acuerdo top-1 del 94,37 %, top-5 del 99,80 %, flips de alta confianza (p >= 0,9) del 0,039 %, perplexity 3,804 frente a 3,812 del BF16.
-
-Comparativa entre tiers de cuantizacion (corpus v1):
-
-| Tier | Tamano | Forward KL | Top-1 | Top-5 | Residente en GPU |
-|---|---:|---:|---:|---:|---:|
-| 6.00 bpw (no publicado) | 48,43 GB | 0,02479 | 95,03 % | 99,87 % | 25,30 GiB |
-| 5.00 bpw (este repo) | 44,17 GB | 0,03065 | 94,37 % | 99,80 % | 21,35 GiB |
-| 4.00 bpw | 40,01 GB | 0,03695 | 93,97 % | 99,71 % | 17,05 GiB |
-| 3.50 bpw (no publicado) | 37,93 GB | 0,05186 | 92,76 % | 99,58 % | 15,12 GiB |
-
-Rendimiento en RTX 5090 32 GB (sm_120), potencia limitada a 450 W, greedy, KV en FP8, sin cache de prompt, prompts de 8K tokens, 256 tokens de salida, servidor con `--context 16384 --parallel 8`:
-
-| Carga | Plano c=1 | DFlash2 c=1 | Plano c=4 | DFlash2 c=4 | Plano c=8 | DFlash2 c=8 |
-|---|---:|---:|---:|---:|---:|---:|
-| Code | 182,0 | 262,4 | 285,0 | 313,3 | 320,4 | no disponible |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | RTX PRO 6000 (sm_120, 188 SMs) | DGX Spark (sm_121, 48 SMs) | RTX PRO 4500 (sm_120, 82 SMs) |
+|---|---|---|---|
+| Prefill 4K | 26.230,1 tok/s (-12,50% TTFT) | -7,31% TTFT | -6,33% TTFT |
+| Prefill 32K | 24.730,3 tok/s (-10,24% TTFT) | no disponible | no disponible |
+| Retrieval 128K | 5,27 s (-10,6%) | no disponible | no disponible |
+| Throughput df2_c1 prosa | 307,2 tok/s (+3,63%) | 95,5 tok/s | no disponible |
+| Throughput df2_c1 código | 523,0 tok/s (+2,33%) | 121,2 tok/s | no disponible |
+| Throughput df2_c1 conversación | 430,7 tok/s (+7,79%) | no disponible | no disponible |
+| Throughput df2_c1 estructurado | 449,0 tok/s (+6,73%) | no disponible | no disponible |
+| Soak c=64 | 1.115,3 tok/s | no disponible | no disponible |
+| Paridad exacta | 640/640 + 512/512 KL=0 | 640/640 + 512/512 KL=0 | 640/640 KL=0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,35 GiB de pesos residentes en GPU para el trunk de texto, mas cache KV y buffers de activacion. Con contexto de 16K y KV en FP8, el margen sobre 32 GB es ajustado pero suficiente.
-- GPU recomendadas: RTX 5090 (32 GB), RTX PRO 4500, RTX PRO 6000 (sm_120) y DGX Spark (sm_121). El autor menciona explicitamente estas tarjetas como objetivo.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB. En tarjetas de 24 GB no cabe con el contexto completo segun los datos de peso residente.
-- Opciones de despliegue: exclusivamente TensorFold (commit `76055ac6`, rama `qwen4-fitq`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `model.fitq` es propietario, por lo que no es portable a otros motores.
-- Latencia y throughput: en RTX 5090, 182,0 tok/s en decodificacion plana a c=1 para code, y 262,4 tok/s con drafter DFlash2 a c=1. A c=4 se alcanzan 285,0 tok/s (plano) y 313,3 tok/s (DFlash2). A c=8, 320,4 tok/s en plano.
-- Requisito de descarga: los 15 archivos del repositorio deben descargarse completos; el motor carga la carpeta entera. Verificar con `sha256sum model.fitq` contra el hash indicado.
+- VRAM estimada: 21,35 GiB de pesos residentes en GPU (text trunk), según la admisión `tf-fitq-admit --card-cap 32` (212 grupos, 0 rechazados).
+- GPU recomendadas: NVIDIA Blackwell `sm_120` (RTX PRO 6000, RTX PRO 4500, RTX 5090) y `sm_121` (DGX Spark GB10). El motor TensorFold está compilado para estas arquitecturas.
+- Cabe en GPU de consumo: sí, en RTX 5090 (32 GB) y RTX PRO 4500 (32 GB). No se menciona compatibilidad con GPUs Ampere o Ada.
+- Opciones de despliegue: exclusivamente el motor TensorFold (rama `qwen4-fitq`, commit `526fd92a`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.fitq` es propietario.
+- Latencia y throughput: ver tabla de benchmarks. En RTX PRO 6000 se alcanzan 1.115,3 tok/s en soak c=64 y 26.230 tok/s de prefill a 4K. En DGX Spark el throughput baja a 95,5-121,2 tok/s en `df2_c1`.
+- Almacenamiento: el repositorio completo ocupa 88,4 GB (incluye 15 ficheros; el peso principal `model.fitq` son 44,17 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor |
-|---|---|---|---|---|---|
-| aktor-lab/Qwen4-35B-A3B-FITQ-5.00bpw | 35B totales, ~3B activos | no disponible | FITQ 5.00 bpw | Apache-2.0 | TensorFold (propietario) |
-| aktor-lab/Qwen4-35B-A3B-FITQ-4.00bpw | 35B totales, ~3B activos | no disponible | FITQ 4.00 bpw | Apache-2.0 | TensorFold (propietario) |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales, ~3B activos | no disponible | BF16 | Apache-2.0 | Multiples motores |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo base Qwen4-35B-A3B competiría con otros MoE de tamaño similar (por ejemplo, familias como Mixtral o DeepSeek MoE), pero no se han proporcionado datos de benchmarks que permitan una comparación rigurosa.
 
-La comparativa con modelos de otras familias (por ejemplo, otros MoE de 30-40B) no esta disponible en la informacion proporcionada. Los tiers 6.00 bpw y 3.50 bpw existen como resultados de evaluacion pero no estan publicados como repositorios.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-FITQ-5.00bpw (este) | 35B totales / ~3B activos | no disponible | Apache 2.0 | `.fitq` (TensorFold) | Hugging Face, 904 descargas |
+| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | Apache 2.0 | safetensors (presumible) | Hugging Face |
+| Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw | 35B totales / ~3B activos | no disponible | Apache 2.0 | `.fitq` (TensorFold) | Hugging Face (drafter complementario) |
 
 ## Limitaciones y advertencias
 
-- Dependencia de un motor propietario: el formato `model.fitq` solo lo carga TensorFold, y el autor fija un commit concreto (`76055ac6`). Esto impide usar vLLM, llama.cpp, Ollama, TGI u otros stacks y limita la portabilidad y el soporte a largo plazo.
-- Restriccion de hardware: solo funciona en NVIDIA Blackwell (sm_120 y sm_121). No hay soporte indicado para Ampere, Hopper ni GPUs de otros fabricantes.
-- El dominio multilingue es el mas degradado por la cuantizacion (forward KL de 0,0819 frente a 0,0113 en Tools), por lo que no se recomienda para cargas multilingues exigentes sin validacion previa.
-- Riesgo de alucinacion: no se documenta en la model card; el modelo base Qwen4-35B-A3B no incluye en esta ficha datos sobre sesgos o tasas de alucinacion.
-- La cabecera MTP incluida sirve de forma exacta pero es mas lenta que la decodificacion plana; el autor recomienda el drafter DFlash2, que es un modelo adicional y anade complejidad operativa.
-- Los datos de rendimiento se midieron con el motor en el commit `dd2cfe0a`, no con el commit fijado `76055ac6`, por lo que el throughput en el commit de referencia puede diferir.
-- No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), solo metricas de divergencia frente a BF16 en el corpus interno del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion independiente por parte de la comunidad.
-- La licencia Apache-2.0 permite uso comercial, pero la dependencia del motor TensorFold puede introducir condiciones adicionales no detalladas en la model card.
+- Formato propietario: los pesos `.fitq` solo se cargan con el motor TensorFold en el commit fijado `526fd92a`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y la integración en pipelines estándar.
+- Hardware restringido: el motor está compilado para NVIDIA Blackwell (`sm_120`/`sm_121`). No funciona en GPUs Ampere (A100), Ada (RTX 4090) ni Hopper (H100) según la información disponible.
+- Riesgo de alucinación: no evaluado en esta cuantización; se desconoce el impacto de la cuantización a 5.00 bpw sobre la fidelidad factual del modelo base.
+- Sesgos: no disponible. No se han publicado evaluaciones de sesgo para esta cuantización.
+- Idiomas: no se especifican los idiomas soportados; la ficha del modelo base no se incluye en la información proporcionada.
+- Licencia: Apache 2.0 permite uso comercial, pero el formato FITQ y el motor TensorFold son desarrollos de aktor-lab con su propia licencia (no especificada en la información disponible); conviene verificar los términos del motor antes de un despliegue comercial.
+- La cabeza MTP incluida es más lenta que la decodificación plana en TensorFold; el autor recomienda usar el drafter DFlash2 en su lugar, lo que añade una dependencia adicional (otro modelo de 6.00 bpw).
+- El repositorio no incluye `fitq_stats.json`; el motor lo trata como opcional, pero algunas herramientas de inspección podrían requerirlo.
+- Los benchmarks de rendimiento provienen del autor y están ligados a configuraciones concretas de reloj y potencia (por ejemplo, RTX 5090 a 450 W en lugar de 600 W), por lo que no son directamente extrapolables a otros entornos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aktor-lab/Qwen4-35B-A3B-FITQ-5.00bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash2 recomendado: https://huggingface.co/aktor-lab/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw
-- Tier 4.00 bpw: https://huggingface.co/aktor-lab/Qwen4-35B-A3B-FITQ-4.00bpw
+- Drafter DFlash2: https://huggingface.co/aktor-lab/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw
 - Repositorio de recetas y receipts: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ
 - Motor TensorFold (rama qwen4-fitq): https://github.com/aktor-lab/TensorFold/tree/qwen4-fitq
-- Commit del motor fijado: https://github.com/aktor-lab/TensorFold/commit/76055ac6e318e0d630b9c8f12d1f575691ea5372
+- Commit fijado del motor: https://github.com/aktor-lab/TensorFold/commit/526fd92a0de4b7255b836afa64086a6c57b8e934
 - Receipt de paridad estricta: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/fitq-5p00-strict-parity-dd2cfe0a-20261205/README.md
-- Receipt de evaluacion y servicio: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/gb10-n1-fitq-5p00-r4096-mtp-serve-20261204/README.md
-- Receipt de rendimiento en RTX 5090: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/rtx5090-fitq-5p00-dd2cfe0a-20261205/README.md
-- Perfil del autor en Hugging Face: https://huggingface.co/aktor-lab
+- Receipt de verificación FITQ: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/fitq-5p00-547bafe7-refresh-20261208/README.md
+- Receipt de admisión en tarjeta: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/gb10-n5-fitq-5p00-r4096-mtp-serve-20261204/README.md
+- Receipt de qualificación RTX PRO 6000: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/rtxpro6000-fitq-rc-526fd92a0-qualify-20261208/README.md
+- Perfil del autor en X: https://x.com/lasse_ai y https://x.com/niklaslenz_ai

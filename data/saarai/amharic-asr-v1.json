@@ -65,11 +65,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "[2404.13362] Semantically Corrected Amharic Automatic Speech ...",
-      "url": "https://arxiv.org/abs/2404.13362",
-      "snippet": "Furthermore, we introduce a post-processing approach using a transformer encoder-decoder architecture to organize raw ASR outputs into a grammatically complete and semantically meaningful Amharic sentence. Through experiments on the corrected test dataset, our model enhances the semantic correctness of Amharic speech recognition systems, achieving a Character Error Rate (CER) of 5.5\\% and a Word Error Rate (WER) of 23.3\\%. From: Samuael Adnew [view email] [v1] Sat, 20 Apr 2024 12:08:00 UTC (191 KB)"
-    }
-  ]
+  "sources": []
 }

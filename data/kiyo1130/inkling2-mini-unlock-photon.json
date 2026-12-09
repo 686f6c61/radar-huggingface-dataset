@@ -18,8 +18,8 @@
     "base_model:finetune:isichan-ai/Inkling-2-Mini-Unlock-GGUF",
     "region:us"
   ],
-  "likes": 6,
-  "downloads_30d": 4,
+  "likes": 7,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

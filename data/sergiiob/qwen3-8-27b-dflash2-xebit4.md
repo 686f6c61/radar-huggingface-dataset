@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-27B-DFlash2-XeBit4 es un cabezal de decodificación especulativa (drafter) publicado por el usuario SergiioB, derivado del modelo base Qwen/Qwen3.8-27B. No se trata de un modelo generativo autónomo, sino de un componente auxiliar que acelera la inferencia del modelo objetivo mediante decodificación especulativa DFlash-2, con un bloque paralelo de K=7 y cinco capas. Está cuantizado en formato XeBit4 (hf_int4_g16/1) y optimizado para el servidor xe-serve sobre GPUs Intel Arc Xe2 (Battlemage).
+SergiioB/Qwen3.8-27B-DFlash2-XeBit4 es un modelo borrador (draft model) de decodificación especulativa, no un modelo generativo autónomo. Se trata de un componente DFlash-2 de 5 capas y bloques paralelos (K=7) que acelera la inferencia del modelo objetivo Qwen/Qwen3.8-27B cuando este se sirve cuantizado en formato XeBit sobre GPUs Intel Arc Xe2 (Battlemage). Lo publica el desarrollador SergiioB junto con su motor de inferencia nativo xe-serve, escrito en C++20 sobre Level-Zero y sin dependencias de Python ni Docker.
 
-El repositorio contiene tres ficheros: el cuerpo del drafter en 5 capas (845 MB, XeBit4), los pesos auxiliares en BF16 (496 MB: normas, embeddings, selector y capas FC) y un lm_head opcional de vocabulario reducido a 32K en C-INT4 (86 MB). En conjunto, el repo ocupa 1,5 GB y declara 494.145.280 parámetros en safetensors, un orden de magnitud muy inferior al modelo base de 27B, lo que confirma que se trata de un artefacto de aceleración y no de un modelo completo.
+El repositorio contiene únicamente el cuerpo del borrador cuantizado (845 MB en XeBit4 con grupo de 16 y Hadamard de 128 sin permutación), los pesos auxiliares en BF16 (496 MB: normas, embeddings, selector y capas FC) y una cabeza lm_head opcional de vocabulario reducido a 32.768 tokens en C-INT4 (86 MB). En total, el repo ocupa 1,5 GB y declara 494.145.280 parámetros reales en safetensors, muy lejos de los 27B del modelo base: es un accesorio de aceleración, no un sustituto del modelo.
 
-Su relevancia es acotada pero específica: permite multiplicar por 4-5 el throughput de decodificación del modelo Qwen3.8-27B cuantizado sobre hardware Intel Arc, manteniendo paridad exacta con la decodificación greedy serial. Está pensado para desarrolladores que despliegan Qwen3.8-27B en GPUs Intel Arc Pro B60, B65 o B70 y necesitan latencia baja en producción.
+Su relevancia es de nicho pero concreta: permite multiplicar por 4-5 el throughput de Qwen3.8-27B cuantizado en una única Intel Arc Pro B70, pasando de unos 30 tok/s en serie a 145-152 tok/s en generación de código con decodificación especulativa y verificación exacta (ndiff = 0 en modo greedy). La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificación especulativa DFlash-2 (bloque paralelo K=7, 5 capas) sobre transformer Qwen3 |
-| Parámetros totales | 494.145.280 (según safetensors del repo) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | XeBit4 (hf_int4_g16/1, xe2_dpas_native_v1, Had128NoPerm, had_seed=101) para el cuerpo; BF16 para pesos auxiliares; C-INT4 con vocabulario 32K para el lm_head opcional |
-| Idiomas soportados | No disponible (heredados del modelo base Qwen3.8-27B, no declarados en la model card) |
+| Arquitectura | DFlash-2: borrador de decodificacion especulativa con bloques paralelos (K=7) y 5 capas |
+| Parametros totales | 494.145.280 (segun safetensors del repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica al borrador; el objetivo admite --max-seq configurable (8192, 16384, 32768, 65536, 131072) |
+| Tipos de cuantizacion | XeBit4 (hf_int4_g16, xe2_dpas_native_v1, Had128NoPerm, had_seed=101); pesos auxiliares en BF16; lm_head opcional en C-INT4 de 32K |
+| Idiomas soportados | no disponible (heredados del modelo objetivo Qwen3.8-27B) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tres ficheros: model-hfg16-int4.safetensors, model-bf16-rest.safetensors, lm_head_hfg16_int4_k32768.safetensors) |
+| Formato de pesos | safetensors (model-hfg16-int4.safetensors, model-bf16-rest.safetensors, lm_head_hfg16_int4_k32768.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un drafter DFlash-2 nativo con un bloque paralelo de K=7 y cinco capas, diseñado para proponer tokens que el modelo objetivo Qwen3.8-27B verifica después con muestreo de rechazo exacto de Leviathan/Chen. La cuantización XeBit4 aplica un esquema int4 con grupo de 16 (hf_int4_g16/1), transformación Hadamard Had128NoPerm con semilla 101 y kernel xe2_dpas_native_v1, todo orientado a las DPAS (dot product accumulate systolic) de las GPUs Intel Arc Xe2. Los pesos auxiliares (normas, embeddings, selector y capas FC) se mantienen en BF16, y se incluye un lm_head opcional con vocabulario reducido a 32K en C-INT4 para el drafter.
+El borrador DFlash-2 se compone de 5 capas transformer que predicen bloques de K=7 tokens en paralelo, técnica de decodificación especulativa por bloques. La verificación la realiza siempre el modelo objetivo sin modificar (en cualquiera de sus tiers XeBit4, XeBit3.6m o XeBit3) mediante muestreo de rechazo exacto de Leviathan/Chen, de modo que la distribución de salida es idéntica a la del objetivo. El cuerpo del borrador está cuantizado en XeBit4 con grupo de 16, kernel DPAS nativo de Xe2 y rotación Hadamard de 128 sin permutación (semilla 101); las normas, embeddings, selector y capas FC se conservan en BF16. La cabeza lm_head opcional reduce el vocabulario a 32.768 tokens en C-INT4 para aligerar el borrador, mientras la verificación final usa el vocabulario completo del objetivo.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si hubo RLHF o DPO. La model card no documenta el proceso de entrenamiento del drafter, solo su empaquetado y cuantización. La innovación técnica destacable es la verificación exacta: el modelo objetivo corre siempre con el vocabulario completo sin modificar, de modo que la decodificación greedy con DFlash-2 produce resultados idénticos carácter a carácter a la decodificación serial (ndiff = 0).
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si hubo fases de RLHF o DPO para este borrador. Tampoco se documenta el proceso de destilación o alineación con el modelo objetivo. La innovación técnica destacable es el empaquetado del borrador en un formato nativo de GPU Intel Xe2 con kernels sin spill (bmg_g21, bmg_g31, .spv) y verificación exacta en modo greedy.
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa del modelo Qwen3.8-27B sobre Intel Arc Xe2.
-- Generación de borradores de tokens con bloque paralelo K=7 para verificación por el modelo objetivo.
-- Compatibilidad con modo thinking activado y desactivado del modelo base (la model card reporta métricas separadas para Code sin thinking, Math con thinking y Explain con thinking).
-- Verificación exacta con muestreo de rechazo Leviathan/Chen: paridad carácter a carácter con decodificación greedy serial.
-- Soporte de lm_head de vocabulario reducido (32K) específico para el drafter.
-- Integración con el servidor xe-serve v0.2.0 o superior mediante las flags --dflash2 y --dflash2-lmhead.
-- No es un modelo generativo autónomo: no se usa solo, requiere siempre un modelo objetivo Qwen3.8-27B cuantizado en XeBit4, XeBit3.6m o XeBit3.
+- Generación de texto acelerada: actúa como borrador especulativo para Qwen3.8-27B, no genera respuestas por sí solo.
+- Predicción de bloques de 7 tokens en paralelo para alimentar la verificación del objetivo.
+- Compatibilidad con modo thinking del modelo objetivo (etiquetas think) y con modo directo (--no-think).
+- Verificación exacta con muestreo de rechazo de Leviathan/Chen: salida idéntica al objetivo en greedy (ndiff = 0).
+- Soporte de API HTTP/SSE compatible con OpenAI en xe-serve (endpoint /v1/chat/completions).
+- Modo chat CLI de un solo turno en xe-serve.
+- Ajuste de longitud de contexto mediante --max-seq según VRAM disponible.
+- No soporta tool calling, agentes, visión ni audio por sí mismo; estas capacidades dependen del modelo objetivo Qwen3.8-27B.
 
 ## Casos de uso
 
-- Despliegue de Qwen3.8-27B en producción sobre Intel Arc Pro B70: el drafter eleva el throughput de 30,5 a 145,2 tok/s en generación de código, lo que permite servir cargas interactivas con latencia aceptable en una sola GPU de 32 GB.
-- Generación de código asistida en IDE: con 145,2 tok/s en modo Code sin thinking, el modelo puede completar bloques de código en tiempo real sin que el usuario perciba esperas largas.
-- Razonamiento matemático interactivo: con thinking activado alcanza 109,6 tok/s, adecuado para asistentes que resuelven problemas paso a paso con retroalimentación inmediata.
-- Explicaciones y documentación técnica: 63,4 tok/s en modo Explain con thinking, suficiente para generar respuestas extensas y razonadas en herramientas de soporte o documentación.
-- Sustitución de decodificación serial en pipelines existentes de xe-serve: al mantener paridad exacta con la decodificación greedy, se puede activar el drafter sin cambiar la semántica de las salidas ni los tests de regresión.
-- Evaluación comparativa de tiers de cuantización: permite medir el impacto en throughput de XeBit4, XeBit3.6m y XeBit3 con el mismo drafter, útil para elegir el equilibrio calidad/velocidad en un despliegue concreto.
-- Investigación en decodificación especulativa sobre hardware Intel: sirve como referencia reproducible de DFlash-2 con cuantización XeBit4 y verificación exacta.
+- Servicio de generación de código en producción sobre Intel Arc: desplegar Qwen3.8-27B-XeBit3.6m con este borrador en xe-serve permite alcanzar 152,2 tok/s en tareas de código, suficiente para asistentes de autocompletado interactivos en una sola GPU Arc Pro B70.
+- Razonamiento matemático con modo thinking: con 107,1 tok/s en tareas de matemáticas (Think ON), el borrador hace viable el uso interactivo de Qwen3.8-27B para resolución de problemas paso a paso sin esperas largas.
+- Explicaciones y documentación técnica: 56,7-64,4 tok/s en tareas de explicación (Think ON) permiten generar documentación extensa o resúmenes en tiempos aceptables para pipelines batch.
+- Sustitución de infraestructura GPU NVIDIA por Intel en entornos con restricciones de suministro: el stack xe-serve + XeBit + DFlash-2 ofrece una alternativa nativa en C++20 sobre Level-Zero sin Python ni Docker, reduciendo la huella operativa.
+- Evaluación comparativa de tiers de cuantización: al soportar los tres objetivos XeBit4, XeBit3.6m y XeBit3 con el mismo borrador, facilita medir el compromiso calidad/velocidad antes de fijar un tier en producción.
+- Investigación en decodificación especulativa: la paridad exacta en greedy (ndiff = 0) y el código abierto de xe-serve permiten reproducir y extender experimentos de borradores por bloques sobre hardware Intel.
+- Despliegue de API compatible con OpenAI en local: el endpoint /v1/chat/completions con streaming SSE permite integrar el modelo en aplicaciones existentes sin cambiar el cliente.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en 1× Intel Arc Pro B70 (32 GB, bmg_g31, 230 W) con xe-serve v0.2.0, tests/bench_suite.py (T=1.0, top_p=0.95, top_k=20, 512 tokens, seed=42, sin penalización de presencia):
+Medido en 1× Intel Arc Pro B70 (32 GB, 230 W) con xe-serve v0.2.0, tests/bench_suite.py (T=1.0, top_p=0.95, top_k=20, 512 tokens, seed=42, sin penalización de presencia):
 
-| Tier objetivo | Serial | + DFlash-2 Code (sin thinking) | + DFlash-2 Math (thinking) | + DFlash-2 Explain (thinking) |
+| Tier objetivo | Serie (tok/s) | + DFlash-2 Código (--no-think) | + DFlash-2 Matemáticas (Think ON) | + DFlash-2 Explicación (Think ON) |
 |---|---:|---:|---:|---:|
-| XeBit4 | 30,5 tok/s | 145,2 tok/s | 109,6 tok/s | 63,4 tok/s |
-| XeBit3.6m | 31,1 tok/s | 152,2 tok/s | 107,1 tok/s | 56,7 tok/s |
-| XeBit3 | 30,5 tok/s | 145,6 tok/s | 109,2 tok/s | 64,4 tok/s |
+| XeBit4 | 30,5 | 145,2 | 109,6 | 63,4 |
+| XeBit3.6m | 31,1 | 152,2 | 107,1 | 56,7 |
+| XeBit3 | 30,5 | 145,6 | 109,2 | 64,4 |
 
-Paridad de exactitud greedy (128 tokens): serial con --dpas-m1 --greedy frente a --dflash2 --greedy da resultados idénticos carácter a carácter (ndiff = 0) tanto en XeBit4 como en XeBit3. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible, ya que el artefacto es un drafter y la calidad la determina el modelo objetivo.
+- Paridad exacta en greedy (128 tokens): serie --dpas-m1 --greedy frente a --dflash2 --greedy, idénticos carácter a carácter (ndiff = 0) en XeBit4 y XeBit3.
+- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) para este borrador en la información disponible; los datos anteriores son de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el drafter: aproximadamente 1,4 GB en disco (845 MB cuerpo + 496 MB BF16 + 86 MB lm_head), con huella en VRAM del orden de 1-1,5 GB adicionales al modelo objetivo.
-- GPU verificada: 1× Intel Arc Pro B70 (32 GB, bmg_g31) a 230 W. La model card menciona también Arc Pro B60 y B65 como plataformas de despliegue.
-- No cabe ni está pensado para GPUs de consumo NVIDIA ni AMD: depende de kernels xe2_dpas_native_v1 y del servidor xe-serve.
-- Opciones de despliegue: exclusivamente xe-serve v0.2.0 o superior (repositorio github.com/SergiioB/xe-serve). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: 145,2 tok/s en Code, 109,6 tok/s en Math y 63,4 tok/s en Explain sobre Arc Pro B70, frente a 30,5 tok/s en serial.
-- Latencia: no se publican métricas de time-to-first-token en la información disponible.
+- Hardware verificado: 1× Intel Arc Pro B70 (32 GB, bmg_g31). El autor menciona compatibilidad con Arc Pro B60, B65 y B70.
+- VRAM: el borrador ocupa 1,5 GB en disco (845 MB cuerpo XeBit4 + 496 MB BF16 + 86 MB lm_head opcional); la VRAM total depende del objetivo (27B cuantizado a 3,26-4,26 bpw) más el contexto configurado.
+- Contexto: --max-seq por defecto 32768; ajustable a 8192, 16384, 32768, 65536 o 131072 según VRAM; xe-serve comprueba el presupuesto de memoria antes de asignar.
+- No cabe en GPUs de consumo convencionales por el tamaño del objetivo de 27B; el stack está orientado a GPUs Intel Arc Xe2 (Battlemage).
+- Despliegue: xe-serve v0.2.0+ (motor nativo C++20 sobre Level-Zero, sin Python ni Docker). Existe soporte parcial en el plugin vLLM XPU (SergiioB/vllm-hf-int4-g16-xpu, v0.8.0+), pero el servicio especulativo completo DFlash-2 + C-INT4 solo está nativo en xe-serve.
+- Requisitos de software: Linux con intel-level-zero-gpu / libze-dev, cmake >= 3.20, g++ con C++20, huggingface_hub.
+- Throughput estimado: 145-152 tok/s en código, 107-110 tok/s en matemáticas y 57-64 tok/s en explicación, frente a ~30 tok/s en serie.
+- Permisos: si install.sh avisa sobre /dev/dri/renderD128, ejecutar sudo usermod -aG render,video $USER && newgrp render.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Throughput (Code) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen3.8-27B-DFlash2-XeBit4 | Drafter DFlash-2 | 494 M | No disponible | 145,2 tok/s (B70) | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-XeBit3.6m | Modelo objetivo cuantizado | 27B (nominal) | No disponible | 31,1 tok/s serial | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-XeBit3 | Modelo objetivo cuantizado | 27B (nominal) | No disponible | 30,5 tok/s serial | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-HF-INT4-G16-GPTQ | Modelo objetivo cuantizado | 27B (nominal) | No disponible | 30,5 tok/s serial | Apache 2.0 | Hugging Face |
+| SergiioB/Qwen3.8-27B-DFlash2-XeBit4 | Borrador especulativo DFlash-2 | 494 M | no aplica (objetivo configurable hasta 131072) | 145-152 tok/s con objetivo XeBit en Arc Pro B70 | Apache 2.0 | Hugging Face, 44 descargas |
+| Qwen/Qwen3.8-27B (objetivo) | LLM denso | 27B | no disponible | ~30 tok/s en serie en Arc Pro B70 | no disponible | Hugging Face |
+| SergiioB/Qwen3.8-27B-XeBit3.6m | Objetivo cuantizado | 27B | hasta 131072 (--max-seq) | 31,1 tok/s en serie; 152,2 tok/s con este borrador | Apache 2.0 | Hugging Face |
+| Borradores especulativos de otros ecosistemas (p. ej. EAGLE, Medusa) | Borrador especulativo | variable | no aplica | no disponible | variable | no disponible |
 
-La comparativa relevante es contra las variantes del propio modelo objetivo: el drafter no compite en calidad sino en velocidad, y su efecto es multiplicar por 4-5 el throughput de cualquiera de los tres tiers. No se dispone de comparación con drafters de otros ecosistemas (EAGLE, Medusa) en la información proporcionada.
+No se dispone de datos de benchmarks comparables de otros borradores en hardware Intel Arc en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin un modelo objetivo Qwen3.8-27B en XeBit4, XeBit3.6m o XeBit3 no produce salidas utilizables.
-- Dependencia de hardware muy específica: solo funciona sobre Intel Arc Xe2 con los kernels xe2_dpas_native_v1 y el servidor xe-serve. No hay soporte para CUDA, ROCm ni CPU.
-- Verificado únicamente en 1× Intel Arc Pro B70; el comportamiento en B60, B65 u otras configuraciones multi-GPU no está documentado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-12-04), por lo que no hay evidencia de uso en producción ni validación comunitaria.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas propias; estos dependen íntegramente del modelo base Qwen3.8-27B, cuya model card no se incluye en la información disponible.
-- El lm_head de 32K vocabulario es específico del drafter y no debe confundirse con el vocabulario completo del modelo objetivo; usarlo incorrectamente rompería la verificación exacta.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el modelo base y sus restricciones recae en los términos de Qwen/Qwen3.8-27B.
-- No se publican métricas de latencia (TTFT), consumo de VRAM en producción ni comportamiento bajo cargas concurrentes.
+- No es un modelo generativo autónomo: requiere siempre un modelo objetivo Qwen3.8-27B en tier XeBit y el motor xe-serve; no puede usarse con llama.cpp, Ollama, TGI ni vLLM estándar.
+- Dependencia de hardware Intel Arc Xe2 (Battlemage): no hay soporte verificado en GPUs NVIDIA, AMD ni en iGPU.
+- El formato XeBit4 (hf_int4_g16, xe2_dpas_native_v1, Had128NoPerm) es propietario del ecosistema xe-serve; su portabilidad a otros motores es limitada.
+- La cabeza lm_head de 32K reduce el vocabulario del borrador; la verificación final siempre usa el vocabulario completo del objetivo, por lo que no afecta a la calidad de salida pero sí al rendimiento.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas propias; estos dependen del modelo objetivo Qwen3.8-27B.
+- El rendimiento medido (145-152 tok/s) corresponde a una única Arc Pro B70 con 230 W y a prompts de 512 tokens; en contextos muy largos o con --max-seq elevado el throughput puede degradarse por presión de VRAM.
+- El repositorio tiene 0 likes y 44 descargas en el momento de la consulta; es un artefacto reciente (creado el 2026-12-04) sin validación comunitaria amplia.
+- La licencia Apache 2.0 cubre el borrador, pero el uso comercial del modelo objetivo Qwen3.8-27B depende de su propia licencia, no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SergiioB/Qwen3.8-27B-DFlash2-XeBit4
 - Repositorio xe-serve: https://github.com/SergiioB/xe-serve
+- Plugin vLLM XPU: https://github.com/SergiioB/vllm-hf-int4-g16-xpu
+- Objetivo XeBit4: https://huggingface.co/SergiioB/Qwen3.8-27B-HF-INT4-G16-GPTQ
+- Objetivo XeBit3.6m: https://huggingface.co/SergiioB/Qwen3.8-27B-XeBit3.6m
+- Objetivo XeBit3: https://huggingface.co/SergiioB/Qwen3.8-27B-XeBit3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Tier objetivo XeBit4: https://huggingface.co/SergiioB/Qwen3.8-27B-HF-INT4-G16-GPTQ
-- Tier objetivo XeBit3.6m: https://huggingface.co/SergiioB/Qwen3.8-27B-XeBit3.6m
-- Tier objetivo XeBit3: https://huggingface.co/SergiioB/Qwen3.8-27B-XeBit3

@@ -2,100 +2,81 @@
 
 ## Resumen
 
-MrXkuy/my-qwen-rp-GGUF es un repositorio de pesos en formato GGUF publicado por el usuario MrXkuy en Hugging Face. El identificador apunta a una cuantizacion de un modelo de la familia Qwen ajustado para roleplay ("rp"), pero el repositorio no incluye documentacion que confirme el modelo base exacto, el dataset de ajuste ni el proceso de entrenamiento seguido.
+my-qwen-rp-GGUF es una cuantizacion en formato GGUF del modelo my-qwen-rp, un ajuste fino de Qwen2.5-7B-Instruct orientado a rol conversacional (roleplay) y a reducir el comportamiento de rechazo del modelo original. Lo publica el usuario MrXkuy en Hugging Face bajo licencia Apache 2.0. El modelo hereda la arquitectura transformer densa de Qwen2.5-7B-Instruct, con 7.615.616.512 parametros totales segun los datos de safetensors del repositorio.
 
-El unico dato objetivo disponible es el numero de parametros: 7.615.616.512 (unos 7,6 mil millones), lo que lo situa en la categoria de modelos de ~7B-8B, ejecutables en GPU de consumo con cuantizaciones agresivas. El repositorio ocupa 16,2 GB, un tamano coherente con la presencia de varias cuantizaciones distintas del mismo modelo, incluida probablemente una version en precision FP16.
+El interes practico esta en que ofrece una variante "decensored" o de bajo rechazo sobre una base solida y bien documentada como Qwen2.5-7B-Instruct, empaquetada directamente en GGUF para su uso con llama.cpp, Ollama o cualquier runtime compatible. Esto permite desplegar un modelo de 7B en hardware de consumo con cuantizaciones de 4 a 8 bits.
 
-Su relevancia practica es limitada y muy especializada: se trata de un modelo etiquetado como "conversational", con 35 descargas y 0 likes, sin licencia declarada, sin idiomas declarados y sin resultados de benchmarks publicados. No es una opcion razonable para produccion generalista; es un artefacto de la comunidad orientado a experimentacion con generacion conversacional y roleplay en local.
+La informacion publicada por el autor es muy escasa: la model card se limita a metadatos de licencia, idioma ingles y etiquetas. No se documentan datos de entrenamiento, hiperparametros del ajuste fino, resultados de benchmarks ni detalles de la cuantizacion. El repositorio ocupa 16,2 GB y acumula 164 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere transformer de la familia Qwen; sin confirmar) |
-| Parametros totales | 7.615.616.512 (~7,6B) |
-| Parametros activos | no disponible (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la ficha; el repositorio distribuye pesos GGUF (16,2 GB en total, compatible con varias cuantizaciones) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer denso (derivada de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 32.768 tokens nativos, ampliable a 131.072 con YaRN; no confirmado para este ajuste) |
+| Tipos de cuantizacion | GGUF (el repositorio no detalla los niveles incluidos; el tamano de 16,2 GB sugiere varios ficheros) |
+| Idiomas soportados | en (segun la model card); el modelo base es multilingue, pero el ajuste no declara otros idiomas |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
-| Tamano del repositorio | 16,2 GB |
-| Descargas / likes | 35 / 0 |
-| Fecha de creacion | 2026-10-10 (segun metadatos de Hugging Face) |
-| Ultima actualizacion | 2026-10-12 (segun metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna del modelo en el repositorio: no se declara si se trata de un transformer denso estandar, de una variante MoE o de otra topologia. Por el rango de parametros (~7,6B) y por la nomenclatura del identificador, lo mas plausible es que sea una adaptacion de un modelo denso de la familia Qwen de ~7B, posteriormente cuantizado a GGUF, pero esto es una inferencia a partir del nombre y no un dato confirmado por el autor.
+El modelo se construye sobre Qwen2.5-7B-Instruct, un transformer denso con atencion por causalidad, normalizacion RMSNorm, activacion SwiGLU y sesgo QKV, entrenado por Alibaba Qwen. La model card de este ajuste no aporta informacion sobre el proceso de ajuste fino: no se indican volumen de datos, composicion del dataset, uso de RLHF o DPO, ni hiperparametros. Las etiquetas "heretic", "uncensored", "decensored" y "low-refusal" sugieren un ajuste destinado a reducir las negativas del modelo base, presumiblemente mediante un fine-tuning supervisado sobre datos de rol, pero no hay documentacion que lo confirme.
 
-Tampoco se documenta el proceso de entrenamiento: se desconoce el numero de tokens utilizados, la composicion del dataset, si hubo ajuste supervisado, RLHF, DPO u otra tecnica de alineacion, y si se aplicaron metodos de ajuste eficiente en parametros como LoRA o QLoRA. La unica pista funcional es la etiqueta "rp" del identificador, que sugiere un ajuste orientado a dialogo de rol y conversacion abierta. No se han publicado detalles sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, ventanas de contexto ampliadas, etc.).
+Tampoco se detalla el proceso de cuantizacion a GGUF: no consta la herramienta empleada (llama.cpp, por ejemplo), ni los niveles disponibles, ni si se aplico una matriz de importancia (imatrix). Cualquier afirmacion sobre calidad tras la cuantizacion seria especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" en Hugging Face, por lo que su uso previsto es el dialogo multi-turno.
-- Roleplay y adopcion de personajes: el sufijo "rp" del identificador indica un ajuste orientado a interpretacion de personajes y narrativa interactiva.
-- Inferencia local: al distribuirse en GGUF, es ejecutable en CPU y en GPU de consumo mediante llama.cpp y derivados.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede exponerse a traves de una API compatible con el esquema de Hugging Face Inference Endpoints.
-- Razonamiento avanzado, matematicas, codigo, tool calling, function calling, uso de agentes y razonamiento multi-paso: no disponible, no documentado.
-- Capacidades de vision, audio o modo de razonamiento explicito (thinking mode): no disponible, no documentado.
-- Soporte multilingue: no disponible; no se declaran idiomas en la ficha.
+- Generacion de texto conversacional multi-turno, con enfasis en escenarios de roleplay.
+- Reduccion del comportamiento de rechazo respecto al modelo base (etiquetas low-refusal, uncensored, decensored).
+- Capacidades heredadas de Qwen2.5-7B-Instruct en el modelo base: razonamiento basico, matematicas, generacion de codigo y comprension lectora; no confirmadas especificamente tras el ajuste.
+- Soporte multilingue en el modelo base; la model card solo declara ingles para este ajuste.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible) para despliegue como API.
+- No consta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional local: el modelo puede ejecutarse en un equipo de consumo mediante llama.cpp u Ollama para mantener sesiones de interpretacion de personajes sin depender de servicios en la nube, gracias a que sus ~7,6B de parametros caben en GPU de gama media con cuantizacion de 4 bits.
-- Prototipado de asistentes conversacionales: util para validar interfaces de chat, prompts de sistema y flujos multi-turno antes de migrar a un modelo con licencia clara y soporte comercial.
-- Banco de pruebas de tecnicas de prompting: al ser un modelo pequeno y de pesos abiertos en GGUF, permite comparar plantillas de prompt, temperaturas y estrategias de muestreo con coste de computo bajo.
-- Generacion de narrativa interactiva y ficcion: adecuado para experimentar con generacion de texto creativo por turnos, gestion de personajes secundarios y continuidad argumental en sesiones largas.
-- Evaluacion comparativa de cuantizaciones: el repositorio de 16,2 GB permite estudiar el impacto de distintas cuantizaciones GGUF sobre la coherencia conversacional de un modelo de ~7,6B.
-- Investigacion sobre alineacion y seguridad en modelos ajustados para roleplay: sirve como caso de estudio de modelos de comunidad sin filtros documentados ni evaluacion de sesgos publicada.
-- Despliegue en entornos sin conectividad: al ser un unico artefacto GGUF, puede copiarse a maquinas aisladas o de borde para demos de chat sin acceso a internet.
+- Roleplay y narrativa interactiva: el ajuste esta orientado explicitamente a conversaciones de rol, por lo que puede usarse en aplicaciones de ficcion interactiva o compania conversacional donde el modelo base rechazaria ciertos contenidos.
+- Despliegue local en hardware de consumo: al estar en GGUF, puede ejecutarse con llama.cpp u Ollama en equipos con GPU de gama media o incluso solo CPU, con cuantizaciones de 4 bits.
+- Prototipado de chatbots con bajo rechazo: util para experimentar con sistemas conversacionales donde las negativas del modelo base interrumpen el flujo, siempre con las cautelas de contenido indicadas mas abajo.
+- Generacion de dialogos para guiones o videojuegos: permite producir lineas de personaje con tono consistente en ingles, integrable en pipelines de escritura asistida.
+- Evaluacion de tecnicas de decensurado: sirve como caso de estudio para investigadores que comparan el comportamiento de modelos ajustados frente a sus bases en cuanto a tasas de rechazo.
+- Servicio de inferencia ligero: la etiqueta endpoints_compatible permite exponerlo tras un servidor compatible con la API de OpenAI para pruebas internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar, y la busqueda web realizada no devolvio resultados relacionados con el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de los ~7,6B de parametros, no de datos publicados por el autor):
-  - Cuantizacion Q4 (aprox. 4,5-5 GB de pesos): unos 6-7 GB de VRAM con contexto moderado.
-  - Cuantizacion Q5 (aprox. 5,3-5,5 GB): unos 7-8 GB de VRAM.
-  - Cuantizacion Q6 (aprox. 6,2-6,5 GB): unos 8-9 GB de VRAM.
-  - Cuantizacion Q8 (aprox. 8,1 GB): unos 10-11 GB de VRAM.
-  - Precision FP16 (aprox. 15,2 GB): unos 17-19 GB de VRAM.
-- GPU recomendadas: RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070 Ti, RTX 4080, RTX 4090, y en el ambito profesional A100, H100 o L40S si se requieren varias instancias concurrentes.
-- Cabe en GPU de consumo: si. En tarjetas de 8 GB con cuantizaciones Q4 y contextos cortos, y con holgura en tarjetas de 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, llama-cpp-python, KoboldCpp, y servidores compatibles con la API de OpenAI construidos sobre llama.cpp. El soporte de GGUF en vLLM es experimental y puede requerir conversion a safetensors; TGI no soporta GGUF de forma nativa.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de tokens por segundo para este repositorio.
+- VRAM estimada: en cuantizacion Q4_K_M, un modelo de 7B ocupa aproximadamente 4,5-5 GB; en Q8_0, en torno a 8 GB; en FP16, unos 15 GB. Estas cifras son estimaciones genericas para 7B, no publicadas por el autor.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 para cuantizaciones altas; A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas en cuantizaciones de 4-5 bits; en 4 bits puede ejecutarse parcialmente en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (por la etiqueta endpoints_compatible). vLLM y TGI no son compatibles directamente con GGUF sin conversion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La comparacion se realiza contra alternativas generalistas del mismo rango de parametros. Los datos de los modelos de referencia corresponden a informacion publica ampliamente documentada; los del modelo analizado son en su mayoria no disponibles.
-
-| Modelo | Parametros | Contexto | Licencia | Formatos | Benchmarks publicos |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MrXkuy/my-qwen-rp-GGUF | ~7,6B | no disponible | no disponible | GGUF | no disponible |
-| Qwen2.5-7B-Instruct | ~7,6B | 128K tokens | Apache 2.0 | safetensors, GGUF | Si, publicados por el autor |
-| Llama-3.1-8B-Instruct | ~8,0B | 128K tokens | Llama 3.1 Community License | safetensors, GGUF | Si, publicados por el autor |
-| Mistral-7B-Instruct-v0.3 | ~7,25B | 32K tokens | Apache 2.0 | safetensors, GGUF | Si, publicados por el autor |
-
-La ventaja diferencial del modelo analizado es exclusivamente su orientacion a roleplay, si el ajuste existe realmente. En el resto de dimensiones (contexto documentado, licencia, evaluacion, soporte del autor) queda por detras de las alternativas citadas.
+| my-qwen-rp-GGUF | 7,6B | no disponible | Apache 2.0 | GGUF | Ajuste de rol con bajo rechazo |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32.768 nativo (131.072 con YaRN) | Apache 2.0 | safetensors, GGUF | Modelo base, con rechazo estandar y benchmarks publicados |
+| Mistral-7B-Instruct-v0.3 | 7,2B | 32.768 | Apache 2.0 | safetensors, GGUF | Alternativa generalista de tamano similar |
+| Llama-3.1-8B-Instruct | 8,0B | 131.072 | Llama 3.1 Community License | safetensors, GGUF | Alternativa con contexto largo y licencia con restricciones |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: la ausencia de licencia explicita impide asumir permisos de uso comercial. En la practica, equivale a "todos los derechos reservados" salvo autorizacion del autor.
-- Sin modelo base documentado: al no indicarse de que modelo o modelos deriva, no se puede verificar la compatibilidad de licencias de la cadena de derivacion, lo que anade riesgo legal en entornos corporativos.
-- Riesgo de alucinacion: no hay evaluacion publicada de fidelidad factual. Los modelos ajustados para roleplay suelen priorizar la coherencia narrativa sobre la exactitud de los datos.
-- Posible ausencia de salvaguardas: los ajustes de comunidad orientados a roleplay se entrenan habitualmente sin filtros de contenido, por lo que puede generar material inapropiado, ofensivo o inseguro sin aviso.
-- Sesgos no evaluados: no se ha publicado ningun analisis de sesgos de genero, raza, religion u orientacion sexual.
-- Idiomas desconocidos: no se declara el soporte multilingue. El rendimiento en castellano es, por tanto, indeterminado y requiere validacion propia.
-- Contexto desconocido: sin ventana de contexto declarada, no se puede garantizar el comportamiento en conversaciones largas ni el consumo de memoria asociado.
-- Validacion social minima: 35 descargas y 0 likes indican una adopcion practicamente nula y ninguna senal de calidad por parte de la comunidad.
-- Metadatos potencialmente poco fiables: las fechas de creacion y actualizacion declaradas (octubre de 2026) no coinciden con el estado conocido del ecosistema en el momento de redactar esta ficha, lo que sugiere errores en los metadatos del repositorio y obliga a tratar el resto de campos con cautela.
-- Inadecuado para produccion critica: sin benchmarks, sin licencia y sin mantenimiento documentado, no se recomienda su uso en sistemas con requisitos de calidad, trazabilidad o cumplimiento normativo.
+- Ausencia total de documentacion sobre el entrenamiento: no se puede verificar que datos se usaron ni como se realizo el ajuste, lo que dificulta evaluar sesgos y calidad.
+- Riesgo elevado de alucinacion, comun en modelos de 7B y potencialmente agravado por un ajuste no documentado.
+- El ajuste "uncensored" y "low-refusal" implica que el modelo puede generar contenido inapropiado, ofensivo o danino; no es adecuado para aplicaciones de cara al publico sin filtros adicionales.
+- La model card solo declara ingles; el rendimiento en castellano no esta garantizado aunque el modelo base sea multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el origen de los datos de ajuste ni sobre posibles obligaciones adicionales derivadas de ellos.
+- Sin benchmarks publicados, no hay evidencia objetiva de rendimiento frente al modelo base ni frente a alternativas.
+- El repositorio tiene muy poca traccion (164 descargas, 0 likes) y no cuenta con validacion de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MrXkuy/my-qwen-rp-GGUF
-- Busqueda web realizada: no se encontraron resultados relevantes sobre el modelo. Los unicos resultados devueltos corresponden a plataformas de chat con personajes IA sin relacion alguna con este repositorio (polybuzz.ai, app.polybuzz.ai, polybuzz.org, polybuzz-ai.com), por lo que no se incluyen como enlaces de referencia.
-- Paper, blog tecnico, repositorio de codigo o demo: no disponible.
+- Hugging Face: https://huggingface.co/MrXkuy/my-qwen-rp-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

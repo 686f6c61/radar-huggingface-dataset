@@ -2,106 +2,104 @@
 
 ## Resumen
 
-petal-w1 es un ajuste fino completo (full fine-tune) de Qwen3.5-0.8B orientado a una única tarea: convertir dictado en bruto en el texto que el hablante quería escribir. Lo desarrolla Aayush Pokharel (Aayush9029) como componente de limpieza on-device dentro de Petal, una aplicación gratuita de dictado para macOS que funciona de forma local sobre Apple silicon. El modelo no es un asistente conversacional: elimina muletillas, tartamudeos y arranques falsos, resuelve autocorrecciones ("el viernes, no, espera, el jueves" pasa a "el jueves"), condensa digresiones y normaliza números, horas, rutas de ficheros, URLs y listas, sin responder nunca al contenido del texto.
+petal-w1 es un modelo de lenguaje especializado en la limpieza de dictados, desarrollado por Aayush9029 como componente on-device de Petal, una aplicación gratuita de dictado para macOS. Su función es transformar transcripciones en bruto (con muletillas, repeticiones, arranques falsos y correcciones sobre la marcha) en el mensaje breve y claro que el hablante pretendía escribir, sin responder nunca al contenido del texto.
 
-Técnicamente es un transformer de 752.393.024 parámetros (0,8B nominales) con capas de atención linear, distribuido en formato MLX en 8 bits. El repositorio ocupa 0,8 GB y la inferencia se ejecuta con `mlx-lm` o con el runtime Swift de Petal. Su relevancia actual está en el nicho del post-procesado de ASR: es un modelo pequeño, cuantizado, de licencia Apache 2.0 y con latencias de cientos de milisegundos, lo que lo hace viable para integrarse directamente en la ruta de escritura de una aplicación de dictado sin depender de la nube.
+El modelo es un fine-tune completo de Qwen3.5-2B (1.881.825.088 parámetros reales según safetensors) sobre el que se ha entrenado únicamente la parte lingüística; el codificador visual del modelo base no se utiliza. Se distribuye en formato MLX cuantizado a 8 bits, con una variante de 4 bits publicada en un repositorio separado, y está pensado para ejecutarse con mlx-lm sobre Apple Silicon.
 
-El proyecto publica una evaluación sobre 200 transcripciones reservadas (61 dictados reales de la app y 139 sintéticas) y una comparativa contra S1-mini de Superwhisper, el principal competidor en el mismo nicho de limpieza de dictado. El modelo base no se emplea como asistente general: es una especialización estrecha sobre un único idioma (inglés) y un único formato de prompt.
+Su relevancia actual radica en la especialización: en lugar de competir en capacidades generales, resuelve un problema muy concreto de post-procesado de ASR con un modelo pequeño que cabe en un portátil y responde en torno a medio segundo por dictado. La versión 1.4 condensa divagaciones a aproximadamente la mitad de su longitud, aplica aut correcciones y conserva el registro, la jerga y el tono del hablante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas de atencion linear (fine-tune completo del modelo de lenguaje de Qwen3.5-0.8B; el encoder de vision no se utiliza) |
-| Parametros totales | 752.393.024 |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 8 bits (este repositorio), MLX 4 bits (Aayush9029/petal-w1-4bit) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 (la misma que Qwen3.5-0.8B) |
-| Formato de pesos | safetensors en formato MLX |
+| Arquitectura | Transformer decoder-only derivado de Qwen3.5-2B, con capas de atención lineal (gated delta rule) y capas de atención completa; fine-tune completo del modelo de lenguaje |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (la model card recomienda trocear transcripciones de más de ~600 palabras) |
+| Tipos de cuantizacion | 8 bits (este repositorio, MLX); 4 bits en Aayush9029/petal-w1-4bit |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en formato MLX (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-petal-w1 es un ajuste fino completo de los pesos del modelo de lenguaje de Qwen3.5-0.8B; el encoder de vision del modelo base queda fuera del ajuste y del uso. La arquitectura hereda las capas de atencion linear de la familia Qwen3.5, que durante el entrenamiento se implementaron con una regla delta con compuertas por bloques (chunked gated delta rule) para acelerar el cálculo. El modelo se distribuye en dos builds MLX: 8 bits (este repositorio) y 4 bits (`Aayush9029/petal-w1-4bit`).
+El modelo parte de Qwen3.5-2B, un transformer decoder-only con mezcla de capas de atención lineal y atención completa. El fine-tune es completo sobre el modelo de lenguaje; el codificador de visión del base queda sin usar. Durante el entrenamiento, las capas de atención lineal emplearon una implementación troceada de gated delta rule para acelerar el cómputo.
 
-El entrenamiento se hizo con MLX sobre un Apple M4 Pro en dos etapas. La etapa 1 usó 2.740 pares de entrenamiento y 144 de validación, durante 3 épocas, con batch 8 y learning rate 1e-5 con decaimiento coseno. La etapa 2 añadió 640 pares centrados en puntos repetidos, mezclados con 1.300 pares de la etapa 1, durante 1 época y con learning rate 5e-6. La pérdida se calcula únicamente sobre la salida limpia. Los datos de entrada combinan dictados reales de la app Petal (aproximadamente un 8 % del total) con dictados sintéticos de dominios como trabajo, código, correo, mensajes, notas y digresiones largas; las salidas de referencia las generó NVIDIA Nemotron 3 Ultra a partir de una especificación de limpieza de 14 reglas. Se aplicaron filtros para descartar respuestas conversacionales, salidas vacías en habla real y valores atípicos de longitud.
+Los datos consisten en 7.120 pares de entrenamiento y 150 de validación. Aproximadamente 1.100 entradas son dictados reales del autor; el resto son dictados sintéticos generados con Claude Sonnet imitando el estilo de los reales (divagaciones, instrucciones, correos, mensajes, jerga, preguntas repetidas y discurso con mucha densidad de detalles). Las referencias las escribió Claude Opus siguiendo una especificación de 18 reglas, con un ajuste posterior de todas las referencias de 50 palabras o más; Claude Sonnet verificó cada par en busca de puntos omitidos, añadidos, respuestas y fidelidad de voz, y eliminó el 3% que no pasó el control.
+
+El entrenamiento se realizó con MLX en un M4 Pro, durante aproximadamente 1,6 épocas, con batch de 8, learning rate de 1e-5 con decaimiento coseno y pérdida calculada solo sobre la salida limpia. Los pesos publicados son la media de dos checkpoints. No se menciona RLHF ni DPO; el ajuste se apoya en datos supervisados generados y verificados por modelos.
 
 ## Capacidades
 
-- Limpieza de dictado: elimina muletillas, tartamudeos, arranques falsos y tics verbales.
-- Resolución de autocorrecciones: conserva únicamente la versión final cuando el hablante se corrige a sí mismo.
-- Desduplicación semántica: enuncia una vez los puntos que el hablante repite con otras palabras, manteniendo todos los detalles.
-- Condensación de digresiones: convierte parlamentos largos y desordenados en frases claras sin perder hechos, nombres, números ni peticiones.
-- Preservación de la intención: mantiene las preguntas como preguntas y las peticiones como peticiones; no responde al texto.
-- Preservación del registro: conserva la voz y el argot del hablante.
-- Normalización de formato: da formato a números, horas, código, nombres de ficheros, URLs y listas.
-- Tarea única: no es un modelo conversacional, no soporta tool calling, ni agentes, ni razonamiento multi-paso, ni visión, ni audio.
-- Multilingüismo: no disponible; el modelo está entrenado y evaluado únicamente en inglés.
-- Modo thinking: el prompt de referencia lo desactiva explícitamente (`enable_thinking=False`).
+- Reescritura y limpieza de transcripciones de dictado: elimina muletillas, repeticiones, arranques falsos y pensamiento en voz alta.
+- Condensación de divagaciones: reduce textos largos a los puntos relevantes, típicamente a entre un cuarto y la mitad de la longitud original.
+- Deduplicación de puntos repetidos: enuncia cada idea una sola vez, conservando hechos, nombres, números, nombres de archivo y dudas.
+- Resolución de autocorrecciones, incluidas cadenas de correcciones y palabras mal reconocidas por el ASR cuando el contexto permite inferir la intención.
+- Formateo: convierte enumeraciones en viñetas y adapta el texto a estructura de correo electrónico.
+- Preservación de voz: mantiene primera persona, tono, jerga y tacos tal como se dijeron.
+- Preservación de actos de habla: las preguntas siguen siendo preguntas y las peticiones siguen siendo peticiones; el modelo no responde al texto.
+- No soporta tool calling ni function calling según la información disponible.
+- No se describe soporte de agentes ni razonamiento multi-paso; de hecho, la model card indica desactivar el modo de razonamiento (thinking) mediante el parámetro correspondiente del chat template.
+- Multilingüe: no, únicamente inglés.
 
 ## Casos de uso
 
-- Limpieza de dictado en la propia app Petal: el modelo se invoca con el prompt de sistema fijo tras la transcripción ASR, con decodificación greedy y `max_tokens=256`; es su caso de uso nativo y el que se mide en la evaluación publicada.
-- Post-procesado de ASR en aplicaciones de terceros: cualquier app de dictado puede insertar petal-w1 como etapa posterior al reconocedor de voz para convertir transcripciones crudas en texto publicable, siempre que el idioma sea inglés.
-- Dictado de correo y mensajes: la evaluación incluye dominios de correo y mensajería, y el modelo preserva peticiones y preguntas sin responderlas, lo que evita que un dictado se convierta en una réplica automática.
-- Dictado técnico con código, rutas y URLs: el modelo formatea nombres de ficheros, URLs y fragmentos de código, útil para desarrolladores que dictan comandos, rutas o identificadores.
-- Notas de reunión y resúmenes de voz: al condensar digresiones de 80 o más palabras manteniendo aproximadamente el 82 % de la longitud original, sirve para convertir notas habladas largas en texto legible.
-- Preprocesado de corpus de habla para entrenamiento: puede normalizar transcripciones sintéticas o reales antes de usarlas como datos de entrenamiento de otros sistemas de ASR o de diálogo.
-- Accesibilidad y subtitulado en inglés: limpieza de transcripciones en vivo antes de mostrarlas en pantalla, con latencias de 150-376 ms según el runtime.
-- Integración en herramientas de productividad: el proyecto publica una extensión de Raycast para controlar Petal (iniciar y detener grabación, buscar historial, cambiar de modelo y copiar la última transcripción), lo que abre la puerta a flujos de dictado dentro de macOS.
+- Dictado en escritorio macOS: integrado en la aplicación Petal, el modelo recibe la transcripción del ASR y devuelve el mensaje final listo para enviar, con una latencia mediana de 527 ms por dictado real en un M4 Pro con la build de 4 bits.
+- Redacción de correos por voz: el modelo detecta la intención de correo y aplica formato de email, manteniendo saludos, peticiones y datos concretos; útil para usuarios que dictan respuestas largas y necesitan un resultado presentable sin edición manual.
+- Notas de reunión a partir de dictado: al condensar divagaciones a cerca de la mitad de su longitud y eliminar repeticiones, permite convertir un monólogo de varios minutos en un resumen de puntos accionables.
+- Creación de listas de tareas: las enumeraciones dictadas se transforman en viñetas, conservando cada elemento y cada plazo mencionado, lo que encaja en flujos de gestión personal o tickets.
+- Post-procesado de pipelines ASR: puede insertarse como etapa posterior a un motor de reconocimiento de voz para normalizar la salida antes de almacenarla o enviarla, siempre que el texto esté en inglés y se trocee en segmentos de menos de ~600 palabras.
+- Aplicaciones de accesibilidad: usuarios con movilidad reducida que dependen del dictado pueden obtener texto limpio y estructurado sin revisar manualmente muletillas y correcciones.
+- Prototipado on-device con MLX: sirve como ejemplo de fine-tune pequeño y especializado ejecutable en Apple Silicon, útil para equipos que quieran replicar el enfoque con sus propios dominios.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (marcados como no verificados en la model card). La similitud es similitud de edición a nivel de palabra frente a la referencia del profesor, tras eliminar mayúsculas y puntuación. La columna "Replies" cuenta las salidas que responden a la transcripción en lugar de limpiarla.
+Resultados declarados por el autor en la model card. La evaluación la realizó Claude Sonnet comparando cada salida con su entrada; una salida es "sin errores" cuando no omite ningún punto, no cambia el significado y no responde al texto. La longitud es la mediana de palabras de salida dividida entre palabras de entrada para entradas de 80 palabras o más.
 
-| Modelo | Todas | Cortas (<25 palabras) | Medias | Digresiones (80+ palabras) | Puntos repetidos | Longitud de digresión conservada | Replies | Latencia mediana (mlx-lm, M4 Pro) |
-|---|---|---|---|---|---|---|---|---|
-| petal-w1, 8 bits (este repo) | 0,845 | 0,914 | 0,887 | 0,704 | 0,681 | 82 % | 0 | 376 ms |
-| petal-w1, 4 bits | 0,834 | 0,900 | 0,870 | 0,704 | 0,650 | 81 % | 0 | 300 ms |
-| S1-mini de Superwhisper, 8 bits | 0,775 | 0,819 | 0,830 | 0,638 | 0,380 | 94 % | 0 | 305 ms |
+| Conjunto de evaluación | v1.4 8-bit | v1.4 4-bit | v1.2 | Etiquetas de referencia |
+|---|---|---|---|---|
+| Dictados reales (120) | 45% | 47% | 40% | 84% |
+| Dictados sintéticos (90) | 58% | 56% | 61% | 89% |
+| Puntos repetidos (56) | 77% | 75% | 86% | 98% |
+| Errores de significado por dictado real | 0,54 | 0,56 | 0,73 | 0,12 |
+| Longitud en divagaciones | 53% | 55% | 80% | 52% |
+| Respuestas en lugar de limpieza | 0 | 0 | 0 | 0 |
 
-Conjunto de evaluación: 200 transcripciones reservadas (61 dictados reales de Petal y 139 sintéticas) más un conjunto separado de 60 transcripciones con puntos repetidos con distintas palabras. En el runtime Swift de Petal, el build de 8 bits limpia un dictado típico en unos 150 ms. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks generalistas en la información disponible.
+La build de 4 bits tarda una mediana de 527 ms por dictado real con mlx-lm en un M4 Pro. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 0,8-0,9 GB para el build de 8 bits y 0,4-0,5 GB para el de 4 bits, coherente con los 752 millones de parámetros y un repositorio de 0,8 GB.
-- GPU recomendadas: el modelo está empaquetado para MLX, por lo que el hardware objetivo son los chips de Apple (el autor reporta mediciones en un M4 Pro). No hay builds oficiales para CUDA.
-- GPU de consumo: cabe sin problema en cualquier equipo con memoria unificada suficiente, incluidos los Mac con Apple silicon de gama base; en GPUs NVIDIA de consumo requeriría una conversión a otro runtime, que no se distribuye en este repositorio.
-- Opciones de despliegue: `mlx-lm` (ejemplo oficial con `load` y `generate`), el runtime Swift de la app Petal y cualquier integración MLX en Apple silicon. No se publican builds GGUF, Ollama, vLLM ni TGI.
-- Latencia: 376 ms de mediana con mlx-lm en M4 Pro para 8 bits, 300 ms para 4 bits y aproximadamente 150 ms dentro del runtime Swift de Petal. El throughput no está disponible.
-- Parámetros de decodificación recomendados: decodificación greedy, `max_tokens=256` y `enable_thinking=False`; para transcripciones de más de unas 700 palabras hay que dividir en fronteras de frase y limpiar cada parte por separado.
+- VRAM/unified memory estimada: alrededor de 2 GB para la build de 8 bits y en torno a 1 GB para la de 4 bits, considerando 1.881.825.088 parámetros más overhead de ejecución; el repositorio de 8 bits ocupa 4,4 GB en disco.
+- GPU recomendadas: Apple Silicon con soporte MLX; el autor reporta mediciones en un M4 Pro. No hay datos publicados para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; no está pensado para GPUs NVIDIA por su formato MLX.
+- Opciones de despliegue: mlx-lm (librería declarada), con el chat template de Qwen y razonamiento desactivado; decodificación greedy. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: mediana de 527 ms por dictado real con la build de 4 bits en M4 Pro. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Similitud (todas) | Similitud (digresiones) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| petal-w1 | 752.393.024 | MLX 8 bits | no disponible | 0,845 | 0,704 | Apache 2.0 | Hugging Face, MLX |
-| petal-w1-4bit | 752.393.024 | MLX 4 bits | no disponible | 0,834 | 0,704 | Apache 2.0 | Hugging Face, MLX |
-| S1-mini (Superwhisper) | no disponible | 8 bits | no disponible | 0,775 | 0,638 | no disponible | producto comercial |
-| Qwen3.5-0.8B (base) | ~0,8B | safetensors | no disponible | no evaluado para limpieza de dictado | no evaluado | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| petal-w1 | 1,88 B | no disponible | Limpieza de dictado en inglés | Apache 2.0 | Hugging Face (MLX 8-bit y 4-bit) |
+| Qwen3.5-2B (base) | ~2 B | no disponible | Modelo generalista | Apache 2.0 | Hugging Face |
+| petal-w1 v1.2 | no disponible (base Qwen3.5-0.8B) | no disponible | Limpieza de dictado, versión anterior | Apache 2.0 | Tag v1.2 en el mismo repositorio |
 
-S1-mini de Superwhisper conserva más longitud en digresiones (94 % frente al 82 % de petal-w1) pero obtiene peor similitud global y mucho peor resultado en puntos repetidos (0,380 frente a 0,681). El modelo base Qwen3.5-0.8B no está especializado en esta tarea y no se reportan métricas de limpieza para él; petal-w1 es un ajuste fino completo sobre ese mismo checkpoint.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de limpieza de dictado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo inglés. No hay soporte multilingüe ni evaluación en otros idiomas.
-- Corrección de errores de ASR: solo corrige un error de reconocimiento cuando la palabra pretendida es inequívoca por contexto; no conoce nombres propios, términos de proyecto ni jerga específica del usuario.
-- Estilo: las salidas de referencia las generó otro modelo (NVIDIA Nemotron 3 Ultra), por lo que el estilo de limpieza sigue las decisiones de ese modelo y no las preferencias del usuario final.
-- Riesgo de respuesta conversacional: aunque la evaluación reporta 0 respuestas en lugar de limpieza, el propio diseño del modelo exige un prompt de sistema estricto y `enable_thinking=False`; alterar ese prompt puede degradar el comportamiento.
-- Longitud: para transcripciones de más de unas 700 palabras hay que trocear el texto, lo que puede romper la coherencia entre fragmentos.
-- Contexto: la longitud de contexto del modelo no está documentada en la información disponible, lo que dificulta planificar el troceado en producción.
-- Benchmarks no verificados: los resultados de la model card están marcados como no verificados y proceden del propio autor.
-- Despliegue: al ser un build MLX, no existe una ruta oficial a GGUF, vLLM, TGI ni Ollama, lo que limita su uso fuera del ecosistema Apple.
-- Uso comercial: la licencia Apache 2.0 lo permite, con las obligaciones habituales de atribución y conservación de avisos; conviene verificar las condiciones del modelo base Qwen3.5-0.8B en la versión que se despliegue.
-- Adopción: el repositorio no registra descargas ni interacciones en el momento de la consulta, por lo que no hay evidencia de uso en producción fuera del proyecto Petal.
+- Solo inglés; no procesa otros idiomas.
+- Puede omitir detalles menores al condensar divagaciones largas, sobre todo saludos y frases de contexto.
+- Corrige errores de reconocimiento de voz solo cuando la palabra pretendida es inequívoca por el contexto; no conoce nombres propios ni términos de proyecto del usuario.
+- El estilo de las salidas sigue las decisiones de otro modelo (Claude Opus), lo que puede introducir un sesgo de estilo ajeno al hablante.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente; además, el juez es un modelo (Claude Sonnet), no evaluación humana.
+- Para transcripciones de más de ~600 palabras hay que trocear en límites de frase, lo que puede romper la coherencia entre fragmentos.
+- No debe usarse como asistente conversacional: está entrenado para no responder al texto, y forzarlo a ello degradaría su comportamiento.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-2B y de los datos sintéticos generados con modelos de terceros.
+- Riesgo de alucinación bajo en la tarea prevista, pero existe riesgo de alterar el significado al condensar; la model card reporta 0,54 errores de significado por dictado real en la build de 8 bits.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aayush9029/petal-w1
 - Build de 4 bits: https://huggingface.co/Aayush9029/petal-w1-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio de la app Petal: https://github.com/Aayush9029/petal
-- Releases de Petal: https://github.com/Aayush9029/petal/releases
-- Extensión de Raycast: https://www.raycast.com/Aayush9029/petal
-- Colección Petal en Hugging Face: https://huggingface.co/collections/Aayush9029/petal
-- Perfil del autor: https://huggingface.co/Aayush9029/models
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio de la aplicación Petal: https://github.com/Aayush9029/petal

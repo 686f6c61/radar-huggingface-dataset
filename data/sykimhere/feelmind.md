@@ -2,68 +2,80 @@
 
 ## Resumen
 
-FeelMind es un modelo publicado en Hugging Face por el usuario sykimhere bajo licencia Apache 2.0. La model card asociada está prácticamente vacía: se limita a declarar la licencia y no incluye ninguna descripción del modelo, su propósito, su arquitectura ni sus datos de entrenamiento. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) y fue creado y actualizado en la misma fecha (25 de noviembre de 2026), lo que sugiere una publicación reciente y sin validación por parte de la comunidad.
+FeelMind es un adaptador PEFT/LoRA entrenado sobre el modelo base `google/gemma-4-E4B-it`, desarrollado por el usuario sykimhere. Su proposito es generar respuestas breves de empatia a partir de frases cargadas de emocion escritas por usuarios coreanoparlantes. El repositorio no contiene los pesos completos de Gemma, sino unicamente el adaptador LoRA (0,1 GB), que debe combinarse con el modelo base para poder utilizarse.
 
-Por el nombre ("FeelMind") podría inferirse un enfoque hacia el análisis emocional o la conversación empática, pero se trata de una especulación que la información disponible no permite confirmar. No hay pipeline declarado, no se especifican idiomas soportados y no se aporta ningún detalle sobre arquitectura, tamaño de parámetros o longitud de contexto.
+El modelo se orienta a la investigacion sobre conversacion emocional y empatia en coreano, asi como a la creacion de prototipos de IA de reconocimiento emocional y a pruebas internas de calidad de respuesta. No esta pensado como sustituto de diagnostico medico, asesoramiento psicologico ni atencion de crisis.
 
-En consecuencia, esta ficha se limita a documentar los escasos metadatos verificables del repositorio e indica explícitamente "no disponible" en todos aquellos apartados que la model card no cubre. Cualquier evaluación técnica del modelo requeriría inspeccionar directamente los archivos del repositorio, que no se han proporcionado.
+Se trata de un modelo de generacion de texto con un formato de salida estructurado que combina una etiqueta de emocion con su probabilidad y un mensaje de respuesta empatica. La model card advierte explicitamente de que no se ha completado una evaluacion formal de su calidad ni de su precision en la clasificacion emocional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | LoRA (PEFT) sobre `google/gemma-4-E4B-it` |
+| Parametros totales | no disponible (el repositorio solo contiene el adaptador LoRA) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, no especificada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | coreano (ko) |
+| Licencia | apache-2.0 (segun metadatos de Hugging Face); la model card remite a las condiciones del modelo base Gemma y del dataset de entrenamiento |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura del modelo (transformer, MoE, SSM u otra), ni el volumen o composición de los datos de entrenamiento, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal.
+FeelMind es un adaptador LoRA de bajo rango entrenado mediante PEFT sobre el modelo `google/gemma-4-E4B-it`. No se especifican en la informacion disponible el rango del adaptador, los hiperparametros de entrenamiento, el numero de tokens utilizados ni la composicion exacta del dataset. La model card indica que el entrenamiento se realizo sobre frases con carga emocional en coreano y que se emplearon seis categorias de emocion, sin detallar cuales son.
+
+El formato de salida aprendido durante el entrenamiento sigue el esquema `감정: [emocion] ([probabilidad])` seguido de `응답: [mensaje empatico]`. La propia model card aclara que el valor de probabilidad no es una confianza calibrada del modelo y recomienda calcular la etiqueta de emocion y su probabilidad con un clasificador de emociones independiente en produccion. No se documenta el uso de RLHF, DPO ni ninguna innovacion tecnica adicional.
 
 ## Capacidades
 
-- No disponible. La model card no enumera ninguna capacidad del modelo.
-- No se confirma soporte de generación de texto, razonamiento, código o matemáticas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes o razonamiento multi-paso.
-- No se confirman capacidades multilingües.
-- No se confirman capacidades especiales (modo thinking, visión, audio).
+- Generacion de texto conversacional breve orientado a respuestas empaticas en coreano.
+- Clasificacion aproximada de emocion en seis categorias, expresada dentro del texto generado.
+- Produccion de un mensaje de respuesta empatica acompanando a la etiqueta emocional.
+- Formato de salida estructurado y predecible (`감정:` / `응답:`).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidad multilingue limitada al coreano segun la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-No disponible. Al no existir información sobre las capacidades, el tamaño o el entrenamiento del modelo, no es posible proponer casos de uso concretos y realistas sin caer en especulación. Se recomienda inspeccionar los archivos del repositorio y ejecutar una evaluación directa antes de considerar cualquier aplicación en producción.
+- Prototipado de asistentes de acompanamiento emocional en coreano: el adaptador puede integrarse sobre Gemma para generar respuestas empaticas breves en entornos de prueba internos, siempre con validacion humana.
+- Investigacion academica sobre generacion de empatia: permite comparar la salida del modelo base frente a la version con LoRA en estudios sobre naturalidad y adecuacion contextual de las respuestas.
+- Etiquetado asistido de emociones en corpus coreanos: el formato de salida con etiqueta y probabilidad facilita un primer filtrado, aunque la model card recomienda sustituirlo por un clasificador dedicado.
+- Generacion de respuestas de apoyo en aplicaciones de bienestar emocional de baja criticidad: puede redactar mensajes de acompannamiento para pantallas de diario o check-in emocional, con supervision editorial.
+- Experimentacion con PEFT y LoRA: sirve como ejemplo practico de adaptacion de un modelo Gemma a una tarea concreta y de un idioma especifico para equipos que quieran replicar el flujo.
+- Evaluacion de riesgos y seguridad en IA conversacional: util para estudiar como responde un adaptador de empatia ante frases agresivas o situaciones de crisis, dado que la model card reconoce la necesidad de politicas de seguridad adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las evaluaciones de naturalidad, adecuacion contextual, efecto del LoRA frente al modelo base, repeticion y seguridad estan pendientes de realizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo, que no se especifica).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; sin conocer el formato de pesos no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base `google/gemma-4-E4B-it` y de la cuantizacion elegida, no del adaptador LoRA, que ocupa 0,1 GB.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base y de su cuantizacion.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base con librerias compatibles (por ejemplo, Transformers con PEFT); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No puede establecerse una categoría de comparación (tamaño, tarea o arquitectura) sin datos sobre el modelo.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de empatia en coreano sobre Gemma) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay documentación sobre sesgos, datos de entrenamiento ni evaluación de riesgos.
-- Riesgo de alucinación desconocido y no evaluado.
-- Idiomas soportados no declarados; no puede garantizarse un comportamiento correcto en castellano ni en ningún otro idioma.
-- Licencia Apache 2.0 permite uso comercial, pero al no existir documentación técnica no puede validarse el cumplimiento de requisitos de producción (robustez, seguridad, trazabilidad).
-- Repositorio sin descargas ni validación comunitaria: no hay evidencia de que el modelo funcione según lo esperado.
-- No apto para producción sin una evaluación previa exhaustiva por parte del equipo adoptante.
+- El modelo se limita a conversacion empatica en coreano; no se ha validado su comportamiento en otros idiomas.
+- No se ha completado una evaluacion formal de la precision en clasificacion emocional ni de la calidad de las respuestas generadas.
+- El entrenamiento cubre solo seis categorias de emocion, por lo que puede no representar adecuadamente el espectro emocional completo.
+- Riesgo de alucinacion: la model card advierte de que puede generar contenido factualmente incorrecto o malinterpretar la emocion del usuario.
+- El valor de probabilidad incluido en la salida no es una confianza calibrada; no debe usarse como tal en produccion.
+- No debe emplearse para diagnostico medico, sustitucion de asesoramiento psicologico ni respuesta ante crisis de emergencia.
+- Requiere politicas de seguridad adicionales para frases agresivas o situaciones de crisis.
+- La licencia del adaptador figura como apache-2.0 en los metadatos, pero la model card exige revisar por separado las condiciones del modelo base Gemma y las del dataset de entrenamiento antes de redistribuir o desplegar el adaptador.
+- El repositorio contiene unicamente el adaptador LoRA, no los pesos completos; es imprescindible disponer del modelo base `google/gemma-4-E4B-it`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sykimhere/FeelMind
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it

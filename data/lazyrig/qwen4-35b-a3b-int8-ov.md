@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-int8-ov es una exportacion cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, convertida al formato OpenVINO IR con compresion simetrica de pesos INT8 (esquema weight-only). La publica el usuario LazyRig como artefacto derivado, no el equipo original de Qwen, y su objetivo es permitir la inferencia del modelo base en hardware Intel (CPU, iGPU y, segun la model card, GPU Arc Pro B60) mediante el runtime OpenVINO y OpenVINO GenAI, sin necesidad de GPUs NVIDIA ni de stacks CUDA.
+Qwen4-35B-A3B-int8-ov es una version cuantizada a INT8 del modelo Qwen4-35B-A3B de Qwen (Alibaba), exportada al formato OpenVINO IR por el usuario LazyRig. Se trata de una compresion weight-only simetrica (INT8_SYM, ratio 1.0) de los pesos originales en BF16, pensada para ejecutar el modelo sobre hardware Intel (CPU, iGPU y GPU Arc) mediante el stack OpenVINO y OpenVINO GenAI. El repositorio ocupa 57,2 GB y el export resultante son 53,33 GiB.
 
-El modelo base es un Mixture-of-Experts de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token (de ahi el sufijo A3B), lo que lo situa en la franja de modelos grandes pero con coste de computo por token relativamente bajo. La pipeline declarada es image-text-to-text, es decir, el modelo es multimodal (acepta imagen y texto), y la licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales mas alla de las obligaciones de atribucion de dicha licencia.
+El modelo base es un modelo MoE (mezcla de expertos) de 35.000 millones de parametros totales con 3.000 millones de parametros activos por token, segun se deduce de la nomenclatura A3B. El pipeline declarado es image-text-to-text, lo que indica que el modelo original es multimodal (acepta imagen y texto como entrada). La licencia es Apache-2.0, heredada del modelo original.
 
-La relevancia de esta ficha es doble: por un lado documenta una ruta de despliegue alternativa (OpenVINO) para un MoE multimodal de gran tamano; por otro, advierte de que se trata de un export no verificado con las ruedas publicadas de OpenVINO, probado solo con builds compilados desde fuente en Windows sobre una GPU Intel Arc Pro B60 de 24 GB. El repositorio ocupa 57,2 GB y el export declarado es de 53,33 GiB.
+La relevancia de esta ficha radica en que ofrece una via de despliegue del modelo Qwen4 en entornos Intel sin necesidad de GPUs NVIDIA, manteniendo la fidelidad numerica de los pesos originales gracias a una cuantizacion simetrica INT8. No obstante, la informacion publica disponible sobre el modelo base (contexto, datos de entrenamiento, benchmarks) es muy limitada en la model card, por lo que muchos campos se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer multimodal; el export es un grafo OpenVINO IR |
-| Parametros totales | 35.000 millones (35B, segun nomenclatura del modelo base) |
-| Parametros activos | aproximadamente 3.000 millones por token (sufijo A3B) |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal image-text-to-text; detalles no disponibles |
+| Parametros totales | 35 000 millones (35B) |
+| Parametros activos | 3000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 simetrico weight-only (INT8_SYM, ratio 1.0); tokenizer y detokenizer fuera del alcance de cuantizacion |
+| Tipos de cuantizacion | INT8 simetrica weight-only (INT8_SYM, ratio 1.0) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO IR (no safetensors ni GGUF); export de 53,33 GiB, repositorio de 57,2 GB |
+| Formato de pesos | OpenVINO IR (export de 53,33 GiB); tokenizer y detokenizer fuera del alcance de cuantizacion |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un Mixture-of-Experts con 35B parametros totales y unos 3B activos por token, disenado para reducir el coste de inferencia frente a un denso de igual tamano manteniendo capacidad de representacion. La pipeline image-text-to-text indica que incorpora un codificador visual y que acepta entradas de imagen junto con texto, ademas de generacion de texto puro. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE), con 35B parametros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 3B manteniendo la capacidad de representacion de un modelo de 35B. El pipeline image-text-to-text indica que incorpora un codificador visual y procesa entradas multimodales (imagen y texto). No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del repositorio cuantizado no los detalla.
 
-Lo especifico de este repositorio es el proceso de conversion: se parte de la revision BF16 oficial `849378c` del modelo Qwen y se genera un grafo OpenVINO IR mediante Optimum Intel (commit `c38cbc0`), Transformers 5.26.0 y NNCF 3.5.0, aplicando compresion simetrica INT8 a los pesos con ratio 1.0 (todos los pesos cuantizables afectados). Los grafos de tokenizer y detokenizer quedan fuera de la cuantizacion. La model card indica compatibilidad con OpenVINO `2027.0.0-24178-8337366952c` y OpenVINO GenAI `2027.0.0.0-1-ae2e7d87308` y que las pruebas se hicieron en Windows con una Intel Arc Pro B60 de 24 GB usando una build LazyRig v0.43-dev `20261204.22`.
+La innovacion tecnica principal de esta publicacion es el proceso de cuantizacion: se convirtieron los pesos BF16 oficiales (revision 849378c) a OpenVINO IR con compresion INT8 simetrica weight-only, usando Optimum Intel (commit c38cbc0), Transformers 5.26.0 y NNCF 3.5.0. La cuantizacion solo afecta a los pesos, no a las activaciones, y los grafos de tokenizer y detokenizer quedan fuera del alcance de la compresion. El resultado es un export de 53,33 GiB validado con OpenVINO 2027.0.0 y OpenVINO GenAI 2027.0.0 sobre Windows con una Intel Arc Pro B60 de 24 GB.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, segun los tags `conversational` del repositorio.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y razonamiento sobre contenido grafico.
-- Razonamiento y respuesta multi-turno, heredado del modelo base Qwen4-35B-A3B.
-- Capacidad de codigo y matematicas: no confirmada de forma explicita en la informacion disponible, pero esperable en un modelo de esta familia; debe validarse empiricamente.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline conversational).
+- Procesamiento de imagen y texto combinados (image-text-to-text): el modelo base es multimodal.
+- Razonamiento y respuesta a instrucciones, heredado del modelo base Qwen4-35B-A3B.
+- Capacidad de mezcla de expertos: solo se activan 3B parametros por token, lo que reduce el coste computacional.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponible el listado de idiomas.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Inferencia en hardware Intel sin GPU NVIDIA: el export OpenVINO IR permite ejecutar un MoE de 35B en CPUs Intel, iGPUs y GPUs Arc mediante OpenVINO GenAI, lo que encaja en entornos corporativos con parque Intel homogeneo y sin CUDA.
-- Procesamiento de documentos escaneados con componente visual: al ser image-text-to-text, puede recibir imagenes de facturas, formularios o capturas y generar texto estructurado, integrándose en pipelines de digitalizacion.
-- Asistente conversacional multimodal en estaciones de trabajo Windows: la model card confirma pruebas en Windows con Arc Pro B60, por lo que es adecuado para prototipos de escritorio con entrada de imagen y dialogo multi-turno.
-- Evaluacion comparativa de runtimes: util para medir el rendimiento de OpenVINO frente a vLLM o llama.cpp sobre el mismo modelo base, ya que el export mantiene la semantica del original con pesos INT8.
-- Despliegue en edge de gama alta con GPU Arc: una Arc Pro B60 de 24 GB es el hardware validado; sirve para escenarios de inferencia local con requisitos de privacidad donde no se quiere enviar imagenes a la nube.
-- Base para fine-tuning o destilacion sobre el modelo original: aunque el export INT8 no es el punto de partida ideal para entrenar, sirve como referencia de comportamiento para validar que las versiones BF16 y cuantizadas producen salidas equivalentes antes de pasar a produccion.
-- Investigacion sobre cuantizacion weight-only en MoE multimodales: el repositorio documenta versiones exactas de Optimum Intel, NNCF y OpenVINO, lo que facilita reproducir el proceso y estudiar la degradacion de calidad frente al BF16.
+- Despliegue en infraestructura Intel sin GPU NVIDIA: el formato OpenVINO IR permite ejecutar el modelo en CPU, iGPU o GPU Intel Arc mediante OpenVINO GenAI, aprovechando la compresion INT8 para reducir requisitos de memoria frente a los pesos BF16 originales.
+- Asistente multimodal en estaciones de trabajo: al ser image-text-to-text, puede emplearse para responder preguntas sobre imagenes y documentos escaneados en entornos de escritorio con GPU Arc Pro B60 (24 GB), el hardware validado por el autor.
+- Procesamiento de documentos con imagen y texto: extraccion de informacion de capturas, formularios o graficos combinando la entrada visual con instrucciones textuales.
+- Chatbot conversacional con contexto largo: el pipeline conversational y la arquitectura MoE permiten gestionar dialogos multi-turno, aunque la longitud de contexto no esta documentada en esta ficha.
+- Prototipado e investigacion en hardware Intel: util para equipos que quieran evaluar Qwen4-35B-A3B en plataformas Intel antes de comprometerse con un despliegue en produccion.
+- Inferencia en el borde o en servidores sin aceleradores dedicados: la cuantizacion INT8 reduce el peso del modelo (53,33 GiB) y facilita su ejecucion en entornos con memoria limitada, siempre que se disponga de OpenVINO 2027.0.0 o superior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales, y tampoco ofrece cifras de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el export pesa 53,33 GiB en INT8, por lo que la inferencia completa requiere al menos 54 GB de memoria disponible entre VRAM y RAM. En una GPU de 24 GB como la Arc Pro B60 no cabe entero y depende de offloading a memoria del sistema, tal como sugiere la prueba realizada por el autor.
-- GPU recomendadas: Intel Arc Pro B60 (24 GB, hardware validado por el autor); GPUs Intel Arc de gama alta con suficiente memoria o configuraciones multi-GPU. No hay validacion documentada en A100, H100 ni RTX 4090 para este export OpenVINO.
-- Cabe en GPU de consumo: no de forma completa; un modelo de 35B en INT8 ocupa mas de 50 GB. Solo cabria con offloading parcial o cuantizaciones adicionales no incluidas en este repositorio.
-- Opciones de despliegue: OpenVINO y OpenVINO GenAI son las vias soportadas. La model card advierte que se probo con builds compilados desde fuente y que las ruedas publicadas del runtime no estan verificadas para este export. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no consumen OpenVINO IR de forma nativa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el export INT8 ocupa 53,33 GiB en disco; en memoria se requiere espacio para los pesos cuantizados mas el estado de inferencia. El autor lo valido en una Intel Arc Pro B60 de 24 GB, lo que sugiere que el modelo puede ejecutarse en 24 GB con la configuracion probada (posiblemente con offloading o gestion de memoria de OpenVINO).
+- GPU recomendadas: Intel Arc Pro B60 (24 GB) es el hardware validado. Otras GPU Intel Arc con suficiente memoria podrian funcionar, aunque no se confirma.
+- Cabe en GPU de consumo: no confirmado; el tamano del export (53,33 GiB) supera la VRAM de la mayoria de GPU de consumo, por lo que se requeriria offloading a CPU o memoria compartida.
+- Opciones de despliegue: OpenVINO y OpenVINO GenAI (version 2027.0.0 o nightly del 4 de diciembre de 2026 o posterior). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-int8-ov (este) | 35B totales, ~3B activos | no disponible | OpenVINO IR INT8 | Apache-2.0 | Export de terceros, probado solo en Windows con Arc Pro B60 |
-| Qwen4-35B-A3B (BF16 original) | 35B totales, ~3B activos | no disponible | safetensors BF16 | Apache-2.0 | Modelo de referencia; requiere ~70 GB en BF16 y stack estandar (Transformers, vLLM) |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-int8-ov (este) | 35B | 3B | no disponible | Apache-2.0 | OpenVINO IR INT8 | Hugging Face, 48 descargas |
+| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache-2.0 | BF16 (safetensors presumiblemente) | Hugging Face |
+| Otros modelos MoE de ~35B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria en terminos de rendimiento o benchmarks.
 
 ## Limitaciones y advertencias
 
-- Export no oficial: lo publica LazyRig, no el equipo Qwen; la calidad y el soporte dependen de un tercero y el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
-- Runtime no verificado: la model card advierte explicitamente de que se probo con OpenVINO y OpenVINO GenAI compilados desde fuente y de que las ruedas publicadas no estan verificadas para este export. En produccion esto implica riesgo de incompatibilidad.
-- Validacion limitada: solo se documento una prueba en Windows con Intel Arc Pro B60 de 24 GB; no hay evidencia de funcionamiento en Linux, CPU sin GPU ni otras GPUs.
-- Cuantizacion INT8 weight-only: puede producir degradacion de calidad frente al BF16 original, especialmente en tareas de razonamiento, matematicas y percepcion visual; no se han publicado evaluaciones que cuantifiquen esa perdida.
-- Memoria: con 53,33 GiB de pesos, el despliegue completo exige offloading o hardware de gran capacidad; no cabe en GPUs de consumo.
-- Idiomas y contexto no declarados: el repositorio no especifica idiomas soportados ni longitud de contexto, lo que impide garantizar comportamiento multilingue o conversaciones largas sin pruebas propias.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben evaluarse con el modelo base como referencia.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene conservar los avisos de atribucion y verificar que el modelo base no imponga restricciones adicionales (la model card enlaza la licencia del repositorio Qwen original).
-- Etiquetas think: no se documenta si el modelo base usa etiquetas think ni como se comporta el export al respecto; hay que verificarlo en la practica.
+- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base; se recomienda consultar la documentacion oficial de Qwen4-35B-A3B.
+- La cuantizacion INT8 weight-only puede introducir una degradacion leve de la calidad respecto a los pesos BF16 originales; no se han publicado evaluaciones comparativas en esta ficha.
+- El modelo esta empaquetado exclusivamente para OpenVINO; no es directamente utilizable con otras librerias (Transformers, vLLM, llama.cpp) sin conversion adicional.
+- Requiere versiones muy recientes de OpenVINO (2027.0.0) y OpenVINO GenAI (2027.0.0), ademas de paquetes nightly si se usan prebuilt; esto puede limitar la compatibilidad con entornos existentes.
+- El hardware validado es una Intel Arc Pro B60 de 24 GB en Windows; el comportamiento en otras plataformas (Linux, CPU) no esta confirmado.
+- La licencia Apache-2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribucion al modelo original Qwen.
+- El repositorio tiene solo 48 descargas y 2 likes, lo que indica una validacion comunitaria muy limitada; no se recomienda para produccion sin pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/LazyRig/Qwen4-35B-A3B-int8-ov
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision BF16 de origen: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8db0d4537b7c6731738147378729d8920/LICENSE
-- Optimum Intel (commit usado): https://github.com/huggingface/optimum-intel/commit/c38cbc0d79968547d5a1aac43d3432129c5cec1b
+- Revision BF16 original: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8db0d4537b7c6731738147378729d8920/LICENSE
+- Commit de Optimum Intel usado: https://github.com/huggingface/optimum-intel/commit/c38cbc0d79968547d5a1aac43d3432129c5cec1b

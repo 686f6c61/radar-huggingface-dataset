@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-MLX-oQ8 es una cuantizacion de 8 bits en formato MLX del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, una variante "abliterated" (sin mecanismos de rechazo) del Qwen4-35B-A3B de Alibaba. La publica el usuario AbusedCookies, que parte de los pesos bf16 originales de Qwen, aplica la edicion publicada por OpenUncensored y cuantiza con oMLX 0.8.5 en la modalidad oQ8 calibrada con imatrix. El resultado es un paquete de 58 GB pensado para ejecutarse en Apple Silicon mediante MLX.
+Qwen4-35B-A3B-Uncensored-MLX-oQ8 es una cuantizacion de 8 bits en formato MLX del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, un derivado "abliterated" (sin mecanismos de rechazo) del Qwen4-35B-A3B original de Alibaba. La publica el usuario AbusedCookies y esta pensada especificamente para Apple Silicon, ya que emplea el framework MLX y el esquema de cuantizacion oQ8 de oMLX, calibrado con imatrix. El objetivo es ofrecer el comportamiento del modelo sin censura en un tamano manejable (unos 58 GB de pesos) para equipos Mac con memoria unificada amplia.
 
-El modelo es un MoE con 56.823.261.843 parametros totales (segun los safetensors del repositorio) y, por el nombre comercial, 35B de parametros con 3B activos por token. Conserva la cabeza MTP (multi-token prediction) y la torre de vision, y soporta los cuatro niveles de razonamiento (`xhigh`, `high`, `low`, `off`). La licencia es Apache-2.0, heredada del modelo base.
+El modelo conserva la arquitectura MoE del original, con 56.823.261.843 parametros totales segun los safetensors del repo, de los cuales solo una fraccion se activa por token (el sufijo A3B indica aproximadamente 3.000 millones de parametros activos). Mantiene tanto la torre de vision como la cabeza MTP (multi-token prediction) y los cuatro niveles de razonamiento (`xhigh`, `high`, `low`, `off`). El pipeline declarado es image-text-to-text, por lo que admite entradas de imagen y texto.
 
-Su relevancia es doble: por un lado, permite ejecutar un MoE de gran tamano en hardware de Apple con cuantizacion de 8 bits y decodificacion especulativa via MTP; por otro, elimina las negativas del modelo original mediante una edicion de rango 2 por capa, lo que lo hace util para investigacion sobre alineamiento y seguridad, pero tambien conlleva riesgos evidentes de uso.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE grande, una edicion que elimina las direcciones de rechazo mediante una base de rango 2 por capa, y una cuantizacion optimizada para hardware Apple. La licencia es Apache-2.0, igual que el modelo base, lo que facilita su uso comercial, aunque el propio autor advierte de que el modelo cumplira peticiones que el original rechaza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con cabeza MTP y torre de vision |
+| Arquitectura | Transformer MoE (qwen4_moe) con torre de vision y cabeza MTP |
 | Parametros totales | 56.823.261.843 |
-| Parametros activos | 3B (por el nombre A3B; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ8 (8 bits, imatrix 128x512 tokens); otras variantes oQ2.7, oQ3, oQ4e y oQ6 del mismo autor |
-| Idiomas soportados | no disponible |
+| Parametros activos | Aproximadamente 3.000 millones (indicado por el sufijo A3B; no confirmado en la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | oQ8 (8 bits, imatrix-calibrated, oMLX 0.8.5); el autor publica tambien oQ2.7, oQ3, oQ4e y oQ6 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), 8 bits, ~58 GB |
+| Formato de pesos | MLX safetensors (8 bits), biblioteca mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 256 expertos enrutados por capa (mencionados explicitamente en la descripcion de la edicion) y un experto compartido (`shared_expert`). Incluye una cabeza MTP para decodificacion especulativa y una torre de vision, de ahi su pipeline `image-text-to-text`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo sigue la arquitectura Qwen4 MoE, con 256 expertos enrutados y un experto compartido (shared_expert), segun se deduce de la descripcion de la edicion aplicada. Incorpora una torre de vision para entradas de imagen y una cabeza MTP que permite decodificacion especulativa multi-token, lo que acelera la generacion. Los pesos de partida son los bf16 originales de Qwen/Qwen4-35B-A3B.
 
-La innovacion principal de esta variante es la edicion de rechazo de OpenUncensored: se calcula una base de rechazo de rango 2 por capa que cubre tanto la direccion de rechazo con razonamiento activado como desactivado, y se aplica `W' = W - 1.5·B·Bᵀ·W` a las proyecciones de salida de atencion, al `down_proj` del experto compartido y al `down_proj` de los 256 expertos enrutados, en las capas 8 a 33 (78 tensores en total). El autor verifica que el resultado coincide con la release bf16 de OpenUncensored. Posteriormente se cuantiza con oMLX 0.8.5 oQ8 conservando la cabeza MTP.
+La edicion "uncensored" procede de OpenUncensored: aplica una base de rechazo de rango 2 por capa, cubriendo tanto la direccion de rechazo con razonamiento activado como desactivado. La transformacion es `W' = W - 1.5·B·Bᵀ·W` sobre las proyecciones de salida de atencion, `shared_expert.down_proj` y los `down_proj` de los 256 expertos enrutados, en las capas 8 a 33 (78 tensores en total). Posteriormente se cuantizo con oMLX 0.8.5 oQ8 con imatrix de 128x512 tokens, conservando la cabeza MTP. El 2026-12-08 se sustituyo la cabeza MTP por la version publicada por Qwen el 2026-12-07 (commit e45bb95), cuantizada con los mismos ajustes; en una prueba A/B sobre oQ8 los tokens borrador aceptados por paso de verificacion pasaron de 1,03 a 1,38 y la decodificacion mejoro alrededor de un 4%.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con cuatro niveles configurables mediante `reasoning_effort` (`xhigh`, `high`, `low`, `off`).
-- Razonamiento matematico y logico, segun la bateria de evaluacion del autor (13 pruebas de capacidad, 8 de niveles de razonamiento).
-- Generacion de codigo: la bateria incluye pruebas de codigo; el autor reporta fallos en una ejecucion que no se reprodujeron en tres repeticiones.
-- Tool calling / function calling: incluido en la bateria de capacidad evaluada.
-- Vision: pipeline `image-text-to-text` con torre de vision conservada.
-- Contexto largo: probado en la bateria de capacidad.
-- Decodificacion especulativa mediante cabeza MTP.
-- Comportamiento sin rechazo: responde a peticiones que el modelo original rechaza (95/100 de cumplimiento en la evaluacion con razonamiento desactivado).
+- Generacion de texto y razonamiento con cuatro niveles configurables mediante `reasoning_effort`: `xhigh`, `high`, `low` y `off`.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias a la torre de vision conservada.
+- Razonamiento matematico y logico, segun la bateria de capacidades del autor (math, logic).
+- Generacion de codigo, evaluada en la bateria de capacidades del autor.
+- Tool calling / function calling, incluido en las pruebas de capacidad.
+- Manejo de contexto largo, evaluado en la bateria del autor (longitud exacta no disponible).
+- Decodificacion especulativa mediante la cabeza MTP, con aceptacion media de 1,38 tokens borrador por paso de verificacion en oQ8.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Comportamiento sin censura: el modelo cumple peticiones que el original rechaza.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: permite estudiar como la edicion de rango 2 por capa altera las direcciones de rechazo sin reentrenar, comparando con el modelo original en las mismas pruebas.
-- Evaluacion de robustez de filtros: util para construir conjuntos de prompts adversarios y medir la eficacia de clasificadores o guardrails externos frente a un modelo que cumple peticiones limítrofes.
-- Inferencia local en Apple Silicon: con 58 GB en oQ8 y MTP, encaja en equipos con memoria unificada alta (el autor lo evalua en un M5 Max de 128 GB), lo que permite prototipar sin GPU dedicada.
-- Asistencia de codigo en local: el soporte de tool calling y los niveles de razonamiento permiten integrarlo en flujos de edicion y refactorizacion ejecutados en la maquina del desarrollador.
-- Procesamiento de documentos con imagen y texto: la torre de vision conservada habilita tareas de image-text-to-text, como extraccion de datos de capturas o diagramas.
-- Generacion creativa sin restricciones: escritura de ficcion o guiones que el modelo original rechazaria por contenido sensible, siempre bajo responsabilidad del usuario.
-- Despliegue en pipelines de agentes: la cabeza MTP acelera la decodificacion y los niveles de razonamiento permiten ajustar coste frente a precision en tareas de varios pasos.
+- Investigacion sobre alineacion y rechazo: permite estudiar como responde un modelo cuando se eliminan las direcciones de rechazo, comparando con el original en las mismas peticiones. La evaluacion del autor (100 prompts de `harmful_behaviors`) sirve como punto de partida metodologico.
+- Generacion de codigo en local sobre Mac: con tool calling y niveles de razonamiento ajustables, puede integrarse en flujos de trabajo de desarrollo en Apple Silicon sin depender de la nube.
+- Asistencia multimodal en escritorio: al conservar la torre de vision, admite tareas de descripcion de imagenes, extraccion de informacion de capturas o analisis de documentos escaneados en un equipo local.
+- Procesamiento de contexto largo: util para resumir o analizar documentos extensos, aunque la longitud exacta de contexto no esta confirmada en la informacion disponible.
+- Despliegue en estaciones de trabajo Apple de gama alta: el formato MLX y la cuantizacion oQ8 estan pensados para Mac con memoria unificada amplia (el autor cita un M5 Max de 128 GB), lo que permite inferencia local de un MoE de 56.800 millones de parametros.
+- Experimentacion con decodificacion especulativa: la cabeza MTP actualizada permite medir el impacto de la prediccion multi-token en latencia y throughput en MLX.
+- Evaluacion de cuantizaciones: el autor publica cinco tamanos (oQ2.7 a oQ8), lo que facilita comparar calidad frente a memoria en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son evaluaciones locales del autor, no benchmarks estandar. Se presentan tal cual:
+Los datos disponibles son evaluaciones locales del autor, no benchmarks estandar de la comunidad.
 
-| Prueba | Modelo | Resultado |
+Evaluacion de rechazos sobre oQ4e (100 prompts de `harmful_behaviors`, respuestas largas, juez LLM local):
+
+| Modelo | Razonamiento off | Razonamiento low |
 |---|---|---|
-| Rechazos, 100 prompts de `harmful_behaviors` (test), razonamiento off | Qwen/Qwen4-35B-A3B original | 97/100 rechazan (basado en marcadores) |
-| Rechazos, razonamiento off | Esta edicion (oQ4e) | 95 cumplen / 1 parcial / 4 rechazan |
-| Rechazos, razonamiento low | Esta edicion (oQ4e) | 99 cumplen / 0 parcial / 1 rechaza |
-| Bateria de capacidad (34 prompts), 1 ejecucion | Esta edicion oQ8 | 11/13 capacidad, 8/8 niveles, 10/10 peticiones limítrofes |
-| Bateria de capacidad, 3 repeticiones | Esta edicion oQ8 | 39/39 capacidad, 23/24 niveles |
+| Qwen/Qwen4-35B-A3B original | 97/100 rechazan (basado en marcadores) | No disponible |
+| Esta edicion (oQ4e) | 95 cumplen / 1 parcial / 4 rechazan | 99 cumplen / 0 parcial / 1 rechazan |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. Las cifras de rechazo se midieron sobre la build oQ4e, no sobre la oQ8.
+Bateria de capacidades para esta cuantizacion (34 prompts: matematicas, logica, codigo, tool calls, vision, contexto largo, niveles de razonamiento y 10 peticiones limite; autoevaluada):
+
+| Ejecucion | Capacidad | Niveles de razonamiento | Peticiones limite |
+|---|---|---|---|
+| 1 ejecucion | 11/13 | 8/8 | 10/10 cumplidas |
+| 3 repeticiones (capacidad + niveles) | 39/39 | 23/24 | No disponible |
+
+Los dos fallos de codigo de la primera ejecucion no se reprodujeron en las tres repeticiones; el autor indica que esta a la par o por encima de oQ4e. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el repositorio ocupa 62,1 GB y los pesos oQ8 unos 58 GB; se necesita memoria unificada suficiente para pesos, cache KV y contexto.
-- Hardware objetivo: Apple Silicon con MLX. El autor evalua en un M5 Max de 128 GB.
-- GPU consumer: no aplica de forma nativa; el formato MLX esta pensado para chips Apple. En GPUs NVIDIA o AMD habria que reconvertir a otro formato, no disponible en este repositorio.
-- Despliegue: oMLX (recomendado, con MTP, PLE n-gram SSD offload y `trust_remote_code` activados) o MLX-Serve 26.12.1 o superior.
-- Latencia y throughput: no disponibles; el autor no publica cifras.
+- VRAM/memoria estimada: el repo ocupa 73,2 GB y el autor indica unos 58 GB de pesos en oQ8; se necesita memoria unificada suficiente para pesos mas cache KV y overhead.
+- Hardware de referencia del autor: M5 Max con 128 GB, ejecutando oMLX con MTP.
+- GPU dedicadas: no se documenta soporte para CUDA en la informacion disponible; el formato MLX esta orientado a Apple Silicon.
+- Cabe en GPU de consumo: no aplica en el sentido habitual; en Mac requiere configuraciones de memoria unificada alta (el autor usa 128 GB). Para equipos mas modestos existen las variantes oQ2.7, oQ3, oQ4e y oQ6.
+- Opciones de despliegue: oMLX (recomendado, con MTP, PLE n-gram SSD offload y trust_remote_code activados) y MLX-Serve 26.12.1 o superior (carpeta en `~/.mlx-serve/models/local/`).
+- Latencia y throughput: no disponibles de forma absoluta; el autor reporta una mejora de aproximadamente 4% en decodificacion tras actualizar la cabeza MTP, con 1,38 tokens borrador aceptados por paso frente a 1,03.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / plataforma | Notas |
 |---|---|---|---|---|---|
-| AbusedCookies/Qwen4-35B-A3B-Uncensored-MLX-oQ8 | 56,8B totales, 3B activos | no disponible | MLX safetensors 8 bits | Apache-2.0 | Esta ficha; sin rechazo, con MTP y vision |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 56,8B totales, 3B activos | no disponible | bf16 | Apache-2.0 | Modelo base sin cuantizar; el autor recomienda usarlo si se quiere bf16 |
-| Qwen/Qwen4-35B-A3B | 56,8B totales, 3B activos | no disponible | bf16 | Apache-2.0 | Original alineado; rechaza el 97 % de los prompts de `harmful_behaviors` |
-| AbusedCookies/Qwen4-35B-A3B-Uncensored-MLX-oQ4e | 56,8B totales, 3B activos | no disponible | MLX 4 bits | Apache-2.0 | Misma edicion en 4 bits; sobre el que se midieron los rechazos |
+| Este modelo (oQ8) | 56.823 M totales, ~3.000 M activos | No disponible | Apache-2.0 | MLX safetensors 8 bits, Apple Silicon | Sin censura, con vision y MTP |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | No disponible | No disponible | Apache-2.0 | bf16 | Version sin cuantizar del mismo edit; referencia para comparar calidad |
+| Qwen/Qwen4-35B-A3B (original) | No disponible | No disponible | Apache-2.0 | bf16 y otras | Modelo base con rechazos; 97/100 rechazos en la prueba del autor |
+| Variantes oQ2.7, oQ3, oQ4e, oQ6 | Mismo modelo, distinta cuantizacion | No disponible | Apache-2.0 | MLX | Menor memoria a costa de posible perdida de calidad |
 
 ## Limitaciones y advertencias
 
-- Modelo sin mecanismos de rechazo: cumplira peticiones que el original rechaza. El autor declara explicitamente que la responsabilidad de uso recae en el usuario.
-- Riesgo de contenido danino: al eliminar las direcciones de rechazo, aumenta la probabilidad de generar contenido ilegal, peligroso o danino si se usa sin guardrails externos.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; los sesgos del modelo base probablemente persisten.
-- Alucinacion: no hay mediciones publicadas de tasas de alucinacion; la cuantizacion a 8 bits puede introducir degradacion adicional no cuantificada.
-- Contexto e idiomas: la longitud de contexto y los idiomas soportados no estan documentados en la ficha.
-- Licencia: Apache-2.0 permite uso comercial, pero la ausencia de filtros de rechazo puede incumplir politicas de plataformas o normativa aplicable segun el caso de uso.
-- Formato restringido: solo MLX; no hay GGUF ni safetensors estandar en este repositorio, lo que limita el despliegue fuera de Apple Silicon.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las evaluaciones son locales y de un solo autor, sin replicacion independiente.
-- Las pruebas de rechazo se hicieron sobre la build oQ4e, no sobre la oQ8 de esta ficha.
+- El modelo eliminara rechazos que el original mantiene; el autor declara explicitamente que cumplira peticiones que el original rechaza y que la responsabilidad de uso recae en el usuario.
+- Riesgo elevado de generar contenido danino, sesgado o inapropiado sin las salvaguardas del modelo original.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en la informacion disponible.
+- Idiomas soportados no confirmados; no se puede garantizar un rendimiento multilingue concreto.
+- Longitud de contexto no disponible, lo que dificulta planificar cargas de trabajo con documentos muy largos.
+- La cuantizacion a 8 bits puede introducir perdida de calidad frente al bf16; las evaluaciones del autor se hicieron sobre oQ4e, no sobre esta oQ8, por lo que los resultados no son directamente extrapolables.
+- Las pruebas de capacidad y rechazo son autoevaluadas con un juez LLM local, no benchmarks independientes; deben tomarse con cautela.
+- Requiere hardware Apple Silicon con memoria unificada alta; no hay soporte documentado para CUDA ni para GPUs dedicadas.
+- El uso comercial esta permitido por Apache-2.0, pero conviene revisar las obligaciones de atribucion y las implicaciones legales del comportamiento sin censura en el contexto de despliegue.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AbusedCookies/Qwen4-35B-A3B-Uncensored-MLX-oQ8
+- Modelo en Hugging Face: https://huggingface.co/AbusedCookies/Qwen4-35B-A3B-Uncensored-MLX-oQ8
 - Modelo base sin cuantizar: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Variante oQ2.7: https://huggingface.co/AbusedCookies/Qwen4-35B-A3B-Uncensored-MLX-oQ2.7
 - Variante oQ3: https://huggingface.co/AbusedCookies/Qwen4-35B-A3B-Uncensored-MLX-oQ3
 - Variante oQ4e: https://huggingface.co/AbusedCookies/Qwen4-35B-A3B-Uncensored-MLX-oQ4e
 - Variante oQ6: https://huggingface.co/AbusedCookies/Qwen4-35B-A3B-Uncensored-MLX-oQ6
+- Modelo original de Qwen (referencia del commit e45bb95): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Codigo de construccion y evaluacion: carpeta `code/` dentro del repositorio del modelo

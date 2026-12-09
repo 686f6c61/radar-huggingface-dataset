@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "gaber/gigaam-multilingual-v2-web-onnx",
+  "slug": "gaber-gigaam-multilingual-v2-web-onnx",
+  "author": "gaber",
+  "url": "https://huggingface.co/gaber/gigaam-multilingual-v2-web-onnx",
+  "created_at": "2026-12-09T03:34:03.000Z",
+  "updated_at": "2026-12-09T03:52:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "automatic-speech-recognition",
+    "webgpu",
+    "quantized",
+    "teleprompter",
+    "base_model:ai-sage/GigaAM-Multilingual-v2",
+    "base_model:quantized:ai-sage/GigaAM-Multilingual-v2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2271455598,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "ai-sage/GigaAM-Multilingual-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Mobilier contract | Gaber Design | Mobilier design | Accueil",
+      "url": "https://www.gaber.it/fr/",
+      "snippet": "Gaber conçoit, développe et fabrique du mobilier contractuel au design contemporain, offrant une grande flexibilité de production et …"
+    },
+    {
+      "title": "Tables and chairs | Italian Furniture | Gaber Design | Homepage",
+      "url": "https://www.gaber.it/en/",
+      "snippet": "Gaber designs italian furniture, develops and produces tables and chairs for the contract sector with great flexibility and quality."
+    },
+    {
+      "title": "Définition de gaber | Dictionnaire français - La langue française",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/gaber",
+      "snippet": "Feb 28, 2024 · Définitions de « gaber » Gaber - Verbe (Désuet) Se moquer ou railler. Non, cher poète, ma première lettre ne fut pas …"
+    },
+    {
+      "title": "Giorgio Gaber - Wikipedia",
+      "url": "https://it.wikipedia.org/wiki/Giorgio_Gaber",
+      "snippet": "Alterna all'attività di cantante quella di presentatore e organizzatore di programmi. Gaber è uno dei volti più popolari della televisione. …"
+    }
+  ]
+}

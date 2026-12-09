@@ -5,7 +5,7 @@
   "author": "N8Programs",
   "url": "https://huggingface.co/N8Programs/omniglot-sketch-lm",
   "created_at": "2026-12-08T15:54:53.000Z",
-  "updated_at": "2026-12-08T15:56:03.000Z",
+  "updated_at": "2026-12-08T16:29:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "unconditional-image-generation",
@@ -20,6 +20,7 @@
     "omniglot",
     "one-shot-learning",
     "unconditional-image-generation",
+    "dataset:N8Programs/omniglot-sketch-lm-pretraining-corpus",
     "license:mit",
     "region:us"
   ],

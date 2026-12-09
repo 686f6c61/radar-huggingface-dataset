@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Yengi Router 1.5B es un modelo de enrutado de intenciones y tareas ("local intent & task routing") desarrollado por mdaiworks, un ajuste fino de Qwen/Qwen2.5-Coder-1.5B-Instruct orientado a un uso muy concreto: analizar el prompt del usuario y decidir localmente, en el propio equipo, qué proveedor de IA, herramienta o modo de codificación debe atender la petición. No es un modelo de propósito general, sino un clasificador generativo integrado en Yengi, un asistente de programación con IDE propio.
+Yengi Router 1.5B es un modelo especializado en enrutamiento local de intenciones y tareas, desarrollado por mdaiworks para su asistente de programación Yengi IDE. Se trata de un ajuste fino del modelo Qwen2.5-Coder-1.5B-Instruct de Alibaba, distribuido exclusivamente en formato GGUF cuantizado a Q4_K_M (4 bits). Su función no es generar código ni texto de forma general, sino analizar el prompt del usuario y decidir en milisegundos qué proveedor de IA, herramienta o modo de programación debe atender la petición, todo ello de forma local.
 
-El modelo se distribuye en formato GGUF con cuantización Q4_K_M (4 bits) y pesa 1.543.714.304 parámetros, lo que lo sitúa en la gama de 1,5B típica para inferencia en CPU o GPU de gama baja. Su licencia es Apache 2.0, los idiomas declarados son turco e inglés, y el repositorio ocupa 2,0 GB. La model card documenta únicamente el uso mediante Ollama y la descarga automática desde el propio IDE, sin detallar el proceso de entrenamiento ni resultados de evaluación.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5 con 1.543.714.304 parámetros (aproximadamente 1,5 mil millones), un tamaño que le permite ejecutarse en hardware de consumo sin GPU dedicada de gama alta. Al estar basado en Qwen2.5-Coder, conserva el tokenizador y la estructura de atención del modelo original, lo que facilita su integración en pipelines existentes que ya usan la familia Qwen2.5.
 
-Su relevancia actual está en la arquitectura de sistemas multi-modelo: en lugar de enviar cada consulta a un modelo grande en la nube, un router local de 1,5B puede clasificar la petición y derivarla al recurso adecuado, reduciendo coste y latencia. Es un ejemplo de "modelo componente" especializado y pequeño, más que de modelo conversacional autónomo.
+Su relevancia radica en que resuelve un problema concreto de los asistentes de código con múltiples backends: la selección de proveedor y modo de operación sin enviar el prompt a un servicio externo. Al ejecutarse en local, reduce la latencia de decisión, evita costes de API por consultas de enrutamiento y mantiene la privacidad del prompt del usuario. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen2 (modelo base Qwen2.5-Coder-1.5B-Instruct); dimensiones internas detalladas no disponibles |
-| Parametros totales | 1.543.714.304 (aproximadamente 1,5B) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No especificada en la model card; el modelo base Qwen2.5-Coder-1.5B-Instruct soporta 32.768 tokens nativos (no confirmado para este ajuste) |
-| Tipos de cuantizacion | Q4_K_M (4 bits) es la unica publicada en el repositorio |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino para enrutamiento |
+| Parametros totales | 1.543.714.304 (~1,5B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (4 bits) segun model card; el repo GGUF puede contener otras variantes no documentadas |
 | Idiomas soportados | Turco (tr) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado Q4_K_M); los metadatos indican un recuento de parametros obtenido de safetensors del modelo original |
-| Tamano del repositorio | 2,0 GB |
-| Descargas acumuladas | 230 |
-| Uso previsto | Enrutado local de intenciones y tareas para Yengi IDE |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen2.5-Coder-1.5B-Instruct: un transformer decoder-only de tipo denso (no MoE, no SSM ni hibrido) con codificacion posicional rotatoria y atencion de tipo grouped-query en la familia Qwen2. El ajuste realizado por mdaiworks reutiliza esa estructura y la especializa para una tarea de clasificacion/enrutado: la salida del modelo se interpreta como la decision de a qué proveedor, herramienta o modo de codificacion se debe dirigir una peticion del usuario.
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only con atención causal estándar, normalización RMSNorm y activación SwiGLU, propio de la familia Qwen2.5. Sobre esa base, mdaiworks ha realizado un ajuste fino orientado a una tarea de clasificación/enrutamiento: dado un prompt de usuario, el modelo debe producir una decisión sobre el proveedor, herramienta o modo de codificación adecuado. No se han publicado detalles sobre el dataset de ajuste, el número de tokens de entrenamiento, la composición de los datos ni si se emplearon técnicas de RLHF o DPO.
 
-No hay informacion publicada sobre el proceso de entrenamiento: se desconoce el volumen de tokens utilizados, la composicion del dataset de enrutado, si hubo anotacion humana de etiquetas de destino, y si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO sobre el ajuste. Tampoco se documentan innovaciones tecnicas propias mas alla de la cuantizacion Q4_K_M para ejecucion local; el modelo base, por su parte, incorpora el pipeline de instruccion de Alibaba, incluyendo ajuste supervisado y optimizacion por preferencias, segun la documentacion publica de Qwen.
+La innovación principal no está en la arquitectura, sino en el propósito: convertir un modelo de código de propósito general en un clasificador de intenciones ligero que se ejecuta íntegramente en local. La cuantización Q4_K_M reduce el peso a aproximadamente 1 GB, lo que permite inferencia en CPU con latencias de milisegundos, tal como afirma el autor. No se documentan técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Enrutado de intenciones: clasificar un prompt entrante y determinar qué proveedor de IA, herramienta o modo de codificacion debe gestionarlo.
-- Clasificacion de texto corta orientada a decisiones discretas (etiquetas de destino), no a conversacion abierta.
-- Comprension de prompts en turco e ingles.
-- Base de codigo heredada de Qwen2.5-Coder-1.5B-Instruct, lo que le permite reconocer terminologia de programacion presente en los prompts que debe enrutar.
-- Ejecucion local y offline, sin dependencia de APIs externas, con latencia declarada por el autor de "milisegundos".
-- Integracion directa con Ollama mediante un Modelfile sencillo y con la descarga automatica desde Yengi IDE (Ajustes > Local Router).
-- No se documentan capacidades de tool calling, function calling generico, agentes multi-paso, vision, audio ni modo de razonamiento explicito. Tampoco se documenta una funcion de generacion de texto abierta mas alla del proposito de enrutado.
+- Enrutamiento de intenciones: clasifica el prompt del usuario y determina qué proveedor de IA, herramienta o modo de programación debe gestionarlo.
+- Decisión local de baja latencia: el autor indica que opera en milisegundos, adecuado para integración en el bucle de un IDE.
+- Soporte multilingüe limitado a turco e inglés.
+- Integración con Ollama mediante Modelfile, y descarga automática desde Yengi IDE.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere uso a través de APIs compatibles con OpenAI.
+- Conversacional (tag `conversational`), aunque su función principal es la clasificación, no el diálogo abierto.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Enrutado de consultas en Yengi IDE: es el caso de uso para el que se entreno el modelo; en cada prompt del usuario, el router decide qué modo de codificacion o proveedor debe responder, y el IDE ejecuta esa decision.
-- Reduccion de coste en arquitecturas multi-modelo: desplegado como primera etapa, clasifica la peticion y solo las consultas complejas se envian a un modelo grande en la nube, mientras que las triviales se resuelven con un modelo local.
-- Seleccion de herramienta en asistentes de programacion: dado un prompt como "genera los tests de este modulo", el router puede determinar si corresponde invocar una herramienta de ejecucion de tests, un generador de codigo o un explicador.
-- Triaje de tickets internos: con contexto corto y vocabulario tecnico en ingles o turco, puede clasificar incidencias y dirigirlas al equipo o al sistema correspondiente.
-- Guardarraíl de privacidad: al ejecutarse integramente en local, permite clasificar prompts con codigo propietario sin enviarlos a un servicio externo antes de decidir su destino.
-- Despliegue en entornos con hardware limitado: su tamano y cuantizacion permiten ejecutarlo en portatiles o equipos sin GPU dedicada como componente de un pipeline mayor.
-- Prefiltrado en pipelines de CI/CD: puede etiquetar la intencion de mensajes de commit o de descripciones de pull request para disparar automatizaciones concretas.
-- Enrutado multilingue turco-ingles en soporte tecnico: en organizaciones que operan en ambos idiomas, unifica la clasificacion de peticiones sin necesidad de dos modelos separados.
+- Enrutamiento de peticiones en un IDE con múltiples backends: el modelo recibe el prompt del desarrollador y decide si debe enviarse a un proveedor en la nube, a un modelo local o a una herramienta específica (linter, generador de tests, refactorizador), evitando llamadas innecesarias a APIs de pago.
+- Selección de modo de codificación: clasifica si la petición requiere generación de código, explicación, depuración o búsqueda en documentación, y activa el modo correspondiente en Yengi IDE.
+- Filtrado previo de consultas: descarta o redirige peticiones que no son de programación antes de consumir cuotas de modelos grandes, reduciendo costes operativos.
+- Asistente de código en entornos con requisitos de privacidad: al ejecutarse en local con cuantización Q4_K_M, el prompt del usuario no sale de la máquina durante la fase de decisión, lo que encaja en entornos corporativos con datos sensibles.
+- Despliegue en estaciones de trabajo sin GPU: al pesar aproximadamente 1 GB en Q4_K_M, puede correr en CPU mediante llama.cpp u Ollama, lo que permite integrarlo en portátiles de desarrollo estándar.
+- Componente de un pipeline de agentes: actúa como primer eslabón que decide qué agente o herramienta invocar, reduciendo el número de llamadas a modelos grandes en arquitecturas multi-agente.
+- Prototipado de sistemas de clasificación de intenciones en turco e inglés: sirve como base para experimentar con enrutamiento semántico en aplicaciones conversacionales en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni tampoco metricas especificas de la tarea de enrutado (exactitud de clasificacion, matriz de confusion, F1 por clase). Tampoco hay datos medidos de latencia o throughput; la unica referencia de rendimiento es la afirmacion cualitativa del autor de que el modelo decide "en milisegundos".
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no hay mediciones publicadas. Como referencia aritmetica, una cuantizacion Q4_K_M sobre 1,5B parametros ronda 0,9-1,1 GB de pesos, por lo que la inferencia completa con cache de contexto pequena cabe holgadamente en torno a 1,5-2 GB de memoria, ya sea VRAM o RAM del sistema.
-- GPU: cualquier GPU con 2 GB o mas de VRAM es suficiente en la practica, incluidas integradas recientes. GPU de gama alta como A100, H100 o RTX 4090 estan sobredimensionadas para este modelo y solo tendrian sentido para servir muchas peticiones concurrentes.
-- Consumer GPU: si, cabe en practicamente cualquier GPU de consumo actual y en muchas de generaciones anteriores (por ejemplo, modelos con 4 GB o mas de VRAM). Tambien es viable en CPU y en dispositivos tipo Raspberry Pi 5 para clasificacion de baja concurrencia.
-- Opciones de despliegue: Ollama es la via documentada por el autor (creacion del modelo con `ollama create` a partir del GGUF); tambien son aplicables llama.cpp, LM Studio, koboldcpp o bindings de llama-cpp-python. vLLM y TGI tienen soporte limitado o experimental de GGUF, por lo que para este formato no son la primera opcion.
-- Latencia y throughput: no disponibles. No se publican tokens por segundo ni tiempos de respuesta medidos, solo la afirmacion cualitativa de latencia en milisegundos para la tarea de enrutado.
+- VRAM estimada: aproximadamente 1 GB para la variante Q4_K_M; el repo completo ocupa 3,9 GB, lo que sugiere que puede contener varias cuantizaciones.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; también funciona en CPU.
+- Cabe en GPU de consumo: sí, en tarjetas como GTX 1650, RTX 3050, RTX 4060 y superiores, así como en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: Ollama (método documentado por el autor mediante Modelfile), llama.cpp y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere servidores compatibles con la API de OpenAI.
+- Latencia y throughput: el autor afirma latencias de milisegundos para la decisión de enrutamiento, pero no se publican cifras concretas de tokens por segundo ni de latencia medida.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo, por lo que la comparativa se limita a caracteristicas objetivas frente a alternativas de tamano similar que podrian cumplir funciones parecidas de clasificacion o enrutado local.
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Rendimiento |
+| Modelo | Parametros | Contexto | Formato | Licencia | Proposito |
 |---|---|---|---|---|---|
-| mdaiworks/yengi-router-1.5b | 1,5B | No especificado en la model card | Apache 2.0 | Router de intenciones ajustado para Yengi IDE | No disponible |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1,5B | 32.768 tokens | Apache 2.0 | Modelo de codigo e instrucciones de proposito general (modelo base de este router) | No disponible en la informacion proporcionada |
-| Llama-3.2-1B-Instruct | 1,23B | 128.000 tokens | Llama 3.2 Community License | Asistente ligero de proposito general | No disponible en la informacion proporcionada |
-| SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens | Apache 2.0 | Asistente ligero de proposito general | No disponible en la informacion proporcionada |
+| Yengi Router 1.5B | ~1,5B | No disponible | GGUF (Q4_K_M) | Apache 2.0 | Enrutamiento de intenciones local |
+| Qwen2.5-Coder-1.5B-Instruct | ~1,5B | 32.768 tokens (modelo base) | Safetensors, GGUF | Apache 2.0 | Generacion de codigo general |
+| Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 tokens (modelo base) | Safetensors, GGUF | Apache 2.0 | Instrucciones generales |
+| SmolLM2-1.7B-Instruct | ~1,7B | 8.192 tokens | Safetensors, GGUF | Apache 2.0 | Instrucciones generales ligeras |
 
-La diferencia principal de Yengi Router frente a estas alternativas no es de capacidad bruta, sino de especializacion: los otros modelos son asistentes generales que exigirian ingenieria de prompts para actuar como routers, mientras que este esta entrenado especificamente para esa tarea dentro de un producto concreto.
+La comparativa se limita a modelos de tamaño similar porque no se dispone de datos de benchmarks del Yengi Router que permitan comparar rendimiento en enrutamiento. El contexto del modelo base Qwen2.5-Coder-1.5B-Instruct es de 32.768 tokens, pero no se confirma que el ajuste fino conserve esa ventana.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito restringido: no es un asistente conversacional ni un generador de codigo; su salida esta pensada para ser consumida por la logica de enrutado de Yengi IDE. Usarlo como chatbot general dara resultados degradados.
-- Idiomas limitados a turco e ingles; no se declara soporte de castellano ni de otros idiomas, por lo que su comportamiento fuera de esas dos lenguas es incierto.
-- Documentacion tecnica muy escasa: no se publican datos de entrenamiento, hiperparametros, composicion del dataset ni evaluaciones, lo que dificulta auditar su comportamiento o reproducir su ajuste.
-- Riesgo de alucinacion en la clasificacion: como modelo generativo, puede producir etiquetas de destino no validas o inventar herramientas o proveedores que no existen en el sistema; en produccion conviene validar la salida contra un conjunto cerrado de etiquetas.
-- Riesgo de sesgo de dominio: al estar ajustado sobre un producto especifico (Yengi), puede enrutar de forma suboptima prompts procedentes de otros flujos de trabajo.
-- Sin datos de robustez: no hay informacion sobre como responde a prompts ambiguos, contradictorios o adversariales, ni sobre su tasa de error por clase.
-- Acoplamiento a la aplicacion: la experiencia de uso depende de Yengi IDE y de su integracion con Ollama; fuera de ese ecosistema hay que construir el pipeline de interpretacion de la salida.
-- Licencia Apache 2.0: permite uso comercial y modificacion sin restricciones copyleft, pero no exime de las obligaciones de atribucion ni de las condiciones que puedan aplicar al modelo base Qwen2.5-Coder-1.5B-Instruct, tambien Apache 2.0.
-- Proyecto con adopcion muy baja (230 descargas y 1 "like"), sin garantias de mantenimiento, soporte ni actualizaciones futuras.
-- Formato unico GGUF Q4_K_M: no se ofrecen otras cuantizaciones ni pesos en safetensors listos para reentrenamiento o ajuste adicional.
+- Modelo altamente especializado: no está pensado para generación de código o texto general; su uso fuera del enrutamiento producirá resultados pobres.
+- Idiomas limitados a turco e inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- No se publican detalles del dataset de ajuste, lo que impide evaluar sesgos específicos introducidos durante el entrenamiento.
+- Riesgo de alucinación en la clasificación: puede asignar una ruta incorrecta ante prompts ambiguos o fuera de distribución.
+- Longitud de contexto no documentada; prompts largos pueden truncarse o degradar la decisión.
+- Dependencia del ecosistema Yengi: las etiquetas de salida y el formato de decisión están diseñados para Yengi IDE, por lo que reutilizarlo en otros sistemas requiere adaptación.
+- Solo se documenta la cuantización Q4_K_M; la pérdida de precisión respecto al modelo base no está cuantificada.
+- Aunque la licencia Apache 2.0 permite uso comercial, la licencia del modelo base (Qwen2.5-Coder, también Apache 2.0) debe respetarse igualmente.
+- El número de descargas (177) y likes (1) es bajo, lo que indica poca validación comunitaria y ausencia de evaluaciones independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mdaiworks/yengi-router-1.5b
-- Repositorio de Yengi IDE: https://github.com/mdaiWorks/Yengi
-- Perfil del desarrollador en GitHub: https://github.com/mdaiworks
+- Hugging Face: https://huggingface.co/mdaiworks/yengi-router-1.5b
+- Repositorio Yengi IDE: https://github.com/mdaiWorks/Yengi
+- Perfil del autor en GitHub: https://github.com/mdaiworks
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-
-Nota: las busquedas web realizadas no devolvieron resultados relacionados con este modelo; los resultados obtenidos eran articulos de prensa sin relacion con el contenido de esta ficha. No se han localizado papers, blogs tecnicos ni demos adicionales.

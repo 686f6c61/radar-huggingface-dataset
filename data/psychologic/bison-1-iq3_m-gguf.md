@@ -2,107 +2,101 @@
 
 ## Resumen
 
-bison-1-IQ3_M-GGUF es una cuantización en formato GGUF del modelo baselabs/bison-1, un ajuste fino de decisión (decision model) construido sobre google/gemma-4-31B-it. Lo publica el usuario PsychoLogic en Hugging Face y su propósito es hacer viable el despliegue del modelo original en tarjetas gráficas de 16 GB de VRAM, manteniendo la semántica de los pesos originales. El archivo cuantizado ocupa 15,0 GB, lo que permite tener el modelo residente en memoria junto con una caché KV en q8_0 y una ventana de contexto de 4096 tokens.
+bison-1-IQ3_M-GGUF es una cuantización GGUF de tipo IQ3_M del modelo baselabs/bison-1, un finetune de decisión construido sobre google/gemma-4-31B-it. Lo publica el usuario PsychoLogic en Hugging Face y su propósito es hacer servible un modelo de 32.106 millones de parámetros en tarjetas gráficas de 16 GB de VRAM, manteniendo residente el modelo completo con caché KV en q8_0 y una ventana de contexto de 4096 tokens. El archivo ocupa 15,0 GB y se ha generado con el script de conversión de llama.cpp más `llama-quantize` en modo IQ3_M sin imatrix.
 
-El modelo base es un transformer denso de unos 32.100 millones de parámetros (32,1 B), derivado de la familia Gemma 4 de Google. La modificación de Baseten (responsable de bison-1) consiste en un ajuste fino orientado a la emisión de veredictos estructurados mediante el mecanismo denominado OpenJev, con una ranura de lectura basada en slot_lm (readout.json). No se trata, por tanto, de un modelo conversacional generalista, sino de un componente especializado en tomar decisiones discretas (SHORT, LONG, PASS, VETO) sobre indicaciones de entrada.
+El modelo base no es un LLM conversacional al uso, sino un "decision model": emite veredictos (SHORT, PASS, VETO, ADD, DROP, FLIP) sobre prompts de decisión mediante un mecanismo de lectura denominado OpenJev, con un slot de lectura `slot_lm` declarado en `readout.json`. La model card advierte de que las confidencias que produce esta cabeza de decisión son específicas de esta clase de cuantización y no son comparables con las de otras cuantizaciones del mismo modelo, ni transferibles los umbrales ajustados sobre ellas.
 
-Su relevancia actual radica en que demuestra un flujo de cuantización y servicio reproducible sobre llama.cpp para modelos con soporte de decision-model, incluyendo un script puente (onejev_gemma4_bridge.py) que adapta la implementación upstream de OpenJev —pensada originalmente para el backbone Qwen3.5— al backbone Gemma 4. La licencia es mixta: modificaciones MIT sobre una base Apache-2.0.
+La relevancia práctica del artefacto es doble: por un lado demuestra que un modelo de 32B con cabeza de decisión puede servirse en una GPU de consumo de 16 GB; por otro, documenta con mediciones que la cuantización distorsiona la cabeza de decisión de forma no monótona en bits por peso, y que daños mínimos en los pesos (16 bytes corruptos) alteran el veredicto en un 10 % de los prompts. Es, por tanto, un caso de estudio sobre integridad y reproducibilidad de cuantizaciones, más que un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4) con cabeza de decisión OpenJev (slot_lm) |
-| Parametros totales | 32.106.631.740 (32,1 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 4096 tokens en la configuración de servicio medida |
-| Tipos de cuantizacion | IQ3_M (fichero de 15,0 GB); cuantizado desde F16 |
+| Arquitectura | Transformer (familia Gemma 4), finetune de decisión con cabeza OpenJev (`readout.json: slot_lm`); `gemma4.decision.type = openjev` |
+| Parametros totales | 32.106.631.740 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (postura de servicio documentada con `-c 4096`) |
+| Tipos de cuantizacion | IQ3_M (este archivo, 3,7411 BPW); comparadas IQ3_S (3,5759 BPW) e IQ4_XS (4,3842 BPW) |
 | Idiomas soportados | no disponible |
-| Licencia | mit-mods-plus-apache-base (modificaciones MIT, base Apache-2.0) |
-| Formato de pesos | GGUF |
+| Licencia | mit-mods-plus-apache-base (modificaciones de Baseten bajo MIT; base Gemma 4 bajo Apache-2.0) |
+| Formato de pesos | GGUF (15,0 GB); SHA256 `201d178357245f3098fb0ff844ce6b68a668a65d36c9c0c721c9b82a5d42bb1b` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Gemma 4 (google/gemma-4-31B-it), con 32,1 B de parámetros. Sobre esa base, Baseten aplica un ajuste fino de decisión que introduce el mecanismo OpenJev: una plantilla systemone embebida y una cabeza de lectura slot_lm definida en readout.json. El GGUF conserva la marca gemma4.decision.type = openjev y la plantilla systemone incrustada, con temperaturas de 1.0/1.0/1.0 (el autor indica que Baseten no publica calibración ajustada y que se sigue la convención de mammoth-1).
+El modelo base es un finetune de decisión sobre google/gemma-4-31B-it, es decir, un transformer de la familia Gemma 4 con 32.106 millones de parámetros. La modificación de Baseten introduce una cabeza de decisión y un mecanismo de lectura OpenJev con un slot de letra (`slot_lm`) y una plantilla systemone embebida en el GGUF. Las temperaturas de muestreo declaradas son 1.0/1.0/1.0, sin calibración ajustada, siguiendo la convención de mammoth-1. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La conversión se realizó con llama.cpp (convert_hf_to_gguf.py y llama-quantize, sobre el commit master 0a731cc más parches del conversor incluidos en patches/). Un detalle técnico relevante: la implementación upstream de OpenJevModel está indexada al backbone Qwen3.5, por lo que para servir este modelo es necesario ejecutar onejev_gemma4_bridge.py (Python puro, sin cambios en C++) contra un árbol de llama.cpp con soporte de decision-model; la detección se basa en readout.json con slot_lm y en config model_type = gemma4. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el ajuste de decisión.
+El pipeline de conversión es relevante técnicamente: el `OpenJevModel` original está vinculado al backbone Qwen3.5, por lo que se necesita el script `onejev_gemma4_bridge.py` (incluido en el repo, Python puro, sin cambios en C++) contra un árbol de llama.cpp con soporte de decision-model. La detección se hace por la presencia de `readout.json` con `slot_lm` y `model_type` gemma4. La cuantización se generó desde F16 mediante `llama-quantize IQ3_M` sin imatrix, y el autor afirma que el proceso es reproducible de forma byte a byte hasta el SHA256 indicado.
 
 ## Capacidades
 
-- Emisión de veredictos de decisión discretos: SHORT, LONG, PASS y VETO, con una fuerte orientación direccional (perfil SHORT dominante).
-- Lectura estructurada mediante ranura slot_lm (readout.json), propia del mecanismo OpenJev.
-- Servicio con llama.cpp upstream master, con atención flash activada (-fa on) y caché KV en q8_0.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible en el repo).
-- Uso conversacional limitado según la etiqueta del repo, aunque el propósito real es la toma de decisiones.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Emisión de veredictos de decisión: SHORT, PASS, VETO, ADD, DROP y FLIP sobre prompts de decisión tipados por la ruta `systemone`.
+- Perfil fuertemente direccional: en el harness del autor, SHORT un 86 %, PASS un 1 % y VETO un 0,2 %, con casi nula abstención.
+- Sub-señal `trap` (lectura `noul`) para detección de trampas en el prompt, con umbral operativo documentado en 0,6.
+- Soporte de etiquetas think y plantilla systemone embebida en el archivo GGUF.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y uso conversacional según los tags del repo.
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Señalización de decisión en sistemas de trading o simulación: el modelo emite veredictos SHORT/LONG/PASS/VETO sobre indicaciones de entrada, con una distribución medida de 6754 SHORT, 993 LONG, 91 PASS y 16 VETO sobre 7854 llamadas reales, lo que lo hace adecuado como asiento secundario o de contraste frente a un modelo primario de mayor tamaño.
-- Validación cruzada de decisiones (seat secundario): con un 75,9 % de acuerdo con el asiento primario de 27 B en la ventana de 14 días medida, sirve para detectar divergencias y revisar el libro de operaciones ADD/DROP/FLIP por llamada.
-- Despliegue en hardware de gama media: al caber en una tarjeta de 16 GB (RTX 5060 Ti, 15.846 MiB) con una instancia residente, permite montar un servicio de decisión de bajo coste sin GPU de datacenter.
-- Filtrado y triaje previo en pipelines: dado que casi nunca se abstiene (PASS 1 %, VETO 0,2 %), puede emplearse como primera etapa que descarta o marca entradas antes de un modelo más caro.
-- Investigación sobre modelos de decisión: el repositorio incluye el puente onejev_gemma4_bridge.py y los parches del conversor, lo que facilita reproducir y auditar el flujo de cuantización y servicio para la familia Gemma 4.
-- Pruebas de robustez y estabilidad en producción: el autor reporta 0 errores en 7854 llamadas durante 14 días con una instancia residente, un dato útil para evaluar la fiabilidad del stack llama.cpp con modelos de decisión.
-- Evaluación de calibración y sesgo direccional: la marcada asimetría SHORT/LONG permite estudiar el comportamiento del modelo ante distintos umbrales y temperaturas.
+- Filtro de decisiones en pipelines de trading o asignación de capital: el modelo emite veredictos ADD/DROP/FLIP sobre propuestas y el sistema actúa según el libro por llamada, no según el porcentaje de acuerdo bruto, que en familias poco abstencionistas es una señal débil.
+- Pasarela de veto en sistemas de recomendación o scoring: con un umbral calibrado sobre la sub-señal `trap`, se puede usar como segunda opinión antes de publicar una decisión automática, aceptando que el modelo casi nunca se abstiene.
+- Servicio residente en GPU de consumo: gracias a los 15,0 GB del archivo IQ3_M, cabe entero en una RTX 5060 Ti de 16 GB con caché KV q8_0 y contexto de 4096, lo que permite desplegarlo en estaciones de trabajo sin GPUs de datacenter.
+- Evaluación de robustez de cuantizaciones: el repo sirve como banco de pruebas para medir cómo IQ3_S, IQ3_M e IQ4_XS desplazan las confidencias (+0,150 y +0,168 de media respectivamente frente a IQ3_M) y cambian el argmax del veredicto.
+- Auditoría de integridad de artefactos: el caso de los 16 bytes corruptos en `blk.8.ffn_up.weight` que alteran el 10 % de los veredictos justifica incorporar `sha256sum -c SHA256SUMS` en cada descarga o copia por LAN antes de servir el modelo.
+- Investigación sobre cabezas de decisión: la reproducibilidad byte a byte desde F16 permite replicar experimentos y comparar posturas de servicio (por ejemplo, `--n-gpu-layers auto` frente a un tope explícito de 48/60 bloques) con latencia y memoria controladas.
+- Despliegue en llama.cpp upstream: con `-c 4096 -b 2048 -ub 2048 -fa on -ngl auto` y KV q8_0 se obtiene una postura verificada en master limpio de noviembre de 2026, útil para entornos que no quieren depender de forks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta métricas de servicio y acuerdo:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos medidos por el autor son operativos y se refieren a la cabeza de decisión:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Llamadas de decisión reales | 7.854 |
-| Ventana de medición | 14 días en vivo |
-| Errores | 0 |
-| Acuerdo de veredicto con asiento primario de 27 B | 75,9 % |
-| Distribución SHORT | 6.754 |
-| Distribución LONG | 993 |
-| Distribución PASS | 91 |
-| Distribución VETO | 16 |
-| Abstención (PASS) | 1 % |
-| Veto | 0,2 % |
-| SHORT | 86 % |
+| Llamadas reales medidas (RTX 5060 Ti, 15.846 MiB) | 7.854 en ventana de 14 días, 0 errores |
+| Acuerdo de veredicto con la silla primaria 27B en vivo | 75,9 % |
+| Reproducibilidad al reservir el mismo archivo (120 prompts) | 1,7 % de veredictos cambiados; mediana de \|Δconf\| = 0,0000 |
+| Archivo con 16 bytes corruptos (120 prompts) | 10 % de veredictos cambiados; 8 % cruzaron umbral |
+| IQ3_S frente a IQ3_M (240 prompts) | Δconf medio +0,150; 33 % de veredictos cambiados; 62 % cruzaron umbral |
+| IQ4_XS frente a IQ3_M (240 prompts) | Δconf medio +0,168; 18 % de veredictos cambiados; 67 % cruzaron umbral |
+| Correlación de confianzas IQ3_M con vecinos | Pearson ≈ Spearman ≈ 0,75; solo 35 de 240 filas dentro de ±0,05 del desplazamiento medio |
+| Prompts con `trap` > 0,6 en ventana de 240 | 41 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15,0 GB para el fichero IQ3_M, más la caché KV en q8_0; el autor lo sirve residente en una RTX 5060 Ti de 15.846 MiB con -c 4096.
-- GPU recomendadas: RTX 5060 Ti (verificada por el autor); cualquier GPU con 16 GB o más de VRAM debería ser suficiente para la configuración medida.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB; no se indica comportamiento en GPUs de 12 GB o menos.
-- Opciones de despliegue: llama.cpp upstream master con soporte de decision-model (verificado en una compilación limpia de noviembre de 2026), con los parámetros -c 4096 -b 2048 -ub 2048 -fa on -ngl auto y caché KV q8_0. Requiere ejecutar onejev_gemma4_bridge.py contra el árbol de llama.cpp. No se indica soporte para vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 15,0 GB de pesos; con `--n-gpu-layers auto` el archivo ocupa unos 14,5 GB en GPU. Un tope explícito de 48/60 bloques ocupa 13,3 GB con un 14 % más de latencia y sin cambio de decisión.
+- GPU verificada: RTX 5060 Ti de 16 GB (15.846 MiB), con el modelo residente y KV q8_0 a contexto 4096.
+- IQ4_XS de esta arquitectura requiere 16,78 GiB de pesos y no carga completo en una tarjeta de 16 GB.
+- Cabe en GPU de consumo de 16 GB; no se documentan requisitos para A100, H100 ni RTX 4090.
+- Despliegue: llama.cpp upstream master con soporte de decision-model, flags `-c 4096 -b 2048 -ub 2048 -fa on -ngl auto` y KV q8_0. No se documentan opciones para vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles como cifras absolutas; solo se indica el +14 % de latencia relativa con el tope explícito de bloques.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| bison-1-IQ3_M (este) | 32,1 B | 4096 (config. medida) | GGUF | MIT + Apache-2.0 | Cuantización IQ3_M, 15,0 GB, decision model OpenJev |
-| baselabs/bison-1 | 32,1 B | no disponible | safetensors (presumible) | MIT + Apache-2.0 | Modelo base sin cuantizar; requiere más VRAM |
-| google/gemma-4-31B-it | 31 B aprox. | no disponible | no disponible | Apache-2.0 | Base instructiva original, sin cabeza de decisión |
-| karpo-31B | no disponible | no disponible | GGUF | no disponible | Referencia de huella de 15 GB citada por el autor |
+| bison-1-IQ3_M (este) | 32,1B | 4096 | IQ3_M, 3,7411 BPW | mit-mods-plus-apache-base | Referencia de la comparación; 15,0 GB |
+| bison-1 IQ3_S | 32,1B | 4096 | IQ3_S, 3,5759 BPW | misma cadena | +0,150 de confianza media; 33 % de veredictos cambiados |
+| bison-1 IQ4_XS | 32,1B | 4096 | IQ4_XS, 4,3842 BPW | misma cadena | +0,168 de confianza media; 18 % de veredictos cambiados; 16,78 GiB, no cabe en 16 GB |
+| karpo-31B | no disponible | no disponible | misma clase de huella (15,0 GB) | no disponible | Citado por el autor como referencia de tamaño de archivo |
+
+No se dispone de datos de benchmarks estándar ni de otros modelos de decisión comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en decisión, no un asistente general: su uso conversacional o de generación libre no está respaldado por la información disponible.
-- Fuerte sesgo direccional: SHORT 86 %, PASS 1 %, VETO 0,2 %; el acuerdo bruto con un asiento de referencia es una señal débil de similitud, y la comparación accionable es el libro ADD/DROP/FLIP por llamada.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de veredictos, el riesgo se traslada a decisiones erróneas más que a texto inventado.
-- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe.
-- Limitación de contexto: la configuración medida es de 4096 tokens; no se documenta soporte de ventanas mayores en esta cuantización.
-- Restricciones de licencia: licencia mixta MIT (modificaciones de Baseten) sobre base Apache-2.0 (Gemma 4); es necesario revisar LICENSE, NOTICE y LICENSE-APACHE-2.0.txt antes de uso comercial, y respetar la atribución al modelo base.
-- Dependencia de un stack concreto: requiere llama.cpp con soporte de decision-model y la ejecución del puente onejev_gemma4_bridge.py; no funciona con un llama.cpp estándar sin ese soporte.
-- Sin calibración ajustada: temperaturas fijadas a 1.0/1.0/1.0 por convención (mammoth-1), no por calibración publicada por Baseten.
-- Fecha de creación del repo (2026-11-27) y verificación sobre una compilación master de noviembre de 2026: la reproducibilidad futura depende de ese estado del código.
+- Las confidencias de la cabeza de decisión son específicas de esta clase de cuantización; los umbrales ajustados sobre IQ3_M no transfieren a IQ3_S ni a IQ4_XS.
+- El desplazamiento de confianza no es un offset constante: la correlación con las cuantizaciones vecinas es de aproximadamente 0,75, restar la media deja un 28 % de prompts cruzando umbral y un 31 % de las diferencias de IQ3_S son cambios de argmax que ninguna corrección de nivel repara.
+- Una cuantización de más bits no es automáticamente más fiel: IQ4_XS conserva mejor el orden del argmax (18 % de cambios) pero desplaza más el nivel (+0,168).
+- El modelo casi nunca se abstiene (PASS 1 %, VETO 0,2 %), por lo que el porcentaje de acuerdo bruto con una referencia es una señal débil de similitud; la comparación accionable es el libro ADD/DROP/FLIP por llamada.
+- La sub-señal `trap` se sitúa cerca de fronteras de decisión en una fracción no trivial de prompts (41 de 240 por encima de 0,6); pequeñas variaciones de umbral mueven varios puntos porcentuales de veredictos y un reinicio del servidor puede voltear una fila de 120.
+- Daños mínimos en los pesos (16 bytes corruptos en `blk.8.ffn_up.weight`, mismo tamaño y cabecera) alteran el 10 % de los veredictos: un servidor que arranca y responde sano no es prueba de un archivo íntegro. Verificar siempre con `sha256sum -c SHA256SUMS`.
+- Las mediciones de sensibilidad y determinismo provienen de una única ventana en vivo de unas 10,6 horas (unas 142 monedas independientes tras agrupar), no de un benchmark; la dirección y magnitud son reproducibles, los porcentajes exactos son específicos de esa ventana.
+- Licencia `mit-mods-plus-apache-base`: las modificaciones de Baseten son MIT y la base Gemma 4 es Apache-2.0; conviene revisar `LICENSE`, `NOTICE` y `LICENSE-APACHE-2.0.txt` antes de uso comercial.
+- No se documentan idiomas soportados ni evaluación de sesgos o alucinación en la información disponible.
+- El pipeline de conversión depende de un script puente (`onejev_gemma4_bridge.py`) y de un árbol de llama.cpp con soporte de decision-model; no es un GGUF servible con cualquier build estándar sin ese soporte.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/PsychoLogic/bison-1-IQ3_M-GGUF
 - Modelo base: https://huggingface.co/baselabs/bison-1
 - Modelo original de Google: https://huggingface.co/google/gemma-4-31B-it
-- llama.cpp (conversor y cuantizador): https://github.com/ggerganov/llama.cpp
-- Script puente incluido en el repo: onejev_gemma4_bridge.py (referenciado en la model card)
-- Parches del conversor: patches/ (incluidos en el repo)
-- Sumas de verificación: SHA256SUMS (incluido en el repo)
-- Licencias: LICENSE, NOTICE, LICENSE-APACHE-2.0.txt (incluidas en el repo)
+- llama.cpp (conversión y cuantización): https://github.com/ggml-org/llama.cpp

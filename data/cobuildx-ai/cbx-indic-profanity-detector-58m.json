@@ -5,7 +5,7 @@
   "author": "CobuildX-AI",
   "url": "https://huggingface.co/CobuildX-AI/cbx-indic-profanity-detector-58M",
   "created_at": "2026-11-19T02:29:42.000Z",
-  "updated_at": "2026-11-19T02:34:02.000Z",
+  "updated_at": "2026-12-08T05:01:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 69,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": 57551621,
   "parameters_human": "57.6M",
@@ -80,5 +80,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Lille-Lesquin (Nord - France) | Relevés météo en temps réel - Infoclimat",
+      "url": "https://www.infoclimat.fr/observations-meteo/temps-reel/lille-lesquin/07015.html",
+      "snippet": "Lille-Lesquin (59) France Station météorologique de Lille-Lesquin Indicatifs : 07015, LFQQ, MF59343001 ... add_a_photo"
+    }
+  ]
 }

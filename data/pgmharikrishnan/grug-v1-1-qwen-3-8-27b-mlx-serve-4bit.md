@@ -2,88 +2,84 @@
 
 ## Resumen
 
-Este repositorio es una adaptación cuantizada en 4-bit del modelo de lenguaje `grug-v1.1-qwen-3.8-27b`, creada por `pgmharikrishnan` y empaquetada específicamente para ejecutarse en Apple Silicon mediante `mlx-serve`. No es un modelo nuevo: reutiliza los shards cuantizados del paquete `pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-4bit` y aplica la plantilla de chat de Qwen3.8. El objetivo es ofrecer una variante ligera y lista para servir en Macs con memoria unificada, sin necesidad de GPUs NVIDIA.
+grug-v1.1-qwen-3.8-27b-MLX-Serve-4bit es una cuantización de 4 bits en formato MLX del modelo ProCreations/grug-v1.1-qwen-3.8-27b, publicada por el usuario pgmharikrishnan. El modelo base pertenece a la familia Qwen (etiquetado como qwen3_5 en el repositorio) y cuenta con 26.895.993.856 parámetros reales según los safetensors, lo que lo sitúa en la categoría de modelos densos de aproximadamente 27B. Esta versión está pensada específicamente para su uso con la librería mlx-serve sobre hardware Apple Silicon.
 
-El checkpoint totaliza 26.895.993.856 parámetros, aproximadamente 27B. La cuantización es afín de 4 bits con grupo de 64 y pesos no cuantizados en bfloat16, lo que reduce el tamaño del repositorio a 15.2 GB. La licencia es Apache-2.0 y el formato de pesos es safetensors para el ecosistema MLX. No se proporciona la longitud de contexto ni los idiomas soportados en la información disponible.
+El paquete es exclusivamente de texto: no incluye los recursos de visión del modelo de origen, por lo que las capacidades multimodales del modelo base no están disponibles en esta distribución. La cuantización es de tipo afín de 4 bits con tamaño de grupo 64, manteniendo normas, escalas y sesgos en BF16. El resultado es un payload de 15,13 GB (14,09 GiB) en safetensors, una reducción sustancial frente a los pesos en precisión completa.
 
-Su relevancia radica en permitir servir un modelo de 27B en hardware de Apple Silicon con un consumo de memoria razonable, manteniendo la plantilla de chat del modelo original y el renderizado de pensamiento y llamadas a herramientas. Es útil para prototipado, investigación de cuantización y despliegues locales.
+Su relevancia es práctica: permite ejecutar un modelo de ~27B en equipos con memoria unificada de Apple a través de mlx-serve, con una licencia Apache-2.0 heredada del modelo base que facilita el uso comercial. El repositorio es de reciente creación (septiembre de 2026) y tiene un volumen de descargas bajo (29), por lo que debe considerarse una distribución de nicho dentro del ecosistema MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el modelo base es `grug-v1.1-qwen-3.8-27b`; la información no detalla la arquitectura) |
-| Parametros totales | 26.895.993.856 (≈27B) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer denso (familia Qwen, etiqueta qwen3_5); detalles internos no disponibles |
+| Parametros totales | 26.895.993.856 (26,9B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit affine (MLX), group size 64; bfloat16 para pesos no cuantizados; cuantización de KV cache opcional (`--kv-quant 4`) |
+| Tipos de cuantizacion | Afín de 4 bits, grupo de 64; normas, escalas y sesgos en BF16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (shards, config.json, tokenizer y weight index; empaquetado para MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-Este paquete es una conversión cuantizada, no un entrenamiento original. El modelo base `ProCreations/grug-v1.1-qwen-3.8-27b` no incluye en la información proporcionada datos sobre arquitectura exacta, composición del dataset, número de tokens de entrenamiento, RLHF/DPO o innovaciones técnicas de decodificación. Lo que sí se sabe es que es un checkpoint solo de texto: no incluye MTP head ni tensores de visión, por lo que no hay decodificación especulativa nativa ni entrada de imagen o vídeo.
+El modelo base es un transformer denso de aproximadamente 27B parámetros, etiquetado en el repositorio como perteneciente a la familia Qwen 3.5. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron etapas de RLHF o DPO. Tampoco se especifican innovaciones arquitectónicas concretas como atención lineal, decodificación especulativa o mecanismos híbridos; estos datos no están disponibles en la información consultada.
 
-La plantilla de chat es idéntica a la del paquete `ddalcu/Qwen3.8-27B-MLX-Serve-4bit`. El `generation_config.json` define BOS `248044`, EOS `[248046, 248044]`, temperatura `1.0`, top-p `0.95` y top-k `20`. La cuantización es afín a 4 bits con grupo 64, y los pesos no cuantizados se mantienen en bfloat16.
+La contribución de esta ficha es la cuantización: se aplica cuantización afín de 4 bits con tamaño de grupo 64 sobre los pesos del modelo base, preservando normas, escalas y sesgos en BF16 para limitar la degradación numérica. El resultado se empaqueta en formato MLX, optimizado para el stack de Apple (Metal y memoria unificada), y se distribuye mediante la librería mlx-serve, que requiere la versión v26.10.2 o superior. Al ser una cuantización post-entrenamiento, no hay entrenamiento adicional ni ajuste fino en esta versión.
 
 ## Capacidades
 
-- Generación de texto conversacional: modelo de tipo `text-generation`, preparado para chat multi-turno mediante la plantilla Qwen3.8.
-- Renderizado de pensamiento (thinking) y de llamadas a herramientas (tool calls): la plantilla de chat incluye estos modos, tal como indica la model card.
-- Inferencia en Apple Silicon: optimizado para MLX y `mlx-serve`, con cuantización 4-bit y cuantización de KV cache opcional mediante `--kv-quant 4`.
-- Control de generación por petición: los parámetros del servidor sobrescriben los valores por defecto del modelo cuando se suministran.
-- Solo texto: no admite entrada de imagen ni vídeo; no se ha documentado soporte de audio.
-- Capacidades multilingües, razonamiento, código o matemáticas: no disponibles en la información proporcionada.
+- Generación de texto conversacional y continuación de texto, según el pipeline declarado (text-generation) y la etiqueta conversational.
+- Razonamiento y conocimiento general propios del modelo base de ~27B; el alcance exacto no está documentado en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling o function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión: ausentes por diseño; esta distribución es text-only y no incluye los recursos visuales del modelo de origen.
+- Modo thinking u otras capacidades especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un asistente conversacional en Apple Silicon: se ejecuta `mlx-serve --model pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-Serve-4bit --serve --kv-quant 4` para exponer un endpoint HTTP en una Mac. Es adecuado para crear un chatbot privado sin depender de servicios en la nube.
-- Prototipado de agentes con tool calling: la plantilla de chat renderiza llamadas a herramientas, por lo que se puede emular un agente que invoque funciones locales. Requiere validar manualmente que el modelo ejecute correctamente las tool calls.
-- Evaluación comparativa de cuantización: sirve para comparar un modelo de 27B en 4-bit afín frente a la versión original o a variantes AWQ, midiendo diferencias de calidad en datasets propios.
-- Experimentos de investigación en hardware Apple Silicon: permite estudiar el consumo de memoria unificada, el tiempo por token y el impacto de `--kv-quant 4`, sin necesidad de GPUs dedicadas.
-- Asistente de generación de código en un entorno aislado: aunque no hay benchmarks publicados, un modelo de aproximadamente 27B puede usarse para completar fragmentos de código o explicar algoritmos en una sesión local.
-- Demos y talleres de inferencia local: útil para mostrar cómo servir un modelo cuantizado de gran tamaño en Mac, en eventos o para formación, sin costes de API.
+- Asistente conversacional local en Mac: el modelo puede desplegarse con mlx-serve sobre Apple Silicon y mantener conversaciones multi-turno sin conexión a servicios externos, aprovechando la memoria unificada del equipo para cargar los 15,13 GB de pesos cuantizados.
+- Prototipado de aplicaciones de texto en entornos Apple: desarrolladores que trabajan en macOS pueden integrar el modelo mediante el comando `mlx-serve serve` y validar prompts, formatos de salida y flujos conversacionales antes de migrar a infraestructura GPU.
+- Generación de contenido y redacción asistida: adecuado para tareas de resumen, reescritura y generación de borradores en local, con la ventaja de que los datos no salen del dispositivo.
+- Investigación sobre cuantización: sirve como punto de comparación para estudiar la degradación de calidad de una cuantización afín de 4 bits con grupo 64 frente al modelo base en BF16, especialmente en tareas de razonamiento y generación larga.
+- Evaluación de la librería mlx-serve: útil para equipos que quieran probar el rendimiento y la estabilidad de mlx-serve v26.10.2 o superior con un modelo de ~27B en hardware consumer de Apple.
+- Despliegue de bajo coste en estaciones de trabajo Mac: para tareas internas de generación de texto donde no se requiere visión ni latencia de centro de datos, el paquete ofrece una alternativa con licencia Apache-2.0 y sin dependencias de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se indican puntuaciones de MMLU, HumanEval, GSM8K ni otros conjuntos de evaluación. Tampoco se proporcionan datos de latencia, throughput o velocidad de inferencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los benchmarks están pendientes de una repetición reproducible ("Benchmarks pending a reproducible rerun").
 
 ## Requisitos de hardware
 
-- El formato es MLX, pensado para Apple Silicon (M1, M2, M3, M4 u otros chips Apple). No aplica VRAM en el sentido de GPU NVIDIA.
-- El repositorio ocupa 15.2 GB en disco. Al cargarlo en memoria unificada se necesitará además espacio para el KV cache y el runtime; el valor mínimo no se especifica en la información disponible.
-- El comando de despliegue es `mlx-serve --model pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-Serve-4bit --serve --kv-quant 4`.
-- No es un checkpoint CUDA ni GGUF, por lo que no se puede cargar directamente con vLLM, llama.cpp u Ollama sin procesos de conversión adicionales.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el payload de safetensors es de 15,13 GB (14,09 GiB); se necesita memoria adicional para el contexto KV y el runtime, por lo que se recomienda al menos 18-24 GB de memoria unificada disponible.
+- Hardware objetivo: Apple Silicon con memoria unificada suficiente (por ejemplo, chips M-series Pro, Max o Ultra). No está diseñado para GPU NVIDIA ni CUDA.
+- GPU consumer: no aplica en el sentido habitual; el equivalente es la memoria unificada del SoC de Apple. Un Mac con 16 GB podría quedar muy justo; 24 GB o más es lo aconsejable.
+- Opciones de despliegue: mlx-serve v26.10.2 o superior, mediante `mlx-serve serve --model pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-Serve-4bit`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-Serve-4bit` | 26.9B | 4-bit affine (grupo 64), bfloat16 | Apache-2.0 | safetensors / MLX | Paquete listo para `mlx-serve` con KV quant |
-| `pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-4bit` | 26.9B | 4-bit affine | Apache-2.0 | safetensors / MLX | Origen de los shards cuantizados |
-| `ProCreations/grug-v1.1-qwen-3.8-27b-awq-int4` | 26.9B | AWQ int4 | Apache-2.0 | safetensors (compressed-tensors) | Variante AWQ para vLLM |
-| `ProCreations/grug-v1.1-qwen-3.8-27b` | 26.9B | No especificada | Apache-2.0 | No especificado | Modelo base original |
+| grug-v1.1-qwen-3.8-27b-MLX-Serve-4bit | 26,9B | No disponible | 4 bits afín (MLX) | Apache-2.0 | Hugging Face, formato MLX |
+| ProCreations/grug-v1.1-qwen-3.8-27b (base) | 26,9B (aprox.) | No disponible | BF16 (presumiblemente) | Apache-2.0 | Hugging Face |
+| Alternativas de ~27B en MLX | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de resultados de benchmarks comparativos entre estas variantes.
+No se dispone de datos de rendimiento comparativo ni de especificaciones de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- No hay información publicada sobre sesgos, alucinaciones o limitaciones de idioma; estos aspectos dependen del modelo base y no se han evaluado en este paquete.
-- Al estar cuantizado a 4-bit, es posible que haya una pérdida de calidad frente al modelo original; el impacto no está medido en la información disponible.
-- Checkpoint solo texto: no soporta entradas de imagen, vídeo ni audio.
-- No incluye cabeza MTP ni decodificación especulativa nativa, a pesar de estar empaquetado para servir en MLX.
-- El despliegue está limitado a Apple Silicon con MLX; no es directamente cargable con vLLM, llama.cpp u Ollama sin conversión adicional.
-- La cuantización de la caché KV con `--kv-quant 4` puede reducir la precisión de las claves y valores, con posibles efectos en la calidad de la generación.
-- No se han publicado evaluaciones de seguridad ni red-teaming.
-- La licencia Apache-2.0 permite uso comercial; no se han documentado restricciones adicionales en la información disponible.
+- La cuantización de 4 bits puede introducir degradación de calidad respecto al modelo base en BF16, especialmente en tareas de razonamiento matemático, código y generación de alta precisión; no se han publicado evaluaciones que cuantifiquen esta pérdida.
+- El paquete es text-only: no incluye visión, aunque el modelo de origen pudiera tenerla.
+- No hay información sobre sesgos, idiomas soportados ni comportamiento en dominios sensibles.
+- Riesgo de alucinación inherente a los modelos generativos de esta escala; no se han publicado evaluaciones de fidelidad factual.
+- La longitud de contexto no está documentada, lo que impide planificar cargas con ventanas largas.
+- Dependencia estricta de mlx-serve v26.10.2 o superior y de hardware Apple; no es portable a CUDA sin conversión adicional.
+- El repositorio tiene muy poca tracción (29 descargas, 0 likes) y benchmarks pendientes, por lo que su madurez para producción no está validada.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales, no detalladas aquí.
 
 ## Enlaces
 
-- https://huggingface.co/pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-Serve-4bit
-- https://huggingface.co/ProCreations/grug-v1.1-qwen-3.8-27b
-- https://huggingface.co/pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-4bit
-- https://huggingface.co/ProCreations/grug-v1.1-qwen-3.8-27b-awq-int4
-- https://huggingface.co/ddalcu/Qwen3.8-27B-MLX-Serve-4bit
-- https://mlxserve.com
+- Repositorio Hugging Face: https://huggingface.co/pgmharikrishnan/grug-v1.1-qwen-3.8-27b-MLX-Serve-4bit
+- Modelo base: https://huggingface.co/ProCreations/grug-v1.1-qwen-3.8-27b

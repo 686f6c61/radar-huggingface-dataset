@@ -2,97 +2,96 @@
 
 ## Resumen
 
-hvme-lm-9b es un ajuste fino por LoRA (fusionado) del modelo Qwen/Qwen3.5-9B, desarrollado por el autor namuax como modelo de razonamiento principal del toolkit hvme, una herramienta de razonamiento causal. El modelo no resuelve las consultas causales por sí mismo: su función es leer la pregunta, extraer las variables, el grafo y las probabilidades implicadas y emitir una llamada a herramienta contra el motor causal de hvme (`causal_engine`, `causal_graph`, `causal_discovery`), para después redactar la respuesta a partir del resultado calculado por dicho motor.
+hvme-lm-9b es un modelo de lenguaje de 8.953.803.264 parámetros (aproximadamente 9 mil millones) desarrollado por namuax como fine-tuning del modelo base Qwen/Qwen3.5-9B. Se trata de un ajuste mediante LoRA (r=16) fusionado con los pesos originales, especializado en razonamiento causal formal. El modelo no resuelve por sí mismo las cantidades causales: está entrenado para leer una pregunta causal y emitir una llamada a herramienta (tool call) que invoca el motor causal de hvme, que calcula la respuesta, y a partir del resultado genera la contestación final.
 
-Con 8.953.803.264 parámetros totales y un repositorio de 17,9 GB en safetensors, se distribuye bajo licencia Apache-2.0, la misma que el modelo base. Está entrenado exclusivamente para inglés y coreano, y su entrenamiento se basa en trayectorias sintéticas verificadas por el motor (rejection sampling), no en ítems de benchmarks. Es relevante para quienes necesitan un componente de lenguaje especializado en la formalización de problemas causales (SCM binarios, grafos causales, declaraciones de independencia) dentro de un pipeline mayor, no como modelo de propósito general.
+El modelo forma parte del toolkit hvme, una infraestructura de razonamiento causal que separa el cómputo (motor) de la interpretación del lenguaje (modelo). Esta separación busca eliminar el error aritmético y lógico en las respuestas causales delegando el cálculo en un motor determinista. La versión interna documentada es v2.19 (2026-11-18), que añade trayectorias con plantillas de superficie en coreano sobre la v2.18.
 
-La versión interna documentada es v2.19 (2026-11-18), que añade trayectorias de superficie de plantilla en coreano sobre la v2.18. El modelo tiene el modo de pensamiento desactivado (`enable_thinking=False`) en el bucle de herramientas.
+Es relevante porque aborda un nicho concreto (inferencia causal formal sobre SCM binarios, grafos causales y declaraciones de independencia) con resultados medidos en benchmarks específicos del dominio, y porque su enfoque de tool calling obligatorio establece una frontera clara entre lo que el modelo sabe hacer con y sin el bucle de herramientas. Soporta inglés y coreano, con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (hereda de Qwen3.5-9B; `qwen3_5_text`) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-9B), ajuste LoRA r=16 fusionado |
 | Parametros totales | 8.953.803.264 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de despliegue con vLLM usa `--max-model-len 8192`) |
-| Tipos de cuantizacion | no disponible (repo en safetensors sin variantes GGUF/AWQ/GPTQ documentadas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (configurado en el ejemplo de vLLM con `--max-model-len 8192`) |
+| Tipos de cuantizacion | no disponible (repo en safetensors sin variantes GGUF/AWQ publicadas) |
 | Idiomas soportados | en, ko |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B, un transformer decoder-only de tipo causal, sobre el que se aplica un ajuste fino supervisado (SFT) con LoRA de rango r=16, posteriormente fusionado en los pesos base. El entrenamiento utiliza trayectorias de llamada a herramientas generadas por los generadores del hvme Gym, en formas superficiales en inglés y coreano. Cada etiqueta de dichas trayectorias es calculada por el motor causal de hvme, de modo que el modelo aprende a producir argumentos correctos (variables, grafo, probabilidades) para las herramientas `causal_engine`, `causal_graph` y `causal_discovery`.
+La arquitectura subyacente es la del modelo Qwen3.5-9B (transformer decoder-only de tipo causal), sobre el que se aplicó un ajuste supervisado (SFT) con LoRA de rango 16. Los pesos LoRA se fusionaron posteriormente en el modelo base, por lo que el repositorio contiene un checkpoint completo de safetensors (17,9 GB) listo para cargar con transformers o servir con vLLM. La etiqueta `qwen3_5_text` en los tags indica la clase de modelo del text stack de Qwen3.5.
 
-Las trayectorias se filtran mediante rejection sampling: solo se conservan aquellas cuyo resultado de herramienta y respuesta final coinciden con el cálculo del motor. La versión v2.19 incorpora trayectorias de superficie de plantilla en coreano (Gym v3.10) sobre la v2.18. No se documenta el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO adicionales.
+El entrenamiento se basa en trayectorias de uso de herramientas verificadas por el motor causal de hvme, generadas con los generadores de hvme Gym en formas de superficie en inglés y coreano. Las trayectorias se sometieron a rejection sampling: solo se conservaron aquellas cuyo resultado de herramienta y respuesta final coincidían con la salida del motor. No se utilizaron ítems de benchmark para el entrenamiento, según declara el autor. La v2.19 incorpora trayectorias de plantilla en coreano (Gym v3.10) sobre la v2.18. No se documentan datos de RLHF ni DPO, ni el número de tokens de entrenamiento, ni la composición completa del dataset más allá de la descripción de Gym.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y coreano.
-- Razonamiento causal formal: interpretación de preguntas sobre SCM binarios, grafos causales y declaraciones de independencia condicional.
-- Tool calling / function calling: emite llamadas estructuradas a `causal_engine`, `causal_graph` y `causal_discovery` definidas en `hvme.lm.tools.TOOLS` y pasadas a través de la plantilla de chat.
-- Razonamiento en varios pasos dentro del bucle de herramientas: el modelo formula la consulta, recibe el resultado del motor y redacta la respuesta final a partir de él.
-- Formalización de variables y probabilidades a partir de texto en lenguaje natural (en y ko).
-- Modo de pensamiento desactivado por defecto en el bucle de herramientas (`enable_thinking=False`).
-- No se documentan capacidades de visión, audio ni generación de código general.
+- Razonamiento causal formal: interpreta preguntas sobre variables, grafos causales, probabilidades, conjuntos de ajuste e independencias condicionales, y las traduce a argumentos de llamada de herramienta.
+- Tool calling estructurado: emite llamadas a las herramientas `causal_engine`, `causal_graph` y `causal_discovery`, definidas en `hvme.lm.tools.TOOLS` y pasadas a través del chat template.
+- Generación de respuesta a partir del resultado del motor: el modelo no calcula, lee la salida del motor y la verbaliza.
+- Multilingüe limitado a inglés y coreano, incluyendo formas de superficie específicas de plantilla en coreano.
+- Modo thinking desactivado por defecto (`enable_thinking=False`) en el flujo de uso documentado.
+- Integración con vLLM mediante cliente HTTP compatible con la API de OpenAI (`endpoints_compatible`).
+- No se documentan capacidades de visión, audio, matemáticas generales ni generación de código más allá del uso de herramientas.
 
 ## Casos de uso
 
-- Análisis causal asistido en investigación: el modelo recibe una pregunta en lenguaje natural sobre un sistema de variables y la traduce a una llamada a `causal_engine` con el grafo y las probabilidades; el motor calcula la cantidad causal y el modelo explica el resultado. Adecuado porque el cálculo queda fuera del modelo y es verificable.
-- Construcción y validación de grafos causales: uso de `causal_graph` para que el modelo proponga la estructura a partir de una descripción textual y el motor la procese, útil en fases exploratorias de modelado.
-- Descubrimiento causal sobre datos: invocación de `causal_discovery` para que el motor ejecute el algoritmo correspondiente y el modelo presente e interprete la salida en inglés o coreano.
-- Docencia y formación en inferencia causal: generación de explicaciones paso a paso de consultas formales (independencias, ajuste de conjuntos, contrafactuales) con la garantía de que la respuesta numérica proviene del motor.
-- Asistentes internos de análisis para equipos de datos en Corea: al soportar coreano y disponer de conjuntos de evaluación en ese idioma, puede integrarse en flujos de trabajo donde las preguntas se formulan en coreano y las respuestas deben ser trazables.
-- Auditoría de supuestos causales: el modelo obliga a explicitar variables y grafo como argumentos de la herramienta, lo que deja un registro estructurado de los supuestos usados en cada consulta, aprovechable en revisión por pares.
-- Integración en pipelines de razonamiento automatizado: despliegue con vLLM y conexión vía `HVME_LM_URL` para servir el modelo como componente de un sistema mayor que orquesta el bucle de herramientas.
+- Análisis causal asistido en investigación: el modelo recibe la descripción de un experimento o conjunto de variables y emite la llamada al motor para calcular efectos causales, ajustes o independencias, devolviendo una explicación en lenguaje natural. Adecuado porque el cálculo queda delegado a un motor determinista y verificable.
+- Construcción y consulta de grafos causales: a partir de una descripción textual de relaciones entre variables, el modelo invoca `causal_graph` para estructurar el grafo y responder consultas de identificabilidad o d-separación.
+- Descubrimiento causal guiado: uso de `causal_discovery` sobre datos descritos por el usuario para proponer estructuras, con el modelo como capa de interpretación de los resultados del motor.
+- Docencia y formación en inferencia causal: el modelo puede explicar paso a paso por qué un conjunto de ajuste es válido o por qué una condición está negada, apoyándose en la salida del motor para no inventar cálculos. Útil en entornos formativos donde se requiere trazabilidad del razonamiento.
+- Evaluación de supuestos en pipelines de análisis: integrado en un flujo de CI o de revisión, el modelo puede verificar que las declaraciones de independencia y los grafos propuestos por un analista son coherentes con el modelo causal especificado, llamando al motor para cada comprobación.
+- Asistencia bilingüe inglés-coreano en contextos analíticos: para equipos que trabajan en coreano y necesitan consultas causales formales, el modelo cubre formas de superficie en coreano aunque con rendimiento inferior al inglés (KoCLadder 0,787 frente a 0,913–0,922 en los mismos ítems en inglés).
+- Prototipado de agentes con tool calling restringido: como ejemplo de agente que solo puede responder a través de una herramienta verificada, sirve para diseñar arquitecturas donde la alucinación numérica debe quedar acotada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, en modo herramienta (tool mode):
+Resultados publicados por el autor en modo herramienta (tool mode):
 
-| Benchmark | hvme-lm-9b | Qwen3.5-9B base sin herramientas |
-|---|---|---|
-| CaLM-lite (45 tareas en inglés × 30) | 0.918 | 0.510 |
-| CauGym (6 conjuntos × 7 tipos × 15) | 0.757 | 0.313 |
-| CLadder 150 | 0.90 | no disponible |
-| Gym (held-out) | 0.998 | no disponible |
-| Corr2Cause (muestra de monitorización) | 0.98 | no disponible |
-| KoCLadder (528, coreano, media de 3 ejecuciones) | 0.787 | no disponible |
-| KoCorr2Cause | 0.976 | no disponible |
-| KMMLU (muestra) | 0.666 | no disponible |
+| Benchmark | hvme-lm-9b |
+|---|---|
+| CaLM-lite (45 tareas en inglés × 30) | 0,918 |
+| CauGym (6 sets × 7 tipos × 15) | 0,757 |
+| CLadder 150 | 0,90 |
+| Gym (held-out) | 0,998 |
+| Corr2Cause (muestra de monitorización) | 0,98 |
+| KoCLadder (528, coreano, media de 3 ejecuciones) | 0,787 |
+| KoCorr2Cause | 0,976 |
+| KMMLU (muestra) | 0,666 |
 
-En KoCLadder, los mismos ítems evaluados en inglés obtienen 0.913–0.922. El autor advierte que ejecuciones de entrenamiento individuales difieren hasta en unos 8 ítems en CLadder 150 y 2 puntos en KMMLU; las diferencias menores se consideran ruido.
+Referencia del modelo base Qwen3.5-9B sin herramientas, según el autor: CaLM-lite 0,510 y CauGym 0,313. En KoCLadder, los mismos ítems evaluados en inglés alcanzan 0,913–0,922, lo que indica una brecha de rendimiento entre idiomas. El autor advierte que ejecuciones de entrenamiento únicas difieren hasta en unos 8 ítems en CLadder 150 y 2 puntos en KMMLU, y que las diferencias menores son ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 8,95 mil millones de parámetros, en fp16/bf16 se requiere aproximadamente 18 GB solo para pesos, más caché KV y overhead. El tamaño del repo (17,9 GB) es coherente con pesos en bf16.
-- Cuantización: no se documentan variantes GGUF, AWQ ni GPTQ; no se puede confirmar el soporte en llama.cpp u Ollama.
-- GPU recomendadas: el ejemplo oficial usa `device="cuda:0"` con `HFProvider`; para vLLM se sirve el directorio con `--max-model-len 8192`. GPUs de 24 GB o más (RTX 4090, A100 40/80 GB, H100) son adecuadas para bf16; no se confirma el ajuste en GPUs de consumo de 16 GB sin cuantización.
-- Opciones de despliegue: `transformers` con `hvme.providers.hf.HFProvider`; vLLM con `vllm serve namuax/hvme-lm-9b --served-model-name hvme-lm-9b --max-model-len 8192` y variables `HVME_LM_URL`, `HVME_LM_NAME`, `HVME_LM`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en precisión completa (BF16): aproximadamente 18 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda un mínimo de 24 GB para contexto corto y 40 GB o más para contexto de 8192 tokens.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para servicio con vLLM y concurrencia; L40S o RTX 6000 Ada (48 GB) como alternativas de gama profesional.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con contexto reducido y batch pequeño; para contexto completo de 8192 tokens conviene cuantización (no publicada en el repo) o GPUs de mayor VRAM.
+- Opciones de despliegue: vLLM (`vllm serve namuax/hvme-lm-9b --served-model-name hvme-lm-9b --max-model-len 8192`) y carga directa con transformers mediante `HFProvider` del paquete hvme. No se documentan variantes GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hvme-lm-9b | 8,95 B | no disponible (ejemplo con 8192) | Razonamiento causal con tool calling sobre motor externo | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9 B (aprox.) | no disponible | Modelo de texto general | Apache-2.0 | Hugging Face |
-| Alternativas especializadas en razonamiento causal formal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| hvme-lm-9b | 8,95 B | 8192 | Razonamiento causal con tool calling obligatorio | Apache-2.0 | Hugging Face (35 descargas) |
+| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
+| Modelos generalistas de ~9 B sin herramientas | ~9 B | variable | Razonamiento causal directo | variable | variable |
 
-La comparación directa más relevante es con el modelo base sin herramientas: en CaLM-lite pasa de 0.510 a 0.918 y en CauGym de 0.313 a 0.757, siempre en modo herramienta. No se dispone de datos de otros modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada para establecer una comparación cuantitativa homogénea; la única referencia directa es el modelo base sin herramientas (CaLM-lite 0,510, CauGym 0,313).
 
 ## Limitaciones y advertencias
 
-- Dependencia crítica del bucle de herramientas: sin el motor causal de hvme, el modelo es un Qwen3.5-9B ajustado y los resultados de la tabla de benchmarks no son aplicables.
-- Entrenamiento sobre preguntas sintéticas y formales (SCM binarios, grafos, independencias); el rendimiento en causalidad de sentido común, causalidad de eventos y explicaciones causales en texto libre es más débil.
-- Los conjuntos de evaluación en coreano son traducciones automáticas: de 74 ítems de KoCLadder fallados solo en coreano, 22 resultaron ser errores o ambigüedades de traducción y 52 errores reales del modelo (condiciones negadas, interpretación de "~에 따라 각각" como conjunto de ajuste, paso de conclusión, bucles de repetición).
-- Variabilidad entre ejecuciones de entrenamiento: hasta ~8 ítems en CLadder 150 y 2 puntos en KMMLU.
-- Solo inglés y coreano; no se documenta soporte de otros idiomas.
-- Riesgo de alucinación en la formalización de variables y grafos si la pregunta es ambigua; el diseño mitiga el cálculo pero no la interpretación previa.
-- No apto para decisiones médicas, legales o de políticas públicas sin revisión humana del grafo y de los supuestos.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo depende del código hvme (también Apache-2.0) para funcionar según lo documentado.
-- Sin variantes cuantizadas publicadas, lo que limita el despliegue en hardware de gama baja.
+- Dependencia crítica del bucle de herramientas: sin el motor causal de hvme, el modelo es un Qwen3.5 ajustado y los resultados de los benchmarks no aplican.
+- Entrenamiento sobre preguntas sintéticas y formales (SCM binarios, grafos causales, declaraciones de independencia); la causalidad de sentido común y la causalidad de eventos son más débiles.
+- Los conjuntos de evaluación en coreano son traducciones automáticas; una revisión de 74 ítems de KoCLadder fallados solo en coreano detectó 22 errores o ambigüedades de traducción y 52 fallos por mala lectura del coreano correcto (condiciones negadas, "~에 따라 각각" interpretado como conjunto de ajuste, paso de conclusión, bucles de repetición).
+- Variabilidad entre ejecuciones de entrenamiento: hasta ~8 ítems en CLadder 150 y 2 puntos en KMMLU; diferencias menores son ruido.
+- Riesgo de alucinación en la verbalización del resultado del motor si el modelo no recibe la salida de la herramienta o la malinterpreta.
+- No apto para decisiones médicas, legales o de políticas sin revisión humana del grafo y de los supuestos.
+- Idiomas limitados a inglés y coreano; no se documenta soporte de castellano.
+- No se publican variantes cuantizadas, por lo que el despliegue en GPUs de consumo queda condicionado a cuantización manual.
 
 ## Enlaces
 
@@ -100,3 +99,4 @@ La comparación directa más relevante es con el modelo base sin herramientas: e
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Repositorio del toolkit hvme: https://github.com/namuax/hvme
 - Documentación de herramientas del LM: https://github.com/namuax/hvme/blob/main/docs/tools.md
+- Paquete PyPI: `hvme[hf]` y `hvme[vllm]`

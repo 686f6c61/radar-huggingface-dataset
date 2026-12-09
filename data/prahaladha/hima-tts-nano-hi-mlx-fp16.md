@@ -2,98 +2,96 @@
 
 ## Resumen
 
-hima-tts-nano-hi-mlx-fp16 es la conversión a MLX en precisión float16 del modelo de síntesis de voz en hindi hima-tts-nano-hi, desarrollado por el usuario Prahaladha. Se trata de un modelo TTS de tan solo 62 millones de parámetros (61.854.849 exactos según los pesos safetensors) que genera audio a 24 kHz y está pensado para ejecutarse en local sobre la GPU de un Mac con Apple Silicon, sin necesidad de PyTorch en el momento de la inferencia.
+hima-tts-nano-hi-mlx-fp16 es la conversion a MLX en float16 de hima-tts-nano-hi, un modelo de sintesis de voz (text-to-speech) para hindi desarrollado por el usuario Prahaladha. Con 61.854.849 parametros (aproximadamente 62 millones), es un modelo compacto disenado para generar audio de forma rapida en la GPU de equipos Mac con Apple silicon, sin necesidad de PyTorch en tiempo de inferencia. El modelo base esta entrenado para hindi (con soporte declarado tambien para ingles) e incluye seis voces integradas: Meera, Sneha, Nandini (femeninas) y Siddharth, Ishaan, Nikhil (masculinas).
 
-El modelo base es un TTS en hindi con seis voces integradas (Meera, Sneha, Nandini, Siddharth, Ishaan y Nikhil) y capacidad de clonar voces a partir de una grabación mediante el repositorio original en PyTorch. Esta variante MLX mantiene las mismas voces y la misma calidad sonora que el modelo original, pero reescribe la ruta de inferencia para aprovechar Metal, lo que según el autor multiplica por más de cuatro la velocidad respecto a la ejecución en CPU con PyTorch.
+La relevancia de esta version radica en su rendimiento en hardware de consumo: segun la model card, alcanza 29 veces tiempo real procesando un texto cada vez y 70 veces tiempo real con `say_many` sobre 48 textos simultaneos en un Apple M4 Pro, frente a 6 veces tiempo real del modelo original en PyTorch sobre CPU. El modelo produce audio float32 a 24 kHz y permite clonar voces a partir de una grabacion, aunque ese proceso requiere el repositorio principal basado en PyTorch.
 
-Su relevancia actual es práctica: demuestra que un modelo TTS de tamaño "nano" puede ofrecer velocidades de 29x tiempo real en un único texto y hasta 70x en lotes sobre un Apple M4 Pro, lo que lo hace apto para generación de audio por lotes, doblaje o prototipado de asistentes de voz en hindi sin depender de servicios en la nube.
+Se trata de un modelo de nicho, con 36 descargas y sin likes en el momento de la consulta, orientado a desarrolladores que necesiten TTS en hindi de baja latencia sobre Mac. La licencia es "other", lo que obliga a revisar los terminos del modelo base antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS neuronal; pesos en MLX float16) |
-| Parametros totales | 61.854.849 (~62 M) |
+| Arquitectura | no disponible (modelo TTS con codec de audio separado; detalles de la arquitectura no especificados) |
+| Parametros totales | 61.854.849 (aproximadamente 62 M) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16 (esta version); existe variante de 8 bits en el mismo perfil de autor |
+| Tipos de cuantizacion | float16 (esta version); existe una version de 8 bits del mismo autor |
 | Idiomas soportados | hindi (hi), ingles (en) |
-| Licencia | other (licencia personalizada, ver repositorio) |
-| Formato de pesos | safetensors (MLX), mas codec.safetensors, voces en safetensors y tokenizer.model |
+| Licencia | other |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base (no se especifica si es un transformer autorregresivo sobre tokens de audio, un modelo tipo VITS, un difusor o una arquitectura híbrida con codec neural). Lo que sí se documenta es la estructura de artefactos: un `model.safetensors` con el modelo en float16, un `voices/model.safetensors` ajustado para las seis voces integradas, un `codec.safetensors` que convierte la salida del modelo en audio y un tokenizador de texto (`tokenizer.model`) junto con `config.yaml` para los parámetros de muestreo.
+La informacion disponible no detalla la arquitectura interna del modelo mas alla de que se compone de un modelo principal (`model.safetensors`), una variante ajustada para las seis voces (`voices/model.safetensors`) y un codec que convierte la salida del modelo en audio (`codec.safetensors`). El repositorio incluye tambien un tokenizador de texto (`tokenizer.model`), un fichero de configuracion (`config.yaml`) con ajustes de muestreo y un modulo `text/` que normaliza numeros, fechas y cantidades a palabras. El modelo es una conversion del original hima-tts-nano-hi, por lo que conserva sus voces y su calidad de sonido; no se aportan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-Tampoco se han publicado datos sobre el volumen de entrenamiento, la composición del corpus, ni si hubo etapas de RLHF o ajuste por preferencias; en un modelo TTS de este tamaño lo habitual sería entrenamiento supervisado sobre pares texto-audio, pero no hay confirmación en la información proporcionada. La innovación técnica destacable de esta variante concreta es la conversión a MLX float16 para ejecución nativa en Apple Silicon, con un módulo Python propio (`hima_mlx`) que expone `say`, `say_many` y `save`, y un preprocesador de texto (`text/`) que normaliza números, fechas y cantidades a palabras antes de la síntesis.
+La innovacion principal de esta version es la conversion a MLX float16 para ejecucion nativa en Apple silicon, que elimina la dependencia de PyTorch en inferencia y multiplica el rendimiento respecto a la ejecucion en CPU. El modelo admite control de semilla (`seed=`) para obtener tomas reproducibles y permite guardar voces aleatorias que resulten agradables para reutilizarlas.
 
 ## Capacidades
 
-- Síntesis de voz en hindi a partir de texto, con salida en audio float32 a 24 kHz.
-- Seis voces integradas: tres femeninas (Meera, Sneha, Nandini) y tres masculinas (Siddharth, Ishaan, Nikhil).
-- Generación de una voz aleatoria si no se especifica ninguna, con control mediante semilla (`seed=`) para reproducir la misma toma.
-- Clonación de voz a partir de una grabación (`--from me.wav`), aunque este paso requiere el repositorio base en PyTorch.
-- Síntesis por lotes mediante `say_many`, con un rendimiento agregado muy superior al procesamiento individual.
-- Normalización de texto para números, fechas y cantidades (carpeta `text/`).
-- Soporte declarado de hindi e inglés en las etiquetas del modelo, si bien la documentación se centra en la síntesis en hindi.
-- No se documenta soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- Sintesis de voz en hindi a partir de texto, con salida float32 a 24 kHz.
+- Seis voces integradas con nombre propio (tres femeninas y tres masculinas); si se omite la voz, se genera una voz aleatoria nueva.
+- Generacion por lotes mediante `say_many`, que procesa varios textos a la vez con una mejora sustancial de throughput.
+- Control de reproducibilidad mediante semilla para obtener siempre la misma toma.
+- Clonacion de voz a partir de una grabacion de audio (requiere el repositorio base en PyTorch para extraer el fichero de voz).
+- Guardado de voces aleatorias como ficheros safetensors reutilizables.
+- Normalizacion de numeros, fechas y cantidades a palabras antes de la sintesis.
+- Ejecucion en GPU de Apple silicon mediante MLX, sin PyTorch en inferencia.
+- Soporte declarado de ingles, aunque la model card se centra en hindi y no detalla el alcance real de esa capacidad.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, por tratarse de un modelo TTS.
 
 ## Casos de uso
 
-- Generación por lotes de locuciones en hindi: con `say_many` y 48 textos simultáneos el autor reporta 70x tiempo real en un M4 Pro, lo que permite producir horas de audio en minutos para catálogos, audiolibros o contenido formativo.
-- Doblaje y localización de vídeo al hindi: la velocidad de 29x tiempo real en un solo texto permite generar pistas de voz alineadas con guiones segmentados sin esperas perceptibles.
-- Prototipado de asistentes de voz locales: al no requerir PyTorch ni conexión a la nube, se puede integrar en una app de escritorio para Mac que responda en hindi con baja latencia.
-- Accesibilidad y lectura de textos: conversión de documentos o noticias en hindi a audio para usuarios con discapacidad visual, aprovechando la normalización de números y fechas.
-- Pruebas A/B de voces en productos: las seis voces integradas y la generación aleatoria con semilla permiten comparar timbres rápidamente antes de fijar una voz de marca.
-- Investigación en TTS de bajo coste: con 62 M de parámetros y un repo de 0,3 GB, sirve como línea base reproducible para experimentos de conversión de modelos (MLX frente a ONNX o PyTorch) y de cuantización a 8 bits.
-- Contenido educativo bilingüe hindi-inglés: frases mixtas como las del ejemplo de la model card (hindi con términos en inglés) son un caso realista para material docente.
+- Lectura de articulos y noticias en hindi: el modelo convierte texto en audio a 24 kHz con una velocidad de 29 veces tiempo real en un M4 Pro, adecuado para generar versiones habladas de contenido editorial de forma casi instantanea.
+- Audiolibros y contenido largo por lotes: con `say_many` y 70 veces tiempo real sobre 48 textos, se puede procesar un manuscrito completo en una sola pasada manteniendo una voz consistente por capitulo.
+- Asistentes de voz para aplicaciones en hindi: la baja latencia y la ausencia de PyTorch permiten integrar el modelo en una app de escritorio para Mac que responda hablando en tiempo real.
+- Accesibilidad: conversion de texto a voz para usuarios con discapacidad visual que consuman contenido en hindi, con seis voces para adaptar el tono al contexto.
+- Localizacion de contenido multimedia: generacion de pistas de voz en hindi para videos o cursos, eligiendo entre voces masculinas y femeninas segun el publico objetivo.
+- Prototipado de interfaces conversacionales: la clonacion de voz y las semillas reproducibles permiten crear demos con una voz de marca concreta sin depender de servicios en la nube.
+- Pruebas de doblaje y previsualizacion: generar borradores de audio en hindi para validar guiones antes de contratar locutores profesionales.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia |
-|---|---|---|
-| Velocidad, un texto a la vez | 29x tiempo real | Apple M4 Pro (MLX fp16) |
-| Velocidad, lote de 48 textos (`say_many`) | 70x tiempo real | Apple M4 Pro (MLX fp16) |
-| Velocidad en CPU con PyTorch | 6x tiempo real | Misma máquina, modelo base |
-| Tasa de error de lectura de letras | 2,1 % | 12 frases de prueba (menor es mejor) |
-| Tasa de error de lectura de letras | 1,2 % | Referencia float32 ONNX (menor es mejor) |
+La model card no publica resultados de benchmarks estandar (MOS, WER u otros). El unico dato de rendimiento disponible es la velocidad de inferencia:
 
-No se han publicado resultados de benchmarks estándar (MOS, WER sobre corpus públicos, MCD) en la información disponible. Los únicos datos cuantitativos son los de velocidad y la tasa de error de lectura de letras proporcionados por el autor.
+| Metrica | hima-tts-nano-hi-mlx-fp16 (M4 Pro) | hima-tts-nano-hi en PyTorch (CPU) |
+|---|---|---|
+| Velocidad, un texto cada vez | 29x tiempo real | 6x tiempo real |
+| Velocidad, `say_many` con 48 textos | 70x tiempo real | no disponible |
+
+Para la precision de lectura, la model card remite a la seccion "How well it reads" del repositorio base, medida sobre 1.202 frases, pero no se incluyen esos numeros en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: al tratarse de 62 M de parámetros en float16, el peso ronda los 124 MB, más el codec y las voces; el repo completo ocupa 0,3 GB, por lo que cabe holgadamente en cualquier Mac con Apple Silicon.
-- GPU recomendadas: Apple Silicon con soporte Metal; el autor cita un M4 Pro como referencia de rendimiento. No se documenta ejecución en GPU NVIDIA para esta variante MLX.
-- GPU de consumo: sí, cualquier chip de la familia M1 o superior debería poder ejecutarlo; no hay datos de rendimiento publicados para M1, M2 o M3.
-- Despliegue: librería `mlx` con el módulo `hima_mlx` incluido en el repo; instalación vía `huggingface_hub` y `requirements.txt`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: 29x tiempo real en un texto y 70x en lotes de 48 según el autor; la latencia por petición individual no se especifica.
+- VRAM estimada: al tratarse de un modelo de 62 M de parametros en float16, los pesos ocupan aproximadamente 124 MB, y el repositorio completo pesa 0,3 GB; la memoria unificada necesaria es del orden de unos pocos cientos de MB incluyendo el codec y el runtime de MLX.
+- GPU recomendadas: GPU de Apple silicon mediante MLX; la model card cita un Apple M4 Pro como referencia de rendimiento.
+- Cabe en cualquier Mac con Apple silicon; no esta pensado para GPU NVIDIA ni para ejecucion CUDA.
+- Opciones de despliegue: libreria MLX con el paquete `hima_mlx` incluido en el repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 29x tiempo real en inferencia individual y 70x con lotes de 48 textos en un M4 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato/ejecucion | Licencia | Notas |
-|---|---|---|---|---|---|
-| hima-tts-nano-hi-mlx-fp16 | ~62 M | hi, en | MLX float16 (Apple Silicon) | other | 29x-70x tiempo real en M4 Pro |
-| hima-tts-nano-hi (base) | ~62 M | hi, en | PyTorch, con variantes ONNX y MLX | other | Modelo original, permite clonar voces |
-| hima-tts-nano-hi-mlx-8bit | ~62 M | hi, en | MLX 8 bits | other | Variante cuantizada del mismo autor |
-| Alternativas TTS multilingues de gran tamano (p. ej. familia XTTS) | cientos de M a miles de M | multilingue | PyTorch/ONNX | varía | No disponible en la informacion proporcionada para comparacion directa |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. Como referencia cualitativa, esta version se distingue de su modelo base hima-tts-nano-hi por el backend (MLX frente a PyTorch) y por el rendimiento en Apple silicon, y existe ademas una version de 8 bits del mismo autor con menor huella de memoria.
 
-No se dispone de datos de benchmarks comparativos frente a otros sistemas TTS en la información proporcionada, por lo que la comparación se limita a parámetros, idiomas, formato y licencia.
+| Modelo | Parametros | Contexto | Licencia | Backend |
+|---|---|---|---|---|
+| hima-tts-nano-hi-mlx-fp16 | 62 M | no disponible | other | MLX (float16) |
+| hima-tts-nano-hi-mlx-8bit | no disponible | no disponible | other | MLX (8 bits) |
+| hima-tts-nano-hi | 62 M | no disponible | other | PyTorch |
 
 ## Limitaciones y advertencias
 
-- Cobertura lingüística limitada: el modelo está orientado al hindi; el inglés aparece en las etiquetas, pero no se documenta su calidad de síntesis.
-- Licencia "other": es una licencia personalizada y no se detallan sus términos en la información disponible; es imprescindible revisar el repositorio antes de cualquier uso comercial.
-- Dependencia de Apple Silicon: la variante MLX no está pensada para GPU NVIDIA ni para servidores x86 convencionales; para esos entornos habría que usar el modelo base en PyTorch u ONNX.
-- La clonación de voz requiere el repositorio base en PyTorch, lo que rompe la promesa de "sin PyTorch" para ese flujo concreto.
-- Riesgo de pronunciación incorrecta: el propio autor reporta un 2,1 % de errores en la lectura de letras sobre 12 frases de prueba, superior al 1,2 % de la referencia ONNX en float32.
-- No hay información publicada sobre sesgos de género, acento o dialecto en las seis voces integradas, ni sobre el comportamiento con texto code-mixed más allá del ejemplo de la model card.
-- Ausencia de benchmarks estándar de calidad (MOS, WER sobre corpus públicos): la evaluación cualitativa queda en manos del usuario.
-- Modelo con muy poca tracción (18 descargas, 0 likes en el momento de la consulta) y sin garantías de mantenimiento; conviene fijar la versión descargada.
-- No se documentan límites de longitud de texto por petición ni el comportamiento en entradas muy largas.
+- La licencia es "other": es imprescindible revisar los terminos del modelo base hima-tts-nano-hi antes de cualquier uso comercial.
+- El modelo esta orientado al hindi; el soporte de ingles se declara pero no se detalla su calidad ni su alcance.
+- No se publican metricas objetivas de calidad de sintesis (MOS, WER) en esta ficha; la model card remite a la seccion correspondiente del repositorio base.
+- La clonacion de voz requiere ejecutar el repositorio base con PyTorch, lo que rompe la promesa de "sin PyTorch" para ese flujo concreto.
+- La clonacion de voces plantea riesgos de suplantacion y uso indebido; conviene aplicar controles de consentimiento en cualquier producto.
+- Dependencia exclusiva de Apple silicon y MLX: no es desplegable en GPU NVIDIA ni en entornos CUDA.
+- Proyecto de nicho con muy poca adopcion (36 descargas, 0 likes) y sin garantias de mantenimiento a largo plazo.
+- No se documentan sesgos especificos del modelo; al ser un TTS entrenado previsiblemente con datos de habla, puede reproducir sesgos de acento, genero o registro presentes en el corpus original.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/Prahaladha/hima-tts-nano-hi-mlx-fp16
+- Modelo en Hugging Face: https://huggingface.co/Prahaladha/hima-tts-nano-hi-mlx-fp16
 - Modelo base: https://huggingface.co/Prahaladha/hima-tts-nano-hi
-- Variante 8 bits: https://huggingface.co/Prahaladha/hima-tts-nano-hi-mlx-8bit
-- Perfil del autor: https://huggingface.co/Prahaladha
+- Version de 8 bits: https://huggingface.co/Prahaladha/hima-tts-nano-hi-mlx-8bit

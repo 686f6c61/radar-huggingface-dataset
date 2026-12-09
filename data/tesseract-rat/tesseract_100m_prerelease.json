@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "tesseract-rat/tesseract_100M_prerelease",
+  "slug": "tesseract-rat-tesseract_100m_prerelease",
+  "author": "tesseract-rat",
+  "url": "https://huggingface.co/tesseract-rat/tesseract_100M_prerelease",
+  "created_at": "2026-12-08T23:22:18.000Z",
+  "updated_at": "2026-12-08T23:25:44.000Z",
+  "license": "tessa-research-preview",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "llama.cpp",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "tesseract",
+    "tessa",
+    "android",
+    "on-device",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 104732928,
+  "parameters_human": "104.7M",
+  "storage_bytes": 194647232,
+  "storage_human": "195 MB",
+  "context_length": 2048,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tesseract OCR — Moteur OCR Open Source Gratuit (Téléchargement)",
+      "url": "https://tesseractocr.org/fr/",
+      "snippet": "Tesseract est le moteur OCR gratuit et open source qui extrait le texte d'images et de PDF numérisés dans plus de 100 langues, …"
+    },
+    {
+      "title": "Tesseract OCR — Free Open Source OCR Engine (Download)",
+      "url": "https://tesseractocr.org/",
+      "snippet": "Tesseract is the free, open-source OCR engine for extracting text from images and scanned PDFs in 100+ languages, fully offline. …"
+    },
+    {
+      "title": "GitHub - tesseract-ocr/tesseract: Tesseract Open Source OCR Engine ...",
+      "url": "https://github.com/tesseract-ocr/tesseract",
+      "snippet": "Tesseract has unicode (UTF-8) support, and can recognize more than 100 languages \"out of the box\". Tesseract supports various …"
+    },
+    {
+      "title": "Tesseract — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tesseract",
+      "snippet": "En géométrie, le tesseract, appelé aussi 4-hypercube ou encore 8-cellules ou octachore, est l'analogue quadridimensionnel du cube …"
+    },
+    {
+      "title": "Tesseract - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tesseract",
+      "snippet": "The tesseract is one of the six convex regular 4-polytopes. The tesseract is also called an 8-cell, C8, (regular) octachoron, or cubic …"
+    }
+  ]
+}

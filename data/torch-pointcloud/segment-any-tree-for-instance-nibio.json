@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "torch-pointcloud/segment-any-tree.for-instance.nibio",
+  "slug": "torch-pointcloud-segment-any-tree-for-instance-nibio",
+  "author": "torch-pointcloud",
+  "url": "https://huggingface.co/torch-pointcloud/segment-any-tree.for-instance.nibio",
+  "created_at": "2026-12-09T02:22:39.000Z",
+  "updated_at": "2026-12-09T02:22:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "torch-pointcloud",
+  "languages": [],
+  "tags": [
+    "torch-pointcloud",
+    "safetensors",
+    "point-cloud",
+    "3d",
+    "pytorch",
+    "forainet",
+    "instance-segmentation",
+    "dataset:for-instance",
+    "arxiv:2401.15739",
+    "arxiv:2309.01279",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11360443,
+  "parameters_human": "11.4M",
+  "storage_bytes": 45517676,
+  "storage_human": "46 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FOR-instance",
+      "metric": "F1",
+      "value": 78.51
+    },
+    {
+      "task": null,
+      "dataset": "FOR-instance",
+      "metric": "precision",
+      "value": 75.79
+    },
+    {
+      "task": null,
+      "dataset": "FOR-instance",
+      "metric": "recall",
+      "value": 81.42
+    },
+    {
+      "task": null,
+      "dataset": "FOR-instance",
+      "metric": "MUCov",
+      "value": 78.54
+    },
+    {
+      "task": null,
+      "dataset": "FOR-instance",
+      "metric": "mIoU",
+      "value": 99.44
+    }
+  ],
+  "sources": []
+}

@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "10 disadvantages of microservices you’ll need to overcome",
-      "url": "https://www.theserverside.com/answer/What-are-some-of-the-disadvantages-of-microservices",
-      "snippet": "Feb 4, 2026 · There’s an industrywide push to disassemble monolithic architectures, but before you do, be aware of these important …"
-    },
-    {
-      "title": "11 real benefits of microservices - TheServerSide",
-      "url": "https://www.theserverside.com/answer/What-are-some-benefits-of-a-microservices-architecture",
-      "snippet": "Mar 5, 2025 · Real, tangible benefits come to organizations that build microservices. Here are 11 key benefits that microservices …"
-    },
-    {
-      "title": "10 microservices quiz questions to test your knowledge",
-      "url": "https://www.theserverside.com/quiz/10-microservices-quiz-questions-to-test-your-knowledge",
-      "snippet": "Jan 19, 2026 · Outside of some basic microservices knowledge, a prospective candidate should have tangible examples of how to …"
-    },
-    {
-      "title": "What makes an effective microservices logging strategy?",
-      "url": "https://www.theserverside.com/answer/What-makes-an-effective-microservices-logging-strategy",
-      "snippet": "Dec 9, 2022 · A microservices logging strategy can play a significant role in how an architecture manages application deployment. …"
-    },
-    {
-      "title": "Synchronous vs. asynchronous microservices communication patterns",
-      "url": "https://www.theserverside.com/answer/Synchronous-vs-asynchronous-microservices-communication-patterns",
-      "snippet": "Feb 19, 2026 · What do developers need to know about microservices communication patterns? Learn the basics that define …"
-    }
-  ]
+  "sources": []
 }

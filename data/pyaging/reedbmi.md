@@ -2,72 +2,86 @@
 
 ## Resumen
 
-`reedbmi` es un reloj epigenético desarrollado por el grupo `pyaging` que calcula una puntuación ponderada de metilación de ADN en sangre asociada al índice de masa corporal (BMI). Se basa en los efectos estimados de estudios de asociación de epigenoma completo (EWAS) publicados y fue evaluado en la cohorte ARIES, que abarca el curso de vida. El modelo no es una red neuronal ni un transformador, sino una agregación lineal de valores de metilación en sitios CpG específicos, con coeficientes derivados de la literatura. Su relevancia radica en proporcionar un biomarcador epigenético del BMI concurrente, útil en estudios epidemiológicos y de biología del envejecimiento, aunque no ofrece una predicción calibrada en kilogramos.
+reedbmi es un biomarcador epigenético que estima un score de metilación asociado al índice de masa corporal (IMC), no una predicción calibrada en kilogramos. Lo desarrolla el ecosistema pyaging a partir de los coeficientes publicados en el estudio de Reed et al. (2020) sobre asociación entre metilación del ADN y BMI, y se distribuye como un objeto utilizable directamente con la librería pyaging.
 
-El modelo está pensado para ser usado con la librería `pyaging`, que permite calcular esta puntuación directamente sobre matrices de metilación (por ejemplo, de arrays Illumina). Es una herramienta de investigación, no un producto clínico, y su licencia BSD-3-Clause facilita su integración en proyectos académicos y comerciales con atribución adecuada. Publicado originalmente en 2020 por Reed et al., representa un enfoque de "reloj" basado en metilación que complementa otros relojes de envejecimiento al centrarse en un rasgo metabólico específico.
+Técnicamente no es una red neuronal ni un transformer: es una agregación ponderada de valores de metilación en sitios CpG concretos, derivada de un EWAS (estudio de asociación de epigenoma completo) publicado. Se aplica sobre datos de metilación de sangre completa y sangre de cordón en Homo sapiens, y su interés actual reside en la reproducibilidad de los relojes epigenéticos y en la disponibilidad de implementaciones estandarizadas dentro de pipelines de análisis de envejecimiento y rasgos metabólicos.
+
+El modelo es relevante para investigadores que necesitan replicar un score publicado sin reimplementar los coeficientes, y para quienes comparan múltiples relojes epigenéticos dentro de un mismo framework. No debe confundirse con un modelo predictivo clínico: la propia model card advierte que mide asociación con el IMC concurrente, no predicción calibrada.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Agregación ponderada de metilación (score lineal) |
-| Parametros totales | No disponible (coeficientes por CpG, número no especificado) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (se distribuye a través de `pyaging` como parte de su catálogo de relojes) |
+| Arquitectura | Agregación ponderada de metilación (weighted methylation aggregation) |
+| Parámetros totales | no disponible (no es un modelo neuronal; los pesos son coeficientes por CpG) |
+| Parámetros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantización | no aplica |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | MIT (software pyaging); los pesos retienen los términos de los autores originales |
+| Formato de pesos | no disponible (objeto consumible por la librería pyaging) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una puntuación de metilación ponderada, construida a partir de los coeficientes de regresión de un EWAS de BMI en sangre. Cada sitio CpG incluido recibe un peso que refleja su asociación con el BMI en los estudios originales. La puntuación final se calcula como la suma ponderada de los niveles de metilación (beta-values) en esos sitios. No hay un entrenamiento de red neuronal ni un proceso de optimización con backpropagation; los pesos provienen de meta-análisis o de estudios de asociación publicados.
+El modelo no emplea una arquitectura de aprendizaje profundo. Consiste en una suma ponderada de niveles de metilación en sitios CpG, donde los pesos provienen de las estimaciones de efecto publicadas en el EWAS de Reed et al. (2020) sobre asociación entre metilación de ADN en sangre y BMI. La construcción del score sigue el paradigma clásico de los relojes epigenéticos: selección de CpGs informativos, estimación de coeficientes en una cohorte de descubrimiento y agregación lineal para producir un valor escalar por muestra.
 
-La evaluación se realizó en la cohorte ARIES, que incluye muestras de sangre de diferentes edades (desde el nacimiento hasta la adultez). El modelo fue diseñado para ser un biomarcador del BMI concurrente, no una predicción causal ni un estimador calibrado. No se reportan detalles sobre el número exacto de CpGs ni sobre el procedimiento de selección de los mismos en la información disponible.
+La evaluación reportada se realizó a lo largo del ciclo vital en la cohorte ARIES. No hay información disponible sobre número de tokens de entrenamiento (no aplica), composición del dataset ni uso de RLHF/DPO, al no tratarse de un modelo generativo. La innovación técnica es la estandarización del score dentro de pyaging, lo que permite aplicarlo de forma reproducible junto a otros relojes del catálogo.
 
 ## Capacidades
 
-- Calcula una puntuación de metilación asociada al BMI en sangre total y sangre de cordón umbilical.
-- Proporciona un valor numérico que refleja la carga epigenética relacionada con el BMI, útil como variable continua en análisis estadísticos.
-- Se integra con el ecosistema `pyaging`, permitiendo su uso junto con otros relojes de envejecimiento y biomarcadores.
-- No tiene capacidades de generación de texto, razonamiento, tool calling, ni soporte para agentes.
-- No es multilingüe ni maneja datos no epigenéticos.
+- Cálculo de un score de metilación asociado al IMC a partir de datos de metilación de ADN.
+- Aplicable a sangre completa y sangre de cordón en Homo sapiens.
+- Integración directa con la librería pyaging mediante `pya.pred.predict_age(adata, ["reedbmi"])`.
+- Compatible con flujos de trabajo sobre objetos AnnData, habituales en análisis de datos ómicos en Python.
+- Permite comparación con otros relojes epigenéticos del catálogo de pyaging dentro del mismo pipeline.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Estudios epidemiológicos de asociación entre metilación y obesidad: permite ajustar por el BMI epigenético en modelos de regresión para aislar efectos de otras variables.
-- Análisis de mediación en cohortes longitudinales: se puede usar como variable intermedia entre exposiciones tempranas y resultados metabólicos posteriores.
-- Control de confusores en estudios de metilación de enfermedades cardiometabólicas: al incluir la puntuación `reedbmi` como covariable, se reduce el sesgo por el estado de BMI.
-- Validación de relojes de envejecimiento: comparar la puntuación de BMI con relojes como Horvath o PhenoAge para explorar la interacción entre envejecimiento y metabolismo.
-- Investigación en biología del desarrollo: dado que se aplica a sangre de cordón, puede estudiar la huella epigenética del BMI materno o fetal.
-- Desarrollo de biomarcadores compuestos: combinar `reedbmi` con otros scores para construir paneles predictivos de riesgo metabólico en investigación traslacional.
+- Replicación de estudios de asociación epigenética: investigadores que quieran reproducir el score de Reed et al. (2020) sin reimplementar los coeficientes pueden cargarlo desde pyaging y aplicarlo a sus matrices de metilación.
+- Análisis de envejecimiento y rasgos metabólicos: el score puede incluirse como covariable en modelos que estudien la relación entre metilación, edad biológica e IMC en cohortes de sangre completa.
+- Comparación de relojes epigenéticos: al estar integrado en el catálogo de pyaging, permite ejecutar reedbmi junto a otros scores y analizar correlaciones o discrepancias entre ellos.
+- Estudios de ciclo vital: la evaluación en la cohorte ARIES lo hace adecuado para análisis longitudinales que cubran distintas etapas de la vida.
+- Control de calidad en pipelines ómicos: sirve como score de referencia para detectar anomalías en matrices de metilación antes de análisis downstream.
+- Docencia y formación en epigenética computacional: su simplicidad (agregación lineal ponderada) lo convierte en un ejemplo didáctico de construcción de un score epigenético a partir de un EWAS publicado.
+- Análisis de sangre de cordón: es uno de los pocos scores del catálogo aplicable a muestras de cordón, útil en estudios de programación fetal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El modelo fue evaluado en la cohorte ARIES, pero no se proporcionan métricas numéricas (correlación, AUC, etc.) en la model card. Se recomienda consultar el artículo original para detalles de validación.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: la puntuación se calcula con operaciones lineales sobre matrices de metilación, ejecutables en CPU estándar.
-- Memoria RAM: dependiente del tamaño del dataset de metilación (típicamente matrices de miles de muestras por cientos de miles de CpGs); se recomienda al menos 8 GB para manejar arrays completos de Illumina 450K o EPIC.
-- No hay requisitos específicos de tarjetas gráficas ni de despliegue en servidores de inferencia.
-- La integración con `pyaging` se realiza en Python, sin necesidad de contenedores especiales ni servicios de inferencia como vLLM u Ollama.
+- No requiere GPU: es una agregación lineal sobre matrices de metilación, ejecutable en CPU.
+- El cuello de botella es la memoria para cargar la matriz de metilación (típicamente cientos de miles de CpGs por muestra), no el modelo en sí.
+- Cabe en cualquier equipo de consumo; no se necesita A100, H100 ni RTX 4090.
+- Despliegue mediante Python con la librería pyaging sobre objetos AnnData; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles; dependen del tamaño de la matriz de entrada y del hardware, no del modelo.
 
 ## Comparativa con modelos similares
 
-Existen otros relojes epigenéticos que estiman el BMI o rasgos metabólicos, como el "BMI methylation score" de Wahl et al. (2017) o el "epigenetic BMI" de algunos estudios. Sin embargo, no se dispone de una comparación directa en la información proporcionada. La principal diferencia es que `reedbmi` se basa en efectos EWAS publicados y está optimizado para sangre, mientras que otros pueden usar enfoques de machine learning o incluir tejidos adicionales. No se proporcionan datos comparativos de rendimiento.
+| Modelo | Tipo | Tejido | Año | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| reedbmi | Agregación ponderada de metilación (BMI) | Sangre completa, cordón | 2020 | MIT (software); pesos con términos de los autores | pyaging |
+| Otros relojes de pyaging | Agregación ponderada de metilación (edad) | Variable según reloj | Variable | Variable | pyaging |
+| Relojes epigenéticos clásicos (p. ej. Horvath, Hannum) | Agregación ponderada de metilación (edad) | Múltiples tejidos | 2013 | Sujeta a términos originales | Implementaciones diversas |
+
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un biomarcador asociado al BMI concurrente, no una predicción calibrada en kilogramos; su interpretación debe ser cautelosa en contextos clínicos.
-- Los coeficientes provienen de estudios EWAS que pueden tener sesgos poblacionales (principalmente europeos) y no generalizar a otras etnias.
-- Solo validado en sangre total y sangre de cordón; su uso en otros tejidos requiere precaución.
-- No hay información sobre la estabilidad de la puntuación a lo largo del tiempo ni sobre su respuesta a intervenciones (pérdida de peso, ejercicio).
-- La licencia BSD-3-Clause permite uso comercial, pero se debe citar el trabajo original.
-- No se especifican los CpGs incluidos ni los pesos, lo que limita la reproducibilidad independiente fuera del paquete `pyaging`.
+- No es un predictor calibrado de IMC en kilogramos: mide asociación con el IMC concurrente, según advierte la propia model card.
+- Solo validado en sangre completa y sangre de cordón; su aplicación a otros tejidos no está respaldada por la documentación.
+- Específico de Homo sapiens; no aplicable a otras especies.
+- Requiere datos de metilación de ADN procesados de forma compatible con pyaging; no acepta texto ni otras modalidades.
+- Los pesos retienen los términos de los autores originales; la licencia MIT de pyaging no relicencia los coeficientes, por lo que el uso comercial debe revisarse con la publicación original.
+- Riesgo de malinterpretación clínica: un score elevado no implica diagnóstico de obesidad ni sustituye a medidas antropométricas.
+- Sin datos publicados de benchmarks en la información disponible, por lo que no es posible cuantificar su rendimiento frente a alternativas.
+- Sesgos poblacionales no documentados en la información proporcionada; la composición de la cohorte ARIES condiciona la generalización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pyaging/reedbmi
-- Documentación de pyaging (catálogo de relojes): https://pyaging.readthedocs.io
-- Artículo original: Reed, Z. E., et al. "The association of DNA methylation with body mass index: distinguishing between predictors and biomarkers." Clinical Epigenetics 12 (2020): 50. DOI: https://doi.org/10.1186/s13148-020-00841-5
+- Modelo en Hugging Face: https://huggingface.co/pyaging/reedbmi
+- Catálogo de relojes pyaging: https://pyaging.readthedocs.io
+- Publicación de referencia: https://doi.org/10.1186/s13148-020-00841-5

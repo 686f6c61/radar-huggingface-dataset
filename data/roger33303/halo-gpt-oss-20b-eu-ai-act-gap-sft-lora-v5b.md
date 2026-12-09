@@ -2,85 +2,103 @@
 
 ## Resumen
 
-`halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5b` es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario roger33303 en Hugging Face. Por el nombre se infiere que se construye sobre el modelo base `gpt-oss-20b` de OpenAI (arquitectura MoE de pesos abiertos), aunque la model card no declara explicitamente el modelo base: el campo de origen aparece como `None` y no se especifica la procedencia de los pesos preentrenados. El ajuste se ha realizado con la libreria TRL (version 1.14.2) sobre Transformers 5.24.1 y PyTorch 2.11.0.
+halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5b es un ajuste fino mediante LoRA y SFT supervisado del modelo abierto openai/gpt-oss-20b, desarrollado por el usuario roger33303 en el contexto de la competición Halo (white-circle-halo-competition). El modelo está especializado en la evaluación de brechas de cumplimiento del Reglamento (UE) 2024/1689, el Reglamento de Inteligencia Artificial: lee la documentación de un sistema de IA, razona sobre los requisitos aplicables y devuelve un informe JSON estricto con un estado por requisito (met, gap, insufficient_information, not_applicable o not_assessable).
 
-El nombre sugiere que el objetivo del ajuste es cubrir carencias ("gap") en materia del Reglamento Europeo de Inteligencia Artificial (EU AI Act), es decir, alinear el comportamiento del modelo con requisitos de transparencia, documentacion y uso responsable exigidos por dicha normativa. Se trata, por tanto, de un experimento de alineacion normativa mas que de un modelo generalista listo para produccion. No hay publicados datos de evaluacion, benchmarks ni detalles del dataset de entrenamiento.
+El enfoque sigue la etapa de SFT de Deliberative Alignment (arXiv 2412.16339): el modelo aprende a razonar sobre las reglas antes de responder, empleando su canal de análisis. Se trata de un experimento marcado como superado por el propio autor: la variante presentada a la competición es v5 Charlie, y esta v5 Bravo es una de las diez ejecuciones de SFT que respaldan esa entrada.
 
-El repositorio pesa 38,8 GB, lo que es coherente con pesos en precision completa (bf16/fp16) de un modelo de aproximadamente 20 mil millones de parametros totales. El modelo no registra descargas ni "likes" en el momento de la consulta y su licencia no esta declarada, lo que limita seriamente su uso comercial sin aclaracion previa por parte del autor.
+El repositorio ocupa 80,6 GB e incluye el adaptador LoRA y el modelo fusionado en BF16. La licencia es Apache 2.0, heredada del modelo base, y el idioma declarado es únicamente inglés. Es relevante para desarrolladores que necesiten prototipar auditorías automatizadas de cumplimiento del AI Act sobre un modelo abierto de 20B parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nombre, derivada de `gpt-oss-20b`; presumiblemente transformer MoE, sin confirmar) |
-| Parametros totales | no disponible (por nombre, ~20B; sin confirmar) |
+| Arquitectura | Transformer MoE (modelo base openai/gpt-oss-20b) con adaptador LoRA (r 64, alpha 128 sobre atención y expertos; router congelado) |
+| Parametros totales | 20B (modelo base, dato de nomenclatura; no se detalla en la informacion proporcionada) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card contiene el literal `licence: license`, sin especificar terminos) |
-| Formato de pesos | safetensors (adaptador LoRA y/o pesos fusionados; no se detalla) |
+| Tipos de cuantizacion | no disponible (el repositorio incluye pesos fusionados en BF16) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT y modelo fusionado BF16 en merged/checkpoint-380) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base ni el proceso de entrenamiento mas alla de indicar que se trata de un ajuste SFT con TRL. El identificador del repositorio apunta a `gpt-oss-20b`, un modelo de pesos abiertos de OpenAI con arquitectura de mezcla de expertos (MoE) y contexto largo, pero esta informacion no esta confirmada en la documentacion proporcionada. Tampoco se detalla si el resultado publicado contiene unicamente los pesos del adaptador LoRA o pesos fusionados con el modelo base; el tamano del repositorio (38,8 GB) sugiere pesos completos en bf16.
+El modelo parte de openai/gpt-oss-20b, un transformer con mezcla de expertos, y aplica un adaptador LoRA de rango 64 y alpha 128 sobre las capas de atención y los expertos, manteniendo el router congelado. El entrenamiento es un SFT supervisado (no se menciona RLHF ni DPO) sobre el dataset roger33303/halo-eu-ai-act-gap-dataset-sft-mix-v5 (tag v1.0.0), con una tasa de aprendizaje de 2e-5, más suave que en ejecuciones previas. El job de SFT se ejecutó en HF Jobs (identificador 6b147726) sobre 2x H200 con la imagen Halo 1.3.0. El checkpoint elegido es el 380, el de menor pérdida de evaluación (0,6294).
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF/DPO posteriores ni hiperparametros relevantes (rango del LoRA, alpha, learning rate, epocas). La unica informacion tecnica verificable es el stack de entrenamiento: TRL 1.14.2, Transformers 5.24.1, PyTorch 2.11.0+cu130, Datasets 5.0.1 y Tokenizers 0.23.1. Se incluyen tags `hf_jobs`, lo que indica que el entrenamiento se ejecuto en la infraestructura de trabajos gestionados de Hugging Face.
+La innovación metodológica es la aplicación de Deliberative Alignment al dominio legal: el modelo razona primero sobre el Reglamento (UE) 2024/1689 en su canal de análisis (si el sistema es de alto riesgo según el artículo 6 y qué requisitos le aplican) y después emite el informe JSON estructurado. La model card indica que se usan etiquetas think para delimitar ese canal de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno mediante el pipeline `text-generation` de Transformers, tal como muestra el ejemplo de la model card.
-- Ajuste orientado, segun el nombre del repositorio, a cubrir requisitos del EU AI Act: posible mejora en respuestas sobre cumplimiento normativo, transparencia y documentacion de sistemas de IA.
-- Capacidades heredadas del modelo base (razonamiento, codigo, matematicas, tool calling, modo de razonamiento con etiquetas think) presumiblemente presentes, pero no verificadas ni documentadas en esta ficha.
-- Soporte multilingue: no disponible; no se declara que idiomas cubre el ajuste.
-- No se documentan capacidades de vision, audio ni agentes multi-paso para este adaptador concreto.
+- Generación de texto y razonamiento deliberativo sobre normativa: analiza la documentación de un sistema de IA y determina su clasificación de riesgo según el AI Act.
+- Emisión de informes JSON estrictos con un estado por requisito: met, gap, insufficient_information, not_applicable y not_assessable.
+- Razonamiento multi-paso en canal de análisis antes de la respuesta final.
+- Evaluación de brechas de cumplimiento regulatorio (gap assessment) sobre el Reglamento (UE) 2024/1689.
+- Capacidades generales heredadas del modelo base (conocimiento tipo MMLU), aunque mermadas respecto al base según los datos del autor.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Multilingüismo: limitado al inglés según la model card.
 
 ## Casos de uso
 
-- Asistente interno de cumplimiento normativo: el modelo puede emplearse para responder consultas de equipos juridicos y de producto sobre obligaciones del EU AI Act, dado que el ajuste se ha orientado explicitamente a cubrir carencias en esa materia. Requiere validacion humana por la ausencia de evaluaciones publicadas.
-- Generacion de borradores de documentacion tecnica de sistemas de IA: fichas de modelo, evaluaciones de riesgo y declaraciones de conformidad, aprovechando el ajuste SFT sobre el dominio regulatorio.
-- Prototipado de chatbots de atencion al ciudadano sobre normativa europea de IA: util para demos y pruebas de concepto, no para produccion sin auditoria previa.
-- Investigacion en alineacion normativa: el adaptador sirve como punto de partida para estudiar como el SFT sobre datos regulatorios modifica el comportamiento de un modelo base de ~20B.
-- Evaluacion comparativa de tecnicas de SFT con TRL: el repositorio documenta versiones del stack, lo que facilita reproducir el pipeline en entornos de investigacion.
-- Filtrado y clasificacion de textos regulatorios: posible uso como componente en pipelines de revision documental, siempre con supervision y sin depender de sus salidas como fuente de verdad.
+- Auditoría preliminar de sistemas de IA: dado el expediente técnico de un sistema, el modelo genera un informe de brechas frente a los requisitos del AI Act, útil como primera pasada antes de la revisión humana.
+- Clasificación de riesgo según el artículo 6: el modelo razona si un sistema cae en la categoría de alto riesgo y qué obligaciones le vinculan, lo que permite priorizar esfuerzos de cumplimiento.
+- Triaje de documentación regulatoria: procesa documentación heterogénea de proveedores y devuelve estados estructurados (met, gap, insufficient_information), facilitando la detección de información faltante.
+- Integración en pipelines de compliance: al producir JSON estricto, el informe puede consumirse programáticamente en herramientas internas de gobernanza de IA.
+- Formación y prototipado de equipos legales: sirve como asistente de razonamiento sobre el articulado del reglamento en inglés, con trazabilidad del razonamiento en el canal de análisis.
+- Investigación en alineamiento deliberativo: el modelo es un caso de estudio reproducible de SFT con Deliberative Alignment aplicado a un dominio regulado, con datasets y checkpoints públicos.
+- Evaluación comparativa interna: como una de las diez ejecuciones documentadas, permite estudiar el efecto de hiperparámetros (learning rate, checkpoint, router congelado) sobre la puntuación de tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos declarados por el autor (no verificados de forma independiente):
+
+| Benchmark | Resultado v5b | Referencia (base gpt-oss-20b) |
+|---|---|---|
+| Task score, eval split (EU AI Act Gap Cases, 102 casos) | 0,828 | no ejecutado |
+| MMLU validation accuracy (Halo exam_qa, 1.531 preguntas) | 0,837 | 0,896 |
+| MMLU test accuracy | no ejecutado | 0,840 |
+| Test split (EU AI Act Gap Cases) | no ejecutado | 0,411 |
+| AIReg-Bench kappa ponderado | no ejecutado | 0,744 |
+
+Contexto de la tabla de ejecuciones del autor: v4 obtuvo 0,880 en eval y 0,855 en test; v5 Charlie (modelo presentado) 0,875 en eval y 0,887 en test; v6 Alpha 0,885 en eval y 0,891 en test. v5 Bravo queda por debajo de v4 en la tarea. El task score es una puntuación determinista del Examiner (JSON válido, estado correcto por requisito, reglas del informe), de 0 a 1, sin juez LLM. Las puntuaciones de test son algo optimistas porque el split se usó durante la selección de finalistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 40-45 GB para pesos de ~20B, mas overhead de KV cache; el repositorio de 38,8 GB es consistente con este orden de magnitud.
-- GPU recomendadas para precision completa: A100 80 GB, H100 80 GB o dos GPU de 24 GB en paralelo con `device_map="auto"`.
-- Cuantizacion a 8 bits: viable en una RTX 4090 (24 GB) o A6000 (48 GB) con margen limitado; a 4 bits, potencialmente en GPU de 16-24 GB, aunque no se publican pesos cuantizados oficiales.
-- Despliegue: Transformers con `device_map="auto"` (unico metodo documentado); vLLM, llama.cpp, Ollama y TGI no estan verificados para este repositorio.
+- VRAM estimada para inferencia: el modelo fusionado en BF16 requiere aproximadamente 40 GB de VRAM (20B parámetros a 2 bytes); no se detallan otras cuantizaciones en la información proporcionada.
+- GPU recomendadas: el autor ejecutó las evaluaciones con vLLM sobre 1x H200; el entrenamiento usó 2x H200. Para inferencia en BF16 son adecuadas H100, H200 o A100 de 80 GB.
+- GPU de consumo: no cabe en GPUs de consumo en BF16; se requeriría cuantización (no documentada para este adaptador) para intentarlo en tarjetas de 24 GB.
+- Opciones de despliegue: vLLM (configuración usada por el autor: temperatura 0,3, reasoning_effort low, max_tokens 16000, --recount_summary). El adaptador PEFT puede cargarse sobre el modelo base con la librería peft; otras opciones como llama.cpp, Ollama o TGI no se mencionan.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5b | ~20B (por nombre, sin confirmar) | no disponible | no disponible | Hugging Face, 0 descargas |
-| gpt-oss-20b (OpenAI, base presumible) | ~20B | no disponible en esta ficha | pesos abiertos (segun OpenAI) | Hugging Face, ampliamente distribuido |
-| Alternativas de ~20B con ajuste normativo | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Task score eval | MMLU val | Licencia | Estado |
+|---|---|---|---|---|---|---|
+| halo v5b (este) | 20B (base) | no disponible | 0,828 | 0,837 | apache-2.0 | experimento superado |
+| halo v5 Charlie | 20B (base) | no disponible | 0,875 | 0,847 | apache-2.0 | modelo presentado a la competición |
+| halo v4 | 20B (base) | no disponible | 0,880 | 0,785 | apache-2.0 | ejecución previa |
+| gpt-oss-20b (base) | 20B | no disponible | 0,411 (test) | 0,896 | apache-2.0 | modelo base sin ajuste |
 
-No se dispone de datos de rendimiento del modelo ajustado que permitan una comparacion cuantitativa con alternativas.
+No se dispone de comparación con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: el campo aparece como `licence: license`, lo que impide determinar si el uso comercial esta permitido. No debe usarse en produccion sin aclaracion del autor.
-- Modelo base no identificado en la model card (`None`), lo que impide verificar la procedencia de los pesos y las obligaciones de la licencia original.
-- Ausencia total de evaluaciones: no hay benchmarks, evaluaciones de seguridad ni analisis de sesgos publicados.
-- Riesgo elevado de alucinacion en materia regulatoria: un modelo ajustado con SFT sobre normativa puede generar referencias inexactas a articulos del EU AI Act; requiere verificacion humana.
-- Sin informacion sobre el dataset de entrenamiento: no se puede evaluar la cobertura, calidad ni posibles sesgos del ajuste.
-- Idiomas no declarados: no se garantiza un comportamiento correcto en castellano ni en otras lenguas.
-- Repositorio sin traccion (0 descargas, 0 likes) y creado recientemente: no hay evidencia de uso ni validacion por parte de la comunidad.
-- No se documenta si el repositorio contiene el adaptador LoRA o pesos fusionados, lo que complica la integracion en pipelines estandar.
+- Modelo marcado como superado por el propio autor: la variante recomendada para uso es v5 Charlie; v5b es una ejecución intermedia con menor puntuación de tarea que v4.
+- Solo inglés: no se declaran otros idiomas, lo que limita su uso en entornos en castellano sin traducción previa.
+- Riesgo de alucinación en un dominio legal: el modelo puede emitir estados de cumplimiento incorrectos; el informe debe tratarse como borrador y requerir revisión humana cualificada.
+- Las puntuaciones de test del autor son optimistas porque el split se usó durante la selección de finalistas; los resultados no están verificados de forma independiente (verified: false).
+- Degradación del conocimiento general: MMLU validation cae de 0,896 (base) a 0,837, lo que sugiere cierto olvido catastrófico por el ajuste.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la responsabilidad sobre el cumplimiento regulatorio real recae en el usuario.
+- El repositorio ocupa 80,6 GB e incluye pesos fusionados BF16, lo que exige hardware de gama alta para servirlo.
+- Solo 145 descargas y ningún like en el momento de la consulta: poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5b
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Documentacion de TRL (SFTTrainer): https://huggingface.co/docs/trl
-- Reglamento Europeo de Inteligencia Artificial (EU AI Act): https://eur-lex.europa.eu/eli/reg/2024/1689/oj
-- Perfil del autor en Hugging Face: https://huggingface.co/roger33303
+- Modelo presentado (v5 Charlie): https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c
+- Writeup en Space: https://huggingface.co/spaces/roger33303/charlie-eu-ai-act-gap-auditor
+- Dataset de entrenamiento: https://huggingface.co/datasets/roger33303/halo-eu-ai-act-gap-dataset-sft-mix-v5
+- Dataset de casos de evaluación: https://huggingface.co/datasets/roger33303/halo-eu-ai-act-gap-cases
+- Modelo base fusionado BF16: https://huggingface.co/roger33303/gpt-oss-20b-BF16
+- Modelo base original: https://huggingface.co/openai/gpt-oss-20b
+- Paper Deliberative Alignment: https://arxiv.org/abs/2412.16339

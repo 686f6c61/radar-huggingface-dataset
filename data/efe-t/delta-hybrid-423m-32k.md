@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Delta-hybrid-423m-32k es un modelo de lenguaje preentrenado de 423,2 millones de parámetros desarrollado por el usuario efe-T y publicado en Hugging Face. Se trata de una arquitectura híbrida que combina capas de memoria basadas en la regla delta con compuertas (gated delta-rule) y capas de atención GQA con ventana deslizante, en una proporción 2:1 y un total de 24 capas. El modelo está entrenado sobre FineWeb-Edu con una longitud de contexto de hasta 32.768 tokens.
+Delta-hybrid-423m-32k es un modelo de lenguaje preentrenado de 423,2 millones de parámetros (281,5 M no de embedding) desarrollado por el usuario efe-T y publicado en Hugging Face bajo licencia MIT. Su rasgo distintivo es su arquitectura híbrida, que intercala capas de memoria con regla delta con compuerta (gated delta-rule) y capas de atención GQA con ventana deslizante de 2048 tokens, en una proporción 2:1 y un total de 24 capas. Esta combinación busca reducir el coste computacional y de memoria de la atención cuadrática manteniendo la capacidad de modelar dependencias de largo alcance.
 
-El modelo aborda el problema del coste cuadrático de la atención tradicional en contextos largos: al intercalar capas de memoria lineal con capas de atención de ventana limitada (W=2048), busca mantener la eficiencia computacional en secuencias largas sin renunciar por completo a la atención local. Está entrenado en dos fases (una a 4K de contexto y otra a 32K) y se distribuye con licencia MIT, lo que permite uso comercial sin restricciones.
+El modelo ha sido entrenado sobre el dataset FineWeb-Edu (shards tokenizados con GPT-2, vocabulario de 50 304 tokens) y admite una longitud de contexto de hasta 32 768 tokens. Según la información del autor, el entrenamiento se detuvo en el paso 4 568 tras procesar 1 347 158 016 tokens en 150 minutos, con una pérdida de validación de 2,9810 (perplejidad 19,71) a contexto completo de 32 768 tokens.
 
-Por su tamaño, es un modelo pequeño orientado a experimentación, investigación en arquitecturas híbridas y despliegue en hardware modesto. No obstante, la información pública disponible es muy limitada: no hay resultados de benchmarks, ni datos sobre idiomas soportados, ni documentación de rendimiento más allá de la pérdida de validación reportada (3,1333, PPL 22,95 a T=32768).
+Es relevante ahora como ejemplo de la tendencia hacia arquitecturas híbridas eficientes (atención + estado recurrente/lineal) para contextos largos en modelos de escala pequeña, y por su carácter totalmente reproducible: los checkpoints incluyen estados de optimizador, scheduler y RNG, además del cursor exacto del shard de FineWeb-Edu, lo que permite reanudar el entrenamiento de forma determinista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 16 capas gated delta-rule + 8 capas GQA con sliding-window attention (W=2048) |
-| Parámetros totales | 423,2M (281,5M sin embeddings) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer híbrido: capas gated delta-rule y capas de atención GQA con sliding window (layout `DDADDADDADDADDADDADDADDA`, 24 capas) |
+| Parametros totales | 423,2 M (281,5 M no de embedding) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32 768 tokens (ventana de atención W=2048) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`checkpoint.pt` con `model_state_dict`); no se documentan safetensors ni GGUF |
+| Formato de pesos | no disponible (checkpoints `.pt` de PyTorch con `model_state_dict` y estados de optimizador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un layout de 24 capas con el patrón `DDADDADDADDADDADDADDADDA`, donde cada bloque de tres capas contiene dos capas de memoria gated delta-rule y una capa de atención GQA. La dimensión del modelo es d=1024, con 8 cabezas de consulta y 2 cabezas KV (GQA), y una ventana de atención deslizante de 2048 tokens. La combinación de capas de memoria lineal (delta-rule) con atención local busca reducir el coste de la atención en secuencias largas manteniendo capacidad de modelado local.
+La arquitectura es un transformer híbrido de 24 capas con dimensión oculta d=1024 y 8 cabezas de consulta con 2 cabezas KV (GQA). El layout alterna capas de memoria gated delta-rule (D) y capas de atención con ventana deslizante de 2048 tokens (A) en proporción 2:1. La regla delta con compuerta es una variante de memoria lineal recurrente que actualiza un estado matricial de forma multiplicativa, lo que permite propagar información a través de secuencias largas sin el coste cuadrático de la atención completa. Las capas de atención se limitan a una ventana local de 2048 tokens, de modo que el contexto efectivo de 32 768 tokens se cubre combinando la memoria recurrente con la atención local.
 
-El entrenamiento se realizó sobre el dataset `karpathy/fineweb-edu-100B-gpt2-token-shards` con un vocabulario de 50.384 tokens (BPE de 50K). Se estructuró en dos fases: la primera de 30 minutos a 4K de contexto y la segunda de 30 minutos a 32K. En total, el modelo procesó 540.573.696 tokens en 60 minutos de entrenamiento (1.833 pasos). La pérdida de validación reportada a T=32768 es de 3,1333 (perplejidad 22,95). Se utilizaron kernels FlashAttention 3 (varlen) para la atención y FlashQLA para las capas delta. El entrenamiento usa el optimizador NorMuon junto con estados de optimizador para embeddings, cabeza y parámetros escalares y de timescale. No se documenta el uso de RLHF, DPO ni ajuste por instrucciones.
+El entrenamiento se realizó sobre `karpathy/fineweb-edu-100B-gpt2-token-shards` con vocabulario de 50 304 tokens (BPE de 50K). El run alcanzó el paso 4 568 con 1 347 158 016 tokens procesados en 150 minutos totales, y una pérdida de validación de 2,9810 (PPL 19,71) evaluada a T=32 768. Se emplearon kernels específicos: `varlen` para la atención y `qla` para la parte delta. Los checkpoints son reanudables de forma independiente e incluyen estados de los optimizadores (`embed`, `head`, `NorMuon`, `scalar`, `timescale`), estado del scheduler, estados RNG de Python/NumPy/PyTorch/CUDA y el cursor exacto del shard de datos.
 
 ## Capacidades
 
-- Generación de texto autoregresiva a partir de un modelo base preentrenado (no ajustado por instrucciones).
-- Modelado de lenguaje con contexto largo de hasta 32.768 tokens.
-- Capacidad de continuación de texto y modelado de documentos largos gracias a la ventana extendida.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
-- Capacidades multilingües: no disponibles (el dataset FineWeb-Edu es predominantemente en inglés).
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
+- Generación de texto autoregresiva en inglés (el corpus de entrenamiento es FineWeb-Edu, de contenido educativo en inglés).
+- Modelado de dependencias de largo alcance hasta 32 768 tokens gracias a la combinación de memoria delta-rule y atención local.
+- Capacidad de continuación y reanudación exacta del preentrenamiento desde cualquier checkpoint.
+- Soporte de tool calling / function calling: no disponible (no se menciona en la información).
+- Soporte de agentes y razonamiento multi-paso: no disponible (modelo base sin ajuste por instrucciones).
+- Capacidades multilingües: no disponible; el entrenamiento se limita a FineWeb-Edu en inglés.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en arquitecturas híbridas: el modelo sirve como banco de pruebas para estudiar el comportamiento de capas gated delta-rule combinadas con atención de ventana deslizante en contextos largos, comparando su eficiencia frente a transformers puros.
-- Modelado de documentos largos: con 32K de contexto, puede procesar artículos, informes o transcripciones extensas para tareas de continuación o resumen extractivo, aunque al ser un modelo base requiere ajuste para tareas concretas.
-- Fine-tuning para clasificación de texto: su tamaño de 423M permite ajustarlo en una sola GPU consumer para tareas de clasificación o etiquetado sobre textos largos.
-- Generación de texto especializado tras ajuste: partiendo de los checkpoints preentrenados, se puede afinar para dominios concretos (legal, científico, técnico) con costes de cómputo reducidos.
-- Experimentación con decodificación y eficiencia: útil para medir throughput y latencia de arquitecturas híbridas frente a atención completa en secuencias de 32K.
-- Educación y reproducción de experimentos: el modelo incluye checkpoints reanudables con estados de optimizador y RNG, lo que facilita reproducir el entrenamiento y estudiar la dinámica de entrenamiento en dos fases.
+- Investigación en arquitecturas híbridas: sirve como banco de pruebas reproducible para comparar capas gated delta-rule frente a atención pura en tareas de modelado de lenguaje, gracias a los checkpoints con estados completos de optimizador y RNG.
+- Experimentos de contexto largo: con 32 768 tokens de contexto y atención local de 2048, es adecuado para estudiar el comportamiento de la memoria recurrente en tareas de recuperación de información a larga distancia (p. ej., needle-in-a-haystack) sin el coste de atención cuadrática.
+- Fine-tuning sobre dominio educativo: al estar preentrenado sobre FineWeb-Edu, es un punto de partida razonable para ajuste supervisado en tareas de preguntas y respuestas o resumen de material educativo en inglés.
+- Generación de texto asistida en local: con 423 M de parámetros, puede ejecutarse en GPU de consumo una vez convertido a formatos de inferencia eficientes, aunque la información no confirma soporte de GGUF o llama.cpp.
+- Reproducción de pipelines de entrenamiento: el formato de checkpoint (cursor de shard, estados RNG, scheduler) permite reproducir exactamente el run y validar recetas de entrenamiento a pequeña escala.
+- Estudio de eficiencia computacional: útil para medir throughput y consumo de memoria de kernels `varlen` y `qla` en GPUs de gama media frente a transformers densos de tamaño comparable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la pérdida de validación a T=32768: 3,1333 (perplejidad 22,95) sobre FineWeb-Edu.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la pérdida de validación de 2,9810 (perplejidad 19,71) a contexto de 32 768 tokens sobre FineWeb-Edu.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 0,85 GB solo para pesos (423M × 2 bytes); con overhead de activaciones y KV cache para 32K de contexto, el consumo puede aumentar de forma significativa.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia en bf16 con contexto moderado; para contexto completo de 32K se recomienda 16 GB o más.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060 (12 GB), RTX 4070, RTX 4090, siempre que se gestione el KV cache para contextos largos.
-- Opciones de despliegue: el modelo se distribuye como checkpoint PyTorch (`checkpoint.pt`) con código propio (`HGpt`, `checkpoint_io`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. La integración requeriría adaptar el código de carga.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, 423 M de parámetros en bf16 requieren aproximadamente 0,85 GB de pesos; en fp32, unos 1,7 GB, a lo que hay que sumar el estado de la memoria delta-rule y las activaciones.
+- GPU recomendadas: no disponibles en la información. Por tamaño, cualquier GPU con al menos 8 GB de VRAM debería poder alojar los pesos en bf16.
+- ¿Cabe en GPU de consumo? Sí, por el tamaño del modelo; no se especifican modelos concretos.
+- Opciones de despliegue: la información solo documenta carga mediante PyTorch y el paquete `HGpt` con `checkpoint_io`. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor reporta 150 minutos de entrenamiento para 1 347 M de tokens, dato de entrenamiento, no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| delta-hybrid-423m-32k | 423,2M | 32.768 | MIT | Hugging Face (checkpoint PyTorch) |
-| Modelos comparables de ~400M | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| efe-T/delta-hybrid-423m-32k | 423,2 M | 32 768 | Híbrida delta-rule + GQA local | MIT | Hugging Face (219 descargas) |
+| Alternativas de ~400 M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables de la misma categoría (híbridos delta-rule + atención) en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base preentrenado, no ajustado por instrucciones: no sigue instrucciones de forma fiable sin fine-tuning adicional.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
-- Idiomas soportados no documentados; el dataset FineWeb-Edu es mayoritariamente en inglés, por lo que el rendimiento en castellano es incierto.
-- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K), lo que impide evaluar su calidad relativa.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- El repo ocupa 27,7 GB, lo que sugiere la presencia de múltiples checkpoints; el peso real del modelo es mucho menor.
-- No se documenta compatibilidad con herramientas de despliegue estándar (vLLM, llama.cpp), lo que añade fricción para producción.
-- El entrenamiento reportado es muy corto (60 minutos, 540M tokens), lo que limita la calidad del modelo frente a modelos entrenados con billones de tokens.
+- Modelo base preentrenado: no está ajustado por instrucciones ni alineado con RLHF/DPO, por lo que no es adecuado para uso conversacional directo sin fine-tuning.
+- Idioma: el entrenamiento se limita a FineWeb-Edu, corpus en inglés; el rendimiento en castellano u otros idiomas no está documentado y previsiblemente será deficiente.
+- Riesgo de alucinación: inherente a los modelos de lenguaje preentrenados; no se han publicado evaluaciones de fidelidad.
+- Sesgos: no se han documentado análisis de sesgos; FineWeb-Edu filtra contenido educativo, pero puede arrastrar sesgos del corpus web.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni documentación sobre seguridad o robustez en producción.
+- Escala pequeña: 423 M de parámetros limitan la calidad frente a modelos de mayor tamaño; la perplejidad de validación de 19,71 es el único indicador disponible.
+- Soporte de ecosistema limitado: no se confirma compatibilidad con formatos estándar de inferencia (GGUF, safetensors) ni con servidores de inferencia habituales; requiere el código del autor (`HGpt`, `checkpoint_io`).
+- Contexto efectivo: aunque se anuncia 32 768 tokens, la atención es local (W=2048) y la cobertura de largo alcance depende de la memoria delta-rule, cuyo comportamiento no está evaluado en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/efe-T/delta-hybrid-423m-32k
-- Dataset FineWeb-Edu (karpathy/fineweb-edu-100B-gpt2-token-shards): no disponible como enlace directo en la información proporcionada
-- Paper de gated delta-rule: no disponible en la información proporcionada
-- Repositorio de código (HGpt, checkpoint_io): no disponible en la información proporcionada
+- Dataset de entrenamiento: https://huggingface.co/datasets/karpathy/fineweb-edu-100B-gpt2-token-shards
+- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.

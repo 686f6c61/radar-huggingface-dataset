@@ -2,95 +2,94 @@
 
 ## Resumen
 
-`rldx_robotwin_nomask_b128_60k` es un checkpoint de ajuste fino (fine-tuning) del modelo de visión-lenguaje-acción (VLA) RLDX-1-PT, desarrollado por el usuario Myungkyu y publicado en Hugging Face. Se trata de un *baseline* "vanilla" para el *leaderboard* de RoboTwin 2.0, un conjunto de referencia de manipulación robótica bimanual. El modelo parte del backbone preentrenado RLWRLD/RLDX-1-PT y se ha entrenado sobre la configuración *co-train* del benchmark: 50 tareas con 50 episodios `demo_clean` cada una, sobre la plataforma Aloha-AgileX en el formato oficial de exportación de LeRobot.
+`rldx_robotwin_nomask_b128_60k` es un ajuste fino (fine-tune) del modelo base RLDX-1-PT, publicado por el usuario Myungkyu en Hugging Face. Se trata de un modelo de tipo VLA (vision-language-action) orientado a robótica manipulativa, concretamente a la generación de acciones de control a partir de observaciones visuales y una instrucción en lenguaje natural. El modelo toma tres vistas de cámara (cabeza y ambas muñecas), un estado articular de 14 dimensiones y la instrucción de la tarea, y produce como salida 14 objetivos articulares absolutos.
 
-La relevancia de esta ficha es acotada: no es un modelo de propósito general ni un LLM, sino un artefacto de investigación reproducible pensado para servir de referencia en comparaciones de políticas robóticas. Con 6.912.896.320 parámetros (~6,9 mil millones), recibe tres vistas de cámara (cabeza y muñecas izquierda y derecha), un estado articular de 14 dimensiones y una instrucción de tarea en lenguaje natural, y produce 14 objetivos articulares absolutos.
+El propósito declarado del autor es servir como "baseline vanilla" para el leaderboard de RoboTwin 2.0 en configuración de co-entrenamiento (50 tareas x 50 episodios demo_clean, plataforma Aloha-AgileX, exportación oficial de LeRobot). Es, por tanto, una referencia reproducible para comparar variantes posteriores sobre el mismo backbone RLDX-1-PT, no un modelo pensado para uso general.
 
-El entrenamiento se realizó con batch de 128 durante 60.000 pasos, sin enmascaramiento de ruido en la dimensión de *padding* (`action_noise_mask_dim=0`) y con *state dropout* de 0,5. El repositorio ocupa 165,9 GB e incluye checkpoints intermedios en los pasos 15.000, 30.000 y 45.000, además del final. La licencia no está declarada en la información disponible, lo que condiciona su uso comercial.
+El checkpoint tiene 6.912.896.320 parámetros (unos 6,9 mil millones) según los pesos en safetensors, con un repositorio de 13,8 GB. El ajuste se realizó durante 60.000 pasos con batch 128, sin enmascarado de ruido en la dimensión de padding (action_noise_mask_dim=0) y con state dropout de 0,5. La información pública disponible es escasa: no se detallan licencia, idiomas, benchmarks ni composición completa del dataset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RLDX-1-PT (VLA; vision-lenguaje-accion), video length 4 / stride 2, tres vistas de camara, horizonte de accion 50 |
-| Parametros totales | 6.912.896.320 (~6,9 mil millones) |
+| Arquitectura | RLDX-1-PT (VLA; video length 4 / stride 2, tres vistas de cámara, horizonte de acción 50) |
+| Parametros totales | 6.912.896.320 (~6,9 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (las instrucciones de tarea son texto; no se declara cobertura idiomatica) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Modelo base | RLWRLD/RLDX-1-PT |
-| Dataset de ajuste | TianxingChen/RoboTwin2.0 (50 tareas x 50 episodios `demo_clean`, Aloha-AgileX) |
-| Entradas | imagenes de cabeza + munecas izquierda/derecha, estado articular 14-d, instruccion de tarea |
+| Dataset de ajuste | TianxingChen/RoboTwin2.0 |
+| Entradas | imágenes cabeza + muñeca izquierda/derecha, estado articular 14-d, instrucción de tarea |
 | Salidas | 14 objetivos articulares absolutos |
 | Pasos de entrenamiento | 60.000 (batch 128) |
-| Tamano del repositorio | 165,9 GB |
+| Código | RLWRLD/RLDX @ myungkyu/jitter-patch 21f674b4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del backbone RLDX-1-PT, una arquitectura de visión-lenguaje-acción que procesa secuencias de vídeo (longitud 4 con *stride* 2), tres flujos de cámara simultáneos y una instrucción textual, y emite un horizonte de acción de 50 pasos en el espacio articular de 14 dimensiones del robot Aloha-AgileX. El ajuste se realizó sobre el código `RLWRLD/RLDX` en la rama `myungkyu/jitter-patch` (commit 21f674b4), con el backbone y el tokenizador referenciados por *hub id* en la configuración.
+El modelo hereda la arquitectura RLDX-1-PT, un backbone de tipo vision-language-action que procesa secuencias de vídeo de longitud 4 con stride 2, tres vistas de cámara simultáneas (cabeza y ambas muñecas) y un horizonte de acción de 50 pasos. La entrada combina las imágenes, un vector de estado articular de 14 dimensiones y la instrucción textual de la tarea; la salida es un vector de 14 objetivos articulares absolutos. No se dispone de detalles sobre el número de capas, dimensión oculta ni mecanismo de atención del backbone original.
 
-El entrenamiento usa el conjunto RoboTwin 2.0 en su configuración *co-train* estándar del *leaderboard*: 50 tareas con 50 episodios `demo_clean` cada una, exportados oficialmente desde LeRobot. Se aplicaron dos decisiones de diseño destacables: desactivar el enmascaramiento de ruido en la dimensión de *padding* (`action_noise_mask_dim=0`) y aplicar *state dropout* de 0,5, lo que obliga al modelo a depender más de las observaciones visuales y de la instrucción que del estado articular de entrada. No se especifica en la información disponible el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO (no aplicables habitualmente en políticas VLA, pero no confirmado).
+El ajuste fino se realizó sobre el dataset RoboTwin 2.0 en configuración de co-entrenamiento (50 tareas x 50 episodios demo_clean, exportación oficial de LeRobot, plataforma Aloha-AgileX), con batch 128 y 60.000 pasos, guardando el checkpoint final sin estado del optimizador. La variante concreta se distingue por entrenar sin enmascarado de ruido en la dimensión de padding (action_noise_mask_dim=0) y con state dropout de 0,5, lo que el autor etiqueta como "vanilla baseline". No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones motoras: produce 14 objetivos articulares absolutos para un robot bimanual Aloha-AgileX a partir de observaciones visuales y estado.
-- Percepción visual multivista: procesa simultáneamente cámara de cabeza y cámaras de muñeca izquierda y derecha.
-- Comprensión de instrucciones en lenguaje natural: condiciona la política en una instrucción de tarea textual.
-- Planificación de horizonte medio: emite secuencias de acción de hasta 50 pasos.
-- Ejecución de tareas de manipulación bimanual: entrenado sobre 50 tareas del benchmark RoboTwin 2.0.
-- No se declara soporte de *tool calling*, *function calling*, agentes multi-paso, razonamiento matemático, generación de código ni modalidades de audio.
-- No se declara cobertura multilingüe explícita.
+- Generación de acciones robóticas de manipulación a partir de observaciones visuales multi-cámara e instrucción en lenguaje natural.
+- Control de un robot Aloha-AgileX con 14 grados de libertad mediante objetivos articulares absolutos.
+- Predicción de horizontes de acción de 50 pasos, útil para planificación a corto plazo en tareas de manipulación.
+- Procesamiento de tres vistas de cámara simultáneas (cabeza, muñeca izquierda, muñeca derecha).
+- Condicionamiento por instrucción textual de la tarea (capacidad vision-language-action).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Referencia de comparación en el leaderboard de RoboTwin 2.0: sirve como *baseline* "vanilla" contra el que medir variantes con enmascaramiento de ruido, *dropout* u otras modificaciones del pipeline de entrenamiento.
-- Investigación en políticas VLA bimanuales: permite reproducir el ajuste sobre Aloha-AgileX con el formato de exportación de LeRobot y analizar el efecto de `action_noise_mask_dim=0` y del *state dropout* de 0,5.
-- Ablación de hiperparámetros: los checkpoints intermedios en los pasos 15.000, 30.000 y 45.000 permiten estudiar la curva de aprendizaje y la estabilidad del entrenamiento sin reentrenar.
-- Evaluación de robustez ante pérdida de estado: el *state dropout* alto hace del modelo un candidato para estudiar políticas que dependen principalmente de visión e instrucción, útil en escenarios con sensores articulares ruidosos.
-- Prototipado de manipulación en simulación: integración en entornos RoboTwin para validar pipelines de evaluación antes de trasladar políticas a hardware real.
-- Docencia y divulgación: ejemplo reproducible de flujo completo (dataset, exportación LeRobot, ajuste supervisado, checkpoints intermedios con SHA256SUMS) para cursos de robótica con aprendizaje profundo.
+- Baseline de referencia para el leaderboard de RoboTwin 2.0: sirve para medir la mejora de variantes posteriores sobre el mismo backbone y dataset, al ser un punto de partida reproducible con configuración documentada.
+- Investigación en aprendizaje por imitación: permite estudiar el efecto de eliminar el enmascarado de ruido en la dimensión de padding y del state dropout de 0,5 en el rendimiento de políticas VLA.
+- Evaluación de políticas de manipulación bimanual: el modelo controla un Aloha-AgileX con 14 articulaciones y tres cámaras, adecuado para experimentos de manipulación con dos brazos.
+- Reproducción de experimentos de co-entrenamiento: al usar la exportación oficial de LeRobot y 50 tareas x 50 episodios, facilita comparaciones controladas entre checkpoints.
+- Desarrollo de pipelines de evaluación estandarizados: el checkpoint final sin estado del optimizador es ligero de distribuir y sirve para validar infraestructura de inferencia robótica.
+- Estudio de robustez ante instrucciones y estados articulares: el state dropout de 0,5 durante el entrenamiento hace del modelo un candidato para analizar degradación con entradas parciales o ruidosas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de éxito por tarea ni comparaciones numéricas con otras políticas del *leaderboard* de RoboTwin 2.0.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de ~6,9 mil millones de parámetros en safetensors ocupa aproximadamente 13,8 GB en fp16 (sin contar el codificador visual, el tokenizador y las activaciones); en fp32 rondaría los 27,6 GB. Estas cifras son estimaciones por tamaño de pesos, no datos publicados.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar viabilidad en GPUs de 24 GB o más en fp16, pero no está confirmado.
-- ¿Cabe en GPU de consumo? No confirmado. En fp16 probablemente sí en tarjetas de 24 GB (RTX 3090/4090) según el recuento de parámetros, pero el pipeline VLA completo (tres cámaras, secuencias de vídeo) puede elevar el consumo de memoria.
-- Opciones de despliegue: no se documentan en la model card. El código de referencia es `RLWRLD/RLDX` (rama `myungkyu/jitter-patch`, commit 21f674b4); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son adecuados para políticas de acción robótica.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 27,6 GB solo para pesos (6,9 B x 4 bytes), más activaciones y buffers de vídeo.
+- VRAM estimada en bf16/fp16: aproximadamente 13,8 GB para pesos, más overhead de activaciones y las tres vistas de cámara.
+- GPU recomendadas: A100 40/80 GB o H100 para inferencia cómoda en precisión completa; una RTX 4090 (24 GB) podría alojar los pesos en bf16, aunque el margen para activaciones y procesamiento multi-cámara es ajustado.
+- No se documentan tipos de cuantización ni versiones GGUF, por lo que el despliegue en GPUs de consumo con cuantización no está soportado de forma oficial.
+- Opciones de despliegue: no se especifican; el código de referencia es RLWRLD/RLDX con el parche myungkyu/jitter-patch 21f674b4.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa 165,9 GB; puede reducirse descargando solo el checkpoint final con `ignore_patterns="checkpoints/*"` o un único paso intermedio con `allow_patterns="checkpoints/step-5000/*"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Myungkyu/rldx_robotwin_nomask_b128_60k` | ~6,9 mil millones | no disponible | VLA bimanual RoboTwin 2.0 | no disponible | Hugging Face (21 descargas) |
-| `Myungkyu/rldx2_rldx_robotwin_nomask_b128_60k` | no disponible | no disponible | Baseline VLA para el proyecto RLDX-2, mismo *setting* RoboTwin 2.0 | no disponible | Hugging Face |
-| `RLWRLD/RLDX-1-PT` (modelo base) | no disponible | no disponible | Backbone VLA preentrenado | no disponible | Hugging Face |
+| rldx_robotwin_nomask_b128_60k | ~6,9 B | no disponible | VLA robótica (RoboTwin 2.0) | no disponible | Hugging Face |
+| RLWRLD/RLDX-1-PT (base) | no disponible | no disponible | VLA robótica | no disponible | Hugging Face |
+| Otros modelos VLA de la familia RoboTwin | no disponible | no disponible | VLA robótica | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones completas de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: es una política de acción para Aloha-AgileX entrenada en 50 tareas de RoboTwin 2.0; no es un modelo de propósito general ni un LLM.
-- Licencia no declarada: la ausencia de licencia impide asumir permisos de uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
-- Idiomas no declarados: se desconoce qué lenguas aceptan las instrucciones de tarea.
-- Riesgo de sobreajuste al simulador: al entrenarse solo con episodios `demo_clean` exportados de LeRobot, el rendimiento en hardware real o con condiciones visuales distintas no está garantizado.
-- Sin métricas publicadas: no hay tasas de éxito ni comparaciones numéricas que permitan evaluar su calidad frente a otros *baselines*.
-- Sesgos: no documentados; en robótica, los sesgos provienen de la distribución de tareas y demostraciones del dataset, que aquí se limita a 50 tareas.
-- Riesgo de alucinación de acciones: como política generativa, puede producir trayectorias no válidas o inseguras fuera de la distribución de entrenamiento; requiere supervisión y límites de seguridad en el robot.
-- Checkpoints sin estado del optimizador: no permiten reanudar el entrenamiento de forma exacta, solo inferencia o evaluación.
-- Repositorio de gran tamaño (165,9 GB): conviene descargar selectivamente para evitar consumo innecesario de almacenamiento.
+- Licencia no especificada: no se puede confirmar el uso comercial permitido; es imprescindible contactar con el autor o consultar el modelo base antes de cualquier despliegue en producción.
+- Modelo de investigación y baseline: está ajustado exclusivamente sobre RoboTwin 2.0 (50 tareas, Aloha-AgileX) y no se ha validado fuera de ese entorno.
+- Sesgos: no documentados, pero el dataset de entrenamiento es limitado y específico, lo que puede producir un comportamiento deficiente ante tareas, objetos o configuraciones de cámara distintas.
+- Riesgo de alucinación de acciones: como política VLA, puede generar trayectorias plausibles pero incorrectas ante instrucciones ambiguas o fuera de distribución.
+- Idiomas: no se especifican; la cobertura lingüística de las instrucciones depende del dataset original y no está documentada.
+- Checkpoint final sin estado del optimizador: no es posible reanudar el entrenamiento desde este checkpoint.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento que respalde su uso más allá de la comparación interna del leaderboard.
+- Dependencia de código externo: requiere el repositorio RLWRLD/RLDX y el parche myungkyu/jitter-patch 21f674b4, lo que añade riesgo de reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Myungkyu/rldx_robotwin_nomask_b128_60k
-- Variante RLDX-2: https://huggingface.co/Myungkyu/rldx2_rldx_robotwin_nomask_b128_60k
 - Modelo base: https://huggingface.co/RLWRLD/RLDX-1-PT
-- Dataset RoboTwin 2.0: https://huggingface.co/datasets/TianxingChen/RoboTwin2.0
-- Código de referencia: https://github.com/RLWRLD/RLDX (rama `myungkyu/jitter-patch`, commit 21f674b4)
+- Dataset: https://huggingface.co/datasets/TianxingChen/RoboTwin2.0
+- Repositorio de código: https://github.com/RLWRLD/RLDX (referenciado como RLWRLD/RLDX)
+- Parche de código: myungkyu/jitter-patch, commit 21f674b4 (referenciado en la model card)

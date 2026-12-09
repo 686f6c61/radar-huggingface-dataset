@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "Inferact/reload-ci-MiniMax-M3.1-Flash-L4E16",
+  "slug": "inferact-reload-ci-minimax-m3-1-flash-l4e16",
+  "author": "Inferact",
+  "url": "https://huggingface.co/Inferact/reload-ci-MiniMax-M3.1-Flash-L4E16",
+  "created_at": "2026-12-09T00:00:55.000Z",
+  "updated_at": "2026-12-09T00:01:08.000Z",
+  "license": "minimax-community",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "minimax_m3_vl",
+    "vllm",
+    "ci",
+    "test-checkpoint",
+    "custom_code",
+    "base_model:MiniMaxAI/MiniMax-M3.1-Flash",
+    "base_model:quantized:MiniMaxAI/MiniMax-M3.1-Flash",
+    "license:other",
+    "mxfp8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4956742160,
+  "parameters_human": "4.96B",
+  "storage_bytes": 8377660536,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": "MiniMaxAI/MiniMax-M3.1-Flash",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Amazon.fr : : Toutes les catégories",
+      "url": "https://www.amazon.fr/b?node=98209018031",
+      "snippet": "Meilleures ventes Ventes Flash Dernières Nouveautés Vendre sur Amazon Guide de l’acheteur Cartes cadeaux Prime"
+    }
+  ]
+}

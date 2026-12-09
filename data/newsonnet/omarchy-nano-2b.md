@@ -2,89 +2,103 @@
 
 ## Resumen
 
-Omarchy Nano 2B es un ajuste fino experimental del modelo base Qwen3.5-2B-Base, desarrollado por NewSonnet, orientado a responder preguntas sobre la distribución Linux Omarchy: configuración, comandos, aplicaciones y flujos de trabajo. No es un proyecto oficial de Omarchy, sino una iniciativa independiente para crear un asistente especializado en ese sistema operativo.
+Omarchy Nano 2B es un ajuste fino experimental de tipo QLoRA sobre el modelo base Qwen3.5-2B-Base, desarrollado por el usuario independiente NewSonnet. Su propósito es responder preguntas sobre Omarchy, una distribución de escritorio para Arch Linux, así como sobre flujos de trabajo en línea de comandos relacionados con su configuración. Se trata de un modelo de la comunidad, no de una versión oficial del proyecto Omarchy.
 
-El modelo se entrenó con QLoRA de 4 bits sobre un conjunto de datos reducido (296 ejemplos extraídos de 51 archivos Markdown del manual de Omarchy), con solo un 0,49 % de parámetros entrenables. Está disponible en formato safetensors (para Transformers con PEFT) y en GGUF cuantizado Q4_K_M para inferencia local con llama.cpp. Su tamaño compacto (aproximadamente 1,25 GB en GGUF) lo hace apto para equipos con recursos limitados.
+El modelo resuelve un problema muy acotado: ofrecer asistencia local y sin conexión sobre la documentación del manual de Omarchy, que comprende 51 documentos Markdown y 296 ejemplos de entrenamiento. Con 1.942.653.248 parámetros totales (aproximadamente 1,94 mil millones) y un corpus de entrenamiento muy reducido, su alcance es deliberadamente estrecho y su utilidad debe entenderse como la de un asistente de referencia local, no como un modelo de propósito general.
 
-La relevancia de este modelo radica en su especialización de dominio: mientras que los modelos generales de 2B ofrecen respuestas amplias pero poco profundas, Omarchy Nano 2B intenta proporcionar información concreta y contextualizada sobre una distribución Linux específica, aunque con las limitaciones propias de un dataset de entrenamiento muy pequeño.
+Es relevante ahora por su carácter reproducible y ligero: se distribuye en formato GGUF cuantizado Q4_K_M de 1,31 GB, lo que permite ejecutarlo en equipos de bajos recursos mediante llama.cpp, además de ofrecer un adaptador PEFT de 43,7 MB para investigación. Su licencia Apache 2.0 facilita su reutilización, aunque el autor advierte explícitamente de que no se han realizado evaluaciones independientes de calidad ni de seguridad de los comandos generados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Qwen3.5-2B-Base) |
+| Arquitectura | Transformer (derivada de Qwen3.5-2B-Base); ajuste fino QLoRA de 4 bits |
 | Parametros totales | 1.942.653.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (máximo de entrenamiento) |
-| Tipos de cuantizacion | Q4_K_M (GGUF), F16 (proyector multimodal) |
-| Idiomas soportados | Inglés (único idioma declarado) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Parametros activos | No aplica (no es MoE); parámetros entrenables del adaptador: 10.911.744 (0,49 %) |
+| Longitud de contexto | No disponible (longitud máxima de secuencia en entrenamiento: 512 tokens) |
+| Tipos de cuantizacion | GGUF Q4_K_M (1,31 GB); proyector F16-mmproj (668 MB); adaptador PEFT LoRA de 43,7 MB |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 (material fuente de Omarchy bajo licencia MIT) |
+| Formato de pesos | safetensors (adaptador PEFT), GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura de Qwen3.5-2B-Base, un transformer de 2.000 millones de parámetros aproximadamente (1,94 B según los pesos publicados). El ajuste fino se realizó mediante QLoRA de 4 bits con rango LoRA de 16, lo que supuso entrenar únicamente 10.911.744 parámetros (0,49 % del total). El entrenamiento se ejecutó en una GPU Tesla T4 de Google Colab durante 2 épocas, con una longitud máxima de secuencia de 512 tokens, tamaño de lote efectivo de 8, tasa de aprendizaje de 2e-4 y optimizador AdamW de 8 bits.
+El modelo parte de Qwen3.5-2B-Base, un transformer de aproximadamente 1,94 mil millones de parámetros, sobre el que se aplicó un ajuste fino mediante QLoRA de 4 bits con rango LoRA 16. El entrenamiento se realizó durante 2 épocas, con una longitud máxima de secuencia de 512 tokens, un tamaño de lote efectivo de 8, tasa de aprendizaje de 2e-4 y el optimizador AdamW de 8 bits, todo ello sobre una GPU Tesla T4 de Google Colab. El adaptador resultante contiene 10.911.744 parámetros entrenables, un 0,49 % del total.
 
-El dataset de entrenamiento se construyó a partir de 51 archivos Markdown no vacíos del manual de Omarchy, con una división a nivel de documento: 259 ejemplos para entrenamiento y 37 para evaluación. Las referencias a imágenes se sustituyeron por el marcador `[image omitted]`, por lo que el entrenamiento fue exclusivamente textual. Las pérdidas finales fueron 1,6297 (entrenamiento) y 1,6660 (evaluación), que son métricas de optimización, no de precisión en tareas.
+El corpus de entrenamiento consta de 296 ejemplos extraídos de 51 documentos Markdown no vacíos del manual de Omarchy, con un reparto a nivel de documento de 259 ejemplos para entrenamiento y 37 para evaluación. La modalidad fue exclusivamente texto: las referencias a imágenes se sustituyeron por el marcador `[image omitted]`. El commit del código fuente de Omarchy utilizado es `d3d23fdd`. Las métricas finales de optimización fueron una pérdida de entrenamiento de 1,6297 y una pérdida de evaluación retenida de 1,6660; el propio autor aclara que estas cifras describen la optimización y no una mejora medida en la calidad de soporte, y que el conjunto de evaluación procede del mismo manual, por lo que no constituye una medida independiente.
 
 ## Capacidades
 
-- Generación de texto conversacional centrado en Omarchy: responde preguntas sobre configuración del sistema, comandos de terminal, aplicaciones disponibles y flujos de trabajo típicos de la distribución.
-- Asistencia técnica especializada: puede explicar cómo realizar tareas administrativas o de personalización dentro del ecosistema Omarchy.
-- Inferencia local ligera: el formato GGUF Q4_K_M permite ejecutarlo en equipos de bajos recursos, incluidos portátiles sin GPU dedicada.
-- Compatibilidad con llama.cpp: se puede usar con `llama-cli` u otros runners compatibles para conversación interactiva.
-- Integración con Transformers/PEFT: el adaptador LoRA puede cargarse sobre el modelo base Qwen3.5-2B-Base en un flujo de trabajo estándar de Hugging Face.
-- Proyector multimodal incluido (F16-mmproj): aunque el modelo no fue entrenado con imágenes, se proporciona un proyector opcional para runners que acepten entrada visual; su utilidad real no está validada.
+- Generación de texto conversacional en inglés sobre configuración y uso de Omarchy.
+- Respuesta a preguntas sobre flujos de trabajo en línea de comandos relacionados con Omarchy (por ejemplo, cambio de fondo de pantalla, listado y aplicación de temas instalados, comprobaciones previas a una actualización del sistema).
+- Asistencia de referencia local sin conexión, orientada a documentación técnica acotada.
+- Soporte de plantilla de chat embebida para runners compatibles con llama.cpp (opción Jinja o chat-template según el runner).
+- Distribución en GGUF para inferencia local y en adaptador PEFT para investigación y reproducibilidad.
+- No soporta visión: el proyector F16-mmproj incluido en el repositorio no implica que el ajuste fino haya aprendido comprensión de imágenes.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni modo thinking.
 
 ## Casos de uso
 
-- Asistente de configuración inicial de Omarchy: el modelo puede guiar al usuario paso a paso en la instalación y primera configuración de la distribución, explicando opciones de particionado, gestores de arranque y paquetes esenciales.
-- Documentación interactiva para administradores de sistemas: en lugar de consultar manuales estáticos, un administrador puede preguntar al modelo cómo modificar archivos de configuración específicos, gestionar servicios systemd o resolver errores comunes.
-- Soporte técnico en entornos de desarrollo: desarrolladores que trabajan con Omarchy como sistema base pueden obtener respuestas rápidas sobre cómo instalar herramientas de desarrollo, configurar contenedores o integrar agentes de IA.
-- Chatbot de ayuda integrado en una instalación de Omarchy: el modelo puede desplegarse localmente como un servicio de chat que responda preguntas frecuentes sobre la distribución sin necesidad de conexión a internet.
-- Generación de scripts de automatización: dado su conocimiento del manual, puede sugerir comandos o secuencias de comandos para tareas repetitivas como actualizaciones, copias de seguridad o gestión de paquetes.
-- Formación y aprendizaje: usuarios nuevos en Omarchy pueden interactuar con el modelo para comprender la filosofía de la distribución, sus diferencias con otras basadas en Arch y sus herramientas específicas.
+- Consulta local de documentación de Omarchy: el modelo responde preguntas frecuentes sobre configuración del escritorio a partir del manual, ejecutándose en el propio equipo sin enviar datos a servicios externos, gracias a su GGUF Q4_K_M de 1,31 GB.
+- Asistente de referencia en terminal: integrado mediante llama.cpp en un flujo de trabajo de línea de comandos, permite resolver dudas sobre comandos de Omarchy mientras se trabaja, con la advertencia de verificar cada comando antes de ejecutarlo.
+- Formación y onboarding de nuevos usuarios de Arch Linux y Omarchy: sirve como guía interactiva para explicar conceptos básicos de temas, fondos de pantalla y actualizaciones del sistema.
+- Investigación sobre ajuste fino eficiente: el adaptador PEFT de 43,7 MB y el repositorio de reproducibilidad permiten estudiar el proceso completo de QLoRA sobre un corpus documental pequeño y replicarlo con el notebook de Colab incluido.
+- Prototipado de asistentes de documentación vertical: el enfoque (extracción de ejemplos desde Markdown, reparto a nivel de documento, QLoRA de rango 16) es reutilizable para otras bases de conocimiento técnicas de tamaño reducido.
+- Despliegue en hardware de bajos recursos: al caber en 1,31 GB en cuantización Q4_K_M, puede ejecutarse en equipos sin GPU dedicada, lo que lo hace adecuado para entornos de laboratorio o máquinas antiguas.
+- Evaluación de riesgos en asistentes de sistema: útil como caso de estudio de las precauciones necesarias (verificación de comandos, ausencia de acceso sin restricciones al host) antes de dar a un modelo acceso a operaciones del sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de optimización (pérdida de entrenamiento 1,6297 y pérdida de evaluación 1,6660), que no constituyen una medida de rendimiento en tareas de lenguaje natural. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ejecutó ningún benchmark independiente de calidad de respuesta, corrección de comandos o seguridad, y que la ejecución de referencia no comparó el adaptador con el modelo base sin modificar ni con una línea base de recuperación de documentación. Las únicas métricas publicadas son de optimización:
+
+| Metrica | Valor |
+|---|---|
+| Pérdida de entrenamiento | 1,6297 |
+| Pérdida de evaluación retenida | 1,6660 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M pesa aproximadamente 1,25 GB, por lo que cabe en GPUs con 2 GB de VRAM o más. En CPU, puede ejecutarse con 4 GB de RAM libre.
-- GPU recomendadas: cualquier GPU con soporte CUDA de 2 GB o superior (GTX 1650, RTX 2060, RTX 3060, etc.). También funciona en Apple Silicon mediante Metal.
-- Compatibilidad con consumer GPU: sí, es uno de los puntos fuertes del modelo; está diseñado para equipos de gama baja o "potato PCs".
-- Opciones de despliegue: llama.cpp (recomendado), Ollama (si se convierte el GGUF), Transformers con PEFT para el adaptador LoRA, y cualquier runner compatible con GGUF.
-- Latencia y throughput estimados: no disponibles. Dado el tamaño reducido, en una GPU moderna se esperan velocidades de decodificación superiores a 50 tokens/s, pero no hay mediciones oficiales.
+- VRAM estimada para inferencia: aproximadamente 1,31 GB con la cuantización GGUF Q4_K_M, más el overhead del runner y del contexto.
+- El adaptador PEFT requiere cargar el modelo base Qwen3.5-2B-Base completo, lo que eleva los requisitos de memoria muy por encima de la versión GGUF.
+- GPU recomendadas: el entrenamiento de referencia se realizó en una Tesla T4 de Google Colab; para inferencia basta con CPU, aunque una GPU consumer modesta acelera la generación.
+- Cabe en GPU consumer: sí, en modelos con al menos 2-4 GB de VRAM libre en cuantización Q4_K_M; también es viable en CPU.
+- Opciones de despliegue: llama.cpp (llama-cli con modo conversacional `-cnv`), runners compatibles con GGUF y Qwen3.5, y Transformers más PEFT para el adaptador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Omarchy Nano 2B | 1,94 B | 512 | Apache-2.0 | Especializado en Omarchy |
-| Qwen2.5-1.5B | 1,54 B | 32K | Apache-2.0 | Generalista |
-| Llama-3.2-1B | 1,23 B | 128K | Llama 3.2 | Generalista |
-| Gemma-2-2B | 2,61 B | 8K | Gemma | Generalista |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Omarchy Nano 2B | 1,94 mil millones | No disponible (entrenamiento a 512 tokens) | Asistente documental de Omarchy | Apache 2.0 | Hugging Face (GGUF y adaptador) |
+| Qwen3.5-2B-Base | 2 mil millones (aproximado) | No disponible | Modelo base de propósito general | Apache 2.0 | Hugging Face |
+| Alternativas de asistencia documental de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación es orientativa: Omarchy Nano 2B es un ajuste fino de dominio, no un modelo generalista. Su ventaja es la especialización en Omarchy, pero su contexto de 512 tokens es muy limitado frente a los 32K o 128K de los modelos generales. Para tareas generales, los modelos base de tamaño similar ofrecerán mejor rendimiento; para consultas específicas de Omarchy, este modelo puede ser más preciso, aunque su dataset de entrenamiento es extremadamente pequeño.
+La comparación más directa es con su propio modelo base, Qwen3.5-2B-Base, del que hereda arquitectura y licencia; el ajuste fino especializa el comportamiento hacia el dominio de Omarchy a costa de un corpus de entrenamiento muy reducido. No se dispone de datos de rendimiento comparativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento muy reducido (296 ejemplos), lo que limita la cobertura de temas y aumenta el riesgo de respuestas incompletas o incorrectas.
-- Riesgo de alucinación: el propio autor advierte que el modelo puede proporcionar comandos incorrectos, omitir contexto importante o inventar detalles de configuración.
-- Longitud de contexto limitada a 512 tokens, insuficiente para conversaciones largas o para procesar documentación extensa.
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- El proyector multimodal incluido no implica capacidad real de comprensión de imágenes, ya que el entrenamiento fue exclusivamente textual.
-- Modelo experimental sin garantías de producción: no debe usarse para cambios sensibles de sistema o seguridad sin verificar las respuestas contra la documentación oficial de Omarchy.
-- La licencia Apache-2.0 permite uso comercial, pero hay que cumplir también con la licencia MIT del material fuente de Omarchy y conservar las atribuciones correspondientes.
-- El modelo base Qwen3.5-2B-Base no es un modelo ampliamente conocido o verificado; su existencia y características dependen de la información proporcionada por el autor.
+- Modelo pequeño y de alcance muy estrecho: la cobertura puede quedar desactualizada a medida que Omarchy evoluciona.
+- Puede generar comandos o detalles de configuración incorrectos; deben inspeccionarse todos los comandos antes de ejecutarlos, especialmente en cambios sensibles para el sistema o la seguridad.
+- No se realizó ningún benchmark independiente de calidad de respuesta, corrección de comandos o seguridad en esta versión.
+- No debe concedérsele acceso sin restricciones al sistema anfitrión ni a herramientas externas.
+- Entrenado solo con texto: no interpreta entrada visual, pese a incluir un proyector en el repositorio.
+- El conjunto de evaluación procede del mismo manual que el entrenamiento, por lo que no mide calidad real de soporte.
+- Idioma limitado al inglés; no se documenta soporte multilingüe.
+- Riesgo de alucinación en comandos y rutas de configuración no cubiertos por el corpus de 296 ejemplos.
+- Licencia Apache 2.0 para el modelo y los artefactos derivados, con atribución al material fuente de Omarchy bajo licencia MIT; conviene revisar los términos de ambos antes de un uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NewSonnet/omarchy-nano-2b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Modelo base Qwen3.5-2B-Base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Repositorio de Omarchy: https://github.com/omacom/omarchy
+- Commit de origen de Omarchy utilizado: https://github.com/omacom/omarchy/commit/d3d23fdddef846ebb98b52122a6ece66211c0daf
 - Repositorio de reproducibilidad: https://github.com/EF-Code/omarchy-nano
-- Sitio oficial de Omarchy: https://omarchy.org/
-- Fuente de Omarchy en GitHub: https://github.com/omacom/omarchy
-- Artículo sobre Omarchy: https://tbreak.com/omarchy-linux-distro-agentic-ai/
-- Proyecto Omarchy AI: https://github.com/mitkox/omarchy-ai
+- Notebook de reproducción: https://github.com/EF-Code/omarchy-nano/blob/main/omarchy-nano.ipynb
+- Requisitos para Colab: https://github.com/EF-Code/omarchy-nano/blob/main/requirements-colab.txt
+- Script de preparación de datos: https://github.com/EF-Code/omarchy-nano/blob/main/scripts/prepare_omarchy_data.py
+- Procedencia de los datos: https://github.com/EF-Code/omarchy-nano/blob/main/data/PROVENANCE.json
+- Resultados de evaluación: https://github.com/EF-Code/omarchy-nano/blob/main/evaluation/results.json
+- Guía del adaptador: https://huggingface.co/NewSonnet/omarchy-nano-2b/blob/main/adapter/README.md
+- Resumen de entrenamiento: https://huggingface.co/NewSonnet/omarchy-nano-2b/blob/main/adapter/training_summary.json
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

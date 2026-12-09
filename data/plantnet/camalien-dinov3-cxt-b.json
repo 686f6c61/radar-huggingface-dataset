@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 31,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -51,18 +51,18 @@
     },
     {
       "title": "Pl@ntNet identify",
-      "url": "https://identify.plantnet.org/fr/the-plant-list/identify",
-      "snippet": "Organisation Plantnet.org Équipe Ressources Documentation Open data API Statistiques Traductions Notes de version Légal À …"
-    },
-    {
-      "title": "Commencer | Pl@ntNet doc - docs.plantnet.org",
-      "url": "https://docs.plantnet.org/fr/get-started/",
-      "snippet": "Pl@ntNet : identifiez des plantes facilement via l'appli mobile (Android & iOS) ou le web. Créez un compte, activez la géolocalisation, …"
+      "url": "https://identify.plantnet.org/",
+      "snippet": "Organization Plantnet.org Team Resources Documentation Open data API Stats Translations Release notes Legal About Terms of …"
     },
     {
       "title": "Home - Pl@ntNet",
       "url": "https://plantnet.org/en/",
       "snippet": "With the Pl@ntNet app, identify one plant from a picture, and be part of a citizen science project on plant biodiversity"
+    },
+    {
+      "title": "Commencer | Pl@ntNet doc - docs.plantnet.org",
+      "url": "https://docs.plantnet.org/fr/get-started/",
+      "snippet": "Pl@ntNet : identifiez des plantes facilement via l'appli mobile (Android & iOS) ou le web. Créez un compte, activez la géolocalisation, …"
     }
   ]
 }

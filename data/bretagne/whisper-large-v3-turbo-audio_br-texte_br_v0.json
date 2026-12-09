@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v0",
+  "slug": "bretagne-whisper-large-v3-turbo-audio_br-texte_br_v0",
+  "author": "Bretagne",
+  "url": "https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v0",
+  "created_at": "2025-08-06T14:26:41.000Z",
+  "updated_at": "2026-12-08T21:44:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "br"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "br",
+    "arxiv:1910.09700",
+    "co2_eq_emissions",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 36,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 9691776743,
+  "storage_human": "9.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bretagne — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Bretagne",
+      "snippet": "Ce mot est utilisé dès le Ier siècle par les Romains pour désigner la Bretagne insulaire (Grande-Bretagne) et, plus précisément, la …"
+    },
+    {
+      "title": "Le site officiel pour réussir vos vacances en Bretagne",
+      "url": "https://www.tourismebretagne.com/",
+      "snippet": "Degemer mat ! Pour découvrir la Bretagne, organiser vos vacances – itinéraires, hébergements, adresses coups de cœur, idées …"
+    },
+    {
+      "title": "Région BRETAGNE ≡ Présentation, Carte & Chiffres Clés",
+      "url": "https://www.regions-et-departements.fr/region-bretagne",
+      "snippet": "Informations sur la région Bretagne : caractéristiques, carte, chiffres importants."
+    },
+    {
+      "title": "Accueil · Région Bretagne",
+      "url": "https://www.bretagne.bzh/",
+      "snippet": "La Région Bretagne agit pour le développement du territoire et le service des citoyens : découvrez ses compétences, aides …"
+    },
+    {
+      "title": "Visiter la Bretagne",
+      "url": "https://www.bretagne.bzh/vivre/visiter/",
+      "snippet": "Envie de visiter la Bretagne ? Bord de mer, nature, îles, culture sans oublier la gastronomie : il existe mille et une façons de …"
+    }
+  ]
+}

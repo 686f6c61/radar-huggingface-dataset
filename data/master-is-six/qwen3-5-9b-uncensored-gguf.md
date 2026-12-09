@@ -2,89 +2,97 @@
 
 ## Resumen
 
-Qwen3.5-9B-Uncensored-GGUF es una distribucion de cuantizaciones GGUF del modelo base master-is-six/Qwen3.5-9B-Uncensored, un derivado afinado del linaje Qwen3.5 de 9B de parametros (8.953.803.264 parametros segun los safetensors del modelo base) con las capas de rechazo y moderacion reducidas. El autor, master-is-six, publica cinco niveles de cuantizacion calibrados con importance matrix (imatrix) sobre wikitext2 de 32 chunks, mas un proyector de vision nativo en F16 para el modo multimodal. El paquete esta pensado para su uso directo en llama.cpp.
+Qwen3.5-9B-Uncensored-GGUF es la distribucion cuantizada en formato GGUF del modelo Qwen3.5-9B-Uncensored, un derivado "abliterated" (sin censura) del Qwen3.5-9B de Alibaba Qwen. Lo publica el usuario independiente master-is-six y esta pensado para inferencia local en llama.cpp, LM Studio y Ollama. El pipeline declarado es image-text-to-text, es decir, el modelo conserva capacidad multimodal de vision mediante un proyector separado (mmproj-F16.gguf).
 
-La relevancia de esta ficha reside en que combina tres elementos poco habituales en un mismo repositorio: un modelo base de 9B con vision integrada, cuantizaciones verificadas con SHA256SUMS y un proyector visual separado (mmproj) que permite activar capacidades multimodales en llama-server con el flag --mmproj. El autor declara metricas internas de su ajuste (Compliance-30 = 100,0%, Public-260 Macro = 88,44%, KL = 0,0083) y afirma que el modulo model.visual no ha sido modificado respecto al base.
+El modelo base tiene 8.953.803.264 parametros (aproximadamente 9B) y arquitectura Qwen3.5, que segun la model card incorpora componentes SSM (se observan tensores ssm_out, ssm_beta_alpha en la receta de cuantizacion), lo que apunta a una arquitectura hibrida transformer-SSM. La licencia declarada es Apache-2.0. El repositorio ocupa 40,4 GB e incluye seis niveles de cuantizacion calibrados con imatrix, mas el proyector de vision.
 
-El repositorio tiene 35,2 GB y cinco archivos GGUF que van de 4,9 GiB (IQ4_XS) a 8,9 GiB (Q8_0), lo que lo hace desplegable en portatiles con 6 GB de VRAM y en GPUs de consumo de gama media. La licencia es Apache 2.0. No hay pipeline declarado, ni idiomas listados, ni descargas ni likes en el momento de la consulta, lo que indica una publicacion muy reciente y sin validacion externa todavia.
+El valor diferencial que reclama el autor es la cuantizacion "Optimal-Quant-DP" (DP-5GB), resuelta mediante programacion dinamica tipo multiple-choice knapsack, que con 4,819 GiB obtiene una perplejidad en WikiText-2 de 7,3445, inferior a la de Q4_K_M (7,3652) pese a ocupar 484 MiB menos. Es relevante para quien quiera ejecutar un VLM de 9B sin censura en GPU de consumo de 6-8 GB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (linaje Qwen3.5), con modulo visual separado (model.visual) |
-| Parametros totales | 8.953.803.264 |
+| Arquitectura | Qwen3.5 (hibrida, con componentes SSM; transformer con atencion y capas SSM) |
+| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
 | Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de arranque usa -c 8192 |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0, F16 (mmproj), imatrix |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con proyector de vision mmproj en F16) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de llama-server con -c 32768) |
+| Tipos de cuantizacion | DP-5GB (Optimal-Quant-DP), Q4_K_M, IQ4_XS, Q5_K_M, Q6_K, Q8_0, mas proyector de vision mmproj-F16 |
+| Idiomas soportados | en, zh, ja |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); proyector de vision GGUF F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 9B de parametros con un modulo visual (model.visual) que se conserva intacto en el proceso de cuantizacion, segun declara el autor. La distribucion GGUF incluye un proyector de vision independiente en F16 (mmproj-F16.gguf, 876 MiB) que se carga con --mmproj en llama.cpp, lo que confirma que el modelo conserva la capacidad multimodal del base. El ajuste "uncensored" se aplica sobre el modelo base master-is-six/Qwen3.5-9B-Uncensored, del que no se detalla la composicion del dataset ni el numero de tokens de entrenamiento.
+El modelo base es Qwen3.5-9B, y la receta de cuantizacion revela tensores propios de una arquitectura hibrida: ademas de las proyecciones de atencion (attn_q, attn_k, attn_v, attn_output, attn_qkv_gate) aparecen ssm_out y ssm_beta_alpha, lo que indica capas de espacio de estados (SSM) combinadas con atencion clasica. El modelo incorpora un proyector de vision nativo (mmproj-F16.gguf, 876 MiB) que habilita la entrada de imagenes, coherente con el pipeline image-text-to-text.
 
-La innovacion tecnica documentada es el uso de una importance matrix (imatrix) calibrada sobre wikitext2 con 32 chunks, aplicada de forma consistente a los cinco niveles de cuantizacion, y la publicacion del propio archivo imatrix (8,4 MiB) junto con SHA256SUMS.txt para verificar integridad. El autor reporta KL = 0,0083 para el ajuste y afirma que las cuantizaciones preservan el comportamiento del base. No se documentan detalles sobre RLHF, DPO, decodificacion especulativa ni atencion lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la model card proporcionada. El termino "abliterated" y "uncensored" sugiere que el autor aplico una tecnica de ablacion de direcciones de rechazo sobre el modelo base para reducir las negativas, pero no se detalla el procedimiento. La innovacion tecnica documentada es la cuantizacion Optimal-Quant-DP: una asignacion por capas resuelta con programacion dinamica que asigna Q5_K a proyecciones de alta sensibilidad (output, atenciones, ssm), Q4_K a token_embd y ffn_down, IQ4_XS a ffn_up y Q3_K a ffn_gate, optimizando el equilibrio tamano-perplejidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (tag conversational en el repositorio).
-- Razonamiento y respuesta a instrucciones, heredado del linaje Qwen3.5.
-- Capacidades multimodales: el proyector mmproj-F16.gguf habilita entrada de imagenes junto a texto en llama-server.
-- Modo "uncensored": reduccion de rechazos y respuestas de moderacion, segun la denominacion del autor.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere uso detras de APIs compatibles con OpenAI.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidad especial de vision: confirmada por la presencia del proyector F16 y el flag --mmproj.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y respuesta a instrucciones (modelo instructivo derivado de Qwen3.5).
+- Comprension de imagenes y capturas de pantalla (image-text-to-text) mediante el proyector mmproj-F16.
+- Capacidades multilingues en ingles, chino y japones.
+- Soporte de tool calling y function calling (el autor cita ToolCall 100% en un modelo de la misma familia; no verificado para esta variante concreta).
+- Uso como agente con razonamiento multi-paso (declarado en la familia, no verificado aqui).
+- Modo sin censura (abliterated): menor tendencia al rechazo de peticiones.
+- Compatibilidad con endpoints y servidores tipo OpenAI a traves de llama-server.
 
 ## Casos de uso
 
-- Despliegue local en portatil con GPU de 6 GB: usar Q4_K_M (5,3 GiB) con -ngl 99 y contexto 8192 permite tener un asistente conversacional multimodal en hardware de consumo sin depender de la nube.
-- Procesamiento de imagenes y documentos escaneados: cargando el mmproj-F16 junto al GGUF, el modelo puede recibir imagenes y responder preguntas sobre su contenido, util para extraccion de datos de facturas o capturas.
-- Prototipado de agentes conversacionales sin filtros: el ajuste uncensored reduce los rechazos, lo que facilita pruebas de prompts en dominios sensibles (seguridad, ficcion, roleplay) donde los modelos alineados bloquean respuestas.
-- Inferencia en CPU o entornos sin GPU: llama.cpp con IQ4_XS (4,9 GiB) permite ejecutar el modelo en equipos modestos, aunque con latencia mayor; util para pruebas offline y entornos air-gapped.
-- Servicio compatible con API OpenAI: el tag endpoints_compatible y el arranque con llama-server --port 8080 permiten integrarlo en pipelines existentes que ya consumen la API de OpenAI sin cambiar el cliente.
-- Evaluacion comparativa de cuantizaciones: al publicarse cinco niveles con la misma imatrix y SHA256SUMS, se puede medir el impacto de la cuantizacion en calidad (Q8_0 como referencia sin perdida) para decidir el nivel adecuado en produccion.
-- Distribucion de modelos en entornos con ancho de banda limitado: los tamanos de 4,9 a 8,9 GiB son manejables para descarga y despliegue en redes restringidas, con verificacion de integridad incluida.
+- Asistente conversacional local sin conexion: el modelo puede gestionar dialogos multi-turno con hasta 32.768 tokens de contexto en una GPU de consumo de 8 GB usando Q4_K_M, sin enviar datos a la nube.
+- Analisis de capturas de pantalla e interfaces: con el proyector mmproj-F16 puede describir o interpretar imagenes de UI, util para pruebas de accesibilidad o documentacion automatica de pantallas.
+- Procesamiento de documentos con imagenes: extraccion de informacion de graficos o tablas escaneadas combinando vision y generacion de texto en un unico modelo de 9B.
+- Prototipado de agentes con tool calling: integrado en llama-server con API compatible con OpenAI, sirve para orquestar llamadas a funciones en entornos de desarrollo locales.
+- Generacion de codigo asistida en local: al ser un modelo Qwen3.5, hereda competencia en codigo; util en entornos sin acceso a APIs externas por requisitos de privacidad.
+- Investigacion sobre alineacion y censura: la variante abliterated permite estudiar el comportamiento del modelo base frente a contenido restringido comparando respuestas.
+- Despliegue en dispositivos con VRAM limitada: la cuantizacion DP-5GB (4,819 GiB) permite ejecutar el modelo en GPU de 6 GB manteniendo perplejidad inferior a Q4_K_M.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta metricas internas de su ajuste (Compliance-30 = 100,0%, Public-260 Macro = 88,44%, KL = 0,0083) y la calibracion de la imatrix sobre wikitext2 con 32 chunks, sin comparaciones con MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+| Metrica | DP-5GB | Q4_K_M | IQ4_XS |
+|---|---|---|---|
+| Tamano exacto | 4,819 GiB | 5,291 GiB | 4,898 GiB |
+| Perplejidad WikiText-2 (32x512) | 7,3445 ± 0,2118 | 7,3652 ± 0,2134 | 7,4215 ± 0,2158 |
+
+Los datos de perplejidad son los unicos benchmarks publicados en la informacion disponible para esta variante. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible. Las cifras de ScreenSpot-v2 (94,42% o 94,67%) y ToolCall 100% que aparecen en la model card corresponden a otros modelos de la suite del autor (Jumping-Omni y Omni-Agent), no a esta variante, por lo que no se atribuyen aqui.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6 GB con IQ4_XS (4,9 GiB) y Q4_K_M (5,3 GiB); 8-12 GB con Q5_K_M (6,1 GiB) y Q6_K (6,9 GiB); alrededor de 10-12 GB con Q8_0 (8,9 GiB). Sumar aproximadamente 0,9 GB si se carga el proyector de vision F16.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100 y H100 para mayor throughput. Las GPUs de 6-8 GB (RTX 3050, RTX 4060) solo admiten IQ4_XS o Q4_K_M.
-- Cabe en GPU de consumo: si, con IQ4_XS y Q4_K_M en tarjetas de 6 GB o mas; Q5_K_M y Q6_K requieren 8-12 GB; Q8_0 requiere 12 GB o mas.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), y por compatibilidad de formato GGUF, tambien Ollama y cualquier runtime que soporte GGUF con mmproj. vLLM y TGI no estan confirmados para este repositorio.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada: DP-5GB aproximadamente 6 GB; Q4_K_M aproximadamente 8 GB; Q8_0 aproximadamente 12 GB o mas.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090; en datacenter, A100 o H100 para mayor contexto y throughput.
+- Cabe en GPU de consumo: si, desde 6 GB con DP-5GB y desde 8 GB con Q4_K_M.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama (ollama run hf.co/...), LM Studio, y cualquier runtime compatible con GGUF.
+- Al cargar vision, sumar los 876 MiB del proyector mmproj-F16 al presupuesto de VRAM.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| master-is-six/Qwen3.5-9B-Uncensored-GGUF | 8,95B | no disponible (ejemplo con 8192) | Si (mmproj F16) | Apache 2.0 | GGUF en HF |
-| Qwen3.5-9B (base original) | ~9B | no disponible | no disponible | no disponible | no disponible |
-| Modelos 7-9B GGUF de la familia Llama 3.1/3.2 | ~8B | 128K en el original | Solo en variantes 3.2 | Llama Community License | GGUF en HF |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.5-9B-Uncensored-GGUF (este) | 9B | 32.768 | Apache-2.0 | GGUF con vision y 6 niveles de cuantizacion |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Apache-2.0 | Modelo original con alineacion estandar, sin ablacion |
+| Omni-Agent-Qwen3.5-9B-Uncensored-GGUF (misma suite) | 9B | no disponible | Apache-2.0 | Variante orientada a agentes web/GUI y prompt, con proyector de vision |
+| Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF (misma suite) | 9B | no disponible | Apache-2.0 | Variante "Super Big Cup+" con MTP nativo y ScreenSpot-v2 94,42% |
 
-La comparativa con alternativas concretas no esta disponible en la informacion proporcionada: no se han publicado especificaciones del modelo base Qwen3.5-9B original ni datos de rendimiento que permitan una comparacion rigurosa. La ventaja diferencial de este repositorio es la combinacion de cuantizaciones imatrix verificadas, proyector de vision incluido y licencia Apache 2.0.
+No se dispone de datos de rendimiento comparativo frente a modelos de otros autores (por ejemplo, Llama o Mistral de tamano similar) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste "uncensored" elimina parte de las capas de rechazo, lo que aumenta el riesgo de generar contenido danino, ofensivo o inexacto; no es adecuado para aplicaciones orientadas al publico sin moderacion adicional.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni benchmarks de alucinacion; al ser un modelo afinado, el riesgo puede ser mayor que en el base.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento multilingue homogeneo; el castellano no esta verificado.
-- Longitud de contexto no documentada: el ejemplo de arranque usa 8192 tokens; no se confirma si el base soporta contextos mayores ni si la cuantizacion los preserva.
-- Las metricas Compliance-30 y Public-260 Macro son internas del autor y no han sido validadas de forma independiente; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base subyacente (Qwen3.5) puede tener terminos adicionales no reflejados en este repositorio; conviene verificar la licencia del modelo original antes de produccion.
-- El proyector de vision F16 anade aproximadamente 0,9 GB de VRAM y debe cargarse explicitamente con --mmproj; sin el, el modelo funciona solo como texto.
-- No hay garantia de soporte en vLLM o TGI; el despliegue documentado es exclusivamente llama.cpp.
-- La fecha de creacion del repositorio (2026-12-05) y la ausencia de pipeline e idiomas declarados indican que la publicacion es muy reciente y sin validacion de la comunidad.
+- Al ser una variante abliterated, la reduccion de rechazos puede aumentar la probabilidad de generar contenido danino, sesgado o inexacto; requiere filtros y supervision en produccion.
+- Riesgo de alucinacion inherente a modelos de 9B; no debe usarse como fuente de verdad sin verificacion.
+- La model card no documenta el dataset de entrenamiento ni el proceso de ablacion, lo que limita la reproducibilidad y la evaluacion de sesgos.
+- Idiomas soportados declarados: en, zh, ja; el rendimiento en castellano no esta verificado y puede ser inferior.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el contenido generado ni sobre las implicaciones legales del modo sin censura.
+- El contexto maximo verificado en los ejemplos es 32.768 tokens; no se confirma un limite superior.
+- No cargar los archivos *.imatrix.gguf como modelo; son datos de calibracion.
+- Para tareas de vision es imprescindible adjuntar el proyector mmproj-F16; sin el, las imagenes no se procesan.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored-GGUF
-- Modelo base: https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo base no cuantizado: https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored
+- Modelo original: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variante Jumping-Omni: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Variante Omni-Agent: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Galeria de demos web: https://huggingface.co/spaces/master-is-six/Web-Qwen4-Live-Gallery

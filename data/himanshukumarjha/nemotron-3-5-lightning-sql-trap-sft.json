@@ -5,7 +5,7 @@
   "author": "HIMANSHUKUMARJHA",
   "url": "https://huggingface.co/HIMANSHUKUMARJHA/nemotron-3.5-lightning-sql-trap-sft",
   "created_at": "2026-12-06T10:08:51.000Z",
-  "updated_at": "2026-12-06T10:09:59.000Z",
+  "updated_at": "2026-12-08T18:52:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 279,
+  "downloads_30d": 283,
   "trending_score": 0,
   "parameters": 32913266240,
   "parameters_human": "32.91B",

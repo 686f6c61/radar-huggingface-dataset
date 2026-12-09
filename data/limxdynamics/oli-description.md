@@ -2,100 +2,100 @@
 
 ## Resumen
 
-`limxdynamics/oli-description` no es un modelo de inteligencia artificial, sino un repositorio de descripciones cinemáticas y dinámicas del robot humanoide LimX Oli (referencia de hardware HU_D04) desarrollado por LimX Dynamics. Contiene los ficheros URDF, MJCF (MuJoCo) y USD (Isaac Sim) junto con las mallas tridimensionales asociadas, de modo que el robot puede simularse, visualizarse y entrenarse en los principales entornos de robótica sin necesidad de reconstruir el modelo desde cero.
+`limxdynamics/oli-description` no es un modelo de lenguaje ni una red neuronal entrenada: es un paquete de descripcion robotica del humanoide LimX Oli (referencia HU_D04), publicado por LimX Dynamics bajo licencia Apache 2.0. Contiene los ficheros URDF, MJCF (MuJoCo) y USD (Isaac Sim) junto con las mallas 3D, los parametros de actuadores y la definicion de sensores necesarios para simular y controlar el robot en entornos estandar de robotica. El repositorio, de unos 0,2 GB, se distribuye como espejo del proyecto GitHub `limxdynamics/humanoid-description` y se etiqueta con `pipeline_tag: robotics` y la libreria propia `limx-dynamics`.
 
-El repositorio está etiquetado en Hugging Face con `pipeline_tag: robotics` y `library_name: limx-dynamics`, y es un espejo del repositorio GitHub `limxdynamics/humanoid-description`. Su relevancia es práctica para quien trabaje en control de humanoides, sim-to-real o aprendizaje por refuerzo: proporciona el modelo real del hardware con parámetros de actuador auténticos y una modelización de las articulaciones de tobillo y cintura mediante enlaces paralelos cerrados, en lugar de una aproximación serie idealizada.
+El interes practico esta en que ofrece un gemelo digital coherente en tres formatos para el mismo hardware: se puede entrenar con RL en Isaac Lab (USD), validar el controlador en MuJoCo (MJCF) y desplegar en ROS 1 o ROS 2 (URDF) sin reconstruir el modelo. Incluye detalles poco habituales en descripciones abiertas, como la cinematica real de los tobillos y la cintura mediante varillaje paralelo A/B cerrado con restricciones de igualdad, y datos de actuadores (inercia de rotor y relacion de engranajes) por articulacion.
 
-El repositorio incluye tres configuraciones de hardware (cuerpo base de 31 grados de libertad, versión con pinza de 39 articulaciones y versión con mano diestra de 53 articulaciones) y, según la model card, un modelo heredado HU_D03 descatalogado. El tamaño del repositorio es de aproximadamente 0,2 GB, dominado por las mallas y los ficheros USD.
+La version base `HU_D04_01` tiene 31 grados de libertad (piernas, cintura de 3 DoF, brazos de 7 DoF y cabeza de 2 DoF), con variantes de pinza (39 articulaciones, 35 independientes) y mano diestra de 11 articulaciones (53 articulaciones, 43 independientes). El MJCF base incluye 31 actuadores de par, una IMU (orientacion, giroscopio, acelerometro) y 65 sensores, listo para ejecutar en MuJoCo en menos de un minuto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (descripción de robot: URDF / MJCF / USD) |
-| Parámetros totales | No disponible (no es un modelo neuronal) |
-| Parámetros activos | No aplica |
+| Arquitectura | No aplica (descripcion robotica: URDF, MJCF, USD con mallas y parametros fisicos) |
+| Parametros totales | No disponible (no es un modelo neuronal) |
+| Parametros activos | No aplica |
 | Longitud de contexto | No aplica |
-| Tipos de cuantización | No aplica |
-| Idiomas soportados | en, zh (documentación de la model card) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | en, zh (documentacion y README) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | URDF, MJCF (XML), USD, mallas asociadas |
-
-| Parámetro específico del robot | Valor |
-|---|---|
-| Modelo de hardware | LimX Oli HU_D04 (variante `HU_D04_01`) |
-| Grados de libertad del cuerpo base | 31 (piernas, cintura de 3 DoF, brazos de 7 DoF, cabeza de 2 DoF) |
-| Variante con pinza | 39 articulaciones (35 independientes) |
-| Variante con mano diestra | 53 articulaciones (43 independientes), mano de 11 articulaciones |
+| Formato de pesos | URDF, MJCF (XML MuJoCo), USD, mallas 3D, SRDF |
+| Articulaciones (HU_D04_01) | 31 (piernas, cintura 3 DoF, brazos 7 DoF, cabeza 2 DoF) |
+| Articulaciones (con pinza) | 39 (35 independientes) |
+| Articulaciones (con mano diestra) | 53 (43 independientes) |
 | Actuadores en MJCF | 31 actuadores de par |
-| Sensores en MJCF | 65 sensores, incluida IMU (orientación, giroscopio, acelerómetro) |
-| Formatos disponibles por variante | Base: URDF, MJCF, USD; pinza y mano: URDF, USD |
-| Tamaño del repositorio | ~0,2 GB |
+| Sensores en MJCF | 65 (incluye IMU: orientacion, giroscopio, acelerometro) |
+| Tamano del repositorio | 0,2 GB |
+| Libreria | limx-dynamics |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-El contenido no corresponde a una red neuronal, sino a la descripción formal del robot. El MJCF modela los tobillos y la cintura mediante sus enlaces reales de empuje A/B (push-rod), cerrados con restricciones de igualdad (`equality constraints`) en MuJoCo, en lugar de recurrir a una cadena serie aproximada. Esta fidelidad es determinante para la transferencia sim-to-real, porque reproduce la cinemática cerrada del hardware.
+No se trata de un modelo entrenado, sino de una descripcion cinematica y dinamica del robot. El MJCF modela los tobillos y la cintura mediante su varillaje paralelo real (esquema A/B con barras de empuje), cerrado con restricciones de igualdad de MuJoCo en lugar de una aproximacion serie idealizada. El SRDF incluye inercia de rotor y relacion de engranajes de cada articulacion, informacion critica para una transferencia sim-to-real precisa. El USD esta estructurado en capas (base, fisica, sensores) para su uso en Isaac Sim e Isaac Lab.
 
-El SRDF incluye, según la model card, la inercia del rotor y la relación de transmisión de cada articulación, datos necesarios para simular con precisión la dinámica de los actuadores. El fichero USD está organizado en capas separadas (base, física y sensores) para integrarse en Isaac Sim, y la versión MJCF se entrega con 31 actuadores de par, una IMU y 65 sensores. No hay información sobre datos de entrenamiento porque no existe fase de entrenamiento asociada a este repositorio.
+El repositorio incluye ademas politicas oficiales de marcha y saludo utilizadas en la demo web `oli-teleop`, que carga el modelo MuJoCo `HU_D04_01` desde este mismo repositorio. No se documentan en la informacion disponible los datos de entrenamiento de dichas politicas (algoritmo, numero de pasos, composicion del dataset).
 
 ## Capacidades
 
-- Simulación física completa del humanoide HU_D04 en MuJoCo mediante `HU_D04_01.xml` (actuadores, sensores y enlaces cerrados), con una variante ligera `HU_D04_01_vis.xml` solo para visualización.
-- Visualización e integración en ROS 1 (catkin) y ROS 2 (colcon) mediante paquetes `HU_D0x_description` y RViz.
-- Carga directa en NVIDIA Isaac Sim e Isaac Lab a partir del fichero `HU_D04_01.usd` y sus capas de configuración.
-- Modelización de tobillos y cintura con enlaces paralelos reales para sim-to-real.
-- Variantes de efector final: pinza y mano diestra de 11 articulaciones.
-- Datos de actuador (inercia de rotor y relación de transmisión) por articulación vía SRDF.
-- No incluye capacidades de generación de texto, visión, razonamiento ni tool calling: es un artefacto de descripción de robot.
+- Simulacion fisica completa del humanoide en MuJoCo mediante `HU_D04_01.xml` (actuadores, sensores y articulaciones cerradas) y version ligera de visualizacion `HU_D04_01_vis.xml`.
+- Integracion con ROS 1 (catkin) y ROS 2 (colcon): cada carpeta `HU_D0x_description` es un paquete ROS con URDF y visualizacion en RViz.
+- Importacion en NVIDIA Isaac Sim e Isaac Lab mediante USD por capas.
+- Modelado realista de actuadores: 31 actuadores de par y datos de rotor/engranajes por articulacion.
+- Sensado simulado: IMU con orientacion, giroscopio y acelerometro, y 65 sensores en total.
+- Variantes morfologicas: base, con pinza y con mano diestra de 11 articulaciones.
+- Control remoto en navegador mediante el Space `oli-teleop`, con politicas de marcha y saludo.
+- Documentacion bilingue en ingles y chino.
 
 ## Casos de uso
 
-- Entrenamiento de políticas de locomoción por refuerzo en Isaac Lab: se importa el USD y se entrena al humanoide con las 31 articulaciones del cuerpo base, aprovechando la física por capas y los sensores incluidos.
-- Validación cruzada en MuJoCo antes de desplegar: se simula la misma política con `HU_D04_01.xml` para comprobar que los enlaces cerrados de tobillo y cintura no rompen el controlador.
-- Sim-to-real en hardware LimX Oli: el SRDF con inercia de rotor y relación de transmisión permite ajustar los controladores de bajo nivel al robot físico con mayor fidelidad.
-- Desarrollo de controladores ROS 1/ROS 2: los paquetes `HU_D0x_description` permiten publicar el estado de articulaciones y visualizar el robot en RViz dentro de un pipeline existente.
-- Investigación en manipulación con mano diestra: la variante de 53 articulaciones (43 independientes) sirve para estudiar agarres multidimensionales y planificación de dedos.
-- Docencia y prototipado rápido: con `pip install mujoco` y el visor se inspecciona el robot en menos de un minuto, lo que facilita demostraciones y pruebas de cinemática.
-- Integración en gemelos digitales: el USD se referencia en un stage de Isaac Sim para supervisión y validación de trayectorias antes de ejecutarlas en el robot real.
+- Entrenamiento de politicas de locomotion con RL: importar el USD en Isaac Lab, entrenar politicas de marcha o equilibrio sobre el modelo `HU_D04_01` y validarlas despues en MuJoCo sin cambiar de descripcion.
+- Validacion de controladores en MuJoCo: cargar `HU_D04_01.xml` desde Python (`mujoco.MjModel.from_xml_path`) y probar controladores de par a nivel de articulacion con la dinamica real de tobillos y cintura.
+- Desarrollo de stacks ROS: usar los paquetes `HU_D04_description` en catkin o colcon para planificacion de movimiento, TF y visualizacion en RViz con el URDF oficial.
+- Sim-to-real de manipulacion: emplear las variantes con pinza (39 articulaciones) o mano diestra (53 articulaciones) para entrenar agarre y manipulacion con la cinematica real del robot.
+- Docencia e investigacion en robotica humanoide: disponer de un modelo completo, abierto y con parametros reales para experimentos de control, identificacion de parametros o estudio de mecanismos paralelos.
+- Gemelo digital para pruebas de seguridad: simular caidas, saturaciones de par o limites articulares antes de ejecutar movimientos en el hardware fisico.
+- Demos interactivas: replicar la teleoperacion del Space `oli-teleop` en local para presentaciones o pruebas de usuario sin instalar nada en el navegador del cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al tratarse de un repositorio de descripción de robot y no de un modelo de IA, no aplican métricas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de una descripcion robotica y no de un modelo de aprendizaje, no aplican metricas como MMLU, HumanEval o GSM8K. La unica referencia de rendimiento cualitativa es la demo `oli-teleop`, que ejecuta las politicas oficiales de marcha y saludo directamente en el navegador.
 
 ## Requisitos de hardware
 
-- No requiere GPU para la carga del modelo en sí; el coste depende del simulador.
-- MuJoCo: ejecutable en CPU para visualización y simulación básica; GPU opcional para renderizado acelerado.
-- Isaac Sim / Isaac Lab: requiere GPU NVIDIA con RTX (por ejemplo, RTX 4090, A100 o H100 según la carga de entrenamiento) y drivers compatibles.
-- ROS 1/ROS 2: funciona en CPU; RViz puede requerir aceleración gráfica para escenas complejas.
-- Almacenamiento: alrededor de 0,2 GB para el repositorio completo, y se recomienda clonar con `--depth 1` porque el historial con mallas y USD es voluminoso.
-- Despliegue: MuJoCo (`python -m mujoco.viewer --mjcf=...`), Isaac Sim (apertura directa del USD), ROS 1 (`catkin_make`) y ROS 2 (`colcon build`).
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica para el modelo en si; el consumo depende del simulador. MuJoCo con el MJCF base puede ejecutarse en CPU.
+- GPU recomendadas: NVIDIA RTX 4090, A100 o H100 para Isaac Sim e Isaac Lab; para MuJoCo basta CPU moderna, con GPU opcional para renderizado.
+- Cabe en GPU de consumo: si, el visor de MuJoCo y el modelo base funcionan en equipos de gama media; Isaac Sim requiere GPU NVIDIA con soporte RTX.
+- Despliegue: MuJoCo (`python -m mujoco.viewer --mjcf=HU_D04_description/xml/HU_D04_01.xml`), Isaac Sim / Isaac Lab (USD), ROS 1 (catkin) y ROS 2 (colcon), y el Space de Hugging Face para teleoperacion en navegador.
+- Latencia y throughput: no disponibles; dependen del simulador, del paso de integracion y del hardware.
+- Almacenamiento: repositorio de 0,2 GB; se recomienda clonar con `--depth 1` por el tamano de mallas y USD.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Grados de libertad | Formatos | Licencia |
-|---|---|---|---|---|
-| limxdynamics/oli-description (HU_D04) | Descripción de humanoide | 31 / 39 / 53 según variante | URDF, MJCF, USD | Apache 2.0 |
-| limxdynamics/humanoid-description (GitHub, origen) | Descripción de humanoide | Idénticos (es el mismo contenido) | URDF, MJCF, USD | Apache 2.0 |
-| Otros repositorios de descripción de humanoides | No disponible en la información proporcionada | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Articulaciones | Formatos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LimX Oli HU_D04_01 (este repo) | Descripcion de humanoide | 31 (hasta 53 con mano) | URDF, MJCF, USD | Apache 2.0 | Hugging Face y GitHub |
+| LimX Oli HU_D03_03 | Descripcion de humanoide (descatalogado) | 31 | URDF, MJCF, USD | Apache 2.0 | Incluido en el mismo repo, sin mantenimiento |
+| Otros humanoides open source (p. ej. Unitree G1, Booster T1) | Descripcion de humanoide | No disponible en la informacion proporcionada | URDF, MJCF, USD | No disponible | No disponible |
+
+No se dispone en la informacion proporcionada de datos verificables de terceros para una comparacion cuantitativa; la comparativa se limita a lo documentado en este repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni de visión: no admite inferencia de texto, código, matemáticas ni tool calling.
-- El MJCF solo está disponible para el cuerpo base HU_D04; las variantes con pinza y con mano diestra únicamente se distribuyen en URDF y USD.
-- El modelo HU_D03 está descatalogado y sin mantenimiento; la propia model card recomienda usar HU_D04 en proyectos nuevos.
-- La modelización de enlaces paralelos con restricciones de igualdad puede incrementar el coste computacional y la rigidez numérica de la simulación en MuJoCo.
-- La fidelidad sim-to-real depende de que los parámetros del SRDF (inercia de rotor, relación de transmisión) coincidan con la unidad física concreta.
-- El repositorio es un espejo de GitHub; posibles actualizaciones o correcciones pueden llegar con retraso respecto al origen.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero `LICENSE` y las condiciones de las mallas y recursos incluidos.
-- No se documentan sesgos, alucinaciones ni limitaciones idiomáticas porque no aplican a este tipo de artefacto.
+- No es un modelo de IA: no genera texto, codigo ni realiza razonamiento; cualquier expectativa de uso como LLM es incorrecta.
+- El MJCF solo esta disponible para la version base `HU_D04_01`; las variantes con pinza y con mano diestra solo se distribuyen en URDF y USD.
+- HU_D03 esta descatalogado y sin mantenimiento; se recomienda HU_D04 para proyectos nuevos.
+- El repositorio es un espejo del GitHub `limxdynamics/humanoid-description`; los cambios pueden llegar con retraso respecto al repositorio original.
+- La precision sim-to-real depende de que los parametros de actuadores y las restricciones de igualdad se respeten en el controlador; simplificar el varillaje paralelo puede degradar la transferencia.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los avisos de atribucion y las marcas de LimX Dynamics.
+- La documentacion solo esta en ingles y chino; no hay version en castellano.
+- Para soporte o colaboracion, el contacto indicado es opensource@limxdynamics.com.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/limxdynamics/oli-description
-- Repositorio GitHub de origen: https://github.com/limxdynamics/humanoid-description
-- Guía de inicio rápido de Oli: https://github.com/limxdynamics/limxdynamics/blob/main/doc/quickstart.md#oli
-- Comunidad de desarrolladores (WeChat): https://github.com/limxdynamics/limxdynamics/blob/main/doc/wechat_qr.png
-- Contacto para colaboración: opensource@limxdynamics.com
-- Descarga rápida: `hf download limxdynamics/oli-description`
+- Repositorio GitHub original: https://github.com/limxdynamics/humanoid-description
+- Space de teleoperacion: https://huggingface.co/spaces/limxdynamics/oli-teleop
+- Organizacion en Hugging Face: https://huggingface.co/limxdynamics
+- Guia de inicio rapido de Oli: https://github.com/limxdynamics/limxdynamics/blob/main/doc/quickstart.md#oli
+- Comunidad WeChat: https://github.com/limxdynamics/limxdynamics/blob/main/doc/wechat_qr.png
+- Contacto: opensource@limxdynamics.com

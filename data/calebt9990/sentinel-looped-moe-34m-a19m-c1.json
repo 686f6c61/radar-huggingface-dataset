@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "calebt9990/sentinel-looped-moe-34m-a19m-c1",
+  "slug": "calebt9990-sentinel-looped-moe-34m-a19m-c1",
+  "author": "calebt9990",
+  "url": "https://huggingface.co/calebt9990/sentinel-looped-moe-34m-a19m-c1",
+  "created_at": "2026-12-09T02:28:22.000Z",
+  "updated_at": "2026-12-09T02:28:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "sentinel_moe",
+    "sentinel-looped-moe",
+    "moe",
+    "looped-transformer",
+    "small-lm",
+    "from-scratch",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 34422496,
+  "parameters_human": "34.4M",
+  "storage_bytes": 137701712,
+  "storage_human": "138 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Virtual Dish 3D v0.31, también denominado Tumor-4350, es un gemelo digital neuro-mecanicista del microentorno tumoral-inmune humano desarrollado por Alexey Petukhov (alexeysakhalin). No es un modelo de lenguaje generativo al uso, sino un sistema híbrido que combina un surrogate neuronal bioquímico, un modelo estequiométrico de ensamblaje proteico y una red regulatoria génica dispersa, todo ello acoplado a un visor 3D interactivo WebGL2 de microscopía multifotón. El modelo abarca 18 tipos celulares interactuantes, 5.941 dianas virtuales de knockout CRISPR, 48 fármacos oncológicos de molécula pequeña, terapias CD8+ TCR y CAR-T, y 25 campos de ecuaciones en derivadas parciales de reacción-difusión en 3D.
+Virtual Dish 3D v0.31.1 (nombre interno `Tumor-4350`) es un gemelo digital neuro-mecanicista del microentorno tumoral humano, desarrollado por Alexey Petukhov (usuario de Hugging Face `alexeysakhalin`). No es un modelo de lenguaje: es un simulador biologico hibrido que combina un surrogate neuronal de bioquimica, un modelo estequiometrico de ensamblaje proteico y una red regulatoria genetica, todo ello verificado formalmente en Lean 4. Modela 18 tipos celulares interactuantes, 5.941 dianas de knockout CRISPR virtuales, 48 farmacos oncologicos de molecula pequena, terapias CD8+ TCR y CAR-T, y 25 campos de ecuaciones en derivadas parciales de reaccion-difusion en 3D.
 
-El núcleo Tumor-4350 integra 9.101 coordenadas intracelulares acopladas por célula tumoral viva, distribuidas en tres capas: un surrogate neuronal bioquímico con 353 estados y 62 leyes de conservación exactas (R² entre 0,99974 y 0,99997), un ensamblaje macromolecular estequiométrico con 32 máquinas proteicas y 16 pools maduros, y una red regulatoria de 4.350 genes con 27.616 aristas firmadas, enriquecida mediante destilación zero-shot desde google/cellgemma-e4b y filtrada con priors físicos de interacción proteína-proteína y factor de transcripción-diana.
+El nucleo `Tumor-4350` integra 9.101 coordenadas intracelulares acopladas por celula tumoral viva, distribuidas en tres capas: un surrogate bioquimico con 353 estados y 62 leyes de conservacion exactas (R² entre 0,99974 y 0,99997), un ensamblaje macromolecular con 32 maquinas proteicas y 16 pools maduros, y una red regulatoria dispersa de 4.350 genes (8.700 transcritos mRNA + proteina) con 27.616 aristas con signo. Esta ultima se enriquece mediante destilacion zero-shot desde `google/cellgemma-e4b` sobre 2.662 prompts de perturbacion, filtrados por priors fisicos de interaccion proteina-proteina y TF-diana.
 
-La relevancia del modelo radica en su enfoque de verificación formal en Lean 4 (versión 4.36.0, con 0 sorry y 0 axiomas personalizados) y en su capacidad de generalización cruzada entre estudios, superando a modelos de lenguaje standalone en la predicción de respuestas a perturbaciones CRISPR en contextos de co-cultivo con células T vivas. El repositorio ocupa 0,2 GB y los pesos están en formato SafeTensors FP32 con 43.399.583 parámetros.
+El modelo es relevante porque propone una alternativa hibrida a los foundation models de perturbacion transcriptomica puros (como CellGemma-E4B) y a los modelos ODE clasicos de 50-250 variables: combina la cobertura de priors transcriptomicos de un LLM biologico con la exigencia fisica de las leyes de conservacion y la estequiometria 1:1 de complejos proteicos. El repositorio pesa 0,4 GB, contiene 43.399.583 parametros en safetensors FP32 y se distribuye con licencia MIT para codigo y pruebas formales, y CC BY 4.0 para pesos y shards de la campana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrido neuro-mecanicista: surrogate neuronal bioquímico, ensamblaje proteico estequiométrico y red regulatoria génica sparse-CSR, acoplado a campos PDE de reacción-difusión 3D |
+| Arquitectura | Hibrido neuro-mecanicista (surrogate neuronal bioquimico + modelo estequiometrico + red regulatoria sparse-CSR) con verificacion formal en Lean 4.36.0 |
 | Parametros totales | 43.399.583 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en FP32) |
-| Idiomas soportados | no disponible (no aplica; el modelo opera sobre datos biológicos, no texto) |
-| Licencia | MIT para código y pruebas formales; CC BY 4.0 para pesos y tablas curadas |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual; opera sobre 9.101 coordenadas intracelulares por celula y 25 campos PDE 3D) |
+| Tipos de cuantizacion | no disponible; pesos publicados en FP32 (SafeTensors) |
+| Idiomas soportados | no disponible (modelo biologico, no linguistico) |
+| Licencia | MIT para codigo y pruebas formales; CC BY 4.0 para pesos, shards de campana y tablas curadas |
 | Formato de pesos | SafeTensors (FP32) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en tres capas denominadas Floor 1, Floor 2 y Floor 3. Floor 1 es un surrogate neuronal bioquímico que preserva la conservación de moieties, con 353 estados y 62 leyes de conservación exactas, alcanzando un R² de 0,99974 a 0,99997 frente a la simulación bioquímica de referencia. Floor 2 implementa un ensamblaje macromolecular proteico estequiométrico con 32 máquinas proteicas (M01 a M32) y 16 pools maduros, lo que permite modelar complejos proteicos con estequiometría 1:1 que los modelos basados solo en ARN no pueden capturar. Floor 3 es una red regulatoria de 4.350 genes (8.700 transcritos de ARNm y proteína) representada como matriz sparse-CSR con 27.616 aristas firmadas, formalmente contractiva.
+La arquitectura se organiza en tres capas o "floors" acopladas. La Floor 1 es un surrogate neuronal bioquimico que preserva moieties, con 353 estados y 62 leyes de conservacion exactas, y un ajuste R² de 0,99974 a 0,99997 frente a la simulacion de referencia. La Floor 2 implementa ensamblaje estequiometrico exacto de proteinas con 32 maquinas proteicas (M01..M32) y 16 pools maduros. La Floor 3 es una red regulatoria sparse-CSR de 4.350 genes (8.700 transcritos mRNA y proteina) con 27.616 aristas con signo, disenada para ser formalmente contractiva y verificada en Lean 4.36.0 con 0 `sorry` y 0 axiomas personalizados.
 
-El entrenamiento de la red regulatoria se realizó mediante destilación zero-shot desde google/cellgemma-e4b sobre 2.662 prompts de perturbación, con un filtrado posterior a través de priors físicos de interacción proteína-proteína y factor de transcripción-diana (Curated R11, OmniPath, CollecTRI, DoRothEA, STRING), excluyendo PMIDs retractados o disputados. Este proceso añadió 2.939 aristas firmadas de alta precisión (de 24.677 a 27.616 aristas totales) y reforzó 2.400 aristas concordantes. Las perturbaciones se consultaron en cuatro contextos de tumor sólido (melanoma, carcinoma colorrectal, NSCLC y glioblastoma) para amplificar el cableado regulatorio conservado y suprimir artefactos de línea celular única. El sistema incluye 25 campos PDE de reacción-difusión en 3D y verificación formal completa en Lean 4.36.0.
+El entrenamiento combina destilacion zero-shot desde `google/cellgemma-e4b` sobre 2.662 prompts de perturbacion (2.662/2.662 procesados) con filtrado mediante priors fisicos de interaccion proteina-proteina y TF-diana. La evaluacion se realiza sobre el split held-out de `Frangieh et al., Nature Genetics 2021` (85 knockouts CRISPR, melanoma humano, Perturb-CITE-seq con condiciones Control, IFN-γ y co-cultivo con TIL), pre-registrado con un manifiesto SHA-256 y ejecutado en una unica pasada sin reajuste. El autor audita explicitamente los 10 datasets del corpus de entrenamiento de CellGemma-E4B y confirma 0 solapamiento con Frangieh 2021.
 
 ## Capacidades
 
-- Simulación de perturbaciones CRISPR virtuales sobre 5.941 dianas génicas en 18 tipos celulares interactuantes.
-- Predicción de respuestas transcripcionales (ARN) y proteicas de superficie (CITE-seq ADT) ante knockout génico.
-- Modelado de ensamblaje de complejos proteicos con estequiometría exacta 1:1 (por ejemplo, heterodímero pMHC-I en la máquina M15).
-- Simulación de terapias CD8+ TCR y CAR-T con dominios de señalización CD28z y 4-1BBz.
-- Evaluación de 48 fármacos oncológicos de molécula pequeña en el microentorno tumoral.
-- Modelado de co-cultivo con células T infiltrantes (TIL) vivas y estimulación con IFN-γ.
-- Campos de reacción-difusión 3D (25 PDE) para modelar gradientes de citoquinas y nutrientes en el tejido.
-- Visor 3D interactivo WebGL2 de microscopía multifotón confocal para inspección de resultados.
-- Verificación formal de propiedades del sistema en Lean 4 (0 sorry, 0 axiomas personalizados).
-- Destilación zero-shot multi-cáncer desde un modelo de lenguaje biológico (CellGemma-E4B).
+- Simulacion 3D de microentorno tumoral con 18 tipos celulares interactuantes y 25 campos de reaccion-difusion (PDE) acoplados.
+- Knockout CRISPR virtual sobre 5.941 dianas genicas con propagacion de efectos a traves de la red regulatoria.
+- Simulacion farmacologica de 48 moleculas pequenas oncologicas.
+- Modelado de terapias celulares: CD8+ TCR y CAR-T con dominios de senalizacion CD28z y 4-1BBz.
+- Prediccion de cascadas transcriptomicas (RNA) y de proteinas de superficie via CITE-seq ADT.
+- Condicionamiento por citocinas (p. ej. IFN-γ) y por co-cultivo con linfocitos infiltrantes de tumor (TIL).
+- Reproduccion de perfiles de perturbacion multi-cancer mediante destilacion desde CellGemma-E4B.
+- Verificacion formal de propiedades del modelo (contractividad, conservacion) en Lean 4.36.0.
+- Visualizacion interactiva mediante un reproductor WebGL2 de microscopia multifoton confocal 3D.
+- Campana abierta de 169.142 escenas 3D organizadas en 2.649 shards.
 
 ## Casos de uso
 
-- Descubrimiento de dianas terapéuticas: el modelo permite simular knockout CRISPR virtual sobre 5.941 genes y predecir el impacto transcripcional y proteico en el microentorno tumoral, priorizando dianas antes de validación experimental en laboratorio.
-- Predicción de resistencia a inmunoterapia: al modelar el eje pMHC-I (máquina M15) y el ensamblaje estequiométrico de complejos de presentación antigénica, permite anticipar fallos de presentación antigénica que los modelos basados solo en ARN no detectan (por ejemplo, knockout de B2M).
-- Diseño y evaluación de terapias CAR-T: la simulación de receptores CD28z y 4-1BBz en co-cultivo con células tumorales permite comparar la activación de la sinapsis citotóxica CD8+ entre constructos antes de ensayos in vitro.
-- Screening virtual de fármacos oncológicos: los 48 fármacos de molécula pequeña pueden evaluarse en los 18 tipos celulares y 25 campos PDE para estimar penetración tisular y efecto sobre el microentorno.
-- Investigación en heterogeneidad tumoral: la simulación 3D con campos de reacción-difusión permite estudiar cómo los gradientes de citoquinas y nutrientes modulan la respuesta inmune en distintas regiones del tumor.
-- Validación de hipótesis mecanísticas: la verificación formal en Lean 4 y las leyes de conservación exactas permiten usar el modelo como banco de pruebas reproducible para hipótesis sobre cableado regulatorio, con garantías matemáticas sobre las propiedades del sistema.
-- Formación e visualización científica: el visor WebGL2 de microscopía multifotón permite explorar interactivamente el microentorno tumoral simulado, útil para docencia y comunicación científica.
+- Descubrimiento de dianas oncologicas: el modelo permite ejecutar knockouts CRISPR virtuales sobre las 5.941 dianas y observar la cascada transcriptomica y proteica resultante, filtrando candidatos antes de validacion experimental.
+- Reposicionamiento de farmacos: simular los 48 farmacos oncologicos sobre el gemelo digital y comparar respuestas entre los 18 tipos celulares del microentorno, incluyendo celulas inmunes infiltradas.
+- Diseno y evaluacion de terapias CAR-T: modelar la senalizacion CD28z y 4-1BBz en el contexto del microentorno 3D y predecir la activacion de la sinapsis citotoxica CD8+.
+- Estudio de resistencia a inmunoterapia: condicionar la simulacion con IFN-γ y co-cultivo con TIL para reproducir estados de agotamiento o evasion inmunitaria en melanoma y otros tumores.
+- Validacion de hipotesis mecanisticas: usar la red regulatoria de 27.616 aristas con signo para comprobar si una via propuesta es consistente con las leyes de conservacion y la estequiometria proteica.
+- Docencia y divulgacion en oncologia computacional: el reproductor WebGL2 permite explorar visualmente escenas 3D de sinapsis inmunitarias y celulas dendriticas estrelladas, util en cursos y seminarios.
+- Generacion de datasets sinteticos pre-experimentales: la campana de 169.142 escenas puede emplearse para priorizar experimentos de Perturb-seq o CITE-seq reales antes de incurrir en costes de laboratorio.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a la auditoría de generalización cruzada sobre el conjunto Frangieh et al., Nature Genetics 2021 (Perturb-CITE-seq en melanoma humano, con 85 dianas CRISPR en split ciego pre-registrado mediante SHA-256). Este conjunto tiene 0 solapamiento con los datos de entrenamiento de CellGemma-E4B.
+Evaluacion controlada sobre el split held-out de `Frangieh et al., Nature Genetics 2021` (85 knockouts, misma particion y mismos pares de genes para todos los regimenes):
 
-| Modelo / régimen | Tipo de régimen | Pearson r ARN en cascada (Spearman ρ) | Pearson r proteína de superficie CITE-seq ADT (Spearman ρ) | Aristas ciegas nuevas activadas (%) |
-|---|---|---|---|---|
-| CellGemma-E4B standalone (tarjeta oficial, TISCH) | Transferencia cruzada entre estudios | 0,28 ± 0,02 | No soportado (solo ARN) | — |
-| CellGemma-E4B standalone (tarjeta oficial, VCC / Jurkat / K562) | KO no visto intra-plataforma | 0,16 (VCC) · 0,45 (Jurkat/K562) | No soportado (solo ARN) | — |
-| Virtual Dish 3D v0.31 sobre Frangieh Blind-85 | Cruzada + KO no visto + co-cultivo con células T vivas | 0,541–0,564 (ρ = 0,635–0,713) | 0,754 (ρ = 0,819) | 66,67% (+48,72%, IC 95% [+28,2%, +66,7%]) |
+| Regimen evaluado | Condicionamiento | Hubs ciegos con signo % (n=993/534) | Aristas distales nuevas con signo % (n=39) | Cascada RNA Pearson r (Spearman ρ) | Proteina de superficie CITE-seq ADT Pearson r (Spearman ρ) |
+|---|---|---|---|---|---|
+| CellGemma-E4B sin condicionar (prompts solos, 21/21 hubs) | Solo rankings basales, sin IFN-γ ni TIL | 54,1 % sobre hits alcanzados (6,9 % de alcance; r = 0,01) | no disponible | no disponible (sin condicionar a IFN-γ/TIL) | no soportado (solo RNA) |
+| Tumor-4350 (mecanistico) | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
+
+El extracto de la model card disponible se interrumpe a mitad de la tabla de ablacion; los datos completos del regimen mecanistico y del hibrido no constan en la informacion proporcionada. El autor advierte explicitamente que las cifras publicadas de CellGemma-E4B (r = 0,28 ± 0,02 en TISCH; 0,16-0,45 en KOs no vistos de VCC/Jurkat/K562) no son comparables directamente por diferencias de tipos celulares, estimulos y subconjuntos de genes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,2 GB y los pesos están en FP32 con 43,4 M de parámetros, por lo que la huella de memoria de los pesos es reducida (del orden de 170 MB en FP32). El coste computacional real proviene de la simulación de los 25 campos PDE 3D y las 18 líneas celulares, no del número de parámetros.
-- GPU recomendadas: no disponible en la información proporcionada. Dado el uso de PyTorch y la simulación PDE, se requiere una GPU con soporte CUDA; no se especifican modelos concretos.
-- ¿Cabe en GPU de consumo? No disponible en la información proporcionada; los pesos en FP32 caben holgadamente en cualquier GPU de consumo moderna, pero el coste de la simulación PDE y del visor WebGL2 no está cuantificado.
-- Opciones de despliegue: PyTorch (según los tags del repositorio); visor 3D interactivo vía Hugging Face Spaces con WebGL2. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio pesa 0,4 GB y los pesos estan en FP32; la huella en GPU es del orden de 1-2 GB incluyendo overhead, aunque no se publica una cifra oficial.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para cargar los pesos; para simulaciones 3D con los 25 campos PDE y el reproductor WebGL2 se recomienda una GPU dedicada (RTX 3060 o superior).
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna (RTX 2060, RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: PyTorch nativo (los pesos son SafeTensors), y el reproductor WebGL2 servido como Hugging Face Space. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (Pearson r ARN cruzado) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / alcance | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Virtual Dish 3D v0.31 (Tumor-4350) | 43,4 M | No aplica (no textual) | 0,541–0,564 (Frangieh Blind-85) | MIT / CC BY 4.0 | Hugging Face, Zenodo |
-| CellGemma-E4B standalone | no disponible | no disponible | 0,28 (TISCH) · 0,16–0,45 (VCC/Jurkat/K562) | no disponible | Google DeepMind |
-| Modelos ODE clásicos | ~200 especies | No aplica | no disponible | no disponible | no disponible |
+| Virtual Dish 3D v0.31.1 (Tumor-4350) | Gemelo digital neuro-mecanistico verificado | 43,4 M | 18 tipos celulares, 5.941 KOs, 25 PDE 3D | MIT (codigo) / CC BY 4.0 (pesos) | Hugging Face, 62 descargas |
+| google/cellgemma-e4b | Foundation model de perturbacion transcriptomica | no disponible en la informacion | 10 datasets de perturbacion, RNA-only | no disponible en la informacion | Hugging Face (referenciado como fuente de destilacion) |
+| Modelos ODE clasicos de biologia celular | Mecanisticos | 50-250 variables | Sin cobertura genomica amplia | variable | literatura |
 
-La comparativa se limita a CellGemma-E4B como referencia directa citada por el autor y a los modelos ODE clásicos mencionados en la model card. No se dispone de datos de otros gemelos digitales tumorales comparables en la información proporcionada.
+La comparativa es estructural, no de rendimiento: el autor argumenta que los foundation models de perturbacion carecen de conservacion fisica y estequiometria, mientras que los ODE clasicos no cubren miles de genes. No se dispone de una comparacion numerica completa en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado específicamente para biología tumoral e inmunología; no es un modelo de lenguaje y no procesa texto ni mantiene conversaciones.
-- Los resultados de generalización se basan en un único conjunto de validación externo (Frangieh et al. 2021, melanoma); no se han publicado evaluaciones en otros tipos tumorales fuera del split ciego.
-- La destilación desde CellGemma-E4B introduce dependencia de las salidas de ese modelo, aunque filtradas por priors físicos; los sesgos del modelo profesor podrían propagarse parcialmente.
-- El modelado de 18 tipos celulares y 25 campos PDE implica simplificaciones respecto a la biología real; las predicciones deben validarse experimentalmente antes de uso traslacional.
-- La licencia es dual: MIT para código y pruebas formales, CC BY 4.0 para pesos y tablas curadas; el uso comercial está permitido en ambos casos con atribución, pero conviene revisar los ficheros de licencia del repositorio.
-- No se especifican sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas porque el modelo no opera sobre texto ni sobre poblaciones humanas en el sentido habitual de los modelos de lenguaje.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación independiente por parte de la comunidad.
-- La verificación formal en Lean 4 garantiza propiedades del sistema formalizado, no la fidelidad biológica del modelo subyacente.
+- Modelo biologico, no linguistico: no procesa texto ni responde a prompts en lenguaje natural; no debe evaluarse con benchmarks tipo MMLU o HumanEval.
+- El extracto de la model card esta incompleto: la tabla de ablacion se corta y faltan los resultados del regimen mecanistico e hibrido, por lo que no es posible verificar las afirmaciones de rendimiento del autor con los datos disponibles.
+- Las cifras de CellGemma-E4B citadas corresponden a estudios cruzados con tipos celulares, estimulos y subconjuntos de genes distintos; el propio autor advierte que no son comparaciones directas.
+- Solo se ha validado sobre un split held-out (Frangieh 2021, melanoma); la generalizacion a otros tumores, tejidos o especies no esta documentada.
+- La verificacion formal en Lean 4.36.0 (0 `sorry`, 0 axiomas personalizados) cubre propiedades estructurales del modelo, no la validez biologica de sus predicciones.
+- La destilacion desde CellGemma-E4B puede heredar sesgos del corpus de entrenamiento de este ultimo (10 datasets, predominio de lineas celulares establecidas).
+- Riesgo de alucinacion biologica: las cascadas predichas pueden ser plausibles mecanicamente pero no reproducirse in vivo; se recomienda validacion experimental antes de cualquier uso traslacional.
+- Uso comercial permitido bajo CC BY 4.0 para pesos (requiere atribucion) y MIT para codigo; no se imponen restricciones adicionales conocidas, pero el caracter sanitario del dominio aconseja revision legal especifica.
+- El modelo no sustituye en ningun caso el criterio clinico ni la validacion experimental; no debe usarse para decisiones terapeuticas directas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexeysakhalin/Virtual-Dish-3D
-- Espacio interactivo 3D: https://huggingface.co/spaces/alexeysakhalin/Virtual-Dish-3D
-- DOI de la release previa v0.30.1 en Zenodo: https://doi.org/10.5281/zenodo.24814597
+- Space interactivo 3D: https://huggingface.co/spaces/alexeysakhalin/Virtual-Dish-3D
+- Resumen ejecutivo cientifico (PDF, 4 paginas): `Virtual_Dish_3D_v031_Scientific_and_Validation_Summary.pdf` en el repositorio
+- Version Markdown del resumen: `Virtual_Dish_3D_v031_Scientific_and_Validation_Summary.md` en el repositorio
+- DOI de la release previa v0.30.1 (Zenodo): https://doi.org/10.5281/zenodo.24814597
+- Modelo fuente de destilacion: https://huggingface.co/google/cellgemma-e4b
+- Referencia del split de evaluacion: Frangieh et al., Nature Genetics 2021 (Perturb-CITE-seq en melanoma humano)
+- Manifiesto SHA-256 del split: `26f23db7e0a8f109...` (documentado en `benchmarks/FRANGIEH_BLIND85_SINGLE_PASS_REPORT.md`)

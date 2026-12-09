@@ -2,55 +2,53 @@
 
 ## Resumen
 
-OpenPerov-Pro-Scientific-Relevance-Reranker-8B es un adaptador LoRA de reordenacion (reranking) supervisado, desarrollado por Yankai Chen, Zhi Wan y Tao Jing, que se monta sobre el modelo base Qwen/Qwen3-Reranker-8B. Su funcion dentro del framework OpenPerov Pro es ordenar por relevancia cientifica un conjunto fijo de articulos (Top-40) sobre perovskitas y fotovoltaica, preservando la pertenencia de los articulos al conjunto. No es un modelo generativo de proposito general, sino un componente de recuperacion aprendido dentro de una arquitectura de evidencia guiada.
+OpenPerov Pro Scientific-Relevance Reranker 8B es un adaptador LoRA de reordenación (reranking) especializado en literatura científica sobre perovskitas fotovoltaicas. Lo desarrolla YanKai Chen y colaboradores (Zhi Wan, ZiHao Li, Tao Jing) en el marco del proyecto OpenPerov, una infraestructura de recuperación aumentada y razonamiento guiado por evidencia para el diseño de células solares de perovskita. El modelo no genera respuestas: recibe un conjunto fijo de artículos (Top-40) y los reordena según su relevancia científica para una consulta, preservando la pertenencia al conjunto.
 
-El adaptador se publica como pesos PEFT (LoRA con rango 16, alpha 32 y dropout 0.05) en formato safetensors, con un tamano de repositorio de aproximadamente 0,2 GB, lo que confirma que solo contiene el delta de los pesos y no los pesos completos del modelo base. La puntuacion de relevancia se calcula como la diferencia de logits del siguiente token entre `yes` y `no`, un esquema tipico de los rerankers de Qwen3.
+Técnicamente es un adaptador PEFT (LoRA de rango 16, alpha 32, dropout 0,05) montado sobre el reranker base Qwen/Qwen3-Reranker-8B, un transformer denso de 8 000 millones de parámetros. El adaptador se entrena para emitir una puntuación de relevancia calculada como la diferencia de logits del siguiente token entre "yes" y "no", un esquema de clasificación binaria reutilizado como señal de ordenación continua.
 
-Es relevante ahora porque ejemplifica el patron de especializacion vertical: en lugar de entrenar un modelo desde cero, se adapta un reranker multilingue grande a un dominio cientifico concreto con coste computacional bajo. La licencia Apache-2.0 del adaptador facilita su reutilizacion, aunque el corpus, el indice de recuperacion y los datos de entrenamiento no se publican. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia actual es acotada pero específica: demuestra cómo un adaptador ligero (0,2 GB de repositorio) puede especializar un reranker genérico en un dominio científico concreto con métricas de recuperación altas (nDCG@10 de 0,8739 y Relevant@10 de 0,9616 en la evaluación de conjunto fijo corregida por expertos). No es un modelo de propósito general y su utilidad está ligada a corpus de física de materiales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder (Qwen3-Reranker-8B) |
-| Parametros totales | 8B en el modelo base; el adaptador LoRA anadido es de rango 16 (recuento exacto de parametros del adaptador no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer denso (base Qwen3-Reranker-8B) con adaptador LoRA (r=16, alpha=32, dropout=0,05) |
+| Parametros totales | 8 000 millones (modelo base); el adaptador LoRA añade un número no especificado de parámetros |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (heredada del base Qwen3-Reranker-8B; no confirmada en la información proporcionada) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del despliegue del base) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 (adaptador); se debe preservar la licencia del modelo base |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de inferencia es la del modelo base Qwen3-Reranker-8B, un transformer decoder de 8.000 millones de parametros orientado a reordenacion de textos. Sobre el se aplica un adaptador LoRA con rango 16, alpha 32 y dropout 0.05, entrenado especificamente para puntuar la relevancia cientifica de articulos del dominio de perovskitas y energia fotovoltaica. La puntuacion se obtiene como la diferencia de logits del siguiente token entre las respuestas `yes` y `no`, y el adaptador se carga directamente sobre el modelo base mediante `peft.PeftModel.from_pretrained`. El repositorio incluye tambien la configuracion y el tokenizer.
+El modelo es un adaptador LoRA sobre Qwen3-Reranker-8B, un transformer denso de 8B parámetros orientado a ranking de textos. El adaptador se aplica directamente sobre el modelo base sin dependencias adicionales en tiempo de inferencia; una versión anterior de inicialización del entrenamiento no es necesaria. La puntuación de relevancia se obtiene como la diferencia entre los logits del siguiente token para "yes" y "no", lo que convierte el reranker en un clasificador binario cuya salida continua se usa para ordenar.
 
-No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el corpus de literatura, el indice de recuperacion, los paquetes de evidencia privados y los ejemplos de entrenamiento no se incluyen en la publicacion; la implementacion publica acepta colecciones de evidencia aportadas por el usuario. Tampoco se detalla si hubo una fase de inicializacion de entrenamiento previa mas alla de mencionar que un adaptador de inicializacion anterior no es una dependencia de inferencia adicional.
+El entrenamiento se realizó sobre ejemplos de relevancia científica del dominio de perovskitas fotovoltaicas, dentro del pipeline OpenPerov Pro, que combina un backbone de respuesta (OpenPerov Flash), un selector de retención de fuentes, este reranker y un ensamblado de evidencia para la revisión local de respuestas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El corpus de literatura, el índice de recuperación, los paquetes de evidencia privados y los ejemplos de entrenamiento no se publican; la implementación pública acepta colecciones de evidencia aportadas por el usuario.
 
 ## Capacidades
 
-- Reordenacion de relevancia cientifica: ordena un conjunto fijo de articulos (Top-40) segun su relevancia para una consulta, manteniendo la pertenencia al conjunto.
-- Puntuacion binaria yes/no: genera una puntuacion de relevancia a partir de la diferencia de logits entre los tokens `yes` y `no`.
-- Dominio especializado en perovskitas y fotovoltaica: el ajuste LoRA esta orientado a literatura cientifica de este campo.
-- Integracion con framework de evidencia guiada: forma parte del pipeline OpenPerov Pro, que usa OpenPerov Flash como backbone de respuesta y un selector de retencion de fuentes.
-- Funcionamiento sobre texto en ingles: el unico idioma declarado es `en`.
-- Carga como adaptador PEFT: se integra en flujos de Hugging Face Transformers + PEFT sin dependencias de inferencia adicionales.
-
-No se declaran capacidades de generacion abierta, tool calling, function calling, razonamiento multi-paso como agente, vision ni audio en la informacion proporcionada.
+- Reordenación de relevancia científica: ordena un conjunto fijo de artículos (Top-40) según su relevancia para una consulta, sin alterar la pertenencia al conjunto.
+- Puntuación de relevancia mediante diferencia de logits "yes"/"no" sobre el siguiente token.
+- Especialización de dominio en perovskitas fotovoltaicas y física de materiales relacionada.
+- Integración en pipelines RAG: encaja como etapa de reranking entre la selección de fuentes y el ensamblado de evidencia.
+- Funcionamiento sobre el modelo base Qwen3-Reranker-8B, heredando sus capacidades de procesamiento de texto en inglés.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento explícito; el adaptador está orientado exclusivamente a ranking.
 
 ## Casos de uso
 
-- Reordenacion de resultados de busqueda cientifica: dado un conjunto de articulos recuperados sobre perovskitas, el modelo los reordena por relevancia para una consulta concreta, mejorando la precision de los primeros puestos en un buscador especializado.
-- Revision sistematica de literatura: en un flujo de revision sobre fotovoltaica, se usa para priorizar que articulos de un pool fijo merecen lectura completa, reduciendo el esfuerzo manual de cribado.
-- Componente de pipeline RAG cientifico: se inserta como etapa de reranking entre la recuperacion (retrieval) y la generacion de respuestas de un sistema de preguntas y respuestas tecnicas.
-- Construccion de estados del arte asistidos: combinado con el backbone OpenPerov Flash, ayuda a ordenar la evidencia que se usara para redactar resumenes o sintesis de un tema.
-- Filtrado de evidencia para asistentes de laboratorio: permite descartar articulos poco relevantes antes de alimentar un modelo generativo, reduciendo ruido en las respuestas.
-- Evaluacion comparativa de estrategias de recuperacion: sirve como referencia para medir la mejora de nDCG@10 frente a rerankers genericos en dominios cientificos especificos.
-- Curacion de datasets internos de I+D: en un equipo de materiales, ordena colecciones documentales internas aportadas por el usuario para priorizar lecturas segun su relevancia al proyecto.
+- Reordenación en pipelines RAG científicos: el adaptador se coloca tras la recuperación inicial para ordenar los 40 artículos candidatos por relevancia antes de pasarlos al generador de respuestas, mejorando la precisión del contexto recuperado.
+- Asistencia a la revisión bibliográfica en perovskitas: dado un conjunto de artículos recuperados sobre una consulta concreta (por ejemplo, estabilidad de capas de transporte de huecos), el modelo prioriza los más relevantes para lectura y extracción de evidencia.
+- Ensamblado de evidencia para respuestas verificables: al ordenar por relevancia, permite construir paquetes de evidencia más limpios que reducen el ruido en la fase de revisión de respuestas del framework OpenPerov.
+- Evaluación de sistemas de recuperación en dominios científicos: sirve como componente de referencia para medir nDCG@10, Relevant@10 y MRR en conjuntos fijos corregidos por expertos.
+- Filtrado cualitativo de resultados de búsqueda académica: integrado en herramientas internas de búsqueda sobre corpus de materiales, reordena resultados para que los investigadores vean primero los artículos pertinentes.
+- Prototipado de asistentes de diseño de células solares: como parte del stack OpenPerov Pro, apoya flujos que guían la optimización de dispositivos fotovoltaicos con evidencia bibliográfica ordenada.
+- Adaptación a otros dominios científicos: al ser un adaptador LoRA sobre un reranker genérico, sirve de plantilla metodológica para especializar rerankers en otras áreas mediante LoRA de bajo rango.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre la evaluacion de pool fijo corregida por expertos:
+Resultados publicados en la model card sobre la evaluación de conjunto fijo corregida por expertos:
 
 | Metrica | Valor |
 |---|---|
@@ -58,43 +56,42 @@ Resultados declarados por el autor sobre la evaluacion de pool fijo corregida po
 | Relevant@10 | 0,9616 |
 | Grade-3 MRR | 0,9583 |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros rerankers (MMLU, HumanEval, GSM8K u otras baterias estandar no aplican ni se reportan para este modelo).
+No se han publicado en la información disponible resultados comparativos frente a otros rerankers (MMLU, HumanEval, GSM8K u otras métricas estándar no aplican a esta tarea).
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa aproximadamente 0,2 GB (tamano del repositorio), pero la inferencia requiere cargar tambien el modelo base Qwen3-Reranker-8B.
-- VRAM estimada orientativa para el modelo base de 8B: en precision bf16/fp16 en torno a 16-18 GB; en cuantizacion de 8 bits en torno a 9-10 GB; en cuantizacion de 4 bits en torno a 6-7 GB. Son estimaciones generales para modelos de 8B, no cifras publicadas por el autor.
-- GPU recomendadas: A100, H100 o similares para despliegue en produccion con precision completa; RTX 4090, RTX 3090 o A6000 para uso en una sola GPU con cuantizacion.
-- Cabe en GPU de consumo con cuantizacion (por ejemplo, RTX 4090 de 24 GB en bf16, o tarjetas de 8-12 GB en 4 bits), siempre que el modelo base se cargue con esquemas de cuantizacion.
-- Opciones de despliegue: Hugging Face Transformers junto con PEFT para cargar el adaptador; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este adaptador en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 8B parámetros requiere aproximadamente 16 GB en FP16; en cuantización de 8 bits, en torno a 8-9 GB; en 4 bits, alrededor de 5-6 GB. El adaptador LoRA añade una sobrecarga mínima (0,2 GB de repositorio).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 para FP16; RTX 3090/4090 o GPUs con 8-12 GB para cuantizaciones de 8 o 4 bits.
+- Cabe en GPU de consumo: sí, en RTX 3090, RTX 4090 y GPUs con al menos 8 GB si se cuantiza el base.
+- Opciones de despliegue: transformers + peft (carga directa del adaptador sobre el base), vLLM y TGI para el base con el adaptador fusionado, llama.cpp/Ollama si se convierte el base a GGUF y se fusiona el adaptador.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenPerov-Pro-Scientific-Relevance-Reranker-8B | 8B (base) + LoRA r16 | no disponible | Perovskitas / fotovoltaica (en) | Apache-2.0 | Hugging Face (adaptador PEFT) |
-| Qwen/Qwen3-Reranker-8B (modelo base) | 8B | no disponible | General / multilingue | Segun el modelo base | Hugging Face |
-| BGE-reranker-v2-m3 | no disponible en esta consulta | no disponible | General / multilingue | no disponible en esta consulta | Hugging Face |
-| Cohere Rerank | no disponible en esta consulta | no disponible | General | Propietaria | API comercial |
+| OpenPerov Pro Scientific-Relevance Reranker 8B | 8B (base) + LoRA | No disponible | Reranking científico (perovskitas) | Apache-2.0 | Hugging Face (adaptador) |
+| Qwen/Qwen3-Reranker-8B | 8B | No disponible | Reranking genérico | Según modelo base | Hugging Face |
+| BAAI/bge-reranker-v2-m3 | ~568M | No disponible | Reranking multilingüe genérico | Apache-2.0 | Hugging Face |
+| Cohere Rerank (API) | No disponible | No disponible | Reranking comercial | Propietaria | API comercial |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada; la comparacion se limita a categoria, licencia y disponibilidad.
+La comparación directa de rendimiento no es posible con los datos disponibles: el modelo solo publica métricas sobre su conjunto fijo de dominio, mientras que los alternativos publican evaluaciones en benchmarks generales de recuperación. La ventaja del modelo es la especialización de dominio con un adaptador ligero; su desventaja es el alcance restringido al inglés y a la literatura de perovskitas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: solo esta ajustado para relevancia cientifica en perovskitas y fotovoltaica; su uso fuera de ese dominio no esta validado.
-- Idioma: unico idioma declarado `en`; no hay soporte multilingue documentado en este adaptador.
-- Sesgo de dominio: al entrenarse sobre un corpus concreto no publicado, puede heredar sesgos de cobertura de ese corpus (revistas, autores, subcampos sobrerrepresentados).
-- Riesgo de alucinacion: menor que en un modelo generativo, ya que su salida es una puntuacion de relevancia; aun asi, puede asignar puntuaciones altas a articulos tangencialmente relacionados.
-- Dependencia del modelo base: requiere cargar Qwen3-Reranker-8B, con su propio coste de VRAM y su propia licencia y avisos, que deben preservarse.
-- Reproducibilidad limitada: el corpus, el indice de recuperacion, los paquetes de evidencia y los ejemplos de entrenamiento no se publican, por lo que no es posible reproducir el entrenamiento ni la evaluacion completa.
-- Ajuste al pool fijo: el modelo esta disenado para ordenar un conjunto fijo de articulos preservando su pertenencia; no se ha documentado su comportamiento como filtro o recuperador de primer nivel.
-- Uso comercial: el adaptador es Apache-2.0, pero conviene verificar la licencia del modelo base antes de desplegarlo en produccion.
-- Adopcion practicamente nula en el momento de la consulta (0 descargas, 0 likes), sin validacion independiente conocida.
-- OCR: no disponible informacion sobre cuantizaciones oficiales ni sobre versiones GGUF del adaptador.
+- Alcance restringido: solo reordena conjuntos fijos de artículos (Top-40) y no genera respuestas ni recupera documentos por sí mismo.
+- Idioma: únicamente inglés; no se documenta soporte multilingüe.
+- Dominio: especializado en perovskitas fotovoltaicas; su rendimiento fuera de ese dominio no está evaluado y probablemente degrade.
+- Datos no publicados: el corpus, el índice de recuperación, los paquetes de evidencia y los ejemplos de entrenamiento no se distribuyen, lo que limita la reproducibilidad completa.
+- Riesgo de alucinación: bajo en la tarea de ranking, pero la señal de relevancia puede ser errónea en artículos ambiguos o fuera de distribución.
+- Sesgos: no se documentan análisis de sesgo; el corpus de entrenamiento puede introducir sesgos de selección bibliográfica.
+- Licencia: el adaptador es Apache-2.0, pero se debe preservar la licencia y avisos del modelo base Qwen3-Reranker-8B; verificar condiciones para uso comercial del base.
+- Producción: requiere integrar los prompts de ranking y el código de puntuación del repositorio OpenPerov; el adaptador por sí solo no incluye la lógica de puntuación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ChenYanKai2002/OpenPerov-Pro-Scientific-Relevance-Reranker-8B
-- Repositorio de codigo, benchmarks y registros de evaluacion: https://github.com/Yan-Kai-Chen/OpenPerov
+- Paper (arXiv): https://arxiv.org/abs/2611.00633
+- DOI: https://doi.org/10.48550/arXiv.2611.00633
+- Código, benchmarks y registros de evaluación: https://github.com/Yan-Kai-Chen/OpenPerov
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-8B

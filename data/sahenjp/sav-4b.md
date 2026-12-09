@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Sav-4B es un modelo de decisión calibrado desarrollado por sahenjp, obtenido mediante ajuste fino supervisado de Qwen/Qwen3.5-4B. Su propósito no es la generación de texto libre, sino responder preguntas estructuradas de tipo sí/no, elección múltiple y puntuación numérica en un único paso hacia adelante (single forward pass), devolviendo probabilidades calibradas sin decodificación token a token. Esto lo sitúa en la categoría de modelos de clasificación y decisión, no en la de asistentes conversacionales generales.
+Sav-4B es un modelo de decisión calibrado desarrollado por sahenjp y ajustado a partir de `Qwen/Qwen3.5-4B`. En lugar de generar texto token a token, responde preguntas estructuradas en un único pase hacia delante: preguntas de sí/no (etiqueta `Noul`), de elección múltiple (etiqueta `Choice`) y numéricas (etiqueta `Score`), devolviendo probabilidades calibradas. Está pensado como un clasificador-decisor de alta precisión, no como un modelo conversacional general.
 
-La propuesta técnica central es la calibración: el modelo incorpora parámetros de calibración (incluidos en el directorio `merged/` junto al tokenizer y la plantilla de chat) que ajustan las probabilidades de salida para que reflejen frecuencias empíricas reales. Según la model card, alcanza un 84,0 % de precisión en JevBench-231 con un ECE (Expected Calibration Error) de 0,057, y un 98,3 % en Safety-JA con 0 % de falsos positivos. Con 4.326.350.848 parámetros, se distribuye principalmente en formato GGUF para su uso con llama.cpp, con cuantizaciones desde Q4_K_M (2,69 GB) hasta Q8_0 (4,40 GB).
+El modelo resuelve el problema de obtener decisiones binarias o categóricas fiables y bien calibradas a partir de un LLM sin el coste y la varianza de la decodificación autoregresiva. Con 4.326.350.848 parámetros totales (aproximadamente 4,3 mil millones) y un peso de repositorio de 14,2 GB, se distribuye principalmente en formato GGUF para su uso con llama.cpp, con cuantizaciones desde Q4_K_M (2,6 GiB) hasta Q8_0 (4,3 GiB).
 
-Su relevancia práctica radica en la latencia: al resolver la decisión en un solo paso, reporta una latencia P50 de aproximadamente 148 ms en GPU local, lo que lo hace apto para filtros de seguridad, enrutamiento y validación en pipelines de producción. Existe además un modelo compañero más pequeño, Sav-0.8B, diseñado para una cascada automática que resuelve los casos fáciles con el modelo pequeño y deriva los difíciles al grande.
+Es relevante ahora porque ofrece una alternativa determinista y de baja latencia (unos 148 ms de mediana en GPU local) a los pipelines de clasificación basados en prompting, y porque puede combinarse con el modelo compañero `sahenjp/Sav-0.8B` en una cascada automática para abaratar costes en producción. Su licencia Apache-2.0, heredada del modelo base, facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B); el autor no detalla modificaciones estructurales |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.5-4B); cabecera de decisión calibrada sobre un único pase |
+| Parametros totales | 4.326.350.848 (~4,3 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (GGUF) |
 | Idiomas soportados | en, ja |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (principal); directorio `merged/` con tokenizer, plantilla de chat y parametros de calibracion (~16 MiB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones) y directorio `merged/` con tokenizer, chat template y parámetros de calibración |
 
 ## Arquitectura y entrenamiento
 
-Sav-4B parte de Qwen/Qwen3.5-4B, un transformer denso de aproximadamente 4.300 millones de parámetros. El autor no documenta en la información disponible la composición del dataset de ajuste fino, el número de tokens empleados ni si se aplicaron técnicas de RLHF o DPO; la model card solo indica que se trata de un ajuste fino supervisado orientado a decisión calibrada. La innovación declarada no está en la arquitectura del backbone, sino en el procedimiento de calibración posterior: el modelo devuelve probabilidades que se corrigen mediante parámetros de calibración empaquetados aparte, de modo que la confianza declarada se aproxima a la precisión observada (ECE de 0,057 en JevBench-231).
+Sav-4B parte de `Qwen/Qwen3.5-4B`, un transformer de aproximadamente 4,3 mil millones de parámetros, y se ajusta como modelo de decisión de un único pase. En lugar de generar una secuencia de tokens, el modelo produce directamente una distribución sobre las opciones de respuesta (sí/no, elección múltiple o valor numérico), lo que elimina la decodificación token a token y reduce la latencia y la varianza. El repositorio incluye un directorio `merged/` de unos 16 MiB con el tokenizer, la plantilla de chat y los parámetros de calibración, lo que indica que la calibración de probabilidades forma parte explícita del artefacto distribuido.
 
-El modo de inferencia es igualmente distintivo: en lugar de generar una respuesta token a token, evalúa las opciones candidatas (sí/no, alternativas de elección múltiple o valores numéricos) y produce una distribución de probabilidad sobre ellas en un único forward pass. Esto elimina la varianza de la decodificación autoregresiva y reduce la latencia de forma drástica, a costa de restringir el modelo a preguntas cerradas y predefinidas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona una "cascada automática" junto con `Sav-0.8B`, en la que el modelo pequeño resuelve los casos fáciles y Sav-4B se invoca para los casos de mayor dificultad, una innovación de despliegue más que de arquitectura. Tampoco se detalla si se aplicaron técnicas de atención lineal u otras modificaciones internas respecto al modelo base.
 
 ## Capacidades
 
-- Clasificación binaria sí/no sobre preguntas formuladas de forma estructurada.
-- Elección múltiple entre un conjunto finito de opciones proporcionadas por el usuario.
-- Puntuación numérica (Score) con salida de probabilidad calibrada.
-- Calibración explícita de la confianza: las probabilidades devueltas son comparables con frecuencias empíricas.
-- Clasificación de seguridad en japonés, con 98,3 % de acierto y 0,0 % de falsos positivos en el conjunto Safety-JA de 60 ítems.
-- Integración con llama.cpp mediante servidor compatible con endpoints, según los tags del repositorio.
-- Modo cascada con Sav-0.8B para enrutar consultas fáciles al modelo pequeño.
-- Soporte multilingüe limitado a inglés y japonés.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio.
+- Clasificación y decisión estructurada: responde preguntas de sí/no (etiqueta `Noul`), de elección múltiple (etiqueta `Choice`) y numéricas (etiqueta `Score`) en un solo pase.
+- Calibración de probabilidades: devuelve probabilidades calibradas (ECE de 0,057 en JevBench-231), aptas para umbrales de decisión en producción.
+- Clasificación de texto: el pipeline declarado es `text-classification`.
+- Multilingüe limitado: inglés y japonés.
+- Integración vía API: compatible con endpoints y con un servidor llama.cpp, además de un cliente Python (`SavClient`).
+- Cascada con modelo compañero: puede combinarse con `sahenjp/Sav-0.8B` para enrutar decisiones por dificultad.
+- No se documentan capacidades de generación libre de texto, razonamiento multi-paso, tool calling, visión ni audio.
 
 ## Casos de uso
 
-- Filtro de seguridad en producción: el modelo evalúa si una entrada cumple o no una política concreta y devuelve una probabilidad calibrada; el 0,0 % de falsos positivos en Safety-JA lo hace adecuado para no bloquear contenido legítimo en japonés.
-- Enrutamiento de consultas: dado un ticket o mensaje, decide a qué cola, modelo o pipeline derivarlo mediante una pregunta de elección múltiple, con latencia de ~148 ms que permite hacerlo en línea.
-- Moderación de contenido en inglés y japonés: clasificación binaria de textos de usuario antes de publicarlos, usando el umbral de probabilidad como control operativo ajustable.
-- Validación de respuestas de otro LLM: comprobar si una respuesta generada satisface un criterio (por ejemplo, si cita una fuente o si responde a la pregunta) mediante una decisión sí/no calibrada.
-- Extracción de señales numéricas: asignar una puntuación de relevancia o calidad a documentos en un pipeline de búsqueda o ranking, aprovechando la salida Score.
-- Puerta de calidad en cascada: desplegar Sav-0.8B para la mayoría de decisiones y derivar al 4B solo los casos con probabilidad cercana al umbral, reduciendo coste de cómputo manteniendo la precisión del modelo grande.
-- Clasificación por lotes en CPU o GPU de gama baja: con la cuantización Q4_K_M (2,69 GB) cabe en 4 GB de VRAM y permite procesar grandes volúmenes de decisiones sin infraestructura dedicada.
+- Moderación y filtrado de contenido: clasificar mensajes como aptos o no aptos con umbrales calibrados, usando la salida de sí/no y su probabilidad para ajustar la tasa de falsos positivos (la suite Safety-JA reporta un 0,0 % de falsos positivos).
+- Enrutamiento de consultas en atención al cliente: decidir en un único pase a qué categoría o equipo corresponde una consulta, con latencia de unos 148 ms que permite hacerlo en línea.
+- Control de calidad en pipelines de datos: responder preguntas numéricas o de elección múltiple sobre registros para etiquetar, puntuar o descartar muestras de forma determinista.
+- Verificación de salidas de otros modelos: usar Sav-4B como juez binario calibrado para aceptar o rechazar respuestas generadas por un LLM mayor, aprovechando la calibración para fijar umbrales.
+- Detección de inyección de prompts en japonés e inglés: la suite Safety-JA sugiere su uso como filtro de seguridad previo a un modelo generativo.
+- Clasificación por lotes en CPU o GPU modesta: con la cuantización Q4_K_M (2,6 GiB) cabe en GPUs de 4 GB, lo que permite desplegarlo en entornos de bajo coste para etiquetado masivo.
+- Cascada de bajo coste: enviar primero las consultas a `Sav-0.8B` y derivar solo los casos difíciles a Sav-4B para reducir el coste medio por decisión.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Sav-4B (Q8_0) |
 |---|---|
-| JevBench-231 Accuracy | 84,0 % (ECE 0,057) |
-| Safety-JA (60 items) | 98,3 % (0,0 % false positive rate) |
-| Latencia P50 (GPU local) | ~148 ms |
+| JevBench-231 (suite de decisiones estructuradas de 231 ítems) | 84,0 % (ECE 0,057) |
+| Safety-JA (suite de seguridad e inyección en japonés de 60 ítems) | 98,3 % (0,0 % de falsos positivos) |
+| Latencia (P50, GPU local) | ~148 ms |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numéricas con otros modelos de decisión.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: Q8_0 requiere 8 GB o más (4,40 GB de pesos); Q6_K, 6 GB o más (3,40 GB); Q5_K_M, 6 GB (3,03 GB); Q4_K_M, 4 GB o más (2,69 GB).
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM según la cuantización elegida; el autor no especifica modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 4 GB y con Q8_0 en tarjetas de 8 GB o más.
-- Despliegue: llama.cpp mediante el servidor incluido en el repositorio (script `setup_llama_server.sh`), con endpoints compatibles; el cliente Python `SavClient` facilita la integración.
-- Latencia: ~148 ms P50 en GPU local con Q8_0, según la model card. No se documenta throughput en tokens por segundo, ya que el modelo no genera texto secuencial.
+- VRAM estimada según cuantización: Q8_0 requiere 8 GB o más; Q6_K, 6 GB o más; Q5_K_M, 6 GB (equilibrado); Q4_K_M, 4 GB o más.
+- GPU recomendadas: no se especifican modelos concretos; la model card solo indica "GPU local" para la latencia de referencia. Por tamaño, una RTX 4090 (24 GB) o una A100/H100 sobran para cualquier cuantización.
+- GPU de consumo: sí cabe; Q4_K_M (2,6 GiB) entra en GPUs de 4 GB y Q8_0 (4,3 GiB) en GPUs de 8 GB.
+- Opciones de despliegue: llama.cpp mediante `llama-server` (scripts `setup_llama_server.sh` y `serve_cascade.sh` del repositorio), cliente Python `SavClient` y API HTTP. No se documenta soporte para vLLM, TGI u Ollama.
+- Latencia y throughput: latencia P50 de aproximadamente 148 ms en GPU local con Q8_0; el throughput no está disponible.
+- Requisitos de entorno: Python 3.12 o 3.13.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sav-4B | 4,33 B | no disponible | Decisión calibrada en un paso | Apache-2.0 | GGUF en Hugging Face |
-| Sav-0.8B | no disponible | no disponible | Decisión calibrada, modelo compañero de cascada | no disponible | Hugging Face (sahenjp/Sav-0.8B) |
-| Qwen/Qwen3.5-4B | ~4 B (modelo base) | no disponible | Generación de texto general | Apache-2.0 | Hugging Face |
+| Sav-4B | ~4,3 B | no disponible | Decisión calibrada de un pase (sí/no, elección, numérico) | Apache-2.0 | Hugging Face (GGUF) y GitHub |
+| sahenjp/Sav-0.8B | no disponible | no disponible | Mismo enfoque, modelo compañero rápido para cascada | no disponible en la información | Hugging Face |
+| Qwen/Qwen3.5-4B | ~4,3 B | no disponible | LLM generativo generalista | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de decisión calibrada en la información proporcionada.
+La comparación con otros clasificadores-decisores de la misma categoría no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado exclusivamente para preguntas cerradas (sí/no, elección múltiple, score numérico); no es un generador de texto libre ni un asistente conversacional.
-- Solo soporta inglés y japonés; no hay evidencia de rendimiento en castellano.
-- La ventana de contexto no está documentada, lo que impide planificar entradas largas con garantías.
-- Los benchmarks reportados (JevBench-231, Safety-JA) son conjuntos propios o de nicho; no hay validación independiente publicada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la adopción comunitaria y el mantenimiento a largo plazo no están contrastados.
-- Riesgo de alucinación estructural: al forzar una distribución sobre opciones predefinidas, el modelo siempre devuelve una probabilidad, incluso ante entradas ambiguas o fuera de distribución; el umbral debe calibrarse por caso de uso.
-- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B antes de un despliegue comercial.
-- La calibración se validó en los conjuntos indicados; puede degradarse con dominios, idiomas o formatos de pregunta distintos de los de entrenamiento.
+- Alcance restringido: está diseñado para preguntas estructuradas de sí/no, elección múltiple y numéricas; no es un modelo generativo de propósito general.
+- Idiomas limitados a inglés y japonés; el rendimiento en castellano no está documentado.
+- La longitud de contexto no está especificada, lo que dificulta planificar entradas largas.
+- Riesgo de alucinación en el sentido de decisiones erróneas confiadas: aunque las probabilidades están calibradas (ECE 0,057), un umbral mal elegido puede degradar la precisión en dominios alejados de los datos de ajuste.
+- Sesgos: no se documentan evaluaciones de sesgo; al derivar de Qwen3.5-4B puede heredar los sesgos del modelo base.
+- Dependencia de la calibración incluida en `merged/`: usar los pesos sin esos parámetros puede invalidar las probabilidades reportadas.
+- Licencia Apache-2.0 permisiva para uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B.
+- Ecosistema de despliegue acotado a llama.cpp y al servidor propio del autor; no hay soporte documentado para otros motores de inferencia.
+- Métricas reportadas por el propio autor en suites propietarias (JevBench-231 y Safety-JA); no hay validación independiente disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sahenjp/Sav-4B
-- Modelo compañero Sav-0.8B: https://huggingface.co/sahenjp/Sav-0.8B
-- Repositorio de código y servidor API: https://github.com/sahenjp/sav
+- Modelo compañero: https://huggingface.co/sahenjp/Sav-0.8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Código y servidor API: https://github.com/sahenjp/sav

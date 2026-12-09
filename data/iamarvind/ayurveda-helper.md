@@ -2,101 +2,90 @@
 
 ## Resumen
 
-Ayurveda Helper es un ajuste por adaptacion de dominio del modelo Sarvam-M (24B) orientado a contenidos de Ayurveda en hindi e ingles. Lo desarrolla el usuario iamarvind y consiste en un entrenamiento LoRA de bajo rango aplicado sobre el modelo base sarvamai/sarvam-m, cuantizado a 4 bits con MLX, con el objetivo de mejorar el conocimiento del dominio ayurvedico en hindi, donde el modelo base no supera a alternativas mucho mas pequenas.
+Ayurveda Helper es una adaptación por ajuste fino del modelo Sarvam-M (24B parámetros) orientada al dominio de la medicina tradicional ayurvédica en hindi e inglés. Lo desarrolla el usuario independiente iamarvind y se distribuye como un modelo MLX de 4 bits ya fusionado, listo para ejecutar en Apple Silicon sin pasos adicionales de cuantización o ensamblaje de adaptadores.
 
-El modelo se encuentra en estado de entrenamiento en curso. Segun la model card, se han procesado 19.600 fragmentos de texto (unos 1.500 caracteres cada uno, aproximadamente el 70% en hindi) durante unos dos dias en un unico MacBook Pro con chip M4 Pro y 48 GB de memoria unificada. Los pesos finales y las puntuaciones definitivas se publicaran cuando termine la ejecucion y la evaluacion; por ahora solo estan disponibles los resultados de la linea base.
+El modelo parte de `sarvamai/sarvam-m`, un transformer denso de 23.572 millones de parámetros con licencia Apache 2.0, y aplica un LoRA de rango 8 sobre 16 capas entrenado con unos 19.600 fragmentos de texto (aproximadamente el 70% en hindi) procedentes de Wikipedia, AI4Bharat Sangraha y FineWeb-2, filtrados por densidad de términos ayurvédicos. El entrenamiento se realizó en un único MacBook Pro M4 Pro de 48 GB, lo que da una idea del perfil de recursos objetivo.
 
-La relevancia del proyecto radica en su caracter experimental y de bajo coste: demuestra que es posible realizar adaptacion de dominio sobre un modelo de 24.000 millones de parametros en hardware de consumo Apple Silicon mediante MLX y LoRA, y aborda de forma explicita una brecha de rendimiento documentada en hindi frente al modelo base.
+Su relevancia es acotada pero clara: demuestra un flujo completo de adaptación de dominio sobre un modelo indio de gran tamaño usando hardware de consumo y el stack MLX, y ofrece una ventana práctica para experimentar con contenido ayurvédico en hindi. No es un modelo de instrucciones ni un asistente médico: es un modelo de continuación de texto especializado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de sarvamai/sarvam-m; detalles especificos no disponibles) |
-| Parametros totales | 24B (modelo base Sarvam-M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el entrenamiento LoRA uso una longitud maxima de 1.024 tokens) |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | hindi (hi), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX (libreria mlx-lm); pesos aun no publicados |
+| Arquitectura | Transformer denso (heredada de Sarvam-M); adaptación mediante LoRA fusionado |
+| Parametros totales | 23.572.403.200 (~23,6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (entrenamiento con max length 1.024) |
+| Tipos de cuantizacion | 4 bits (MLX), pesos ya fusionados y cuantizados |
+| Idiomas soportados | Hindi (hi) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en formato MLX (librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de sarvamai/sarvam-m, un modelo de 24.000 millones de parametros bajo licencia Apache-2.0, cuantizado a 4 bits con MLX. Sobre esa base se aplica una adaptacion LoRA con rango 8 sobre 16 capas, tasa de aprendizaje 1e-5, tamano de lote 1, una sola epoca y longitud maxima de secuencia de 1.024 tokens. Segun la model card, esto supone entrenar aproximadamente el 0,08% de los pesos, lo que reduce drasticamente el coste computacional y de memoria.
+La base es Sarvam-M, un transformer denso de 23,6B parámetros. Sobre él se aplicó un LoRA de rango 8 en 16 capas, con learning rate 1e-5, batch size 1, una época y longitud máxima de 1.024 tokens; solo se entrenó el 0,08% de los pesos. El adaptador se fusionó posteriormente en los pesos base ya cuantizados a 4 bits con MLX, de modo que el repositorio contiene el modelo completo plug-and-play (13,3 GB).
 
-El corpus de entrenamiento esta compuesto por 19.600 fragmentos de texto de unos 1.500 caracteres cada uno, con una mezcla aproximada del 70% en hindi. La composicion declarada es: sangraha_hi (4.051), wiki_en (6.000), fineweb2_hi (2.949) y wiki_hi (7.000). Las fuentes son Wikipedia en hindi e ingles (CC BY-SA 4.0), documentos en hindi extraidos de AI4Bharat Sangraha (CC BY 4.0) y FineWeb-2, filtrados por densidad de palabras clave relacionadas con Ayurveda. Se aplico un proceso de descontaminacion en el que se eliminaron 116 fragmentos que compartian alguna secuencia de 8 palabras con preguntas y respuestas de BhashaBench-Ayur, y se excluyeron paginas con aspecto de examen.
+Los datos de entrenamiento son 19.600 fragmentos de texto de unos 1.500 caracteres cada uno, con una mezcla aproximada del 70% en hindi: `sangraha_hi` (4.051), `wiki_en` (6.000), `fineweb2_hi` (2.949) y `wiki_hi` (7.000). Las fuentes son Wikipedia en hindi e inglés (CC BY-SA 4.0), documentos en hindi extraídos de AI4Bharat Sangraha (CC BY 4.0) y FineWeb-2, filtrados por densidad de palabras clave ayurvédicas. Se aplicó descontaminación eliminando 116 fragmentos que compartían cualquier secuencia de 8 palabras con preguntas y respuestas de BhashaBench-Ayur, y se excluyeron páginas con aspecto de examen. No hay ajuste por instrucciones ni RLHF/DPO: es un ajuste de dominio sobre texto plano. El modo de razonamiento de Sarvam-M (etiquetas think) está desactivado por defecto y se activa con `enable_thinking=True` en la plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto en hindi e ingles, orientada a continuaciones de estilo enciclopedico o de manual sobre Ayurveda.
-- Conocimiento de dominio especifico en Ayurveda, con foco en mejorar el rendimiento en hindi.
-- Capacidad bilingue limitada a hindi e ingles; no se declaran otros idiomas.
-- No incluye ajuste de instrucciones ni de chat (entrenado solo con texto plano), por lo que las respuestas pueden leerse como continuaciones de manual.
-- Soporte de tool calling / function calling: no disponible, al tratarse de un modelo base sin ajuste conversacional.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio: no disponibles.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generación de texto en hindi e inglés con vocabulario y registro del dominio ayurvédico (doshas, hierbas, tratamientos, terminología sánscrita transliterada).
+- Continuación de texto estilo libro de texto: responde como prolongación de material documental, no como diálogo instruido.
+- Comprensión de contenido en hindi procedente de Wikipedia y corpus indic, incluyendo texto con escritura devanagari.
+- Razonamiento opcional en modo thinking heredado de Sarvam-M (desactivado por defecto).
+- No dispone de tool calling ni function calling entrenado de forma específica.
+- No dispone de capacidades de agente ni de razonamiento multi-paso verificadas.
+- No soporta visión, audio ni otras modalidades.
+- Capacidad multilingüe limitada a los dos idiomas declarados; no se ha validado el comportamiento en otras lenguas.
 
 ## Casos de uso
 
-- Investigacion en adaptacion de dominio: el modelo sirve como caso de estudio reproducible de LoRA de bajo rango sobre un modelo de 24B en MLX, con hiperparametros y composicion de datos documentados.
-- Generacion de material educativo sobre Ayurveda: puede producir textos divulgativos en hindi e ingles a partir de un fragmento inicial, util para borradores de articulos o apuntes que luego se revisan manualmente.
-- Ampliacion de corpus en hindi: puede emplearse para generar variaciones y reformulaciones de contenido ayurvedico, aunque requiere supervision posterior por el riesgo de errores.
-- Experimentos de evaluacion bilingue: sirve para medir el efecto de la adaptacion de dominio en hindi frente al modelo base mediante BhashaBench-Ayur.
-- Comparacion de tecnicas de cuantizacion: al estar en 4-bit MLX, permite estudiar el impacto de la cuantizacion en tareas de conocimiento factual de dominio.
-- Desarrollo de asistentes especializados como base: sus pesos podrian servir de punto de partida para un posterior ajuste de instrucciones orientado a consultas sobre Ayurveda.
-- Docencia y demostraciones en Apple Silicon: se ejecuta en LM Studio en equipos con chip Apple, lo que facilita talleres practicos sin GPU dedicada.
+- Exploración de corpus ayurvédicos: generar resúmenes o continuaciones de pasajes en hindi sobre conceptos como los tridosha, útil para prototipar herramientas de divulgación sobre textos clásicos.
+- Búsqueda aumentada sobre documentación: usar el modelo como generador de respuestas en un pipeline RAG donde los documentos recuperados sean textos ayurvédicos en hindi o inglés, aprovechando su vocabulario de dominio.
+- Traducción asistida de terminología: borradores de equivalencias hindi-inglés de términos médicos tradicionales, siempre con revisión humana.
+- Educación y divulgación: generación de material explicativo preliminar sobre prácticas ayurvédicas para plataformas en hindi, con revisión editorial obligatoria.
+- Investigación en adaptación de dominio: caso de referencia para estudiar el efecto de un LoRA de rango 8 sobre un modelo indic de 24B con hardware de consumo.
+- Evaluación comparativa de modelos indic: línea base especializada para contrastar con Sarvam-M sin ajustar en tareas de dominio ayurvédico.
+- Desarrollo local en Apple Silicon: integración en LM Studio o scripts MLX para experimentar con inferencia 4-bit en un solo equipo.
 
 ## Benchmarks y rendimiento
 
-Resultados en BhashaBench-Ayur (14.963 preguntas, zero-shot, verosimilitud logaritmica, acc_norm %). El modelo de esta ficha aun no tiene resultados porque el entrenamiento esta en curso.
-
-| Modelo | Global | Ingles | Hindi |
-|---|---|---|---|
-| AyurParam 2.9B (BharatGen) | 32,6 | 33,6 | 30,8 |
-| Sarvam-M 24B 4-bit (base) | 36,0 | 39,1 | 30,8 |
-| Ayurveda Helper (este modelo) | en entrenamiento | en entrenamiento | en entrenamiento |
-
-Hallazgo declarado por el autor: Sarvam-M supera a AyurParam en 3,4 puntos globales (McNemar, p < 1e-15), pero toda la ganancia se concentra en ingles (+5,5 puntos). En hindi ambos modelos empatan en 30,8%, que es precisamente la brecha que este entrenamiento pretende cerrar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion a partir de 24B en 4 bits): aproximadamente 13-16 GB solo para pesos, mas el coste de la cache KV, que depende de la longitud de contexto.
-- GPU recomendadas para despliegue estandar: A100 40 GB, H100, L40S o RTX 6000 Ada con 48 GB. En 4 bits tambien cabe en GPU de 24 GB.
-- Compatibilidad con GPU de consumo: si, cabe en tarjetas de 24 GB como RTX 3090 o RTX 4090 con cuantizacion de 4 bits, dependiendo de la longitud de contexto.
-- Apple Silicon: entorno de referencia del proyecto; se entreno en un M4 Pro con 48 GB de memoria unificada y esta pensado para ejecutarse en LM Studio sobre chips Apple.
-- Opciones de despliegue: mlx-lm (nativo) y LM Studio en Apple Silicon. Otros entornos como vLLM, llama.cpp, Ollama o TGI requeririan conversion previa del formato, por lo que no estan soportados de forma nativa.
-- Latencia y throughput: no disponibles.
+- El repositorio pesa 13,3 GB en 4 bits MLX; la inferencia requiere al menos unos 14-16 GB de memoria unificada para cargar pesos y trabajar con contexto moderado.
+- Hardware objetivo: Apple Silicon con memoria unificada suficiente; el autor entrenó en un MacBook Pro M4 Pro de 48 GB, por lo que equipos con 24-48 GB son el rango natural.
+- No está pensado para GPU NVIDIA: los pesos están en formato MLX, no en GGUF ni en safetensors estándar de PyTorch.
+- Despliegue: `mlx-lm` (CLI `mlx_lm.generate`) y LM Studio en Apple Silicon. No es directamente compatible con vLLM, TGI, llama.cpp ni Ollama sin conversión previa.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BhashaBench-Ayur global | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ayurveda Helper | 24B (LoRA sobre Sarvam-M) | no disponible | en entrenamiento | Apache-2.0 | pesos aun no publicados |
-| Sarvam-M 24B (base) | 24B | no disponible | 36,0 | Apache-2.0 | disponible |
-| AyurParam 2.9B (BharatGen) | 2,9B | no disponible | 32,6 | no disponible | disponible |
+| Ayurveda Helper | ~23,6B | no disponible | Ayurveda, hi/en | Apache 2.0 | MLX 4-bit |
+| sarvamai/sarvam-m | ~23,6B | no disponible | General, indic | Apache 2.0 | safetensors |
+| Modelos indic generalistas de tamaño similar | no disponible | no disponible | General multilingüe | variable | variable |
 
-La comparacion sugiere que un modelo de 2,9B especializado en Ayurveda (AyurParam) queda por debajo del modelo generalista de 24B, y que la adaptacion de dominio en hindi todavia no ha demostrado ganancias en la linea base evaluada.
+La comparación cuantitativa con alternativas no está disponible: no se han publicado métricas del modelo ni de su base en la información proporcionada. La diferencia principal frente a Sarvam-M es la especialización de dominio y la cuantización MLX fusionada; frente a modelos generalistas, la ventana de contexto y el rendimiento no son verificables.
 
 ## Limitaciones y advertencias
 
-- No es consejo medico: la propia model card advierte de que no debe usarse para diagnostico ni tratamiento.
-- Entrenado solo con texto plano, sin ajuste de instrucciones ni de chat; las respuestas pueden parecer continuaciones de manual.
-- Evaluado unicamente con preguntas de opcion multiple; no hay evidencia de rendimiento en generacion abierta.
-- El texto obtenido de la web puede contener errores y afirmaciones de salud no verificadas.
-- Sesgos potenciales derivados de las fuentes (Wikipedia, Sangraha, FineWeb-2) y del filtrado por palabras clave, que puede sobrerrepresentar ciertos temas.
-- Riesgo de alucinacion relevante en contenido medico o de salud, especialmente si se usa sin revision humana.
-- Limitacion de idioma: solo hindi e ingles.
-- Restricciones de licencia: Apache-2.0, lo que permite uso comercial, pero al derivar de sarvam-m conviene revisar las condiciones del modelo base.
-- Estado del proyecto: pesos no publicados; los resultados definitivos no estan disponibles, por lo que no es apto para produccion en este momento.
-- La adaptacion LoRA toca un 0,08% de los pesos, lo que limita la magnitud de los cambios aprendidos.
+- No es consejo médico: no debe usarse para diagnóstico ni tratamiento.
+- Entrenado solo con texto plano, sin ajuste por instrucciones ni chat: las respuestas pueden leerse como continuaciones de libro de texto y no como diálogo.
+- El texto extraído de la web puede contener errores y afirmaciones de salud no verificadas; el filtrado por palabras clave no garantiza calidad factual.
+- Riesgo elevado de alucinación en un dominio sensible como la salud, especialmente al pedir recomendaciones concretas.
+- Contexto de entrenamiento limitado a 1.024 tokens; el contexto real de inferencia no está documentado.
+- Solo hindi e inglés; sin validación en otras lenguas.
+- Licencia Apache 2.0 permite uso comercial, pero las fuentes de datos (Wikipedia CC BY-SA 4.0, Sangraha CC BY 4.0) pueden imponer obligaciones de atribución sobre el contenido derivado.
+- Formato MLX exclusivo: no apto para despliegue en infraestructura NVIDIA sin conversión.
+- Modelo con muy poca tracción (29 descargas, 0 likes): sin validación comunitaria ni mantenimiento garantizado.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/iamarvind/ayurveda-helper
-- Modelo base: https://huggingface.co/sarvamai/sarvam-m
+- Modelo en Hugging Face: https://huggingface.co/iamarvind/ayurveda-helper
+- Modelo base Sarvam-M: https://huggingface.co/sarvamai/sarvam-m
+- Librería MLX-LM: https://github.com/ml-explore/mlx-lm
 - AI4Bharat Sangraha: https://huggingface.co/datasets/ai4bharat/sangraha
-- FineWeb-2 (Hugging Face): https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- BhashaBench-Ayur / AyurParam (BharatGen): no disponible en la informacion proporcionada
-- Repositorio MLX-LM: https://github.com/ml-explore/mlx-lm
+- FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

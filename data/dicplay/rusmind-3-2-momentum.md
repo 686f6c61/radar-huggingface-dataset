@@ -2,98 +2,94 @@
 
 ## Resumen
 
-RusMind 3.2 Momentum es un modelo de lenguaje afinado por DICPlay (Rusia) a partir de google/gemma-4-E2B-it, orientado a inferencia local en dispositivos (moviles y PC de gama baja) sin conexion a internet. Se distribuye exclusivamente en formato GGUF y esta pensado para su uso en llama.cpp, LM Studio, Ollama o directamente en navegador mediante una build propia (wllama) en rusmind.ru. El modelo declara 4.647.450.147 parametros totales en pesos safetensors, aunque el autor lo describe como una variante "ligera" y publica ficheros cuantizados de 2,5 a 5,0 GB.
+RusMind 3.2 Momentum es un modelo de lenguaje de 4.647 millones de parámetros (4,65B) desarrollado por DICPlay, un laboratorio ruso, y publicado en Hugging Face bajo el identificador DICPlay/RusMind-3.2-Momentum. Se presenta como una versión "obлегчённая" (aligerada) de la familia RusMind 3.2, diseñada específicamente para ejecutarse en smartphones y ordenadores de bajos recursos, de forma totalmente offline y con un tamaño de descarga de aproximadamente 2,5 GB en su variante cuantizada Lite.
 
-El foco del modelo es el ruso como idioma principal y el ingles como secundario. DICPlay indica que el afinado se realizo sobre datos propios de historia, cultura, legislacion y geografia de Rusia, ademas de conjuntos orientados a "valores familiares tradicionales", lo que condiciona su sesgo editorial. La ventana de contexto declarada en los ficheros para navegador es de 4096 tokens.
+El modelo parte de google/gemma-4-E2B-it como base y ha sido objeto de un ajuste fino orientado a contenido ruso: historia y cultura de Rusia, legislación, regiones y pueblos del país, así como valores familiares tradicionales, según declara el autor. El resultado se distribuye exclusivamente en formato GGUF, lo que lo hace compatible con llama.cpp, Ollama, LM Studio, PocketPal y wllama para ejecución en navegador.
 
-Es relevante ahora por su estrategia de distribucion: el autor reporta 41.000 descargas en 30 dias para esta variante y 66.548 para todo el linaje RusMind en octubre de 2026, cifras que situa por encima de modelos abiertos de T-Bank, Sber y Yandex en el mismo periodo. La licencia es propietaria (RusMind License), con uso comercial solo bajo contrato escrito, lo que limita seriamente su adopcion en produccion.
+La relevancia actual del modelo radica en su enfoque en el despliegue on-device para el mercado rusoparlante, un nicho con poca oferta de modelos ligeros y localizados. La model card reporta 2.868 descargas en el repositorio y cita 41.000 descargas mensuales de la variante Momentum, aunque estos datos de popularidad no son verificables de forma independiente. La licencia es propietaria (RusMind License), con uso comercial restringido a acuerdo escrito.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base google/gemma-4-E2B-it; no se detalla en la model card) |
-| Parametros totales | 4.647.450.147 (pesos safetensors del modelo base) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 4096 tokens (segun ficheros para navegador) |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 y variante "Lite" con embeddings reducidos (fichero de 2,5 GB) |
-| Idiomas soportados | Ruso (principal), ingles |
-| Licencia | RusMind License (DICPlay); modelo base Gemma 4 E2B bajo Apache 2.0 |
-| Formato de pesos | GGUF (fichero unico y version troceada en 9 partes de hasta 1 GB) |
+| Arquitectura | No disponible (hereda de google/gemma-4-E2B-it; familia Gemma, transformer) |
+| Parametros totales | 4.647.450.147 (4,65B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (según model card, variante de navegador) |
+| Tipos de cuantizacion | Q4_K_M (principal), Q8_0, variante "Lite" con embeddings aligerados |
+| Idiomas soportados | Ruso (principal), inglés |
+| Licencia | RusMind License (DICPlay), propietaria; uso comercial solo por contrato |
+| Formato de pesos | GGUF (no se distribuyen safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base google/gemma-4-E2B-it ni detalla la composicion del dataset de afinado. Se indica unicamente que RusMind Momentum es un finetune de Gemma 4 E2B realizado por DICPlay sobre datos propios en ruso y en ingles, centrados en historia y cultura de Rusia, legislacion de la Federacion Rusa, regiones y pueblos del pais, y conjuntos alineados con "valores familiares tradicionales". No se especifica el numero de tokens de entrenamiento, la mezcla exacta del dataset ni si se aplicaron tecnicas de RLHF, DPO o similar.
+No se dispone de información detallada sobre la arquitectura interna más allá de que el modelo deriva de google/gemma-4-E2B-it, un modelo de la familia Gemma con aproximadamente 4,65B de parámetros. El autor no publica detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona un "дообучение" (ajuste fino adicional) sobre conjuntos de datos rusoparlantes propios de DICPlay centrados en historia y cultura de Rusia, leyes, regiones y pueblos, y valores familiares tradicionales, en ruso e inglés.
 
-Tampoco se documentan innovaciones tecnicas propias mas alla del proceso de cuantizacion: el autor menciona "embeddings aligerados" en la variante Lite, sin detallar el metodo. La distribucion troceada en 9 ficheros GGUF de hasta 1 GB responde a la necesidad de cargar el modelo por partes en el navegador, no a una optimizacion de inferencia. No hay informacion sobre atencion lineal, decodificacion especulativa ni otras tecnicas.
+La innovación técnica destacable es la optimización para despliegue on-device: cuantización Q4_K_M con embeddings aligerados en la variante Lite, división del GGUF en nueve partes de menos de 1 GB para carga progresiva en navegador mediante wllama, y un contexto reducido a 4096 tokens que permite mantener la huella de memoria baja. No se documentan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ruso e ingles, con enfasis declarado en contexto cultural ruso.
-- Respuestas a preguntas de conocimiento general, historia, geografia y legislacion de Rusia.
-- Ayuda con tareas de estudio y cuestiones cotidianas, segun la model card.
-- Modo conversacional multi-turno mediante `llama-cli -cnv` y en la interfaz web de rusmind.ru.
-- Ejecucion completamente offline en dispositivo, sin enviar datos a servidores externos.
-- Declaracion explicita de incertidumbre ("no lo se") cuando el modelo no esta seguro, segun el autor.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (thinking mode).
+- Generación de texto conversacional en ruso e inglés, con enfoque en contexto cultural ruso.
+- Respuesta a preguntas de ámbito educativo y cotidiano (estudios, dudas generales).
+- Redacción de textos en ruso.
+- Declaración explícita de incertidumbre ("no lo sé") cuando el modelo no está seguro, según la model card.
+- Ejecución offline completa, sin envío de datos a servidores externos.
+- Compatibilidad con interfaces conversacionales de llama.cpp (`-cnv`) y con motores GGUF de terceros.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Asistente personal offline en movil: el fichero Lite de 2,5 GB permite ejecutar el modelo en telefonos de gama media mediante llama.cpp o PocketPal, respondiendo sin conexion y sin exponer las conversaciones a terceros.
-- Atencion al ciudadano en kioscos o terminales sin red: con contexto de 4096 tokens puede gestionar consultas breves sobre legislacion o tramites rusos, aunque la ventana limita conversaciones largas.
-- Procesamiento de texto en entornos air-gapped: instituciones que no pueden enviar datos a la nube pueden desplegar el GGUF Q4_K_M (3,4 GB) en equipos de sobremesa con llama.cpp.
-- Generacion de borradores en ruso: redaccion de textos breves, resumenes o respuestas a correos con un tono culturalmente adaptado, adecuado para usuarios que trabajan principalmente en ruso.
-- Integracion en aplicaciones de escritorio: el formato GGUF y la compatibilidad con LM Studio u Ollama permiten incrustarlo en herramientas locales de productividad sin infraestructura de servidor.
-- Educacion y practica de idiomas: conversacion guiada en ruso para estudiantes, con la ventaja de que el modelo funciona en un portatil modesto y sin coste de API.
-- Prototipado rapido de chatbots en ruso: util para validar flujos conversacionales antes de migrar a un modelo mayor, siempre que el uso sea no comercial por la licencia.
+- Asistentes conversacionales offline en smartphones: el modelo, con 4,65B parámetros y cuantización Q4_K_M de 3,4 GB, puede ejecutarse en dispositivos móviles de gama media-alta mediante PocketPal o llama.cpp, ofreciendo respuestas sin conexión y sin enviar datos a la nube.
+- Atención al cliente en ruso con requisitos de privacidad: al ejecutarse localmente, permite gestionar conversaciones multi-turno dentro de la ventana de 4096 tokens sin que el contenido salga del dispositivo, adecuado para entornos con normativa estricta de protección de datos.
+- Apoyo educativo en ruso: resolución de dudas de estudiantes sobre historia, cultura y materias escolares, aprovechando el ajuste fino sobre datasets rusos.
+- Consulta de información normativa y legal de referencia: el modelo ha sido entrenado con datos de leyes rusas, por lo que puede orientar sobre legislación, siempre con la advertencia de que las respuestas son informativas y no sustituyen asesoramiento profesional.
+- Integración en aplicaciones de escritorio con LM Studio u Ollama: desarrolladores que necesiten un modelo ligero en ruso para prototipos, clasificación de texto o generación de borradores dentro de una aplicación de escritorio con recursos limitados.
+- Despliegue en navegador mediante wllama: la división en nueve partes de menos de 1 GB permite cargar el modelo de forma progresiva en una web (rusmind.ru), habilitando asistentes embebidos que funcionan tras la primera descarga.
+- Explicación de amenazas de seguridad en lenguaje llano: DICPlay lo usa en su producto DIC.Антивирус PRO para describir al usuario qué es una amenaza detectada y qué hacer, un caso de generación de texto corto y controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como MMLU, HumanEval o GSM8K, ni comparaciones cuantitativas con otros modelos. Los únicos datos numéricos reportados son de descargas (2.868 en el repositorio; 41.000 mensuales citadas para Momentum), que no constituyen una medida de rendimiento técnico.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 2,5 GB para el fichero Lite, 3,4 GB para Q4_K_M y 5,0 GB para Q8_0, mas overhead del runtime.
-- Cabe en GPUs de consumo: cualquier GPU con 4-6 GB de VRAM puede ejecutar Q4_K_M; el fichero Lite esta pensado para moviles y PC de gama baja.
-- GPUs recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090); el perfil del modelo es consumer y edge, no datacenter.
-- Opciones de despliegue: llama.cpp (`llama-cli`), LM Studio, Ollama, PocketPal, wllama en navegador y la web oficial rusmind.ru.
-- Latencia y throughput: no disponibles. El autor solo afirma que "responde rapido" en telefonos y PC modestos, sin cifras.
+- VRAM/RAM estimada para inferencia: aproximadamente 2,5 GB para la variante Lite (Q4_K_M con embeddings aligerados), 3,4 GB para Q4_K_M estándar y 5,0 GB para Q8_0.
+- GPU recomendadas: no se especifican. Por tamaño, una GPU consumer con 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060) puede alojar las variantes Q4_K_M y Q8_0; la variante Lite cabe en 4 GB.
+- Cabe en GPU consumer: sí, en tarjetas con al menos 4 GB de VRAM para Lite y 6 GB para Q8_0. También puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli -m ... -cnv`), Ollama, LM Studio, PocketPal, wllama (navegador) y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de latencia en dispositivos concretos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| RusMind 3.2 Momentum | 4,65 B (base) | 4096 | ru, en | RusMind License (comercial bajo contrato) | GGUF |
-| Gemma 4 E2B (base) | No disponible en la informacion | No disponible | Multilingue (segun Google) | Apache 2.0 | safetensors y derivados |
+| RusMind 3.2 Momentum | 4,65B | 4096 | ru, en | RusMind License (propietaria) | GGUF |
+| google/gemma-4-E2B-it (base) | ~4,65B (no confirmado) | No disponible | Multilingüe | Términos de Gemma | safetensors, GGUF |
 | RusMind Vspyshka (misma familia) | No disponible | No disponible | ru, en | RusMind License | GGUF |
-| RusMind Znanie (misma familia) | No disponible | No disponible | ru, en | RusMind License | No disponible (cloud) |
+| RusMind Znanie (misma familia) | No disponible | No disponible | ru, en | RusMind License | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros, contexto, licencia y disponibilidad.
+La comparación con modelos de otras familias rusoparlantes (T-Bank T-Pro/T-Lite, Sber GigaChat, YandexGPT) no es posible con datos verificables: la model card solo aporta cifras de descargas, no de rendimiento ni de especificaciones técnicas de esos modelos. No se dispone de benchmarks que permitan una comparación objetiva.
 
 ## Limitaciones y advertencias
 
-- Sesgo editorial: el afinado incluye datos orientados a "valores familiares tradicionales" y a una narrativa concreta de historia y legislacion rusa, lo que puede producir respuestas parciales en temas politicos, sociales o historicos.
-- Riesgo de alucinacion: al ser un modelo de ~4,6 B de parametros, la precision factual en dominios especializados es limitada; el autor reconoce que el modelo declara incertidumbre, pero no hay evaluacion publica que lo respalde.
-- Contexto corto: 4096 tokens restringen conversaciones largas, analisis de documentos extensos y tareas de agente multi-paso.
-- Cobertura linguistica: ruso e ingles unicamente; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera deficiente.
-- Licencia restrictiva: el uso comercial, la redistribucion, la publicacion de versiones modificadas o afinadas y la integracion en productos requieren contrato escrito con DICPlay. Esto excluye la mayoria de usos en produccion sin negociacion previa.
-- Sin soporte documentado de tool calling ni agentes: no apto para pipelines que requieran function calling.
-- Ausencia de benchmarks: no hay MMLU, HumanEval, GSM8K ni evaluaciones independientes publicadas, lo que impide verificar las afirmaciones de calidad del autor.
-- Las cifras de descargas y comparaciones con T-Bank, Sber y Yandex proceden del propio autor y no son verificables de forma independiente en la informacion disponible.
-- Aviso del autor: las respuestas sobre medicina, derecho y finanzas son solo informativas.
+- Sesgos conocidos: el ajuste fino sobre datasets propios centrados en "historia y cultura de Rusia", "leyes", "regiones y pueblos" y "valores familiares tradicionales" puede introducir sesgos editoriales y una perspectiva nacional concreta; no se documenta ningún proceso de mitigación.
+- Riesgo de alucinación: no se reportan evaluaciones de fidelidad factual; el modelo declara en la model card que dice "no lo sé" cuando no está seguro, pero no hay evidencia independiente de que esto funcione de forma fiable.
+- Limitaciones de contexto: 4096 tokens es una ventana reducida para conversaciones largas o documentos extensos; las tareas que requieran contexto amplio no son adecuadas.
+- Limitaciones de idioma: solo ruso e inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
+- Restricciones de licencia: la RusMind License permite uso personal, no comercial, investigación y evaluación gratuitos, pero prohíbe el uso comercial, la reventa, la distribución de versiones modificadas o reentrenadas y la integración en productos sin contrato escrito con DICPlay. Esto limita seriamente su adopción en producción.
+- Caveat de producción: no se publican detalles de entrenamiento, benchmarks ni evaluaciones de seguridad; la afirmación de "más descargas que modelos de T-Bank, Sber y Yandex" procede únicamente del autor y no es verificable de forma independiente.
+- Advertencia de uso: las respuestas sobre medicina, derecho y finanzas son solo informativas, según la propia model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DICPlay/RusMind-3.2-Momentum
-- Demo web: https://rusmind.ru
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Demo web: https://rusmind.ru
 - Repositorio de versiones anteriores: https://huggingface.co/DICPlay/RusMind-Momentum
-- Modelo Zernyshko 2.0.1: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1
-- Modelo Malysh 4.7: https://huggingface.co/DICPlay/RusMind-Malysh-4.7
-- Modelo Vspyshka: https://huggingface.co/DICPlay/RusMind-Vspyshka
-- Modelo Sokol 4.7: https://huggingface.co/DICPlay/RusMind-Sokol-4.7
-- Modelo Znanie: https://huggingface.co/DICPlay/RusMind-Znanie
+- Modelo hermano Zernyshko: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1
+- Modelo hermano Malysh: https://huggingface.co/DICPlay/RusMind-Malysh-4.7
+- Modelo hermano Vspyshka: https://huggingface.co/DICPlay/RusMind-Vspyshka
+- Modelo hermano Sokol: https://huggingface.co/DICPlay/RusMind-Sokol-4.7
+- Modelo hermano Znanie: https://huggingface.co/DICPlay/RusMind-Znanie
 - Contacto del autor (Telegram): https://t.me/DanKirillin
-- Fichero Q4_K_M: https://huggingface.co/DICPlay/RusMind-3.2-Momentum/blob/main/RusMind-Momentum-3.2-Q4_K_M.gguf
-- Fichero Q8_0: https://huggingface.co/DICPlay/RusMind-3.2-Momentum/blob/main/RusMind-Momentum-3.2-Q8_0.gguf
-- Fichero Lite: https://huggingface.co/DICPlay/RusMind-3.2-Momentum/blob/main/RusMind-Momentum-3.2-Lite.gguf
+- Contacto del autor (MAX): https://max.ru/u/f9LHodD0cOIENg5eShucR-RyhC02ijx-XXjPGcPbjBRy6_KKvmdKIu9tdQU

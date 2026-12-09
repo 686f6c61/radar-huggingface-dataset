@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/",
-      "snippet": "TikTok - trends start here. On a device or on the web, viewers can watch and discover millions of personalized short videos. …"
-    },
-    {
-      "title": "Se connecter | TikTok",
-      "url": "https://livecenter.tiktok.com/?lang=fr",
-      "snippet": "Log in or sign up for an account on TikTok. Start watching to discover real people and real videos that will make your day."
-    },
-    {
-      "title": "Log in | TikTok",
-      "url": "https://m.tiktok.com/login",
-      "snippet": "Log in or sign up for an account on TikTok. Start watching to discover real people and real videos that will make your day."
-    },
-    {
-      "title": "Télécharger TikTok (gratuit) Web, iOS, Android - Clubic",
-      "url": "https://www.clubic.com/telecharger-fiche434355-tik-tok.html",
-      "snippet": "TikTok est une application de médias sociaux principalement axée sur la création et le partage de courtes vidéos."
-    },
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/fr/",
-      "snippet": "TikTok - les tendances commencent ici. Sur ton appareil ou sur le Web, les spectateurs peuvent regarder et découvrir des millions de …"
-    }
-  ]
+  "sources": []
 }

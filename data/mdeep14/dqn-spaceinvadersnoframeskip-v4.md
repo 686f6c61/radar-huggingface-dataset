@@ -2,86 +2,94 @@
 
 ## Resumen
 
-El modelo `mdeep14/dqn-SpaceInvadersNoFrameskip-v4` no es un modelo de lenguaje ni un modelo fundacional: es un agente de aprendizaje por refuerzo profundo (Deep Q-Network, DQN) entrenado para jugar al videojuego Atari SpaceInvaders en su variante `SpaceInvadersNoFrameskip-v4` del entorno Gymnasium/ALE. Lo publica el usuario `mdeep14` en Hugging Face y se ha generado con el framework RL Zoo sobre la librería Stable Baselines3, siguiendo la receta estándar de entrenamiento de la comunidad.
+El modelo `mdeep14/dqn-SpaceInvadersNoFrameskip-v4` es un agente de aprendizaje por refuerzo profundo entrenado con el algoritmo Deep Q-Network (DQN) para jugar al clasico de Atari 2600 *Space Invaders*, en su variante sin limitacion de frames (`NoFrameskip-v4`). Lo desarrolla el usuario `mdeep14` y se ha generado con la libreria Stable-Baselines3 (SB3) y el framework RL Baselines3 Zoo, siguiendo el pipeline estandar de entrenamiento de agentes de Atari que mantiene la comunidad DLR-RM.
 
-El agente resuelve una tarea muy concreta: aprender una política que maximiza la recompensa en un entorno de imágenes de 210x160 píxeles con apilado de 4 frames, mediante una red convolucional (CnnPolicy) que aproxima la función Q. No procesa texto, no tiene capacidades multilingües ni de generación, y su "contexto" se limita al estado visual del juego en cada paso.
+No es un modelo de lenguaje ni un modelo fundacional: es una politica neuronal convolucional (CnnPolicy) que recibe fotogramas del juego apilados y emite acciones discretas. Su relevancia es la de un artefacto de referencia reproducible dentro del ecosistema SB3, util para comparar hiperparametros, verificar pipelines y servir de linea base en experimentos de RL sobre Atari.
 
-Es relevante como artefacto reproducible de investigación y docencia en RL: permite cargar el agente entrenado con pocos comandos, inspeccionar hiperparámetros y servir de línea base para comparar algoritmos (DQN, PPO, A2C) sobre el mismo entorno Atari. El repositorio ocupa aproximadamente 0,1 GB y contiene los pesos de la red y la configuración del agente.
+El repositorio ocupa aproximadamente 0,1 GB y acumula 61 descargas y 1 "like" en el momento de la consulta, lo que indica un uso de nicho. El entrenamiento declarado es de 10 millones de pasos (`n_timesteps = 10000000`) sobre el entorno `SpaceInvadersNoFrameskip-v4`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DQN con red convolucional (CnnPolicy de Stable Baselines3) |
+| Arquitectura | DQN con politica convolucional (CnnPolicy) sobre frames apilados (frame_stack = 4) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno de RL; frame stack de 4 observaciones) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica; observacion de 4 frames apilados por paso |
+| Tipos de cuantizacion | no aplica; pesos en formato nativo de PyTorch (`.zip` de SB3) |
+| Idiomas soportados | no aplica (agente sobre entorno Atari, sin procesamiento de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | pesos de Stable Baselines3 (`.zip`) segun el flujo de `rl_zoo3.load_from_hub` |
+| Formato de pesos | archivo `.zip` de Stable-Baselines3 (politica PyTorch serializada) |
 
 ## Arquitectura y entrenamiento
 
-El agente implementa Deep Q-Learning (DQN) con una política convolucional que recibe observaciones de imagen del entorno Atari envueltas por `AtariWrapper` (redimensionado, escala de grises y apilado de 4 frames). La red aproxima los valores Q para cada una de las acciones discretas del juego y se entrena con una replay buffer de 100.000 transiciones, `batch_size` de 32, `learning_rate` de 1e-4, `target_update_interval` de 1000 pasos y `train_freq` de 4 con `gradient_steps` de 1. La exploración sigue un esquema epsilon-greedy con decaimiento durante el 10 % inicial del entrenamiento hasta `exploration_final_eps` de 0,01, y el aprendizaje comienza tras 100.000 pasos de recolección (`learning_starts`).
+El agente implementa DQN clasico con una red Q convolucional que procesa observaciones de imagen del entorno Atari. El entorno se envuelve con `AtariWrapper` de SB3, que aplica recorte, cambio de color, redimensionado y apilado de 4 frames. La politica es `CnnPolicy`, con `buffer_size` de 100.000 transiciones, `batch_size` de 32, `learning_rate` de 1e-4, `train_freq` de 4, `gradient_steps` de 1, `target_update_interval` de 1000 y `exploration_fraction` de 0,1 con epsilon final de 0,01. El entrenamiento arranca con `learning_starts` de 100.000 pasos y se extiende hasta 10 millones de timesteps.
 
-El entrenamiento se realizó durante 10.000.000 de timesteps con la receta por defecto del RL Zoo para DQN en Atari, sin normalización de observaciones (`normalize=False`) y con `optimize_memory_usage=False`. No se documenta en la model card ninguna innovación adicional (ni doble DQN, ni prioritized replay, ni dueling) más allá de los componentes estándar de DQN en Stable Baselines3. No se especifica la composición del dataset porque el agente aprende de la interacción con el entorno, no de un corpus supervisado.
+No se documenta en la model card el numero de tokens (no aplica), la composicion del dataset (el agente aprende por interaccion con el entorno, no de un corpus) ni si hubo ajuste fino con RLHF o DPO (no aplica en RL clasico). La innovacion tecnica es la estandar de SB3: DQN con red objetivo, replay buffer y exploracion epsilon-greedy. No hay decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Control de política en el entorno `SpaceInvadersNoFrameskip-v4`: selecciona acciones discretas a partir de observaciones visuales apiladas.
-- Aprendizaje por refuerzo off-policy con replay buffer y red objetivo, apto para entornos con recompensa escasa o diferida.
-- Inferencia determinista o estocástica mediante `model.predict`, integrable en bucles de evaluación del RL Zoo.
-- Reproducibilidad del entrenamiento con los hiperparámetros documentados y el comando `rl_zoo3.train`.
-- Exportación y recarga desde el Hub mediante `rl_zoo3.load_from_hub`.
-- No soporta tool calling, function calling, agentes multi-paso en el sentido de LLM, ni capacidades multilingües.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Jugar al entorno `SpaceInvadersNoFrameskip-v4` de Atari 2600 emitiendo acciones discretas a partir de observaciones de imagen.
+- Aprendizaje por refuerzo offline: la politica entrenada puede evaluarse o reutilizarse como inicializacion en experimentos similares.
+- Compatibilidad con RL Zoo para cargar, evaluar y reentrenar el agente mediante `rl_zoo3.load_from_hub` y `rl_zoo3.enjoy`.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes multi-step en el sentido de LLM; su "razonamiento" es la politica Q aprendida.
+- No tiene capacidades multilingues ni procesamiento de texto.
+- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales fuera del entorno Atari.
 
 ## Casos de uso
 
-- Docencia de aprendizaje por refuerzo: cargar el agente con `rl_zoo3.load_from_hub` y ejecutarlo con `rl_zoo3.enjoy` para mostrar en clase cómo una política convolucional aprende a jugar a SpaceInvaders.
-- Línea base para comparación de algoritmos: usar este DQN como referencia al evaluar PPO, A2C o variantes de DQN sobre el mismo entorno y presupuesto de 10M de timesteps.
-- Reproducción de experimentos: reentrenar con los hiperparámetros documentados y verificar la curva de recompensa frente al agente publicado.
-- Generación de vídeos de evaluación: el flujo `push_to_hub` del RL Zoo permite generar grabaciones del agente jugando, útiles para material divulgativo.
-- Pruebas de infraestructura de RL: validar pipelines de entrenamiento, almacenamiento de checkpoints y carga desde el Hub con un artefacto pequeño (0,1 GB).
-- Investigación en transferencia y robustez: evaluar cómo se degrada la política ante variaciones del entorno (cambios de escala, ruido visual) como punto de partida para estudios de generalización.
+- Linea base en investigacion de RL: sirve como referencia reproducible de DQN sobre Atari para comparar nuevos algoritmos (PPO, Rainbow, etc.) con el mismo presupuesto de 10 millones de pasos.
+- Verificacion de pipelines de SB3 y RL Zoo: util para comprobar que la instalacion, carga desde el Hub y evaluacion funcionan antes de lanzar entrenamientos largos.
+- Docencia y tutoriales: ejemplo practico de agente DQN entrenado con hiperparametros estandar, adecuado para explicar replay buffer, red objetivo y exploracion epsilon-greedy.
+- Reproducibilidad de experimentos: al fijar hiperparametros y entorno, permite reproducir la curva de recompensa declarada (457,5 +/- 162,192) y contrastarla.
+- Punto de partida para ajuste fino: se puede cargar la politica y continuar el entrenamiento con variaciones de hiperparametros o wrappers para estudiar su efecto.
+- Demostraciones visuales: con `render_mode='rgb_array'` se pueden generar videos del agente jugando para divulgacion o presentaciones.
+- Pruebas de infraestructura: al ocupar 0,1 GB, es un artefacto ligero para validar flujos de descarga, cache y despliegue en entornos de CI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye recompensa media, desviación típica ni curvas de aprendizaje del agente.
+Datos declarados por el autor en el model-index (no verificados):
+
+| Tarea | Dataset / entorno | Metrica | Valor |
+|---|---|---|---|
+| Reinforcement Learning | SpaceInvadersNoFrameskip-v4 | Mean reward | 457,5 +/- 162,192 |
+
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el agente cabe holgadamente en cualquier GPU consumer con al menos 2 GB, y probablemente también en CPU para evaluación puntual.
-- GPU recomendadas: no se requiere hardware de gama alta; una GTX 1650, RTX 3060 o superior es más que suficiente. Para reentrenar 10M de timesteps conviene una RTX 3090/4090 o una A100 si se paralelizan entornos.
-- Cabe en GPU consumer: sí, en cualquier GPU con soporte CUDA y unos pocos GB de VRAM.
-- Opciones de despliegue: `rl_zoo3` (recomendado por el autor), Stable Baselines3 directamente, o exportación a ONNX si se necesita servir la política fuera de Python.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del hardware y del número de entornos paralelos.
+- VRAM estimada para inferencia: muy baja, inferior a 1 GB; la red convolucional y el buffer de observaciones caben en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; para entrenamiento se recomienda RTX 3060 o superior, o A100/H100 si se escala a barridos de hiperparametros.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1650, RTX 3050, RTX 4090, etc.); tambien puede ejecutarse en CPU, aunque mas lento.
+- Opciones de despliegue: Stable-Baselines3 con PyTorch, RL Zoo (`rl_zoo3.enjoy`), exportacion a ONNX no documentada; no aplica vLLM, llama.cpp ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y del renderizado del emulador Atari.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Entorno | Timesteps | Licencia | Disponibilidad |
+| Modelo | Algoritmo | Entorno | Mean reward declarada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mdeep14/dqn-SpaceInvadersNoFrameskip-v4 | DQN | SpaceInvadersNoFrameskip-v4 | 10M | no disponible | Hugging Face |
-| Agentes DQN del RL Zoo oficial | DQN | Atari (varios) | variable | MIT (RL Zoo) | GitHub / Hub |
-| Agentes PPO del RL Zoo oficial | PPO | Atari (varios) | variable | MIT (RL Zoo) | GitHub / Hub |
+| mdeep14/dqn-SpaceInvadersNoFrameskip-v4 | DQN | SpaceInvadersNoFrameskip-v4 | 457,5 +/- 162,192 | no disponible | Hugging Face (61 descargas) |
+| Agentes DQN de referencia de RL Zoo (sb3/dqn-SpaceInvadersNoFrameskip-v4) | DQN | SpaceInvadersNoFrameskip-v4 | no disponible en la informacion proporcionada | MIT (SB3/RL Zoo) | Hugging Face |
+| Agentes PPO de RL Zoo sobre Atari | PPO | SpaceInvadersNoFrameskip-v4 | no disponible en la informacion proporcionada | MIT (SB3/RL Zoo) | Hugging Face |
 
-No se dispone de datos de rendimiento comparado (recompensa media) para establecer una comparación cuantitativa con estas alternativas.
+No se dispone de datos de benchmarks comparables verificados en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Es un agente específico para un único entorno; no generaliza a otros juegos ni a tareas fuera de SpaceInvaders sin reentrenamiento.
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no admite instrucciones en lenguaje natural.
-- La licencia no está declarada en la model card, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
-- El autor no documenta la recompensa obtenida ni la varianza entre semillas, por lo que no se puede verificar la calidad del agente frente a la receta estándar del RL Zoo.
-- El entrenamiento con 10M de timesteps y la receta por defecto puede quedar por debajo del rendimiento de variantes como Rainbow o DQN con prioritized replay.
-- Riesgo de sobreajuste a la configuración exacta del entorno (`NoFrameskip-v4`); cambios en wrappers o en la versión de Gymnasium pueden alterar el comportamiento.
-- No hay información sobre sesgos, alucinaciones ni limitaciones idiomáticas porque no aplican a este tipo de artefacto.
+- Especifico de un unico entorno: la politica solo es valida para `SpaceInvadersNoFrameskip-v4`; no generaliza a otros juegos ni tareas.
+- Varianza alta: la recompensa declarada tiene una desviacion estandar de 162,192 sobre una media de 457,5, lo que indica alta variabilidad entre episodios.
+- Resultado no verificado: el model-index marca `verified: false`, por lo que la metrica no ha sido validada de forma independiente.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de reutilizarlo en produccion.
+- Sin documentacion de sesgos: al no tratar lenguaje ni datos personales, no aplican sesgos sociales tipicos, pero si el sesgo inductivo del algoritmo y del entorno.
+- Riesgo de sobreajuste al entorno: el agente puede explotar particularidades del emulador o de los wrappers, no del juego en si.
+- Sin garantias de reproducibilidad: no se documenta la semilla ni el hardware de entrenamiento, por lo que reproducir exactamente el resultado no esta asegurado.
+- Mantenimiento incierto: autor unico con un solo "like" y 61 descargas; no hay garantia de soporte ni actualizaciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mdeep14/dqn-SpaceInvadersNoFrameskip-v4
-- Stable Baselines3: https://github.com/DLR-RM/stable-baselines3
-- RL Zoo: https://github.com/DLR-RM/rl-baselines3-zoo
+- Hugging Face: https://huggingface.co/mdeep14/dqn-SpaceInvadersNoFrameskip-v4
+- Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
+- RL Baselines3 Zoo: https://github.com/DLR-RM/rl-baselines3-zoo
 - SB3 Contrib: https://github.com/Stable-Baselines-Team/stable-baselines3-contrib
 - SBX (SB3 + Jax): https://github.com/araffin/sbx

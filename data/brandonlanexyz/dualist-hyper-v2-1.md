@@ -2,111 +2,105 @@
 
 ## Resumen
 
-Dualist-Hyper-v2.1 es un motor de inteligencia artificial para el juego Othello (Reversi) publicado por el usuario brandonlanexyz en Hugging Face. No es un modelo de lenguaje: combina una red neuronal convolucional de 20.234.374 parametros (un Dual-Stream FiLM-SE-ResNet de 16 bloques y 256 canales) con un motor de busqueda C++20 multinucleo que emplea instrucciones AVX2/BMI2 sobre tableros representados como bitboards, y una tabla de evaluacion de 16 patrones entrenada integramente desde cero. El paquete incluye los pesos en safetensors y ONNX, una DLL de puente para Windows y una tabla binaria de evaluacion en formato propio.
+Dualist-Hyper-v2.1 es un motor de inteligencia artificial para el juego de Othello (Reversi) desarrollado por el usuario brandonlanexyz. No es un modelo de lenguaje: combina una red neuronal convolucional de 20,2 millones de parametros con un motor de busqueda en C++20 optimizado con instrucciones AVX2/BMI2 y una tabla de evaluacion de patrones entrenada desde cero. El objetivo es jugar a Othello a nivel competitivo con latencias muy bajas, y su interes radica en que demuestra que una red neuronal pequena combinada con una busqueda altamente optimizada puede plantar cara a motores clasicos consolidados como Egaroucid.
 
-El modelo resuelve el problema de la evaluacion de posiciones y la seleccion de jugadas en Othello con latencia baja. Segun la model card, en enfrentamientos pareados sin libro de aperturas y sin reutilizar los pesos empaquetados de Egaroucid, v2.1 con 6 hilos alcanza un 51,50 % de victorias (87V/32E/81D, +0,06 discos) contra Egaroucid Level 11 a tiempo igualado con 10,9 ms por jugada, y un 62,00 % de victorias (+1,09 discos, Elo estimado 2145) contra ese mismo nivel en busqueda profunda a 45,3 ms por jugada.
+La arquitectura neuronal, denominada DualistNetHyper, es una ResNet de 16 bloques con 256 canales, modulos Squeeze-and-Excitation y modulacion FiLM, que recibe dos flujos de entrada (espacial y escalar) y produce politica, puntuacion esperada, logits win/draw/loss y una distribucion de diferencias de discos. El motor C++ implementa busqueda minimax con Negascout, YBWC, Lazy SMP, tablas de transposicion compartidas y resolucion exacta de finales, todo con actualizaciones incrementales de patrones SIMD.
 
-Es relevante para desarrolladores de motores de juego porque demuestra un pipeline completo de aprendizaje por refuerzo y destilacion de conocimiento hacia un motor de busqueda alfa-beta moderno (Negascout/YBWC, Lazy SMP, tablas de transposicion compartidas y poda por paridad cuasi-exacta), con artefactos listos para integrar desde Python o C++.
+El modelo se publica con licencia GPL-3.0, pesa 0,3 GB en el repositorio y esta pensado para integracion mediante un puente DLL desde Python. Su relevancia actual es la de un caso de estudio de ingenieria de rendimiento en IA de juegos: consigue un 51,50% de victorias contra Egaroucid nivel 11 a tiempo igualado y un 45,00% contra nivel 17, con un consumo de recursos modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-Stream FiLM-SE-ResNet (16 bloques, 256 canales, SE r=4, FiLM cada 4 bloques) + motor de busqueda C++20 AVX2/BMI2 |
-| Parametros totales | 20.234.374 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada fija de tablero 8x8 + vector escalar de 32 dimensiones) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos FP32 en safetensors y ONNX) |
+| Arquitectura | Dual-Stream FiLM-SE-ResNet (16 bloques, 256 canales) + motor C++20 AVX2/BMI2 con Negascout/YBWC |
+| Parametros totales | 20.234.374 (red neuronal); el motor de busqueda no tiene parametros |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (tablero de 8x8, 64 casillas + ranura PASS) |
+| Tipos de cuantizacion | no disponible; se distribuyen pesos safetensors y ONNX fp32 |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | safetensors, ONNX (FP32), tabla binaria propia `.egev2`, DLL nativa |
+| Formato de pesos | safetensors, ONNX (fp32), tabla de patrones binaria `.egev2` |
 
 ## Arquitectura y entrenamiento
 
-La red `DualistNetHyper` recibe dos flujos de entrada. El espacial es un tensor `[B, 16, 8, 8]` con bitboards de jugador, oponente y casillas vacias, movimientos legales, fronteras, discos incondicionalmente estables, mascaras de paridad por cuadrante y planos de esquinas y bordes. El escalar es un vector `[B, 32]` con 16 valores de patron, fase de juego, movilidad, recuento de discos, estabilidad y caracteristicas de paridad. El tronco son 16 bloques residuales con atencion por canales (Squeeze-and-Excitation, `r=4`) y modulacion FiLM cada cuatro bloques, condicionada por un MLP de 128 dimensiones sobre los patrones. Produce cuatro salidas: `log_policy` de 65 clases (64 casillas mas el slot PASS), `pred_score` como diferencia final esperada de discos en `[-64, +64]`, `wdl_logits` de 3 clases y `dist_logits` de 129 bins.
+La red neuronal recibe un flujo espacial de forma `[B, 16, 8, 8]` que codifica bitboards de jugador, oponente y casillas vacias, movimientos legales, fronteras, discos incondicionalmente estables, mascaras de paridad por cuadrante y planos de esquinas y bordes. Un segundo flujo escalar de 32 dimensiones aporta 16 escalares de patron, fase de partida, movilidad, recuento de discos, estabilidad y paridad. El backbone es una ResNet de 16 bloques con 256 canales, modulos Squeeze-and-Excitation con factor de reduccion 4 y capas FiLM cada cuatro bloques, condicionadas por un MLP de patrones de 128 dimensiones. Las salidas son log-probabilidades de politica enmascaradas sobre 65 posiciones (64 casillas mas PASS), puntuacion esperada en el rango [-64, +64], logits win/draw/loss y una distribucion de 129 bins de diferencia de discos. El checkpoint publicado corresponde al paso 15700, con 4780 partidas jugadas y pesos EMA.
 
-El checkpoint neural corresponde al paso 15700 con pesos EMA y 4780 partidas jugadas. La tabla de evaluacion E.2 se entreno desde cero (inicializacion a cero) con AdaGrad disperso sin bloqueos, 8 hilos y sharding por fase, sobre 88.901.875 estados de tablero, con un MAE de validacion de 4,9814 discos sobre posiciones no vistas del holdout de Level 11. El motor v2.1 (fase F) incorpora actualizaciones incrementales de patrones AVX2 con 4 registros `__m256i` alineados a 128 bytes, corte de transposicion mejorado en dos pasadas, ordenacion de jugadas de final ligera con 4 patrones mas movilidad, resolucion exacta SIMD `solve_exact_1..4` con ordenacion por paridad cuasi-exacta, grupo persistente de hilos de 1 a 12 (optimo 6 nucleos fisicos en i7-8700K), Lazy SMP hibrido con YBWC interior en medio juego, YBWC puro en final exacto, tablas de transposicion compartidas con 65.536 shards y spinlocks de 4 vias (256,0 MiB + 192,0 MiB) mas tablas locales por hilo sin bloqueos para 5-10 vacios, y profundizacion iterativa con gestion de tiempo y Soft-Stop.
+El motor de busqueda se entreno estrictamente desde cero mediante Sparse AdaGrad sin bloqueos con 8 hilos y particionado por fases, sobre 88.901.875 estados de tablero, alcanzando un error absoluto medio de validacion de 4,9814 discos en posiciones no vistas del holdout de nivel 11. La version 2.1 introduce actualizaciones incrementales de patrones AVX2 con cuatro registros `__m256i` alineados a 128 bytes, Enhanced Transposition Cutoff en dos pasadas, ordenacion de movimientos de final con cuatro patrones, resolucion exacta SIMD `solve_exact_1..4` con ordenacion de cuadrantes por cuasi-paridad y exclusion de tablas vacias impares. La busqueda usa un pool persistente de hilos de trabajo (1 a 12 hilos, optimo en 6 nucleos fisicos), Lazy SMP hibrido con YBWC interior en medio juego, YBWC puro en final exacto, tablas de transposicion compartidas con 65.536 fragmentos y bloqueo por giro (256 MiB y 192 MiB) y tablas locales de final sin bloqueo. La profundizacion iterativa esta gestionada por tiempo con Soft-Stop y Endgame-MPC escalonado.
 
 ## Capacidades
 
-- Evaluacion de posiciones de Othello con salida de politica, puntuacion esperada, probabilidad victoria/empate/derrota y distribucion de diferencia de discos.
-- Busqueda alfa-beta de alto rendimiento: Negascout, YBWC, Lazy SMP, corte de transposicion mejorado y poda Endgame-MPC.
-- Resolucion exacta de finales mediante `solve_exact_1..4` y cola exacta hasta 8 casillas vacias.
-- Inferencia neural en PyTorch y ONNX (exportacion FP32 incluida).
-- Integracion nativa con C++20 mediante cabecera `dualist_bridge.hpp` y DLL `egaroucid_bridge.dll`.
-- Enlace desde Python mediante `bridge_binding.py` y `modeling_dualist.py`.
-- Gestion de tiempo por jugada (`time_limit_ms`) con parada suave predictiva.
-- Escalado multihilo configurable de 1 a 12 hilos.
-- No soporta tool calling, agentes genericos, vision, audio ni capacidades multilingues: es un motor especifico de un juego.
+- Juego de Othello/Reversi a nivel competitivo con busqueda en tiempo real.
+- Evaluacion posicional mediante red neuronal con politica, puntuacion esperada y distribucion de resultados.
+- Busqueda exacta de finales hasta 8 casillas vacias mediante `e2_solve_tail`.
+- Busqueda con limite de tiempo configurable (`time_limit_ms`) y profundizacion iterativa.
+- Paralelizacion multihilo (1 a 12 hilos) con escalado medido de hasta 3,69x.
+- Integracion desde Python mediante `bridge_binding.py` y la DLL `egaroucid_bridge.dll`.
+- Exportacion a ONNX para inferencia neuronal independiente del motor.
+- No soporta tool calling, agentes, vision, audio ni capacidades multilingues: es exclusivamente un motor de juego.
 
 ## Casos de uso
 
-- Integracion en un bot de Othello para servidores de juego: la DLL expone una interfaz C++ que permite consultar la mejor jugada con un limite de tiempo, adecuada para partidas en linea con presupuesto de 10-50 ms por movimiento.
-- Analisis post-partida y anotacion automatica: las salidas `pred_score`, `wdl_logits` y `dist_logits` permiten estimar la diferencia esperada de discos y la probabilidad de victoria en cada posicion, util para generar informes de errores.
-- Entrenamiento por refuerzo de agentes propios: el modelo sirve como oponente o como funcion de evaluacion de referencia en pipelines de RL, gracias a la politica enmascarada de 65 clases y a la cabeza de valor.
-- Benchmarking de motores de Othello: el paquete incluye resultados reproducibles contra Egaroucid Level 11 y Level 17 sin libro de aperturas, lo que permite usarlo como baseline en comparaciones con `-nobook`.
-- Investigacion en destilacion de redes neuronales hacia motores de busqueda: el par red + tabla E.2 entrenada desde cero documenta el proceso completo y permite experimentar con pesos de mezcla entre evaluacion neuronal y tabla de patrones.
-- Despliegue en hardware de consumo: con 20,2 M de parametros y un motor optimizado para AVX2, cabe en un i7-8700K de 6 nucleos y alcanza 10,9 ms por jugada, por lo que es viable en equipos de sobremesa sin GPU.
-- Desarrollo de interfaces graficas o moviles: la exportacion ONNX FP32 permite ejecutar la red en tiempo real para previsualizar evaluaciones mientras el motor nativo calcula la jugada definitiva.
+- Desarrollo de un motor de Othello para competicion: la combinacion de red y busqueda permite competir contra motores establecidos con latencias de decenas de milisegundos, adecuada para torneos con control de tiempo.
+- Analisis de partidas y entrenamiento de jugadores humanos: la salida de politica y la puntuacion esperada permiten evaluar posiciones y sugerir movimientos con una estimacion de diferencia final de discos.
+- Benchmarking de tecnicas de busqueda: el codigo C++ con YBWC, Lazy SMP, ETC y Endgame-MPC sirve como banco de pruebas reproducible para comparar estrategias de paralelizacion.
+- Investigacion en aprendizaje por refuerzo aplicado a juegos: el pipeline de entrenamiento desde cero con Sparse AdaGrad sobre 88,9 millones de estados documenta una metodologia completa de entrenamiento de evaluadores.
+- Integracion en aplicaciones educativas o ludicas: mediante el puente Python y la DLL es posible incorporar un oponente de alto nivel en aplicaciones de escritorio con recursos modestos.
+- Generacion de datos sinteticos de partidas: el motor puede autojugar partidas a alta velocidad (hasta 10,9 a 11,0 millones de nodos por segundo en un solo hilo en medio juego) para producir corpus de entrenamiento o validacion.
+- Estudio de optimizacion SIMD: las actualizaciones incrementales AVX2 y la resolucion exacta SIMD son un ejemplo practico de ingenieria de bajo nivel aplicada a IA.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card, todos con `-nobook` y sin reutilizar los pesos empaquetados de Egaroucid.
+Resultados verificados por el autor sin libro de aperturas (`-nobook`), en un i7-8700K de 6 nucleos y 12 hilos.
 
-| Configuracion | Oponente | Partidas | Registro | Tasa de victoria | Dif. media de discos | Elo est. | Latencia |
-|---|---|---|---|---|---|---|---|
-| v2.1 tiempo igualado (`d13+ex20`, 6T, 60 ms) | Egaroucid Lv11 | 200 | 87V/32E/81D | 51,50 % | +0,06 | 2070 | 10,9 vs 9,4 ms |
-| v2.1 busqueda profunda (`d17+ex23`, 6T, 140 ms) | Egaroucid Lv11 | 100 | 52V/20E/28D | 62,00 % | +1,09 | 2145 | 45,3 ms |
-| v2.1 (`-nobook`) | Egaroucid Lv17 | 20 | 7V/4E/9D | 45,00 % | +0,10 | no disponible | 47,5 ms |
-
-Comparativa directa v2.0 monohilo frente a v2.1 con 6 hilos en i7-8700K:
-
-| Prueba | v2.0 (1T) | v2.1 (6T) | Mejora |
+| Metrica | v2.0 (1 hilo) | v2.1 (multinucleo) | Mejora |
 |---|---|---|---|
-| XOT-20 Cold TT (`d11 + ex21`) | 108,75 ms/jugada | 38,64 ms/jugada | 2,81x mas rapido |
-| XOT-20 Cold TT (`d13 + ex22`) | 385,42 ms/jugada | 107,10 ms/jugada | 3,60x mas rapido |
-| XOT-20 solo medio juego (`d13`) | 24,88 ms/jugada (7,10M NPS) | 10,10 ms/jugada | 2,46x mas rapido |
-| XOT-20 final exacto (`ex22`) | 1226,68 ms/jugada | 333,43 ms/jugada | 3,68x mas rapido |
-| FFO `#40-#59` (`d13 + ex22`) | 18/20 (0,30 regret), 362,0 ms/pos | 18/20 (0,30 regret), 98,2 ms/pos (8T) | 3,69x mas rapido, 100 % paridad |
+| XOT-20 Cold TT (d11 + ex21) | 108,75 ms/movimiento | 38,64 ms/movimiento (6 hilos) | 2,81x mas rapido |
+| XOT-20 Cold TT (d13 + ex22) | 385,42 ms/movimiento | 107,10 ms/movimiento (6 hilos) | 3,60x mas rapido |
+| XOT-20 solo medio juego (d13) | 24,88 ms/movimiento (7,10M NPS) | 10,10 ms/movimiento (6 hilos) | 2,46x mas rapido |
+| XOT-20 final exacto (ex22) | 1226,68 ms/movimiento | 333,43 ms/movimiento (6 hilos, YBWC) | 3,68x mas rapido |
+| FFO #40-#59 (d13 + ex22) | 18/20 (0,30 regret), 362,0 ms/pos | 18/20 (0,30 regret), 98,2 ms/pos (8 hilos) | 3,69x mas rapido |
+| XOT-200 vs Egaroucid Lv11 (tiempo igualado) | no factible a 12 ms | 51,50% victorias (+0,06 discos) a 10,9 ms/movimiento | supera a Lv11 a tiempo igualado |
+| XOT vs Egaroucid Lv11 (busqueda profunda) | 55,00% victorias (+0,17 discos, Elo 2095) a 104,0 ms | 62,00% victorias (+1,09 discos, Elo 2145) a 45,3 ms | +7,00% victorias, 2,29x mas rapido |
+| XOT-20 vs Egaroucid Lv17 (`-nobook`) | no evaluado | 45,00% victorias (7W/4D/9L, +0,10 discos) a 47,5 ms | 7 victorias y diferencia positiva contra Lv17 |
 
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval o GSM8K, ya que no son aplicables a este modelo.
+| Configuracion | Rival | Partidas | Registro | Victorias | Diferencia media | Elo est. | Latencia |
+|---|---|---|---|---|---|---|---|
+| Tiempo igualado (d13+ex20, 6 hilos, 60 ms) | Egaroucid Lv11 | 200 | 87W/32D/81L | 51,50% | +0,06 | 2070 | 10,9 vs 9,4 ms |
+| Profunda (d17+ex23, 6 hilos, 140 ms) | Egaroucid Lv11 | 100 | 52W/20D/28L | 62,00% | +1,09 | 2145 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo esta disenado para ejecucion en CPU y los pesos FP32 ocupan aproximadamente 80 MB (20,2 M parametros).
-- GPU recomendadas: no disponibles; la model card no documenta ejecucion en GPU, solo PyTorch y ONNX.
-- Cabe en GPU de consumo: si, en cualquier GPU con mas de 1 GB de VRAM para la red; el cuello de botella es la busqueda en CPU, no la red.
-- CPU: la model card reporta como referencia un Intel i7-8700K (6 nucleos fisicos, 12 hilos) con AVX2 y BMI2; el optimo son 6 hilos fisicos.
-- Opciones de despliegue: inferencia nativa via `egaroucid_bridge.dll` y `dualist_bridge.hpp` (C++20), enlace Python via `bridge_binding.py`, ONNX Runtime para `dualist_hyper_fp32.onnx` y PyTorch para `model.safetensors`.
-- Latencia y throughput declarados: 10,9-11,0 ms por jugada en medio juego con 6 hilos; 10,9-11,0 millones de NPS monohilo en medio juego; 38,64 ms/jugada en `d11 + ex21`; 107,10 ms/jugada en `d13 + ex22`; 333,43 ms/jugada en final exacto `ex22` con YBWC.
-- No se documentan requisitos para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- La red neuronal de 20,2 millones de parametros en fp32 ocupa aproximadamente 80 MB, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo con 4 GB o mas de VRAM, e incluso en CPU.
+- El cuello de botella es el motor de busqueda C++: requiere CPU con AVX2 y BMI2. Se ha validado en un Intel i7-8700K de 6 nucleos.
+- Configuracion optima de 6 nucleos fisicos; soporta de 1 a 12 hilos.
+- Memoria del motor: tablas de transposicion compartidas de 256 MiB y 192 MiB, mas tablas locales por hilo.
+- GPU recomendadas: no se especifican; al ser un modelo pequeno, cualquier GPU moderna (RTX 3060 o superior) o incluso CPU es suficiente para la parte neuronal.
+- Despliegue: DLL nativa con puente Python (`bridge_binding.py`) y exportacion ONNX para la red. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Rendimiento medido: 10,9 a 11,0 millones de nodos por segundo en un solo hilo en medio juego; latencia de 10,10 ms/movimiento en medio juego con 6 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Dualist-Hyper-v2.1 | Red + motor de busqueda Othello | 20,2 M (red) | no aplica | 51,50 % vs Lv11 a tiempo igualado; 62,00 % vs Lv11 en profundo; 45,00 % vs Lv17 | GPL-3.0 | Hugging Face, 0 descargas |
-| Egaroucid (referencia) | Motor de busqueda con tabla de patrones | no disponible | no aplica | Nivel 11 y 17 usados como oponentes de referencia | no disponible en la informacion | Distribucion propia del proyecto Egaroucid |
-| Dualist Hyper v2.0 | Version anterior, monohilo | 20,2 M (red) | no aplica | 55,00 % vs Lv11 a 104,0 ms; 2,46x-3,68x mas lento que v2.1 | GPL-3.0 (presumible, misma familia) | No se detalla en la informacion |
-| Edax | Motor clasico de Othello | no disponible | no aplica | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
+| Modelo | Tipo | Parametros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dualist-Hyper-v2.1 | Red + motor de busqueda | 20,2M (red) | FiLM-SE-ResNet + Negascout/YBWC | GPL-3.0 | Hugging Face |
+| Egaroucid | Motor clasico | no disponible | Tabla de patrones + busqueda | no disponible | Referencia externa citada en la model card |
+| Egaroucid Lv11 / Lv17 | Niveles del motor clasico | no disponible | Evaluacion por patrones | no disponible | Usado como rival en los benchmarks |
+
+No se dispone de datos de parametros, contexto ni licencia de Egaroucid en la informacion proporcionada; la comparativa se limita a los resultados de enfrentamiento directo reportados por el autor.
 
 ## Limitaciones y advertencias
 
-- Especifico de Othello: no procesa lenguaje natural, imagenes ni audio; cualquier uso fuera del juego no esta soportado.
-- La licencia GPL-3.0 impone obligaciones de copyleft: la redistribucion de binarios o derivados exige liberar el codigo fuente bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- La DLL `egaroucid_bridge.dll` es nativa de Windows; no se documenta soporte para Linux o macOS en la informacion disponible.
-- Dependencia de instrucciones AVX2 y BMI2: el rendimiento declarado no se aplica a CPUs sin estas extensiones.
-- Los conjuntos de datos de entrenamiento de Egaroucid (`Egaroucid_Train_Data.zip`), sus pesos (`eval.egev2`, `eval_move_ordering_end.egev`) y libros de aperturas (`book.egbk3`) no se redistribuyen, por lo que no es posible reproducir exactamente el pipeline completo solo con este repositorio.
-- Los resultados de benchmarks son autoinformados por el autor y con tamanos de muestra reducidos en algunos casos (20 partidas contra Lv17, 100 contra Lv11 en busqueda profunda); la significacion estadistica es limitada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente conocida.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero la cabeza de valor puede producir estimaciones de diferencia de discos poco calibradas en posiciones atipicas fuera de la distribucion de entrenamiento.
-- Sesgos conocidos: no documentados; el entrenamiento se realizo sobre estados de tablero generados por el propio pipeline, lo que puede introducir sesgo hacia estilos de juego concretos.
-- No se documentan limitaciones de idioma porque el modelo no procesa texto.
+- Especifico del dominio: solo juega a Othello/Reversi; no procesa lenguaje, imagenes ni audio.
+- Los benchmarks son autoevaluados por el autor y no han sido replicados de forma independiente.
+- El rendimiento depende fuertemente del hardware: los resultados se midieron en un i7-8700K con AVX2/BMI2; en CPUs sin estas instrucciones el motor podria no funcionar o degradarse.
+- La licencia GPL-3.0 impone obligaciones de copyleft: cualquier distribucion de software derivado debe publicarse bajo la misma licencia, lo que puede limitar el uso comercial propietario.
+- El repositorio excluye explicitamente los datos de entrenamiento de Egaroucid, los pesos de evaluacion y los libros de aperturas, por lo que no se puede reproducir el entrenamiento completo solo con este paquete.
+- No se redistribuyen los conjuntos de datos originales; la reproducibilidad del entrenamiento esta limitada.
+- El checkpoint corresponde al paso 15700 con 4780 partidas; no se documenta la convergencia completa ni el numero total de partidas previstas.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto porque no es un modelo generativo de lenguaje.
+- El modelo tiene muy poca traccion (35 descargas, 1 like) y no hay evidencia de validacion por terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/brandonlanexyz/Dualist-Hyper-v2.1
-- Proyecto Egaroucid (oponente de referencia y origen del puente): no disponible en la informacion proporcionada
-- Paper o blog tecnico del autor: no disponible en la informacion proporcionada
-- Repositorio de codigo fuente: no disponible en la informacion proporcionada
-- Demo interactiva: no disponible en la informacion proporcionada
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

@@ -2,88 +2,94 @@
 
 ## Resumen
 
-Granite Docling V2 2B es un modelo vision-language de IBM (familia Granite) orientado a la comprensión de documentos y OCR. Este repositorio concreto, publicado por MohammadAminDHM, no contiene el modelo original, sino una conversión a formato GGUF (F16) para su uso con llama.cpp, con el objetivo de habilitar inferencia local de un modelo multimodal sobre documentos escaneados o imágenes de páginas.
+Granite Docling V2 2B es un modelo vision-language especializado en comprensión de documentos, desarrollado originalmente por IBM Research dentro de la familia Granite. Su tarea principal es convertir la imagen de una página de documento en DocLang, un formato estructurado que captura texto, maquetación, tablas, fórmulas y orden de lectura. Con 1.733.740.544 parámetros reales según los pesos safetensors, se sitúa en el rango de 2B y está pensado para sustituir pipelines de OCR tradicionales por un único modelo generativo que preserva la estructura semántica del documento.
 
-La relevancia del artefacto es fundamentalmente práctica: permite ejecutar un modelo de 1.733.740.544 parámetros (aproximadamente 1,7 mil millones) en CPU mediante llama.cpp, algo que con los pesos originales en safetensors requeriría un stack de inferencia más pesado. La conversión está vinculada a una implementación propuesta en el PR #33607 de llama.cpp, todavía no fusionada, lo que condiciona su compatibilidad con las distribuciones estándar de llama.cpp y Ollama.
+La ficha que nos ocupa no es el modelo original, sino una conversión a GGUF realizada por el usuario MohammadAminDHM para su uso con llama.cpp y Ollama. Esta conversión es relevante porque permite ejecutar un modelo de comprensión documental multimodal en hardware de consumo, algo que hasta hace poco requería GPUs de centro de datos. La licencia Apache-2.0 del modelo base facilita su adopción comercial sin restricciones adicionales.
 
-Se trata, por tanto, de una ficha sobre un artefacto de cuantización y empaquetado más que sobre un modelo nuevo: la arquitectura, el entrenamiento y las capacidades subyacentes corresponden a ibm-granite/granite-docling-v2-2b, mientras que el valor añadido del repositorio es el formato GGUF y los dos ficheros necesarios (modelo de lenguaje y proyector multimodal).
+El repositorio incluye seis variantes de cuantización del modelo de texto (F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M y Q3_K_M) junto con un proyector visual compartido en F16. Es importante señalar que esta conversión depende de un PR de llama.cpp no fusionado en upstream a fecha de diciembre de 2026, lo que limita su uso a builds personalizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (detalles de la arquitectura base no disponibles en la informacion proporcionada) |
-| Parametros totales | 1.733.740.544 (pesos safetensors del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language transformer (image-text-to-text), basada en IBM Granite |
+| Parametros totales | 1.733.740.544 (1,73 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (unica variante publicada en este repositorio; no se han verificado variantes cuantizadas) |
-| Idiomas soportados | no disponibles (la model card menciona una prueba con un documento en persa, pero no se declara una lista de idiomas) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M (solo el modelo de texto; el proyector visual es siempre F16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos ficheros: `granite-docling-v2-2b-text-f16.gguf` y `granite-docling-v2-2b-mmproj-f16.gguf`) |
+| Formato de pesos | GGUF (texto) + GGUF mmproj (proyector visual) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio es una conversión del modelo base ibm-granite/granite-docling-v2-2b a GGUF en precisión F16. Se compone de dos artefactos que deben usarse conjuntamente: el modelo de lenguaje (`granite-docling-v2-2b-text-f16.gguf`) y el proyector multimodal (`granite-docling-v2-2b-mmproj-f16.gguf`). Ambos son componentes de un único modelo, no dos variantes de tamaño. La arquitectura subyacente es vision-language, orientada a comprensión de documentos, pero la información proporcionada no detalla el número de capas, la dimensión oculta, el mecanismo de atención ni la composición del dataset de entrenamiento del modelo original.
+La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza vision-language. Se sabe que procesa una imagen de página completa y genera una secuencia en DocLang que incluye texto, disposición, tablas, fórmulas y orden de lectura. El modelo base es ibm-granite/granite-docling-v2-2b, y la conversión aquí descrita únicamente cambia el formato de pesos, no la arquitectura ni los pesos entrenados.
 
-En cuanto al proceso de conversión, la model card indica que los ficheros se convirtieron y probaron localmente con la implementación del PR #33607 de llama.cpp, que no está fusionada. Se verificó inferencia en CPU sobre una página de documento real. No se han verificado las variantes CUDA ni las cuantizadas. No se dispone de información sobre RLHF, DPO ni innovaciones de decodificación en la información proporcionada.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. La conversión a GGUF aplica cuantización únicamente al modelo de texto, manteniendo el proyector visual en F16 para preservar la calidad de la representación visual.
 
 ## Capacidades
 
-- Comprensión de documentos e imágenes de páginas: el modelo acepta entrada de imagen y documento, gracias al proyector multimodal incluido.
-- OCR y extracción de contenido: orientado a tareas de reconocimiento de texto en documentos escaneados.
-- Generación de texto conversacional: el repositorio está etiquetado como conversational.
-- Procesamiento multimodal: requiere cargar simultáneamente los dos ficheros GGUF para entrada de imagen.
-- Ejecución en CPU: verificada sobre una página real con llama.cpp.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no se declara una lista de idiomas; la model card solo menciona una prueba con un documento en persa.
-- Capacidades especiales (modo thinking, audio): no disponibles en la información proporcionada.
+- Comprensión de documentos: convierte una imagen de página en DocLang estructurado, incluyendo texto, maquetación, tablas, fórmulas y orden de lectura.
+- OCR generativo: extrae texto de imágenes de documentos preservando la estructura semántica, no solo los caracteres.
+- Procesamiento multimodal imagen-texto: acepta imágenes como entrada y genera texto estructurado como salida.
+- Manejo de tablas y fórmulas: el formato DocLang permite representar tablas y expresiones matemáticas de forma estructurada.
+- Orden de lectura: reconstruye el flujo de lectura correcto en documentos con maquetación compleja (columnas, cuadros, notas al margen).
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking, audio ni capacidades multilingües explícitas.
 
 ## Casos de uso
 
-- Digitalización de archivos en local: ejecutar el modelo en CPU con llama.cpp para convertir páginas escaneadas en texto estructurado, sin depender de servicios en la nube. Adecuado por su tamaño reducido (1,7 mil millones de parámetros) y su formato GGUF.
-- OCR en entornos con hardware limitado: al haberse verificado inferencia en CPU, encaja en equipos sin GPU dedicada, como portátiles o servidores modestos.
-- Preprocesado de documentos para pipelines RAG: extraer texto de PDFs e imágenes antes de indexarlo en un sistema de recuperación, usando la salida del modelo como paso de normalización.
-- Procesamiento de documentos sensibles on-premise: al ejecutarse localmente y bajo licencia Apache-2.0, permite tratar documentos confidenciales sin enviarlos a APIs externas.
-- Prototipado e investigación en comprensión de documentos: útil para evaluar la familia Granite Docling en un stack ligero antes de comprometerse con despliegues mayores.
-- Pruebas de integración con llama.cpp y Ollama: sirve como banco de pruebas para la implementación del PR #33607, incluyendo builds personalizados de Ollama en CPU.
+- Digitalización de archivos históricos: el modelo convierte imágenes de páginas escaneadas en DocLang estructurado, permitiendo indexar y buscar contenido preservando la maquetación original. Adecuado por su capacidad de capturar orden de lectura y tablas.
+- Extracción de datos de facturas y formularios: se puede usar para transformar documentos administrativos en representaciones estructuradas que alimenten pipelines de contabilidad o ERP, gracias a su soporte de tablas y layout.
+- Procesamiento de literatura científica: convierte páginas de papers con fórmulas y tablas en DocLang, facilitando la extracción de expresiones matemáticas y resultados tabulados para bases de conocimiento.
+- Pipeline de accesibilidad documental: genera representaciones estructuradas de documentos PDF para su posterior conversión a formatos accesibles (EPUB, HTML semántico), aprovechando el orden de lectura reconstruido.
+- Preprocesamiento para RAG sobre documentos: convierte páginas escaneadas en DocLang que luego se trocea y vectoriza, mejorando la calidad de recuperación frente a OCR plano al preservar estructura y jerarquía.
+- Archivado y cumplimiento normativo: procesa lotes de documentos en hardware de consumo (con las cuantizaciones Q4_K_M o Q5_K_M) para generar representaciones auditables y estructuradas, reduciendo el coste frente a soluciones cloud.
+- Extracción de tablas financieras: el modelo puede aislar tablas de balances y cuentas de resultados en DocLang para su posterior parseo y carga en hojas de cálculo o bases de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card de la conversión indica explícitamente que no se ha completado ninguna evaluación independiente de CER/WER, estructura DocLang, latencia o memoria. Las únicas pruebas realizadas fueron smoke tests de una página en CPU: Q3_K_M y Q5_K_M devolvieron el mismo texto que F16, mientras que Q6_K difirió en un carácter de un nombre propio (`Lokesh` → `Lohesh`). Estos resultados no constituyen una evaluación de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser F16, los pesos ocupan aproximadamente 2 veces el número de parámetros, es decir, en torno a 3,5 GB para el modelo de lenguaje más el proyector multimodal; el repositorio completo ocupa 4,4 GB.
-- GPU recomendadas: no se especifican; la model card solo confirma inferencia en CPU. Las variantes CUDA no han sido verificadas.
-- ¿Cabe en GPU de consumo? Por tamaño (aproximadamente 1,7 mil millones de parámetros en F16), es plausible que quepa en GPUs de consumo con 8 GB o más de VRAM, pero no se ha verificado en la información proporcionada.
-- Opciones de despliegue: llama.cpp (build con el PR #33607) y Ollama (solo con un build personalizado CPU-only v0.40.19 enlazado a dicha implementación; el binario estándar no soporta esta arquitectura).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (modelo de texto + proyector F16):
+  - F16: ~4,43 GB de descarga total (3,47 GB texto + 0,96 GB proyector).
+  - Q8_0: ~2,81 GB totales.
+  - Q6_K: ~2,39 GB totales.
+  - Q5_K_M: ~2,22 GB totales.
+  - Q4_K_M: ~2,06 GB totales.
+  - Q3_K_M: ~1,89 GB totales.
+- GPU recomendadas: no disponible en la información. Las pruebas documentadas se hicieron en CPU con un build personalizado de Ollama/llama.cpp.
+- Cabe en GPU de consumo: sí, por tamaño (todas las variantes caben en GPUs con 4-8 GB de VRAM), aunque el soporte CUDA no ha sido verificado según la model card.
+- Opciones de despliegue: llama.cpp (requiere el PR #33607) y Ollama (requiere build personalizado con los cambios del PR). vLLM y TGI no se mencionan.
+- Latencia y throughput: no disponible. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Cualitativamente, este artefacto se distingue por ser una conversión GGUF F16 de un modelo vision-language de 1,7 mil millones de parámetros con licencia Apache-2.0, pensada para inferencia local en CPU, frente a los pesos originales en safetensors del modelo base, que requieren stacks de inferencia más pesados.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Granite Docling V2 2B (esta conversión) | 1,73 B | no disponible | Apache-2.0 | GGUF + mmproj | Requiere PR no fusionado de llama.cpp |
+| ibm-granite/granite-docling-v2-2b (original) | 1,73 B | no disponible | Apache-2.0 | safetensors | Modelo base, pesos originales |
+| Alternativas de OCR/document understanding | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| granite-docling-v2-2b-llama.cpp (este repo) | 1.733.740.544 | no disponible | Apache-2.0 | GGUF F16 |
-| ibm-granite/granite-docling-v2-2b (base) | 1.733.740.544 | no disponible | Apache-2.0 | safetensors |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables de la misma categoría (comprensión documental multimodal de ~2B) en la documentación facilitada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un PR no fusionado: los ficheros solo funcionan con builds de llama.cpp que incluyan el PR #33607; las versiones estándar no cargarán esta arquitectura.
-- Soporte de Ollama no oficial: el binario estándar de Ollama no soporta la arquitectura; la model card describe un build personalizado CPU-only, no upstream.
-- Verificación limitada: solo se ha verificado inferencia en CPU; CUDA y las variantes cuantizadas no han sido probadas.
-- Solo F16: no hay variantes cuantizadas publicadas en este repositorio, lo que limita el ahorro de memoria frente a otros formatos GGUF.
-- Idiomas no declarados: no hay lista oficial de idiomas soportados; la prueba con un documento en persa no garantiza cobertura multilingüe.
-- Riesgo de alucinación: no se documenta en la información proporcionada, pero es un riesgo inherente a los modelos generativos de OCR y comprensión de documentos.
-- Sesgos: no documentados en la información proporcionada.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene consultar la model card del modelo base para los términos originales.
-- Repositorio de terceros: el autor no es IBM; la conversión es comunitaria y no está respaldada oficialmente por el fabricante del modelo.
+- Dependencia de un PR no fusionado: el modelo requiere los cambios de llama.cpp PR #33607, que no está en upstream a fecha de 2026-12-08. La versión estándar de Ollama no es suficiente.
+- Soporte CUDA no verificado: las pruebas documentadas se realizaron en CPU; el rendimiento y la corrección en GPU no están confirmados.
+- Sin evaluación de calidad: no se han publicado métricas de CER/WER, estructura DocLang, latencia ni memoria. Los smoke tests de una sola página no son representativos.
+- Pérdida de tokens especiales: en la ruta de respuesta HTTP de Ollama probada, los tokens especiales de DocLang se omitieron tanto en F16 como en las cuantizaciones, por lo que esas respuestas no deben tratarse como validación estructural de DocLang.
+- El proyector visual no se cuantiza: siempre se usa en F16 (0,96 GB), lo que fija un suelo de memoria y descarga independientemente de la cuantización del texto.
+- Riesgo de alucinación: inherente a los modelos generativos; no se documentan mitigaciones específicas.
+- Idiomas soportados no documentados: no se puede garantizar cobertura multilingüe.
+- Sesgos: no documentados en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar la model card del modelo base de IBM para condiciones adicionales.
+- Ruta de descarga Hub-a-Ollama por tag no verificada para todas las variantes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MohammadAminDHM/granite-docling-v2-2b-llama.cpp
-- Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- PR de llama.cpp #33607: https://github.com/ggml-org/llama.cpp/pull/33607
+- Repositorio de la conversión GGUF: https://huggingface.co/MohammadAminDHM/granite-docling-v2-2b-llama.cpp
+- Modelo base en Hugging Face: https://huggingface.co/ibm-granite/granite-docling-v2-2b
+- PR de llama.cpp con soporte para Granite Docling V2: https://github.com/ggml-org/llama.cpp/pull/33607
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

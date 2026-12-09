@@ -2,91 +2,96 @@
 
 ## Resumen
 
-LFM3-VLD-2B ONNX es un paquete de inferencia en formato ONNX preparado para WebGPU, desarrollado por webbrain-one a partir del modelo base `webbrain-one/lfm3-vl-2b-vldr` (derivado a su vez de `webbrain-one/lfm3-vld-2b`). El modelo combina el backbone híbrido conv/attention de LiquidAI `d1-2B`, entrenado adicionalmente para tareas de decisión, con la cabeza de lenguaje original restaurada de `LFM3-VL-2B`. Su propuesta de valor es doble: permite ejecutar un modelo multimodal (imagen-texto a texto) directamente en el navegador vía WebGPU, y expone un vector oculto intermedio (`decision_hidden`, de dimensión 2048) que alimenta sondas de decisión lineales en JavaScript sin dependencias externas.
+LFM3-VLD-2B ONNX es un paquete de inferencia en formato ONNX del modelo multimodal `webbrain-one/lfm3-vld-2b`, publicado por WebBrain, un proyecto de agente de navegador de codigo abierto. El modelo combina el backbone de decision `d1-2B` de LiquidAI (capas hibridas de convolucion y atencion) con la cabeza de lenguaje restaurada del `LFM3-VL-2B`, y anade una salida adicional `decision_hidden` de dimension 2048 que permite ejecutar sondas de decision lineales directamente en el navegador.
 
-El problema que resuelve es la clasificación y verificación de decisiones en tareas de navegador (por ejemplo, determinar si una tarea se ha completado correctamente) con un modelo pequeño de 2B de parámetros que cabe en hardware de consumo. La sonda de decisión incluida alcanza un 91,3 % de precisión categórica en el conjunto `final_test` de 126 tareas, frente al 67,5 % de la verificación zero-shot estándar, lo que lo hace relevante para casos de agentes web y evaluación de completitud de tareas. El repositorio pesa 3,7 GB e incluye cuantizaciones q4f16 y q8f16 del decodificador más un codificador de visión en fp16.
+El paquete esta pensado para ejecutarse en WebGPU sin dependencias externas: incluye el decodificador cuantizado en Q8/F16 y Q4/F16, el codificador de vision en FP16 y dos sondas de decision en JavaScript (`probe.js` y `probe-cs.js`). La tarea objetivo es la toma de decisiones sobre tareas de navegador (deteccion de finalizacion, reconocimiento de estados desconocidos) a partir de imagenes y texto, no la generacion de texto libre.
+
+Su relevancia radica en que lleva un modelo de 2B parametros con vision a un runtime de navegador con cuantizacion de 4 y 8 bits, y en que expone un vector intermedio de decision que mejora sustancialmente la precision frente a la verificacion zero-shot (91,3 % frente a 67,5 % en el conjunto `final_test` de 126 tareas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrido conv/attention (LiquidAI LFM3) con codificador de vision, decodificador decision-trained d1-2B |
-| Parametros totales | ~2B (no disponible el desglose exacto) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Hibrida convolucion/atencion (backbone LiquidAI d1-2B) con codificador de vision y cabeza de lenguaje LFM3-VL-2B |
+| Parametros totales | 2B (aproximado, segun nomenclatura del modelo) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q8f16 (~1,9 GB), q4f16 (~1,3 GB) en decodificador; fp16 en codificador de vision |
+| Tipos de cuantizacion | Q8/F16 (decodificador, ~1,9 GB), Q4/F16 (decodificador, ~1,3 GB), FP16 (codificador de vision, ~362 MB) |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (other) |
-| Formato de pesos | ONNX (con datos externos `.onnx_data`); existe variante GGUF en repositorio hermano |
+| Licencia | LFM1.0 (licencia "other" con `license_name: lfm1.0`) |
+| Formato de pesos | ONNX (`.onnx` + `.onnx_data`), sondas en JavaScript |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el backbone híbrido conv/attention de LiquidAI correspondiente al decodificador `d1-2B`, que fue entrenado adicionalmente (decision training) para producir representaciones internas útiles para tareas de decisión categórica. Sobre este backbone se restaura la cabeza de lenguaje original (`lm_head.weight`) de `LFM3-VL-2B`, descrita por el autor como "no corrompida", lo que permite generar texto estándar además de usar el vector de decisión. La innovación técnica central es la exposición de la salida `layers.24/final_norm_layernorm` como tensor `decision_hidden` de forma `[batch, seq, 2048]`, que alimenta sondas lineales en JavaScript sin dependencias.
+El modelo parte del backbone `d1-2B` de LiquidAI, que combina capas convolucionales y de atencion en una arquitectura hibrida, y le superpone la cabeza de lenguaje original del `LFM3-VL-2B` (pesos `lm_head.weight` sin corromper). El paquete ONNX expone la salida de la capa `/model/layers.24/final_norm_layernorm/output_0` como tensor `decision_hidden` con forma `[batch, seq, 2048]`, ademas de los `logits` habituales. El codificador de vision se distribuye por separado en FP16.
 
-No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO. La sonda de decisión cost-sensitive incluida (`lfm3-vl-decision-probe-cs.js`) incorpora un margen calibrado de 1,071 para reducir falsos positivos en clasificación.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La model card menciona que el backbone esta "entrenado para decision" y que el modelo base es `webbrain-one/lfm3-vl-2b-vldr`, pero no detalla el procedimiento de entrenamiento. La innovacion tecnica destacable es la exposicion del vector `decision_hidden` y las sondas lineales en JavaScript sin dependencias, que permiten clasificar decisiones en el propio navegador con calibracion de margen (la variante cost-sensitive usa un margen calibrado de 1,071).
 
 ## Capacidades
 
-- Pipeline image-text-to-text: procesa imágenes junto con texto conversacional mediante el codificador de visión fp16 incluido.
-- Generación de texto conversacional estándar gracias a la cabeza de lenguaje restaurada de LFM3-VL-2B.
-- Clasificación de decisión categórica mediante el tensor `decision_hidden` y las sondas lineales JavaScript incluidas (versión estándar y cost-sensitive).
-- Reconocimiento de estados "unknown" en tareas de decisión (24/24 reconocidos en el conjunto de test).
-- Ejecución en navegador vía WebGPU sin backend de servidor, gracias al formato ONNX y a sondas de cero dependencias.
-- No se ha publicado información sobre tool calling, capacidades de agente multistep, soporte de audio ni modo de razonamiento extendido.
+- Entrada imagen-texto (pipeline `image-text-to-text`): procesa capturas de pantalla junto con instrucciones textuales.
+- Toma de decisiones de navegador: clasificacion de estados (tarea completada, tarea desconocida, en curso) mediante la sonda lineal sobre `decision_hidden`.
+- Verificacion zero-shot de decisiones a partir de los `logits` del modelo.
+- Ejecucion local en navegador mediante WebGPU, sin dependencias externas en el runtime de las sondas.
+- Codificador de vision independiente en FP16, reutilizable para extraccion de caracteristicas visuales.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso ni modo thinking en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Verificación de completitud de tareas de agentes web: la sonda de decisión clasifica en el navegador si una tarea del agente ha finalizado correctamente, con 0 falsas completaciones en 48 casos negativos del test.
-- Evaluación de agentes en el navegador: al exponer `decision_hidden`, se pueden entrenar o ajustar sondas propias sobre el estado interno del modelo para tareas de supervisión de agentes sin reentrenar el modelo.
-- Asistentes multimodales en cliente: ejecución local en el navegador vía WebGPU del decodificador q4f16 (~1,3 GB) junto al codificador de visión, sin enviar datos a servidores.
-- Clasificación con presupuesto de coste: la sonda cost-sensitive con margen calibrado (1,071) permite ajustar el compromiso entre falsos positivos y falsos negativos según la aplicación.
-- RAG o chat multimodal ligero en dispositivos sin GPU de servidor, aprovechando las cuantizaciones q4f16/q8f16.
-- Prototipado rápido de modelos LFM3 en entornos web: el paquete ONNX con validaciones de paridad (`ort-parity.json`) facilita la integración con ONNX Runtime Web.
+- Agente de navegador autonomo: el modelo evalua capturas de pantalla y el estado de la pagina para decidir si una tarea se ha completado o si el estado es desconocido, usando la sonda `probe.js` con 91,3 % de precision en el conjunto de validacion.
+- Automatizacion de tareas web en el cliente: al ejecutarse via WebGPU en el navegador, permite clasificar decisiones sin enviar capturas de pantalla a un servidor, lo que reduce latencia y mejora la privacidad.
+- Verificacion de formularios y flujos multi-paso: la sonda cost-sensitive (`probe-cs.js`) con margen calibrado sirve para decidir cuando un formulario se ha rellenado correctamente y cuando conviene pedir intervencion humana.
+- Deteccion de bloqueos y errores de pagina: el reconocimiento de estados desconocidos (24/24 en el conjunto de validacion) permite al agente detectar captchas, paginas de error o estados no previstos y escalar al usuario.
+- Procesamiento de documentos y PDF en el navegador: el pipeline imagen-texto permite interpretar capturas de documentos renderizados y decidir acciones sobre ellos dentro de la aplicacion WebBrain.
+- Prototipado rapido de clasificadores de decision: el vector `decision_hidden` de 2048 dimensiones se puede reutilizar para entrenar sondas lineales propias sobre nuevas tareas de decision sin reentrenar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en el conjunto `final_test` (126 tareas de decisión en navegador):
+Resultados publicados en la model card sobre el conjunto `final_test` (126 tareas de decision de navegador):
 
-| Evaluator | Accuracy | Completions Found | False Completions | Unknown Recognized |
+| Evaluador | Precision | Finalizaciones encontradas | Falsas finalizaciones | Desconocidos reconocidos |
 |---|---:|---:|---:|---:|
-| Decision Probe (`probe.js`) | 115/126 (91,3 %) | 24/24 (100 %) | 0/48 (0 %) | 24/24 (100 %) |
-| Zero-shot verify (`verify`) | 85/126 (67,5 %) | 22/24 (91,7 %) | 0/48 (0 %) | 0/24 (0 %) |
+| Sonda de decision (`probe.js`) | 115/126 (91,3 %) | 24/24 (100 %) | 0/48 (0 %) | 24/24 (100 %) |
+| Verificacion zero-shot (`verify`) | 85/126 (67,5 %) | 22/24 (91,7 %) | 0/48 (0 %) | 0/24 (0 %) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Descarga completa del repositorio: 3,7 GB. El decodificador q4f16 ocupa ~1,3 GB y el q8f16 ~1,9 GB; el codificador de visión fp16 añade ~362 MB.
-- Al ejecutarse vía WebGPU en navegador, es viable en GPUs de consumo con al menos 4-6 GB de VRAM para la variante q4f16 (estimación basada en el tamaño de los pesos; no se publica un requisito oficial).
-- GPU recomendadas: cualquier GPU compatible con WebGPU (por ejemplo, NVIDIA RTX serie 30/40, AMD Radeon con soporte Vulkan/D3D12, Apple Silicon vía WebGPU en navegadores basados en Chromium o WebKit). No se publican recomendaciones específicas de A100/H100.
-- Despliegue: ONNX Runtime Web (WebGPU) como objetivo principal del paquete. Existen cuantizaciones GGUF (BF16, Q8_0, Q4_K_M, mmproj-F16) en el repositorio hermano `webbrain-one/lfm3-vld-2b-gguf` para llama.cpp; no se menciona soporte oficial de vLLM, TGI u Ollama.
+- VRAM estimada: el decodificador Q4/F16 ocupa ~1,3 GB y el Q8/F16 ~1,9 GB; el codificador de vision FP16 ~362 MB. El repo completo pesa 3,7 GB.
+- Al ser un paquete ONNX orientado a WebGPU, el destino principal es la GPU del navegador; en escritorio se recomienda una GPU integrada moderna o dedicada con soporte WebGPU (por ejemplo, Apple Silicon, Intel Arc, NVIDIA RTX serie 30 o superior).
+- En GPU dedicada de servidor (A100, H100) el modelo es pequeno y cabe holgadamente, pero el paquete no esta optimizado para esos entornos.
+- Cabe en GPU de consumo: si, con las cuantizaciones Q4 y Q8; una RTX 4090 o una RTX 3060 de 12 GB son suficientes.
+- Opciones de despliegue: ONNX Runtime (con backend WebGPU), y los repositorios companeros ofrecen GGUF (`BF16`, `Q8_0`, `Q4_K_M`, `mmproj-F16`) para `llama.cpp`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VLD-2B ONNX (este) | ~2B | ONNX (q4f16, q8f16), GGUF hermano | no disponible | lfm1.0 (other) | Multimodal, decision probe integrado, WebGPU |
-| LiquidAI LFM2-VL (familia oficial) | ~2-3B | safetensors, GGUF comunitario | no disponible en esta ficha | Liquid AI (restrictiva) | Multimodal, base del backbone; sin sondas de decision |
-| Qwen2.5-VL-3B-Instruct | ~3B | safetensors, GGUF, ONNX comunitario | hasta 32k | Qwen (Apache 2.0 con restricciones) | Multimodal mas maduro, ecosistema amplio, sin salida de decision nativa |
+| LFM3-VLD-2B ONNX (este) | ~2B | no disponible | Decision de navegador, ONNX/WebGPU | LFM1.0 | Hugging Face |
+| webbrain-one/lfm3-vld-2b | ~2B | no disponible | Checkpoint BF16 PyTorch completo | LFM1.0 | Hugging Face |
+| webbrain-one/lfm3-vld-2b-gguf | ~2B | no disponible | Cuantizaciones GGUF para llama.cpp | LFM1.0 | Hugging Face |
+| LiquidAI LFM3-VL-2B (base) | ~2B | no disponible | Modelo multimodal generalista | LFM1.0 | Hugging Face |
 
-La comparación se ofrece a título orientativo; los datos de rendimiento de los modelos alternativos no provienen de la información de este repositorio.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- La licencia lfm1.0 es de tipo "other": deben revisarse sus términos antes de cualquier uso comercial, ya que las licencias de modelos LFM de LiquidAI suelen incluir restricciones.
-- Los benchmarks publicados corresponden a un conjunto de test propio y reducido (126 tareas de navegador); no son comparables directamente con benchmarks estándar de la industria.
-- La precisión del 91,3 % corresponde a la sonda de decisión lineal, no al modelo generativo completo; el rendimiento en otras tareas no está documentado.
-- Longitud de contexto, idiomas soportados y datos de entrenamiento no disponibles: riesgo de comportamiento impredecible fuera del dominio de entrenamiento.
-- Riesgo de alucinación típico de modelos de 2B de parámetros, sin mitigaciones documentadas (no se menciona RLHF ni DPO).
-- Repositorio de bajo uso (38 descargas, 1 like en el momento de la ficha) y de autor no corporativo: conviene validar la paridad y estabilidad del paquete en producción; el propio repo incluye ficheros de validación (`ort-parity.json`) para ello.
-- Uso de `custom_code` indicado en los tags: revisar el código incluido antes de ejecutarlo.
-- La cabeza de lenguaje "restaurada" sugiere que el checkpoint intermedio pudo estar modificado; verificar la calidad generativa del modelo antes de usarlo para texto libre.
+- El modelo esta especializado en decisiones de navegador; no es un modelo generalista de generacion de texto ni de razonamiento abierto.
+- Los benchmarks publicados son internos (126 tareas de navegador) y no comparables con evaluaciones estandar; el 91,3 % de precision puede no generalizar a otros dominios.
+- La licencia LFM1.0 es una licencia "other" con condiciones especificas; es necesario revisar sus terminos antes de un uso comercial.
+- No se documentan sesgos conocidos, pero al ser un modelo multimodal entrenado sobre capturas de pantalla puede heredar sesgos de los datos visuales y de la web.
+- Riesgo de alucinacion en la verificacion zero-shot: el evaluador `verify` reconocio 0 de 24 estados desconocidos, lo que indica que los `logits` por si solos no son fiables para detectar estados no previstos; se recomienda usar la sonda de decision.
+- No hay informacion sobre longitud de contexto, idiomas soportados ni rendimiento multilingue.
+- El paquete ONNX depende de WebGPU; navegadores sin soporte o GPU sin backend compatible no podran ejecutarlo.
+- La fecha de creacion del repo (2026-10-28) y el numero reducido de descargas (48) sugieren un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/webbrain-one/lfm3-vld-2b-onnx
+- Hugging Face (este paquete): https://huggingface.co/webbrain-one/lfm3-vld-2b-onnx
 - Checkpoint BF16 PyTorch: https://huggingface.co/webbrain-one/lfm3-vld-2b
-- Cuantizaciones GGUF para llama.cpp: https://huggingface.co/webbrain-one/lfm3-vld-2b-gguf
-- Modelo base indicado: https://huggingface.co/webbrain-one/lfm3-vl-2b-vldr
-- No se han encontrado enlaces a papers, blogs oficiales ni demos adicionales en la información disponible.
+- Cuantizaciones GGUF: https://huggingface.co/webbrain-one/lfm3-vld-2b-gguf
+- Modelo base: https://huggingface.co/webbrain-one/lfm3-vl-2b-vldr
+- WebBrain (proyecto): https://webbrain.one/

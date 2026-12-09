@@ -2,75 +2,73 @@
 
 ## Resumen
 
-QARAR es un modelo de decision tipada orientado a arabe, desarrollado por nomeda-lab (NOMEDA). A diferencia de un modelo generativo, recibe un estado (un mensaje, registro o documento en arabe) y una pregunta tipada, y devuelve una distribucion de probabilidad calibrada sobre las opciones que el propio llamante proporciona con la pregunta. Nunca genera texto: su salida es una eleccion, una puntuacion ordinal o un booleano, acompanada de un valor de confianza y una bandera de abstencion.
+QARAR es un modelo de decisión tipada ("typed-decision") orientado al árabe, desarrollado por nomeda-lab. No es un modelo generativo: dado un estado (un mensaje, registro o documento en árabe o inglés) y una pregunta tipada con opciones explícitas, devuelve una distribución de probabilidad calibrada sobre esas opciones, junto con una confianza y una marca de abstención. Resuelve el problema de convertir texto libre en decisiones estructuradas y auditables (clasificación de intención, sentimiento, evaluación numérica o preguntas sí/no) sin generar texto libre.
 
-El modelo se distribuye como una unica arquitectura autocontenida compuesta por un encoder multilingue de 768 dimensiones y 12 capas (heredado de `silma-ai/silma-embedding-matryoshka-v0.1`) y una cabeza de decision ligera especifica. El total de parametros reales segun el fichero safetensors es de 147.985.156, y el repositorio ocupa aproximadamente 0,6 GB, lo que lo situa en la categoria de modelos pequenos desplegables en CPU.
+Técnicamente es un modelo autocontenido de unos 148 millones de parámetros que combina un encoder multilingüe de 768 dimensiones y 12 capas (heredado de silma-ai/silma-embedding-matryoshka-v0.1) con una cabeza de decisión ligera que codifica el estado una sola vez y evalúa preguntas independientes contra las definiciones de las opciones. Soporta tres tipos de pregunta: `choice` (elegir una opción), `score` (situar el estado en una escala ordenada) y `noul` (sí/no).
 
-Su relevancia actual radica en el nicho que ocupa: NLP arabe dialectalmente robusto para clasificacion y enrutado en produccion, con calibracion medida (ECE 0,035) y precision selectiva (0,955 al 20 % de cobertura). Frente a alternativas como JEV-1.13, pierde en tareas de flujo de trabajo y en exactitud global, pero gana en tareas nativas de arabe, calibracion y coste computacional.
+Su relevancia actual radica en la calibración: sobre el Arabic Decision Benchmark público (5.635 preguntas, 22 tareas) obtiene el mejor ECE (0,035) y la mayor precisión selectiva al 20 % de cobertura (0,955) entre los sistemas comparados, lo que permite ajustar el compromiso entre cobertura y precisión en producción. Se publica bajo licencia Apache-2.0 y está pensado para autoalojamiento en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder multilingue (768-d, 12 capas) mas cabeza de decision tipada; cuatro bloques de decision atienden de la pregunta al estado |
+| Arquitectura | Encoder transformer multilingüe (768-d, 12 capas) + cabeza de decisión tipada con cuatro bloques de atención pregunta-estado |
 | Parametros totales | 147.985.156 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe (ar), ingles (en) |
+| Idiomas soportados | ar, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (model.safetensors) |
+| Modelo base | silma-ai/silma-embedding-matryoshka-v0.1 |
+| Libreria | qarar |
+| Tamano del repo | 0.6 GB |
+| Descargas | 36 |
+| Tipos de pregunta | choice, score, noul |
 
 ## Arquitectura y entrenamiento
 
-QARAR es un modelo unico autocontenido que integra un encoder multilingue y una cabeza de decision ligera, publicados juntos como una sola arquitectura en `model.safetensors`. El encoder es `silma-ai/silma-embedding-matryoshka-v0.1` (768 dimensiones, 12 capas). La cabeza de decision proyecta el estado, la pregunta y las definiciones de los candidatos; cuatro bloques de decision atienden desde la pregunta hacia el estado, y las definiciones de candidatos y niveles se codifican con el mismo encoder y se puntuan contra la pregunta.
+QARAR es un modelo único y autocontenido: el encoder y la cabeza de decisión se publican juntos en un solo `model.safetensors`. El encoder es silma-ai/silma-embedding-matryoshka-v0.1, un transformer de 12 capas con representaciones de 768 dimensiones. La cabeza de decisión proyecta el estado, la pregunta y las definiciones de los candidatos; cuatro bloques de decisión atienden desde la pregunta hacia el estado, y las definiciones de opciones y niveles se codifican con el mismo encoder y se puntúan contra la pregunta.
 
-El diseno separa el coste de codificacion: el estado se codifica una sola vez y las preguntas son independientes entre si, de modo que anadir o reordenar preguntas no puede alterar una respuesta ya calculada. Soporta tres tipos de pregunta: `choice` (elegir una opcion entre las nombradas), `score` (situar el estado en una escala ordenada de niveles definidos por el llamante) y `noul` (pregunta si/no, con opciones `false` y `true`). La calibracion se aplica mediante una temperatura por combinacion `(tipo × numero de opciones)`, y la abstencion mediante un umbral por tipo.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La model card solo menciona la evaluacion sobre el Arabic Decision Benchmark publico (`nomeda-lab/arabic-decision-benchmark`, 5.635 preguntas y 22 tareas) y una limitacion explicita: el modelo degrada en tareas y etiquetas fuera de su cobertura de entrenamiento.
+Una propiedad de diseño destacable es que el estado se codifica una sola vez y las preguntas son independientes entre sí: añadir o reordenar preguntas no puede alterar una respuesta. La calibración se realiza mediante una temperatura por combinación de (tipo × número de opciones), y la abstención mediante un umbral por tipo de pregunta. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; esos datos figuran como no disponibles.
 
 ## Capacidades
 
-- Clasificacion por eleccion cerrada (`choice`): devuelve una distribucion calibrada sobre las opciones nombradas por el llamante.
-- Puntuacion ordinal (`score`): situa el estado en una escala ordenada de niveles definidos en la pregunta. Es el tipo de decision mas debil segun el autor.
-- Decision booleana (`noul`): responde preguntas si/no sobre el estado.
-- Calibracion explicita: temperatura por `(tipo × numero de opciones)` para producir probabilidades utilizables directamente como umbrales.
-- Abstencion controlada: umbral por tipo que permite al llamante intercambiar cobertura por precision (precision selectiva de 0,955 al 20 % de cobertura).
-- Procesamiento por lotes de preguntas independientes: el estado se codifica una vez y varias preguntas comparten esa codificacion.
-- Multilingue limitado: entrenado y evaluado sobre arabe (incluyendo dialectos egipcios) e ingles.
-- No genera texto.
-- No ejecuta herramientas ni realiza tool calling.
-- La libreria asociada (`qarar`, importable tambien como `nomeda`) expone la funcion `load` y el metodo `predict`.
+- Decisión tipada sobre opciones cerradas: clasificación de intención, sentimiento, autenticidad, postura, extracción de entidades y otras tareas con etiquetas predefinidas.
+- Tres tipos de pregunta: `choice` (selección entre opciones nombradas), `score` (posición en una escala ordenada) y `noul` (pregunta booleana con opciones `false`/`true`).
+- Salida calibrada: distribución de probabilidad sobre las opciones, más una confianza por respuesta.
+- Abstención: indicador por respuesta con umbral por tipo, que permite priorizar precisión sobre cobertura.
+- Preguntas múltiples e independientes sobre un mismo estado, con codificación única del estado.
+- Multilingüe limitado a árabe e inglés, con orientación prioritaria al árabe.
+- No genera texto libre ni ejecuta herramientas; no soporta tool calling ni razonamiento multi-paso agéntico.
 
 ## Casos de uso
 
-- Enrutado de intencion en atencion al cliente: dada una reclamacion en arabe, clasificar la intencion (reembolso, cancelacion, informacion) con etiquetas definidas por el equipo. La evaluacion en `arbanking77/intent` da 0,816 de exactitud, por encima de las alternativas comparadas.
-- Deteccion de contenido abusivo: la tarea `egy hate speech / hate` alcanza 0,862 de exactitud, adecuada para premoderacion de comentarios en dialecto egipcio.
-- Analisis de sentimiento en resenas: `egy fake reviews / sentiment` obtiene 0,746 y `arsarcasm / sentiment` 0,686, util para monitorizacion de reputacion en comercio electronico regional.
-- Verificacion de autenticidad de resenas: la tarea `egy fake reviews / authenticity` logra 0,670, con margen amplio sobre las alternativas (0,491 y 0,487).
-- Escalado a agente humano: la pregunta tipo `noul` permite decidir automaticamente si una reclamacion requiere intervencion humana, con la ventaja de poder usar la precision selectiva para reducir falsos escalados.
-- Filtrado previo a un LLM generativo: al ser un modelo pequeno y rapido (13,9 consultas/s en CPU), puede actuar como primera etapa barata que descarta o etiqueta casos antes de invocar un modelo mayor.
-- Sistemas de gestion documental con reglas: la tarea `openjev / mailroom` obtiene 0,923, util para clasificar correo entrante por departamento.
-- Extraccion y decisiones estructuradas en pipelines JSON: encaja en arquitecturas donde la salida debe ser un valor tipado y verificable en lugar de texto libre.
+- Clasificación de intención en atención al cliente: dado un mensaje en árabe, QARAR devuelve la probabilidad de cada intención (reembolso, cancelación, información) y una confianza; los casos de baja confianza se derivan a un agente humano mediante la marca de abstención.
+- Enrutamiento y triaje de tickets: con preguntas `noul` del tipo "¿requiere intervención humana?" o "¿es urgente?", el sistema decide automáticamente el flujo sin generar texto, lo que simplifica la auditoría.
+- Moderación de contenido y detección de discurso de odio: el modelo obtuvo 0,862 de accuracy en la tarea de hate speech en dialecto egipcio, adecuado para un primer filtro calibrado antes de revisión humana.
+- Análisis de sentimiento y autenticidad de reseñas: con preguntas `score` y `choice` sobre reseñas egipcias, se puede puntuar sentimiento, valoración y autenticidad en un solo paso por estado.
+- Extracción estructurada en procesos administrativos: preguntas de selección y booleanas sobre correos o documentos (selección de correo, extracción de importes, alineación de entidades) para poblar registros con probabilidades auditables.
+- Análisis de postura y sarcasmo en redes sociales: clasificación de postura y detección de sarcasmo en árabe con salida probabilística, útil para estudios de opinión con control de cobertura.
+- Despliegue en CPU para servicios de bajo coste: con 148 M de parámetros y 13,9 q/s medidos en CPU, encaja en entornos sin GPU donde se prioriza latencia predecible y calibración.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el Arabic Decision Benchmark publico (5.635 preguntas, 22 tareas) frente a JEV-1.13 y Laya. Los valores son exactitud / macro-F1.
+Evaluado sobre el Arabic Decision Benchmark público (nomeda-lab/arabic-decision-benchmark, 5.635 preguntas, 22 tareas) frente a JEV-1.13 y Laya. Se muestra accuracy / macro-F1.
 
 | Slice | n | QARAR | JEV-1.13 | Laya |
 |---|---:|---:|---:|---:|
-| Tareas nativas de arabe | 3.474 | 0,724 / 0,671 | 0,696 / 0,591 | 0,454 / 0,386 |
-| Tareas de flujo de trabajo | 2.161 | 0,626 / 0,449 | 0,875 / 0,747 | 0,426 / 0,230 |
+| Tareas nativas en árabe | 3.474 | 0,724 / 0,671 | 0,696 / 0,591 | 0,454 / 0,386 |
+| Tareas de workflow | 2.161 | 0,626 / 0,449 | 0,875 / 0,747 | 0,426 / 0,230 |
 | Benchmark completo | 5.635 | 0,687 / 0,560 | 0,765 / 0,669 | 0,443 / 0,308 |
 
-Dimensiones adicionales:
-
-| Dimension | Lider | Valores (QARAR · JEV-1.13 · Laya) |
+| Dimensión | Líder | Valores |
 |---|---|---|
-| Calibracion (ECE, menor es mejor) | QARAR | 0,035 · 0,072 · 0,337 |
-| Precision selectiva al 20 % de cobertura | QARAR | 0,955 · 0,898 · 0,570 |
-| Latencia (CPU equiparable) | QARAR | 13,9 · — · 10,0 q/s |
+| Calibración (ECE, menor mejor) | QARAR | 0,035 · 0,072 · 0,337 |
+| Precisión selectiva @ 20 % cobertura | QARAR | 0,955 · 0,898 · 0,570 |
+| Latencia (CPU comparable) | QARAR | 13,9 · 10,0 q/s (QARAR · Laya) |
 
-Exactitud por tarea:
+Accuracy por tarea (selección):
 
 | Tarea | n | QARAR | JEV-1.13 | Laya |
 |---|---:|---:|---:|---:|
@@ -97,45 +95,38 @@ Exactitud por tarea:
 | openjev / browser drone | 181 | 0,580 | 0,768 | 0,475 |
 | openjev / context retention | 220 | 0,700 | 0,750 | 0,450 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada por cuantizacion (calculo derivado de 147.985.156 parametros, no dato publicado): aproximadamente 592 MB en FP32, 296 MB en FP16/BF16, 148 MB en INT8 y 74 MB en INT4. Estas cifras solo cubren pesos, sin overhead de runtime.
-- El modelo cabe holgadamente en cualquier GPU de consumo actual, incluidas tarjetas con 4-6 GB de VRAM, e incluso en GPU integradas.
-- La model card reporta rendimiento en CPU de 13,9 consultas por segundo (comparativa CPU equiparable frente a 10,0 q/s de Laya), lo que indica que el despliegue sin GPU es viable para volumenes moderados.
-- Opciones de despliegue: la libreria propia `qarar` (importable tambien como `nomeda`) con las funciones `load` y `predict`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, y al no ser un modelo generativo estas herramientas no aplican de forma directa.
-- Latencia y throughput: 13,9 q/s en CPU segun la model card. No se publican cifras de latencia por consulta ni throughput en GPU.
+- VRAM estimada: con 148 M de parámetros, los pesos en fp32 ocupan aproximadamente 0,6 GB; en fp16 unos 0,3 GB. La inferencia puede ejecutarse en CPU sin GPU.
+- GPU recomendadas: no se especifican; cualquier GPU con al menos 1-2 GB de memoria libre es suficiente. Se puede usar una RTX 4090, A100 o H100, pero están sobredimensionadas para este modelo.
+- Cabe en cualquier GPU de consumo, incluida una GTX 1650 o una iGPU con memoria compartida suficiente.
+- Opciones de despliegue: la librería oficial `qarar` (`pip install qarar`), con `load("nomeda-lab/qarar")`. La model card no menciona soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con que no sea un modelo generativo.
+- Latencia y throughput: 13,9 q/s en CPU comparable según la evaluación del autor; no se publican cifras en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Exactitud global (Arabic Decision Benchmark) | ECE | Precision selectiva @20 % | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| QARAR | 147.985.156 | no disponible | 0,687 / 0,560 (acc/F1) | 0,035 | 0,955 | Apache-2.0 | Hugging Face (nomeda-lab/qarar) |
-| JEV-1.13 | no disponible | no disponible | 0,765 / 0,669 (acc/F1) | 0,072 | 0,898 | no disponible | sistema externo comparado en la model card |
-| Laya | no disponible | no disponible | 0,443 / 0,308 (acc/F1) | 0,337 | 0,570 | no disponible | sistema externo comparado en la model card |
+| Modelo | Parámetros | Contexto | Enfoque | Benchmark completo (acc / macro-F1) | ECE | Licencia |
+|---|---|---|---|---|---|---|
+| QARAR | 148 M | no disponible | Decisión tipada calibrada, árabe-first | 0,687 / 0,560 | 0,035 | Apache-2.0 |
+| JEV-1.13 | no disponible | no disponible | Decisión tipada | 0,765 / 0,669 | 0,072 | no disponible |
+| Laya | no disponible | no disponible | Decisión tipada | 0,443 / 0,308 | 0,337 | no disponible |
 
-QARAR lidera en tareas nativas de arabe, calibracion y precision selectiva a baja cobertura, y es el unico de los tres descrito como autoalojable. JEV-1.13 lidera en tareas de flujo de trabajo y en exactitud agregada. No se dispone de informacion sobre la arquitectura, el tamano ni la licencia de JEV-1.13 y Laya.
+QARAR lidera en tareas nativas en árabe, calibración y precisión selectiva a baja cobertura; JEV-1.13 lidera en tareas de workflow y en accuracy global del benchmark. No se dispone de datos de parámetros, contexto ni licencia de los sistemas comparados.
 
 ## Limitaciones y advertencias
 
-- Modelo de etiqueta cerrada: solo elige entre las opciones que el llamante proporciona y degrada en tareas y etiquetas fuera de su cobertura de entrenamiento. No inventa etiquetas de forma zero-shot.
-- Las decisiones ordinales de tipo `score` son el tipo mas debil del modelo.
-- No genera texto y no ejecuta herramientas ni llamadas a funciones.
-- Rendimiento muy desigual por tarea: 0,964 frente a 0,280 en `openjev / sponsor segment`, o 0,923 frente a 0,329 en `openjev / citation control`. Es imprescindible validar por tarea antes de desplegar.
-- La exactitud en `stance` (0,489) y `shein reviews / rating` (0,539) queda por debajo o muy cerca del azar segun el numero de opciones, lo que desaconseja su uso en esos escenarios.
-- Idiomas limitados a arabe e ingles; no se documenta cobertura de otros idiomas.
-- No se publican datos sobre sesgos demograficos, dialectales o de dominio, ni sobre tasas de alucinacion o error en produccion.
-- No se documenta la longitud de contexto soportada, lo que dificulta dimensionar entradas largas.
-- Licencia Apache-2.0, sin restricciones conocidas para uso comercial. El encoder base (`silma-ai/silma-embedding-matryoshka-v0.1`) es tambien Apache-2.0; se remite a `LICENSES.yaml`.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion independiente por terceros es practicamente inexistente.
-- La fecha de creacion registrada (2026-10-08) es posterior a la fecha de actualizacion indicada, lo que sugiere una inconsistencia en los metadatos del repositorio.
+- Modelo de etiquetas cerradas: solo elige entre las opciones proporcionadas y se degrada en tareas o etiquetas fuera de su cobertura de entrenamiento; no inventa etiquetas en modo zero-shot.
+- Las decisiones de tipo `score` (escala ordenada) son el tipo más débil según el propio autor.
+- No genera texto ni ejecuta herramientas; no sirve para tareas generativas ni agentes.
+- Rendimiento desigual en tareas de workflow: 0,280 en sponsor segment y 0,329 en citation control, muy por debajo de JEV-1.13.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de sobreconfianza en etiquetas fuera de distribución; la calibración se midió sobre el benchmark del propio autor.
+- Idiomas limitados a árabe e inglés; no se documenta cobertura de otros idiomas ni de dialectos más allá de los evaluados (egipcio, MSA).
+- La licencia Apache-2.0 permite uso comercial, pero el encoder base también es Apache-2.0; conviene revisar `LICENSES.yaml` del repositorio.
+- No se publican datos de contexto máximo, composición del dataset de entrenamiento ni proceso de alineación, lo que dificulta evaluar su comportamiento fuera de distribución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nomeda-lab/qarar
-- Organizacion nomeda-lab en Hugging Face: https://huggingface.co/nomeda-lab
-- Coleccion de datasets de nomeda-lab: https://huggingface.co/collections/nomeda-lab/datasets
-- Repositorio GitHub de Nomeda AI: https://github.com/Nomeda-AI
 - Modelo base: https://huggingface.co/silma-ai/silma-embedding-matryoshka-v0.1
-- Benchmark de referencia: https://huggingface.co/nomeda-lab/arabic-decision-benchmark
+- Benchmark: https://huggingface.co/nomeda-lab/arabic-decision-benchmark
+- Librería `qarar`: `pip install qarar` (no se proporciona URL de repositorio en la información disponible)

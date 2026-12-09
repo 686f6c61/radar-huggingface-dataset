@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Kev 0.5B Core ML es la conversion a Core ML en FP16 del modelo jaredpalmer/kev-0.5b, realizada por FluidInference. No se trata de un modelo generativo de texto al uso: es un artefacto de clasificacion que, dada una `state` de tipo Kev System One y una unica pregunta, devuelve las claves de un conjunto cerrado de 32 opciones junto con sus probabilidades. La conversion fusiona el adaptador LoRA de Kev sobre el backbone Qwen/Qwen2.5-0.5B y conserva la cabeza pointer entrenada, por lo que el modelo final ronda los 0,5 mil millones de parametros.
+Kev 0.5B Core ML es la conversión a Core ML en FP16 del modelo `jaredpalmer/kev-0.5b`, un ajuste fino con LoRA sobre el backbone `Qwen/Qwen2.5-0.5B` (Apache-2.0). Lo publica FluidInference con el objetivo de ejecutar el modelo de forma nativa en Apple Silicon (iOS 17 o macOS 14 en adelante) sin cargar los pesos originales de Qwen en PyTorch. El paquete incluye el adaptador Kev ya fusionado y conserva su cabeza de punteros ("pointer head") entrenada, además del tokenizador y un runtime en Python (`runtime.py`).
 
-El paquete L128/32 opciones ocupa 989.581.157 bytes y exige iOS 17 o macOS 14 como minimo. El runtime incluido rechaza cualquier peticion cuya codificacion completa supere los 128 tokens, lo que fija de facto la ventana de trabajo y limita el modelo a estados y preguntas cortos. Se distribuye con tokenizer y `runtime.py` propios, de modo que la inferencia no necesita cargar los pesos originales de Qwen.
+El modelo no es un generador de texto conversacional al uso: se presenta como un clasificador de texto que resuelve una pregunta tipada por llamada sobre un "estado" del sistema Kev System One, devolviendo la respuesta tipada, las claves de opción y las probabilidades. Trabaja con una ventana efectiva de 128 tokens (L128) y 32 opciones de respuesta, lo que lo aleja de los usos de contexto largo.
 
-Su relevancia es acotada pero concreta: demuestra un flujo completo de conversion de un adaptador LoRA mas cabeza de decision a Core ML, con verificacion numerica frente al modelo nativo y mediciones de latencia en Apple Silicon (7,24-18,01 ms segun la ruta de medida). Es material de interes para quien investigue despliegue on-device en el Neural Engine de Apple o quiera replicar evaluaciones tipo Decision Index, no para quien busque un LLM de proposito general.
+Su relevancia práctica está en el despliegue local en dispositivos Apple: el paquete FP16 ocupa 989.581.157 bytes (unos 990 MB) y existe una variante opcional con embeddings en int8 por canal que lo reduce a 853.903.798 bytes (13,7 % menos). Es una pieza de infraestructura para inferencia en el borde más que un modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (backbone Qwen2.5-0.5B) con adaptador LoRA fusionado y cabeza pointer entrenada |
-| Parametros totales | Aproximadamente 0,5 mil millones (heredados del backbone Qwen2.5-0.5B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 128 tokens como maximo de codificacion completa; el runtime rechaza peticiones que lo excedan |
-| Tipos de cuantizacion | FP16 (Core ML FP16); no se listan otras precisiones |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA fusionado y cabeza de punteros; exportado a Core ML |
+| Parámetros totales | 0,5 mil millones (backbone Qwen2.5-0.5B) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens por petición (L128); las peticiones que no caben se rechazan o se truncan como variantes de protocolo |
+| Tipos de cuantización | FP16 (paquete principal); variante opcional con embeddings en int8 por canal y resto en FP16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Paquete Core ML (artefacto de 989.581.157 bytes) con tokenizer y `runtime.py` incluidos |
-
-Otros datos de interes: pipeline declarado `text-classification`, libreria `coremltools`, tamano del repositorio 1,0 GB, 0 descargas y 0 likes en el momento de la consulta, creado el 22 de septiembre de 2026 y actualizado el mismo dia.
+| Formato de pesos | Core ML `.mlpackage` (incluye tokenizador y `runtime.py`) |
 
 ## Arquitectura y entrenamiento
 
-La pieza base es un transformer decoder-only Qwen2.5-0.5B (revision fijada `060db6499f32faf8b98477b0a26969ef7d8b9987`, licencia Apache-2.0) al que se le aplica el adaptador LoRA de Kev (revision fuente `9ce2fd39db3a397c89733f94af948e3d1fdfffcd`). Tras fusionar el adaptador, se conserva la cabeza pointer entrenada, que restringe la salida a 32 opciones y devuelve una distribucion de probabilidad sobre ellas en lugar de texto libre. El fichero `assets.lock.json` fija ambas fuentes y la revision del codigo upstream de Kev.
+El modelo parte del backbone Qwen2.5-0.5B, un transformer decoder-only de 0,5 mil millones de parámetros, sobre el que Jared Palmer entrenó un adaptador LoRA para la tarea Kev. La conversión de FluidInference fusiona el adaptador en los pesos base y mantiene la cabeza de punteros entrenada, de modo que el artefacto Core ML reproduce el comportamiento del modelo nativo sin necesidad de cargar Qwen por separado. El paquete fija las revisiones exactas de los repositorios de origen (`jaredpalmer/kev-0.5b` en la revisión `9ce2fd39...` y `Qwen/Qwen2.5-0.5B` en la revisión `060db649...`) mediante `assets.lock.json`.
 
-La conversion a Core ML la ejecuto Fluid Inference; Jared Palmer es el autor de Kev y Qwen el del backbone. La validacion reportada compara el wrapper de exportacion de PyTorch con el modelo nativo fusionado: la diferencia maxima de logits fue de 0,0000131, y el paquete Core ML coincidio con la opcion elegida por el modelo nativo en 19 de 19 fixtures fijos ejecutables, con un error maximo de probabilidad de 0,002068 en `ComputeUnit.ALL`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO.
+No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card se centra en el proceso de conversión y validación. La innovación técnica destacable es el pipeline de exportación y verificación: el wrapper de exportación en PyTorch presenta una diferencia máxima de logits de 0,0000131 frente al modelo nativo fusionado, y el paquete Core ML coincide con la opción elegida por el modelo nativo en 19 de 19 fixtures fijos ejecutables (cuatro peticiones de la suite excedían la capacidad L128). El error máximo de probabilidad con `ComputeUnit.ALL` fue de 0,002068. La variante int8 mantuvo 19 de 19 coincidencias con una diferencia máxima de probabilidad de 0,010888, dentro del umbral de 0,02.
 
 ## Capacidades
 
-- Clasificacion de decision: dada una `state` de Kev System One y una pregunta, devuelve las claves de opcion y sus probabilidades sobre un espacio cerrado de 32 opciones.
-- Procesamiento de una unica pregunta por llamada; no soporta conversaciones multi-turno dentro de la misma invocacion.
-- Inferencia on-device en Apple Silicon mediante Core ML, con ejecucion en CPU, Neural Engine o unidad de computo completa (`ComputeUnit.ALL`).
-- Runtime autonomo: `runtime.py` y el tokenizer incluidos permiten ejecutar el artefacto sin cargar los pesos fuente de Qwen.
-- Rechazo explicito de peticiones que excedan 128 tokens de codificacion completa.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling, function calling, agentes multi-paso ni audio.
-- Capacidades multilingues: no disponible.
+- Clasificación de texto tipada: responde una pregunta por llamada sobre un estado de Kev System One, devolviendo la opción elegida entre 32 posibles, las claves de opción y las probabilidades.
+- Razonamiento de decisión acotado: la cabeza de punteros selecciona opciones dentro de un conjunto predefinido, no genera texto libre.
+- Ejecución nativa en Apple Silicon: paquete Core ML compatible con iOS 17 y macOS 14, con selección automática de unidad de cómputo (CPU, GPU, Neural Engine).
+- Runtime incluido: `runtime.py` carga el tokenizador y el paquete compilado una sola vez y permite reutilizar la clase `KevCoreML` para múltiples peticiones.
+- Soporte de variante cuantizada: paquete opcional con embeddings en int8 por canal para reducir tamaño.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como tal; el modelo resuelve una pregunta por llamada.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales: no dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Clasificacion de intencion en asistentes on-device: el modelo recibe el estado de la aplicacion y una pregunta corta, y devuelve la opcion mas probable entre 32, lo que encaja en flujos donde la latencia de milisegundos y la ausencia de red son requisitos duros.
-- Seleccion de accion en agentes con espacio de acciones discreto: al mapear cada accion a una de las 32 opciones, la probabilidad devuelta sirve como politica o como capa de desambiguacion sobre un planificador mayor.
-- Investigacion en despliegue Apple: sirve como caso de referencia reproducible de conversion LoRA mas cabeza pointer a Core ML, con verificacion numerica y mediciones de latencia publicadas.
-- Filtrado y triaje de tickets o formularios: con estados y preguntas por debajo de 128 tokens, permite etiquetar consultas entrantes en categorias fijas dentro de una app iOS o macOS, sin enviar datos a servidores externos.
-- Enrutado de decisiones en aplicaciones de privacidad estricta: al ejecutarse localmente en el Neural Engine, es apto para dominios donde no se puede transmitir el estado del usuario a un servicio remoto.
-- Evaluacion comparativa de cabezas de decision: el propio autor lo situa frente a Laya en la suite FluidUse de 3.899 preguntas, por lo que resulta util como sujeto de comparacion en protocolos tipo Decision Index.
-- Prototipado rapido en macOS 14 o iOS 17: el paquete se ejecuta con `uv sync` y `uv run python runtime.py --model-dir . --request-json request.json`, lo que permite validar una idea de clasificacion sin montar infraestructura de servidor.
+- Clasificación de decisiones en el borde: integrar el paquete en una app iOS o macOS para resolver preguntas tipadas localmente, sin enviar datos a un servidor, aprovechando que el runtime acepta un JSON de petición con estado y pregunta.
+- Enrutamiento de intenciones en asistentes locales: usar las 32 opciones de respuesta como etiquetas de intención y las probabilidades devueltas para umbralizar decisiones antes de invocar otros componentes.
+- Prototipado de sistemas de decisión Kev: validar el comportamiento del modelo nativo en un Mac con la misma lógica que se desplegará en dispositivo, gracias a la paridad verificada de 19/19 fixtures.
+- Evaluación de pipelines de conversión Core ML: reutilizar el convertidor, el tokenizador y las dependencias fijadas como referencia para portar otros adaptadores LoRA sobre Qwen2.5 a Core ML.
+- Aplicaciones con requisitos de privacidad: al ejecutarse íntegramente en el dispositivo, es adecuado para clasificar contenido sensible sin salir del terminal del usuario.
+- Selección de opciones en flujos de formularios o menús: dado que el modelo elige entre opciones predefinidas, encaja en la desambiguación de respuestas en interfaces guiadas.
+- Pruebas de latencia en hardware Apple: medir el rendimiento de `ComputeUnit.ALL` frente a CPU más Neural Engine en un M5 Pro como referencia para decidir la configuración de despliegue.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Métrica | Resultado |
 |---|---|
-| Diferencia maxima de logits entre el wrapper de exportacion PyTorch y el modelo nativo fusionado | 0,0000131 |
-| Coincidencia con la opcion elegida por el modelo nativo en fixtures fijos | 19 de 19 ejecutables |
-| Peticiones de la suite seleccionada que excedieron la capacidad L128 | 4 |
-| Error maximo de probabilidad en `ComputeUnit.ALL` | 0,002068 |
-| Suite de aplicacion FluidUse (3.899 preguntas), Kev | 57,2 % |
-| Suite de aplicacion FluidUse (3.899 preguntas), Laya (puerto previo) | 71,2 % |
-| Decision Index congelado, Kev | 30,34 |
-| Decision Index congelado, Laya | 16,39 |
-| Latencia mediana en Apple M5 Pro, perfil previo `coreml-cli`, `ComputeUnit.ALL` | 8,22 ms |
-| Latencia mediana en Apple M5 Pro, perfil previo `coreml-cli`, CPU mas Neural Engine | 7,24 ms |
-| Latencia mediana en Apple M5 Pro, llamada de verificacion posterior en Python | 18,01 ms |
+| Diferencia máxima de logits (wrapper PyTorch vs. nativo fusionado) | 0,0000131 |
+| Coincidencia con opción nativa (fixtures fijos, FP16) | 19/19 |
+| Error máximo de probabilidad (`ComputeUnit.ALL`, FP16) | 0,002068 |
+| Coincidencia con opción nativa (variante int8, selección) | 19/19 |
+| Diferencia máxima de probabilidad (variante int8) | 0,010888 (umbral 0,02) |
+| Latencia mediana en Apple M5 Pro (`coreml-cli`, `ComputeUnit.ALL`) | 8,22 ms |
+| Latencia mediana en Apple M5 Pro (`coreml-cli`, CPU + Neural Engine) | 7,24 ms |
+| Latencia mediana en verificación Python posterior | 18,01 ms |
+| Suite de aplicación FluidUse (3.899 preguntas) | 57,2 % (Laya: 71,2 %) |
+| Tracker Decision Index | Kev 30,34; Laya 16,39 |
 
-El paquete no se ha ejecutado sobre la suite completa del Decision Index congelado, y los propios autores advierten de que las rutas de medida no son intercambiables entre si ni con las evaluaciones nativas truncadas. No se han publicado resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las cifras de latencia corresponden a rutas de medición distintas y la propia model card advierte de que no deben sustituirse entre sí. El paquete no se ha ejecutado sobre la suite completa congelada de Decision Index.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple Silicon con iOS 17 o macOS 14 como minimo declarado; es un artefacto Core ML, no un modelo para GPUs NVIDIA o AMD.
-- VRAM estimada: no disponible. La ejecucion se realiza sobre memoria unificada de Apple y el paquete ocupa 989.581.157 bytes en disco.
-- GPUs recomendadas: no aplica. El hardware de referencia reportado es un Apple M5 Pro.
-- Cabe en hardware de consumo: si, en equipos Apple Silicon que cumplan iOS 17 o macOS 14; no hay datos sobre el rendimiento en chips anteriores de la serie M ni en iPhone/iPad concretos.
-- Opciones de despliegue: el runtime propio `runtime.py` con el tokenizer incluido (via `uv`), Core ML con seleccion de unidad de computo (`ComputeUnit.ALL` o CPU mas Neural Engine). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia conocida en Apple M5 Pro: 8,22 ms de mediana con `ComputeUnit.ALL` y 7,24 ms con CPU mas Neural Engine segun el perfil previo de `coreml-cli`; 18,01 ms de mediana en la llamada de verificacion en Python. Throughput: no disponible.
+- Almacenamiento: aproximadamente 990 MB para el paquete FP16 y 854 MB para la variante int8; el runtime necesita unos 1 GB de espacio temporal adicional si el snapshot de Hugging Face almacena los ficheros como enlaces simbólicos y hay que materializarlos antes de compilar.
+- Sistemas operativos: iOS 17 o macOS 14 como mínimo.
+- Aceleradores: CPU, GPU y Neural Engine de Apple Silicon; se recomienda dejar la selección automática de unidad de cómputo, ya que forzar CPU+ANE superó el umbral de probabilidad en comprobaciones previas.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica, el artefacto es Core ML y no está pensado para CUDA.
+- Despliegue: `runtime.py` con `uv sync` y `uv run python runtime.py --model-dir . --request-json request.json`; también se puede usar `KevCoreML` directamente y pasar un paquete alternativo con `--package`.
+- Latencia: mediana de 8,22 ms con `coreml-cli` en `ComputeUnit.ALL` y 7,24 ms en CPU+ANE sobre un M5 Pro; la verificación en Python midió 18,01 ms. La variante int8 no mostró mejora de velocidad demostrada (9,90 ms frente a 9,60 ms en p50 en pasadas separadas).
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kev 0.5B Core ML (FluidInference) | ~0,5 B | 128 tokens de codificacion | 57,2 % en la suite FluidUse de 3.899 preguntas; Decision Index 30,34 | Apache-2.0 | Paquete Core ML en Hugging Face |
-| Laya (puerto previo citado por el autor) | No disponible | No disponible | 71,2 % en la suite FluidUse de 3.899 preguntas; Decision Index 16,39 | No disponible | Puerto previo dentro de FluidInference |
-| Qwen2.5-0.5B (backbone original) | ~0,5 B | No disponible en la informacion proporcionada | No comparable directamente: es un LLM generativo, no una cabeza de decision de 32 opciones | Apache-2.0 | Pesos en Hugging Face |
+| Kev 0.5B Core ML | 0,5 B | 128 tokens por petición | Core ML | Apache-2.0 | Clasificación tipada; 57,2 % en suite FluidUse |
+| Laya (port previo) | no disponible | no disponible | Core ML | no disponible | 71,2 % en suite FluidUse; tracker Decision Index 16,39 frente a 30,34 de Kev |
+| Qwen2.5-0.5B | 0,5 B | no disponible en esta ficha | safetensors | Apache-2.0 | Backbone base sin adaptador Kev; no es clasificador de opciones |
 
-La comparacion con Laya procede de la propia model card, que advierte de que ambas puntuaciones pertenecen a protocolos distintos y no deben equipararse sin mas. No se dispone de datos suficientes para comparar contra otras alternativas de clasificacion on-device.
+La comparación con Laya es la única disponible en la información proporcionada y conviene leerla con cautela: Kev obtiene mejor puntuación en el tracker Decision Index pero peor porcentaje en la suite de aplicación FluidUse.
 
 ## Limitaciones y advertencias
 
-- La ventana util esta fijada en 128 tokens de codificacion completa; el runtime rechaza cualquier peticion que la supere y cuatro peticiones de la suite seleccionada quedaron fuera de capacidad.
-- Solo procesa una pregunta por llamada y devuelve claves de opcion con probabilidades, no texto libre; no es utilizable como chatbot ni como generador.
-- El espacio de salida esta cerrado a 32 opciones, lo que limita su aplicacion a tareas de clasificacion predefinidas.
-- Las evaluaciones truncadas para encajar en el limite de tokens son variantes de protocolo y, segun los autores, no pueden considerarse evaluaciones nativas completas del Decision Index.
-- El paquete no se ha ejecutado sobre la suite completa del Decision Index congelado, por lo que su comportamiento agregado en ese protocolo es desconocido.
-- El 57,2 % de acierto en la suite FluidUse de 3.899 preguntas esta por debajo del 71,2 % del puerto previo Laya, lo que indica margen de mejora en esa tarea concreta.
-- Las mediciones de latencia proceden de rutas distintas (`coreml-cli` frente a Python) y los propios autores advierten de que no son sustituibles entre si; la diferencia entre 8,22 ms y 18,01 ms de mediana refleja ese cambio de ruta.
-- No se documentan idiomas soportados, composicion del dataset de entrenamiento ni sesgos conocidos; el riesgo de alucinacion no aplica en el sentido generativo, pero si el de calibracion incorrecta de las probabilidades de opcion.
-- Los ficheros `tokenizer/` contienen tokens especiales esenciales: una reimplementacion que los omita producira resultados incorrectos.
-- Licencia Apache-2.0, permisiva para uso comercial; conviene verificar las condiciones del codigo upstream de Kev y de las dependencias fijadas en `assets.lock.json`.
-- El modelo tiene 0 descargas y 0 likes, y la unica validacion publicada es la del propio autor de la conversion; no hay validacion independiente.
-- La fecha de creacion registrada en Hugging Face es el 22 de septiembre de 2026, dato que se reproduce tal cual figura en la plataforma.
+- Ventana muy reducida: 128 tokens por petición; las preguntas que no caben se rechazan o se truncan, y las peticiones truncadas no pueden considerarse evaluaciones nativas completas de Decision Index.
+- Una sola pregunta por llamada: no está diseñado para conversaciones multi-turno ni para generación de texto libre.
+- No es un modelo de propósito general: la salida se restringe a 32 opciones predefinidas y a las probabilidades asociadas.
+- Idiomas soportados no documentados: no hay información sobre cobertura multilingüe.
+- Riesgo de alucinación: no evaluado en la información disponible; al tratarse de una selección entre opciones, el riesgo se traslada a elecciones incorrectas con probabilidad asociada.
+- Sesgos: no documentados en la model card.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos de origen (Kev y Qwen2.5-0.5B) y mantener las atribuciones correspondientes.
+- Dependencia de Apple Silicon: no hay ruta de despliegue en CUDA ni en CPU x86 documentada.
+- La variante int8 reduce tamaño pero no ha demostrado ganancia de velocidad, y forzar CPU+ANE puede incumplir el umbral de probabilidad.
+- El paquete no se ha validado sobre la suite completa congelada de Decision Index, por lo que las cifras de paridad son evidencia seleccionada, no una puntuación global.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/FluidInference/kev-0-5b-coreml
-- Modelo fuente Kev: https://huggingface.co/jaredpalmer/kev-0.5b
+- Modelo en Hugging Face: https://huggingface.co/FluidInference/kev-0-5b-coreml
+- Modelo base Kev: https://huggingface.co/jaredpalmer/kev-0.5b
 - Backbone Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Ficheros citados dentro del repositorio: `assets.lock.json`, `runtime.py`, `verify.py`, `RESULTS.md` y el JSON de informe de resultados (sin URL publica independiente en la informacion disponible)
-- Documentacion adicional, papers, blogs o demos: no disponibles. Las busquedas web realizadas no devolvieron resultados relacionados con el modelo; los enlaces encontrados correspondian a un sitio de cine y television sin relacion con el contenido de esta ficha.

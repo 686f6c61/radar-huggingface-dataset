@@ -2,85 +2,86 @@
 
 ## Resumen
 
-DC-Gen-FLUX.1-Krea-Dev-Res4K es un checkpoint de difusión texto-imagen desarrollado por dc-ai, que aplica el framework DC-Gen al modelo FLUX.1-Krea de Black Forest Labs. DC-Gen es un método de post-entrenamiento que transfiere un modelo de difusión preentrenado a un espacio latente profundamente comprimido (DC-AE), mediante alineación de embeddings y un fine-tuning ligero con LoRA. El resultado es una generación nativa de imágenes 2K y 4K con una aceleración de inferencia drástica —hasta 53,8 veces más rápida en una H100 a resolución 4K— sin sacrificar la calidad ni la fidelidad del renderizado de texto del modelo base.
+DC-Gen-FLUX.1-Krea-Dev-Res4K es un modelo de generación de imágenes texto-a-imagen publicado por el usuario dc-ai en Hugging Face. Se trata de una versión modificada de FLUX.1 Krea [dev], el modelo desarrollado por Black Forest Labs en colaboración con Krea, según se indica en la sección de atribución de la model card. El sufijo "Res4K" del nombre sugiere una adaptación orientada a la generación de imágenes de alta resolución, aunque la model card no documenta explícitamente en qué consiste dicha modificación.
 
-El checkpoint tiene 11.901.801.600 parámetros (unos 11,9 mil millones) y se distribuye en formato safetensors a través de la librería diffusers, con un tamaño de repositorio de 38,4 GB. Su pipeline es text-to-image, lo que lo hace adecuado para generación de imágenes de alta resolución en aplicaciones de diseño, publicidad y producción visual. La relevancia actual radica en su capacidad para ejecutar generación 4K en hardware de gama alta con un coste computacional muy inferior al de los modelos FLUX estándar, lo que lo convierte en una opción atractiva para flujos de trabajo profesionales que requieren alta resolución.
+El modelo emplea la arquitectura FLUX.1, un transformer de flujo (flow matching) con aproximadamente 11.900 millones de parámetros totales según los pesos en safetensors del repositorio, que ocupa 38,4 GB. La librería de referencia es diffusers y la clase de pipeline es FluxPipeline, lo que permite su integración directa en el ecosistema de Hugging Face.
 
-A pesar de su potencial, la información pública sobre este modelo es limitada: la model card es una plantilla genérica sin detalles de entrenamiento, licencia ni idiomas soportados. La información técnica disponible proviene del repositorio y del paper de DC-Gen.
+Su relevancia es limitada en el momento de la publicación: cuenta con 36 descargas y 1 like, y la model card es la plantilla autogenerada por diffusers sin documentación técnica sustantiva. Además, hereda la licencia no comercial de FLUX.1 [dev], lo que restringe su uso en producción comercial. Es un modelo de interés para experimentación con generación de imágenes de alta resolución, no para despliegues comerciales sin licencia adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (basado en FLUX.1-Krea) con VAE de compresión profunda (DC-AE) |
+| Arquitectura | FLUX.1 (transformer de flow matching, derivado de FLUX.1 Krea [dev]) |
 | Parametros totales | 11.901.801.600 |
-| Parametros activos | no disponible |
-| Longitud de contexto | No aplica (modelo de imagen, sin contexto textual extenso) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen, no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | no disponible |
+| Licencia | flux-1-dev-non-commercial-license (no comercial) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-DC-Gen-FLUX.1-Krea-Dev-Res4K se construye a partir del modelo FLUX.1-Krea, un difusor texto-imagen de Black Forest Labs. La innovación principal es la sustitución del VAE original por un espacio latente profundamente comprimido (DC-AE). Para ello, DC-Gen realiza dos fases de post-entrenamiento: primero, una alineación de embeddings que ajusta las representaciones latentes del modelo base al nuevo espacio comprimido; después, un fine-tuning con LoRA de bajo coste que restaura la calidad de generación del modelo original. Según el paper de DC-Gen, este proceso aplicado a FLUX.1-Krea requiere solo 31 días de GPU H100 y logra una aceleración de 53,8 veces en inferencia a resolución 4K.
+La arquitectura corresponde a la familia FLUX.1 de Black Forest Labs, un transformer de flow matching diseñado para generación de imágenes a partir de prompts de texto. El modelo base, FLUX.1 Krea [dev], es una variante optimizada por Krea sobre FLUX.1 [dev], orientada a mejorar la estética y el realismo de las imágenes generadas. El repositorio declara explícitamente en su sección de atribución que se trata de una versión modificada de FLUX.1 Krea [dev].
 
-No se han publicado detalles sobre el dataset de entrenamiento, el número de tokens de datos utilizados ni el régimen exacto de entrenamiento (precisión, pasos, etc.). El modelo se ha validado en tareas de texto-a-imagen, texto-a-vídeo, imagen-a-vídeo y edición de imágenes, según el repositorio oficial de DC-Gen.
+No se dispone de información sobre el proceso de entrenamiento o ajuste fino realizado por dc-ai: la model card no documenta datos de entrenamiento, número de tokens, composición del dataset, ni si hubo técnicas de alineación como RLHF o DPO. Tampoco se detalla la innovación asociada al sufijo "Res4K", que por el nombre podría implicar ajuste para resolución 4K, pero esto no está confirmado en la documentación. Toda la sección de detalles técnicos de la model card aparece como "More Information Needed".
 
 ## Capacidades
 
-- Generación de imágenes de alta resolución nativa 2K y 4K con calidad comparable al modelo base FLUX.1-Krea.
-- Renderizado de texto en imágenes con buena fidelidad, gracias a la preservación del conocimiento del modelo base durante la adaptación.
-- Soporte de edición de imágenes y tareas de imagen-a-vídeo y texto-a-vídeo (validado en el paper de DC-Gen).
-- Inferencia acelerada en resoluciones altas, con una mejora de velocidad de 53,8 veces en H100 a 4K.
-- Compatible con el ecosistema Diffusers, permitiendo integración en pipelines de generación existentes.
-- No se documenta soporte de tool calling, agentes ni capacidades multimodales más allá de la generación de imagen.
+- Generación de imágenes texto-a-imagen mediante el pipeline FluxPipeline de diffusers.
+- Compatible con los endpoints de Hugging Face (tag endpoints_compatible).
+- Presuntamente orientado a generación de alta resolución (por el sufijo Res4K), aunque no confirmado en la documentación.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad de entrada.
+- No se documentan capacidades multilingües específicas en los prompts.
+- No se documentan modos especiales (thinking, visión, audio) en la información disponible.
 
 ## Casos de uso
 
-- Producción de contenido visual para publicidad y marketing: el modelo puede generar imágenes 4K de alta calidad para campañas, con tiempos de inferencia reducidos que permiten iterar rápidamente sobre conceptos creativos.
-- Diseño de producto y prototipado: los equipos de diseño pueden generar mockups de productos en resoluciones altas sin necesidad de renderizadores 3D complejos, gracias a la fidelidad de texturas y detalles.
-- Generación de fondos y entornos para cine y videojuegos: la resolución 4K nativa reduce la necesidad de upscaling posterior, lo que ahorra tiempo en pipelines de VFX.
-- Edición de imágenes en flujos de trabajo profesionales: el modelo soporta edición de imagen, por lo que se puede usar para modificar escenas existentes manteniendo coherencia visual.
-- Prototipado de interfaces y material gráfico: permite generar variaciones de diseños de UI/UX en alta resolución para presentaciones a clientes.
-- Generación de contenido para impresión y cartelería: la salida 4K es adecuada para impresión de gran formato sin pérdida de nitidez, útil en agencias de publicidad.
+- Prototipado de generación de imágenes de alta resolución: el modelo puede emplearse en experimentos para evaluar la calidad de salida a resoluciones elevadas, aprovechando su herencia de FLUX.1 Krea [dev] y el posible ajuste Res4K.
+- Investigación sobre ajuste fino de modelos de difusión: al ser una versión modificada de un modelo base conocido, sirve como caso de estudio para analizar cómo afectan las modificaciones del autor a la calidad visual.
+- Generación de arte conceptual y material gráfico no comercial: adecuado para proyectos personales o de investigación donde la licencia no comercial sea aceptable.
+- Evaluación comparativa de variantes FLUX: útil para benchmarks internos que comparen FLUX.1 [dev], FLUX.1 Krea [dev] y esta variante en términos de estética y resolución.
+- Integración en pipelines de diffusers: al usar FluxPipeline, puede incorporarse en flujos de trabajo existentes de generación de imágenes con mínima adaptación de código.
+- Docencia y demostraciones técnicas: modelo adecuado para talleres sobre modelos de difusión y flow matching, dado su formato estándar safetensors y su compatibilidad con diffusers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (como FID, CLIP score o métricas de similitud) en la información disponible. El paper de DC-Gen menciona una evaluación cualitativa comparando FLUX.1-Krea con DC-Gen-FLUX en resoluciones de 1K a 4K, indicando que se preserva la calidad y la alineación con el texto, pero no se proporcionan números concretos. El repositorio reporta una aceleración de 53,8 veces en inferencia a 4K en H100, pero sin detallar el protocolo de medición.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación (FID, CLIP score, etc.) ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información pública, pero dado el tamaño de 11,9B parámetros y el formato safetensors, se requiere una GPU con al menos 24 GB de VRAM para inferencia con precisión completa; se recomienda cuantización para consumidores.
-- GPU recomendadas: H100 o A100 para resoluciones 4K con velocidad óptima, dado que el modelo fue validado en H100. Para resoluciones menores, GPUs de gama alta como RTX 4090 pueden ser viables con cuantización.
-- En consumer GPU: posible con cuantización (GGUF o FP8), pero no hay datos confirmados de rendimiento en esa configuración.
-- Opciones de despliegue: al ser un modelo Diffusers, es compatible con pipelines de Hugging Face, y puede servirse con librerías como vLLM o TGI para inferencia en producción, aunque no se documenta explícitamente.
-- Latencia y throughput: no disponibles; solo se conoce la aceleración de 53,8× en H100 a 4K respecto al modelo base.
+- VRAM estimada para inferencia: los pesos en safetensors suman 11.900 millones de parámetros; en precisión bf16 esto supone aproximadamente 24 GB solo para los pesos, más memoria para activaciones y el codificador de texto. Se requiere una GPU con al menos 24-32 GB de VRAM en bf16.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S, RTX A6000. En consumer, una RTX 4090 (24 GB) podría ser insuficiente en bf16 sin optimizaciones; sería necesario cuantizar o usar offloading.
+- Cabe en consumer GPU: solo con cuantización agresiva o técnicas de offloading a CPU/VRAM secuencial; no de forma nativa en tarjetas de 8-16 GB.
+- Opciones de despliegue: diffusers (FluxPipeline) como opción principal; también es posible exportar a otros formatos si se dispone de las herramientas, aunque no se documenta en el repositorio.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolución | Aceleración | Licencia |
-|---|---|---|---|---|
-| DC-Gen-FLUX.1-Krea-Dev-Res4K | 11,9B | 2K/4K nativa | 53,8× vs FLUX base (H100, 4K) | No disponible |
-| FLUX.1-Krea (base) | ~12B | Hasta 1K nativa, requiere upscaling para 4K | 1× | Licencia FLUX (uso comercial restringido) |
-| SANA (con DC-Gen) | No disponible | Alta resolución | Aceleración documentada en el paper de DC-Gen | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DC-Gen-FLUX.1-Krea-Dev-Res4K | 11.900 M | no aplica | no disponible | No comercial (FLUX.1 dev) | Hugging Face, 36 descargas |
+| FLUX.1 Krea [dev] | ~12.000 M (familia FLUX.1) | no aplica | no disponible en esta ficha | No comercial | Hugging Face, ampliamente usado |
+| FLUX.1 [dev] | ~12.000 M (familia FLUX.1) | no aplica | no disponible en esta ficha | No comercial | Hugging Face, ampliamente usado |
+| Stable Diffusion 3.5 Large | ~8.000 M | no aplica | no disponible en esta ficha | Comunitaria (con restricciones) | Hugging Face |
 
-La comparativa se basa en datos cualitativos del paper de DC-Gen, que valida el método en FLUX.1-Krea y SANA. No hay datos de benchmarks comparativos disponibles. La principal diferencia es la velocidad a altas resoluciones, donde DC-Gen-FLUX supera claramente al FLUX.1-Krea original.
+La comparativa se limita a la familia FLUX y alternativas de tamaño similar; no se dispone de datos de rendimiento cuantitativos para establecer comparaciones rigurosas.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que implica un riesgo legal para uso comercial sin confirmación del autor.
-- La model card no documenta sesgos, riesgos ni limitaciones sociotécnicas. No se han evaluado sesgos de género, raza u otros.
-- Al ser un modelo de generación de imágenes, existe riesgo de alucinación visual (objetos o detalles incoherentes) en entradas complejas o ambiguas.
-- El modelo está optimizado para FLUX.1-Krea y no se garantiza su funcionamiento con otros pipelines.
-- No se documentan idiomas soportados; la generación de texto en la imagen puede fallar en caracteres no latinos o en idiomas no entrenados.
-- La información de entrenamiento es limitada: no se conoce el dataset, el régimen de entrenamiento ni la composición de datos, lo que dificulta evaluar su robustez en dominios específicos.
-- El tamaño del repositorio (38,4 GB) requiere espacio de almacenamiento considerable y una conexión de red estable para la descarga.
+- Licencia estrictamente no comercial: hereda la FLUX.1 [dev] Non-Commercial License, por lo que no puede usarse en productos o servicios comerciales sin licencia adicional de Black Forest Labs.
+- Documentación prácticamente inexistente: la model card es la plantilla autogenerada por diffusers, sin información sobre entrenamiento, datos, evaluación o uso previsto.
+- Riesgo de sesgos y alucinaciones visuales: como todo modelo de difusión entrenado con datos web a gran escala, puede reproducir sesgos de representación y generar contenido inexacto o estereotipado.
+- Modificación no verificada: al ser una versión modificada por un tercero (dc-ai), no hay garantía de que las modificaciones mantengan la calidad o seguridad del modelo base.
+- Resolución 4K no confirmada: el sufijo "Res4K" no está documentado; la calidad a alta resolución debe validarse empíricamente.
+- Baja adopción: 36 descargas y 1 like indican escasa validación por parte de la comunidad; no hay evidencia de robustez en producción.
+- Sin soporte de texto conversacional ni agentes: es un modelo exclusivamente texto-a-imagen.
 
 ## Enlaces
 
-- [Página del modelo en Hugging Face](https://huggingface.co/dc-ai/DC-Gen-FLUX.1-Krea-Dev-Res4K)
-- [Repositorio GitHub de DC-Gen](https://github.com/dc-ai-projects/DC-Gen)
-- [Paper en arXiv](https://arxiv.org/abs/2509.25180)
-- [Versión HTML del paper](https://arxiv.org/html/2509.25180v2)
-- [Checkpoint de referencia de blanchon/dc_flux_krea_diffusers](https://huggingface.co/blanchon/dc_flux_krea_diffusers)
+- Modelo en Hugging Face: https://huggingface.co/dc-ai/DC-Gen-FLUX.1-Krea-Dev-Res4K
+- Modelo base FLUX.1 Krea [dev]: https://huggingface.co/black-forest-labs/FLUX.1-Krea-dev
+- Licencia FLUX.1 [dev] Non-Commercial: incluida en el repositorio como LICENSE
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact#compute
+- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700

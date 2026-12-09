@@ -2,65 +2,64 @@
 
 ## Resumen
 
-PrismSQL-35B-A3B-v2 es un modelo especializado en text-to-SQL para SQLite desarrollado por flintglass, un ajuste fino del modelo base Qwen/Qwen3.6-35B-A3B. Su proposito es convertir esquemas de bases de datos y preguntas en lenguaje natural en consultas SQL ejecutables, con especial enfasis en SQL analitico complejo: CTEs multi-paso, funciones de ventana, subconsultas correlacionadas, joins multiples y operaciones de conjuntos.
+PrismSQL-35B-A3B-v2 es un modelo especializado en text-to-SQL desarrollado por flintglass, un fine-tune del modelo base Qwen/Qwen3.6-35B-A3B. Está entrenado específicamente para generar consultas SQLite ejecutables a partir de un esquema de base de datos y una pregunta en lenguaje natural, con especial énfasis en consultas analíticas complejas: CTEs multi-paso, funciones de ventana, subconsultas correlacionadas, joins múltiples, operaciones de conjuntos y agregaciones complejas.
 
-La arquitectura es un transformer de tipo mixture-of-experts (MoE) con 35.951.822.704 parametros totales y aproximadamente 3B parametros activos por token, lo que le permite decodificar a velocidad de un modelo de 3B manteniendo la capacidad de un modelo de 36B. El entrenamiento se realizo mediante RLVR (reinforcement learning con verificacion por ejecucion) puramente on-policy, usando PPO-clipped GRPO y ejecutando cada consulta generada contra bases SQLite reales para calcular la recompensa.
+El modelo emplea una arquitectura MoE (mixture of experts) con 35.951.822.704 parámetros totales y aproximadamente 3B parámetros activos por token, lo que le permite mantener una velocidad de decodificación propia de un modelo de 3B mientras ofrece calidad de un modelo de 35B. Se entrenó mediante RLVR (reinforcement learning with verifiable rewards) on-policy, con verificación de ejecución real sobre SQLite usando PPO-clipped GRPO, partiendo exclusivamente de datasets con licencia Apache-2.0.
 
-El modelo es relevante porque alcanza un 85,09% de precision de ejecucion en una macro-media de 1.717 consultas live-SQLite, con un 88,28% en el conjunto OOD PrismSQL-Hard, superando a su propio PrismSQL-9B-v2 en 10,60 puntos con velocidad de decodificacion de clase 3B. Se distribuye bajo licencia Apache-2.0 y esta pensado como componente de un stack agente/RAG de codigo abierto.
+Su relevancia actual radica en que combina una precisión de ejecución del 88,28% en el benchmark OOD PrismSQL-Hard (717 consultas analíticas complejas) con un coste de inferencia de un modelo de 3B parámetros activos, lo que lo hace atractivo para despliegues de generación de SQL en producción donde la latencia y el coste por token importan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe), derivado de Qwen/Qwen3.6-35B-A3B |
+| Arquitectura | Transformer MoE (mixture of experts), familia Qwen3.5-MoE |
 | Parametros totales | 35.951.822.704 |
-| Parametros activos | Aproximadamente 3B (denominacion A3B) |
+| Parametros activos | ~3B (aproximado, segun model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q5_K_M (repo separado); pesos originales en bfloat16 |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q5_K_M (repositorio separado); bfloat16 en safetensors |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repo aparte |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.6-35B-A3B, un transformer MoE con unos 36B parametros totales y aproximadamente 3B activos por token. El ajuste fino se realizo con RLVR (reinforcement learning from verifiable rewards) puramente on-policy: cada consulta SQL generada se ejecuta contra una base de datos SQLite real y la recompensa se calcula a partir de la coincidencia del conjunto de resultados. El algoritmo de optimizacion es PPO-clipped GRPO (group relative policy optimization con recorte tipo PPO).
+El modelo es un fine-tune del Qwen/Qwen3.6-35B-A3B, un transformer con arquitectura MoE de 35.951.822.704 parámetros totales y aproximadamente 3B activos por token. La modalidad declarada en los tags es image-text-to-text, aunque la model card y el pipeline lo orientan a text-generation y text-to-SQL; la carga se realiza con `AutoModelForImageTextToText`. El entrenamiento se llevó a cabo mediante RLVR (reinforcement learning with verifiable rewards) on-policy con verificación de ejecución real sobre SQLite, usando PPO-clipped GRPO. El dataset de entrenamiento combina flintglass/PrismSQL-Hard-Corpus y/o gretelai/synthetic_text_to_sql, ambos con licencia Apache-2.0. La innovación principal es el bucle de recompensa basado en ejecución real de la consulta generada contra una base SQLite y comparación de result sets, lo que penaliza SQL no ejecutable o semánticamente incorrecto.
 
-El entrenamiento combino cargas de trabajo SQLite estandar con el corpus flintglass/PrismSQL-Hard-Corpus, orientado a consultas analiticas de varios pasos. La evaluacion se realizo con decodificacion greedy (temperature=0.0) y etiquetas think desactivadas (enable_thinking=False), midiendo precision de ejecucion live-SQLite, porcentaje de SQL crudo ejecutable y numero medio de tokens generados. El modelo base es Apache-2.0, y el modelo resultante conserva esa licencia.
+La model card advierte explícitamente que el split de test de PrismSQL-Hard comparte el mismo pipeline generador sintético que el split de entrenamiento (esquemas y consultas disjuntos, pero no OOD humano independiente), por lo que las cifras de PrismSQL-Hard deben interpretarse como evaluación sobre datos sintéticos del mismo generador, no como generalización a consultas humanas fuera de distribución.
 
 ## Capacidades
 
-- Generacion de SQL ejecutable para SQLite a partir de esquema y pregunta en lenguaje natural.
-- Razonamiento analitico SQL: CTEs multi-paso, funciones de ventana, subconsultas correlacionadas, joins multiples, operaciones de conjunto y agregaciones complejas.
-- Salida de solo SQL (sin explicaciones) cuando se le indica via system prompt; alta tasa de SQL crudo ejecutable (100,0% en las suites evaluadas).
-- Salida compacta: 26,4 tokens medios en la suite original y 106,4 en consultas analiticas complejas.
-- Soporte de chat template con parametro enable_thinking (etiquetas think) desactivable.
-- Capacidad multimodal declarada por la libreria (image-text-to-text / AutoModelForImageTextToText), aunque la model card no detalla uso de vision.
-- No se documenta soporte de tool calling, function calling ni comportamiento agente multi-paso mas alla de la generacion de SQL.
-- Capacidades multilingues limitadas al ingles segun la metadata del modelo.
+- Generación de consultas SQLite ejecutables a partir de esquema y pregunta en lenguaje natural.
+- Razonamiento SQL analítico: CTEs multi-paso, funciones de ventana, subconsultas correlacionadas, joins múltiples, operaciones de conjuntos y agregaciones complejas.
+- Salida de SQL puro y ejecutable (100% de SQL crudo ejecutable en las suites evaluadas), con una media de 26,4 tokens en la suite original y 106,4 tokens en la suite Hard.
+- Modo thinking desactivable mediante `enable_thinking=False` en la plantilla de chat (etiquetas think gestionadas por la plantilla).
+- Soporte de conversación multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Capacidades multimodales declaradas por la arquitectura base (image-text-to-text), aunque la model card no documenta uso de visión para text-to-SQL.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistente de analitica self-service: el modelo traduce preguntas de negocio en lenguaje natural a SQL analitico sobre esquemas SQLite, adecuado por su 97,50% en multiple_joins y 91,18% en set_operations.
-- Generacion de informes automatizados: consultas con funciones de ventana y agregaciones complejas (83,61% y 82,20% respectivamente) para construir dashboards o extraer metricas periodicas.
-- Integracion en pipelines de datos: generacion de SQL ejecutable con el 100,0% de SQL crudo valido, lo que reduce la necesidad de saneamiento o reintentos antes de ejecutar.
-- Herramienta de desarrollo para analistas: autocompletado o generacion de consultas complejas sobre esquemas existentes, con salida directa sin explicaciones para pegar en el cliente SQLite.
-- Componente de stack agente/RAG: al formar parte del Flintglass Prism Open-Source Agent & RAG Stack, puede actuar como modulo de traduccion pregunta-a-SQL dentro de un agente mayor.
-- Despliegue en hardware modesto: gracias a sus 3B parametros activos y a las cuantizaciones GGUF Q4_K_M/Q5_K_M, es viable para servir consultas SQL en entornos con recursos limitados manteniendo precision de clase 36B.
-- Evaluacion y benchmarking interno: util como referencia de text-to-SQL SQLite en pruebas de regresion de pipelines de datos o comparativas de modelos.
+- Generación de SQL en asistentes de BI: el modelo recibe el esquema de la base SQLite y una pregunta de negocio ("top 3 regiones por importe total en 2025") y devuelve la consulta ejecutable, con 97,50% de precisión en consultas con joins múltiples.
+- Automatización de informes analíticos: consultas con funciones de ventana y CTEs multi-paso (83,61% y 85,00% de precisión respectivamente) permiten generar informes periódicos sin intervención manual.
+- Integración en pipelines de CI/CD de datos: al producir SQL 100% ejecutable y con baja latencia (3B activos), puede validarse en tests automáticos contra una SQLite de staging antes de desplegar.
+- Herramienta de autocompletado y revisión de SQL en editores: el modelo puede generar la consulta completa o sugerir reescrituras para consultas con subconsultas correlacionadas (88,37% de precisión).
+- Enseñanza y documentación de SQL: genera consultas de referencia para preguntas en lenguaje natural sobre esquemas docentes, con salida limpia y sin explicaciones (system prompt orientado a solo SQL).
+- Migración y prototipado de consultas: dado un esquema nuevo, el modelo produce consultas analíticas iniciales que el equipo de datos puede revisar y optimizar, reduciendo el tiempo de arranque en proyectos de analítica.
+- Despliegue en GPU de consumo: gracias a los 3B parámetros activos y a las cuantizaciones GGUF Q4_K_M/Q5_K_M, puede ejecutarse en estaciones de trabajo con GPU de gama alta para entornos de desarrollo y pruebas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion live-SQLite con decodificacion greedy (temperature=0.0, enable_thinking=False), ejecutando cada consulta contra bases SQLite reales:
+Evaluación con decodificación greedy (`temperature=0.0`, `enable_thinking=False`) y ejecución real en SQLite comparando result sets:
 
-| Suite | Consultas | Precision de ejecucion | SQL crudo ejecutable | Tokens medios |
+| Suite | Consultas | Exec accuracy | SQL crudo ejecutable | Tokens medios |
 |---|---:|---:|---:|---:|
-| Suite de test original PrismSQL | 1.000 | 81,90% (+0,80 pts vs base) | 100,0% | 26,4 |
-| OOD PrismSQL-Hard (analitico) | 717 | 88,28% | 100,0% | 106,4 |
-| Macro-media de 2 suites | 1.717 | 85,09% | 100,0% | — |
+| PrismSQL test suite original | 1.000 | 81,90% (+0,80 vs base) | 100,0% | 26,4 |
+| PrismSQL-Hard (OOD) | 717 | 88,28% | 100,0% | 106,4 |
+| Media macro 2 suites | 1.717 | 85,09% | 100,0% | — |
 
-Desglose por categoria en PrismSQL-Hard (717 consultas OOD):
+Desglose por categoría en PrismSQL-Hard (717 consultas OOD):
 
-| Categoria | Precision de ejecucion |
+| Categoría | Exec accuracy |
 |---|---:|
 | multiple_joins (160) | 97,50% |
 | set_operations (68) | 91,18% |
@@ -69,43 +68,46 @@ Desglose por categoria en PrismSQL-Hard (717 consultas OOD):
 | window_functions (122) | 83,61% |
 | complex_aggregation (118) | 82,20% |
 
-Comparativa citada en la model card: supera a PrismSQL-9B-v2 (77,68% en PrismSQL-Hard) en +10,60 puntos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Baselines verificados en PrismSQL-Hard según `leaderboard.json` citado en la model card: GPT-OSS-120B 92,61%, Qwen3.8-27B 91,91%, Gemma-4-31B-IT 91,49%, Qwen3.6-35B-A3B 90,38%, DeepSeek-V3.2 89,68%. El modelo base Qwen3.6-35B-A3B obtiene 81,10% en la suite original, frente al 81,90% de este fine-tune.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 72 GB para los pesos completos (tamano del repo: 71,9 GB), mas overhead de activaciones y KV cache; requiere multiples GPU o GPU de gran memoria.
-- Cuantizaciones GGUF Q4_K_M y Q5_K_M disponibles en flintglass/PrismSQL-35B-A3B-v2-GGUF, que reducen sustancialmente el requisito de VRAM (el valor exacto no se detalla en la informacion disponible).
-- GPU recomendadas para bf16: A100 80GB, H100 80GB o configuraciones multi-GPU; para cuantizaciones GGUF, GPU consumer de gama alta con VRAM suficiente segun la cuantizacion.
-- Al ser un MoE con unos 3B parametros activos, el throughput de decodificacion es de clase 3B, lo que favorece el despliegue en entornos con recursos limitados frente a un modelo denso de 36B.
-- Opciones de despliegue: transformers (soporte nativo, AutoModelForImageTextToText), llama.cpp/Ollama mediante los GGUF publicados; vLLM y TGI no se mencionan explicitamente en la informacion disponible.
-- Latencia y throughput exactos: no disponibles.
+- VRAM estimada en bfloat16: el repositorio ocupa 71,9 GB, por lo que la inferencia completa requiere aproximadamente 72 GB de VRAM (no cabe en una sola GPU de consumo).
+- GPU recomendadas para bfloat16: A100 80 GB, H100 80 GB, o configuraciones multi-GPU con device_map="auto".
+- Cuantizaciones GGUF Q4_K_M y Q5_K_M disponibles en flintglass/PrismSQL-35B-A3B-v2-GGUF para reducir requisitos de VRAM y permitir despliegue en GPU de consumo de gama alta (no se especifican cifras exactas de VRAM por cuantización en la información disponible).
+- Opciones de despliegue: transformers (carga con AutoModelForImageTextToText), llama.cpp/Ollama vía GGUF, y endpoints compatibles (tag endpoints_compatible). No se documenta soporte explícito de vLLM o TGI.
+- Latencia y throughput: no disponible. La model card destaca velocidad de decodificación de clase 3B activos, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision text-to-SQL | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PrismSQL-35B-A3B-v2 | 35,95B totales / ~3B activos | no disponible | 85,09% macro (1.717 consultas); 88,28% PrismSQL-Hard | Apache-2.0 | Hugging Face (safetensors + GGUF) |
-| PrismSQL-9B-v2 | no disponible (9B nominal) | no disponible | 77,68% en PrismSQL-Hard | no disponible | Hugging Face (citado en la model card) |
-| Qwen/Qwen3.6-35B-A3B (base) | 35,95B totales / ~3B activos | no disponible | 81,10% en suite original PrismSQL | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | PrismSQL-Hard (exec acc) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| PrismSQL-35B-A3B-v2 | 35,95B totales / ~3B activos | no disponible | 88,28% | Apache-2.0 | Hugging Face (safetensors + GGUF) |
+| PrismSQL-9B-v2 | ~9B | no disponible | 77,68% | no disponible | Hugging Face |
+| Qwen3.6-35B-A3B (base) | 35,95B totales / ~3B activos | no disponible | 90,38% | no disponible | Hugging Face |
+| Qwen3.8-27B | ~27B | no disponible | 91,91% | no disponible | no disponible |
+| GPT-OSS-120B | ~120B | no disponible | 92,61% | no disponible | no disponible |
+| DeepSeek-V3.2 | no disponible | no disponible | 89,68% | no disponible | no disponible |
 
-No se dispone de datos de otros modelos text-to-SQL comparables en la informacion proporcionada.
+Nota: las cifras de PrismSQL-Hard proceden del `leaderboard.json` citado en la model card; el modelo base Qwen3.6-35B-A3B obtiene 90,38% en PrismSQL-Hard pero 81,10% en la suite original, mientras que este fine-tune logra 88,28% y 81,90% respectivamente. El fine-tune mejora la suite original pero rinde por debajo del base en PrismSQL-Hard según esos datos.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en SQLite: no se documenta soporte para otros dialectos SQL (PostgreSQL, MySQL, etc.).
-- Solo soporta ingles segun la metadata del modelo; las preguntas en otros idiomas pueden degradar la calidad.
-- La longitud de contexto no esta documentada, lo que dificulta planificar el uso con esquemas de base de datos muy grandes.
-- Riesgo de alucinacion en esquemas desconocidos o preguntas ambiguas; aunque el SQL crudo es ejecutable en el 100,0% de los casos evaluados, la correccion semantica no es total (81,90% en la suite original).
-- Rendimiento inferior en categorias como complex_aggregation (82,20%) y window_functions (83,61%) frente a joins multiples (97,50%).
-- El modelo esta disenado para generar solo SQL; no se documentan capacidades de explicacion, tool calling ni razonamiento agente.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene verificar las condiciones del modelo base Qwen3.6-35B-A3B y de las cuantizaciones GGUF.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validacion por la comunidad es practicamente nula.
+- El split de test de PrismSQL-Hard comparte el pipeline generador sintético con el split de entrenamiento (esquemas y consultas disjuntos, pero no OOD humano independiente); las cifras de PrismSQL-Hard no deben interpretarse como generalización a consultas humanas reales.
+- El modelo solo soporta inglés (`language: en`); no se documenta soporte multilingüe.
+- Especializado exclusivamente en SQLite; no se documenta soporte de otros dialectos (PostgreSQL, MySQL, etc.).
+- Riesgo de alucinación de tablas o columnas inexistentes en el esquema, aunque el 100% de SQL crudo ejecutable en las suites evaluadas reduce el riesgo de sintaxis inválida.
+- Rendimiento inferior al modelo base en PrismSQL-Hard (88,28% vs 90,38%), lo que sugiere un posible trade-off entre la suite original y la suite Hard.
+- No se documenta longitud de contexto máxima; el uso con esquemas muy grandes puede superar la ventana disponible.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda validar el modelo en el dominio propio antes de producción, dado el carácter sintético del corpus de evaluación.
+- No se documenta soporte de tool calling ni de razonamiento agéntico multi-paso, pese a la arquitectura base multimodal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/PrismSQL-35B-A3B-v2
-- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismSQL-Hard-Corpus
 - Cuantizaciones GGUF: https://huggingface.co/flintglass/PrismSQL-35B-A3B-v2-GGUF
-- Modelo hermano PrismCode-35B-A3B-v2: https://huggingface.co/flintglass/PrismCode-35B-A3B-v2
-- Coleccion Flintglass Prism Open-Source Agent & RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismSQL-Hard-Corpus
+- Dataset complementario: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Modelo hermano (código): https://huggingface.co/flintglass/PrismCode-35B-A3B-v2
+- Colección Flintglass Prism: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11

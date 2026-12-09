@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini-atlas-exl3-9g-fp8-ingine es una distribucion cuantizada del modelo base Inkling-2-Mini, un transformer de tipo mezcla de expertos (MoE) de 31.000 millones de parametros, publicada por Atlas3D. El paquete combina pesos densos preempaquetados en FP8 con pesos MoE cuantizados en EXL3 a 2 bits, todo en formato safetensors nativo del motor `atlas-ingine`. El objetivo es reducir el peso en disco a unos 8,97 GB (9,63 GB con el drafter especulativo DSpark) manteniendo, segun el autor, paridad numerica bit a bit con el empaquetado FP8 en tiempo de ejecucion.
+Inkling-2-Mini en su variante Atlas EXL3 + FP8 es una distribucion cuantizada del modelo MoE Inkling-2-Mini (31B parametros totales, segun la model card) empaquetada por Atlas3D en el formato nativo de safetensors de su motor `atlas-ingine`. El checkpoint combina pesos densos pre-empaquetados en FP8 con pesos MoE cuantizados a 2 bits mediante EXL3, reduciendo el peso en disco a 8,967 GB de safetensors de texto (9,633 GB incluyendo el drafter especulativo DSpark), lo que permite ejecutar un modelo de 31B MoE en GPUs de consumo de 12-24 GB.
 
-La relevancia de esta ficha esta en su enfoque de despliegue: permite ejecutar un modelo MoE de 31B con una ventana de contexto de 1.048.576 tokens en GPUs de consumo de 12 GB a 24 GB, apoyandose en cache KV cuantizada en Q4_0, streaming por paginas en tres niveles y tiering de expertos por DMA-LRU. Es, por tanto, una pieza pensada para inferencia local de contexto largo mas que para entrenamiento o ajuste fino.
+La propuesta central es el desacoplamiento entre el tamano nominal del modelo y el hardware necesario: el motor `atlas-ingine` aporta cache KV global en Q4_0 (`--kv-q4`), streaming paginado en tres niveles (`--kv-paged`) y tiering de expertos por DMA-LRU (`--atlas-6g`), lo que habilita una ventana de contexto de 1.048.576 tokens incluso en configuraciones de 6 GB de VRAM. El autor reporta paridad numerica bit a bit (divergencia KL de 0,000000 y coincidencia top-1 de 129/129 tokens) frente al empaquetado FP8 en tiempo de ejecucion desde BF16.
 
-El modelo se publica bajo licencia Apache 2.0 y depende de una rama concreta del motor `atlas-ingine` (`feat/kvq4-elastic-9g`, commit `a3513b6` o posterior). No se dispone de informacion sobre el pipeline, los idiomas soportados ni los datos de entrenamiento del modelo base en la informacion proporcionada.
+Es relevante ahora porque demuestra un pipeline reproducible de cuantizacion extrema (FP8 denso + EXL3 2-bit para MoE) con verificacion criptografica (SHA256SUMS por fichero) y recibos de ejecucion, algo poco habitual en checkpoints cuantizados de la comunidad. La licencia Apache-2.0 y la integracion con las "Plato's Keys" de Omni by Atlas lo orientan a despliegues multimodales de bajo coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), segun tags y model card |
-| Parametros totales | 16.956.401.920 (16,96 B, dato real de safetensors); la model card declara 31B MoE |
+| Arquitectura | Transformer MoE (mezcla de expertos), segun tags del repo |
+| Parametros totales | 16.956.401.920 (dato real de safetensors); la model card declara 31B MoE |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | FP8 denso preempaquetado + EXL3 2-bit en expertos MoE; cache KV Q4_0 (`--kv-q4`) |
+| Longitud de contexto | 1.048.576 tokens (segun model card); ejemplo de ejecucion con `--max-ctx 262144` |
+| Tipos de cuantizacion | FP8 denso pre-empaquetado + EXL3 2-bit en expertos MoE; cache KV Q4_0 (`--kv-q4`) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (nativo `atlas-ingine`), 2 shards + `mtp.safetensors` (DSpark) |
-| Tamano en disco | 8,967 GB texto; 9,633 GB con DSpark |
-| Modelo base | Inkling-2-Mini |
-| Libreria / motor | `atlas-ingine` (rama `feat/kvq4-elastic-9g`, commit `a3513b6`+) |
-| Descargas / likes | 123 / 0 |
-| Fecha de creacion | 2026-11-24 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (nativo `atlas-ingine`), 2 shards de texto + `mtp.safetensors` (drafter DSpark) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el paquete como pesos MoE cuantizados de Inkling-2-Mini (31B MoE) en formato safetensors nativo de `atlas-ingine`. La cuantizacion combina dos esquemas: capas densas en FP8 preempaquetado en disco (eliminando el repacking BF16->FP8 en el arranque, con carga en caliente de 4,4 s en una RTX 3090) y expertos MoE en EXL3 a 2 bits. El autor afirma paridad numerica bit a bit con el empaquetado `--dense-fp8` en tiempo de ejecucion: divergencia KL de 0,000000 en media, p50, p95, maximo y prefill, con 129/129 coincidencias de token top-1, verificado en el job `job-1124005332-a6fa69` (exit 0, recibo `att-6822101c`).
+El checkpoint es una redistribucion cuantizada del modelo base Inkling-2-Mini, descrito en la model card como un MoE de 31B parametros. La innovacion de esta ficha no esta en el entrenamiento (no se documentan tokens de preentrenamiento, composicion del dataset ni fases de RLHF/DPO) sino en el empaquetado: los pesos densos se almacenan ya en FP8, eliminando el repacking BF16->FP8 en el arranque (4,4 s de carga en caliente sobre una RTX 3090), mientras que los expertos MoE se comprimen con EXL3 a 2 bits.
 
-El paquete incluye ademas un drafter especulativo DSpark (`mtp.safetensors`) para decodificacion especulativa, y se apoya en el motor para tres tecnicas de despliegue: cache KV global Q4_0, streaming de KV por paginas en tres niveles y tiering de expertos por DMA-LRU (`--atlas-6g`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
+El sistema se apoya en el motor `atlas-ingine` (rama `feat/kvq4-elastic-9g`, commit `a3513b6`), que implementa cache KV global cuantizada a Q4_0, streaming paginado en tres niveles para offload de KV y tiering de expertos por DMA-LRU con el perfil `--atlas-6g`. Incluye ademas un drafter de decodificacion especulativa (DSpark, fichero `mtp.safetensors`) con umbral configurable (`--spec-threshold 0.8`). La verificacion reportada compara el checkpoint pre-empaquetado contra el empaquetado en runtime y obtiene divergencia KL de 0,000000 en media, p50, p95, maximo y prefill, con 129/129 coincidencias top-1.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredadas del modelo base Inkling-2-Mini.
-- Contexto largo: ventana de 1.048.576 tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
-- Decodificacion especulativa mediante el drafter DSpark incluido, con umbral configurable (`--spec-threshold`).
-- Integracion con generadores externos (video, audio, imagen y musica) a traves de los adaptadores ligeros Plato's Keys de Atlas, sin cargar el codificador de texto de difusion en VRAM.
-- Despliegue en hardware de 6 GB a 24 GB gracias al tiering de expertos y al streaming de KV.
+- Generacion de texto y razonamiento de proposito general heredados del modelo base Inkling-2-Mini (no se detallan capacidades especificas en la informacion disponible).
+- Procesamiento de contexto ultralargo: ventana declarada de 1.048.576 tokens, con ejemplos de ejecucion a 262.144 tokens.
+- Decodificacion especulativa integrada mediante el drafter DSpark (`--spec`), orientada a reducir latencia en generacion autoregresiva.
+- Actuacion como "cerebro" orquestador para generadores externos de video, audio, imagen y musica a traves de las Plato's Keys de Omni by Atlas (MiniMax-H3, FLUX.2/FLUX.1, Krea-2, YuE2, Qwen-Image, Z-Image, MOSS-Image, P-Image-OSS).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio nativos: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio nativas: no disponible; el acceso multimodal se realiza delegando en generadores externos.
 
 ## Casos de uso
 
-- Analisis de repositorios y documentacion extensa: con 1M tokens de contexto, el modelo puede ingerir un arbol de codigo completo o un corpus de documentacion tecnica en una sola pasada y responder preguntas cruzadas sin trocear el material.
-- Asistentes de codigo en local: el paquete de 8,97 GB cabe en GPUs de consumo de 12-24 GB, lo que permite ejecutar un MoE de 31B en estaciones de trabajo sin GPU de datacenter; util para autocompletado y refactorizacion con datos que no deben salir de la maquina.
-- Procesamiento de expedientes y contratos largos: la ventana de 1M tokens permite resumir o extraer clausulas de expedientes completos en una sola llamada, con cache KV Q4_0 para reducir la VRAM del contexto.
-- Generacion multimodal orquestada: usar este modelo como "cerebro" que redacta prompts y dirige generadores externos (MiniMax-H3, FLUX.2, Krea-2, YuE2) mediante Plato's Keys, sin cargar el text encoder de difusion en VRAM.
-- Despliegue en hardware limitado: con `--atlas-6g` y `--kv-paged`, el modelo puede servirse en GPUs de 6-12 GB, habilitando prototipos y demos en portatiles con GPU discreta.
-- Investigacion sobre cuantizacion: el paquete sirve como referencia reproducible de paridad numerica FP8/EXL3 con verificacion SHA256SUMS y recibos de job, util para validar pipelines de cuantizacion propios.
-- Servicio de inferencia con decodificacion especulativa: el drafter DSpark y el umbral `--spec-threshold 0.8` permiten reducir la latencia por token en cargas interactivas.
+- Analisis de repositorios y documentacion extensa: con 1.048.576 tokens de contexto, el modelo puede ingerir arboles de codigo completos o corpus documentales y responder preguntas cruzadas sin chunking, apoyandose en el streaming paginado de KV para no agotar VRAM.
+- Orquestacion multimodal de bajo coste: usar el modelo como planificador que traduce instrucciones en lenguaje natural a llamadas a las Plato's Keys (por ejemplo, generar un clip con MiniMax-H3 o una imagen con FLUX.2) sin cargar en VRAM el text encoder de difusion de 27-45 GB.
+- Despliegue en estaciones de trabajo con GPU de consumo: el footprint de 8,967 GB permite servir el modelo en tarjetas de 12 GB (RTX 3060 12 GB, RTX 4070) y 24 GB (RTX 3090, RTX 4090), habilitando prototipado local de un MoE de 31B.
+- Procesamiento por lotes de documentos largos en servidores modestos: con `--atlas-6g` y tiering de expertos, se puede ejecutar resumen y extraccion sobre contratos, informes o expedientes de cientos de miles de tokens en GPUs de 6-8 GB.
+- Investigacion en cuantizacion y paridad numerica: el checkpoint sirve como referencia reproducible (SHA256SUMS, recibo `att-6822101c`, job `job-1124005332-a6fa69`) para estudiar el impacto de EXL3 2-bit y FP8 denso sobre la calidad de un MoE.
+- Evaluacion de decodificacion especulativa: el drafter DSpark y el umbral `--spec-threshold` permiten medir ganancias de throughput en distintas cargas sin reentrenar el modelo.
+- Pipelines de generacion asistida en local con requisitos de licencia permisiva: al ser Apache-2.0, puede integrarse en productos comerciales sin las restricciones de licencias comunitarias tipo Llama.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento verificable es la paridad numerica declarada por el autor: divergencia KL de 0,000000 y 129/129 coincidencias top-1 frente al empaquetado FP8 en tiempo de ejecucion, ademas de una carga en caliente de 4,4 s en RTX 3090.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento reportada es operativa: carga en caliente de 4,4 s en una RTX 3090 y paridad numerica de 0,000000 de divergencia KL frente al empaquetado FP8 en runtime.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete ocupa 8,97 GB en disco (9,63 GB con DSpark); en ejecucion, el autor indica un rango de 6 GB a 24 GB de VRAM segun configuracion.
-- GPUs de consumo: RTX 3090 validada para carga en caliente (4,4 s); el rango declarado de 12-24 GB cubre RTX 3060 12 GB, RTX 4070 Ti, RTX 4080 y RTX 4090.
-- GPUs de datacenter: A100 y H100 son compatibles por VRAM, aunque no se documentan mediciones en la informacion disponible.
-- Configuracion minima: `--atlas-6g` con tiering DMA-LRU de expertos para GPUs de 6 GB.
-- Motor de despliegue: exclusivamente `atlas-ingine` (rama `feat/kvq4-elastic-9g`, commit `a3513b6`+), compilado con CMake y Ninja. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Contexto y memoria: `--kv-q4` (cache KV Q4_0) y `--kv-paged` (streaming en tres niveles) para sostener ventanas largas; el ejemplo de la model card usa `--max-ctx 262144`.
-- Latencia y throughput: no disponibles, salvo el tiempo de carga en caliente citado.
+- VRAM estimada para inferencia: el checkpoint ocupa 8,967 GB en disco (9,633 GB con drafter); con cache KV Q4_0 y contexto moderado, el autor indica compatibilidad con GPUs de 12-24 GB. El perfil `--atlas-6g` apunta a configuraciones desde 6 GB mediante tiering de expertos y streaming de KV.
+- GPUs recomendadas: RTX 3090 (verificada por el autor para carga en caliente), RTX 4090, y por capacidad de VRAM tambien A100 y H100 para despliegues de mayor concurrencia o contexto completo.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4070, RTX 3090 y RTX 4090, con contexto reducido o tiering activado.
+- Opciones de despliegue: exclusivamente el motor `atlas-ingine` (binario `ingine-serve`) en la rama `feat/kvq4-elastic-9g` o posterior; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; solo se reporta el tiempo de carga en caliente (4,4 s en RTX 3090).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa. Como referencia estructural, el propio modelo base Inkling-2-Mini (31B MoE) seria el punto de comparacion natural en precision completa, pero no se dispone de sus especificaciones ni resultados.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor |
+|---|---|---|---|---|---|
+| Inkling-2-Mini Atlas EXL3 9g (este) | 16,96B reales (31B MoE declarados) | 1.048.576 | FP8 denso + EXL3 2-bit + KV Q4_0 | Apache-2.0 | atlas-ingine |
+| Inkling-2-Mini base | 31B MoE (declarado) | no disponible | BF16 | no disponible | no disponible |
+| Otras variantes de la coleccion Atlas 3D (6 GB a 96 GB) | misma base | misma base | distintas combinaciones de cuantizacion | Apache-2.0 | atlas-ingine |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base ni de las restantes variantes de la coleccion en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del motor: requiere `atlas-ingine` en una rama concreta (`feat/kvq4-elastic-9g`, commit `a3513b6` o posterior); no es cargable en vLLM, llama.cpp, Ollama ni transformers estandar.
-- Discrepancia de parametros: los safetensors suman 16,96 B de parametros, mientras la model card declara 31B MoE; conviene verificar el conteo real antes de dimensionar el despliegue.
-- Cuantizacion agresiva: los expertos MoE en EXL3 a 2 bits pueden degradar calidad en tareas sensibles; la paridad declarada es frente al empaquetado FP8, no frente al modelo en BF16.
-- Contexto largo costoso: aunque se anuncia 1M de tokens, sostenerlo requiere cache KV Q4_0 y streaming por paginas; la calidad en ventanas extremas no esta documentada.
-- Idiomas no declarados: se desconoce el soporte multilingue real y el comportamiento en castellano.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad ni de sesgos; debe validarse antes de uso en produccion.
-- Procedencia: el modelo tiene 0 likes y 123 descargas, y el autor no publica resultados de benchmarks independientes; tratar las afirmaciones de la model card como no auditadas externamente.
-- Licencia Apache 2.0: permite uso comercial, pero las dependencias del motor y los adaptadores Plato's Keys deben revisarse por separado.
-- Integridad: verificar siempre `SHA256SUMS` tras la descarga, tal como indica el autor.
+- Dependencia total del motor `atlas-ingine`: el formato safetensors es nativo de esa libreria y no es cargable por vLLM, llama.cpp, Ollama ni transformers estandar, lo que limita la portabilidad.
+- La rama requerida (`feat/kvq4-elastic-9g`, commit `a3513b6`) no esta fusionada en `main` en el momento de la publicacion, con el riesgo de inestabilidad y cambios de API.
+- Discrepancia entre los parametros reales del checkpoint (16,96B) y los declarados en la model card (31B MoE): conviene verificar la configuracion antes de dimensionar infraestructura.
+- La cuantizacion EXL3 a 2 bits en expertos MoE puede degradar la calidad en tareas de razonamiento o codigo; el autor solo verifica paridad frente al empaquetado FP8 en runtime, no frente al modelo en BF16.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad ni de tasas de alucinacion.
+- Idiomas soportados no declarados: no hay garantia de cobertura multilingue mas alla del ingles.
+- Ausencia de benchmarks publicos (MMLU, HumanEval, GSM8K) impide validar el rendimiento frente a alternativas.
+- Repositorio con 130 descargas y 0 likes: ecosistema muy pequeno, con escasa validacion independiente y soporte comunitario limitado.
+- Aunque la licencia es Apache-2.0, el uso comercial debe verificar la licencia del modelo base Inkling-2-Mini, no incluida en la informacion disponible.
+- El contexto de 1.048.576 tokens depende de configuraciones especificas de KV y tiering; en GPUs de 12 GB el contexto practico sera muy inferior al nominal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-exl3-9g-fp8-ingine
 - Coleccion Atlas 3D Inkling-2-Mini (6 GB a 96 GB): https://huggingface.co/collections/Atlas3D/inkling-2-mini-atlas-3d-6-gb-to-96-gb-6b054702b9c8001bb2b06675
 - Repositorio del motor atlas-ingine: https://github.com/Atlas3DSS/atlas-ingine
-- Adaptadores Plato's Keys: https://huggingface.co/Atlas3D/Inkling-2-Mini-Omni-Platos-Keys
+- Repositorio de Plato's Keys: https://huggingface.co/Atlas3D/Inkling-2-Mini-Omni-Platos-Keys
 - Coleccion Omni by Atlas: https://huggingface.co/collections/Atlas3D/omni-by-atlas-6b09daccd0f65e23233163b3
+- Preguntas abiertas y prior art: https://nulspec.com/questions/

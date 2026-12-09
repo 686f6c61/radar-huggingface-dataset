@@ -2,107 +2,109 @@
 
 ## Resumen
 
-RusMind 4.5.2 Momentum es un modelo de lenguaje especializado en ruso e ingles, desarrollado por DICPlay como parte de su linea "Nacional de IA" RusMind. Se trata de un fine-tune del modelo base google/gemma-4-E2B-it, distribuido en formato GGUF y orientado a inferencia local ("on-device") sin conexion a internet, en portatiles, PC convencionales y telefonos. Su propuesta central es ofrecer un modelo ligero (4,6 mil millones de parametros totales, unos 2 mil millones activos durante la generacion) con un rendimiento competitivo en tareas en ruso, segun el benchmark independiente MERA v2.
+RusMind 4.5.2 Momentum es un modelo de lenguaje ligero especializado en ruso e ingles, desarrollado por DICPlay dentro de su familia RusMind de "IA nacional" rusa. Se distribuye principalmente en formato GGUF para ejecucion en dispositivo (on-device), sin conexion a internet, en portatiles, ordenadores de sobremesa y telefonos moviles. El modelo parte de google/gemma-4-E2B-it y ha sido ajustado para tareas en ruso, con enfasis declarado en cultura y regiones de Rusia, razonamiento, humor y comprension de matices linguisticos.
 
-El modelo se posiciona como una alternativa eficiente para despliegue offline en dispositivos modestos, con enfasis en cultura y regiones de Rusia, tareas centradas en el ser humano, razonamiento, humor y comprension de matices linguisticos del ruso. La version 4.5.2 incorpora mejoras en logica, adivinanzas, palabras con significados opuestos, cumplimiento de restricciones creativas (numero de parrafos o palabras) y precision historica.
+La arquitectura es de tipo Mixture of Experts (MoE) heredada de la base Gemma 4 E2B: cuenta con aproximadamente 4.650 millones de parametros totales, de los cuales solo unos 2.000 millones se activan por token, lo que explica su vocacion de inferencia rapida en hardware modesto. El repositorio ocupa 9,3 GB e incluye pesos cuantizados en GGUF compatibles con llama.cpp, LM Studio y Ollama.
 
-La relevancia actual radica en su enfoque de eficiencia extrema: segun la model card, supera en el ranking MERA v2 a modelos con 4 a 12 veces mas parametros activos, incluyendo T-lite de T-Bank, Gemma 4 E4B de Google, Qwen3.5-9B de Alibaba y A-Vibe de Avito. No obstante, el autor ya recomienda migrar a la version 4.7 Momentum, sucesora de esta ficha.
+El modelo es relevante en el ecosistema rusoparlante porque, segun la model card, compite en el benchmark independiente MERA v2 con modelos de mayor tamano (T-lite de T-Bank, Gemma 4 E4B de Google, Qwen3.5-9B de Alibaba, A-Vibe de Avito), situandose primero en cultura y regiones de Rusia y en tareas centradas en el ser humano dentro de la categoria de hasta 5.000 millones de parametros. Su licencia es propietaria (rusmind-license), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de google/gemma-4-E2B-it, presumiblemente con mezcla de expertos segun el recuento de parametros activos) |
+| Arquitectura | Mixture of Experts (MoE) derivada de Gemma 4 E2B |
 | Parametros totales | 4.647.450.147 |
-| Parametros activos | Aproximadamente 2 mil millones (segun model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Parametros activos | ~2.000 millones (segun model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones no detalladas en la informacion disponible) |
 | Idiomas soportados | Ruso (ru), ingles (en) |
-| Licencia | rusmind-license (licencia propia, marcada como "other") |
-| Formato de pesos | GGUF (libreria llama.cpp) |
+| Licencia | rusmind-license (propietaria, marcada como "other") |
+| Formato de pesos | GGUF |
+| Modelo base | google/gemma-4-E2B-it |
+| Tamano del repositorio | 9,3 GB |
+| Descargas | 1.260 |
+| Libreria | gguf (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B-it, un modelo de la familia Gemma 4 con arquitectura de mezcla de expertos (MoE), segun se deduce del desajuste entre parametros totales (4,6 mil millones) y parametros activos (unos 2 mil millones). DICPlay realiza un fine-tune sobre esta base para especializarlo en ruso, con enfasis en cultura y regiones de Rusia, comprension de personas, razonamiento y generacion creativa con restricciones.
+El modelo emplea una arquitectura Mixture of Experts con 4.650 millones de parametros totales y aproximadamente 2.000 millones activos por token, heredada del diseno de Gemma 4 E2B de Google. Esta configuracion permite que la inferencia sea considerablemente mas barata que la de un modelo denso del mismo tamano total, lo que habilita su ejecucion en CPU, en navegador y en telefonos moviles. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone de informacion detallada sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona mejoras especificas en la version 4.5.2: mayor capacidad en logica, adivinanzas, humor, palabras con significados opuestos, cumplimiento de requisitos de longitud en tareas creativas y precision en datos historicos, lo que sugiere un ajuste fino supervisado orientado a estas habilidades. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El ajuste posterior sobre la base Gemma 4 E2B-it se ha orientado a mejorar tareas en ruso: la version 4.5.2 declara mejoras en logica, adivinanzas, humor, antonimos y en el cumplimiento de requisitos creativos de longitud (numero de parrafos, puntos o palabras), asi como mayor precision en preguntas historicas con deteccion de errores en el enunciado. No se especifican innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ruso e ingles.
-- Razonamiento logico, resolucion de adivinanzas y comprension de humor.
-- Manejo de palabras con significados opuestos y matices semanticos del ruso.
-- Cumplimiento de restricciones creativas de formato (numero de parrafos, puntos o palabras).
-- Precision en datos historicos, incluyendo correccion de errores en las preguntas.
-- Conocimiento de cultura y regiones de Rusia.
-- Tareas centradas en el ser humano (comprension de personas).
-- Ejecucion de instrucciones complejas y llamada a herramientas (tool calling), segun la model card.
-- Capacidades multilingues limitadas a ruso e ingles.
-- Inferencia local y offline en dispositivos de consumo.
+- Generacion de texto conversacional en ruso e ingles, con soporte multi-turno.
+- Razonamiento y resolucion de logicas, adivinanzas y tareas de sentido opuesto (antonimos).
+- Comprension de humor, personajes y matices culturales rusos.
+- Seguimiento de instrucciones complejas con restricciones de formato y longitud.
+- Tareas de cultura y geografia de Rusia, incluyendo historia y correccion de errores factuales en la pregunta.
+- Correccion ortografica y de puntuacion en ruso (puntuacion de 0,719 declarada en la model card).
+- Llamada a herramientas (tool calling o function calling), segun la model card.
+- Ejecucion on-device y offline, sin conexion a internet.
+- No se declaran capacidades de vision ni de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional offline en ruso: el modelo puede gestionar dialogos multi-turno en portatiles y telefonos sin conexion, adecuado para entornos con conectividad limitada o requisitos de privacidad.
-- Correccion ortografica y de puntuacion en ruso: segun la model card, obtiene 0,719 en la prueba de correccion de ortografia y puntuacion de MERA, lo que lo hace util para herramientas de edicion y revision de textos.
-- Generacion de contenido con restricciones de formato: redaccion de articulos, resumenes o publicaciones con numero exacto de parrafos o palabras, gracias a su capacidad de seguir requisitos de longitud.
-- Atencion al cliente automatizada en ruso: su comprension de cultura y regiones de Rusia y su capacidad de seguir instrucciones complejas lo hacen apto para respuestas contextualizadas en mercados rusoparlantes.
-- Educacion y divulgacion historica: responde preguntas sobre historia y corrige errores en las premisas, util para asistentes educativos.
-- Integracion en aplicaciones de escritorio y moviles: al distribuirse en GGUF y funcionar con llama.cpp, LM Studio u Ollama, puede embeberse en herramientas locales sin dependencia de la nube.
-- Generacion creativa y juegos de palabras: humor, adivinanzas y juegos linguisticos en ruso, aprovechables en chatbots de entretenimiento.
+- Asistentes conversacionales offline en ruso: el modelo puede desplegarse en un portatil o telefono mediante llama.cpp u Ollama, gestionando dialogos multi-turno sin conexion, util para entornos con conectividad limitada o requisitos de privacidad.
+- Correccion de textos en ruso: dado su rendimiento declarado en ortografia y puntuacion, encaja en herramientas de edicion y revision de documentos para redaccion profesional.
+- Educacion y tutoria en historia y cultura rusa: puede responder preguntas historicas, detectar errores en el enunciado y ofrecer explicaciones breves con fechas clave.
+- Generacion de contenido creativo con restricciones de formato: redaccion de textos con numero exacto de parrafos, puntos o palabras, aprovechando su ajuste en instrucciones de longitud.
+- Atencion al cliente en dispositivos de bajo consumo: al activar solo unos 2.000 millones de parametros por token, puede integrarse en terminales modestos para respuestas frecuentes en ruso.
+- Agentes ligeros con tool calling: su soporte declarado de llamada a funciones permite integrarlo en flujos de automatizacion que consulten APIs o bases de datos locales.
+- Prototipado rapido en investigacion: su formato GGUF y su tamano de 9,3 GB permiten experimentar en estaciones de trabajo sin GPU dedicada de gama alta.
 
 ## Benchmarks y rendimiento
 
-La model card no proporciona la puntuacion exacta de RusMind 4.5.2 Momentum en MERA v2, pero si referencias comparativas: afirma que supera en el ranking a modelos de 4 a 12 veces mas parametros activos, y que es numero 1 en cultura y regiones de Rusia y en tareas centradas en el ser humano entre modelos de hasta 5 mil millones de parametros. Los datos numericos concretos que aparecen en la model card corresponden a otras versiones de la familia (4.7), no a 4.5.2.
+La model card no publica resultados numericos especificos del modelo 4.5.2 Momentum en MERA v2; las cifras citadas corresponden a otros miembros de la familia (Vspyshka 4.7 con 0,191, Sokol 4.7 con 0,279). Para Momentum solo se declaran posiciones relativas (primero en cultura y regiones de Rusia y en tareas centradas en el ser humano dentro de la categoria de hasta 5.000 millones de parametros).
 
 | Benchmark | RusMind 4.5.2 Momentum | Notas |
 |---|---|---|
-| MERA v2 (global) | No disponible (supera a A-Vibe 8B y Zero-Mistral-Small 24B, segun el autor) | Datos no verificables en la informacion disponible |
-| MERA v2 (cultura y regiones de Rusia) | No disponible (numero 1 hasta 5B) | Segun el autor |
-| MERA v2 (tareas centradas en el ser humano) | No disponible (numero 1 hasta 5B) | Segun el autor |
-| Correccion ortografica y de puntuacion | 0,719 (dato de la familia 4.7, no confirmado para 4.5.2) | Cifra citada en la model card para otra version |
+| MERA v2 (puntuacion global) | no disponible | Solo se declara posicion relativa por categoria |
+| Cultura y regiones de Rusia | primero hasta 5.000 M | Segun model card |
+| Tareas centradas en el ser humano | primero hasta 5.000 M | Segun model card |
+| Correccion ortografica y de puntuacion | 0,719 | Dato declarado en la model card |
 
-No se han publicado resultados de benchmarks detallados y verificables para esta version concreta en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al distribuirse en GGUF y tener 4,6 mil millones de parametros totales, una cuantizacion Q4_K_M ocuparia aproximadamente 2,5-3 GB; Q8_0 rondaria los 5 GB; FP16 requeriria unos 9,3 GB (coincide con el tamano del repo).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor velocidad y precision.
-- Cabe en GPU de consumo: si, en modelos como RTX 3060 (12 GB), RTX 4060 (8 GB) o incluso GPUs integradas con suficiente memoria compartida en cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama y cualquier runtime compatible con GGUF; la model card menciona compatibilidad con endpoints.
-- Latencia y throughput: no disponibles; la model card destaca que "vuela" en navegador y telefono, sin cifras concretas.
+- VRAM estimada: no disponible de forma oficial; para un modelo MoE de 4.650 millones de parametros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 3 a 4 GB, pero este dato no esta confirmado por el autor.
+- GPU recomendadas: no especificadas; el modelo esta disenado para ejecucion en CPU (llama.cpp) y en dispositivos moviles.
+- Cabe en GPU de consumo: previsiblemente si, en tarjetas con 6-8 GB de VRAM o mas, aunque el fabricante no lo confirma.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama, y endpoints compatibles (tag endpoints_compatible).
+- Latencia y throughput: no disponibles; la model card afirma que "vuela" en navegador y telefono gracias a los ~2.000 millones de parametros activos, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento MERA v2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MERA v2 | Licencia | Formato |
 |---|---|---|---|---|---|
-| RusMind 4.5.2 Momentum | 4,6B totales / ~2B activos | No disponible | No disponible (supera a A-Vibe 8B y Zero-Mistral-Small 24B segun el autor) | rusmind-license | GGUF en Hugging Face |
-| T-lite (T-Bank) | ~8B | No disponible | 0,130 (dato de la familia 4.7, no de 4.5.2) | No disponible | No disponible en la informacion |
-| Gemma 4 E4B (Google) | ~8B | No disponible | 0,170 (dato de la familia 4.7) | No disponible | No disponible en la informacion |
-| Qwen3.5-9B (Alibaba) | ~9B | No disponible | 0,186 (dato de la familia 4.7) | No disponible | No disponible en la informacion |
-| A-Vibe (Avito) | ~8B | No disponible | No disponible | No disponible | No disponible en la informacion |
+| RusMind 4.5.2 Momentum | 4.650 M totales / ~2.000 M activos | no disponible | no disponible (top en subcategorias hasta 5.000 M) | rusmind-license (propietaria) | GGUF |
+| T-lite (T-Bank) | ~8.000 M | no disponible | 0,130 (segun model card de la familia) | no disponible | no disponible |
+| Gemma 4 E4B (Google) | ~8.000 M | no disponible | 0,170 (segun model card de la familia) | Gemma license | no disponible |
+| Qwen3.5-9B (Alibaba) | ~9.000 M | no disponible | 0,186 (segun model card de la familia) | no disponible | no disponible |
 
-Las cifras de MERA v2 de la tabla corresponden a comparaciones publicadas para la version 4.7 de la familia, no para 4.5.2; se incluyen como referencia contextual y no deben atribuirse a esta version.
+Las cifras de MERA v2 de los competidores proceden de la propia model card de DICPlay y corresponden a otros modelos de la familia RusMind, no al 4.5.2 Momentum; deben tomarse con cautela.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al estar especializado en cultura y regiones de Rusia, puede presentar sesgos culturales derivados de los datos de ajuste.
-- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; la model card no ofrece tasas de error ni mitigaciones especificas.
-- Limitaciones de contexto o idioma: solo ruso e ingles; la longitud de contexto no esta documentada, lo que dificulta planificar cargas de trabajo con documentos largos.
-- Restricciones de licencia: la licencia rusmind-license es propia y marcada como "other"; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial. El autor ofrece contacto para licencias de organizacion.
-- Caveat para produccion: el autor recomienda migrar a RusMind 4.7 Momentum, lo que sugiere que 4.5.2 es una version superada; ademas, las afirmaciones de rendimiento provienen de la propia model card y no se han verificado de forma independiente en la informacion disponible.
-- Al ser un fine-tune de Gemma 4, hereda las limitaciones del modelo base, no detalladas en la informacion proporcionada.
+- Sesgos conocidos: no documentados por el autor; al estar ajustado sobre datos rusos, puede reflejar sesgos culturales y geograficos de esa procedencia.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; la model card menciona correccion de errores historicos, pero no garantiza exactitud factual.
+- Limitaciones de contexto e idioma: solo se declaran ruso e ingles; la longitud de contexto no esta especificada, lo que dificulta planificar usos con documentos largos.
+- Licencia: rusmind-license es propietaria y marcada como "other"; el uso comercial requiere contactar con el autor para obtener licencia de organizacion.
+- Produccion: no hay benchmarks estandar publicados del modelo concreto, ni datos de latencia o throughput; conviene validar el rendimiento en el caso de uso antes de desplegarlo.
+- Versionado: la model card recomienda migrar a RusMind 4.7 Momentum, lo que sugiere que la 4.5.2 puede quedar sin soporte.
+- Modelo base: hereda las limitaciones de Gemma 4 E2B-it, incluida su politica de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DICPlay/RusMind-4.5.2-Momentum
-- Version sucesora recomendada (4.7 Momentum): https://huggingface.co/DICPlay/RusMind-4.7-Momentum
+- Hugging Face: https://huggingface.co/DICPlay/RusMind-4.5.2-Momentum
 - Demo y sitio oficial: https://rusmind.ru
-- Ranking MERA v2: https://mera.a-ai.ru/ru/text/leaderboard
+- Benchmark MERA v2: https://mera.a-ai.ru/ru/text/leaderboard
+- Version recomendada RusMind 4.7 Momentum: https://huggingface.co/DICPlay/RusMind-4.7-Momentum
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Linea RusMind (modelo Zernyshko): https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1
-- Linea RusMind (modelo Malysh 4.7): https://huggingface.co/DICPlay/RusMind-Malysh-4.7
-- Linea RusMind (modelo Vspyshka 4.7): https://huggingface.co/DICPlay/RusMind-Vspyshka-4.7
-- Linea RusMind (modelo Sokol 4.7): https://huggingface.co/DICPlay/RusMind-Sokol-4.7
-- Linea RusMind (modelo Znanie): https://huggingface.co/DICPlay/RusMind-Znanie
+- Familia RusMind (Zernyshko): https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1
+- Familia RusMind (Malysh): https://huggingface.co/DICPlay/RusMind-Malysh-4.7
+- Familia RusMind (Vspyshka): https://huggingface.co/DICPlay/RusMind-Vspyshka-4.7
+- Familia RusMind (Sokol): https://huggingface.co/DICPlay/RusMind-Sokol-4.7
+- Familia RusMind (Znanie): https://huggingface.co/DICPlay/RusMind-Znanie
 - Contacto del autor (Telegram): https://t.me/DanKirillin
-- Contacto del autor (MAX): https://max.ru/u/f9LHodD0cOIENg5eShucR-RyhC02ijx-XXjPGcPbjBRy6_KKvmdKIu9tdQU

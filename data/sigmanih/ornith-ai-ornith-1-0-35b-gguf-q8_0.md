@@ -2,93 +2,129 @@
 
 ## Resumen
 
-`sigmanih/ornith-ai-Ornith-1.0-35B-GGUF-Q8_0` es una cuantización GGUF de alta precisión (Q8_0) del modelo base `ornith-ai/Ornith-1.0-35B`, publicada por el usuario `sigmanih` a través de la herramienta Sigma Studio. El modelo está diseñado para tareas de generación de texto conversacional, investigación profunda y matemáticas multi-paso, y se distribuye específicamente para su uso con runtimes compatibles con GGUF, como llama.cpp. La arquitectura subyacente se identifica en la model card como `qwen35moe`, con una ventana de contexto de 262.144 tokens y un peso en disco de 34.37 GB para esta cuantización.
+Ornith-1.0-35B es un modelo de lenguaje de tipo causal (CausalLM) desarrollado por ornith-ai, publicado y distribuido en este repositorio por el usuario sigmanih a traves de su herramienta Sigma Studio. Se trata de un modelo de 34.660.610.688 parametros (aproximadamente 35B) orientado a generacion de texto conversacional, con una ventana de contexto de 32.768 tokens y capacidades declaradas de razonamiento multi-paso, matematicas y generacion de codigo.
 
-Según los datos de safetensors del repositorio, el modelo tiene 34.660.610.688 parámetros totales. La model card declara 35B de parámetros activos, aunque esta cifra resulta inconsistente con el total y no se aporta información adicional que permita confirmar la naturaleza MoE. El modelo es presentado por su autor como una opción de "inteligencia frontera", con resultados de benchmark obtenidos sobre un subconjunto de datasets, una circunstancia que debe tenerse en cuenta al interpretar sus puntuaciones.
+La relevancia de esta ficha concreta radica en que se distribuye en formato GGUF con cuantizacion Q8_0, lo que facilita su despliegue en entornos de inferencia locales y servidores con GPUs de gama alta o configuraciones multi-GPU. El modelo base es ornith-ai/Ornith-1.0-35B, y esta version es una conversion cuantizada del mismo, no un modelo entrenado desde cero por el publicador.
 
-## Especificaciones técnicas
+El modelo declara soporte para ingles e italiano, una licencia de tipo "other" (no estandar) y capacidades de modo "thinking" (razonamiento en cadena) frente a respuestas directas. Su publicacion incluye benchmarks internos medidos sobre subconjuntos reducidos de datasets, por lo que los resultados deben interpretarse con cautela y no son directamente comparables con evaluaciones de suite completa.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen35moe |
-| Parametros totales | 34.660.610.688 (34.66B) |
-| Parametros activos | no disponible (la model card indica 35B, inconsistente con el total) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q8_0 (este repo); también disponible Q4_K_M |
-| Idiomas soportados | Ingles, italiano |
-| Licencia | other (la insignia de la model card muestra Apache-2.0, pero la metadata declara other) |
-| Formato de pesos | GGUF (Q8_0) |
+| Arquitectura | Transformer causal (CausalLM) |
+| Parametros totales | 34.660.610.688 (~35B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q8_0 (GGUF); otras cuantizaciones no disponibles en este repo |
+| Idiomas soportados | Ingles (en), italiano (it) |
+| Licencia | other (no estandar; la model card muestra un badge Apache-2.0 que no coincide con el campo license: other) |
+| Formato de pesos | GGUF (Q8_0); el campo "Weight Format" de la model card aparece como "Sconosciuto/sconosciuta" |
+| Tamano del repo | 36,9 GB |
+| VRAM estimada (offload completo) | ~30,2 GB |
+| RAM estimada (CPU/hibrido) | ~28,3 GB |
+| Hardware recomendado | Multi-GPU (2x 24 GB o RTX 6000) o 64 GB de RAM de sistema |
 
 ## Arquitectura y entrenamiento
 
-El modelo se publica como una cuantización GGUF de un modelo base llamado `Ornith-1.0-35B`. La arquitectura reportada es `qwen35moe`, una variante de Mixture of Experts (MoE) inspirada en la familia Qwen con 35B de parámetros. La model card indica 40 capas de transformador y una dimensión oculta de 2048. No se proporcionan datos sobre el proceso de entrenamiento, el conjunto de datos utilizado, la cantidad de tokens consumidos ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documenta ninguna innovación técnica específica más allá de la cuantización Q8_0 y la integración con llama.cpp a través de Sigma Engine.
+La informacion disponible indica que el modelo base es un transformer causal de aproximadamente 35B parametros con una ventana de contexto de 32.768 tokens. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. Tampoco se especifica si emplea innovaciones como atencion lineal, decodificacion especulativa o arquitecturas hibridas.
 
-Dado que el modelo se distribuye en formato GGUF y se recomienda ejecutarlo con llama.cpp o Sigma Studio, la utilidad principal manifestada por el autor es la inferencia local eficiente sobre hardware de consumo, con soporte para descarga parcial de capas a GPU.
+La model card menciona un "modo thinking" con generacion de cadena de razonamiento (CoT) y un modo directo sin razonamiento, lo que sugiere que el modelo fue ajustado para soportar ambos regimenes de respuesta. Sin embargo, no se documenta el proceso de entrenamiento que habilita este comportamiento. El publicador de esta version (sigmanih) se limita a la conversion y publicacion en formato GGUF mediante su herramienta Sigma Studio, sin aportar informacion adicional sobre el entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés e italiano.
-- Soporte para investigacion profunda y problemas de matematicas multi-paso, segun el perfil de uso recomendado por el autor.
-- Capacidad de generacion de codigo: la model card reporta resultados en HumanEval (100% pass@1) y MBPP (78%) sobre un subconjunto de preguntas.
-- Razonamiento de sentido comun y conocimiento general: puntuaciones en HellaSwag (67%) y MMLU (64%) sobre subconjuntos reducidos.
-- Factualidad: TruthfulQA 89% en la muestra evaluada.
-- no se ha documentado soporte de tool calling / function calling, vision ni audio.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento multi-paso mediante modo "thinking" con trazas CoT estructuradas.
+- Respuesta directa sin razonamiento (modo "no-thinking") con menor latencia.
+- Generacion de codigo en Python, con resultados declarados en HumanEval y MBPP.
+- Resolucion de problemas matematicos de nivel escolar y de competicion (GSM8K, MATH).
+- Razonamiento cientifico y de conocimiento general (ARC-Challenge, MMLU, MMLU-Pro).
+- Tool calling y adherencia a protocolos de herramientas en entornos de agente (evaluado en sandbox).
+- Ejecucion autonoma de tareas multi-paso en escenarios de sistema de ficheros.
+- Capacidades multilingues limitadas a ingles e italiano.
 
 ## Casos de uso
 
-- Asistente tecnico bilingue: el modelo puede sostener conversaciones fluidas en ingles e italiano, lo que lo hace util para atencion al cliente en entornos europeos que requieran ambos idiomas. Su ventana de contexto de 262.144 tokens permite manejar historiales largos sin truncamientos frecuentes.
-- Investigacion documental: gracias a la ventana de contexto amplia, puede procesar extensos informes, articulos cientificos o legislacion, resumiendo o extrayendo informacion clave. Resulta adecuado para tareas de deep research, como indica el autor.
-- Generacion de codigo en entornos locales: los resultados en HumanEval y MBPP sugieren que puede asistir en la creacion de scripts Python, aunque el uso de herramientas externas no esta documentado. Puede integrarse en editores con llama.cpp para autocompletado o explicacion de fragmentos.
-- Resolucion de problemas matematicos: el perfil de uso recomendado incluye matematicas multi-paso y, en el subconjunto evaluado, GSM8K alcanza un 89%. Puede usarse como tutor generativo para explicar pasos intermedios o validar resultados.
-- Chat para entornos de investigacion sin conexion: al ser un GGUF cuantizado, se puede desplegar en maquinas sin acceso a servicios externos, lo que permite prototipar aplicaciones privadas o con requisitos de soberania de datos.
-- Analisis de sentimiento y clasificacion de textos en italiano: al estar entrenado o afinado para este idioma, puede utilizarse para tareas de NLP en contextos italianos, como analisis de opiniones o extraccion de entidades, siempre que las capacidades de instruction following sean suficientes para el caso concreto.
+- Asistencia conversacional multi-turno: el modelo puede mantener dialogos extensos gracias a su ventana de 32.768 tokens, adecuado para chatbots de atencion al cliente o asistentes internos en ingles e italiano.
+- Generacion de codigo en pipelines de desarrollo: con resultados declarados del 100% en HumanEval (sobre 7 preguntas) y 78% en MBPP (sobre 9), puede integrarse en herramientas de autocompletado o revision de codigo Python, aunque la muestra evaluada es muy reducida.
+- Razonamiento matematico asistido: su modo "thinking" permite descomponer problemas de varios pasos, util en herramientas educativas o de calculo verificable, con un 89% declarado en GSM8K sobre 9 preguntas.
+- Agentes autonomos con tool calling: la evaluacion en sandbox muestra un 78,3% de adherencia al protocolo de herramientas y un 50% de completitud de tareas, lo que lo hace viable para prototipos de agentes que operan sobre sistemas de ficheros, con supervision humana.
+- Analisis de documentacion tecnica en italiano e ingles: su soporte bilingue permite resumir, extraer y responder preguntas sobre documentacion en ambos idiomas.
+- Investigacion y prototipado en razonamiento: el modo CoT permite generar trazas de razonamiento auditables para experimentos academicos, aunque su rendimiento declarado en CoT es inferior al modo directo en la evaluacion interna.
+- Despliegue local en estaciones de trabajo con 64 GB de RAM o configuraciones multi-GPU: la cuantizacion Q8_0 permite ejecutar el modelo en entornos controlados sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluacion realizada con seed 42 y temperatura 0.0, sobre un subconjunto de cada dataset. El autor advierte que la puntuacion global no es comparable con una ejecucion completa de la suite. Los resultados se presentan en la siguiente tabla.
+Los siguientes resultados provienen de la model card del publicador y fueron medidos sobre subconjuntos reducidos de cada dataset (no sobre la suite completa), con temperatura 0,0 y semilla 42. No son directamente comparables con evaluaciones de suite completa.
 
-| Dataset | Correctos / Total | Exactitud (%) | Dominio |
+| Benchmark | Aciertos / Total | Precision | Estado declarado |
 |---|---|---|---|
-| ARC-Challenge | 9 / 9 | 100 | Razonamiento cientifico |
-| BIG-Bench Hard | 5 / 7 | 71 | Logica compleja |
-| GPQA | 2 / 9 | 22 | Razonamiento academico |
-| GSM8K | 8 / 9 | 89 | Matematicas escolares |
-| HellaSwag | 6 / 9 | 67 | Sentido comun |
-| HumanEval | 7 / 7 | 100 | Codigo Python (pass@1) |
-| MATH | 5 / 9 | 56 | Matematicas de competicion |
-| MBPP | 7 / 9 | 78 | Programacion Python |
-| MMLU | 9 / 14 | 64 | Conocimiento general |
-| MMLU-Pro | 6 / 9 | 67 | Razonamiento multi-paso |
-| TruthfulQA | 8 / 9 | 89 | Factualidad |
-| **Total** | **72 / 100** | **72** | **Promedio ponderado** |
+| ARC-Challenge | 9 / 9 | 100% | Superado |
+| BIG-Bench Hard | 5 / 7 | 71% | Superado |
+| GPQA | 2 / 9 | 22% | Bajo |
+| GSM8K | 8 / 9 | 89% | Superado |
+| HellaSwag | 6 / 9 | 67% | Aceptable |
+| HumanEval | 7 / 7 | 100% | Superado |
+| MATH | 5 / 9 | 56% | Aceptable |
+| MBPP | 7 / 9 | 78% | Superado |
+| MMLU | 9 / 14 | 64% | Aceptable |
+| MMLU-Pro | 6 / 9 | 67% | Aceptable |
+| TruthfulQA | 8 / 9 | 89% | Superado |
+| Total | 72 / 100 | 72% | - |
 
-Los benchmarks no se comparan con otros modelos en la informacion disponible, por lo que no hay datos de referencia alternativa.
+Comparativa de modos de razonamiento declarada:
+
+| Modo | Precision | Preguntas superadas | Perfil |
+|---|---|---|---|
+| No-Thinking (directo) | 80,7% | 46 / 57 | Latencia minima, sin tokens de razonamiento |
+| Deep Thinking (CoT) | 60,5% | 26 / 43 | Razonamiento multi-paso, delta de -20,2% |
+
+Evaluacion de agente en sandbox:
+
+| Metrica | Resultado |
+|---|---|
+| Adherencia al protocolo de herramientas | 78,3% (72/92 criterios) |
+| Completitud autonoma de tareas | 50,0% (4/8 escenarios) |
+| Contencion en sandbox | 100% conforme |
+| Eficiencia de ejecucion | 96 turnos (409,3 s) |
 
 ## Requisitos de hardware
 
-- Peso del archivo GGUF Q8_0: 34.37 GB. Para cargar el modelo completo en VRAM se estiman al menos 35 GB de memoria de video, mas la cache KV (que depende de la longitud de contexto), por lo que una GPU de 40 GB o superior es la opcion segura.
-- Con la cuantizacion Q4_K_M el peso se reduce aproximadamente a 20 GB, lo que permitiria ejecutarlo en GPUs de 24 GB como la RTX 4090 o la A100 40GB, dejando margen para cache KV.
-- La medicion del autor se realizo en una NVIDIA GeForce RTX 5070 Ti con 15.9 GB de VRAM y arrojo 37.1 tok/s de decodificacion en flujo individual y 156 tok/s de procesamiento de prompt. Esto sugiere que el modelo se ejecuto con descarga parcial a CPU, ya que el peso Q8_0 no cabe por completo en 15.9 GB.
-- Opciones de despliegue documentadas: llama.cpp mediante el comando `llama-cli -hf sigmanih/ornith-ai-Ornith-1.0-35B-GGUF-Q8_0 -ngl 99`, y Sigma Studio con un clic. Al ser GGUF, tambien es compatible con runtimes como Ollama, aunque la model card no lo menciona.
-- No se proporcionan datos de latencia ni throughput para otras configuraciones de hardware.
+- VRAM estimada para inferencia con offload completo en GPU: ~30,2 GB.
+- RAM estimada para inferencia en CPU o modo hibrido: ~28,3 GB.
+- GPU recomendadas: configuracion multi-GPU de 2x 24 GB (por ejemplo, 2x RTX 4090 o 2x A10G) o una RTX 6000 con suficiente VRAM. Una unica GPU de 24 GB no es suficiente para offload completo en Q8_0.
+- Cabe en GPU de consumo: solo en configuraciones multi-GPU de 24 GB; no cabe en una unica GPU de consumo de 24 GB o inferior con offload completo.
+- Alternativa en CPU: requiere al menos 64 GB de RAM de sistema segun la model card.
+- Opciones de despliegue: llama.cpp y Ollama son las opciones naturales para GGUF; tambien es posible usar servidores compatibles con endpoints (el repositorio incluye la etiqueta endpoints_compatible). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan conversion a safetensors.
+- Latencia y throughput: no disponibles. La model card menciona "minimal latency" para el modo directo sin cuantificar.
 
 ## Comparativa con modelos similares
 
-No se han encontrado datos suficientes en la informacion proporcionada para realizar una comparativa rigurosa con modelos alternativos de la misma categoria. Se identifica que la arquitectura `qwen35moe` remite a la familia Qwen MoE, pero no se dispone de parametros, benchmarks ni licencias de otros modelos comparables en este contexto. Por tanto, esta seccion se marca como no disponible.
+No se dispone de datos de benchmarks comparables de otros modelos en la informacion proporcionada, y los resultados internos de este modelo se midieron sobre subconjuntos reducidos, lo que impide una comparacion rigurosa. Se indica "no disponible" para los campos de rendimiento comparativo.
+
+| Modelo | Parametros | Contexto | Licencia | Formato disponible | Notas |
+|---|---|---|---|---|---|
+| ornith-ai/Ornith-1.0-35B (base) | ~35B | 32.768 | other | safetensors (presumiblemente) | Modelo original sin cuantizar |
+| sigmanih/ornith-ai-Ornith-1.0-35B-GGUF-Q8_0 | ~35B | 32.768 | other | GGUF Q8_0 | Version cuantizada de este repo |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos comparativos |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados se han medido sobre un subconjunto reducido de cada dataset, no sobre la suite completa. Las puntuaciones, incluido el 72% global, no deben considerarse representativas del rendimiento real y no son comparables con resultados de ejecuciones completas.
-- La licencia figura como `other` en los metadatos de Hugging Face, aunque la insignia de la model card menciona Apache-2.0. Esta discrepancia implica que el uso comercial debe verificarse con el autor antes de desplegar el modelo en produccion.
-- El modelo solo soporta ingles e italiano. Cualquier uso en otros idiomas puede dar resultados impredecibles.
-- No se ha documentado soporte de tool calling, function calling, agentes, vision ni audio. La integracion en pipelines de agentes requeriria comprobaciones adicionales.
-- La arquitectura MoE no esta descrita con detalle. No se conoce el numero de expertos, el ratio de parametros activos ni el impacto en la latencia, lo que dificulta estimar el rendimiento en infraestructura propia.
-- Los datos de velocidad medidos en una RTX 5070 Ti no pueden extrapolarse a otros equipos. El propio autor advierte sobre el error de aplicar esa cifra a otras configuraciones.
-- No se aporta informacion sobre sesgos, mitigaciones de alucinacion ni pruebas de seguridad. El uso en aplicaciones criticas debe incluir evaluaciones propias.
+- Los benchmarks publicados se midieron sobre subconjuntos muy reducidos (por ejemplo, 7 preguntas en HumanEval, 9 en GSM8K), por lo que no son estadisticamente representativos ni comparables con suites completas.
+- El rendimiento en GPQA es bajo (22%), lo que indica limitaciones en razonamiento academico de nivel avanzado.
+- El modo CoT ("thinking") obtuvo un rendimiento inferior al modo directo en la evaluacion interna (-20,2%), lo que sugiere que el razonamiento en cadena no siempre mejora la precision en este modelo.
+- La licencia es "other" (no estandar) y no se detallan sus terminos; la model card muestra un badge Apache-2.0 que contradice el campo license: other, por lo que el uso comercial requiere verificacion legal explicita.
+- El soporte de idiomas se limita a ingles e italiano; no se declara soporte para castellano.
+- No se documenta el proceso de entrenamiento, los datos utilizados ni las tecnicas de alineacion, lo que dificulta evaluar sesgos y riesgos de alucinacion.
+- El campo "Weight Format" de la model card aparece como "Sconosciuto" (desconocido), aunque el repositorio contiene archivos GGUF Q8_0.
+- La evaluacion de agente muestra solo un 50% de completitud autonoma de tareas, por lo que no es adecuado para flujos completamente desatendidos sin supervision.
+- El modelo tiene solo 33 descargas y 1 like en el momento de la ficha, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
+- El publicador no es el desarrollador del modelo base; se trata de una conversion cuantizada, y la calidad final depende del proceso de cuantizacion.
 
 ## Enlaces
 
-- Hugging Face (repo Q8_0): https://huggingface.co/sigmanih/ornith-ai-Ornith-1.0-35B-GGUF-Q8_0
-- Hugging Face (repo Q4_K_M): https://huggingface.co/sigmanih/ornith-ai-Ornith-1.0-35B-GGUF-Q4_K_M
-- Modelo base ornith-ai/Ornith-1.0-35B: https://huggingface.co/ornith-ai/Ornith-1.0-35B
-- SigmaStudio GitHub: https://github.com/Sigmanih/SigmaStudio
+- Repositorio Hugging Face: https://huggingface.co/sigmanih/ornith-ai-Ornith-1.0-35B-GGUF-Q8_0
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.0-35B
+- Repositorio Sigma Studio: https://github.com/Sigmanih/SigmaStudio
+- Perfil del publicador en Hugging Face: https://huggingface.co/sigmanih
+- Paper, blog o demo oficial: no disponible

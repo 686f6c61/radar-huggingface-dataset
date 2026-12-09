@@ -2,101 +2,88 @@
 
 ## Resumen
 
-`vit-acne-severity` es un modelo de clasificación de imágenes publicado en Hugging Face por el usuario `jiefangziyou`. El identificador y las etiquetas del repositorio (`vit`, `image-classification`) indican que se trata de un Vision Transformer ajustado para una tarea de clasificación relacionada con la severidad del acné, aunque la model card no documenta el esquema de grados ni el origen de los datos. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su model card es la plantilla automática de Hugging Face sin rellenar.
+`jiefangziyou/vit-acne-severity` es un modelo de clasificacion de imagenes basado en la arquitectura Vision Transformer (ViT) publicado en Hugging Face por el usuario jiefangziyou. El nombre del repositorio sugiere que esta especializado en la evaluacion de la severidad del acne a partir de imagenes dermatologicas, aunque la model card no confirma explicitamente esta funcion ni documenta el dataset de entrenamiento.
 
-El modelo cuenta con 85.801.732 parámetros en formato safetensors, una cifra compatible con la variante ViT-Base de la arquitectura propuesta en "An Image is Worth 16x16 Words" (arXiv:1910.09700), referencia que aparece entre las etiquetas del repositorio. El peso del repositorio es de 0,3 GB. No hay información publicada sobre licencia, idiomas, datos de entrenamiento, hiperparámetros ni resultados de evaluación.
+El modelo cuenta con 85.801.732 parametros (aproximadamente 85,8 millones) en formato safetensors, lo que lo situa en la gama de los ViT de tamano base. Se distribuye bajo la libreria transformers y la pipeline `image-classification`, con compatibilidad declarada con endpoints de inferencia. El repositorio ocupa 0,7 GB.
 
-Su relevancia es limitada tal y como está publicado: es un artefacto sin documentación asociada, sin métricas y sin licencia declarada, por lo que no puede recomendarse para uso clínico ni comercial sin una auditoría previa del autor y del conjunto de datos empleado.
+La relevancia de este modelo es limitada y debe evaluarse con cautela: la model card es una plantilla autogenerada sin informacion sustantiva sobre datos de entrenamiento, licencia, idiomas ni evaluacion. Con solo 20 descargas y ninguna interaccion, se trata de un checkpoint de investigacion temprana o de un experimento personal, no de un modelo validado para uso clinico o produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT); variante concreta no documentada (el recuento de parametros es compatible con ViT-Base) |
+| Arquitectura | Vision Transformer (ViT) |
 | Parametros totales | 85.801.732 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (clasificacion de imagenes, no modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible (el repositorio solo contiene pesos en safetensors) |
-| Idiomas soportados | No disponible (tarea de vision; no se declara idioma) |
-| Licencia | No disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada no disponible) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Biblioteca | transformers |
-| Pipeline declarado | image-classification |
-| Tamano del repositorio | 0,3 GB |
-| Fecha de creacion | 2026-10-06 |
-| Ultima actualizacion | 2026-10-06 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura exacta mas alla de la etiqueta `vit` y de la referencia arXiv:1910.09700 que figura entre las etiquetas del repositorio. Esa referencia corresponde al articulo "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale", que describe el Vision Transformer. El recuento de parametros (85.801.732) es coherente con la configuracion ViT-Base, que ronda los 86 millones de parametros, pero no se puede confirmar la variante, el tamano de parche ni la resolucion de entrada a partir de la informacion disponible.
+La arquitectura es un Vision Transformer, segun la etiqueta `vit` del repositorio. El ViT divide la imagen de entrada en parches, los proyecta linealmente y los procesa con bloques de atencion multi-cabeza, siguiendo el diseno introducido por Dosovitskiy et al. (2020). El numero exacto de capas, dimensiones ocultas, cabezas de atencion y resolucion de parche no esta documentado en la model card ni en los metadatos disponibles.
 
-La model card no especifica el conjunto de datos de entrenamiento, el numero de imagenes, el proceso de ajuste fino, si hubo aumento de datos, ni si se aplicaron tecnicas de regularizacion o calibracion. Tampoco se documenta el esquema de etiquetas (numero de grados de severidad, criterio clinico de referencia) ni si el modelo parte de un checkpoint preentrenado publico. Toda esta informacion debe considerarse no disponible.
+No hay informacion sobre el dataset de entrenamiento, el numero de imagenes, la composicion del corpus, el regimen de precision (fp32, fp16, bf16) ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o aumento de datos. La model card es una plantilla generada automaticamente con todos los campos marcados como "More Information Needed". Tampoco se documenta ninguna innovacion tecnica especifica mas alla del uso del ViT como extractor y clasificador.
 
 ## Capacidades
 
-- Clasificacion de imagenes: el pipeline declarado es `image-classification`, orientado a asignar una clase a una imagen de entrada.
-- Ambito probable: el nombre del modelo sugiere clasificacion de severidad de acne a partir de fotografias, pero no se documenta el conjunto de clases ni el protocolo de captura.
-- Generacion de texto: no. Es un modelo de vision, no un modelo de lenguaje.
-- Razonamiento, codigo y matematicas: no aplica.
-- Tool calling / function calling: no soportado.
-- Uso como agente o razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (modo thinking, vision adicional, audio): no disponibles.
+- Clasificacion de imagenes: la pipeline declarada es `image-classification`, por lo que el modelo emite etiquetas de clase a partir de una imagen de entrada.
+- Especializacion probable en severidad de acne: el identificador del repositorio sugiere esta tarea, aunque no esta confirmado en la model card.
+- Compatibilidad con endpoints de inferencia de Hugging Face (tag `endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue (no aplica a un clasificador de vision).
+- No se documenta vision generativa, audio, modo thinking ni capacidades multimodales adicionales.
 
 ## Casos de uso
 
-- Triaje dermatologico asistido: el modelo podria emplearse como clasificador previo para ordenar imagenes de pacientes por severidad estimada antes de la revision por un dermatologo. Requiere validacion clinica independiente y aprobacion regulatoria que no constan.
-- Filtrado de imagenes en estudios retrospectivos: usar la salida del clasificador para etiquetar grandes volumenes de fotografias clinicas y priorizar subconjuntos de interes para anotacion manual.
-- Monitorizacion de evolucion de tratamiento: si el esquema de severidad estuviera calibrado, permitiria comparar fotografias seriadas de un mismo paciente a lo largo de un tratamiento. No hay evidencia publicada de calibracion.
-- Prototipado de aplicaciones de teledermatologia: integrar el modelo en una demo de transformers con el pipeline `image-classification` para explorar la viabilidad de un producto. Uso limitado a prototipo, no a diagnostico.
-- Investigacion en vision aplicada a dermatologia: servir como punto de partida para ajuste fino con un conjunto de datos propio y bien anotado, comparando despues contra el modelo original.
-- Control de calidad de captura de imagenes: usar la distribucion de probabilidades del clasificador como senal auxiliar para detectar imagenes fuera de dominio o de baja calidad.
-- Docencia y experimentacion: ejemplo practico de despliegue de un ViT pequeno en el pipeline de transformers para fines formativos.
+- Triaje dermatologico asistido: el modelo podria clasificar imagenes de piel en grados de severidad de acne para priorizar la revision por un especialista, siempre como herramienta de apoyo y nunca como diagnostico autonomo.
+- Preprocesado en pipelines de teledermatologia: integrado como primer filtro que etiqueta imagenes recibidas por una aplicacion de consulta remota antes de la revision medica.
+- Investigacion en vision medica: servir como checkpoint base o punto de partida para experimentos de clasificacion de imagenes dermatologicas con ajuste fino adicional.
+- Monitorizacion de tratamientos: comparar imagenes de un mismo paciente a lo largo del tiempo para estimar la evolucion de la severidad, con validacion clinica previa obligatoria.
+- Filtrado y curacion de datasets: usar el clasificador para etiquetar o depurar grandes colecciones de imagenes de piel en proyectos de investigacion.
+- Educacion y demostraciones: ejemplo didactico de pipeline `image-classification` con ViT en transformers para cursos o talleres de vision artificial.
+
+En todos los casos, la ausencia de documentacion sobre datos de entrenamiento, metricas y licencia impide recomendar su uso en produccion sin una evaluacion independiente previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada y no hay articulo, blog ni repositorio asociado que documente metricas como exactitud, F1, AUC o matrices de confusion, ni conjuntos de validacion empleados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de 85,8 M de parametros, sin incluir activaciones ni overhead del framework):
-  - fp32: aproximadamente 0,34 GB de pesos.
-  - fp16/bf16: aproximadamente 0,17 GB de pesos.
-  - int8: aproximadamente 0,09 GB de pesos.
-- En la practica, el consumo real en GPU con `transformers` y un lote pequeno suele situarse muy por encima del peso de los parametros debido a activaciones y memoria de trabajo, pero el modelo es lo bastante pequeno para caber en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050 Ti, GTX 1650, RTX 3050 y superiores). Tambien es viable en CPU para inferencia de baja concurrencia.
-- Despliegue: pipeline `image-classification` de transformers, exportacion a ONNX Runtime o TorchScript, TorchServe, BentoML o un contenedor con FastAPI. No aplican vLLM, TGI, llama.cpp, Ollama ni herramientas equivalentes de servido de LLM, porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles. No se han publicado mediciones y dependen del hardware, del tamano de lote y de la resolucion de entrada.
+- VRAM estimada para inferencia: con 85,8 millones de parametros, el modelo en fp32 ocupa aproximadamente 343 MB de pesos; en fp16, unos 172 MB. La VRAM total depende del tamano de lote y de la resolucion de imagen, pero deberia mantenerse por debajo de 2-4 GB en configuraciones tipicas.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior puede ejecutar el modelo con holgura. Para lotes grandes, una A100 o H100 no aporta ventajas significativas frente a GPUs de gama media.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 4 GB de VRAM, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: transformers (pipeline `image-classification`), endpoints de Hugging Face, ONNX Runtime y TorchScript tras exportacion. No se documenta soporte nativo de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay informacion publicada sobre el entrenamiento ni sobre el rendimiento de `vit-acne-severity`, por lo que no es posible una comparacion cuantitativa fiable. Como referencia de categoria se pueden citar arquitecturas comparables por tamano y tarea, pero sin datos de rendimiento de este modelo:
-
-| Modelo | Parametros | Tarea | Contexto/entrada | Licencia | Datos de rendimiento |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jiefangziyou/vit-acne-severity | 85,8 M | Clasificacion de imagenes (severidad de acne, sin confirmar) | No disponible | No disponible | No disponibles |
-| google/vit-base-patch16-224 | ~86 M | Clasificacion de imagenes generica (ImageNet-1k) | Imagenes 224x224 | Apache 2.0 | Publicados por el autor original |
-| Modelos dermatologicos especializados | Variable | Clasificacion dermatologica | Variable | Variable | No disponibles en el contexto de esta ficha |
+| jiefangziyou/vit-acne-severity | 85,8 M | no disponible | Clasificacion de imagenes (probablemente acne) | no disponible | Hugging Face, 20 descargas |
+| google/vit-base-patch16-224 | 86 M | imagenes 224x224 | Clasificacion de imagenes generica (ImageNet) | Apache 2.0 | Hugging Face, ampliamente usado |
+| google/vit-base-patch16-384 | 86 M | imagenes 384x384 | Clasificacion de imagenes generica | Apache 2.0 | Hugging Face, ampliamente usado |
+| facebook/dinov2-base | 86 M | imagenes 518x518 | Backbone de vision autosupervisado | Apache 2.0 | Hugging Face, muy usado |
 
-La comparacion con otros clasificadores dermatologicos publicos no puede realizarse con los datos disponibles.
+La comparativa se limita a la arquitectura y el tamano, ya que no hay datos de rendimiento del modelo evaluado. Los ViT base de Google y DINOv2 cuentan con licencias claras, documentacion completa y evaluaciones publicadas, ventajas de las que carece este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla automatica de Hugging Face sin rellenar. No se declara el desarrollador, el origen de los datos, el procedimiento de entrenamiento ni el esquema de etiquetas.
-- Licencia no declarada: sin licencia explicita no hay autorizacion clara para uso comercial ni para redistribucion. Debe contactarse con el autor antes de cualquier uso en produccion.
-- Riesgo de sesgo: al no conocerse la composicion del conjunto de entrenamiento, no se puede evaluar el sesgo por tono de piel, tipo de acne, iluminacion, dispositivo de captura, edad o sexo. En dermatologia este sesgo es especialmente critico.
-- Riesgo de alucinacion y mala calibracion: un clasificador puede producir salidas con alta confianza en imagenes fuera de distribucion. No se ha publicado ninguna evaluacion de calibracion ni de deteccion de fuera de dominio.
-- Ambito clinico: no es un dispositivo medico ni consta evaluacion regulatoria. No debe usarse para diagnostico, triaje clinico real ni decisiones terapeuticas.
-- Contexto e idioma: no aplica ventana de contexto de texto; no se declara soporte multilingue ni de ningun idioma concreto.
-- Reproducibilidad: sin hiperparametros, sin semilla ni datos de entrenamiento, el modelo no es reproducible ni auditable.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Los resultados de la busqueda web proporcionada no guardan relacion con el modelo (corresponden a portales de autenticacion de una plataforma educativa francesa) y no aportan informacion tecnica utilizable.
+- Model card autogenerada sin informacion sobre datos de entrenamiento, procedencia de las imagenes ni posibles sesgos demograficos o de tono de piel.
+- Riesgo elevado de alucinacion de clase o de clasificaciones erroneas en imagenes fuera de la distribucion de entrenamiento, que se desconoce.
+- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribucion; es imprescindible contactar con el autor antes de cualquier despliegue.
+- Sin metricas de evaluacion publicadas (exactitud, F1, matriz de confusion), por lo que no es posible estimar su fiabilidad.
+- Uso clinico no recomendado: un clasificador de severidad de acne sin validacion medica ni documentacion no debe emplearse para decisiones diagnosticas o terapeuticas.
+- Riesgo de sobreajuste y de generalizacion deficiente dado el bajo numero de descargas y la ausencia de contexto sobre el ajuste fino.
+- No se documentan limitaciones de resolucion de entrada, preprocesado requerido ni normalizacion esperada, lo que puede provocar errores silenciosos en la integracion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jiefangziyou/vit-acne-severity
-- Articulo referenciado en las etiquetas del repositorio (Vision Transformer): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental citada en la plantilla de la model card: https://mlco2.github.io/impact
-- Articulo de Lacoste et al. (2019) citado en la plantilla de la model card: https://arxiv.org/abs/1910.09700
-- Repositorio, paper o demo especificos del modelo: no disponibles
-- Resultados de busqueda web relevantes: no disponibles
+- Modelo en Hugging Face: https://huggingface.co/jiefangziyou/vit-acne-severity
+- Paper de referencia del ViT (Dosovitskiy et al., 2020): https://arxiv.org/abs/2010.11929
+- Paper citado en los tags del modelo (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
+- Documentacion de la pipeline image-classification de transformers: https://huggingface.co/docs/transformers/main/en/tasks/image_classification
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact

@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-27B-UltimateDetails2-stage1__The-Harley-Pelican es un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B publicado por el usuario DavidAU en Hugging Face. Se trata de un modelo de 27.781.427.952 parametros (aproximadamente 27,8 mil millones) con arquitectura derivada de la familia Qwen 3.8, empaquetado en formato safetensors y bfloat16, con un tamano de repositorio de 55,6 GB. El autor lo presenta como una variante "uncensored" y "heretic", es decir, con un proceso deliberado de eliminacion de rechazos (refusal removal) aplicado sobre el modelo base.
+Qwen3.8-27B-UltimateDetails2-stage1__The-Harley-Pelican es un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B publicado por el usuario DavidAU en Hugging Face. Se trata de la primera etapa (stage1) de un pipeline de ajuste multi-etapa que el autor denomina "Cold Fusion" y "GAIN Training", orientado a eliminar restricciones de seguridad (variante "heretic", "uncensored") y a incorporar un sistema propio de modos de razonamiento e instruccion denominado "Turbo Brilliance". El modelo conserva la arquitectura del base Qwen3.8-27B, con 27.781.427.952 parametros reales segun los pesos en safetensors y un repositorio de 55,6 GB.
 
-El modelo se distribuye bajo licencia Apache 2.0 y esta etiquetado para la tarea image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base. Incorpora un conjunto de modos operativos propietarios del autor bajo la marca "Turbo Brilliance V2 50X AGI", que incluyen 27 modos de razonamiento, 27 modos de instruccion, 15 "AI Constructs", 5 "Super AI Constructs" y 21 "AGI Constructs", ademas de un sistema de ayuda interactiva embebido que se activa escribiendo "help" en el prompt.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y bfloat16, y esta etiquetado como pipeline image-text-to-text, lo que sugiere que hereda capacidades multimodales del modelo base. La model card declara soporte para 16 idiomas (arabe, chino, ingles, frances, aleman, hindi, indonesio, italiano, japones, coreano, polaco, portugues, ruso, espanol, tailandes y vietnamita), aunque el campo `language` del repositorio solo lista ingles, lo que constituye una discrepancia a tener en cuenta.
 
-La relevancia de esta ficha es doble: por un lado, documenta una practica creciente en la comunidad open source de publicar derivados con modificaciones de alineacion y sistemas de prompting complejos; por otro, permite a desarrolladores e investigadores evaluar con criterio si este tipo de ajustes es adecuado para produccion, dado que la model card contiene afirmaciones no verificadas y carece de datos de benchmarks estandarizados.
+La relevancia de esta publicacion es doble: por un lado, demuestra el ecosistema de ajustes comunitarios agresivos sobre modelos Qwen de gran tamano; por otro, su model card es un ejemplo de documentacion atipica, con sistemas embebidos de ayuda interactiva (introducir "help" en el prompt activa menus de modos), 27 modos de razonamiento, 27 modos de instruccion y lo que el autor llama "AI Constructs" y "AGI Constructs". No se han publicado resultados de benchmarks verificables en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen 3.8 (tag `qwen3_5`, `qwen3_8`, `qwen3_6`); detalles internos no disponibles |
-| Parametros totales | 27.781.427.952 (dato real de safetensors) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 256k segun la model card; minimo recomendado 32k, sugerido 64k-128k |
-| Tipos de cuantizacion | El repositorio fuente esta en bfloat16; el autor publica GGUF (incluido Q6 no imatrix) en un repositorio separado |
-| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (segun metadatos de la model card; el campo `language` de HF solo lista `en`) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.8-27B; tag `qwen3_5` en transformers) |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | 256.000 tokens (maximo declarado); minimo recomendado 32k, sugerido 64k-128k |
+| Tipos de cuantizacion | bfloat16 en el repositorio fuente; GGUFs publicados en repositorios separados del mismo autor (no disponibles en este repo) |
+| Idiomas soportados | 16 segun la model card: ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (el campo `language` del repo solo declara en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF disponible en repositorio aparte |
+| Formato de pesos | safetensors (bfloat16); GGUF en repositorios derivados |
+| Libreria | transformers |
+| Tamano del repositorio | 55,6 GB |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Pipeline | image-text-to-text |
+| Datasets de ajuste | DavidAU/Polar-STRICT-Datasets, DavidAU/F451-STRICT-Datasets |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de su filiacion con Qwen 3.8 y del tag `qwen3_5` en los metadatos. El modelo base Qwen/Qwen3.8-27B es un transformer de 27,8 mil millones de parametros; no se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones. El pipeline declarado es image-text-to-text, lo que implica que el modelo base incorpora un codificador visual, aunque la model card no describe el componente multimodal ni su resolucion o numero de tokens de imagen.
+El modelo parte de Qwen/Qwen3.8-27B, un transformer denso de aproximadamente 27,8 mil millones de parametros. El autor no documenta en esta ficha la arquitectura interna del base (numero de capas, dimension oculta, mecanismo de atencion), por lo que esos detalles deben consultarse en la model card de Qwen. El ajuste se realizo con la libreria Unsloth, segun los tags, y se describe como "multi-stage tuned": esta publicacion corresponde a la etapa 1 de un proceso mayor, derivado de un proyecto mas amplio denominado "TURBO Fable Cold Fusion 735-882".
 
-En cuanto al entrenamiento, el autor menciona un proceso de "multi-stage tuning" con tecnicas que denomina "Cold Fusion" y "GAIN Training", aplicado sobre datasets propios identificados como DavidAU/Polar-STRICT-Datasets y DavidAU/F451-STRICT-Datasets. Tambien indica el uso de "Heretic 2.1 ARA" en la actualizacion del 16 de noviembre de 2026, descrito como un proceso de eliminacion de rechazos con mejor KLD (divergencia KL) y ajustes de plantilla. No se proporcionan cifras de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO. Las afirmaciones sobre "27 modos de razonamiento" y "constructos AGI" corresponden a sistemas de prompting embebidos en la plantilla del modelo, no a cambios arquitectonicos verificables.
+El entrenamiento utiliza dos datasets propios del autor, Polar-STRICT-Datasets y F451-STRICT-Datasets, cuyos contenidos y volumen de tokens no se detallan. La model card menciona tecnicas propietarias con nombres comerciales ("Cold Fusion", "GAIN Training", "Turbo Brilliance V2 50X AGI") sin especificar metodos tecnicos verificables como RLHF, DPO o SFT con cantidades concretas de datos. La innovacion declarada mas concreta es un sistema embebido de modos: 27 modos de razonamiento, 27 modos de instruccion, 9 modos de razonamiento "Xhigh", 15 "AI Constructs", 5 "Super AI Constructs" y 21 "AGI Constructs", activables mediante el prompt "help". No hay evidencia publica independiente de como se implementan estos modos a nivel de pesos.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de formato largo, con soporte declarado para contextos de hasta 256k tokens.
-- Razonamiento en modo "thinking" y modos de instruccion seleccionables mediante etiquetas en el prompt (por ejemplo, `{REASON:agi-vader-comedy}` en los ejemplos de la model card).
-- Generacion de codigo y tareas de "coder" segun los tags del repositorio.
-- Escritura creativa, ficcion, narrativa y roleplaying en "todos los generos" segun el autor.
-- Procesamiento image-text-to-text (entrada de imagen y texto) por herencia del pipeline declarado.
-- Soporte multilingue declarado para 16 idiomas en los metadatos, aunque el campo de idioma de HF solo indica ingles.
-- Sistema de ayuda interactiva embebido: introducir "help" como prompt activa la lista de modos de instruccion, razonamiento y constructos.
-- Modos "Turbo Brilliance V2 50X AGI" con constructos especializados (Brainstorm, Brainstorm Business, Universal Teacher, Agent, Coder).
-- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
+- Generacion de texto conversacional y creativo, con enfasis declarado en escritura creativa, ficcion, narrativa de todos los generos y roleplaying.
+- Razonamiento multi-paso mediante los modos de razonamiento declarados (27 modos, 9 de ellos "Xhigh"), con etiquetas think para el modo de pensamiento.
+- Generacion de codigo: el autor incluye un "Coder AI Construct" entre los modos disponibles.
+- Capacidades multimodales de entrada imagen-texto, heredadas del pipeline image-text-to-text del modelo base.
+- Soporte de tool calling y function calling: la model card recomienda temperatura 0,6-0,7 para herramientas y agentes, lo que implica uso previsto en flujos con herramientas, aunque no se detalla el formato.
+- Uso como agente: incluye un "Agent AI Construct" y un "Brainstorm Business AI Construct" orientados a flujos de trabajo y tareas de negocio.
+- Multilingue: 16 idiomas declarados en la model card.
+- Sistema de ayuda interactiva embebido: introducir "help" como prompt activa menus de modos y documentacion interna.
+- Generacion de SVG y contenido estructurado (se muestran ejemplos de SVG de pelicanos en la model card).
+- Modo "uncensored"/"heretic": el ajuste elimina total o parcialmente las capas de rechazo del modelo base.
 
 ## Casos de uso
 
-- Generacion de ficcion y narrativa larga: el modelo declara soporte para "todos los generos" y contextos de hasta 256k tokens, lo que permite mantener coherencia en novelas o guiones con arcos argumentales extensos sin truncar el material de referencia.
-- Roleplaying y simulacion de personajes: los modos de instruccion y los constructos permiten definir personalidades y estilos mediante etiquetas en el prompt, util para prototipos de videojuegos o entrenamiento de dialogos.
-- Asistencia a escritura creativa: el constructo "Brainstorm AI Construct" esta disenado para generar ideas y variantes, adecuado en talleres literarios o herramientas de ideacion.
-- Generacion de codigo en entornos controlados: dado el tag "coder" y el modo de instruccion especifico, puede emplearse para autocompletar o explicar codigo, aunque sin garantias de benchmarks publicos.
-- Analisis de imagenes con descripcion textual: al ser image-text-to-text, puede emplearse para generar descripciones o responder preguntas sobre imagenes en aplicaciones de accesibilidad o catalogacion.
-- Experimentacion en investigacion sobre alineacion: al ser un modelo "uncensored" con tecnica Heretic documentada, sirve como objeto de estudio para medir el efecto de la eliminacion de rechazos en la calidad y seguridad de las respuestas.
-- Despliegue local con cuantizacion GGUF: el autor publica versiones GGUF (incluido Q6) en un repositorio separado, lo que permite ejecucion en estaciones de trabajo con GPU de consumo alta o en CPU con llama.cpp.
+- Escritura creativa y narrativa larga: el modelo esta ajustado especificamente para ficcion, cuentos y generacion por generos; sus 256k tokens de contexto permiten mantener coherencia en novelas o sagas con tramas y personajes extensos.
+- Roleplaying y simulacion de personajes: los modos de instruccion y el ajuste "uncensored" lo hacen adecuado para chatbots de personaje sin las restricciones del base, con temperatura recomendada de 1,0.
+- Asistencia a guionistas y autores: generacion de borradores, reescrituras y continuaciones de manuscritos de decenas de miles de palabras gracias a la ventana de contexto extendida.
+- Agentes autonomos con herramientas: el "Agent AI Construct" y la recomendacion de temperatura 0,6-0,7 para tools sugieren su uso en pipelines de agentes que encadenan llamadas a funciones y razonamiento multi-paso.
+- Generacion de codigo en entornos controlados: el "Coder AI Construct" permite tareas de autocompletado, explicacion y refactorizacion; conviene validar la salida porque no hay benchmarks publicados de HumanEval o similares.
+- Procesamiento de documentos largos con imagen: al heredar el pipeline image-text-to-text, puede emplearse en extraccion y resumen de informes con graficos o capturas, dentro de los 256k tokens de contexto.
+- Generacion de graficos vectoriales (SVG): la model card muestra ejemplos de SVG generados, util para prototipado rapido de iconos o ilustraciones simples.
+- Experimentacion en investigacion sobre alineacion: al ser una variante "heretic" con licencia Apache 2.0, sirve como caso de estudio de eliminacion de rechazos y de sus efectos en calidad y seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ejemplos cualitativos (una prueba "mega" con 8000 tokens de instrucciones procesados en unos 60 segundos y 3k tokens de salida, y ejemplos de generacion SVG), pero no reporta MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ejemplos cualitativos (una prueba con 8.000 tokens de instrucciones procesados en unos 60 segundos y una salida de 3.000 tokens, y un ejemplo de 30 paginas sobre "como salvar el planeta"), pero no tablas de MMLU, HumanEval, GSM8K ni comparaciones numericas verificables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 55,6 GB solo para los pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 64-80 GB para contexto moderado.
-- En cuantizacion de 8 bits: alrededor de 28-30 GB de VRAM.
-- En cuantizacion de 4 bits (GGUF Q4): alrededor de 15-17 GB, viable en GPUs de consumo alta.
-- GPUs recomendadas: A100 80GB o H100 para bfloat16 con contexto largo; RTX 4090 (24 GB) solo con cuantizacion de 4-8 bits y contexto reducido; multiples RTX 3090/4090 para tensor parallelism.
-- Cabe en GPU de consumo: si, con cuantizacion GGUF de 4 bits en RTX 4090, RTX 3090 o superiores; el autor publica Q6 no imatrix, que requiere mas VRAM (aproximadamente 22-24 GB).
-- Opciones de despliegue: transformers (formato fuente), llama.cpp/Ollama con los GGUF del repositorio del autor, y potencialmente vLLM o TGI para el formato safetensors (no confirmado en la informacion).
-- Latencia y throughput: no disponibles de forma sistematica; el unico dato es el ejemplo del autor (8000 tokens de entrada y 3k de salida en unos 60 segundos en una configuracion no especificada).
+- VRAM estimada en bfloat16: aproximadamente 55,6 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 80 GB para inferencia comoda con contexto moderado.
+- VRAM con cuantizacion: en Q8 ronda los 28-30 GB; en Q4_K_M alrededor de 16-18 GB (estimaciones para un denso de 27,8B; los GGUFs se publican en repositorios separados del autor).
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para bfloat16 con contexto largo; en consumer, RTX 4090 (24 GB) solo con cuantizacion agresiva y contexto recortado; configuraciones multi-GPU (2x RTX 4090 o 2x RTX 3090) para cuantizaciones intermedias.
+- Cabe en GPU consumer: si, con cuantizacion Q4/Q5 en GPUs de 24 GB, aceptando reduccion de contexto efectivo; el contexto de 256k completo exige hardware de datacenter.
+- Opciones de despliegue: transformers (formato nativo del repo), vLLM y TGI para serving en bfloat16, llama.cpp/Ollama/LM Studio con los GGUFs derivados; Unsloth para reajuste.
+- Latencia y throughput: no disponibles de forma medida; el unico dato cualitativo es el ejemplo del autor (procesamiento de ~8.000 tokens de entrada y generacion de ~3.000 tokens en unos 60 segundos), sin especificar hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-UltimateDetails2-stage1 (este) | 27,8B | 256k (declarado) | Apache 2.0 | safetensors, GGUF | Finetune uncensored con modos Turbo Brilliance |
-| Qwen/Qwen3.8-27B (base) | 27,8B | no disponible en la informacion | no disponible en la informacion | safetensors | Modelo base oficial, alineacion estandar |
-| Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF | 27,8B | 256k (declarado) | Apache 2.0 | GGUF | Version GGUF del mismo autor con el sistema Turbo Brilliance V2 |
-| Qwen3.8-40B-Ultimate-Heretic-Uncensored | 40B (declarado) | no disponible | Apache 2.0 | safetensors | Version mayor del mismo autor, orientada a "heavy tunes" |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.8-27B-UltimateDetails2-stage1 (este) | 27,8B | 256k | Apache 2.0 | Finetune comunitario "uncensored" con modos embebidos; sin benchmarks publicados |
+| Qwen/Qwen3.8-27B (base) | ~27B | 256k (heredado) | Apache 2.0 | Modelo original con alineacion estandar; referencia de calidad y seguridad |
+| Variantes del mismo autor (Qwen3.8-40B-Ultimate-Heretic, Qwen3.8-31B-Looping-Transformer) | 31B-40B | no disponible | Apache 2.0 | Ajustes relacionados del mismo autor; el de 31B es un transformer con looping experimental |
+| Alternativas densas de ~27-32B de otros laboratorios | ~27-32B | variable | variable | No disponibles en la informacion proporcionada; la comparacion cuantitativa exigiria benchmarks que este modelo no publica |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento numerico entre estas variantes.
+La comparacion mas directa es con el modelo base Qwen3.8-27B: este finetune anade modos de operacion y elimina rechazos, pero no aporta evidencia de mejoras medibles en tareas estandar y puede degradar el rendimiento del base en tareas que dependian de su alineacion.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" con eliminacion deliberada de rechazos (Heretic 2.1 ARA): puede generar contenido que los modelos alineados rechazarian, con implicaciones legales y de seguridad en produccion.
-- Ausencia total de benchmarks publicados: no hay evidencia numerica de calidad, razonamiento o codigo frente al modelo base.
-- Las afirmaciones sobre "AGI Constructs", "27 modos de razonamiento" y "Turbo Brilliance" son sistemas de prompting del autor, no capacidades verificadas ni mejoras arquitectonicas demostradas.
-- Riesgo elevado de alucinacion y de sobreajuste a plantillas: el modelo espera etiquetas y formatos especificos; fuera de ellos el comportamiento puede degradarse.
-- El campo de idioma de Hugging Face solo lista ingles, aunque la model card declare 16 idiomas; el soporte multilingue real no esta verificado.
-- Contexto de 256k declarado pero sin datos de rendimiento en contextos largos (perplejidad, recuperacion de informacion).
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad sobre el contenido generado recae en el desplegador.
-- El repositorio fuente (55,6 GB) requiere hardware significativo; las versiones GGUF estan en un repositorio separado y pueden no estar sincronizadas con la ultima actualizacion.
-- Fecha de creacion y actualizacion en 2026 y nomenclatura de modelos Qwen 3.8 no verificable de forma independiente en la informacion proporcionada.
+- Ausencia total de benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones de seguridad, por lo que la calidad real frente al base es desconocida.
+- Modelo "uncensored"/"heretic": se ha eliminado o reducido deliberadamente la alineacion de seguridad; puede generar contenido danino, ilegal o sexualmente explicito. No apto para aplicaciones orientadas al publico sin filtros adicionales.
+- Riesgo elevado de alucinacion: los finetunes con enfasis en creatividad y roleplaying tienden a priorizar coherencia narrativa sobre veracidad; no recomendado para tareas factuales sin verificacion.
+- Documentacion no verificable: terminos como "Cold Fusion", "GAIN Training" o "Turbo Brilliance V2 50X AGI" no describen metodos tecnicos comprobables; los "AGI Constructs" son etiquetas comerciales, no capacidades AGI reales.
+- Discrepancia de idiomas: la model card declara 16 idiomas, pero el campo `language` del repositorio solo indica ingles; el rendimiento multilingue real no esta verificado.
+- Contexto de 256k: aunque se declara, el rendimiento en contextos muy largos no esta medido y el coste de VRAM es prohibitivo en consumer.
+- Es una etapa 1 de un pipeline multi-etapa: puede presentar comportamientos inestables o incompletos respecto a versiones posteriores del mismo autor.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado sin alineacion.
+- Dependencia de configuracion especifica (temperatura, top-k, top-p, min-p) documentada por el autor; usar otros valores puede degradar la calidad de los modos embebidos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/DavidAU/Qwen3.8-27B-UltimateDetails2-stage1__The-Harley-Pelican
 - Perfil del autor: https://huggingface.co/DavidAU
 - Colecciones del autor: https://huggingface.co/DavidAU/collections
-- Repositorio GGUF con Turbo Brilliance V2 50X AGI: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
-- Version 40B Deckard Massive/Claude/Qwen: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored
-- GGUFs de la version 40B: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
-- Version 40B Deckard Massive/GLM/Qwen: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2
-- Transformer con bucles 31B experimental: https://huggingface.co/DavidAU/Qwen3.8-31B-Looping-Transformer-Ablit-Heretic-ARA-Uncensored
-- Proyecto origen (split): https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
-- Coleccion Turbo Brilliance AI Constructs: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
+- Repositorio de GGUFs y documentacion critica de uso: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
+- Proyecto del que deriva: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
+- Variante 40B relacionada: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored
+- Variante 31B looping transformer: https://huggingface.co/DavidAU/Qwen3.8-31B-Looping-Transformer-Ablit-Heretic-ARA-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- FAQs y soporte del autor: https://huggingface.co/DavidAU/support
+- Dataset Polar-STRICT: https://huggingface.co/datasets/DavidAU/Polar-STRICT-Datasets
+- Dataset F451-STRICT: https://huggingface.co/datasets/DavidAU/F451-STRICT-Datasets

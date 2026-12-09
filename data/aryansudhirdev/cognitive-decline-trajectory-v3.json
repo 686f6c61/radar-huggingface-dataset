@@ -5,15 +5,16 @@
   "author": "AryanSudhirDev",
   "url": "https://huggingface.co/AryanSudhirDev/Cognitive-Decline-Trajectory-V3",
   "created_at": "2026-12-08T16:50:18.000Z",
-  "updated_at": "2026-12-08T16:51:36.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-08T17:59:27.000Z",
+  "license": "gpl-2.0-or-later",
+  "license_family": "oss",
   "pipeline_tag": "tabular-regression",
   "library": null,
   "languages": [
     "en"
   ],
   "tags": [
+    "linear-mmse-change",
     "cognitive-science",
     "longitudinal-data",
     "tabular-regression",
@@ -21,6 +22,7 @@
     "research",
     "development-evaluation",
     "en",
+    "license:gpl-2.0",
     "region:us"
   ],
   "likes": 0,
@@ -39,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AryanSudhirDev/Mindspan",
+  "renamed_at": "2026-12-09T02:27:19.930Z",
   "benchmarks": [],
   "sources": []
 }

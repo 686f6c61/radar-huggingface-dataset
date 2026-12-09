@@ -2,96 +2,89 @@
 
 ## Resumen
 
-Qwen3.5-2B WebGPU es una distribución de pesos cuantizados del modelo Qwen/Qwen3.5-2B, empaquetada por YouxAI Labs (autor Ar5en1c) para su ejecución en navegador mediante WebGPU y WGSL. El paquete incluye pesos GPTQ de 4 bits con agrupación de 32, la proyección `down_proj` en int8 y un vocabulario recortado a 64K entradas, además de un tokenizador BPE compactado opcional de 1,79 MB. El objetivo es habilitar inferencia local en el navegador con decodificación especulativa residente en GPU.
+Este repositorio contiene un modelo derivado de Qwen/Qwen3.5-2B, publicado por el usuario Ar5en1c bajo el sello YouxAI Labs y marcado como archivado por su propio autor. Se trata de un fine-tune con un LoRA de "job-scoring" (denominado internamente Wave 8E) que se fusiono en el modelo base antes de aplicar cuantizacion GPTQ, por lo que no es un modelo base de proposito general sino una variante especializada y, segun la propia model card, superada por una version posterior. El autor recomienda explicitamente migrar a `Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU` para trabajo nuevo.
 
-El modelo base es un transformer de la familia Qwen3.5 con 2B de parámetros nominales; el checkpoint publicado en safetensors declara 273.264.448 parámetros, coherente con el recorte de vocabulario y la cuantización aplicada. La relevancia actual reside en que demuestra un caso funcional de inferencia LLM en WebGPU sobre hardware de consumo: el autor reporta 103,16 tok/s en tareas JSON y 100,39 tok/s en matemáticas sobre un Apple M1 con Chrome, con 720 de 720 ejecuciones verificadas token a token por SHA-256.
+El modelo esta orientado a inferencia en navegador mediante WebGPU (etiqueta `webgpu`), con pesos cuantizados a 4 bits (g32) en la mayoria de capas y `down_proj` en int8. El vocabulario fue recortado a 64K tokens, lo que reduce el tamano del embedding pero, segun reconoce el autor, elimina algunas fusiones de tokens comunes y provoca palabras rotas. El repositorio pesa aproximadamente 1.0 GB y el fichero `model.safetensors` ocupa 999.099.472 bytes.
 
-La licencia es Apache-2.0, heredada del modelo base, lo que permite uso comercial. El repositorio ocupa 1,0 GB y no registra descargas ni likes en el momento de la consulta, lo que indica una publicación muy reciente (5 de diciembre de 2026) y de nicho.
+Es relevante ahora principalmente como caso de estudio de cuantizacion agresiva para WebGPU y como ejemplo de gestion de versiones: el autor documenta publicamente los fallos conocidos, corrige afirmaciones erroneas de una version anterior de la model card y conserva los ficheros con sus hashes SHA-256 para no romper enlaces existentes. No obstante, al estar archivado y superado, no es una opcion recomendada para nuevos desarrollos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5), pesos cuantizados para WebGPU/WGSL |
-| Parametros totales | 273.264.448 (safetensors del checkpoint publicado) |
+| Arquitectura | Transformer (derivada de Qwen3.5-2B); detalles completos no disponibles |
+| Parametros totales | 273.264.448 (segun safetensors) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el nombre del repo sugiere 64K de vocabulario, no de contexto) |
-| Tipos de cuantizacion | GPTQ 4-bit group-32, `down_proj` en int8 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GPTQ 4 bits g32 en la mayoria de capas; `down_proj` en int8; embedding atado y LM head en 4 bits g32 (`embed.qweight` es `U32 [64000, 256]`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (pesos WebGPU empaquetados; tokenizador compacto JSON opcional) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-2B es un transformer denso de la familia Qwen3.5. El paquete de YouxAI Labs no reentrena el modelo: aplica cuantización GPTQ de 4 bits con grupos de 32 a los pesos, mantiene la proyección `down_proj` en int8 y recorta el vocabulario a 64K entradas para reducir el coste de memoria y de la capa de salida. Incluye además un tokenizador BPE compactado (`tokenizer.compact.json`) que preserva la clausura BPE del vocabulario original.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer del que la informacion disponible no detalla la arquitectura interna (numero de capas, dimension oculta, mecanismo de atencion). Sobre esa base se fusiono un LoRA de job-scoring identificado como Wave 8E (`w8e` en el nombre del repositorio) y, posteriormente, se aplico cuantizacion GPTQ. El vocabulario se recorto a 64.000 tokens mediante una "keep list" de 64K, lo que reduce el tamano del embedding y de la LM head atada pero introduce perdida de cobertura lexica.
 
-La innovación principal es el soporte de decodificación especulativa residente en GPU dentro del runtime youxai-webgpu, con un drafter EAGLE1 emparejado de 25,93 MiB publicado por separado. El sistema está diseñado para ejecutarse íntegramente en WebGPU sobre WGSL, sin dependencia de servidores. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre el proceso de alineación (RLHF/DPO) en la información proporcionada.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre si hubo RLHF, DPO u otras fases de alineamiento posteriores al fine-tune. La innovacion tecnica destacable es el pipeline de cuantizacion mixta (4 bits g32 + int8 en `down_proj`) disenado para ejecucion en WebGPU, junto con el recorte de vocabulario para minimizar el uso de memoria en el navegador.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen3.5-2B.
-- Generación de JSON estructurado (el autor reporta 103,16 tok/s en esta tarea).
-- Razonamiento matemático (100,39 tok/s reportados).
-- Decodificación especulativa con drafter EAGLE1 emparejado para acelerar la generación.
-- Ejecución en navegador mediante WebGPU y WGSL.
-- Tokenizador compacto opcional para reducir el tamaño del artefacto.
-- Soporte de tool calling, agentes o multimodal: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto derivada de Qwen3.5-2B, aunque condicionada por el fine-tune de job-scoring.
+- Puntuacion de ofertas de empleo o candidatos (job scoring), proposito original del LoRA fusionado.
+- Extraccion de JSON a partir de prompts estructurados: la model card menciona un "JSON extraction prompt" en el que el modelo falla en esta version (inserta una cadena de nombre suelta antes de cada objeto), aunque la version de reemplazo lo resuelve correctamente (4 de 4 personas).
+- Inferencia en navegador mediante WebGPU, con motor propio de codigo abierto.
+- Soporte de tool calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion.
 
 ## Casos de uso
 
-- Inferencia LLM en navegador sin servidor: el modelo se ejecuta íntegramente en WebGPU sobre Chrome, lo que permite desplegar asistentes o demos interactivas sin backend ni coste de GPU en la nube.
-- Demos públicas de bajo coste: al caber en hardware de consumo (verificado en Apple M1), se puede publicar una demo estática en GitHub Pages que realice inferencia real en el cliente.
-- Generación de JSON en el cliente: con 103,16 tok/s reportados en tareas JSON, es adecuado para formularios asistidos, extracción de campos o validación estructurada directamente en el navegador.
-- Aplicaciones educativas y de investigación: sirve para estudiar decodificación especulativa y cuantización GPTQ en un entorno WebGPU reproducible.
-- Prototipado de agentes locales: el drafter EAGLE1 y la decodificación especulativa permiten iteraciones rápidas en bucles multi-paso sin infraestructura.
-- Evaluación de runtimes WebGPU: útil como banco de pruebas para comparar latencia y throughput entre navegadores y GPUs integradas o dedicadas.
+- Evaluacion de la cadena de cuantizacion GPTQ para WebGPU: util como referencia para comparar tecnicas de cuantizacion mixta (4 bits g32 + int8) en modelos pequenos que deben ejecutarse en el navegador con memoria limitada.
+- Reproduccion de experimentos con hashes verificables: el repositorio conserva `model.safetensors` con SHA-256 documentado (`95359260b3f2aa6c3d2e639953fdbad5d3a9b689c1535b9c1f374e6ad67f794c`), lo que permite reproducir resultados de forma determinista en entornos de investigacion.
+- Estudio de los efectos del recorte de vocabulario: el fallo documentado de palabras rotas (por ejemplo `counctl`) sirve para analizar el impacto de las keep lists de 64K en la calidad de la tokenizacion y la generacion.
+- Prototipado de scoring de ofertas de empleo en local: el fine-tune de job-scoring puede probarse en un entorno offline para validar la viabilidad de modelos de 2B cuantizados en tareas de clasificacion/puntuacion, siempre asumiendo los fallos conocidos.
+- Docencia y formacion en despliegue WebGPU: el motor `youxai-webgpu` (Apache-2.0) y la demo publica permiten ilustrar el ciclo completo de entrenamiento, cuantizacion y despliegue en navegador.
+- Comparacion de builds archivados frente a reemplazos: util para equipos que mantienen artefactos historicos y necesitan evaluar la mejora entre la version Wave 8E y la version posterior con vocabulario de 140.189 tokens.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor reportado |
-|---|---|
-| Throughput JSON (Apple M1, Chrome WebGPU) | 103,16 tok/s |
-| Throughput matematicas (Apple M1, Chrome WebGPU) | 100,39 tok/s |
-| Media de 6 dominios | 85,32 tok/s |
-| Verificacion de exactitud | 720/720 ejecuciones token-exactas (SHA-256, 0 discrepancias) |
-
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las cifras de velocidad que aparecian en una version anterior de la tarjeta se midieron sobre este build y no aplican al modelo de reemplazo, pero no se incluyen los valores numericos en la informacion proporcionada. El autor remite a las "benchmark receipts" en `https://ar5en1c.github.io/ai-receipts/` para datos con trazabilidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repo pesa 1,0 GB y el drafter EAGLE1 ocupa 25,93 MiB, por lo que el conjunto cabe holgadamente en GPUs integradas modernas.
-- GPU verificada: Apple M1 con Chrome WebGPU.
-- GPU recomendadas: cualquier GPU con soporte WebGPU estable (Apple Silicon, GPUs integradas Intel/AMD recientes, NVIDIA/AMD de escritorio).
-- Cabe en GPU de consumo: sí, verificado en Apple M1; previsiblemente también en GPUs integradas y dedicadas de gama media.
-- Opciones de despliegue: runtime youxai-webgpu (WebGPU/WGSL) en navegador; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 85,32 tok/s de media en 6 dominios sobre Apple M1; latencia no reportada.
+- VRAM estimada para inferencia: el fichero de pesos ocupa 999.099.472 bytes (aproximadamente 1 GB), por lo que la inferencia completa en GPU requiere alrededor de 1 GB de memoria para los pesos, mas el overhead del runtime y del contexto.
+- GPU recomendadas: el modelo esta disenado para WebGPU, es decir, para GPUs integradas o dedicadas accesibles desde el navegador. La model card reporta problemas conocidos en Apple M1 con Chrome.
+- Cabe en GPU de consumo: si, al tratarse de un modelo de aproximadamente 1 GB cuantizado a 4 bits; deberia caber en GPUs de consumo con 4 GB o mas de VRAM, aunque no se dispone de una lista verificada de modelos compatibles.
+- Opciones de despliegue: motor propio `youxai-webgpu` (Apache-2.0) para navegador; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card indica que las cifras antiguas no son aplicables al reemplazo y no se incluyen valores concretos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Ejecucion en navegador |
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-2B WebGPU (este) | 273.264.448 | no disponible | safetensors WebGPU (GPTQ 4-bit g32) | Apache-2.0 | Si (WebGPU) |
-| Qwen/Qwen3.5-2B (base) | 2B nominales | no disponible | safetensors | Apache-2.0 | No nativo |
-| Drafter EAGLE1 emparejado | 25,93 MiB | no disponible | safetensors | no disponible | Si (junto al principal) |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+| Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e (este) | 273.264.448 | no disponible | Apache-2.0 | Archivado, superado | LoRA de job-scoring fusionado, vocabulario 64K, fallos conocidos en JSON y tokenizacion |
+| Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU | no disponible | no disponible | no disponible | Activo (recomendado por el autor) | Modelo base sin LoRA, calibrado con corpus publico amplio, vocabulario de 140.189 tokens, resuelve el prompt JSON 4 de 4 |
+| Qwen/Qwen3.5-2B | no disponible | no disponible | Apache-2.0 (segun la model card) | Activo | Modelo base original del que deriva este repositorio |
 
 ## Limitaciones y advertencias
 
-- El recorte de vocabulario a 64K puede degradar el rendimiento en idiomas o dominios con tokens fuera del vocabulario retenido; no se especifica qué entradas se eliminaron.
-- La cuantización GPTQ de 4 bits y el int8 en `down_proj` introducen pérdida de precisión frente al modelo base en FP16/BF16.
-- El autor no reporta evaluaciones de sesgo, alucinación ni seguridad.
-- No se especifican los idiomas soportados tras el recorte de vocabulario.
-- La ejecución depende de WebGPU y del runtime youxai-webgpu; la compatibilidad entre navegadores y drivers no está documentada.
-- El rendimiento reportado (103 tok/s) corresponde a un único dispositivo (Apple M1) y a una versión concreta de Chrome; no es extrapolable.
-- Aunque la licencia es Apache-2.0, conviene verificar los términos del modelo base Qwen3.5-2B antes de uso comercial.
-- El repositorio no registra descargas ni validación externa; el uso en producción requeriría verificación independiente.
+- Modelo archivado: el propio autor indica que esta superado por `Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU` y recomienda no usarlo para trabajo nuevo.
+- Fallo conocido en extraccion JSON: inserta una cadena de nombre suelta antes de cada objeto en el prompt de extraccion JSON de la demo, segun diagnostico atribuido al LoRA fusionado.
+- Tokenizacion degradada: la keep list de 64K elimina fusiones comunes y produce palabras rotas como `counctl`.
+- Problemas de compatibilidad en Apple M1 con Chrome, documentados por el autor.
+- No es un modelo de proposito general: el fine-tune de job-scoring condiciona su comportamiento y lo aleja del modelo base.
+- Sesgos conocidos: no disponible en la informacion.
+- Riesgo de alucinacion: no cuantificado en la informacion; aplicable el riesgo generico de modelos de 2B cuantizados.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: Apache-2.0, la misma que Qwen/Qwen3.5-2B; se permite uso comercial segun los terminos de dicha licencia, aunque conviene verificar el fichero `LICENSE` del repositorio.
+- Caveat de produccion: al ser un artefacto archivado con fallos conocidos y sin benchmarks publicados en la informacion disponible, no deberia desplegarse en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e
+- Repositorio en Hugging Face: https://huggingface.co/Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e
+- Modelo de reemplazo recomendado: https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Drafter EAGLE1 emparejado: https://huggingface.co/Ar5en1c/qwen35-2b-eagle-w12a-v8k
-- Runtime youxai-webgpu: https://github.com/Ar5en1c/youxai-webgpu
-- Demo en navegador: https://ar5en1c.github.io/youxai-webgpu/demo/
+- Codigo del motor (Apache-2.0): https://github.com/Ar5en1c/youxai-webgpu
+- Demo en vivo (usa el reemplazo): https://ar5en1c.github.io/youxai-webgpu/demo/
+- Benchmark receipts: https://ar5en1c.github.io/ai-receipts/
