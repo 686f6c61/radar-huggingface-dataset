@@ -2,54 +2,53 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de IA en sí, sino un binario precompilado del servidor `nemo-speech`, la implementación en C++ (basada en ggml/llama.cpp) del motor de inferencia NeMo-Speech.cpp. El binario está compilado específicamente para GPU NVIDIA Tesla T4 (arquitectura Turing, compute capability 7.5) con CUDA 12.8, y su propósito es evitar la compilación manual de aproximadamente 40 minutos que de otro modo requerirían los cuadernos de Kaggle o Colab para ejecutar el modelo de reconocimiento de voz Nemotron-3.5-Transcribe-30B-A4B.
+Este repositorio no contiene un modelo de IA en sentido estricto, sino un binario precompilado del servidor de inferencia `nemo-speech`, perteneciente al proyecto NeMo-Speech.cpp (una implementación basada en ggml/llama.cpp para ejecutar modelos de reconocimiento de voz de NVIDIA). Lo publica el usuario `masterofaudio2077` con el objetivo de que cuadernos de Kaggle y Colab puedan saltarse los aproximadamente 40 minutos de compilación que requiere el proyecto desde el código fuente.
 
-El modelo subyacente es `nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B`, un sistema ASR (reconocimiento automático del habla) de NVIDIA con 30.000 millones de parámetros totales y 4.000 millones activos (arquitectura MoE), del que este repositorio solo distribuye el ejecutable, no los pesos. Los pesos en formato GGUF deben descargarse por separado desde `AtomicChat/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF`.
+El binario sirve para ejecutar el modelo de reconocimiento automático del habla NVIDIA Nemotron-3.5-Transcribe-30B-A4B, en su conversión a GGUF publicada por AtomicChat. Se ha compilado específicamente para GPU Turing con compute capability 7.5, es decir, para la Tesla T4, que es la GPU que ofrecen gratuitamente plataformas como Kaggle y Colab. No funcionará en otras arquitecturas como A100, L4 o P100.
 
-La relevancia de este artefacto es práctica: permite poner en marcha un pipeline ASR de gran escala en hardware de gama media-alta (T4, 16 GB) sin tocar toolchain de compilación, a costa de una portabilidad nula (solo funciona en T4) y de una licencia "other" que obliga a revisar los términos de NVIDIA, ggml y CUDA antes de redistribuir.
+La relevancia de este artefacto es práctica: elimina la barrera de entrada para probar un modelo ASR de 30.000 millones de parámetros con arquitectura MoE (A4B, alrededor de 4.000 millones de parámetros activos) en hardware de gama de entrada para centros de datos. El repositorio pesa 0,1 GB porque solo incluye el binario y sus bibliotecas, no los pesos del modelo, que deben descargarse por separado.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (el binario es NeMo-Speech.cpp sobre ggml; el modelo base es un MoE de NVIDIA, detalles no especificados en la información proporcionada) |
-| Parámetros totales | 30B (modelo base Nemotron-3.5-Transcribe-30B-A4B) |
-| Parámetros activos | 4B (según nomenclatura A4B del modelo base) |
+| Arquitectura | No disponible (el artefacto es un binario de inferencia; el modelo base es Nemotron-3.5-Transcribe-30B-A4B, presumiblemente MoE por el sufijo A4B) |
+| Parámetros totales | 30B (según el nombre del modelo base) |
+| Parámetros activos | Aproximadamente 4B (según el sufijo A4B del modelo base) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF (variantes concretas no disponibles; los pesos se obtienen del repo AtomicChat) |
+| Tipos de cuantización | GGUF (las cuantizaciones concretas dependen del repo AtomicChat/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF) |
 | Idiomas soportados | No disponible |
-| Licencia | `other` (modelo bajo licencia de NVIDIA; binario bajo licencias de NeMo-Speech.cpp, ggml y CUDA) |
-| Formato de pesos | GGUF (pesos externos); el repositorio contiene un binario `.tar.gz` |
-| Tarea | ASR (reconocimiento automático del habla) |
-| Motor de inferencia | NeMo-Speech.cpp, commit `20999cc` con parche de reparto entre dos GPU |
-| Compilación | Preset `cuda-server`, `-DCMAKE_CUDA_ARCHITECTURES=75-real`, CUDA 12.8 |
-| Compatibilidad de GPU | Solo compute capability 7.5 (Tesla T4) |
+| Licencia | Other (modelo bajo licencia propia de NVIDIA; binario bajo licencias de NeMo-Speech.cpp, ggml y CUDA) |
+| Formato de pesos | GGUF (pesos); el repositorio contiene un binario ELF empaquetado en `nemo-speech-cuda-t4.tar.gz` |
+| Compute capability | 7.5 (Turing, Tesla T4 exclusivamente) |
+| Versión de CUDA | 12.8 (build cuda_12.8.r12.8/compiler.35583870_0) |
+| Commit de origen | NeMo-Speech.cpp `20999cc` con parche de reparto entre dos GPU |
+| Driver de referencia | 580.178.04 sobre Linux 6.18.55+ x86_64, glibc 2.39 |
 | Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio distribuye únicamente un artefacto de compilación: el servidor `nemo-speech` construido con NeMo-Speech.cpp, un motor de inferencia en C++ basado en ggml (la misma familia tecnológica que llama.cpp) que ejecuta modelos ASR en formato GGUF. La compilación se realizó con el preset `cuda-server` y `-DCMAKE_CUDA_ARCHITECTURES=75-real`, lo que genera código SASS nativo exclusivamente para Turing (T4). El binario se construyó sobre Linux 6.18.55 con glibc 2.39, CUDA 12.8 y driver 580.178.04, e incluye un parche del autor para repartir la carga entre dos GPU.
+El artefacto publicado es un binario compilado del servidor `nemo-speech` del proyecto NeMo-Speech.cpp, que implementa inferencia sobre ggml/llama.cpp. La compilación se realizó con el preset `cuda-server` y la opción `-DCMAKE_CUDA_ARCHITECTURES=75-real`, lo que restringe el binario a la arquitectura Turing de NVIDIA. El binario incluye un parche específico del cuaderno del autor para repartir la carga entre dos GPU, algo relevante porque el modelo base de 30B no cabe cómodamente en una sola T4 con 16 GB de VRAM.
 
-El modelo que ejecuta es NVIDIA Nemotron-3.5-Transcribe-30B-A4B, un sistema ASR con 30B parámetros totales y 4B activos (MoE). No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si hubo etapas de RLHF o DPO; estos datos corresponden a la model card del modelo base de NVIDIA, que no se incluye aquí. Tampoco se documentan innovaciones de decodificación específicas más allá de las propias del motor ggml.
+Respecto al modelo subyacente, NVIDIA Nemotron-3.5-Transcribe-30B-A4B, la información disponible en este repositorio no detalla su arquitectura interna, composición del dataset de entrenamiento, número de tokens ni si se aplicaron técnicas de alineación como RLHF o DPO. El sufijo A4B sugiere una arquitectura de mezcla de expertos con aproximadamente 4.000 millones de parámetros activos por token, pero no se confirma en la documentación proporcionada. Tampoco se especifican innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) por lotes o en streaming mediante el servidor `nemo-speech serve`.
-- Ejecución de pesos GGUF del modelo Nemotron-3.5-Transcribe-30B-A4B con cuantización.
-- Reparto de carga entre dos GPU gracias al parche incluido en la compilación.
-- Despliegue como servidor local con bibliotecas compartidas adyacentes al binario.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Reconocimiento automático del habla (ASR) y transcripción de audio a texto, según los tags del repositorio.
+- Ejecución como servidor de inferencia mediante el subcomando `serve` de `nemo-speech`.
+- Soporte de reparto de carga entre dos GPU gracias al parche incluido en la compilación.
+- Compatibilidad con pesos en formato GGUF a través del motor ggml/llama.cpp.
+- Capacidades multilingües: no disponible.
+- Tool calling, agentes, razonamiento multi-paso, visión, audio de entrada más allá del ASR, modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Transcripción de audio en cuadernos de Kaggle o Colab: el binario elimina la compilación de ~40 minutos y permite arrancar el servidor ASR en minutos sobre una T4, descargando los GGUF desde el repositorio AtomicChat.
-- Prototipado rápido de pipelines ASR: útil para validar la calidad de Nemotron-3.5-Transcribe en un conjunto de audios propio antes de invertir en infraestructura dedicada.
-- Procesamiento por lotes de reuniones o clases grabadas: el servidor local acepta ficheros de audio y devuelve transcripciones sin depender de APIs externas, lo que simplifica el cumplimiento de privacidad.
-- Generación de subtítulos para vídeo: integrable en un script que invoque el servidor y postprocese los segmentos con marcas temporales (si el modelo las emite; no confirmado en la información disponible).
-- Evaluación comparativa de cuantizaciones GGUF: al ser un binario fijo, permite medir latencia y calidad de distintas variantes GGUF del mismo modelo sobre el mismo hardware T4.
-- Docencia y experimentación con modelos ASR de gran tamaño: una T4 es hardware asequible en cloud, y este binario reduce la barrera de entrada para estudiantes que quieran ejecutar un MoE de 30B en ASR.
-- Base para servicios internos de transcripción en entornos con GPU T4 ya desplegadas (por ejemplo, nodos de inferencia heredados), siempre que se acepten las limitaciones de licencia.
+- Transcripción de audio en cuadernos de Kaggle y Colab: el binario permite arrancar el servidor `nemo-speech` en una Tesla T4 sin compilar desde fuente, ideal para prototipado rápido de pipelines ASR.
+- Evaluación comparativa de modelos ASR: al eliminar la fricción de compilación, se pueden lanzar experimentos controlados con distintos audios y cuantizaciones GGUF del modelo Nemotron-3.5-Transcribe en el mismo entorno.
+- Demostraciones y tutoriales reproducibles: un cuaderno que descarga el binario, los pesos GGUF y ejecuta `nemo-speech serve` ofrece una receta autocontenida para que otros usuarios reproduzcan la transcripción.
+- Generación de subtítulos en experimentos de investigación: la ventana de contexto y el tamaño del modelo base sugieren capacidad para tramos largos de audio, aunque el dato de contexto no está confirmado.
+- Integración en servidores de inferencia autoalojados sobre hardware Turing: organizaciones con Tesla T4 en sus clústeres pueden desplegar el binario como servicio ASR interno sin recompilar.
+- Pruebas de rendimiento en hardware de gama de entrada: útil para medir latencia y throughput de un modelo de 30B MoE en una GPU de 16 GB con reparto entre dos tarjetas.
 
 ## Benchmarks y rendimiento
 
@@ -57,39 +56,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: exclusivamente NVIDIA Tesla T4 (compute capability 7.5). El binario no arranca en A100, L4, P100 ni otras arquitecturas.
-- VRAM: no disponible de forma explícita; el modelo base tiene 30B parámetros totales y 4B activos, por lo que la huella depende de la cuantización GGUF elegida. Una T4 dispone de 16 GB.
-- Reparto multi-GPU: la compilación incluye un parche para dividir la carga entre dos GPU, lo que sugiere que una sola T4 puede ser insuficiente para ciertas cuantizaciones.
-- Driver: requiere `libcuda.so.1` y un driver NVIDIA compatible con CUDA 12.8 (el build se hizo con 580.178.04).
-- Sistema: glibc y libstdc++ al menos tan recientes como los de la máquina de compilación (glibc 2.39, Linux 6.18.55); consultar `ldd.txt` del repositorio.
-- Despliegue: servidor propio `nemo-speech serve`; no se documenta compatibilidad con vLLM, TGI, Ollama ni llama.cpp estándar.
+- GPU: exclusivamente NVIDIA Tesla T4 (compute capability 7.5). No funciona en A100, L4 ni P100 según la propia model card.
+- VRAM: la T4 dispone de 16 GB; el modelo base es de 30B, por lo que se requiere el parche de reparto entre dos GPU incluido en el binario o cuantizaciones GGUF agresivas. El consumo exacto no está documentado.
+- Driver: se necesita `libcuda.so.1` y un driver al menos tan reciente como el 580.178.04 usado en la compilación.
+- Sistema: glibc y libstdc++ al menos tan recientes como los de la máquina de compilación (glibc 2.39); las dependencias exactas figuran en `ldd.txt`.
+- Despliegue: servidor `nemo-speech serve --asr-model <model.gguf>`; los pesos se descargan del repositorio AtomicChat/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato / despliegue |
-|---|---|---|---|---|---|
-| Nemotron-3.5-Transcribe-30B-A4B (este binario) | 30B totales / 4B activos | No disponible | ASR | `other` (NVIDIA) | GGUF + NeMo-Speech.cpp, solo T4 |
-| Whisper large-v3 (OpenAI) | ~1,55B | 30 s por ventana | ASR | MIT | safetensors, CT2, whisper.cpp, amplia compatibilidad |
-| Whisper large-v3-turbo | ~809M | 30 s por ventana | ASR | MIT | safetensors, CT2, whisper.cpp |
-| Parakeet-TDT (NVIDIA NeMo) | ~0,6B | No disponible | ASR | CC-BY-4.0 (según variante) | NeMo toolkit, `.nemo` |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nemotron-3.5-Transcribe-30B-A4B (este artefacto) | 30B (≈4B activos) | No disponible | Other (NVIDIA) | Binario T4 + pesos GGUF externos |
+| Whisper large-v3 | ≈1,55B | 30 s por ventana | MIT | Pesos oficiales y múltiples runtimes |
+| Alternativas ASR open source de gran tamaño | No disponible | No disponible | No disponible | No disponible |
 
-La comparación es orientativa: los datos de Whisper y Parakeet provienen de conocimiento general y no de la información proporcionada para este repositorio. La diferencia clave es que este artefacto ofrece un MoE ASR de 30B con 4B activos, pero con portabilidad restringida a T4 y licencia no permisiva, frente a alternativas más ligeras, portables y con licencias permisivas.
+La comparación con Whisper large-v3 es la más directa en cuanto a categoría (ASR open source), aunque las diferencias de tamaño y licencia son notables. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El binario solo funciona en GPU con compute capability 7.5 (Tesla T4); no es portable a A100, L4, P100, RTX 4090 ni otras arquitecturas.
-- Depende de versiones concretas de glibc, libstdc++ y driver NVIDIA; un entorno más antiguo provocará fallos de carga dinámica.
-- El repositorio no incluye los pesos: sin descargar los GGUF de AtomicChat el binario no es funcional.
-- Licencia `other`: el modelo sigue la licencia de NVIDIA y el binario las de NeMo-Speech.cpp, ggml y CUDA; es obligatorio revisarlas antes de uso comercial o redistribución.
-- Autor y repositorio sin descargas ni likes; no hay evidencia de mantenimiento, pruebas comunitarias ni soporte.
-- No se documentan idiomas soportados, sesgos, tasas de alucinación ni comportamiento en dominios con ruido o acentos; deben evaluarse empíricamente antes de producción.
-- Al ser un artefacto de compilación de un tercero, no hay garantía de reproducibilidad ni de correspondencia exacta con el commit declarado.
-- El rendimiento y la latencia no están medidos ni publicados; el reparto entre dos GPU sugiere posibles limitaciones de VRAM en configuraciones de una sola T4.
+- El binario solo funciona en Tesla T4 (compute capability 7.5); no es portable a otras GPU.
+- No incluye los pesos del modelo: requiere descargar los GGUF desde otro repositorio.
+- Depende de versiones concretas de driver, glibc y libstdc++; entornos más antiguos pueden fallar al cargar bibliotecas.
+- La licencia del modelo base es la propia de NVIDIA ("other"), con posibles restricciones para uso comercial; debe revisarse antes de desplegar en producción.
+- El binario sigue las licencias de NeMo-Speech.cpp, ggml y CUDA, que pueden imponer condiciones adicionales de redistribución.
+- No hay información sobre sesgos, riesgo de alucinación en transcripciones, idiomas soportados ni calidad en audio con ruido.
+- El repositorio tiene pocas descargas (42) y un solo "like", por lo que la validación comunitaria es mínima.
+- No se documentan benchmarks ni métricas de error (WER) que permitan evaluar la calidad de la transcripción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/masterofaudio2077/nemo-speech-cpp-cuda-t4
+- Repositorio del binario: https://huggingface.co/masterofaudio2077/nemo-speech-cpp-cuda-t4
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B
 - Pesos GGUF: https://huggingface.co/AtomicChat/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF
-- NeMo-Speech.cpp: no disponible (el repositorio cita el commit `20999cc` sin URL)

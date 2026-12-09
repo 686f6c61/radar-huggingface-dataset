@@ -2,144 +2,97 @@
 
 ## Resumen
 
-minicpm5-2b-decision es un modelo de decisión desarrollado por el usuario bdauzats sobre el modelo base openbmb/MiniCPM5-2B, de 2.516.756.480 parámetros. No es un modelo generativo: recibe un estado textual y una o varias preguntas tipadas y devuelve, en una única pasada forward, una probabilidad por cada opción disponible. Nunca produce texto libre, lo que lo sitúa en la categoría de clasificación y decisión estructurada más que en la de generación.
+`bdauzats/minicpm5-2b-decision` es un modelo de decisión tipado, no un generador de texto. Recibe un texto de estado y una o varias preguntas tipadas (`Choice` para elección entre opciones, `Noul` para preguntas de sí/no y `Score` para puntuaciones sobre una escala) y devuelve, en un único forward pass, una probabilidad por opción. Nunca emite texto libre: su salida es una distribución de probabilidad. Está construido sobre `openbmb/MiniCPM5-2B` mediante un LoRA fusionado (r=16) y una cabeza pointer de dimensión 256, en bfloat16 sin cuantizar.
 
-Técnicamente es el modelo base con un LoRA de rango 16 fusionado en los pesos y una cabeza pointer adicional compuesta por dos capas lineales de 2048 a 256, almacenada aparte en pointer_head.npz. Se distribuye en bfloat16 para transformers (CUDA, CPU y MPS) y cuenta con una build independiente en 4 bits para MLX, orientada a Apple Silicon. Está diseñado para jul, una herramienta de decisiones tipadas locales que replica la interfaz del SDK de Python de TypeSafe (Jev), y reutiliza la arquitectura y el código de entrenamiento de Kev (Jared Palmer, Apache-2.0).
+El autor es `bdauzats` y el modelo forma parte del ecosistema de la herramienta [jul](https://github.com/usejul/jul), que ofrece decisiones locales tipadas con una interfaz compatible con el SDK de Python de TypeSafe (Jev). La versión v2 se entrenó sobre aproximadamente 30.000 decisiones tipadas con textos escritos por personas y etiquetadas por los anotadores originales de los conjuntos de datos, en inglés y francés (30% de las filas), más un 20% de filas generadas y 1.500 puntuaciones de sentimiento adicionales, con descontaminación frente a los conjuntos de evaluación (filtros de 8-gramas y de embeddings).
 
-Su interés actual reside en el nicho que cubre: decisión y clasificación con salida probabilística calibrada, sin generación, con latencias de 140 ms en un M4 Pro (MPS, bf16) para un ticket con dos preguntas y 65 ms con la build MLX 4-bit y tres opciones cortas. La longitud de contexto soportada no se documenta en la información disponible.
+Con 2.516.756.480 parámetros totales y licencia Apache-2.0, el modelo es relevante para despliegues locales de clasificación y enrutamiento de baja latencia: en jev-bench (300 preguntas escritas a mano, 100 por tipo) alcanza una precisión global de 0,680 con una latencia p50 de 85 ms en una NVIDIA A10G.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base MiniCPM5-2B) con LoRA r=16 fusionado y cabeza pointer de dos capas lineales 2048 -> 256 |
+| Arquitectura | Transformer (MiniCPM5-2B) con LoRA fusionado (r=16) y cabeza pointer (dim 256) |
 | Parametros totales | 2.516.756.480 |
-| Parametros activos | no aplica (modelo denso; no se indica arquitectura MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 (referencia PyTorch); 4 bits en la build MLX publicada en repositorio separado; no se publican GGUF ni otras cuantizaciones |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors), cabeza pointer en pointer_head.npz, mas config.json, tokenizer.json y decision.json |
-| Parametros de decodificacion | temperatura 1.954, fijada en el entrenamiento y aplicada en la carga |
-| Tamano del repositorio | 5,0 GB |
-| Libreria | transformers |
-| Pipeline declarado | text-classification |
+| Tipos de cuantizacion | bfloat16 sin cuantizar en este repo; existe una build MLX 4-bit en `usejul/jul-decision-minicpm5-2b-mlx-4bit` |
+| Idiomas soportados | inglés y francés (las etiquetas de Hugging Face solo declaran `en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PyTorch, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de MiniCPM5-2B y le aplica un LoRA de rango 16 cuyos pesos se han fusionado en el checkpoint final, de modo que la inferencia no requiere cargar adaptadores por separado. Sobre la representacion resultante se anade una cabeza pointer (dos capas lineales de 2048 a 256) que proyecta el estado hacia las opciones candidatas. El comportamiento de lectura no esta codificado en Python dentro del modelo, sino descrito en decision.json, que contiene los tokens delimitadores, el layout de entrada, el metodo de lectura, la referencia al fichero de la cabeza y la temperatura (1.954). Un unico forward basta para resolver todas las preguntas: el estado se codifica una sola vez, por lo que anadir preguntas adicionales sobre el mismo texto tiene un coste marginal casi nulo.
+El modelo parte de `openbmb/MiniCPM5-2B` (revisión `12a3808a`) y le aplica un LoRA de rango 16 sobre todas las proyecciones de atención y MLP, además de una cabeza pointer de dimensión 256 que lee la representación del estado y las opciones para producir una probabilidad por opción. El entrenamiento usó la arquitectura y el código de entrenamiento de [Kev](https://github.com/jaredpalmer/kev) (Jared Palmer, Apache-2.0), con learning rate 5e-5, batch de 8, una sola época, opciones rebarajadas en cada pasada y pares de "ninguna de las anteriores". La temperatura (1,26) se ajustó sobre filas reservadas.
 
-El entrenamiento sigue el codigo y la arquitectura de Kev (Jared Palmer, Apache-2.0). Los datos combinan la suite decision-v7 de Kev, con 12.576 registros (1.000 por fuente publica, mas ejemplos de politicas generados y estructuras de reglas), y 2.800 ejemplos propios: 1.000 de dair-ai/emotion y 300 de cada uno de seis conjuntos BTZSC (CAP SOTU, Manifesto, resenas de aplicaciones, Bias Frames intent, toxicidad de Wikipedia y TrueTeacher). Las fuentes publicas incluyen AG News, Banking77, DBpedia14, TREC, SST-5, Yelp, resenas de Amazon, IMDB, BoolQ y MNLI, siempre desde sus splits de entrenamiento. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales, ni el volumen total de tokens de entrenamiento.
-
-La innovacion destacable es el esquema de calibracion: se ajusto una temperatura de 1.954 una sola vez sobre el conjunto de desarrollo en distribucion y se aplica al cargar el modelo. La temperatura no altera la respuesta elegida, solo las probabilidades: en transfer-v4 reduce el error de calibracion de 0,182 a 0,092 y los errores confiados (fallo con probabilidad mayor o igual a 0,9) del 12,5% al 3,2%, con un Brier que pasa de 0,436 a 0,377.
+La versión v2 se entrenó sobre datos escritos por humanos: unas 30.000 decisiones tipadas etiquetadas por los anotadores de los propios conjuntos de datos, de fuentes con uso comercial permitido, en inglés y francés (30%), más un 20% de filas generadas (trampas emocionales, comparaciones de fechas, composiciones) y 1.500 puntuaciones de sentimiento adicionales. El conjunto se descontaminó frente a los conjuntos de evaluación con filtros de 8-gramas y de embeddings. Una innovación destacable es el enrutamiento por tipo en `decision.json` (`"routing": {"types": ["score"]}`): la cabeza pointer lee mejor `Choice` y `Noul`, mientras que `Score` se lee con una lectura vectorial ajustada sobre estos pesos, lo que requiere una versión de jul con enrutamiento por tipo.
 
 ## Capacidades
 
-- Decision tipada en una sola pasada forward: devuelve una probabilidad por opcion en lugar de generar texto.
-- Preguntas de tipo Choice (eleccion entre opciones con criterios descritos), Noul (booleano si/no) y Score (puntuacion sobre una lista de criterios ordenados).
-- Codificacion unica del estado: varias preguntas sobre el mismo texto se resuelven con coste adicional minimo.
-- Clasificacion zero-shot razonable en dominios no vistos: 0,601 de exactitud media en fp32 sobre cuatro conjuntos BTZSC (Yahoo Topics, Empathetic, Massive, FinancialPhraseBank, 200 ejemplos cada uno).
-- Clasificacion de intenciones de grano fino: 72 intenciones en Banking77, con 0,79 de exactitud.
-- Analisis de emocion (0,69 en Emotion) y de sentimiento en resenas (SST-5, Yelp, Amazon, IMDB en el mix de entrenamiento).
-- Clasificacion tematica de noticias y documentos (AG News, DBpedia14, TREC).
-- Deteccion de toxicidad e intencion sesgada (toxicidad de Wikipedia y Bias Frames en el mix).
-- Inferencia de lenguaje natural y respuesta a preguntas booleanas (BoolQ, MNLI en el mix).
-- Calibracion de probabilidades con temperatura fija, util para fijar umbrales de decision.
-- Idiomas: unicamente ingles.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
+- Clasificación tipada en un único forward pass: `Choice` (elección entre opciones), `Noul` (sí/no) y `Score` (puntuación sobre una escala).
+- Salida de probabilidad por opción, sin generación de texto libre.
+- Soporte de múltiples preguntas simultáneas sobre un mismo estado (por ejemplo, equipo asignado, enfado del cliente y prioridad en una sola llamada).
+- Capacidades multilingües limitadas a inglés y francés.
+- Integración con la librería jul mediante `decision.json`, que contiene el formato de entrada, la lectura, la cabeza pointer, la temperatura y el enrutamiento.
+- No soporta tool calling, function calling, agentes multi-paso, visión ni audio (no se mencionan en la información disponible).
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: es el escenario de referencia del propio modelo. Se le pasa el asunto y el cuerpo del ticket como estado y varias preguntas simultaneas (equipo responsable entre facturacion, envios o accesos; si el cliente esta enfadado; prioridad en escala baja, normal, alta) y devuelve probabilidades por opcion en unos 140 ms en MPS. El enrutado se puede hacer con umbrales calibrados en lugar de con reglas.
-- Enrutado de intenciones en asistentes conversacionales: con 0,79 de exactitud en Banking77 y 72 intenciones finas, sirve para dirigir una consulta bancaria al flujo correcto antes de invocar cualquier modelo generativo, reduciendo coste y latencia en la capa de entrada.
-- Moderacion de contenido: el mix de entrenamiento incluye toxicidad de Wikipedia y Bias Frames intent, de modo que puede puntuar si un texto es toxico o que intencion comunicativa tiene, devolviendo una probabilidad util para politicas de moderacion con umbral ajustable.
-- Analisis de sentimiento y emocion a escala: los conjuntos SST-5, Yelp, Amazon, IMDB y dair-ai/emotion estan en el entrenamiento, lo que permite procesar resenas y encuestas como una tarea de decision con scores, sin generar salida de texto que haya que parsear.
-- Clasificacion tematica de documentos y noticias: AG News, DBpedia14 y TREC forman parte del mix, por lo que resulta adecuado para etiquetar articulos o entradas documentales en categorias predefinidas en una sola pasada.
-- Clasificacion financiera zero-shot: en FinancialPhraseBank, un dominio no visto durante el entrenamiento, la exactitud media se mantiene en torno a 0,601 junto al resto de conjuntos BTZSC, lo que permite etiquetar frases financieras sin datos anotados propios.
-- Aplicaciones locales en Apple Silicon: la build MLX 4-bit resuelve tres opciones cortas en 65 ms en un M4 Pro, lo que habilita decisiones tipadas en el propio dispositivo sin enviar datos a un servidor.
-- Inferencia y verificacion de afirmaciones: BoolQ y MNLI estan en el mix de datos, de modo que puede usarse para responder preguntas booleanas sobre un contexto o comprobar la relacion entre premisa e hipotesis como tarea de clasificacion.
+- Enrutamiento de tickets de soporte: el modelo recibe el asunto y el cuerpo del ticket como estado y una pregunta `Choice` con las opciones de equipo (facturación, envíos, acceso), devolviendo la probabilidad de cada equipo en una sola pasada; la latencia p50 de 85 ms lo hace apto para enrutamiento en línea.
+- Priorización de incidencias: con una pregunta `Score` sobre criterios como bajo, normal y alto, permite ordenar colas de trabajo; conviene tener en cuenta que `Score` obtiene peores resultados que `Choice` y `Noul` en jev-bench.
+- Detección de clientes enfadados: una pregunta `Noul` ("¿está el cliente enfadado?") sobre el texto del mensaje permite activar protocolos de escalado o respuestas de contención.
+- Moderación de contenido: clasificación binaria o multiclase de textos frente a políticas, usando `Choice` o `Noul` según el caso; el dominio de moderación está representado en jev-bench.
+- Análisis de sentimiento en lotes: el modelo devuelve puntuaciones de sentimiento (se añadieron 1.500 filas específicas en el entrenamiento), útil para procesar reseñas o encuestas en inglés y francés.
+- Enrutamiento de agentes: decidir qué herramienta o subagente debe atender una petición, con las opciones como `Choice`; el dominio de agent routing está cubierto en jev-bench.
+- Clasificación financiera: categorización de transacciones o documentos financieros con preguntas tipadas, uno de los cinco dominios evaluados.
 
 ## Benchmarks y rendimiento
 
-Conjuntos de desarrollo (medidos en PyTorch, fp32, antes de cuantizar):
+jev-bench: 300 preguntas escritas a mano (5 dominios: sentimiento, finanzas, soporte, enrutamiento de agentes y moderación; 100 por tipo), sin 8-gramas compartidos con los datos de entrenamiento, una pregunta por llamada, PyTorch sobre NVIDIA A10G.
 
-| Conjunto de desarrollo | Kev-0.8B | Este modelo | Kev-4B | Jev |
-|---|---:|---:|---:|---:|
-| transfer-v4 (fuentes nunca entrenadas, 656 preguntas) | 0,652 | 0,721 | 0,797 | 0,857 |
-| decision-v7 (ejemplos retenidos de las fuentes de entrenamiento, 1264) | 0,825 | 0,846 | 0,872 | no disponible |
+| Modelo | Global | Choice | Noul | Score | p50 |
+|---|---:|---:|---:|---:|---:|
+| MiniCPM5-2B sin entrenar (vectores jul) | 0,630 | 0,75 | 0,66 | 0,48 | 142 ms |
+| minicpm5-2b-decision v1.1 | 0,637 | 0,82 | 0,66 | 0,43 | 85 ms |
+| jul-decision-minicpm5-2b v2 | 0,680 | 0,87 | 0,76 | 0,41 | 85 ms |
 
-Nota del autor: transfer-v4 incluye Emotion, que si forma parte del mix de este modelo (no del de Kev); sin Emotion, la puntuacion es 0,710 frente a 0,668 de Kev-0.8B.
-
-Clasificacion zero-shot (cuatro conjuntos BTZSC: Yahoo Topics, Empathetic, Massive, FinancialPhraseBank; 200 ejemplos cada uno, a traves de jul):
-
-| Modelo | Exactitud media |
-|---|---:|
-| Este modelo, PyTorch fp32 | 0,601 |
-| Este modelo, MLX 4-bit | 0,606 |
-| MiniCPM5-2B base leido con el metodo vectorial de jul | 0,542 |
-
-Benchmark Jev (300 filas publicadas: AG News, Banking77, Emotion; zero-shot, a traves de jul):
-
-| Modelo | AG News | Banking77 | Emotion | Media | ECE media | p50 |
-|---|---:|---:|---:|---:|---:|---:|
-| Este modelo | 0,91 | 0,79 | 0,69 | 0,796 | 0,133 | 217 ms |
-| Jev (publicado) | 0,91 | 0,87 | 0,48 | 0,753 | 0,156 | 246 ms |
-| GLiNER2.5 (publicado) | 0,70 | 0,61 | 0,44 | 0,583 | 0,101 | 128 ms |
-
-Calibracion medida en transfer-v4:
-
-| Metrica | Antes de temperatura | Despues de temperatura (1,954) | Referencia Jev |
-|---|---:|---:|---:|
-| Error de calibracion (ECE) | 0,182 | 0,092 | no disponible |
-| Errores confiados (probabilidad >= 0,9) | 12,5% | 3,2% | 3,7% |
-| Brier | 0,436 | 0,377 | no disponible |
+Los intervalos de confianza al 95% son de aproximadamente ±9 puntos por tipo (n = 100). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en bfloat16: aproximadamente 5 GB (el repositorio completo ocupa 5,0 GB), mas activaciones y cache. Estimacion practica de 6 a 8 GB de VRAM para inferencia en bf16.
-- Pesos en fp32: en torno a 10 GB, corresponde al modo en que se midieron los conjuntos de desarrollo.
-- Build MLX 4-bit: aproximadamente 1,5 a 2 GB, es la opcion mas ligera y rapida en Apple Silicon.
-- Cabe en GPU de consumo: si. Una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB bastan en bf16; con la cuantizacion de 4 bits el margen es amplio incluso en GPUs de 8 GB.
-- GPUs de gama alta (A100, H100, RTX 4090): sobredimensionadas para un modelo de 2,5B; utiles solo si se necesita procesar lotes muy grandes en paralelo.
-- Apple Silicon: soportado tanto por MPS con la version bf16 como mediante MLX con la build 4-bit. Las cifras de latencia publicadas son de un M4 Pro.
-- Opciones de despliegue: transformers (CUDA, CPU, MPS), jul con backend torch, el servidor propio de Kev sirviendo el checkpoint sin cuantizar, y MLX para la build de 4 bits. El repositorio esta etiquetado como endpoints_compatible y text-embeddings-inference, aunque la cabeza pointer y la logica de lectura de decision.json no son parte del grafo estandar de transformers, por lo que vLLM o TGI no estan confirmados como soportados.
-- Latencia publicada: 140 ms en M4 Pro con MPS y bf16 para un ticket con dos preguntas; 65 ms con la build MLX 4-bit y tres opciones cortas; p50 de 217 ms en el benchmark Jev a traves de jul en fp32. El rendimiento en procesamiento por lotes no esta documentado.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 5 GB solo para los pesos (2.516.756.480 parámetros × 2 bytes), más overhead de activaciones y del runtime; el repo ocupa 15,1 GB, lo que sugiere pesos en bf16 junto con artefactos adicionales.
+- GPU recomendadas: NVIDIA A10G es la plataforma de referencia de los benchmarks (85 ms p50); cualquier GPU con al menos 8-12 GB de VRAM debería poder ejecutarlo en bf16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante), siempre que el runtime permita cargar el modelo completo.
+- Existe una build MLX 4-bit (`usejul/jul-decision-minicpm5-2b-mlx-4bit`) orientada a Apple Silicon, que reduce el requisito de memoria.
+- Opciones de despliegue: jul con backend `torch` (`jul models add ... --backend torch`); el tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con TEI y endpoints de Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia: p50 de 85 ms por llamada en A10G con una pregunta por llamada; el throughput no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Media en Jev | Media en transfer-v4 | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| minicpm5-2b-decision | 2,5B | Modelo de decision (base MiniCPM5-2B) | 0,796 | 0,721 | apache-2.0 | Hugging Face, build MLX 4-bit |
-| Kev-0.8B | 0,8B | Modelo de decision (arquitectura Kev) | no disponible | 0,652 | apache-2.0 (codigo de Kev) | Repositorio de Kev |
-| Kev-4B | 4B | Modelo de decision (arquitectura Kev) | no disponible | 0,797 | apache-2.0 (codigo de Kev) | Repositorio de Kev |
-| Jev | no disponible | Modelo de decision entrenado | 0,753 | 0,857 | no disponible | API y SDK de TypeSafe |
-| GLiNER2.5 | no disponible | Modelo de clasificacion zero-shot | 0,583 | no disponible | no disponible | Publicado |
-| openbmb/MiniCPM5-2B | 2,5B | Modelo base generativo | no disponible (0,542 con lectura vectorial) | no disponible | no disponible en la informacion | Hugging Face |
+| Modelo | Parámetros | Contexto | jev-bench global | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jul-decision-minicpm5-2b v2 | 2,52 B | no disponible | 0,680 | Apache-2.0 | Hugging Face (este repo) |
+| minicpm5-2b-decision v1.1 | 2,52 B | no disponible | 0,637 | Apache-2.0 | Hugging Face (`revision="v1.1"`) |
+| MiniCPM5-2B sin entrenar (vectores jul) | 2,52 B | no disponible | 0,630 | Apache-2.0 (modelo base) | Hugging Face (`openbmb/MiniCPM5-2B`) |
 
-Los datos de contexto, licencia y disponibilidad de Kev-4B, Jev y GLiNER2.5 no aparecen en la informacion proporcionada. Este modelo supera a Jev en Emotion (0,69 frente a 0,48) y en la media del benchmark Jev (0,796 frente a 0,753), pero queda por detras en Banking77 (0,79 frente a 0,87) y en transfer-v4 (0,721 frente a 0,857).
+No se dispone de datos de otros modelos de decisión tipada comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo por contaminacion de benchmarks: AG News, Banking77 y Emotion forman parte del split de entrenamiento, por lo que los resultados en el benchmark Jev no son zero-shot. Para tareas no vistas hay que guiarse por la linea transfer-v4 (0,721), que es bastante inferior.
-- Solo ingles. No hay soporte multilingue documentado, ni siquiera en castellano.
-- No genera texto. Cualquier caso de uso que requiera una respuesta redactada, resumen o explicacion necesita combinarlo con otro modelo.
-- Intenciones finas: Banking77 queda 8 puntos por debajo de Jev pese a estar en el entrenamiento, con 72 intenciones de grano fino como principal dificultad.
-- Calibracion no portable: la temperatura de 1,954 se ajusto una sola vez sobre el conjunto de desarrollo en distribucion. Fuera de esa distribucion el error de calibracion medido sube a 0,092, muy por encima del valor en distribucion, y los umbrales fijados con ella pueden no transferirse.
-- Cuantizacion: la build MLX 4-bit mantiene la respuesta en casi todos los ejemplos, pero desplaza las probabilidades hasta 0,3, lo que puede invertir decisiones al limite. Los pesos de referencia son los bf16.
-- Riesgo de error confiado: aunque la calibracion reduce los errores con probabilidad mayor o igual a 0,9 del 12,5% al 3,2% en transfer-v4, siguen existiendo. En un sistema de triaje conviene fijar umbrales de derivacion a revision humana.
-- Sesgos heredados de los datos: el mix incluye toxicidad de Wikipedia, Bias Frames, resenas y emociones, con los sesgos anotacionales y demograficos propios de cada fuente.
-- Uso comercial: la licencia del modelo es apache-2.0 y permite uso comercial, pero cada conjunto de datos publico del entrenamiento mantiene su propia licencia, que hay que verificar por separado.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad. La model card esta truncada en la informacion disponible.
-- No hay documentacion sobre longitud de contexto, tokens de entrenamiento ni tecnicas de alineacion, lo que dificulta estimar su comportamiento en entradas largas.
+- No genera texto: solo produce probabilidades sobre opciones predefinidas; no sirve para tareas generativas.
+- `Score` rinde peor que `Choice` y `Noul` (0,41 frente a 0,87 y 0,76 en jev-bench) y rara vez elige los extremos de la escala; requiere la lectura vectorial y una versión de jul con enrutamiento por tipo.
+- Los intervalos de confianza de jev-bench son amplios (±9 puntos por tipo con n = 100), por lo que las diferencias entre versiones deben interpretarse con cautela.
+- Idiomas limitados a inglés y francés; las etiquetas de Hugging Face solo declaran inglés, lo que puede inducir a error.
+- Riesgo de sesgo heredado del modelo base y de los conjuntos de datos de anotación humana; no se documentan análisis de sesgo específicos.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración errónea de probabilidades fuera de la distribución de entrenamiento.
+- La integración completa (lectura de `Score` y preguntas con muchas opciones) depende de una versión de jul con enrutamiento por tipo, disponible en `main` y pendiente de release; versiones anteriores leen `Score` con la cabeza pointer.
+- Licencia Apache-2.0, sin restricciones conocidas para uso comercial; conviene verificar la licencia del modelo base y de los conjuntos de datos de origen.
+- El repositorio tiene solo 24 descargas y 2 likes, lo que indica poca validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bdauzats/minicpm5-2b-decision
-- Build MLX 4-bit: https://huggingface.co/bdauzats/minicpm5-2b-decision-mlx-4bit
+- Build MLX 4-bit: https://huggingface.co/usejul/jul-decision-minicpm5-2b-mlx-4bit
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Repositorio de jul: https://github.com/bdauzats/jul
-- Repositorio de Kev (Jared Palmer, Apache-2.0): https://github.com/jaredpalmer/kev
-- Documentacion de la API de Jev (TypeSafe): https://docs.typesafe.ai/api
-- Conjunto de datos dair-ai/emotion: https://huggingface.co/datasets/dair-ai/emotion
-
-Nota: la busqueda web realizada no devolvio ningun resultado relacionado con este modelo; las coincidencias obtenidas correspondian a configuradores de equipos de sobremesa y foros de hardware, sin relacion con el modelo. No se ha localizado paper, blog tecnico ni demo adicional mas alla de los enlaces anteriores.
+- Repositorio de jul: https://github.com/usejul/jul
+- Código de entrenamiento Kev: https://github.com/jaredpalmer/kev

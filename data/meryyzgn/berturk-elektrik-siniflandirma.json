@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "meryyzgn/berturk-elektrik-siniflandirma",
+  "slug": "meryyzgn-berturk-elektrik-siniflandirma",
+  "author": "meryyzgn",
+  "url": "https://huggingface.co/meryyzgn/berturk-elektrik-siniflandirma",
+  "created_at": "2026-06-29T23:06:44.000Z",
+  "updated_at": "2026-12-09T20:24:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "tr",
+    "base_model:dbmdz/bert-base-turkish-cased",
+    "base_model:finetune:dbmdz/bert-base-turkish-cased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 110632724,
+  "parameters_human": "110.6M",
+  "storage_bytes": 442554408,
+  "storage_human": "443 MB",
+  "context_length": null,
+  "base_model": "dbmdz/bert-base-turkish-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

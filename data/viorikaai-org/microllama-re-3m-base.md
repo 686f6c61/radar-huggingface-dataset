@@ -2,89 +2,98 @@
 
 ## Resumen
 
-microllama-re-3m-base es un modelo de lenguaje causal en ingles de 3,15 millones de parametros entrenado desde cero por ViorikaAI-org. Se presenta como el checkpoint de preentrenamiento del futuro modelo `microllama-re-3m-1t`, es decir, sirve como base sobre la que se planea un ajuste posterior. Su interes no reside en capacidades de produccion, sino en ser un banco de pruebas reproducible de un pipeline completo de preentrenamiento con arquitectura Llama.
+microllama-re-3m-base es un modelo de lenguaje causal en ingles de 3,15 millones de parametros, entrenado desde cero por ViorikaAI-org. Se trata del checkpoint de preentrenamiento del que derivara la version `microllama-re-3m-1t`, y su proposito es servir como linea base reproducible de una pipeline de entrenamiento completa, no como asistente general. Su relevancia es didactica y de ingenieria: permite validar tokenizador, empaquetado de secuencias, regimen de optimizacion y generacion en un modelo que cabe en cualquier GPU consumer.
 
-El modelo emplea `LlamaForCausalLM` con 6 capas, hidden size de 192, 6 cabezas de atencion y 2 cabezas KV (GQA), un vocabulario propio de 4096 tokens ByteLevel BPE y embeddings atados. La longitud maxima de posicion es de solo 256 tokens. Se entreno con aproximadamente 63 millones de tokens del corpus TinyStories, con un presupuesto de unas 20 tokens por parametro.
+Arquitectura `LlamaForCausalLM` convencional (transformer decoder-only) con 6 capas, `hidden_size` de 192, 6 cabezas de atencion y 2 cabezas clave-valor (GQA), vocabulario propio de 4096 tokens BPE ByteLevel y embeddings atados. La longitud de contexto es de solo 256 tokens, coherente con el corpus empleado.
 
-Es relevante ahora por su caracter didactico y de investigacion: demuestra como entrenar un transformer pequeno desde cero con un presupuesto minimo de computo, y establece una linea base para experimentos de escalado o de ajuste conversacional. No es un asistente general ni esta pensado para uso en produccion.
+El entrenamiento se limita a unos 63 millones de tokens del dataset `roneneldan/TinyStories` (ingles, narrativa infantil sintetica), con una perdida final registrada de 2,348 a los 62,3 millones de tokens. El resultado es un modelo que produce continuaciones narrativas sencillas en ingles y que carece de capacidad conversacional o de recuperacion fiable de hechos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
+| Arquitectura | Transformer decoder-only (`LlamaForCausalLM`) |
 | Parametros totales | 3.148.224 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (max_position_embeddings) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via herramientas externas) |
-| Idiomas soportados | ingles |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 256 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; al ser un modelo de 3M de parametros la cuantizacion aporta poco) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria `transformers`) |
+| Vocabulario | 4096 tokens, BPE ByteLevel propio |
+| `hidden_size` | 192 |
+| `intermediate_size` | 512 |
+| Capas | 6 |
+| Cabezas de atencion | 6 (2 cabezas KV, GQA) |
+| Embeddings atados | si (`tie_word_embeddings: true`) |
+| Tokens especiales | `<|pad|>`, `<|u|>`, `<|a|>`, `<|end|>` (reservados, no entrenados como turnos de chat) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Llama con 6 capas de transformer decoder-only, hidden size de 192, intermediate size de 512 en la MLP, 6 cabezas de atencion con 2 cabezas KV (grouped-query attention) y embeddings de entrada/salida atados (`tie_word_embeddings=true`). El vocabulario es un ByteLevel BPE personalizado de 4096 tokens, con tokens especiales reservados `<|pad|>`, `<|u|>`, `<|a|>` y `<|end|>` que en este checkpoint no se entrenaron como turnos de conversacion.
+El modelo es un transformer decoder-only denso con atencion multi-cabeza con consultas agrupadas (6 cabezas de consulta y 2 de clave-valor), normalizacion y MLP de tipo Llama, con `intermediate_size` de 512 y embeddings de entrada y salida compartidos. El tokenizador es un BPE ByteLevel entrenado especificamente para este proyecto con 4096 entradas, lo que reduce el coste de la capa de embeddings en un modelo de este tamano.
 
-El entrenamiento consistio en un preentrenamiento de aproximadamente 63 millones de tokens (unas 20 tokens por parametro) sobre el corpus `roneneldan/TinyStories` en ingles, con empaquetado de secuencias a longitud 256. Se uso AdamW con `lr=1.5e-3`, `betas=(0.9, 0.95)`, `weight_decay=0.1` y schedule coseno. La perdida final registrada a 62,3 millones de tokens fue de 2,348. No se mencionan fases de RLHF, DPO ni ajuste por instrucciones en este checkpoint; el autor lo describe explicitamente como base de preentrenamiento.
+El preentrenamiento cubre aproximadamente 63 millones de tokens (unas 20 veces el numero de parametros) sobre `roneneldan/TinyStories`, con empaquetado de secuencias a longitud 256. Se uso AdamW con `lr=1.5e-3`, `betas=(0.9, 0.95)` y `weight_decay=0.1`, con planificador coseno. La perdida de batch registrada al final del entrenamiento (62,3M tokens) fue de 2,348. No se documenta fase de instruccion, RLHF ni DPO; los tokens de rol (`<|u|>`, `<|a|>`) estan reservados en el vocabulario pero no se entrenaron como turnos conversacionales en este checkpoint.
 
 ## Capacidades
 
-- Generacion de texto narrativo en ingles, condicionada por el estilo de TinyStories (cuentos infantiles simples).
-- Continuacion de prompts cortos con decodificacion por muestreo (temperature, top-p, repetition penalty).
-- No dispone de modo de razonamiento, vision, audio ni tool calling.
-- No soporta function calling ni uso como agente multi-paso.
-- Multilingue: solo ingles; el vocabulario de 4096 tokens esta optimizado para el corpus de entrenamiento.
-- No hay memoria multi-turno ni recuperacion fiable de hechos; los tokens de turno estan reservados pero no entrenados como conversacion.
-- Capacidad de modelado de lenguaje de juguete: util para estudiar dinamica de entrenamiento, no para tareas reales.
+- Generacion de texto narrativo breve en ingles, con estilo de cuento infantil heredado del corpus.
+- Continuacion de prompts a partir de una frase inicial ("Once upon a time", etc.).
+- Generacion con muestreo configurable (temperatura, top-p, penalizacion de repeticion).
+- No dispone de modo de razonamiento explicito ni de etiquetas think.
+- Sin soporte de tool calling ni de function calling.
+- Sin capacidades de agente ni de razonamiento multi-paso.
+- Sin vision ni audio.
+- Multilingue: no; solo ingles.
+- Sin memoria multi-turno ni recuperacion fiable de hechos.
 
 ## Casos de uso
 
-- Reproduccion de pipelines de preentrenamiento: sirve como referencia ejecutable para validar scripts de entrenamiento, tokenizacion y empaquetado de secuencias con arquitectura Llama a escala minima.
-- Docencia y divulgacion: permite ilustrar en un portatil como se comporta un transformer pequeno antes y despues del ajuste, con perdidas y curvas concretas.
-- Linea base para experimentos de escalado: comparar perdida y calidad de generacion al aumentar tokens de entrenamiento o tamano del modelo.
-- Pruebas de infraestructura de inferencia: validar integracion con `transformers`, vLLM o llama.cpp en entornos con recursos muy limitados.
-- Generacion de cuentos cortos de estilo infantil: dado su sesgo narrativo de TinyStories, puede producir continuaciones coherentes a nivel local en ese dominio.
-- Semilla para ajuste conversacional: el autor lo plantea como base del checkpoint `microllama-re-3m-1t`, por lo que sirve como punto de partida para fine-tuning supervisado con los tokens de turno reservados.
-- Pruebas de cuantizacion y benchmarking de latencia: al ser minusculo, permite medir overhead de herramientas sin coste de GPU.
+- Validacion de pipelines de entrenamiento: sirve como checkpoint de referencia para comprobar que tokenizador, empaquetado a 256 tokens, planificador y guardado de pesos funcionan antes de escalar a modelos mayores.
+- Pruebas de integracion con `transformers` y text-generation-inference: al ser un modelo de 3M de parametros, permite verificar extremo a extremo el flujo de carga, generacion y decodificacion en entornos de CI sin coste de GPU relevante.
+- Docencia y experimentacion: util para explicar el efecto del vocabulario, el atado de embeddings y la longitud de contexto en un modelo que se entrena en minutos.
+- Generacion de cuentos sinteticos cortos en ingles para pruebas de interfaces o de sistemas de texto a voz en fase de prototipo.
+- Benchmark de infraestructura: medir latencia y throughput de frameworks (vLLM, TGI, llama.cpp) con una carga minima y aislar el coste fijo del servidor.
+- Pruebas de cuantizacion y de exportacion de formatos: convertir pesos safetensors a GGUF u otros formatos para validar herramientas de conversion con un modelo diminuto.
+- Baseline de comparacion: punto de partida cuantitativo (perdida 2,348) frente a variantes posteriores del mismo proyecto, como `microllama-re-3m-1t`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de entrenamiento final de 2,348 a 62,3 millones de tokens.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de batch final de 2,348 a los 62,3 millones de tokens durante el preentrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (unos 13 MB de pesos) y aun menor en fp16 o cuantizacion de 8 bits.
-- GPU recomendadas: cualquier GPU consumer moderna; tambien funciona en CPU sin problema.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, integradas) y en Raspberry Pi o telefonos via llama.cpp.
-- Opciones de despliegue: `transformers` (referencia del autor), llama.cpp, Ollama, vLLM y TGI, aunque el contexto de 256 tokens limita el batching util.
-- Latencia y throughput: no disponibles; por tamano, la generacion es practicamente instantanea en cualquier hardware moderno.
+- VRAM estimada para inferencia: menos de 100 MB en fp32 (3,15M parametros, aproximadamente 12,6 MB de pesos) incluyendo cache KV para contexto de 256 tokens; en la practica el consumo lo domina el runtime de PyTorch.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; funciona en CPU sin problema.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en entornos integrados.
+- Opciones de despliegue: `transformers` (via `AutoModelForCausalLM`), text-generation-inference (el repo declara compatibilidad con endpoints), y conversion a GGUF para llama.cpp u Ollama si se desea.
+- Latencia y throughput: no disponibles de forma publicada; por el tamano del modelo, la generacion en GPU es practicamente instantanea y el cuello de botella es el overhead de Python y del tokenizador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Corpus | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| microllama-re-3m-base | 3,15 M | 256 | ~63 M tokens TinyStories | MIT | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2048 | ~3 T tokens | Apache 2.0 | Hugging Face |
-| SmolLM-135M | 135 M | 2048 | ~600 B tokens | Apache 2.0 | Hugging Face |
-| GPT-2 small | 124 M | 1024 | ~40 GB WebText | MIT | Hugging Face |
+| microllama-re-3m-base | 3,15M | 256 | TinyStories (ingles) | MIT | Hugging Face |
+| Modelos TinyStories de referencia (p. ej. variantes de 1M-10M) | 1M-10M | 256-512 | TinyStories | variable | Hugging Face |
+| GPT-2 small | 124M | 1024 | WebText | MIT | Hugging Face |
+| SmolLM-135M | 135M | 2048 | FineWeb-Edu y otros | Apache 2.0 | Hugging Face |
 
-La comparativa muestra que microllama-re-3m-base esta dos ordenes de magnitud por debajo de los modelos pequenos habituales en parametros y tokens, y su contexto es 8 veces menor que el de TinyLlama. No es un competidor funcional de estos modelos; su valor es metodologico.
+La comparacion con GPT-2 small o SmolLM-135M es solo orientativa por categoria (modelos pequenos de generacion de texto): microllama-re-3m-base es dos ordenes de magnitud menor en parametros y esta especializado en narrativa sintetica, por lo que no es un sustituto funcional de esos modelos. No se dispone de benchmarks comparativos publicados para este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Sesgo narrativo fuerte hacia TinyStories: genera cuentos infantiles, no texto informativo ni conversacional.
-- Riesgo alto de alucinacion y de incoherencia a partir de pocas decenas de tokens; sin recall factual fiable.
-- Contexto de solo 256 tokens, insuficiente para documentos o dialogos largos.
-- Solo ingles; el vocabulario de 4096 tokens no cubre bien otros idiomas.
-- Licencia MIT permite uso comercial, pero el modelo no es apto para produccion ni para tareas de usuario final.
-- Los tokens de chat (`<|u|>`, `<|a|>`) estan reservados pero no entrenados; usarlo como asistente conversacional dara resultados pobres.
-- No se han publicado evaluaciones de sesgo, seguridad ni toxicidad; se desconoce el comportamiento fuera del dominio de entrenamiento.
-- El checkpoint se presenta como base para un ajuste posterior no publicado; su utilidad futura depende de ese trabajo.
+- Sesgo narrativo: el corpus TinyStories produce un estilo de cuento infantil; el modelo no genera ingles conversacional ni tecnico de forma fiable.
+- No hay recuperacion fiable de hechos; el riesgo de alucinacion es alto en cualquier consulta factual.
+- Sin memoria multi-turno: no mantiene contexto conversacional aunque los tokens de rol existan en el vocabulario.
+- Contexto muy limitado (256 tokens), insuficiente para documentos o dialogos largos.
+- Solo ingles; no soporta castellano ni otros idiomas.
+- Los tokens `<|u|>`, `<|a|>` y `<|end|>` estan reservados pero no entrenados como turnos; usarlos como plantilla de chat no producira un comportamiento conversacional.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el modelo no es adecuado para produccion como asistente general.
+- No debe usarse como base para filtros de seguridad, moderacion ni decisiones automatizadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ViorikaAI-org/microllama-re-3m-base
-- Corpus de entrenamiento TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Documentacion de LlamaForCausalLM en transformers: https://huggingface.co/docs/transformers/model_doc/llama
-- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
-- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Dataset de entrenamiento: https://huggingface.co/datasets/roneneldan/TinyStories
+- Organizacion del autor: https://huggingface.co/ViorikaAI-org
+- Documentacion de `LlamaForCausalLM`: https://huggingface.co/docs/transformers/model_doc/llama
+- Paper de TinyStories: https://arxiv.org/abs/2305.07759

@@ -77,31 +77,5 @@
       "value": 67.15
     }
   ],
-  "sources": [
-    {
-      "title": "2. Séances — Bonneveine",
-      "url": "https://www.cinemasbonneveine.com/seances/",
-      "snippet": "La programmation des films change tous les mercredis, les nouveaux horaires apparaissent dès le lundi soir à l'exception des …"
-    },
-    {
-      "title": "Bonneveine (Marseille 8e) : programme, horaires et tarifs - Cinéfil",
-      "url": "https://www.cinefil.com/cinema/cinema-bonneveine-marseille/programmation",
-      "snippet": "Programmation et horaires des séances Bonneveine (Marseille) : la programmation et les séances d'aujourd'hui, de demain et de …"
-    },
-    {
-      "title": "1. Accueil — Bonneveine",
-      "url": "https://www.cinemasbonneveine.com/",
-      "snippet": "Accueil — Bonneveine. EN CE MOMENT... PROCHAINEMENT..."
-    },
-    {
-      "title": "Cinéma Bonneveine à Marseille (13008 ) - Achat ticket ... - AlloCiné",
-      "url": "https://www.allocine.fr/seance/salle_gen_csalle=P0019.html",
-      "snippet": "Achetez et réservez votre e-ticket pour le cinéma Bonneveine sur AlloCiné. Retrouvez toutes les séances et horaires disponibles …"
-    },
-    {
-      "title": "Bonneveine - Programmation et Séances | CinéMatin",
-      "url": "https://www.cinematin.com/cinema/bonneveine-marseille",
-      "snippet": "Découvrez les horaires, films à l'affiche et séances au cinéma Bonneveine (Marseille). Réservation en ligne disponible."
-    }
-  ]
+  "sources": []
 }

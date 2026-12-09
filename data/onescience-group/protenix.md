@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Protenix es un modelo de predicción de estructuras de complejos biomoleculares desarrollado por OneScience-Group, inspirado en AlphaFold 3. Su objetivo es predecir la estructura tridimensional de complejos formados por proteínas, ácidos nucleicos, ligandos y otras moléculas a partir de una descripción molecular en formato JSON y características MSA generadas localmente. El modelo genera archivos CIF con las estructuras predichas y puntuaciones de confianza en JSON.
+Protenix es un modelo de predicción de estructura de complejos biomoleculares, presentado por el grupo OneScience, que sigue la estela de AlphaFold 3. Predice la estructura tridimensional de complejos formados por proteínas, ácidos nucleicos, ligandos y otras moléculas a partir de entradas moleculares descritas en JSON y características MSA generadas localmente, produciendo archivos CIF con las coordenadas atómicas y puntuaciones de confianza en JSON.
 
-El modelo emplea una red de representación Pairformer y un Transformer de difusión a nivel de átomo, lo que permite tratar de forma unificada proteínas, ácidos nucleicos y ligandos dentro de un mismo marco. El paquete distribuido en Hugging Face incluye código, configuraciones, ejemplos de entrada, scripts de inferencia, entrenamiento y fine-tuning, así como los pesos preentrenados, lo que facilita su validación local inmediata y su integración en entornos de automatización como OneCode. La licencia Apache 2.0 permite uso académico y comercial sin restricciones.
+Técnicamente combina una red de representación Pairformer con un Transformer de difusión a nivel atómico, lo que le permite abordar en un marco unificado tanto macromoléculas como ligandos pequeños. El paquete de Hugging Face está diseñado para su uso inmediato tras la descarga: incluye código, configuraciones, ejemplos, pesos preentrenados y scripts de validación, entrenamiento y ajuste fino.
 
-El modelo está pensado para investigadores y desarrolladores en bioinformática estructural, diseño de fármacos y biología computacional. Su relevancia radica en ofrecer una alternativa de código abierto a AlphaFold 3 con capacidades similares y un flujo de trabajo simplificado, aunque el repositorio es reciente y aún no acumula descargas ni métricas de adopción.
+Es relevante para el ámbito de la biología computacional porque ofrece una alternativa de código abierto con licencia Apache 2.0 a modelos propietarios de predicción estructural, con soporte tanto para GPU NVIDIA como para DCU de Hygon, y con un pipeline completo de preflight, inferencia, entrenamiento y fine-tuning reproducible localmente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pairformer + Transformer de difusión a nivel de átomo |
+| Arquitectura | Pairformer para representación + Transformer de difusión a nivel atómico |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de estructura, no de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (documentación y soporte del paquete) |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (se incluyen en el directorio `weights/` del paquete) |
+| Formato de pesos | pesos incluidos en el directorio `weights/` del paquete (formato concreto no especificado) |
 
 ## Arquitectura y entrenamiento
 
-Protenix utiliza una arquitectura compuesta por una red de representación Pairformer y un Transformer de difusión a nivel de átomo. El Pairformer se encarga de modelar las interacciones entre pares de residuos o átomos, mientras que el Transformer de difusión genera las coordenadas atómicas mediante un proceso de denoising. Esta combinación permite tratar de forma unificada proteínas, ácidos nucleicos, ligandos y otros componentes de un complejo biomolecular.
+Protenix emplea una red de representación Pairformer combinada con un Transformer de difusión a nivel atómico. La predicción parte de una descripción molecular en JSON y de características MSA generadas localmente; el modelo produce coordenadas tridimensionales en formato CIF junto con puntuaciones de confianza. Esta combinación de representaciones de pares y difusión atómica es la misma familia de enfoques que AlphaFold 3, adaptada a un marco unificado para proteínas, ácidos nucleicos y ligandos.
 
-No se han proporcionado detalles sobre el número de parámetros, la cantidad de tokens de entrenamiento ni la composición del dataset. La model card menciona un dataset asociado (`OneScience-Group/protenix_dataset`) y scripts para entrenamiento y fine-tuning, pero no especifica el volumen de datos ni el procedimiento de entrenamiento (por ejemplo, si se usó aprendizaje por refuerzo o ajuste fino supervisado). El paquete incluye pesos preentrenados listos para usar.
+La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables en este dominio). El paquete incluye el dataset asociado `OneScience-Group/protenix_dataset` y un subconjunto de fine-tuning (`ft_datasets/finetune_subset.txt`). Se soporta entrenamiento en una sola GPU una vez provisto el dataset completo, y se documentan scripts de preflight, inferencia, entrenamiento y ajuste fino.
 
 ## Capacidades
 
-- Predicción de estructuras tridimensionales de complejos biomoleculares (proteínas, ácidos nucleicos, ligandos y otras moléculas).
-- Generación de archivos CIF con las coordenadas atómicas predichas.
-- Producción de puntuaciones de confianza en formato JSON.
-- Acepta como entrada un archivo JSON con la descripción molecular y características MSA generadas localmente.
-- Soporta inferencia, entrenamiento desde cero y fine-tuning mediante scripts incluidos en el paquete.
-- Compatible con GPU NVIDIA y GPU Hygon DCU (con DTK instalado).
-- No es un modelo de lenguaje; no ofrece generación de texto, tool calling ni capacidades de agente.
+- Predicción de estructura tridimensional de complejos biomoleculares (proteínas, ácidos nucleicos, ligandos y combinaciones).
+- Generación de archivos CIF con coordenadas atómicas y puntuaciones de confianza en JSON.
+- Procesamiento de entradas moleculares en formato JSON junto con características MSA locales.
+- Ejecución de preflight checks estrictos sobre pesos, imports y dataset.
+- Soporte de fine-tuning sobre subconjuntos de datos incluidos.
+- Soporte de entrenamiento en una sola GPU con el dataset completo.
+- Compatibilidad con GPU NVIDIA y DCU de Hygon (DTK 25.04.2 o superior).
+- No dispone de tool calling, razonamiento multi-paso conversacional ni capacidades multimodales de texto: es un modelo especializado en estructura biomolecular.
 
 ## Casos de uso
 
-- Predicción de estructuras de complejos proteína-ligando: el modelo puede predecir cómo se une un fármaco candidato a una proteína diana, lo que es útil en el descubrimiento de fármacos.
-- Estudio de interacciones proteína-ácido nucleico: permite modelar complejos como ribosomas o factores de transcripción unidos a ADN/ARN.
-- Validación de paquetes de software en entornos de integración continua: el script `preflight.py` permite comprobar rápidamente que el modelo, los pesos y las importaciones funcionan correctamente.
-- Automatización de pipelines de biología estructural: la integración con OneCode facilita la ejecución de inferencias en entornos en la nube sin configuración manual.
-- Fine-tuning para dominios específicos: los scripts de fine-tuning permiten adaptar el modelo a familias de proteínas o tipos de complejos particulares.
-- Entrenamiento desde cero con datasets propios: el paquete incluye soporte para entrenamiento en una sola GPU, útil para investigación académica.
+- Predicción de estructura de complejos proteína-ligando: se introduce un JSON con la composición del complejo y las características MSA, y el modelo devuelve un CIF con la pose predicha y sus puntuaciones de confianza, útil en cribado virtual y diseño de fármacos.
+- Predicción de estructuras de ácidos nucleicos y sus complejos: permite modelar interacciones proteína-ADN o proteína-ARN en un mismo marco, lo que simplifica flujos de biología estructural.
+- Validación local del paquete completo: los directorios `configs/`, `models/`, `scripts/`, `examples/` y `weights/` permiten ejecutar `scripts/preflight.py` y verificar que el entorno, los pesos y los imports funcionan antes de lanzar inferencia a escala.
+- Ajuste fino sobre dominios específicos: usando los pesos incluidos y `ft_datasets/finetune_subset.txt`, se puede adaptar el modelo a familias proteicas o tipos de ligando concretos con un pipeline reproducible.
+- Entrenamiento desde cero o reentrenamiento: con el dataset completo `OneScience-Group/protenix_dataset` se puede lanzar entrenamiento en una sola GPU mediante `scripts/train_demo.sh`.
+- Integración en entornos de desarrollo AI4S: el paquete está preparado para ejecutarse de forma automatizada en OneCode, lo que facilita prototipado y validación rápida en la nube.
+- Despliegue en clústeres con aceleradores Hygon DCU: al soportar DTK 25.04.2 o superior, encaja en infraestructuras no basadas en NVIDIA.
 
 ## Benchmarks y rendimiento
 
@@ -52,30 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda GPU o DCU; una CPU puede ejecutar el modelo pero con rendimiento muy lento.
-- Para GPU Hygon DCU es necesario instalar DTK 25.04.2 o superior (o una versión recomendada por OneScience).
-- No se especifica la VRAM mínima ni GPUs concretas recomendadas.
-- El tamaño del repositorio es de 1.5 GB, lo que sugiere que los pesos son relativamente compactos, pero no se dispone de datos exactos de memoria.
-- Opciones de despliegue: el paquete incluye scripts de inferencia (`inference_unified_demo.sh`) y entrenamiento (`train_demo.sh`), y puede ejecutarse en entornos locales o en la nube mediante OneCode.
+- GPU o DCU recomendados; la CPU solo se aconseja para comprobaciones básicas de conectividad y ejecución lenta.
+- Para DCU de Hygon es necesario instalar DTK 25.04.2 o superior (o la versión recomendada por OneScience para el clúster).
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible (la model card no especifica modelos concretos).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ejecución local mediante el paquete de Hugging Face con `onescience[bio]`, scripts `preflight.py`, `inference_unified_demo.sh`, `train_demo.sh` y `finetune_demo.sh`; también ejecución automatizada en OneCode.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa cuantitativa. Protenix se presenta como un modelo similar a AlphaFold 3, pero no se han publicado métricas comparativas. Alternativas conocidas en el mismo dominio son AlphaFold 3 (de Google DeepMind) y RoseTTAFold All-Atom, aunque no se dispone de datos concretos de rendimiento para comparar en esta ficha.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Protenix | no disponible | no aplica | Apache 2.0 | Hugging Face (OneScience-Group) | Pairformer + difusión atómica; soporte GPU y DCU |
+| AlphaFold 3 | no disponible | no aplica | no disponible | no disponible | Referencia conceptual citada en la model card |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones independientes ni benchmarks, por lo que se desconoce su precisión relativa frente a AlphaFold 3 u otros modelos.
-- El modelo puede tener limitaciones en la predicción de complejos muy grandes o con modificaciones postraduccionales inusuales, aunque no se documentan explícitamente.
-- La documentación está disponible en inglés y chino; no hay garantía de soporte en otros idiomas.
-- Aunque la licencia Apache 2.0 permite uso comercial, el proyecto es reciente (creado en julio de 2026) y no hay evidencia de adopción o mantenimiento activo más allá del repositorio inicial.
-- Para usuarios de DCU, se requiere contacto con OneScience para obtener información adicional sobre la adaptación, lo que puede suponer una barrera técnica.
+- La model card no documenta sesgos conocidos; al ser un modelo de estructura molecular, los sesgos se manifestarían como errores sistemáticos en ciertas familias proteicas o tipos de ligando.
+- Riesgo de alucinación estructural: las predicciones pueden presentar alta confianza en regiones mal resueltas; es imprescindible revisar las puntuaciones de confianza antes de usar la estructura en producción.
+- La calidad depende de las características MSA generadas localmente; una MSA pobre degrada la predicción.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni conversación multi-turno.
+- Idiomas declarados limitados a inglés y chino; la documentación y scripts están en esos idiomas.
+- Licencia Apache 2.0 permite uso académico y comercial, pero conviene revisar las licencias de las dependencias y del dataset asociado.
+- El entrenamiento completo requiere el dataset `OneScience-Group/protenix_dataset`; sin él solo se dispone de inferencia y fine-tuning sobre el subconjunto incluido.
+- El soporte para DCU requiere DTK 25.04.2 o superior; versiones anteriores pueden no funcionar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/protenix
-- Dataset en Hugging Face: https://huggingface.co/datasets/OneScience-Group/protenix_dataset
-- Repositorio principal OneScience (Gitee): https://gitee.com/onescience-ai/onescience
-- Repositorio de habilidades OneScience (Gitee): https://gitee.com/onescience-ai/oneskills
-- Repositorio principal OneScience (GitHub): https://github.com/onescience-ai/OneScience
-- Repositorio de habilidades OneScience (GitHub): https://github.com/onescience-ai/oneskills
-- Licencia Apache 2.0 (referencia): https://github.com/bytedance/Protenix/blob/main/LICENSE
+- Hugging Face del modelo: https://huggingface.co/OneScience-Group/protenix
+- Dataset asociado: https://huggingface.co/datasets/OneScience-Group/protenix_dataset
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Licencia Apache 2.0 del proyecto Protenix: https://github.com/bytedance/Protenix/blob/main/LICENSE
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "arita37b/gemma2-2B-JPN-Embedding",
+  "slug": "arita37b-gemma2-2b-jpn-embedding",
+  "author": "arita37b",
+  "url": "https://huggingface.co/arita37b/gemma2-2B-JPN-Embedding",
+  "created_at": "2024-12-17T11:07:11.000Z",
+  "updated_at": "2026-12-09T14:53:46.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "ja",
+    "base_model:google/gemma-2-2b-it",
+    "base_model:finetune:google/gemma-2-2b-it",
+    "license:agpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "google/gemma-2-2b-it",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

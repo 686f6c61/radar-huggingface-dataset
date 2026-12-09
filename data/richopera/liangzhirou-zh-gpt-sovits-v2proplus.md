@@ -2,49 +2,49 @@
 
 ## Resumen
 
-LiangZhirou-zh-gpt-sovits-v2proplus es un modelo de síntesis de voz (text-to-speech) entrenado por Richopera mediante fine-tuning del paquete GPT-SoVITS v2ProPlus. Reproduce la voz del personaje Liang Zhirou (梁芷柔) del videojuego *Migrant*, interpretada por la actriz de doblaje 酒儿. No es un modelo de lenguaje general: es un checkpoint de voz específico que requiere un clip de referencia y su transcripción exacta en tiempo de inferencia para guiar el timbre y la dicción de la voz generada.
+LiangZhirou-zh-gpt-sovits-v2proplus es un modelo de sintesis de voz (text-to-speech) en chino entrenado con el framework GPT-SoVITS en su version v2ProPlus. Lo desarrolla el usuario Richopera y reproduce la voz de Liang Zhirou (梁芷柔), personaje del videojuego *Migrant*, interpretada por la actriz de doblaje 酒儿. No es un modelo de lenguaje generativo: es un sistema TTS de clonacion de voz por few-shot que combina un modulo GPT (modelado de tokens semanticos) con un modulo SoVITS (sintesis acustica y vocoder), siguiendo la arquitectura del proyecto GPT-SoVITS de RVC-Boss.
 
-El modelo se compone de dos checkpoints complementarios: un módulo GPT (`梁芷柔-e15.ckpt`, 148 MiB) y un módulo SoVITS (`梁芷柔_e8_s4032.pth`, 165 MiB), que deben cargarse conjuntamente en un entorno GPT-SoVITS compatible con la versión v2ProPlus. Se entrenó exclusivamente con voz en chino (2.224 clips, 106 minutos y 59,146 segundos), aunque hereda la capacidad nativa de síntesis multilingüe de GPT-SoVITS.
+El modelo se ha afinado sobre un conjunto de 2.224 clips de audio que suman 106 minutos y 59,146 segundos, compilados por jugadores a partir del material del juego. El entrenamiento se realizo con la configuracion por defecto de GPT-SoVITS v2ProPlus en una GPU de portatil (RTX 5070 Laptop, 8 GB), lo que da una idea de la ligereza del proceso de fine-tuning. El repositorio ocupa 0,8 GB e incluye dos checkpoints: el GPT (`梁芷柔-e15.ckpt`, 148 MiB, 15 epochs) y el SoVITS (`梁芷柔_e8_s4032.pth`, 165 MiB, 8 epochs, 4.032 pasos).
 
-Su relevancia es acotada: se trata de un modelo de voz de personaje, no comercial, con licencia propia restrictiva (Richopera Voice Model License v2.0) y sin descargas ni valoraciones en el momento de la ficha. Resulta útil para proyectos de doblaje amateur, fan works o investigación sobre clonación de voz few-shot con GPT-SoVITS, siempre respetando las condiciones de atribución y la prohibición de redistribuir pesos sin permiso escrito.
+Su relevancia es acotada: se trata de un modelo de voz de personaje, no de un modelo fundacional. Resulta util para proyectos de doblaje no comercial, preservacion de voces de personajes y experimentacion con clonacion de voz en chino. La licencia propia (Richopera Voice Model License v2.0) restringe el uso a fines personales y no comerciales, y exige atribucion explicita al publicar audio generado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-SoVITS v2ProPlus (modelo GPT + modelo SoVITS/VITS para síntesis de voz) |
+| Arquitectura | GPT-SoVITS v2ProPlus (modulo GPT de modelado semantico + modulo SoVITS de sintesis acustica/vocoder) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la referencia de audio recomendada es de 3–10 segundos) |
+| Longitud de contexto | no disponible (el audio de referencia debe ser de 3 a 10 segundos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh); capacidad nativa de síntesis cross-lingual heredada de GPT-SoVITS |
-| Licencia | Richopera Voice Model License v2.0 (uso personal y no comercial con atribución) |
-| Formato de pesos | checkpoints PyTorch (`.ckpt` para GPT, `.pth` para SoVITS) |
+| Idiomas soportados | chino (zh); hereda la capacidad nativa de sintesis cross-lingue de GPT-SoVITS |
+| Licencia | Richopera Voice Model License v2.0 (uso personal y no comercial) |
+| Formato de pesos | checkpoints PyTorch: `.ckpt` (GPT) y `.pth` (SoVITS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-SoVITS v2ProPlus, un pipeline de síntesis de voz que combina un módulo autorregresivo tipo GPT (encargado de modelar la secuencia de tokens acústicos a partir del texto y la referencia) con un módulo SoVITS (basado en VITS) que convierte esas representaciones en forma de onda. La inferencia es few-shot: se proporciona un clip de referencia limpio de 3–10 segundos junto con su transcripción exacta, y el modelo usa esa señal para condicionar timbre y estilo prosódico.
+El modelo sigue la arquitectura GPT-SoVITS, un sistema TTS de dos etapas. El modulo GPT predice tokens semanticos a partir del texto y de una referencia de audio con su transcripcion exacta; el modulo SoVITS convierte esos tokens en la forma de onda final, guiandose por el timbre de la referencia. Es un esquema de clonacion de voz few-shot: no se necesita un hablante nuevo en el entrenamiento, sino que en inferencia se aporta un clip limpio de 3 a 10 segundos para condicionar la salida. La version v2ProPlus es una iteracion del proyecto GPT-SoVITS que mejora la estabilidad y la fidelidad del timbre respecto a versiones anteriores.
 
-El entrenamiento se realizó con la configuración por defecto de GPT-SoVITS v2ProPlus sobre 2.224 clips de audio que suman 106 minutos y 59,146 segundos, compilados por jugadores a partir de las grabaciones originales del personaje. El módulo GPT se entrenó durante 15 épocas y el módulo SoVITS durante 8 épocas (4.032 pasos finales). El hardware empleado fue una NVIDIA GeForce RTX 5070 Laptop GPU de 8 GB, con CPU Intel Core Ultra 9 275HX a 2,70 GHz y 32 GB de RAM. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación; tampoco se especifica el volumen total de tokens de audio ni la composición detallada del dataset más allá del recuento de clips y su duración.
+El fine-tuning uso la configuracion por defecto de v2ProPlus sobre 2.224 clips (106 min 59,146 s) de voz en chino extraidos del juego y compilados por jugadores. El modulo GPT se entreno 15 epochs y el SoVITS 8 epochs hasta el paso 4.032. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO; en GPT-SoVITS el ajuste es supervisado sobre pares audio-transcripcion. El hardware de entrenamiento fue una CPU Intel Core Ultra 9 275HX, 32 GB de RAM y una RTX 5070 Laptop de 8 GB.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en chino a partir de texto escrito, condicionada por un clip de referencia.
-- Clonación de voz few-shot: reproduce el timbre y la dicción del clip de referencia proporcionado en inferencia.
-- Síntesis cross-lingual nativa heredada de GPT-SoVITS (el texto objetivo y la referencia pueden estar en idiomas distintos, según la configuración del WebUI).
-- Control de estilo y entrega mediante clips auxiliares de referencia adicionales.
-- Generación de frases completas con mayor estabilidad que fragmentos muy cortos.
-- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente: es un modelo puramente de voz.
-- No dispone de modo thinking, visión ni audio de entrada más allá del clip de referencia.
+- Sintesis de voz en chino a partir de texto, condicionada por un clip de referencia de 3 a 10 segundos.
+- Clonacion de timbre y estilo de diccion: la referencia guia el timbre y la interpretacion de la voz generada.
+- Sintesis cross-lingue nativa heredada de GPT-SoVITS (el texto objetivo puede estar en otro idioma distinto al de la referencia).
+- Uso de clips de referencia auxiliares para reforzar timbre y entrega.
+- Generacion de audio a partir de frases completas, con resultados mas estables que con frases muy cortas.
+- No soporta tool calling, function calling, agentes, vision ni audio de entrada mas alla del clip de referencia.
 
 ## Casos de uso
 
-- Doblaje amateur de fan works: generar líneas de diálogo del personaje Liang Zhirou para vídeos, mods o cortos, usando un clip de referencia de 3–10 segundos de la actuación original y respetando la atribución obligatoria a 酒儿 y a Richopera.
-- Prototipado de voces de personaje en videojuegos independientes: evaluar cómo suena un personaje concreto antes de contratar a una actriz de doblaje, aprovechando la capacidad few-shot para iterar rápido sobre guiones.
-- Investigación sobre clonación de voz few-shot: usar el par de checkpoints como caso de estudio de fine-tuning de GPT-SoVITS v2ProPlus con datasets pequeños (unas 2.224 muestras y menos de 2 horas de audio).
-- Generación de audiolibros o contenido narrado no comercial: sintetizar texto largo en chino con una voz consistente, encadenando fragmentos y manteniendo el mismo clip de referencia para preservar el timbre.
-- Localización de contenido: gracias a la síntesis cross-lingual de GPT-SoVITS, probar la voz del personaje sobre texto en otros idiomas manteniendo la referencia en chino, útil para demos de doblaje multilingüe.
-- Docencia y demostraciones técnicas: ilustrar en talleres cómo funciona un pipeline GPT + SoVITS, la selección de checkpoints y el condicionamiento por referencia, sin necesidad de infraestructura de gran escala (el repo ocupa 0,8 GB y se entrenó en una GPU de 8 GB).
+- Doblaje no comercial de contenido de fan: generar lineas de dialogo del personaje Liang Zhirou para videos, mods o cortos, usando un clip de referencia de 3 a 10 segundos y el texto objetivo. La licencia permite publicacion no comercial con atribucion.
+- Preservation de voces de personajes: archivar la interpretacion de 酒儿 en un formato reproducible para proyectos de documentacion o preservacion de doblaje, siempre que se respeten los terminos de la licencia.
+- Prototipado de experiencias interactivas: integrar el modelo en un WebUI de GPT-SoVITS para generar respuestas habladas de un personaje en demos o juegos experimentales no comerciales.
+- Investigacion en clonacion de voz few-shot: usar el modelo como caso de estudio de fine-tuning con datasets pequenos (menos de 2 horas de audio) y de evaluacion de fidelidad de timbre.
+- Generacion de audiolibros o narraciones con voz de personaje: sintetizar textos largos en chino por fragmentos de frase completa, manteniendo coherencia de timbre gracias a la referencia fija.
+- Contenido educativo o divulgativo: producir material en chino con una voz consistente y reconocible, siempre con la atribucion exigida (actriz de voz y autor del modelo).
+- Pruebas de integracion TTS en pipelines: validar flujos de sintesis en un entorno GPT-SoVITS v2ProPlus antes de escalar a otros modelos o voces.
 
 ## Benchmarks y rendimiento
 
@@ -52,43 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el entrenamiento se completó en una GPU de 8 GB (RTX 5070 Laptop), por lo que la inferencia cabe previsiblemente en GPUs consumer de gama media, aunque no se documentan cifras exactas.
-- GPU recomendadas: no disponible; cualquier GPU NVIDIA con al menos 8 GB de VRAM es un punto de partida razonable según el hardware de entrenamiento declarado.
-- Cabe en GPU consumer: sí, según el hardware de entrenamiento (RTX 5070 Laptop, 8 GB); no se especifican modelos concretos adicionales.
-- Opciones de despliegue: WebUI oficial de GPT-SoVITS compatible con v2ProPlus (requisito explícito del autor); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio ocupa 0,8 GB; los checkpoints individuales son de 148 MiB (GPT) y 165 MiB (SoVITS).
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano de los checkpoints (148 MiB + 165 MiB) y la naturaleza del pipeline GPT-SoVITS, la inferencia es ligera y cabe en GPUs de consumo.
+- GPU recomendadas: el entrenamiento se realizo en una RTX 5070 Laptop de 8 GB; para inferencia se espera que quepa en GPUs consumer con 8 GB o menos, aunque no se documenta el minimo exacto.
+- Cabe en GPU consumer: si, segun el hardware de entrenamiento documentado (RTX 5070 Laptop, 8 GB).
+- Opciones de despliegue: WebUI de GPT-SoVITS que soporte v2ProPlus; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Idiomas | Licencia | Contexto/referencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LiangZhirou-zh-gpt-sovits-v2proplus | GPT-SoVITS v2ProPlus (fine-tuning de voz) | zh (cross-lingual heredado) | Richopera Voice Model License v2.0 (no comercial, atribución) | Clip de referencia de 3–10 s | Hugging Face, 0 descargas, 0 likes |
-| GPT-SoVITS base (lj1995/GPT-SoVITS-windows-package) | GPT-SoVITS (modelo base) | Multiidioma según versión | Según proyecto GPT-SoVITS | Clip de referencia few-shot | Hugging Face / GitHub |
-| Otros fine-tunings de voz de personaje sobre GPT-SoVITS | GPT-SoVITS (fine-tuning) | Variable | Variable, habitualmente restrictiva | Clip de referencia few-shot | Hugging Face (comunidad) |
+| LiangZhirou-zh-gpt-sovits-v2proplus | TTS few-shot (GPT-SoVITS v2ProPlus) | zh | Richopera Voice Model License v2.0 (no comercial) | clip de 3-10 s | Hugging Face |
+| GPT-SoVITS (base, RVC-Boss) | TTS few-shot | multi-idioma | MIT (proyecto base) | clip de referencia | GitHub / Hugging Face |
+| Modelos TTS comerciales (p. ej., ElevenLabs) | TTS comercial | multi-idioma | propietaria | clonacion por API | API de pago |
 
-No se dispone de datos de rendimiento comparativo (métricas de calidad de voz, MOS, similitud de hablante) en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo no oficial: no otorga derechos sobre las grabaciones originales, la imagen del personaje ni la actuación vocal de 酒儿.
-- Licencia restrictiva: solo permite uso personal y no comercial, y publicación no comercial del audio generado con atribución; la redistribución de pesos originales o derivados requiere permiso escrito previo de Richopera.
-- Atribución obligatoria al publicar: debe mostrarse de forma destacada «Character voice actor: 酒儿» y «Voice model trained by: Richopera».
-- Riesgo de uso indebido: al ser un modelo de clonación de voz, puede emplearse para suplantación o deepfakes; la licencia no cubre esos usos y el autor no los autoriza.
-- Dependencia de la referencia: la calidad depende críticamente de un clip limpio, seco, de un solo hablante y de 3–10 segundos, sin música ni reverberación; transcripciones inexactas degradan el resultado.
-- Compatibilidad estricta de versión: los checkpoints solo funcionan en entornos GPT-SoVITS que soporten v2ProPlus; mezclarlos con versiones incompatibles provoca fallos de carga.
-- Cobertura lingüística limitada en el entrenamiento: solo chino; la síntesis cross-lingual es una capacidad heredada del modelo base y no está validada para este fine-tuning concreto.
-- Sin ejemplos de audio publicados ni métricas de calidad: no hay evidencia objetiva de fidelidad al personaje ni de estabilidad en frases largas.
-- Sin tracción comunitaria: 0 descargas y 0 likes en el momento de la ficha, lo que limita la validación por terceros.
-- No apto para tareas de lenguaje, razonamiento, código o agentes: es exclusivamente un modelo de voz.
+- Modelo no oficial: no otorga derechos sobre las grabaciones originales, la imagen del personaje ni la interpretacion vocal.
+- Licencia restrictiva: solo permite uso personal y no comercial, y publicacion no comercial de audio generado con atribucion; la redistribucion de pesos originales o derivados requiere permiso escrito previo.
+- Atribucion obligatoria al publicar: debe mostrarse de forma destacada "Character voice actor: 酒儿" y "Voice model trained by: Richopera".
+- Solo entrenado en chino: la calidad fuera de ese idioma depende de la capacidad cross-lingue del framework y no esta validada.
+- Dependencia de la referencia: la calidad depende de un clip limpio, sin musica ni reverb, de un solo hablante y con transcripcion exacta; clips sucios degradan el resultado.
+- Compatibilidad estricta de version: los checkpoints solo cargan en entornos GPT-SoVITS que soporten v2ProPlus; mezclarlos con versiones incompatibles provoca fallos.
+- Riesgo de uso indebido de la voz: al ser clonacion de una actriz real, existe riesgo de suplantacion o deepfakes; la licencia no lo autoriza.
+- Sin ejemplos de audio publicados ni benchmarks: no hay evidencia objetiva de calidad mas alla de la model card.
+- No es un modelo de lenguaje: no genera texto, razonamiento, codigo ni soporta agentes o tool calling.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Richopera/LiangZhirou-zh-gpt-sovits-v2proplus
-- Proyecto GPT-SoVITS (GitHub): https://github.com/RVC-Boss/GPT-SoVITS
-- Guía en chino de GPT-SoVITS: https://www.yuque.com/baicaigongchang1145haoyuangong/ib3g1e
+- Hugging Face: https://huggingface.co/Richopera/LiangZhirou-zh-gpt-sovits-v2proplus
+- Proyecto GPT-SoVITS: https://github.com/RVC-Boss/GPT-SoVITS
+- Guia en chino de GPT-SoVITS: https://www.yuque.com/baicaigongchang1145haoyuangong/ib3g1e
+- Dataset de voz: https://huggingface.co/datasets/Richopera/LiangZhirou-voice
 - Modelo base: https://huggingface.co/lj1995/GPT-SoVITS-windows-package
-- Página de *Migrant* en Steam: https://store.steampowered.com/app/1765350
+- Pagina del juego *Migrant* en Steam: https://store.steampowered.com/app/1765350
 - Perfil de 花儿不哭 en Bilibili: https://space.bilibili.com/5760446
 - Perfil de 酒儿 en Bilibili: https://space.bilibili.com/207804
-- Contacto del autor: richopera@outlook.com
+- Contacto: richopera@outlook.com

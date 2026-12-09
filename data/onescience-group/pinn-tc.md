@@ -2,87 +2,88 @@
 
 ## Resumen
 
-PINN-TC es un modelo de red neuronal informada por física (PINN) desarrollado por OneScience-Group para reconstruir campos tridimensionales de viento, geopotencial y velocidad vertical en ciclones tropicales a partir de observaciones dispersas (vuelos, dropsondes o simulaciones). El modelo emplea ecuaciones físicas para restringir las regiones no observadas, lo que lo hace utilizable en investigaciones de inicialización de vórtices y asimilación de datos meteorológicos.
+PINN-TC es una red neuronal informada por la fisica (Physics-Informed Neural Network, PINN) disenada para reconstruir campos tridimensionales de viento y presion de ciclones tropicales a partir de observaciones dispersas, como datos de vuelo, dropsondas o simulaciones. El modelo combina el ajuste a los datos observados con residuos de ecuaciones fisicas (momento horizontal en plano beta y continuidad en coordenadas de presion) para inferir las regiones no observadas del vortice. El metodo fue propuesto por equipos de la Universidad de Princeton, Caltech, Stanford y el GFDL de la NOAA, y se publico en *Communications Earth & Environment* (2023).
 
-El método fue propuesto por equipos de Princeton, Caltech, Stanford y el Laboratorio de Dinámica de Fluidos Geofísicos de la NOAA, y se validó con simulaciones del huracán Ida (T-SHiELD) y observaciones de vuelo, dropsonde y radar Doppler. La arquitectura concreta de la red no está especificada en la documentación disponible; el modelo está implementado en PyTorch y se distribuye con scripts de entrenamiento e inferencia que incluyen restricciones de ecuaciones diferenciales parciales.
+El repositorio de Hugging Face es una reproduccion de ingenieria independiente mantenida por OneScience-Group, no los pesos oficiales del articulo. Incluye scripts de entrenamiento, inferencia y evaluacion, y utiliza un conjunto de datos sinteticos pequenos para validar el flujo de trabajo. No se publican pesos oficiales ni resultados formales del paper en este repositorio. La relevancia actual radica en su aplicacion a la inicializacion de vortices y a la investigacion en asimilacion de datos meteorologicos.
 
-El repositorio no incluye los pesos oficiales del paper, sino un checkpoint de ingeniería generable mediante los scripts incluidos. Este checkpoint está pensado para validar el flujo de trabajo, no para reproducir el rendimiento formal del artículo.
+La arquitectura es una PINN implementada en PyTorch, con entradas en coordenadas `[y,x,t,p]` y salidas de viento y geopotencial, mientras que la velocidad vertical se obtiene mediante las restricciones fisicas. El dominio cubre ±400 km en horizontal y 150-900 hPa en vertical, con tiempos de observacion en -3/0/+3 h.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No especificada; red neuronal informada por física (PINN) implementada en PyTorch |
-| Parametros totales | No disponible |
-| Parametros activos | No es un modelo MoE |
-| Longitud de contexto | No aplicable (modelo científico, no de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (segun metadatos de Hugging Face) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (.pt) y scripts de entrenamiento (Python) |
+| Arquitectura | Physics-Informed Neural Network (PINN) en PyTorch |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo fisico, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentacion y codigo) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | checkpoint PyTorch (`.pt`) generado localmente; no se incluyen pesos oficiales |
 
 ## Arquitectura y entrenamiento
 
-PINN-TC es una red neuronal informada por física que aprende a reconstruir campos meteorológicos tridimensionales a partir de coordenadas de observación `[y, x, t, p]`. El entrenamiento optimiza de forma conjunta una pérdida de datos de observación y los residuales de ecuaciones físicas: las ecuaciones de momento horizontal en el plano beta y la ecuación de continuidad en coordenadas de presión. La velocidad vertical no es un objetivo directo, sino que queda restringida por dichas ecuaciones.
+PINN-TC es una red neuronal totalmente conectada que aproxima campos continuos de viento y geopotencial en funcion de coordenadas espacio-temporales y de presion. La funcion de perdida combina el error sobre las observaciones dispersas con los residuos de las ecuaciones de momento horizontal en plano beta y de continuidad en coordenadas de presion, lo que impone consistencia fisica en las regiones sin datos. El entrenamiento se realiza en dos fases con optimizadores Adam y L-BFGS, y el checkpoint resultante almacena el estado del modelo, la configuracion, el historial de entrenamiento y el estado de los optimizadores.
 
-Los datos de entrenamiento descritos en el paper provienen de simulaciones T-SHiELD del huracán Ida y de observaciones de la NOAA/AOML, incluyendo vuelos a nivel de vuelo, dropsondes y radar Doppler. Los datos cubren un dominio horizontal de ±400 km, un rango vertical de 150 a 900 hPa y tiempos de observación en -3, 0 y +3 horas. La entrada son coordenadas espacio-temporales y las salidas son vientos y geopotencial.
-
-El repositorio actual, sin embargo, incluye únicamente datos sintéticos de pequeño tamaño para validar el pipeline de entrenamiento, inferencia y evaluación. El entrenamiento puede ejecutarse en un solo dispositivo o en paralelo con `torchrun` para multi-GPU.
+Los datos de entrenamiento del articulo original provienen de simulaciones T-SHiELD del huracan Ida y de observaciones de vuelo, dropsondas y radar Doppler de cola de NOAA/AOML. El repositorio, sin embargo, emplea un conjunto sintetico reducido para validar el flujo de trabajo, por lo que no reproduce la escala ni el rendimiento del paper. El dominio abarca ±400 km en horizontal, 150-900 hPa en vertical y ventanas temporales de -3/0/+3 h. Se soporta entrenamiento distribuido con `torchrun` en multiples GPU o DCU.
 
 ## Capacidades
 
-- Reconstrucción de campos tridimensionales de viento, geopotencial y velocidad vertical de presión a partir de observaciones dispersas de ciclones tropicales.
-- Restricción física de regiones no observadas mediante ecuaciones de momento y continuidad.
-- Inicialización de vórtices para modelos numéricos de ciclones tropicales.
-- Entrenamiento en paralelo multi-GPU mediante `torchrun` (8 procesos por nodo en el ejemplo proporcionado).
-- Soporte de evaluación de métricas científicas: RMSE de velocidad del viento, correlación de Pearson, residuales de ecuación física y RMSE radial.
-- Incluye utilidades de visualización para comparar observaciones, objetivos y predicciones en cuatro paneles.
+- Reconstruccion de campos tridimensionales de viento y geopotencial a partir de observaciones dispersas.
+- Inferencia de velocidad vertical y presion mediante restricciones fisicas.
+- Imposicion de consistencia fisica en regiones no observadas mediante ecuaciones de momento y continuidad.
+- Entrenamiento e inferencia en GPU, DCU o CPU (con configuracion reducida).
+- Entrenamiento distribuido con paralelismo de datos mediante `torchrun`.
+- Evaluacion con metricas cientificas: RMSE de velocidad del viento, correlacion de Pearson, residuos de EDP y RMSE radial.
+- Visualizacion de comparativas de cuatro paneles (observaciones dispersas, objetivo, prediccion y error).
+- Ejecucion en entornos ModelScope y OneCode.
 
 ## Casos de uso
 
-- Investigación en meteorología tropical: reconstruir campos tridimensionales de viento y geopotencial a partir de datos de vuelo y dropsonde de huracanes, permitiendo analizar la estructura interna del ciclón en regiones donde no hay observaciones directas.
-- Asimilación de datos: proporcionar campos de estado físicamente consistentes como condición inicial para modelos de pronóstico atmosférico, mejorando la calidad de los análisis en ciclones tropicales.
-- Inicialización de vórtices en simulaciones numéricas: generar campos de viento y presión que respeten las ecuaciones de movimiento, reduciendo el desequilibrio inicial en modelos de alta resolución.
-- Diseño de misiones de muestreo: experimentar con configuraciones sintéticas de observaciones dispersas para evaluar qué patrones de vuelo o dropsonde proporcionan mejor información para la reconstrucción.
-- Entrenamiento distribuido en infraestructura GPU o DCU: usar los scripts incluidos con `torchrun` para escalar el entrenamiento y validar el rendimiento en clústeres científicos.
-- Reproducción de flujos de trabajo AI4S: ejecutar el ciclo completo de generación de datos, entrenamiento, inferencia y evaluación en entornos como OneCode o ModelScope, con aplicación docente o de verificación de código.
+- Inicializacion de vortices en modelos numericos de prediccion: el modelo reconstruye el estado tridimensional del ciclon a partir de observaciones de vuelo y dropsondas, proporcionando condiciones iniciales fisicamente consistentes para simulaciones de pronostico.
+- Asimilacion de datos meteorologicos: permite integrar observaciones dispersas en un marco fisicamente restringido, reduciendo la necesidad de interpolaciones arbitrarias en zonas sin cobertura.
+- Investigacion de ciclones tropicales: facilita el analisis de la estructura del vortice y de los campos de viento y presion en regiones donde los sensores no llegan.
+- Validacion de esquemas de observacion: permite evaluar como afecta la densidad y distribucion de observaciones a la calidad de la reconstruccion, util para disenar campanas de medicion.
+- Reproduccion y extension de resultados cientificos: el repositorio ofrece un pipeline completo de entrenamiento, inferencia y evaluacion para que investigadores adapten el metodo a otros eventos o dominios.
+- Docencia y formacion en AI4S: el flujo de trabajo con datos sinteticos permite validar el entorno y comprender el metodo PINN sin necesidad de acceso a datos operativos de la NOAA.
+- Desarrollo de modelos PINN en ciencias de la Tierra: sirve como plantilla para aplicar restricciones fisicas a otros problemas de reconstruccion de campos geofisicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona métricas de evaluación (RMSE de velocidad del viento, correlación de Pearson, residuales de PDE y RMSE radial), pero indica explícitamente que los resultados con datos sintéticos solo validan el flujo de trabajo y no representan el rendimiento formal del paper.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explicitamente que los resultados con datos sinteticos validan unicamente el flujo de ingenieria y no representan el rendimiento formal del articulo.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para entrenamiento e inferencia; una CPU puede usarse para validar el workflow con la configuración de datos pequeños por defecto.
-- Los usuarios de DCU deben instalar DTK 25.04.2 o posterior, o la versión recomendada por OneScience para el clúster.
-- Para entrenamiento multi-GPU, el ejemplo proporcionado usa `torchrun --nproc_per_node=8 --nnodes=1`.
-- El consumo de VRAM no está especificado en la documentación; al tratarse de un modelo de tamaño no divulgado, se recomienda probar primero en CPU o en una GPU de gama media.
-- El despliegue se realiza mediante scripts Python y PyTorch; no se indican opciones de integración con frameworks como vLLM, llama.cpp u Ollama.
+- GPU o DCU recomendada; CPU valida el flujo de trabajo con la configuracion de muestra pequena por defecto.
+- Usuarios de DCU deben instalar DTK 25.04.2 o superior (o la version recomendada por OneScience para su cluster).
+- Entorno GPU: Python 3.11 con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`.
+- Entorno DCU: Python 3.11 con el paquete `onescience[earth-dcu]`; entorno GPU con `onescience[earth-gpu]`.
+- Entrenamiento distribuido con `torchrun --nproc_per_node=8` para multiples GPU o DCU.
+- VRAM estimada: no disponible (depende del tamano de la red y del lote, no especificado).
+- Opciones de despliegue: scripts de Python (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) y entornos ModelScope/OneCode.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Arquitectura | Parametros | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PINN-TC | Reconstrucción de ciclones tropicales con restricciones físicas | No especificada | No disponible | CC-BY-4.0 | Hugging Face y repositorios OneScience |
-| PINNsformer | Predicción de soluciones de EDP dependientes del tiempo | Transformer-based PINN | No disponible | No indicada en la información disponible | Hugging Face y GitHub OneScience |
-
-Ambos modelos son desarrollados o distribuidos por OneScience-Group y comparten la filosofía de redes informadas por física, pero difieren en su aplicación: PINNsformer está orientado a EDP generales, mientras que PINN-TC está especializado en ciclones tropicales. No se dispone de datos de rendimiento comparativos entre ambos.
+No disponible. No se han proporcionado modelos comparables de la misma categoria (PINN para reconstruccion de campos de ciclones tropicales) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye los pesos oficiales del paper; no se confirma la existencia de un checkpoint público con el rendimiento documentado.
-- El checkpoint generado por los scripts es de ingeniería local y no se garantiza compatibilidad con pesos externos ni equivalencia con el entrenamiento del paper.
-- Los datos de entrenamiento incluidos en el repositorio son sintéticos de pequeño tamaño y no representan la distribución oficial de T-SHiELD ni de la NOAA.
-- Los resultados obtenidos con estos datos solo validan el flujo de trabajo, no el rendimiento científico real.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones específicas de dominio más allá de la ausencia de pesos oficiales.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero no se proporciona información sobre patentes u otros derechos de propiedad intelectual asociados al método.
-- El idioma de los metadatos se indica como inglés, aunque al ser un modelo científico no tiene una funcionalidad lingüística que condicione su uso.
+- El repositorio no incluye los pesos oficiales del articulo ni un checkpoint confirmado; el entrenamiento genera un checkpoint local de ingenieria sin garantia de equivalencia con los resultados del paper.
+- Los datos incluidos son sinteticos y de muestra reducida; no representan la distribucion, escala ni rendimiento de T-SHiELD o NOAA.
+- Las metricas de evaluacion se agregan sobre los tres tiempos de observacion y no se guardan metricas por clase ni por tiempo.
+- El modelo esta orientado a investigacion en reconstruccion de ciclones tropicales; no debe usarse como sistema operativo de pronostico sin validacion adicional.
+- La documentacion y el codigo estan en ingles; no se declaran capacidades multilingues.
+- La licencia cc-by-4.0 permite uso comercial con atribucion, pero el repositorio no ofrece garantias de rendimiento ni soporte.
+- Riesgo de sobreajuste a la fisica impuesta: si las ecuaciones o el dominio no se ajustan al evento, la reconstruccion puede ser fisicamente inconsistente.
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de contexto en el sentido de modelos de lenguaje, al no ser un modelo generativo de texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/PINN-TC
 - Paper: https://doi.org/10.1038/s43247-023-01144-2
-- GitHub OneScience: https://github.com/onescience-ai/OneScience
-- Gitee OneScience: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills: https://github.com/onescience-ai/oneskills
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
 - Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

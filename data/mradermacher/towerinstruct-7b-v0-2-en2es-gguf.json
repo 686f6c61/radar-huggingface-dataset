@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/TowerInstruct-7B-v0.2-EN2ES-GGUF",
+  "slug": "mradermacher-towerinstruct-7b-v0-2-en2es-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/TowerInstruct-7B-v0.2-EN2ES-GGUF",
+  "created_at": "2024-12-28T13:47:08.000Z",
+  "updated_at": "2026-12-09T17:50:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "translation",
+    "en",
+    "es",
+    "dataset:Iker/InstructTranslation-EN-ES",
+    "base_model:Iker/TowerInstruct-7B-v0.2-EN2ES",
+    "base_model:quantized:Iker/TowerInstruct-7B-v0.2-EN2ES",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 65,
+  "trending_score": 0,
+  "parameters": 6738472960,
+  "parameters_human": "6.74B",
+  "storage_bytes": 59565376704,
+  "storage_human": "59.6 GB",
+  "context_length": 8096,
+  "base_model": "Iker/TowerInstruct-7B-v0.2-EN2ES",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

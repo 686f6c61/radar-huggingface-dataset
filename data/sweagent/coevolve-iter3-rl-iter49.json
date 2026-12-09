@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sweagent/coevolve-iter3-rl-iter39 · Hugging Face",
-      "url": "https://huggingface.co/sweagent/coevolve-iter3-rl-iter39",
-      "snippet": "Instructions to use sweagent/coevolve-iter3-rl-iter39 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use sweagent/coevolve-iter3-rl-iter39 with Transformers:"
-    },
-    {
-      "title": "CoEvolve: Training LLM Agents via Agent-Data Mutual Evolution",
-      "url": "https://arxiv.org/html/2604.15840",
-      "snippet": "We propose CoEvolve, an agent-data co-evolution framework for training LLM agents without human supervision. In this section, we first introduce agent training on synthetic tasks and the extraction of weakness signals from rollout trajectories (Section 3.1)."
-    },
-    {
-      "title": "GitHub - StoneHanaMori/CoEvolve: CoEvolve: Training LLM Agents via ...",
-      "url": "https://github.com/StoneHanaMori/CoEvolve",
-      "snippet": "CoEvolve studies reinforcement learning for LLM agents under a changing training distribution. Instead of relying on a fixed pool of expert demonstrations or static synthetic trajectories, CoEvolve closes the loop between the agent and its data: the current policy interacts with the environment, failure signals are extracted from rollouts, and those signals guide the synthesis of new tasks ..."
-    },
-    {
-      "title": "GitHub - SWE-agent/SWE-agent: SWE-agent takes a GitHub issue and tries ...",
-      "url": "https://github.com/SWE-agent/SWE-agent",
-      "snippet": "SWE-agent is an academic project started at Princeton University by John Yang*, Carlos E. Jimenez*, Alexander Wettig, Kilian Lieret, Shunyu Yao, Karthik Narasimhan, and Ofir Press."
-    },
-    {
-      "title": "CoEvolve: Training LLM Agents via Agent-Data Mutual Evolution",
-      "url": "https://aclanthology.org/2026.acl-long.1055/",
-      "snippet": "To address these challenges, we propose CoEvolve, an agent-data mutual evolution framework that enables LLM agents to improve through closed-loop, interaction-driven training."
-    }
-  ]
+  "sources": []
 }

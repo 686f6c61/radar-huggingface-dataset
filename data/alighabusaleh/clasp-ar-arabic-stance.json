@@ -63,36 +63,10 @@
     },
     {
       "task": "Arabic Stance Detection",
-      "dataset": "StanceEval-2026 Track 2 (test)",
+      "dataset": "StanceEval-2026 Track 1 (test)",
       "metric": "Favg2 (macro-F1 over Favor & Against)",
       "value": 0.7414000000000001
     }
   ],
-  "sources": [
-    {
-      "title": "StanceEval-2026 | Arabic Stance Detection Shared Task",
-      "url": "https://stanceeval.github.io/",
-      "snippet": "StanceEval-2026 is a shared task on stance detection in Arabic social media. Given a tweet and a target, systems must determine whether the writer&#x27;s stance is Favor, Against, or None — across both seen and unseen targets, using the multi-label Mawqif-v2 dataset."
-    },
-    {
-      "title": "New publications at ArabicNLP 2026 Shared Tasks",
-      "url": "https://www.texttechnologylab.org/2026/09/14/new-publications-at-arabicnlp-2026-shared-tasks/",
-      "snippet": "Bhuvanesh Verma, Ali Abusaleh and Alexander Mehler. 2026. TTLab at StanceEval-2026: A Cloze-Style Prompting Approach for Arabic-Language Stance Detection (CLASP-Ar). SIGARAB ArabicNLP 2026 StanceEval Shared Task. accepted. BibTeX @inproceedings {Verma:et:al:2026:CLASP, title = {TTLab at StanceEval-2026: A Cloze-Style Prompting Approach for Arabic-Language Stance Detection (CLASP-Ar)}, author ..."
-    },
-    {
-      "title": "#arabic_nlp #ml #argument_mining #machine_translation #stance_detection ...",
-      "url": "https://www.linkedin.com/posts/alighabusaleh_arabicnlp-ml-argumentmining-activity-7505552815222706176-atrL",
-      "snippet": "TTLab at StanceEval-2026: A Cloze-Style Prompting Approach for Arabic-Language Stance Detection (CLASP-Ar). SIGARAB ArabicNLP 2026 StanceEval Shared Task. 2- Ali Abusaleh, Bhuvanesh Verma and ..."
-    },
-    {
-      "title": "StanceEval-2026: Track 1 - Arabic Stance Detection (Seen Targets)",
-      "url": "https://www.codabench.org/competitions/16332/",
-      "snippet": "StanceEval-2026: Track 1 — Arabic Stance Detection (Seen Targets) StanceEval-2026 is a shared task on Arabic stance detection using the Mawqif-v2 dataset. Track 1 evaluates models on targets observed during training. Task Description Given a post and a target, participants must classify the stance expressed in the post toward the target."
-    },
-    {
-      "title": "Publications - Text Technology Lab",
-      "url": "https://www.texttechnologylab.org/publications/",
-      "snippet": "TTLab at StanceEval-2026: A Cloze-Style Prompting Approach for Arabic-Language Stance Detection (CLASP-Ar). SIGARAB ArabicNLP 2026 StanceEval Shared Task. accepted."
-    }
-  ]
+  "sources": []
 }

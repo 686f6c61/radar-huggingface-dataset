@@ -2,89 +2,95 @@
 
 ## Resumen
 
-ClimaX es un modelo fundacional de propósito general para la ciencia del clima y la meteorología, desarrollado conjuntamente por Microsoft Research y la Universidad de California en Los Ángeles (UCLA). Fue presentado en ICML 2023 en el artículo *ClimaX: A Foundation Model for Weather and Climate*. Se trata del primer modelo que unifica el pre-entrenamiento sobre conjuntos de datos climáticos heterogéneos y la adaptación a tareas posteriores, como la predicción regional y las proyecciones climáticas, dentro de un único marco.
+ClimaX es un modelo fundacional de propósito general para ciencia del clima y meteorología, desarrollado conjuntamente por Microsoft Research y la Universidad de California en Los Ángeles (UCLA) y presentado en ICML 2023. Se trata del primer modelo que unifica el preentrenamiento sobre conjuntos de datos climáticos heterogéneos y la adaptación a tareas posteriores (predicción regional, proyecciones climáticas) dentro de un mismo marco de trabajo.
 
-La arquitectura se basa en el Vision Transformer (ViT), lo que le permite procesar campos atmosféricos como imágenes multi-canal. El modelo está pre-entrenado con datos ERA5 y se adapta a diversas tareas de predicción mediante ajuste fino. La versión publicada en Hugging Face por OneScience-Group es una reproducción del modelo original bajo licencia MIT, orientada a facilitar su uso en entornos de investigación y desarrollo, con soporte para entrenamiento en GPU y DCU.
+La arquitectura se basa en un Vision Transformer adaptado a variables climáticas, con un esquema de tokenización específico que permite manejar distintas variables, presiones y resoluciones espaciotemporales. El repositorio publicado por OneScience-Group es una reproducción del trabajo original orientada a entrenamiento e inferencia sobre ERA5 en formato HDF5, con soporte para GPU y aceleradores DCU.
 
-La relevancia actual de ClimaX radica en su enfoque de modelo fundacional aplicado a un dominio científico con datos masivos y heterogéneos, lo que abre la puerta a transferir el aprendizaje entre distintas variables climáticas y regiones, reduciendo la necesidad de entrenar modelos específicos desde cero.
+Es relevante ahora porque el repositorio incluye scripts de entrenamiento distribuido con `torchrun`, validación local con datos sintéticos y un paquete de dependencias propio (`onescience[earth-gpu]` / `onescience[earth-dcu]`). No obstante, los pesos preentrenados aún no están disponibles: la model card indica que se están preparando para su subida al directorio `weights/`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) |
+| Arquitectura | Vision Transformer (ViT) adaptado a variables climáticas |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa campos espaciales, no texto) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (aunque los datos son numéricos) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | no disponible (se mencionan checkpoints .pth en entrenamiento) |
+| Formato de pesos | `.pth` (checkpoint `model_bak.pth`); pesos preentrenados pendientes de publicación |
 
 ## Arquitectura y entrenamiento
 
-ClimaX emplea una arquitectura Vision Transformer, que trata cada variable climática (temperatura, presión, humedad, etc.) como canales de una imagen y cada punto de la rejilla espacial como un token. El modelo se pre-entrena sobre el conjunto de datos ERA5, que contiene variables atmosféricas históricas, y posteriormente se adapta a tareas específicas mediante ajuste fino. La innovación principal es su capacidad para manejar datos heterogéneos (diferentes variables, resoluciones y regiones) durante el pre-entrenamiento, lo que permite una transferencia efectiva a tareas downstream.
+ClimaX emplea un Vision Transformer en el que las variables climáticas se tratan como canales de entrada y se tokenizan en parches espacio-temporales, con codificaciones posicionales específicas por variable y por nivel de presión. Este diseño permite alimentar el modelo con distintas combinaciones de variables y resoluciones, lo que habilita el preentrenamiento sobre datasets climáticos heterogéneos y la adaptación posterior a tareas concretas mediante ajuste fino.
 
-No se han proporcionado detalles sobre el número total de tokens de entrenamiento, la composición exacta del dataset, ni el uso de técnicas de alineación como RLHF o DPO. El entrenamiento se realiza con scripts de PyTorch y soporta ejecución multi-GPU mediante `torchrun`. El repositorio actual de OneScience-Group incluye una réplica del código original y promete la subida de pesos pre-entrenados en un futuro cercano.
+El repositorio de OneScience reproduce el pipeline de entrenamiento sobre ERA5 en HDF5, con un script `scripts/train.py` para ejecución en una GPU y `torchrun --nproc_per_node=8 scripts/train.py` para entrenamiento multi-GPU. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables en un modelo de regresión climática). Tampoco se especifican innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Predicción meteorológica a corto y medio plazo a partir de datos de reanálisis.
-- Pronóstico regional: adaptación a áreas geográficas específicas mediante ajuste fino.
-- Proyecciones climáticas a largo plazo, aprovechando la generalización del pre-entrenamiento.
-- Procesamiento de datos climáticos heterogéneos (múltiples variables, resoluciones y dominios).
-- Soporte para entrenamiento distribuido en GPU y DCU (aceleradores chinos).
-- Integración con el ecosistema OneScience para desarrollo AI4S.
-- Capacidad de visualización de resultados de inferencia (mapas de predicción).
+- Predicción meteorológica a partir de datos ERA5 en formato HDF5.
+- Predicción regional mediante ajuste fino sobre dominios geográficos concretos.
+- Proyecciones climáticas como tarea posterior de adaptación.
+- Preentrenamiento sobre datasets climáticos heterogéneos con un único marco.
+- Entrenamiento multi-GPU con `torchrun`.
+- Validación local con datos sintéticos para comprobar carga de datos, entrenamiento, inferencia y visualización de resultados.
+- Ejecución en entornos GPU y DCU (con DTK 25.04.2 o superior).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- **Predicción meteorológica operativa**: ClimaX puede generar pronósticos de variables como temperatura, precipitación o viento a partir de estados atmosféricos iniciales. Su arquitectura ViT permite procesar rejillas completas de forma eficiente, lo que lo hace adecuado para servicios meteorológicos que necesiten predicciones rápidas y escalables.
-- **Pronóstico regional de alta resolución**: mediante ajuste fino con datos locales (por ejemplo, ERA5 recortado a una región concreta), el modelo puede adaptarse a orografías y patrones climáticos específicos, útil para agricultura, gestión de recursos hídricos o alertas tempranas.
-- **Proyecciones climáticas para estudios de impacto**: al pre-entrenarse en datos históricos, ClimaX puede usarse para generar escenarios futuros bajo distintos forzamientos, ayudando a evaluar riesgos de inundaciones, sequías o cambios de temperatura en infraestructuras críticas.
-- **Investigación en ciencias atmosféricas**: el modelo sirve como herramienta de experimentación para estudiar la transferencia entre variables y regiones, permitiendo a investigadores probar hipótesis sobre la dinámica climática sin entrenar modelos desde cero.
-- **Generación de datos sintéticos para otros modelos**: las predicciones de ClimaX pueden emplearse como entrada para modelos hidrológicos, de calidad del aire o de energía renovable, reduciendo la dependencia de estaciones meteorológicas físicas.
-- **Educación y prototipado rápido**: dado que el repositorio incluye scripts de entrenamiento e inferencia con datos sintéticos, es posible validar el flujo completo en una CPU o GPU modesta, lo que facilita su uso en cursos de aprendizaje automático aplicado a ciencias de la Tierra.
+- Entrenamiento de predicción meteorológica: se descarga el dataset ERA5 con `hf download --repo-type dataset OneScience-Group/ERA5 --local-dir ./data`, se configura la ruta en `conf/config.yaml` y se lanza `scripts/train.py`; el checkpoint se guarda en `data/checkpoints/model_bak.pth`.
+- Validación rápida del pipeline: el uso de datos sintéticos permite comprobar la carga de datos, el entrenamiento, la inferencia y la visualización sin necesidad de descargar ERA5 completo, útil en integración continua o en pruebas de entorno.
+- Entrenamiento distribuido en clúster: `torchrun --nproc_per_node=8 scripts/train.py` permite escalar a ocho procesos por nodo, adecuado para clusters con GPU o DCU.
+- Investigación en adaptación de modelos fundacionales climáticos: el modelo sirve como base para experimentar con ajuste fino en dominios regionales y comparar estrategias de tokenización de variables climáticas.
+- Evaluación y visualización de predicciones: `scripts/result.py` genera resultados en `result/output/`, lo que facilita la inspección cualitativa de las predicciones frente a referencias.
+- Desarrollo en entornos OneCode/ModelScope: el paquete independiente con dependencias resueltas permite ejecutar los scripts directamente en el entorno online de OneCode.
+- Reproducción académica del paper de ICML 2023: útil para replicar experimentos y verificar resultados sobre ERA5 con una implementación mantenida por la comunidad OneScience.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como RMSE, MAE o comparaciones con otros modelos. El repositorio promete pesos pre-entrenados, pero aún no están disponibles, por lo que no se puede evaluar el rendimiento real en tareas estándar de predicción meteorológica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para entrenamiento e inferencia; una CPU es suficiente solo para validaciones de importación y flujo de datos, pero el entrenamiento completo sería extremadamente lento.
-- No se especifica la VRAM mínima ni el número de parámetros, por lo que no es posible estimar los requisitos de memoria. Se asume que, al ser un ViT, la memoria dependerá del tamaño de la rejilla de entrada y del número de canales.
-- Para DCU se requiere instalar DTK (versión 25.04.2 o superior recomendada).
-- El entorno de ejecución se gestiona con conda y el paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`.
-- Opciones de despliegue: no se mencionan servidores de inferencia como vLLM o TGI, ya que es un modelo de visión, no de lenguaje. El código proporcionado incluye scripts de entrenamiento e inferencia en PyTorch.
+- Se recomienda GPU o DCU para entrenamiento e inferencia; una CPU solo es viable para comprobaciones de importación y conectividad con configuración mínima, con velocidad muy reducida.
+- Usuarios de DCU deben instalar DTK previamente, versión 25.04.2 o superior, o la versión recomendada por OneScience compatible con el clúster.
+- Entorno GPU: Python 3.11 con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`, e instalación de `onescience[earth-gpu]`.
+- Entorno DCU: Python 3.11 con `onescience[earth-dcu]`.
+- Entrenamiento multi-GPU mediante `torchrun --nproc_per_node=8`.
+- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-Existen otros modelos de predicción meteorológica basados en aprendizaje profundo, como FourCastNet, Pangu-Weather y GraphCast. Sin embargo, no se dispone de datos cuantitativos de comparación con ClimaX en la información proporcionada. A continuación se muestra una comparación cualitativa basada en información pública general (no extraída de la model card):
-
-| Modelo | Arquitectura | Pre-entrenamiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ClimaX (esta versión) | Vision Transformer | ERA5 | MIT | Hugging Face |
-| FourCastNet | Transformer + FNO | ERA5 | CC-BY-NC | GitHub |
-| Pangu-Weather | Transformer 3D | ERA5 | CC-BY-NC | GitHub |
-| GraphCast | Graph Neural Network | ERA5 | CC-BY-NC | GitHub |
+| ClimaX (OneScience-Group) | Vision Transformer climático | no disponible | MIT | Repositorio público; pesos preentrenados pendientes |
+| ClimaX original (Microsoft Research/UCLA) | Vision Transformer climático | no disponible | no disponible en la información | Paper ICML 2023 (arXiv:2301.10343) |
+| Otros modelos fundacionales climáticos | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los datos de licencia y arquitectura de los modelos alternativos provienen de conocimiento general y no de la información proporcionada; se recomienda verificar en sus repositorios oficiales.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado pesos pre-entrenados todavía; el repositorio indica que "se están preparando y se subirán pronto", por lo que actualmente solo es posible entrenar desde cero.
-- No hay información sobre sesgos o riesgos de alucinación, ya que no es un modelo generativo de texto, sino de predicción numérica.
-- La capacidad de generalización a regiones o variables no presentes en ERA5 no está documentada.
-- La licencia MIT permite uso comercial, pero al ser una reproducción del modelo original, se recomienda revisar las atribuciones del paper y del código original.
-- El modelo está diseñado para datos en formato HDF5 (ERA5); la integración con otros formatos puede requerir adaptaciones.
-- No se especifican límites de resolución espacial o temporal; el rendimiento dependerá del ajuste fino.
+- Los pesos preentrenados no están disponibles todavía; la model card indica que se están preparando para su subida al directorio `weights/`.
+- El repositorio contiene únicamente una porción autocontenida del dataset ERA5 por restricciones de tamaño, no el conjunto completo.
+- El modelo está orientado exclusivamente a ciencia del clima y meteorología; no es un modelo de lenguaje y no soporta generación de texto, código ni tool calling.
+- Idioma declarado: inglés; la documentación y los recursos están mayoritariamente en inglés y chino.
+- No se documentan sesgos específicos, pero al entrenarse sobre ERA5 pueden heredar sesgos de cobertura geográfica y temporal del reanálisis.
+- Riesgo de alucinación no aplica en el sentido habitual; el riesgo relevante es la extrapolación fuera de la distribución de entrenamiento en regiones o periodos poco representados.
+- La licencia MIT permite uso comercial, pero se trata de una reproducción de la implementación original; conviene verificar los términos del paper y del código original de Microsoft Research/UCLA antes de un despliegue en producción.
+- No se especifican requisitos de VRAM ni latencias, lo que dificulta la planificación de recursos sin pruebas propias.
+- El soporte para DCU requiere DTK 25.04.2 o superior, lo que puede limitar su uso en infraestructuras con versiones anteriores.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/ClimaX
-- Paper original (arXiv): https://arxiv.org/abs/2301.10343
-- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills OneScience: https://github.com/onescience-ai/oneskills
+- Hugging Face: https://huggingface.co/OneScience-Group/ClimaX
 - Dataset ERA5 de OneScience: https://huggingface.co/datasets/OneScience-Group/ERA5
+- Paper (arXiv): https://arxiv.org/abs/2301.10343
+- Repositorio GitHub de OneScience: https://github.com/onescience-ai/OneScience
+- Repositorio de skills de OneScience: https://github.com/onescience-ai/oneskills
+- Repositorio Gitee de OneScience: https://gitee.com/onescience-ai/onescience
+- Repositorio Gitee de skills: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

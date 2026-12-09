@@ -2,69 +2,85 @@
 
 ## Resumen
 
-El modelo `Lanni-ni/hard_3gram_4_6_384_babylm_10m_seed44` es un modelo de generación de texto alojado en Hugging Face por el usuario Lanni-ni. Se trata de un modelo de tamaño muy reducido, con 28.750.464 parámetros totales, que según los metadatos emplea una atención de ventana deslizante (`sliding_window`) y requiere código personalizado (`custom_code`) para cargarse. No se ha publicado información sobre arquitectura, datos de entrenamiento, licencia o capacidades concretas.
+`Lanni-ni/hard_3gram_4_6_384_babylm_10m_seed44` es un modelo de lenguaje de pequeno tamano (28,75 millones de parametros) publicado en Hugging Face por el usuario Lanni-ni bajo el pipeline de `text-generation`. El identificador del modelo sugiere un experimento de investigacion sobre el corpus BabyLM (entrenamiento con ~10 millones de palabras, orientado a estudiar el aprendizaje linguistico con datos limitados), con una configuracion de n-gramas "3gram" y una semilla fija (seed44). No se trata de un modelo de proposito general ni de un asistente conversacional, sino de un artefacto de investigacion academica.
 
-El nombre del modelo sugiere una vinculación con el benchmark BabyLM, pero esa asociación no está confirmada por el autor. El repositorio pesa aproximadamente 0.1 GB y contiene pesos en formato safetensors. Dado que no hay documentación técnica adicional, este modelo debe considerarse experimental y de uso únicamente en investigación.
+La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: no documenta autor, licencia, idiomas, datos de entrenamiento ni resultados de evaluacion. Toda la informacion tecnica disponible proviene de los metadatos del repositorio (tags, tamano de pesos, fecha de creacion) y de la inferencia razonable a partir del nombre del checkpoint.
 
-## Especificaciones técnicas
+Su relevancia es limitada fuera del ambito de la investigacion en adquisicion del lenguaje y eficiencia de datos. Resulta util como referencia para reproducir experimentos BabyLM, para estudiar el efecto de la tokenizacion por n-gramas en modelos pequenos o como baseline ligero en entornos con recursos muy restringidos. No debe emplearse en produccion sin una evaluacion propia exhaustiva.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible |
-| Parametros totales | 28.750.464 |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Arquitectura | Transformer (tag `transformer`, `custom_code`); detalles internos no disponibles |
+| Parametros totales | 28.750.464 (~28,75 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el sufijo "384" del nombre podria referirse a dimension de modelo o longitud de secuencia, sin confirmar) |
+| Tipos de cuantizacion | no disponible oficialmente; al ser un modelo de 28,75 M es viable FP32, FP16, BF16 e INT8/INT4 con herramientas estandar |
+| Idiomas soportados | no disponible (por el corpus BabyLM se presume ingles, sin confirmar) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información pública sobre este modelo es mínima. Los metadatos de Hugging Face indican que utiliza la librería `transformers`, con el pipeline `text-generation`, e incluye las etiquetas `sliding_window` y `custom_code`. Esto sugiere que la arquitectura incorpora una ventana de atención deslizante para procesar secuencias largas, pero no se han proporcionado detalles sobre el número de capas, cabezas, dimensiones o el mecanismo exacto. El enlace a `arxiv:1910.09700` que aparece en los metadatos no corresponde a este modelo: es el artículo de Lacoste et al. sobre la estimación del impacto ambiental del aprendizaje automático.
+Los tags del repositorio indican `transformers`, `safetensors` y `custom_code`, lo que implica que la implementacion requiere cargar codigo remoto (`trust_remote_code=True`) para instanciar el modelo. El nombre del checkpoint ("hard_3gram_4_6_384") sugiere una variante de tokenizacion o enmascaramiento basada en n-gramas de orden 3, con posibles hiperparametros de capas y dimension (los numeros 4, 6 y 384). No hay documentacion que confirme esta interpretacion.
 
-No hay información sobre el conjunto de datos de entrenamiento, el número de tokens procesados, la composición del corpus ni sobre técnicas de alineación como RLHF o DPO. Tampoco se ha documentado el procedimiento de entrenamiento ni los hiperparámetros utilizados.
+El sufijo "babylm_10m" apunta al corpus BabyLM, un conjunto de aproximadamente 10 millones de palabras en ingles disenado para estudiar el aprendizaje linguistico con presupuestos de datos comparables a los de un nino. El sufijo "seed44" indica que se fijo la semilla aleatoria 44 para garantizar reproducibilidad. No se dispone de informacion sobre numero exacto de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Generación de texto: el modelo está configurado para `text-generation`, pero no se han publicado ejemplos ni descripciones de su comportamiento.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: la etiqueta `sliding_window` indica que podría manejar contextos largos mediante atención de ventana, pero no hay confirmación experimental.
-- No se ha documentado ninguna tarea específica (visión, audio, etcétera).
+- Generacion de texto autoregresiva basica, limitada por el tamano del modelo y la falta de ajuste fino documentado.
+- Modelado de lenguaje a nivel de n-gramas (probablemente orientado a tareas de prediccion y evaluacion psicolinguistica).
+- No hay evidencia de soporte de tool calling ni function calling.
+- No hay evidencia de capacidades de agente o razonamiento multi-paso.
+- Capacidades multilingues no documentadas; probablemente restringidas al ingles del corpus BabyLM.
+- No dispone de modo thinking, vision ni audio.
+- Uso previsto principal: investigacion y experimentacion, no asistencia conversacional.
 
 ## Casos de uso
 
-- No disponible. No se han documentado casos de uso verificados en la información disponible. La falta de especificaciones impide afirmar aplicaciones concretas y realistas.
-
-Dado el tamaño extremadamente reducido del modelo (28,7 millones de parámetros), podría ser candidato a experimentos en el ámbito de modelos compactos de lenguaje natural, pero no existe documentación que respalde capacidades concretas. Se recomienda consultar el repositorio del autor para obtener más detalles.
+- Reproduccion de experimentos BabyLM: cargar el checkpoint con la semilla 44 para replicar resultados de un pipeline de entrenamiento con 10 millones de palabras y comparar con otras semillas.
+- Baseline en investigacion sobre tokenizacion: evaluar el impacto de la tokenizacion por n-gramas ("3gram") frente a BPE o WordPiece en tareas de comprension sintactica.
+- Estudio de eficiencia de datos: analizar que estructuras linguisticas aprende un transformer de 28,75 M de parametros con un presupuesto de datos reducido.
+- Pruebas de infraestructura ligera: validar pipelines de `transformers` con `trust_remote_code` en entornos sin GPU, dado que el modelo ocupa ~0,1 GB en safetensors.
+- Generacion de texto de bajo coste en prototipos: usar el modelo como generador de relleno en demos internas donde la calidad linguistica no sea critica.
+- Docencia: emplear un modelo pequeno y reproducible para explicar el ciclo completo de entrenamiento, publicacion y carga de un transformer en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de puntuaciones en MMLU, HumanEval, GSM8K ni en otros conjuntos de evaluación comunes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 28.750.464 parámetros, los pesos en FP32 ocupan aproximadamente 115 MB, en FP16 unos 58 MB y en INT8 unos 29 MB. El modelo es ejecutable en prácticamente cualquier plataforma.
-- GPU recomendadas: no hay requisitos específicos documentados. Cualquier GPU de consumo actual, e incluso una iGPU moderna, puede ejecutarlo sin problemas.
-- Compatibilidad con GPU de consumo: sí; por su tamaño, cabe incluso en sistemas con memoria unificada de 2-4 GB.
-- Opciones de despliegue: no documentadas. El formato safetensors y la librería transformers permitirían cargarlo con la API estándar, pero la etiqueta `custom_code` sugiere que puede requerir código proporcionado por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: ~115 MB en FP32 (28,75 M x 4 bytes), ~58 MB en FP16/BF16 y ~29 MB en INT8. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; tambien funciona en CPU sin problemas de latencia significativos para este tamano.
+- Cabe en GPU consumer: si, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090 y GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido por el tag `custom_code`); compatibilidad con vLLM, llama.cpp, Ollama o TGI no confirmada, ya que dependen de que la arquitectura custom sea convertible a los formatos soportados.
+- Latencia y throughput estimados: no disponibles; por el tamano, se espera inferencia en milisegundos en GPU y decenas de milisegundos por token en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado comparativas publicadas ni modelos de referencia de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lanni-ni/hard_3gram_4_6_384_babylm_10m_seed44 | 28,75 M | no disponible | no disponible | Hugging Face |
+| Modelos BabyLM de referencia (p. ej. variantes GPT-2 small ajustadas a 10M/100M palabras) | ~10-125 M | 512-1024 | variable (MIT/Apache-2.0 en muchos casos) | Hugging Face |
+| GPT-2 small | 124 M | 1024 | MIT | Hugging Face |
+
+La comparacion cuantitativa de rendimiento no es posible porque el autor no publica metricas. Frente a GPT-2 small, este modelo es aproximadamente 4,3 veces mas pequeno, lo que reduce coste de inferencia pero tambien capacidad. Frente a otros checkpoints BabyLM, la diferencia clave es la tokenizacion por n-gramas y la semilla fija, orientadas a reproducibilidad experimental.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no hay información específica. Cualquier modelo de lenguaje generativo puede reflejar sesgos de sus datos de entrenamiento, que en este caso son desconocidos.
-- Riesgo de alucinación: alto, especialmente en modelos tan pequeños sin objetivos de alineación documentados. El modelo puede generar texto plausible pero incorrecto.
-- Limitaciones de contexto o idioma: no hay datos sobre la longitud real de la ventana de contexto ni sobre los idiomas soportados.
-- Restricciones de licencia: la licencia no está especificada, lo que impide garantizar su uso comercial. Hay que contactar con el autor antes de cualquier uso en producción.
-- Caveats para producción: la ausencia de benchmarks, documentación y código de carga explícito hace que el modelo no sea apto para entornos de producción sin una evaluación exhaustiva previa.
+- La model card es una plantilla autogenerada: no hay informacion sobre sesgos, datos de entrenamiento ni evaluacion de seguridad.
+- Riesgo elevado de alucinacion y de texto incoherente por el tamano reducido y la probable ausencia de ajuste por instrucciones.
+- Contexto e idiomas no documentados; no se debe asumir soporte multilingue ni ventanas largas.
+- Licencia no especificada: no se puede garantizar el uso comercial. Es imprescindible contactar con el autor antes de cualquier despliegue productivo.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; auditar el repositorio antes de cargarlo en entornos sensibles.
+- Sin garantias de mantenimiento: 21 descargas y 0 likes sugieren un experimento personal sin soporte.
+- No apto para produccion sin evaluacion propia y sin claridad juridica sobre la licencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lanni-ni/hard_3gram_4_6_384_babylm_10m_seed44
-- No hay otros enlaces relevantes en los resultados de búsqueda; la mayoría de resultados eran de YouTube y sin relación con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/Lanni-ni/hard_3gram_4_6_384_babylm_10m_seed44
+- Paper de referencia sobre impacto ambiental citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora ML Impact: https://mlco2.github.io/impact#compute
+- Corpus BabyLM (referencia contextual, no enlazado en la model card): https://babylm.github.io/

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Esta ficha describe un conjunto de cuantizaciones GGUF publicadas por mradermacher a partir del modelo sujansharma2060/gemma-4-E2B-it-manual-abliterated, una variante "abliterated" (es decir, con las direcciones de rechazo atenuadas o eliminadas mediante edición de pesos) de un supuesto Gemma 4 E2B en su versión instruida. El repositorio contiene únicamente ficheros GGUF estáticos generados con el pipeline de cuantización habitual del autor, no los pesos originales en safetensors. El número de parámetros reportado en los metadatos (475.729.088, unos 476 millones) corresponde al tensor de mayor tamaño del repo y resulta inconsistente con la nomenclatura "E2B", por lo que debe interpretarse con cautela.
+Este repositorio contiene cuantizaciones GGUF del modelo `sujansharma2060/gemma-4-E2B-it-manual-abliterated`, una variante "abliterated" (es decir, con el comportamiento de rechazo atenuado o eliminado mediante intervención sobre los pesos) de un modelo de la familia Gemma 4 de Google, en su variante E2B e instruida (it). El trabajo de cuantización lo firma mradermacher, un autor habitual en el ecosistema GGUF conocido por publicar versiones estáticas de modelos populares para su uso con llama.cpp y derivados. El modelo base cuenta con 4.628.569.635 parámetros totales según los pesos en safetensors, lo que lo sitúa en la gama de modelos pequeños-medianos ejecutables en hardware de consumo.
 
-El modelo base declarado es un Gemma 4 E2B, una supuesta iteración de la familia Gemma de Google con arquitectura y contexto no documentados en la información disponible. La modificación "abliterated" implica que se ha aplicado una técnica de edición de pesos para suprimir el comportamiento de rechazo, lo que convierte a esta variante en un artefacto orientado a experimentación más que a uso en producción. No se dispone de información sobre la licencia, los idiomas soportados ni los datos de entrenamiento.
+La relevancia de este artefacto es doble. Por un lado, ofrece el modelo en formatos GGUF listos para usar con llama.cpp, Ollama o LM Studio, con un abanico amplio de cuantizaciones que van desde Q2_K (3,1 GB) hasta f16 (9,4 GB), pasando por las recomendadas Q4_K_M y Q4_K_S (3,5 GB). Por otro, incluye ficheros mmproj (Q8_0 y f16) que actúan como suplemento multimodal, lo que indica que el modelo base conserva capacidades de visión que pueden habilitarse en el runtime adecuado.
 
-La relevancia de esta ficha es limitada: el repositorio no tiene descargas ni interacciones, no incluye model card propia más allá de los metadatos de cuantización y el modelo base no está verificable con la información proporcionada. Se documenta aquí como referencia técnica de un artefacto GGUF derivado, con todas las advertencias que ello implica.
+Conviene subrayar que la model card del repositorio es puramente operativa: describe los ficheros, sus tamaños y recomendaciones de uso, pero no aporta información sobre arquitectura, datos de entrenamiento, licencia o idiomas. La mayor parte de las especificaciones técnicas de esta ficha se derivan del recuento de parámetros y de los ficheros publicados, no de documentación oficial del autor del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, familia Gemma; sin confirmar) |
-| Parametros totales | 475.729.088 según metadatos safetensors del repo (inconsistente con la etiqueta E2B; no verificado) |
+| Arquitectura | no disponible (familia Gemma 4, variante E2B; transformer, detalles no publicados en la información disponible) |
+| Parametros totales | 4.628.569.635 |
 | Parametros activos | no disponible (no se confirma que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; adicionalmente mmproj-Q8_0 y mmproj-f16 para el componente multimodal |
+| Idiomas soportados | en (inglés, según la model card del modelo base) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (solo cuantizaciones; sin safetensors en el repo) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base más allá de su pertenencia nominal a la familia Gemma. La model card del repositorio no incluye descripción arquitectónica, número de tokens de entrenamiento, composición del dataset ni detalles sobre el proceso de alineación (RLHF, DPO u otros). Los metadatos de cuantización indican `convert_type: hf` y `quantize_version: 2`, lo que sugiere una conversión desde pesos en formato Hugging Face mediante la herramienta de cuantización del autor, pero no aporta información sobre el entrenamiento.
+No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. Por el nombre (`gemma-4-E2B-it`) se infiere que pertenece a la familia Gemma 4 de Google en una variante E2B e instruida, pero la model card no detalla si se trata de un transformer denso, un modelo con mezcla de expertos o una arquitectura híbrida. El recuento de parámetros (4,63 mil millones) corresponde al modelo base en precisión completa según los safetensors del repositorio de origen.
 
-La innovación técnica declarada es la modificación "abliterated" aplicada por el autor del modelo base (sujansharma2060), que consiste en la edición de pesos para atenuar las direcciones de activación asociadas al rechazo de peticiones. Esta técnica se aplica típicamente mediante proyecciones ortogonales sobre los pesos de las capas de atención o MLP. No se documenta el método exacto, el número de direcciones eliminadas ni el impacto medido sobre capacidades. El repositorio de mradermacher es únicamente una redistribución cuantizada de ese artefacto.
+El aspecto diferencial de esta variante es el proceso de "abliteration" aplicado por el autor del modelo base: una intervención sobre los pesos orientada a reducir o eliminar los comportamientos de rechazo aprendidos durante el ajuste por instrucciones. La model card no documenta la metodología concreta, el volumen de datos de entrenamiento, la composición del corpus ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible a partir de las fuentes consultadas.
 
 ## Capacidades
 
-- Generación de texto autoregresiva: capacidad esperable en un modelo de la familia Gemma, aunque no verificada para esta variante concreta.
-- Razonamiento y matemáticas: no hay evidencia publicada para esta variante.
-- Generación de código: no hay evidencia publicada para esta variante.
-- Tool calling / function calling: no disponible; no se documenta soporte.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Comportamiento de rechazo atenuado: la modificación abliterated reduce la probabilidad de respuestas de negativa ante peticiones que el modelo base rechazaría, lo que constituye una capacidad diferencial pero también un riesgo.
+- Generación de texto conversacional en inglés, con formato de chat instruido (`it`).
+- Capacidades multimodales: la presencia de ficheros `mmproj` sugiere soporte de entrada de imágenes cuando se carga el proyector correspondiente en llama.cpp.
+- Comportamiento "abliterated": menor tendencia a rechazar peticiones, lo que amplía el rango de respuestas generadas pero incrementa el riesgo de contenido no filtrado.
+- Razonamiento general y respuesta a instrucciones, heredado del modelo base instruido.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento multi-paso agéntico en la información disponible.
+- Capacidades multilingües limitadas al inglés según la model card del modelo base.
+- No se confirma modo "thinking" ni otras capacidades especiales más allá de la multimodalidad implícita.
 
 ## Casos de uso
 
-- Investigación sobre edición de pesos y abliteration: el artefacto permite estudiar empíricamente cómo la supresión de direcciones de rechazo afecta a la distribución de respuestas, comparando con el modelo base no modificado en tareas controladas.
-- Evaluación de robustez y seguridad de modelos abiertos: sirve como caso de prueba para pipelines de moderación y clasificadores de contenido, ya que reproduce un escenario de modelo con salvaguardas degradadas.
-- Experimentación con cuantizaciones GGUF en hardware limitado: las variantes Q2_K a Q8_0 permiten medir la degradación de calidad frente al tamaño en un modelo pequeño, útil para calibrar metodologías de cuantización.
-- Pruebas de integración con llama.cpp y Ollama: el formato GGUF facilita validar toolchains de inferencia local en entornos de desarrollo sin GPU dedicada.
-- Docencia sobre riesgos de la cadena de suministro de modelos: ilustra cómo un artefacto derivado puede circular sin licencia clara, sin model card y con metadatos inconsistentes, lo que sirve para formar a equipos en gobernanza de modelos.
-- Benchmarking de pipelines de conversión HF a GGUF: permite verificar la fidelidad de la conversión comparando perplejidad y salidas entre el original y las cuantizaciones.
-- No se recomienda su uso en atención al cliente, generación de código en producción ni ningún escenario orientado a usuarios finales, dada la ausencia de licencia, documentación y garantías de seguridad.
+- Experimentación con modelos abliterated en local: investigadores que estudian el efecto de la eliminación del rechazo sobre la distribución de respuestas pueden cargar la cuantización Q4_K_M en llama.cpp y comparar con el modelo original.
+- Prototipado de asistentes conversacionales en inglés sobre hardware de consumo: con 3,5 GB en Q4_K_M, el modelo cabe en GPUs de 6-8 GB y permite iterar rápidamente en el diseño de prompts.
+- Análisis de imágenes en pipelines ligeros: cargando el fichero `mmproj-f16` junto con la cuantización de texto, se puede emplear para descripción de imágenes o extracción de información visual en entornos con recursos limitados.
+- Evaluación de seguridad y red teaming: la naturaleza abliterated lo convierte en un sujeto útil para probar filtros y clasificadores de contenido, ya que genera respuestas que un modelo alineado rechazaría.
+- Generación de texto creativo sin restricciones de estilo: escritura de ficción, guiones o material divulgativo donde el modelo alineado tendería a autocensurarse.
+- Despliegue en entornos air-gapped: al ser GGUF y ejecutable con llama.cpp, puede operar sin conexión en estaciones de trabajo con GPU modesta, útil para laboratorios con requisitos de confidencialidad.
+- Fine-tuning ligero o experimentación con LoRA sobre el modelo base: las cuantizaciones Q8_0 y f16 sirven como referencia de calidad para comparar con adaptaciones posteriores.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~476 M de parámetros declarados, las cuantizaciones Q4_K_M ocuparían del orden de 300-400 MB, y la x-f16 alrededor de 1 GB; el tamaño total del repo es de 1,5 GB, coherente con el conjunto de cuantizaciones.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente para las cuantizaciones bajas; una RTX 3060, RTX 4060 o superior permite cargar la x-f16 con holgura.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU dedicadas modernas e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión previa.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia (solo texto): aproximadamente 3,5 GB en Q4_K_M, 3,1 GB en Q2_K, 5,0 GB en Q8_0 y 9,4 GB en f16 (los tamaños de fichero son una cota inferior razonable de la VRAM necesaria).
+- Para uso multimodal hay que sumar el tamaño del proyector: 0,7 GB (mmproj-Q8_0) o 1,1 GB (mmproj-f16).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para cuantizaciones altas; A100 o H100 no son necesarias para este tamaño, pero funcionarían con throughput muy alto.
+- Cabe en GPUs de consumo: sí, desde una GTX 1660 6 GB con Q4_K_S hasta una RTX 4090 con f16 sin problemas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF. Para el componente multimodal se requiere una versión de llama.cpp con soporte de `mmproj` (llava/clip).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán de la GPU, del backend y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| gemma-4-E2B-it-manual-abliterated-GGUF (este) | ~476 M según metadatos (no verificado) | no disponible | no disponible | GGUF | Artefacto derivado sin documentación |
-| Gemma 2 2B IT (Google) | 2,6 B | 8K | Gemma Terms of Use | safetensors, GGUF | Modelo oficial con model card y benchmarks |
-| Qwen2.5 1.5B Instruct | 1,5 B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa abierta con licencia permisiva |
-| Llama 3.2 1B Instruct | 1,2 B | 128K | Llama 3.2 Community License | safetensors, GGUF | Modelo pequeño oficial con tool calling |
+| mradermacher/gemma-4-E2B-it-manual-abliterated-GGUF (este) | 4,63 B | no disponible | no disponible | GGUF | Variante abliterated, multimodal via mmproj |
+| sujansharma2060/gemma-4-E2B-it-manual-abliterated | 4,63 B | no disponible | no disponible | safetensors | Modelo base del que se derivan estas cuantizaciones |
+| Modelo Gemma original de Google (variante equivalente) | no disponible | no disponible | Gemma Terms of Use (habitual en la familia) | safetensors, GGUF | Alineado, sin abliteration; licencia y contexto no confirmados para esta variante concreta |
 
-La comparación es aproximada: no se dispone de datos verificables del modelo base de este repositorio, por lo que los parámetros y el contexto de los competidores se ofrecen como referencia de categoría, no como comparación directa de rendimiento.
+La comparación con alternativas de la misma categoría (por ejemplo, Llama 3.2 3B, Qwen2.5 3B o Phi-3.5-mini) no puede completarse con rigor porque no se dispone de benchmarks ni de la licencia del modelo base en la información consultada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede determinar si el uso comercial está permitido; la licencia del modelo base Gemma suele imponer restricciones adicionales que este repo no declara.
-- Model card ausente: el repositorio no documenta el modelo, los datos de entrenamiento ni las evaluaciones, lo que impide auditar su comportamiento.
-- Modificación abliterated: la supresión de rechazos degrada las salvaguardas del modelo base e incrementa el riesgo de generar contenido dañino, sesgado o inapropiado.
-- Inconsistencia de parámetros: la etiqueta E2B y el recuento de 476 M de parámetros no encajan; podría tratarse de un tensor parcial o de un modelo distinto al declarado.
-- Riesgo de alucinación: sin benchmarks ni evaluaciones, no hay garantía sobre la fidelidad factual, especialmente en un modelo de tamaño reducido.
-- Idiomas no declarados: se desconoce el soporte multilingüe real y la calidad en castellano.
-- Sin descargas ni validación comunitaria: cero descargas y cero likes implican ausencia de verificación por terceros.
-- Cadena de custodia opaca: el artefacto pasa por al menos dos autores (sujansharma2060 y mradermacher) sin trazabilidad del proceso de abliteration.
-- No apto para producción: la combinación de licencia incierta, salvaguardas degradadas y falta de documentación desaconseja cualquier despliegue orientado a usuarios.
+- La licencia no está declarada en el repositorio ni en la model card; no se puede asumir uso comercial sin verificar los términos del modelo base de Google (habitualmente los Gemma Terms of Use).
+- El proceso de abliteration elimina o reduce los rechazos del modelo, lo que implica un riesgo elevado de generar contenido dañino, sesgado o inapropiado sin filtros. No es adecuado para aplicaciones orientadas al público sin capas adicionales de moderación.
+- Riesgo de alucinación inherente a un modelo de 4,6 B parámetros; la cuantización Q2_K y Q3_K_M degradan aún más la calidad según advierte el propio autor.
+- Idiomas: la model card solo declara inglés; el rendimiento en castellano no está garantizado.
+- La información sobre arquitectura, contexto y entrenamiento no está publicada; cualquier decisión de producción basada en estas especificaciones debe validarse empíricamente.
+- El repositorio tiene 0 likes y fue creado y actualizado el mismo día (2026-12-06), lo que sugiere un artefacto reciente y sin validación comunitaria extensa.
+- Las cuantizaciones son estáticas; el autor indica que no hay versiones ponderadas/imatrix disponibles en el momento de publicación.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-E2B-it-manual-abliterated-GGUF
-- Modelo base declarado: https://huggingface.co/sujansharma2060/gemma-4-E2B-it-manual-abliterated
-- Perfil del cuantizador: https://huggingface.co/mradermacher
-- Familia Gemma (Google): https://huggingface.co/google
-- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
+- Modelo base: https://huggingface.co/sujansharma2060/gemma-4-E2B-it-manual-abliterated
+- Página de overview del autor: https://hf.tst.eu/model#gemma-4-E2B-it-manual-abliterated-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guía sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

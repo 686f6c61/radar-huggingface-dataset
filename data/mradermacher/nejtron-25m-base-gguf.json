@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Nejtron-25M-Base-GGUF",
+  "slug": "mradermacher-nejtron-25m-base-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Nejtron-25M-Base-GGUF",
+  "created_at": "2026-12-09T13:32:34.000Z",
+  "updated_at": "2026-12-09T13:40:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama",
+    "tinystories",
+    "small-language-model",
+    "base-model",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "base_model:Jadro-ML/Nejtron-25M-Base",
+    "base_model:quantized:Jadro-ML/Nejtron-25M-Base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24648192,
+  "parameters_human": "24.6M",
+  "storage_bytes": 229255680,
+  "storage_human": "229 MB",
+  "context_length": 512,
+  "base_model": "Jadro-ML/Nejtron-25M-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

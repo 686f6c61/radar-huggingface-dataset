@@ -2,73 +2,105 @@
 
 ## Resumen
 
-El modelo `davanstrien/qwen3-vl-2b-iconclass-swift-test` es un adaptador LoRA (Low-Rank Adaptation) sobre el modelo base `Qwen/Qwen3-VL-2B-Instruct`, desarrollado por Daniel van Strien. Se ha ajustado mediante fine-tuning con la librería `ms-swift` sobre el dataset `davanstrien/iconclass-vlm-brillfull`, que contiene 200 muestras de entrenamiento orientadas a la generación de códigos Iconclass, un sistema de clasificación iconográfica utilizado en historia del arte. El objetivo es especializar el modelo de visión-lenguaje para tareas de catalogación y descripción de obras de arte.
+`davanstrien/qwen3-vl-2b-iconclass-swift-test` es un adaptador LoRA (no un modelo completo) construido sobre el modelo vision-lenguaje `Qwen/Qwen3-VL-2B-Instruct` de Alibaba Qwen. Lo desarrolla el investigador y desarrollador de Hugging Face Daniel van Strien, y su proposito es acotado: especializar un VLM de 2 000 millones de parametros en la clasificacion de imagenes segun el sistema de iconografia Iconclass, usando el conjunto de datos `davanstrien/iconclass-vlm-brillfull`.
 
-La relevancia de este adaptador radica en su enfoque eficiente: en lugar de entrenar un modelo completo, se aplica una adaptación de bajo rango sobre un modelo base ya capaz de procesar imágenes y texto, reduciendo costes de entrenamiento y de inferencia. La publicación del adaptador en Hugging Face, con su configuración de entrenamiento reproducible, sirve como ejemplo de flujo de trabajo para ajustar VLM en entornos de GPU en la nube.
+El adaptador se entrena con la libreria `ms-swift` (ModelScope) sobre 200 filas de entrenamiento en configuracion SFT, con 1 epoca, learning rate 1e-4, rango de LoRA 8 y alpha 32, torre de vision congelada y una longitud maxima de 2048 tokens con 1 003 520 pixeles por imagen. El resultado es un ajuste muy ligero: la perdida final de entrenamiento es 1,8479 y la de evaluacion 1,8682, con un tiempo de entrenamiento de 1,6 minutos sobre GPU.
 
-## Especificaciones técnicas
+Es relevante como ejemplo reproducible de flujo de trabajo de fine-tuning de VLMs en infraestructura gestionada (Hugging Face Jobs, receta `uv-scripts`), mas que como modelo de proposito general. No esta pensado para uso en produccion ni para tareas distintas de la clasificacion iconografica, y no se ha publicado informacion sobre licencia, idiomas o benchmarks.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador) sobre Qwen3-VL-2B-Instruct (modelo base de visión-lenguaje) |
-| Parámetros totales | no disponible (adaptador LoRA con rank 8) |
-| Parámetros activos | no disponible (LoRA solo entrena los pesos de adaptación) |
-| Longitud de contexto | 2048 tokens (configuración de entrenamiento, no especifica el límite del modelo base) |
-| Tipos de cuantización | no disponible (el adaptador se publica en safetensors, el modelo base puede cuantizarse aparte) |
-| Idiomas soportados | no disponibles (depende del modelo base) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según los tags del repositorio) |
+| Arquitectura | Adaptador LoRA sobre transformer vision-lenguaje (modelo base Qwen3-VL-2B-Instruct); torre de vision congelada |
+| Parametros totales | No disponible (el adaptador LoRA con rango 8 no publica recuento; el modelo base es de 2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible para el adaptador; el entrenamiento usa longitud maxima de 2048 tokens |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite cuantizacion, no documentada aqui) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Rango / alpha de LoRA | 8 / 32 |
+| Resolucion de imagen en entrenamiento | 1 003 520 pixeles |
+| Dataset de entrenamiento | `davanstrien/iconclass-vlm-brillfull`, config `sft`, 200 filas |
+| Libreria de entrenamiento | ms-swift |
+| Descargas | 25 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 8 y alpha 32, entrenado con `ms-swift` sobre el modelo base `Qwen/Qwen3-VL-2B-Instruct`. El entrenamiento se realizó con 1 época, un learning rate de 0.0001, batch efectivo de 16, y longitud máxima de secuencia de 2048 tokens con un máximo de píxeles de 1.003.520. La torre de visión se mantuvo congelada durante el entrenamiento, lo que reduce el número de parámetros actualizados y acelera el proceso. La pérdida final de entrenamiento fue 1.848 y la de evaluación 1.868, con un tiempo total de entrenamiento de 1.6 minutos en una GPU.
+El adaptador se aplica sobre `Qwen3-VL-2B-Instruct`, un modelo vision-lenguaje de la familia Qwen3-VL con torre de vision y un transformer de lenguaje de 2B parametros. En este ajuste la torre de vision se mantiene congelada, de modo que el entrenamiento solo modifica las capas de atencion/proyeccion seleccionadas por LoRA en el modelo de lenguaje. El rango 8 y alpha 32 implican un escalado de 4 sobre las matrices de bajo rango, un ajuste de capacidad muy reducida.
 
-El dataset de entrenamiento `davanstrien/iconclass-vlm-brillfull` contiene muestras de imágenes de obras de arte con sus correspondientes códigos Iconclass, lo que permite al modelo aprender a asociar contenido visual con la clasificación iconográfica. No se menciona el uso de RLHF, DPO u otras técnicas de alineación; es un fine-tuning supervisado (SFT) estándar.
+El entrenamiento se realizo con `ms-swift` sobre 200 filas del dataset Iconclass, con 1 epoca, batch efectivo 16, learning rate 1e-4 y longitud maxima 2048 tokens. La perdida final de entrenamiento (1,8479) y la de evaluacion (1,8682) son practicamente identicas, lo que sugiere ausencia de sobreajuste apreciable pero tambien una capacidad de ajuste limitada con tan pocos datos. No se documenta el uso de RLHF, DPO ni ninguna innovacion de decodificacion. La receta completa es reproducible mediante `hf jobs uv run` con el script `swift-vlm-sft.py` sobre una GPU `a10g-large` y un timeout de 1 hora.
 
 ## Capacidades
 
-- Generación de códigos Iconclass a partir de imágenes: el modelo puede recibir una imagen de una obra de arte y generar una descripción o código de clasificación iconográfica (por ejemplo, escenas bíblicas, mitológicas, etc.).
-- Especialización en dominio de arte: el adaptador está entrenado específicamente para el vocabulario y las etiquetas de Iconclass, lo que mejora la precisión en tareas de catalogación frente al modelo base generalista.
-- Capacidades de visión-lenguaje heredadas: al basarse en Qwen3-VL-2B-Instruct, conserva la capacidad de entender y generar texto en múltiples idiomas, así como de razonar sobre imágenes (aunque el adaptador no añade nuevas capacidades, solo ajusta el comportamiento en el dominio).
-- No se ha documentado soporte para tool calling, agentes o razonamiento multi-paso en el adaptador; estas capacidades dependen del modelo base.
+- Clasificacion de imagenes en categorias Iconclass (objetivo principal del ajuste).
+- Descripcion de imagenes y respuesta a preguntas visuales heredadas del modelo base Qwen3-VL-2B-Instruct.
+- Generacion de texto y razonamiento multimodal, en la medida en que el modelo base lo soporta.
+- Soporte de tool calling y function calling: no documentado para este adaptador; depende del modelo base.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este adaptador.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, vision o audio: no documentado; el modelo base es vision-lenguaje.
 
 ## Casos de uso
 
-- Catalogación de colecciones de arte: el modelo puede procesar imágenes de cuadros y generar automáticamente códigos Iconclass, facilitando la indexación en bases de datos de museos o bibliotecas digitales. Por ejemplo, al subir una pintura de la Anunciación, el modelo produce el código correspondiente a esa escena religiosa.
-- Enriquecimiento de metadatos en repositorios culturales: se puede integrar en pipelines de digitalización de patrimonio para añadir etiquetas semánticas a las imágenes, mejorando la búsqueda y el acceso a las colecciones.
-- Asistente para investigación en historia del arte: los investigadores pueden usar el modelo para obtener sugerencias de clasificación de obras no catalogadas, reduciendo el tiempo de revisión manual.
-- Generación de descripciones textuales para exposiciones virtuales: a partir de una imagen, el modelo puede proporcionar una descripción con terminología Iconclass que sirva para crear contenido curatorial.
-- Validación de metadatos existentes: comparando las salidas del modelo con las etiquetas Iconclass ya presentes en una colección, se pueden detectar errores o inconsistencias.
-- Aprendizaje y demostración de fine-tuning en VLM: el adaptador sirve como ejemplo educativo para mostrar cómo entrenar un VLM con LoRA en tareas específicas, replicable con pocos recursos.
+- Catalogacion de patrimonio cultural: clasificar imagenes de obras de arte, manuscritos o ilustraciones en las categorias de Iconclass para alimentar bases de datos de colecciones museisticas, aprovechando el ajuste especifico sobre ese vocabulario.
+- Prototipado rapido de clasificadores visuales especializados: servir de plantilla para validar en menos de dos minutos de entrenamiento si un LoRA de rango 8 sobre un VLM de 2B es suficiente para una taxonomia concreta.
+- Enriquecimiento de metadatos en repositorios digitales: generar etiquetas iconograficas preliminares que luego un documentalista revisa, reduciendo el trabajo manual de indizacion.
+- Investigacion en humanidades digitales: usar el adaptador como linea base reproducible en experimentos de clasificacion iconografica, comparando con otros ajustes sobre el mismo dataset.
+- Educacion y demostraciones de fine-tuning multimodal: ilustrar en talleres el flujo completo con `ms-swift`, Hugging Face Jobs y `uv-scripts`, dado que el coste de reproduccion es de minutos en una GPU A10G.
+- Filtrado y busqueda visual en archivos fotograficos: preetiquetar lotes de imagenes por tema iconografico para habilitar busqueda por concepto antes de una revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta las pérdidas de entrenamiento (1.847) y evaluación (1.868), pero no se comparan con otros modelos ni se evalúa la precisión en tareas de clasificación Iconclass.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son las perdidas de entrenamiento y evaluacion:
+
+| Metrica | Valor |
+|---|---|
+| Perdida final de entrenamiento | 1,8479 |
+| Perdida de evaluacion | 1,8682 |
+| Epocas | 1,0 |
+| Filas de entrenamiento | 200 |
+| Tiempo de entrenamiento | 1,6 minutos |
+| GPU de entrenamiento | a10g-large |
 
 ## Requisitos de hardware
 
-- Al ser un adaptador LoRA, la inferencia requiere cargar el modelo base `Qwen/Qwen3-VL-2B-Instruct` junto con los pesos del adaptador. El modelo base tiene aproximadamente 2 mil millones de parámetros, por lo que puede ejecutarse en GPUs consumer con al menos 8-10 GB de VRAM en cuantización FP16 (por ejemplo, RTX 3060 o superior).
-- No se han documentado requisitos específicos de VRAM para el adaptador en la información proporcionada.
-- Para despliegue, se puede usar herramientas como `swift infer` (como se indica en la model card) o integrar el adaptador en frameworks como vLLM o llama.cpp, aunque no se ha especificado compatibilidad.
-- La latencia y el throughput dependerán de la GPU y del tamaño del modelo base; al ser un adaptador pequeño, el impacto en la velocidad es mínimo.
+- VRAM estimada para inferencia: no disponible de forma explicita; un VLM de 2B en precision completa requiere del orden de 5-6 GB solo para pesos, y en cuantizacion de 8 o 4 bits puede bajar a unos 2-3 GB, mas el coste de activaciones y de la torre de vision.
+- GPU recomendadas: A10G (la usada para entrenar), A100 o H100 para lotes mayores; RTX 4090 o RTX 3090 para inferencia interactiva.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas con 8-12 GB de VRAM o mas, aplicando cuantizacion al modelo base, aunque no hay mediciones publicadas para este adaptador.
+- Opciones de despliegue: `swift infer` con `--adapters` (comando documentado por el autor); al ser un adaptador PEFT, puede cargarse con Transformers + PEFT sobre el modelo base y servirse con vLLM o TGI si estos soportan el modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros adaptadores o modelos similares en el mismo repositorio. El adaptador se basa en un modelo base conocido, pero no hay datos de rendimiento comparativo. Se podría comparar con el modelo base sin ajuste, pero no se han publicado métricas al respecto. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `davanstrien/qwen3-vl-2b-iconclass-swift-test` | Adaptador LoRA sobre base de 2B | No disponible (entrenado a 2048 tokens) | Adaptador PEFT especializado | No disponible | Hugging Face, 25 descargas |
+| `Qwen/Qwen3-VL-2B-Instruct` | 2B | No disponible en esta ficha | VLM completo de proposito general | No disponible en esta ficha | Hugging Face, modelo base publico |
+| Otros adaptadores Iconclass sobre VLMs | No disponible | No disponible | Adaptador PEFT | No disponible | No disponible |
+
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo se ha entrenado con solo 200 muestras, lo que puede limitar su capacidad de generalización a variaciones de imágenes o categorías Iconclass no representadas en el dataset. Existe riesgo de sobreajuste a los ejemplos de entrenamiento.
-- No se ha evaluado el comportamiento en datos fuera del dominio artístico; el adaptador puede degradarse en imágenes no relacionadas con Iconclass.
-- La licencia del adaptador no está especificada en la model card, por lo que no se puede confirmar si es de código abierto o tiene restricciones comerciales. Se recomienda consultar el repositorio.
-- El modelo base tiene restricciones de uso que pueden aplicarse al adaptador (por ejemplo, licencia de Qwen3-VL-2B-Instruct, que es Apache 2.0, pero no se confirma en el adaptador).
-- Riesgo de alucinación en la generación de códigos Iconclass si la imagen no es clara o si el modelo no está seguro; siempre se recomienda supervisión humana en aplicaciones de catalogación.
-- No se ha probado la robustez ante ataques adversarios o imágenes corruptas.
+- Es un adaptador, no un modelo autonomo: requiere cargar `Qwen/Qwen3-VL-2B-Instruct` junto con los pesos LoRA.
+- Entrenado con solo 200 filas y 1 epoca: la especializacion es superficial y probablemente fragil fuera de la distribucion del dataset Iconclass.
+- Las perdidas de entrenamiento y evaluacion son casi iguales y relativamente altas (en torno a 1,85), lo que indica un ajuste limitado incluso sobre los datos de entrenamiento.
+- La torre de vision esta congelada, por lo que el adaptador no aprende representaciones visuales nuevas, solo reorienta la salida del modelo de lenguaje.
+- Riesgo de alucinacion en las etiquetas generadas: no hay evaluacion publicada de precision o recall sobre Iconclass.
+- Licencia no declarada: no se puede asumir uso comercial; hay que verificar la licencia del modelo base y del dataset por separado.
+- Idiomas no documentados; el comportamiento multilingue depende del modelo base y no ha sido evaluado tras el ajuste.
+- Nombre con sufijo `test`: parece un experimento de validacion de flujo de trabajo, no un artefacto destinado a produccion.
+- Sin benchmarks publicados ni evaluacion independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/davanstrien/qwen3-vl-2b-iconclass-swift-test
-- Modelo base Qwen/Qwen3-VL-2B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/davanstrien/qwen3-vl-2b-iconclass-swift-test
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/davanstrien/iconclass-vlm-brillfull
-- Blog de Daniel van Strien sobre fine-tuning de VLM para Iconclass: https://danielvanstrien.xyz/posts/2025/iconclass-vlm-sft/trl-vlm-fine-tuning-iconclass.html
-- Repositorio de Qwen3-VL en GitHub: https://github.com/QwenLM/Qwen3-VL
+- Repositorio ms-swift: https://github.com/modelscope/ms-swift
+- Receta de entrenamiento (script): https://huggingface.co/datasets/uv-scripts/finetune/raw/main/swift-vlm-sft.py
+- Documentacion de Hugging Face Jobs: https://huggingface.co/docs/huggingface_hub/guides/jobs
+- Organizacion uv-scripts: https://huggingface.co/uv-scripts

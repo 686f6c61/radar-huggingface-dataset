@@ -2,100 +2,96 @@
 
 ## Resumen
 
-`ya9919/qwen3.5-4b-base-finance-lora-head-50k` es un adaptador LoRA con una cabeza de decisión escalar compartida, publicado por el usuario ya9919 sobre el modelo base `Qwen/Qwen3.5-4B-Base`. No es un modelo generativo autónomo: se distribuye como un paquete de pesos (adaptador PEFT en FP32 más `head.pt`) que requiere descargar por separado el backbone oficial de Qwen y su tokenizador. Su función es puntuar opciones candidatas en preguntas de elección múltiple del dominio financiero, no producir texto libre.
+El modelo `ya9919/qwen3.5-4b-base-finance-lora-head-50k`, denominado por su autor YN-4b-lora-50k, es un checkpoint de adaptación de bajo rango (LoRA) más una cabeza de decisión escalar compartida, entrenado sobre el backbone Qwen3.5-4B-Base. Lo desarrolla el usuario ya9919 en el marco del proyecto S²-MAS, una infraestructura de simulación multiagente a escala de sociedad para estudiar decisiones financieras de hogares. No es un modelo conversacional generalista: es un componente de un benchmark de clasificación de decisiones financieras, donde el modelo puntúa cada opción de un menú de candidatos a partir de un estado del hogar y una pregunta de encuesta.
 
-El adaptador se entrenó con 50.000 filas distintas de un split de entrenamiento de QA en inglés procedente de cuatro fuentes (el autor las identifica como `chfs-cgss-cfps-clds`). La evaluación se realizó sobre un subconjunto común CHFS/CGSS congelado de 240.458 filas y 119 versiones de pregunta, con una precisión observada de 0,7373 y un F1 macro por pregunta de 0,3662, sin predicciones inválidas.
+El problema que resuelve es la selección de respuestas en encuestas financieras de hogar (uso de tarjetas de crédito, cuentas de depósito, cuentas de valores, depósitos a plazo). El checkpoint se entrena con 50.000 filas distintas de un conjunto de decisión-QA y se compara con una variante head-only con el mismo backbone congelado y el mismo presupuesto de ejemplos. Su relevancia es metodológica: forma parte de un diseño experimental que agrupa doce sistemas en seis rutas de modelado de decisión y sirve como referencia de la ruta "modelo de lenguaje más cabeza de decisión aprendida".
 
-Su relevancia es acotada y de carácter reproducible: es un artefacto de investigación ligado al repositorio `mas-simulation`, con licencia Apache-2.0 para los pesos pero con términos de uso específicos sobre los datos de entrenamiento. La separación tan marcada entre precisión (0,74) y F1 macro por pregunta (0,37) sugiere un fuerte desequilibrio en la distribución de respuestas correctas entre las 119 versiones de pregunta, un dato clave para cualquier evaluador.
+El repositorio es pequeño (0,1 GB), contiene únicamente el adaptador LoRA (`adapter_model.safetensors`), la configuración del adaptador y la cabeza `head.pt`. El backbone Qwen3.5-4B-Base y el tokenizador deben obtenerse por separado. La licencia es una licencia de investigación controlada, no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3.5-4B-Base) mas cabeza de decision escalar compartida para puntuar candidatos |
-| Parametros totales | 4B en el backbone base; numero de parametros del adaptador y de la cabeza no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 2048 tokens como maximo en inferencia; entradas superiores lanzan error, sin truncado silencioso |
-| Tipos de cuantizacion | no disponible; los pesos incluidos se almacenan en FP32 (cabeza y adaptador) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (pesos); los datos de entrenamiento retienen los terminos `chfs-cgss-cfps-clds-source-data-terms` |
-| Formato de pesos | safetensors (`adapter/adapter_model.safetensors`) + `head.pt` (PyTorch) + `adapter/adapter_config.json` |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B-Base) con adaptador LoRA y cabeza de decisión escalar compartida |
+| Parametros totales | 4B en el backbone base; el adaptador LoRA y la cabeza no reportan recuento propio en la información disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (inferencia reportada en BF16 para el backbone y FP32 para el scoring de candidatos) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | S²-MAS Controlled Model Research License v1.2 (uso científico no comercial) |
+| Formato de pesos | `adapter/adapter_model.safetensors` (LoRA), `adapter/adapter_config.json`, `head.pt` (cabeza de decisión) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un adaptador LoRA acoplado a un backbone Qwen3.5-4B-Base, la release oficial solo preentrenada, mas una cabeza escalar compartida que produce una puntuacion por candidato. La inferencia no usa una cabeza de clasificacion estandar de AutoModel: el paquete incluye el helper `qwen_decision.py` con `DecisionPredictor`, que puntua cada `candidate_id` mediante un forward independiente con el estado, la pregunta y todas las opciones completas en formato de texto crudo. Las caracteristicas normalizadas se mantienen en FP32 antes de la cabeza FP32, y se conserva la politica de carga PEFT original.
+El modelo sigue la ruta "modelo de lenguaje más cabeza de decisión aprendida" del benchmark S²-MAS. Sobre el backbone Qwen3.5-4B-Base, en su release oficial preentrenada (Base, sin instrucciones), se entrenan conjuntamente adaptadores LoRA y una cabeza escalar compartida que puntúa cada candidato de un menú. La inferencia puntúa el estado completo del hogar, la pregunta y el menú completo de candidatos, y la decisión se toma sobre esas puntuaciones; el paquete incluye `qwen_decision.py` como interfaz de scoring y `decision_config.json` para la configuración.
 
-El entrenamiento uso 50.000 filas distintas del split de entrenamiento de QA en ingles de cuatro fuentes, con metodo LoRA y esa unica etapa (50.000 exposiciones terminales de fila, 50.000 exposiciones acumuladas, coincidentes con las filas distintas). La seleccion de checkpoint se hizo sobre un dev20k fijo, primero por F1 macro por pregunta y despues por exactitud; el dev completo (412.873 filas) se uso para seleccionar el metodo Qwen4B, y el test final no se empleo para seleccion. No se documentan en la informacion disponible datos sobre volumen de tokens, composicion exacta del dataset, ni uso de RLHF o DPO.
+El entrenamiento usa 50.000 filas distintas del conjunto de entrenamiento de decisión-QA, dentro de un diseño anidado 50k/200k. El checkpoint seleccionado acumula 50.000 exposiciones a filas, seleccionado mediante un conjunto de desarrollo fijo de 20.000 ejemplos; la partición de desarrollo completa (412.873 ejemplos) se reserva para comparar los dos métodos de adaptación Qwen4B a 200k. El aprendizaje de decisión se basa en datos de encuesta reales. No se documenta en la información disponible el uso de RLHF o DPO, ni el volumen de tokens de preentrenamiento del backbone.
 
 ## Capacidades
 
-- Puntuacion de opciones candidatas en preguntas de eleccion multiple de dominio financiero, devolviendo un score escalar por candidato.
-- Procesamiento conjunto de estado, instrucciones, criterios y lista ordenada de `candidate_ids` en una sola pasada de inferencia.
-- Evaluacion sobre encuestas financieras y sociales (CHFS, CGSS, CFPS, CLDS) segun las cuatro fuentes del entrenamiento.
-- Manejo explicito de entradas largas: error controlado por encima de 2048 tokens en lugar de truncado silencioso.
-- Integracion con el ecosistema PEFT (Transformers 5.19.0, PEFT 0.21.0, aceleracion opcional FLA/causal-conv con fallback oficial de Torch).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue: limitada a ingles segun la model card.
+- Clasificación de decisiones financieras de hogar mediante scoring de candidatos: responde preguntas de encuesta con menús de opciones (por ejemplo, sí/no sobre uso de tarjetas de crédito, cuentas de depósito a la vista, cuentas de valores o depósitos a plazo no vencidos).
+- Puntuación de menús completos de candidatos, no generación libre de texto: la salida es una puntuación por candidato.
+- Condicionamiento en estado del hogar: requiere proporcionar un estado de hogar en la inferencia para producir la decisión.
+- Adaptación de la representación del backbone mediante LoRA, además de la cabeza de decisión.
+- Capacidades multilingües: no disponibles; solo inglés.
+- Tool calling, function calling, razonamiento multi-paso, modo thinking, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Respuesta automatica a encuestas financieras: el modelo puntua que opcion de una pregunta CHFS/CGSS encaja con el estado declarado del encuestado, sustituyendo la codificacion manual en lotes de cientos de miles de filas.
-- Imputacion controlada de respuestas faltantes: dado un cuestionario incompleto, se puntuan las opciones restantes y se marca como candidata la de mayor score, con el F1 macro por pregunta como metrica de control de calidad.
-- Auditoria de cuestionarios: comparando los scores por `candidate_id` se detectan preguntas con opciones practicamente indistinguibles para el modelo, lo que senala redacciones ambiguas o categorias solapadas.
-- Construccion de un clasificador de riesgo financiero por niveles: si las opciones se ordenan de menor a mayor exposicion, el score del modelo sirve como señal ordinal dentro de un pipeline de scoring, siempre con umbrales calibrados sobre dev.
-- Generacion de datos sinteticos etiquetados: el modelo actua como etiquetador debil sobre corpus no anotados para preentrenar o aumentar un modelo mayor, filtrando por margen entre el primer y el segundo candidato.
-- Reproduccion de experimentos del sistema Fin-Laya: el adaptador permite replicar la rama de QA del repositorio `mas-simulation` en un entorno fijado (Python 3.12, PyTorch 2.12.1+cu126) sin depender de servicios externos.
-- Evaluacion comparativa de backbones: al ser un adaptador PEFT sobre un base concreto, sirve para medir la contribucion del backbone frente a la cabeza en tareas de QA financiero.
+- Evaluación comparativa de métodos de decisión: usar el checkpoint como referencia de la ruta "LM más cabeza de decisión" frente a la variante head-only y a las demás rutas del benchmark, con la misma partición de test y las mismas métricas (accuracy y F1 macro por pregunta).
+- Simulación de decisiones de hogar en estudios de consumo: integrar el scoring de candidatos en el motor de transición de estados de S²-MAS para generar decisiones de consumo, reservas de efectivo y pagos de hogares sintéticos, condicionadas al estado del hogar.
+- Investigación sobre encuestas financieras: predecir respuestas a preguntas de tenencia de productos financieros a partir de estados de hogar, para estudiar patrones de inclusión financiera en datos sintéticos.
+- Análisis de sensibilidad al presupuesto de entrenamiento: comparar este checkpoint de 50k filas con las variantes de 200k para medir el retorno marginal de datos en la ruta LoRA más cabeza.
+- Reproducción de experimentos: cargar el adaptador y la cabeza con `qwen_decision.py` sobre el backbone oficial para reproducir las métricas reportadas en el test común de 240.458 registros.
+- Estudio de calibración de menús de candidatos: analizar la distribución de puntuaciones por clase dentro de cada versión de pregunta, útil para diagnosticar el F1 macro bajo (36,62 %) pese a una accuracy razonable (73,73 %).
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre etiquetas observadas en el subconjunto comun CHFS/CGSS congelado de 240.458 filas y 119 versiones de pregunta:
+Test común retenido: 240.458 registros de QA, 119 versiones de pregunta y 8.275 grupos de encuestado/hogar. Checkpoint seleccionado con datos de desarrollo antes del test.
 
-| Metrica | Resultado |
-|---|---:|
-| Accuracy | 0,737288840 |
-| F1 macro por pregunta | 0,366225289 |
-| Predicciones invalidas | 0 |
+| Checkpoint / referencia | Accuracy (%) | F1 macro por pregunta (%) | Decisiones inválidas |
+|---|---:|---:|---:|
+| Este checkpoint | 73,7289 | 36,6225 | 0 |
+| Qwen4B head only, mismas 50k QA únicas | 67,3369 | 31,0166 | 0 |
 
-Nota: el split de test completo en ingles del repositorio de origen tiene 418.597 filas, un denominador distinto al del subconjunto evaluado. El autor indica que los resultados de simulacion financiera y los resultados historicos del sistema Fin-Laya sobre datos completos se reportan por separado y no se incluyen en esta model card. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La accuracy pondera por igual cada registro del test; las decisiones inválidas cuentan como incorrectas. El F1 macro por pregunta promedia sobre cada clase candidata definida dentro de cada versión de pregunta y luego pondera las 119 versiones por igual. La referencia head-only usa el mismo backbone preentrenado, los mismos ejemplos únicos y el mismo test común, con el backbone congelado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del backbone de 4B: en FP32 en torno a 16-18 GB; en BF16/FP16 en torno a 9-10 GB; en cuantizacion de 8 bits aproximadamente 5 GB y en 4 bits aproximadamente 3 GB. El adaptador y la cabeza (FP32) anaden un consumo marginal frente al backbone.
-- La ruta de inferencia documentada no especifica soporte de cuantizacion del adaptador; el script oficial carga el adaptador en FP32 y la cabeza en FP32, por lo que la cuantizacion del backbone requeriria validacion propia.
-- GPU recomendadas: A100 40 GB o H100 para procesar lotes grandes de candidatos en FP32/BF16; RTX 4090 (24 GB) suficiente para el backbone en BF16 o FP32 con lotes pequenos.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en BF16, y en 8 GB con cuantizacion de 8 bits, siempre que se valide la compatibilidad del adaptador.
-- Despliegue: no es compatible de forma directa con vLLM, TGI, llama.cpp u Ollama, ya que requiere el helper `qwen_decision.py` y la cabeza escalar externa. La ejecucion prevista es `python qwen_decision.py --package . --upstream-model Qwen/Qwen3.5-4B-Base --input request.json --device cuda`, o mediante `DecisionPredictor.from_pretrained`.
-- Coste computacional: cada candidato exige un forward completo e independiente sobre estado, pregunta y todas las opciones, por lo que el coste escala linealmente con el numero de `candidate_ids` de la pregunta.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Almacenamiento: el repositorio ocupa 0,1 GB; el backbone Qwen3.5-4B-Base se descarga aparte.
+- VRAM estimada para inferencia: no disponible de forma explícita; con backbone de 4B en BF16 se requiere aproximadamente 8 GB solo para pesos, más memoria para el scoring de candidatos en FP32 y el estado del hogar.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño del backbone, una GPU con 16-24 GB (por ejemplo, RTX 4090, A10, L4) sería suficiente para BF16, aunque no está confirmado por el autor.
+- Cabe en GPU de consumo: previsiblemente sí con cuantización del backbone, pero no se documenta soporte de cuantización para este checkpoint.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; la interfaz oficial es `qwen_decision.py` con el paquete local, el backbone y el tokenizador oficiales.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de alternativas en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Contexto | Tipo | Licencia | Datos comparativos |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.5-4b-base-finance-lora-head-50k | 4B (backbone) + adaptador | 2048 tokens | Adaptador LoRA + cabeza de decision para QA de eleccion multiple | apache-2.0 (datos con terminos propios) | accuracy 0,7373; F1 macro 0,3662 en CHFS/CGSS |
-| Qwen/Qwen3.5-4B-Base | 4B | no disponible | Transformer decoder-only preentrenado, sin cabeza de decision | no disponible | no disponible |
-| Otros adaptadores financieros de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este checkpoint (YN-4b-lora-50k) | 4B + LoRA + cabeza | No disponible | Accuracy 73,73 %; F1 macro 36,62 % en test común | S²-MAS Controlled Research v1.2 (no comercial) | Hugging Face, 24 descargas |
+| Qwen4B head only, 50k | 4B con backbone congelado + cabeza | No disponible | Accuracy 67,34 %; F1 macro 31,02 % | No disponible | Referencia interna del mismo proyecto |
+| Variantes Qwen 200k del mismo benchmark | 4B + LoRA + cabeza | No disponible | No disponible en la información proporcionada | No disponible | Entradas del mismo conjunto de 17 repositorios |
+
+No se dispone de comparación con modelos externos al proyecto (por ejemplo, otros clasificadores financieros o LLM generalistas) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni de generacion de texto libre: sin la cabeza y el helper `qwen_decision.py` no reproduce el comportamiento evaluado.
-- Brecha acusada entre accuracy (0,7373) y F1 macro por pregunta (0,3662): el rendimiento es muy desigual entre las 119 versiones de pregunta, con preguntas practicamente no resueltas. No usar la accuracy agregada como unica metrica de validacion.
-- Limite duro de 2048 tokens: estados o cuestionarios largos provocan error en lugar de truncado, lo que exige preprocesado o troceado por parte del integrador.
-- Solo ingles; no hay evidencia de comportamiento en castellano ni en otros idiomas.
-- Entrenado con 50.000 filas de un unico split y una sola etapa; el autor no documenta tokens, composicion ni tecnicas de alineacion como RLHF o DPO.
-- Riesgo de alucinacion estructural bajo (es una tarea de puntuacion cerrada sobre candidatos), pero la cabeza puede producir scores sobreconfiados y no calibrados; no se publican curvas de calibracion.
-- Los pesos son Apache-2.0, pero los datos de entrenamiento retienen los terminos `chfs-cgss-cfps-clds-source-data-terms`; el uso comercial de derivados debe verificar esas condiciones adicionales.
-- Sesgos no documentados: al entrenarse sobre encuestas chinas (CHFS, CGSS, CFPS, CLDS) en ingles, puede arrastrar sesgos de composicion demografica y de traduccion del corpus original.
-- Artefacto de investigacion con 0 descargas y 0 likes, sin pipeline declarado ni resultados de simulacion financiera incluidos en la model card; no hay evidencia de uso en produccion.
-- Entorno de ejecucion muy especifico (Python 3.12, PyTorch 2.12.1+cu126, Transformers 5.19.0, PEFT 0.21.0) que puede limitar la integracion en stacks existentes.
+- Modelo especializado en clasificación de decisiones con menú de candidatos: no es un modelo de chat ni de generación libre; usarlo fuera de esa interfaz produce resultados no válidos.
+- Requiere el estado del hogar en la inferencia; sin él, las respuestas no son interpretables.
+- Solo inglés; no hay soporte multilingüe documentado.
+- El F1 macro por pregunta (36,62 %) es notablemente bajo frente a la accuracy (73,73 %), lo que indica un rendimiento desigual entre clases y versiones de pregunta; conviene revisar el rendimiento por clase antes de usarlo en producción.
+- Riesgo de sesgo: entrenado con datos de encuesta reales y con una partición de desarrollo específica; no se documentan análisis de sesgo demográfico o geográfico.
+- Riesgo de alucinación: limitado por el formato de scoring cerrado, pero las puntuaciones pueden favorecer clases mayoritarias; las decisiones inválidas se contabilizan como incorrectas en la métrica reportada.
+- Licencia restrictiva: S²-MAS Controlled Model Research License v1.2, solo para uso científico no comercial; el uso comercial requiere revisar los términos del enlace de licencia.
+- La implementación del motor GENESE/MAS es privada, lo que limita la reproducibilidad completa del pipeline.
+- El repositorio solo contiene el adaptador y la cabeza; hay que obtener el backbone y el tokenizador por separado y verificar la compatibilidad de versiones de PEFT.
+- El autor indica que el nombre anterior del repositorio era `ya9919/sharp-4b-lora-50k`; las etiquetas de experimento antiguas pueden aparecer en la documentación y confundir la trazabilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ya9919/qwen3.5-4b-base-finance-lora-head-50k
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Repositorio de reproduccion e informacion agregada: https://github.com/KataDavidXD/mas-simulation
-- La busqueda web realizada no devolvio resultados relevantes sobre este modelo (unicamente resultados no relacionados del dominio bandlab.com), por lo que no se dispone de papers, blogs ni demos adicionales.
+- Repositorio GitHub del proyecto S²-MAS: https://github.com/KataDavidXD/s2-mas
+- Paper S²-MAS: https://github.com/KataDavidXD/s2-mas/blob/main/paper/S2_MAS_Paper.pdf
+- Licencia: https://huggingface.co/ya9919/YN-4b-lora-50k/blob/main/LICENSE
+- Ejemplos de QA en JSON: https://huggingface.co/ya9919/qwen3.5-4b-base-finance-lora-head-50k/qa_examples.json

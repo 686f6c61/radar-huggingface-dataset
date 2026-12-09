@@ -2,87 +2,93 @@
 
 ## Resumen
 
-Aardvark Weather es un modelo de predicción meteorológica de extremo a extremo desarrollado por OneScience-Group, basado en el trabajo publicado en *Nature* bajo el título *End-to-end data-driven weather prediction*. A diferencia de los modelos meteorológicos tradicionales que dependen de asimilación de datos y solvers numéricos, este modelo aprende directamente de observaciones multimodales (satélite, estaciones terrestres, barcos y radiosondas) y genera tanto campos globales en rejilla como predicciones puntuales en estaciones.
+Aardvark-Weather es un paquete de modelo publicado por OneScience-Group que reproduce el pipeline de inferencia del modelo Aardvark Weather, un sistema de prediccion meteorologica de extremo a extremo presentado en el articulo *End-to-end data-driven weather prediction* (Nature, 2025). A diferencia de los modelos de prediccion numerica clasica, Aardvark transforma observaciones multimodales (satelite, estaciones, barcos y radiosondas) directamente en un estado atmosferico global en rejilla y en predicciones a nivel de estacion, sin pasar por un ciclo de asimilacion de datos convencional.
 
-La arquitectura se compone de tres módulos: un codificador de observaciones, un procesador global de pronóstico y un decodificador de estaciones. El paquete publicado incluye pesos oficiales para predicción a día 1, con salida de 24 variables atmosféricas en una rejilla global de 1.5° (121×240) y temperatura a 2 metros en 8,719 estaciones. El repositorio tiene un tamaño de 1.3 GB e incluye código de entrenamiento, inferencia y verificación de resultados.
+El paquete incluye los pesos oficiales del encoder, el procesador de pronostico a un dia y el decodificador de temperatura a 2 metros (TAS), junto con el codigo de entrenamiento e inferencia empaquetado en la libreria `onescience`. Genera un estado global de 24 variables en rejilla de 1,5 grados (121 x 240 puntos) y temperatura a 2 m en 8.719 estaciones. El repositorio ocupa 1,3 GB y esta orientado a verificar la conectividad del pipeline oficial y a permitir fine-tuning del decodificador.
 
-La relevancia de este modelo radica en que elimina la necesidad de pipelines de asimilación de datos complejos, ofreciendo un enfoque unificado y entrenable de principio a fin. Es especialmente interesante para la comunidad de ciencia de la Tierra que busca alternativas basadas en datos a los modelos numéricos operativos.
+Es relevante ahora porque demuestra un flujo AI4S (IA para la ciencia) reproducible sobre pesos oficiales, aunque el propio autor advierte que los resultados actuales constituyen una verificacion de extremo a extremo y no reproducen las metricas RMSE/MAE del articulo. La adaptacion cubre solo el pronostico a un dia de TAS, no el pronostico completo a diez dias descrito en la publicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de observaciones + procesador global + decodificador de estaciones (multimodal, basado en PyTorch) |
+| Arquitectura | Pipeline multimodal de tres etapas: observation encoder, global forecast processor y station decoder (PyTorch) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de prediccion meteorologica, no de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada multimodal de observaciones) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (referido a documentacion y metadatos; el modelo procesa datos numericos de observaciones) |
-| Licencia | other (no especificada en detalle; requiere verificacion para uso comercial) |
-| Formato de pesos | Checkpoints PyTorch (.pth) |
+| Idiomas soportados | en, zh |
+| Licencia | other |
+| Formato de pesos | checkpoints PyTorch (epoch_96, epoch_0, epoch_18); no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de tres etapas: un codificador de observaciones que procesa datos multimodales (satélite, estaciones, barcos y radiosondas), un procesador global que genera el estado atmosférico en rejilla, y un decodificador de estaciones que produce predicciones puntuales. El paquete publicado incluye el codificador, el procesador de día 1 y el decodificador de temperatura a 2 metros (TAS).
+La arquitectura es un pipeline de tres modulos encadenados. El encoder procesa observaciones multimodales (satelite, estaciones, barcos y radiosondas) y produce una representacion latente; el procesador de pronostico a un dia genera el estado global en rejilla; y el decodificador TAS produce temperatura a 2 m en 8.719 estaciones. La salida global es de 24 variables sobre una rejilla de 1,5 grados con forma `[1, 121, 240, 24]`, y la salida de estaciones es `[1, 8719]`. El paquete incluye los checkpoints `encoder/epoch_96`, `processor/forecast_1/epoch_0` y `decoder/tas/lt_1/epoch_18`, junto con datos de rejilla y factores de normalizacion.
 
-Según el paper, el entrenamiento se realiza en dos fases: un preentrenamiento por etapas seguido de aproximadamente 25,000 pasos de fine-tuning de extremo a extremo. El paquete de código proporciona un pipeline de entrenamiento completo con épocas, validación, early stopping, programación de tasa de aprendizaje y guardado de checkpoints. Por defecto, el codificador y el procesador de día 1 se congelan y solo se entrena el decodificador TAS, aunque se admite fine-tuning conjunto de todos los módulos. El dataset de entrenamiento es OneScience/Aardvark-Weather, aunque el paquete incluye una única muestra oficial para verificación de conectividad.
+En cuanto al entrenamiento, el articulo original describe un preentrenamiento por etapas seguido de unas 25.000 iteraciones de fine-tuning de extremo a extremo. El paquete de OneScience ofrece un bucle de entrenamiento configurable con validacion, early stopping, planificador de learning rate y checkpoints best/last, y por defecto congela encoder y procesador entrenando solo el decodificador TAS; con `--train-modules all` permite el fine-tuning conjunto de todo el modelo. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento original.
 
 ## Capacidades
 
-- Predicción meteorológica global: genera un estado en rejilla de 1.5° (121×240) con 24 variables atmosféricas para el día 1.
-- Predicción en estaciones: produce temperatura a 2 metros en 8,719 estaciones.
-- Procesamiento de observaciones multimodales: integra datos de satélite, estaciones terrestres, barcos y radiosondas como entrada.
-- Entrenamiento configurable: soporta fine-tuning solo del decodificador o de todos los módulos de forma conjunta.
-- Reanudación de entrenamiento: permite continuar desde checkpoints guardados (best.pth, last.pth).
-- Verificación de resultados: incluye scripts para calcular métricas normalizadas (MAE y RMSE) y generar comparaciones visuales.
-- Compatibilidad con entornos DCU y GPU NVIDIA.
+- Prediccion meteorologica global en rejilla: genera un estado de 24 variables a 1,5 grados de resolucion (121 x 240) para el horizonte de un dia.
+- Prediccion a nivel de estacion: temperatura a 2 m en 8.719 estaciones.
+- Procesamiento multimodal de observaciones: satelite, estaciones terrestres, barcos y radiosondas como entrada del encoder.
+- Verificacion de modelos oficiales: inspeccion de muestras, configuracion y checkpoints oficiales.
+- Fine-tuning configurable: entrenamiento solo del decodificador o conjunto de todo el modelo.
+- Reanudacion de entrenamiento desde checkpoint y evaluacion con metricas en espacio normalizado.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- Capacidades multilingues limitadas a en y zh segun los metadatos.
 
 ## Casos de uso
 
-- Verificación de modelos oficiales: el paquete permite inspeccionar las muestras oficiales, la configuración y los checkpoints, lo que resulta útil para auditar la implementación de referencia antes de integrarla en producción.
-- Predicción meteorológica global operativa: con los pesos oficiales se puede generar un pronóstico global de 24 variables a resolución de 1.5° para el día 1, adecuado para servicios que necesitan campos atmosféricos de gran escala sin depender de solvers numéricos.
-- Predicción de temperatura en estaciones: el decodificador TAS produce temperatura a 2 metros en 8,719 estaciones, útil para aplicaciones agrícolas, energéticas o de gestión de riesgos que requieren valores puntuales.
-- Investigación en ciencia de la Tierra: el código de entrenamiento permite experimentar con fine-tuning del decodificador o de todo el modelo sobre datos propios, explorando la transferencia a regiones o variables específicas.
-- Desarrollo de pipelines de asimilación de datos basados en aprendizaje: al ser un modelo de extremo a extremo, puede servir como base para investigar alternativas a los sistemas de asimilación tradicionales.
-- Formación y docencia: el paquete incluye scripts de inferencia y verificación con salidas verificadas, lo que lo hace adecuado para cursos de aprendizaje automático aplicado a ciencias atmosféricas.
+- Verificacion de reproducibilidad cientifica: cargar los pesos oficiales y el sample incluido para comprobar que el pipeline encoder-procesador-decodificador produce salidas con las formas esperadas (`[1,121,240,24]` y `[1,8719]`), util como test de integracion en un entorno AI4S.
+- Investigacion en prediccion meteorologica data-driven: servir de base para experimentar con fine-tuning del decodificador TAS sobre nuevos datos con esquema oficial, comparando frente a la linea base del articulo.
+- Generacion de campos globales de temperatura: obtener un estado atmosferico de 24 variables a 1,5 grados para un dia, adecuado para analisis exploratorio o como entrada de modelos downstream.
+- Prototipado de servicios de temperatura en estaciones: producir predicciones de temperatura a 2 m en 8.719 estaciones para evaluar la viabilidad de un producto de pronostico localizado.
+- Docencia y formacion en AI4S: el paquete incluye scripts de entrenamiento, inferencia e inspeccion de resultados, lo que permite ilustrar un pipeline cientifico completo con datos y pesos reales.
+- Benchmarking de infraestructura: medir tiempos de inferencia y consumo de GPU/DCU con los pesos oficiales para dimensionar despliegues de modelos cientificos.
+- Integracion en plataformas OneCode: el paquete esta pensado para ejecutarse desde el entorno OneCode de programacion AI4S de un clic.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper de referencia (*End-to-end data-driven weather prediction*, Nature 2025) reporta métricas RMSE y MAE, pero el paquete actual no las reproduce. Los scripts de verificación incluidos calculan métricas normalizadas en el espacio normalizado de la muestra oficial, que no son directamente comparables con las métricas en unidades físicas del paper.
+No se han publicado resultados de benchmarks en la informacion disponible. El propio autor indica que los resultados actuales constituyen una verificacion de conectividad y extremo a extremo y no reproducen las metricas RMSE/MAE del articulo; las metricas `normalized_mae` y `normalized_rmse` se calculan en el espacio normalizado del sample oficial y no son comparables con las metricas en unidades fisicas de la publicacion.
 
 ## Requisitos de hardware
 
-- Inferencia con los pesos oficiales: requiere una GPU NVIDIA. No se especifica VRAM mínima ni modelo concreto de GPU.
-- CPU: puede usarse para inspección de recursos y checkpoints, pero no se recomienda para inferencia completa.
-- Entorno DCU: se proporciona soporte mediante el paquete `onescience[earth-dcu]`.
-- Despliegue: el paquete incluye scripts Python (`train.py`, `inference.py`, `result.py`) y un entorno conda con dependencias específicas. No se mencionan integraciones con vLLM, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Inferencia con los pesos oficiales requiere GPU NVIDIA; tambien hay soporte para entorno DCU.
+- CPU valida solo para inspeccion de recursos y checkpoints; no se recomienda para inferencia completa.
+- VRAM estimada: no disponible (el repositorio ocupa 1,3 GB, pero no se detalla el consumo en inferencia).
+- GPU recomendadas: no disponible; el autor solo indica GPU NVIDIA o DCU sin modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: scripts `scripts/inference.py`, `scripts/train.py` y `scripts/result.py` sobre la libreria `onescience[earth-gpu]` o `onescience[earth-dcu]`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolucion | Variables | Horizonte | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Aardvark Weather | End-to-end multimodal | 1.5° (121×240) | 24 | Dia 1 (paper: hasta dia 10) | other | Hugging Face, codigo en GitHub |
-| GraphCast (Google DeepMind) | Red neuronal en grafo | 0.25° | 69 | Hasta 10 dias | Apache 2.0 | Codigo abierto |
-| Pangu-Weather (Huawei) | Transformer 3D | 0.25° | 69 | Hasta 7 dias | no disponible | Pesos publicados |
-| FourCastNet | Transformer | 0.25° | 69 | Hasta 7 dias | no disponible | Codigo abierto |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aardvark-Weather (este paquete) | no disponible | 1,5 grados, 24 variables; 8.719 estaciones; horizonte 1 dia | Verificacion end-to-end, sin metricas del paper | other | Hugging Face |
+| GraphCast (DeepMind) | no disponible | 0,25 grados, horizonte 10 dias | no disponible en esta informacion | no disponible | no disponible |
+| Pangu-Weather (Huawei) | no disponible | 0,25 grados, horizonte 7 dias | no disponible en esta informacion | no disponible | no disponible |
 
-Los datos de rendimiento comparativo (RMSE, MAE) entre estos modelos no estan disponibles en la informacion proporcionada. La comparativa se limita a caracteristicas arquitectonicas y de disponibilidad.
+No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparacion cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- El paquete actual solo soporta predicción a día 1, mientras que el paper describe horizontes de hasta 10 días. Las salidas en estaciones se limitan a temperatura a 2 metros; el paper incluye también viento a 10 metros.
-- Los resultados de inferencia constituyen una verificación de conectividad del pipeline y no reproducen las métricas RMSE/MAE del paper en unidades físicas.
-- El dataset incluido contiene una única muestra oficial, por lo que el entrenamiento con ella no proporciona diversidad de datos ni permite alcanzar la precisión reportada en el paper.
-- La licencia se indica como "other" sin especificar términos concretos; es necesario verificar las restricciones de uso comercial antes de desplegar el modelo en producción.
-- Se requiere GPU NVIDIA para inferencia; no se documentan requisitos de VRAM, lo que dificulta planificar el despliegue en hardware específico.
-- Riesgo de alucinación no aplica directamente al ser un modelo de regresión meteorológica, pero las predicciones fuera del rango de datos de entrenamiento pueden ser poco fiables, como en cualquier modelo basado en datos.
-- La documentación está disponible en inglés y chino; no hay documentación oficial en español.
+- El paquete solo cubre el pronostico a un dia de temperatura TAS; no implementa el pronostico a diez dias ni la salida de viento a 10 m descritos en el articulo.
+- Los resultados actuales no reproducen las metricas RMSE/MAE del articulo; son una verificacion de conectividad.
+- Las metricas `normalized_mae` y `normalized_rmse` estan en espacio normalizado y no son comparables con las del paper en unidades fisicas.
+- El entrenamiento con un unico sample oficial reutiliza la misma tarea para entrenamiento y validacion, por lo que no constituye una validacion independiente ni aporta diversidad de datos.
+- La licencia es "other" y no se detallan los terminos exactos; es necesario revisar las condiciones antes de un uso comercial.
+- Requiere GPU NVIDIA o DCU para inferencia; el rendimiento en CPU no es representativo.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de sesgos y alucinacion en el sentido meteorologico: no hay informacion sobre el dominio de entrenamiento ni sobre el comportamiento fuera de la distribucion.
+- Idiomas declarados limitados a en y zh en los metadatos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/Aardvark-Weather
-- Paper: https://www.nature.com/articles/s41586-025-08897-0
+- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/Aardvark-Weather
+- Articulo en Nature: https://www.nature.com/articles/s41586-025-08897-0
 - Codigo oficial: https://github.com/anna-allen/aardvark-weather-public
-- Pesos oficiales: https://huggingface.co/datasets/av555/aardvark-weather
-- Dataset de entrenamiento: https://huggingface.co/datasets/OneScience/Aardvark-Weather
+- Pesos oficiales (dataset): https://huggingface.co/datasets/av555/aardvark-weather
+- Dataset del paquete: https://huggingface.co/datasets/OneScience/Aardvark-Weather
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

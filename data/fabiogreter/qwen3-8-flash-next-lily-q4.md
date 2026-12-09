@@ -2,107 +2,106 @@
 
 ## Resumen
 
-`fabiogreter/Qwen3.8-Flash-Next-lily-q4` es una conversión a 4 bits del modelo multimodal `Qwen/Qwen3.8-Flash-Next` (revisión `f5d0827`), publicada por el usuario fabiogreter en formato de checkpoint propietario denominado `qwen4_exp-affine-v1`. No es un modelo nuevo ni un ajuste fino: es una cuantización de 30.204.847.424 parámetros pensada para ejecutarse en un único Mac con Apple Silicon y 128 GB de memoria unificada, mediante el servidor de inferencia `lily-qwen3.8-flash-next` escrito en Rust y basado en Metal 4.
+Qwen3.8-Flash-Next-lily-q4 es una conversión a 4 bits del modelo Qwen/Qwen3.8-Flash-Next, publicada por el desarrollador fabiogreter. No es un modelo nuevo ni un fine-tuning: es un checkpoint cuantizado en un formato propietario (`qwen4_exp-affine-v1`) diseñado exclusivamente para cargarse en lily-qwen3.8-flash-next, un servidor de inferencia en Metal para Apple Silicon escrito en Rust. El objetivo es ejecutar un modelo de 180.790.880.624 parámetros (unos 180,8 mil millones) en un único Mac con 128 GB de memoria unificada, incluyendo visión y decodificación especulativa.
 
-El modelo conserva la arquitectura del original: 48 capas con atención completa cada cuarta capa y una red delta con compuertas (gated delta net) entre medias, mezcla de expertos con 512 expertos y 10 activos por token, 24 cabezas de consulta sobre 2 cabezas clave-valor, tamaño oculto de 2.560, vocabulario de 248.320 tokens y 262.144 posiciones de contexto. Además conserva dos componentes poco habituales: una torre de visión en bf16 sin cuantizar, que permite enviar imágenes PNG o JPEG en peticiones de chat, y una cabeza de predicción multi-token cuantizada que se usa para decodificación especulativa.
+La arquitectura subyacente es un transformer híbrido de 48 capas que alterna atención completa cada cuatro capas con una red delta con compuerta (gated delta net) en las intermedias, y una capa MoE de 512 expertos con 10 activos por token. Mantiene un vocabulario de 248.320 tokens, un tamaño oculto de 2.560 y 262.144 posiciones de contexto. La conversión preserva la torre de visión en bf16 y cuantiza la cabeza de predicción multi-token, lo que permite decodificación especulativa con el propio checkpoint.
 
-Su relevancia es acotada pero específica: demuestra un pipeline de cuantización por módulo (4 bits en la mayoría de pesos, 8 bits en enrutadores de expertos e indexadores de atención) y una ruta de despliegue local para un modelo de 30.000 millones de parámetros con visión y contexto de 262.144 tokens en hardware de consumo de Apple. La contrapartida es que los pesos solo cargan en el servidor lily, no en Transformers, vLLM, SGLang, MLX ni llama.cpp, y que el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia es acotada pero clara: demuestra que un modelo de esta escala puede servirse en hardware de consumo de gama alta (Apple Silicon) con una API compatible con OpenAI, a velocidades de decodificación de 79 a 87 tokens por segundo y prefill superior a 2.100 tokens por segundo. La contrapartida es que los pesos solo son legibles por ese motor concreto, con 23 descargas y 2 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con mezcla de expertos (MoE), atención completa cada 4 capas y gated delta net entre medias; incluye cabeza de predicción multi-token y torre de visión |
-| Parametros totales | 30.204.847.424 |
-| Parametros activos | no disponible como cifra; 10 de 512 expertos activos por token |
-| Longitud de contexto | 262.144 posiciones |
-| Tipos de cuantizacion | Afina por módulo: 4 bits con grupo 64 (expertos, atención, embeddings, cabeza de borrador); 4 bits con grupo 32 (tablas de embeddings de n-gramas); 8 bits con grupo 64 (compuertas MoE, compuerta del experto compartido, mezclas de entrada de hiperconexión, block inject, proyecciones clave/valor de n-gramas e indexador de atención); torre de visión en bf16 sin cuantizar |
+| Arquitectura | Transformer hibrido: 48 capas, atencion completa cada 4 capas y gated delta net en las intermedias; MoE de 512 expertos |
+| Parametros totales | 180.790.880.624 |
+| Parametros activos | 10 expertos activos por token (numero exacto de parametros activos no disponible) |
+| Longitud de contexto | 262.144 posiciones (el servidor arranca con `--max-seq 131072` en el ejemplo) |
+| Tipos de cuantizacion | 4 bits con grupo 64 (expertos, atencion, embeddings, cabeza draft); 4 bits grupo 32 (tablas n-gram); 8 bits grupo 64 (gates MoE, mezclas hyper-connection, proyecciones de indice de atencion); bf16 sin cuantizar (torre de vision) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `license: other`, con `license_name: qwen-community-1.0`) |
-| Formato de pesos | safetensors con diseño de tensores propietario `qwen4_exp-affine-v1`; 56 archivos safetensors (54 del modelo, 1 de la cabeza de borrador, 1 de la torre de visión), 3.842 tensores en total, 98 GiB en disco, 105,5 GB de repositorio |
+| Licencia | qwen-community-1.0 (etiquetada como `other` en la model card) |
+| Formato de pesos | safetensors con layout `qwen4_exp-affine-v1`; 56 archivos, 3.842 tensores; 98 GiB en disco (105,5 GB de repo) |
 
-Otros datos de interés: revisión de origen `f5d08274bafd880402bd16f5e3e6c514136ec06c`, 16 tablas hash de embeddings de n-gramas con 320.001.536 filas en total, y torre de visión de 0,9 GB (333 tensores) frente a 78 tensores de la cabeza de borrador.
+Otros datos tecnicos: 24 cabezas de consulta sobre 2 cabezas clave-valor, tamaño oculto de 2.560, vocabulario de 248.320 tokens, 16 tablas hash de embeddings n-gram con 320.001.536 filas en total. La torre de visión ocupa 0,9 GB y la cabeza draft 78 tensores.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no se modifica respecto al modelo de origen. Son 48 capas con un patrón híbrido: atención completa cada cuarta capa y una gated delta net en las capas intermedias, lo que reduce el coste de las secuencias largas manteniendo capas de atención densa periódicas. El bloque de mezcla de expertos usa 512 expertos con 10 activos por token sobre un tamaño oculto de 2.560 y 24 cabezas de consulta sobre 2 cabezas clave-valor. Se mencionan además componentes de hiperconexión (hyper-connection input mixes, block inject) y un proyector indexador de atención dispersa. El vocabulario es de 248.320 tokens y el modelo admite 262.144 posiciones.
+El modelo base es Qwen3.8-Flash-Next, de Alibaba Qwen. La arquitectura combina atención completa cada cuatro capas con gated delta net en las demás, un patrón híbrido que reduce el coste de atención en contextos largos manteniendo recuperación exacta periódica. La capa MoE tiene 512 expertos con 10 activos por token, lo que da una relación de activación de aproximadamente el 2 % de los expertos. Incluye además un mecanismo de hyper-connections (mezclas de entrada) y un indexador de atención dispersa que se mantiene en 8 bits por su sensibilidad al redondeo.
 
-Sobre el entrenamiento no hay información en la documentación disponible: no se indican número de tokens, composición del dataset ni si hubo RLHF, DPO u otra fase de alineamiento. Lo que sí se documenta es el proceso de conversión, que es determinista (misma revisión de origen y mismo conversor producen los mismos fragmentos) y se aplica por módulo en lugar de de forma uniforme: los 8 bits se reservan para las partes donde el redondeo a 4 bits altera de forma medible la salida (decisiones de enrutamiento, mezclas de hiperconexión e indexador de atención dispersa), y las tablas de n-gramas usan grupo 32 porque sus filas son cortas y se leen de forma individual. La cabeza de predicción multi-token se conserva cuantizada para permitir decodificación especulativa, con una tasa de aceptación de borradores del 63 % en el texto medido.
+El checkpoint incorpora una cabeza de predicción multi-token (MTP) que se conserva cuantizada a 4 bits y que el servidor usa para decodificación especulativa, con una tasa de aceptación del 63 % en texto de documentación y código. También incluye 16 tablas de embeddings n-gram aprendidos (320 millones de filas) que el servidor lee a través de la caché de páginas en lugar de mantenerlas en memoria de GPU.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base en la información proporcionada. Esta ficha describe únicamente la conversión cuantizada; el autor no documenta reentrenamiento alguno.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno a través de la API de chat y de completions compatible con OpenAI.
-- Razonamiento y generación de código, según la naturaleza del modelo base, aunque no hay evaluación publicada específica para esta cuantización.
-- Visión: acepta imágenes PNG y JPEG codificadas como data URI en base64 dentro de las peticiones de chat, hasta ocho por petición y con escalado a un máximo de 2 megapíxeles.
-- Decodificación especulativa mediante la cabeza de predicción multi-token incluida en el checkpoint, que acelera la generación en modo greedy.
-- Contexto largo de hasta 262.144 posiciones (el ejemplo de arranque del servidor usa `--max-seq 131072`).
-- Caché de prefijo por sesión y carga/descarga del modelo por inactividad, gestionadas por el servidor.
-- Soporte de tool calling o function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible.
+- Generación de texto conversacional y completado, expuesto mediante API compatible con OpenAI (`/v1/chat/completions` y `/v1/completions`).
+- Procesamiento de imágenes en peticiones de chat: acepta PNG y JPEG como data URIs base64, escaladas a un máximo de 2 megapíxeles.
+- Decodificación especulativa mediante la cabeza MTP incluida en el checkpoint, con borradores de 2 tokens y 63 % de aceptación en la medición publicada.
+- Contexto largo de hasta 262.144 posiciones en el modelo, con arranque documentado a 131.072 tokens.
+- Soporte de sesiones con caché en memoria y en disco, descarga por inactividad y servicio launchd.
+- Capacidades de razonamiento, código, matemáticas y tool calling: no documentadas explícitamente en la información disponible, aunque el autor menciona mejor fiabilidad en "turnos de agente largos" con la variante XL.
+- Multilingüismo: no disponible.
 
 ## Casos de uso
 
-- Asistente local de documentación y código sobre un Mac de 128 GB: el modelo puede procesar prompts largos (se midieron prefill de 1.300 a 1.546 tokens por segundo entre 4K y 16K de contexto) y responder con 86 tokens por segundo, lo que permite consultar bases de código o manuales extensos sin enviar datos a la nube.
-- Análisis de capturas e imágenes en flujo de trabajo local: al aceptar hasta ocho PNG o JPEG por petición, sirve para revisar diagramas de arquitectura, errores de interfaz o tablas escaneadas junto a preguntas de texto en la misma conversación.
-- Generación asistida de código en un entorno aislado: al ejecutarse con un único proceso local y API compatible con OpenAI, se integra como backend en editores y scripts sin depender de proveedores externos.
-- Prototipado de aplicaciones multimodales con contexto largo: la ventana de 262.144 posiciones permite mantener conversaciones con historiales extensos más imágenes sin truncar el contexto.
-- Evaluación de cuantización y decodificación especulativa: el checkpoint es útil para reproducir los experimentos del servidor lily, comparar la tasa de aceptación de borradores y medir la pérdida de calidad frente a bf16.
-- Servicio de inferencia personal en red local: el servidor escucha en `127.0.0.1:8000` y expone endpoints compatibles, de modo que puede actuar como sustituto local de una API alojada para herramientas de chat internas.
-- Investigación sobre arquitecturas híbridas: al conservar atención completa cada cuatro capas, gated delta net, MoE de 512 expertos y embeddings de n-gramas aprendidos, sirve para estudiar el comportamiento de estos componentes en un modelo de 30.000 millones de parámetros ya convertido a 4 bits.
+- Asistente local en un Mac de sobremesa: el modelo se sirve con la API de OpenAI en `127.0.0.1:8000`, de modo que herramientas que ya hablan ese protocolo (clientes de chat, SDKs, frameworks de agentes) pueden apuntar al servidor sin cambios de código. El contexto de 131.072 tokens permite conversaciones muy largas sin truncar.
+- Análisis de documentación técnica y código en local: el autor midió prefill y decodificación sobre prompts extraídos de documentación y código reales, con 2.158 a 2.240 tokens/s de prefill y 79 a 87 tokens/s de decodificación entre 4K y 64K de contexto. Es adecuado para resumir repositorios o responder preguntas sobre ficheros extensos sin enviar datos a la nube.
+- Procesamiento de capturas y diagramas: la torre de visión en bf16 acepta imágenes en chat, útil para extraer texto de capturas de pantalla, describir diagramas de arquitectura o revisar interfaces en un flujo de trabajo con privacidad de datos.
+- Prototipado de agentes multi-turno: el autor reporta que la variante XL (8 bits en atención, experto compartido, LM head y embeddings) mejora la fiabilidad en turnos de agente largos, lo que sugiere que este checkpoint de 4 bits es la opción rápida para iterar y la XL la de producción cuando la precisión importa.
+- Servicio de inferencia personal con presupuesto de memoria fijo: con 73 GB de pesos y scratch en GPU y 32 GB de tablas n-gram leídas por caché de páginas, encaja en un Mac de 128 GB dejando margen para la caché de sesión; útil para un equipo pequeño que quiera un endpoint privado sin GPUs dedicadas.
+- Evaluación comparativa de cuantización: al existir una variante XL, permite medir empíricamente la pérdida de calidad de 4 bits frente a 8 bits en atención y embeddings sobre las mismas tareas, con la penalización de velocidad documentada (2-5 % con decodificación especulativa, ~15 % sin ella).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La documentación solo aporta medidas de velocidad de inferencia, recogidas en el apartado de requisitos de hardware, y una comparación de rendimiento frente a una cuantización UD-IQ4_XS ejecutada con un fork de llama.cpp de Unsloth.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos numéricos son de velocidad, medidos en un M5 Max con GPU de 40 núcleos y 128 GB, sobre la API HTTP, 256 tokens greedy, mediana de tres repeticiones, el 2026-10-07:
+
+| Contexto | Prefill (tok/s) | Decodificacion (tok/s) | Decodificacion con 2 borradores (tok/s) |
+|---:|---:|---:|---:|
+| 4K | 2.158 | 87 | 103 |
+| 16K | 2.208 | 82 | 100 |
+| 32K | 2.240 | 85 | 99 |
+| 64K | 2.205 | 79 | 99 |
+
+Comparación en la misma máquina con el fork de llama.cpp de Unsloth (UD-IQ4_XS, con su propio drafter MTP), medido el 2026-09-17: prefill de 887 a 550 tokens/s y decodificación de 52 a 27 tokens/s en el mismo rango de contexto. La tasa de aceptación de borradores fue del 63 % en este texto.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple Silicon con macOS 26 o superior. El servidor usa el modelo de comandos de Metal 4 y no compila en versiones anteriores. No hay soporte para CUDA ni para GPU de Nvidia o AMD.
-- Memoria: 128 GB de memoria unificada en la configuración por defecto. En ejecución, el servidor mantiene unos 73 GB de pesos y espacio de trabajo en memoria de GPU y lee los 32 GB de tablas de n-gramas a través de la caché de páginas, dejando el resto para la caché de sesión.
-- Disco: 106 GB libres como mínimo, más espacio adicional si se activa el nivel de disco de la caché de sesión. El repositorio ocupa 105,5 GB.
-- Máquina de referencia de las medidas: Mac con M5 Max, GPU de 40 núcleos y 128 GB de memoria, sobre la API HTTP, 256 tokens greedy por ejecución y mediana de tres repeticiones intercaladas.
-
-| Contexto | Prefill (tokens/s) | Decodificación (tokens/s) | Decodificación con 2 borradores (tokens/s) |
-|---:|---:|---:|---:|
-| 4K | 1.300 | 86 | 102 |
-| 16K | 1.546 | 86 | 102 |
-| 32K | 1.499 | 84 | 102 |
-| 64K | 1.382 | 82 | 98 |
-
-- Comparación en la misma máquina, con los mismos prompts y modelo, frente al fork de llama.cpp de Unsloth en UD-IQ4_XS con su borrador MTP: prefill de 887 a 550 tokens por segundo en el mismo rango de contexto y decodificación de 52 a 27 tokens por segundo.
-- Tasa de aceptación de borradores: 63 % en el texto medido. La decodificación especulativa solo aplica bien en modo greedy; con temperatura distinta de cero se aceptan menos borradores y el modelo va más lento.
-- Cabe en GPU de consumo de Apple: sí, en configuraciones de 128 GB de memoria unificada. No cabe en tarjetas gráficas de consumo con memoria dedicada (por ejemplo, RTX 4090 de 24 GB) ni se ofrece una ruta de despliegue para ellas.
-- Opciones de despliegue: exclusivamente el servidor `lily-qwen3.8-flash-next`, compilado con Cargo (`cargo build --release --locked`). No es compatible con vLLM, SGLang, MLX, llama.cpp, TGI ni Transformers.
-- Concurrencia: un motor atiende una petición a la vez; las peticiones concurrentes se encolan y existe caché de prefijo por sesión, pero sin procesamiento por lotes entre sesiones.
+- VRAM: no aplica; requiere memoria unificada. Configuración por defecto: 128 GB de memoria unificada, de los cuales el servidor mantiene unos 73 GB de pesos y scratch en memoria de GPU y lee 32 GB de tablas n-gram por caché de páginas.
+- GPU: exclusivamente Apple Silicon (M-series). El servidor apunta al modelo de comandos de Metal 4 y no compila en sistemas anteriores a macOS 26.
+- Cabe en GPU de consumo: sí, en un Mac con 128 GB de memoria unificada. No es compatible con GPUs NVIDIA ni AMD, ni con CUDA o ROCm.
+- Disco: 106 GB libres, más espacio para la caché de sesión si se habilita su nivel de disco.
+- Despliegue: solo mediante lily-qwen3.8-flash-next (Rust, compilado con `cargo build --release --locked`). No es legible por Transformers, vLLM, SGLang, MLX ni llama.cpp.
+- Límite de concurrencia: hasta cuatro peticiones decodifican a la vez; las peticiones en lote no usan decodificación especulativa, solo las que decodifican en solitario.
+- Latencia y throughput: ver tabla de la sección anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Rendimiento y disponibilidad |
+| Modelo | Parametros | Contexto | Formato y despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| fabiogreter/Qwen3.8-Flash-Next-lily-q4 | 30.204.847.424 | 262.144 posiciones | safetensors, `qwen4_exp-affine-v1` | qwen-community-1.0 | Decodificación de 86 a 82 tokens/s y prefill de 1.546 a 1.382 tokens/s (M5 Max, 128 GB); solo carga en el servidor lily |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | no disponible | 262.144 posiciones (según la conversión) | safetensors en bf16 | qwen-community-1.0 | No disponible; el autor recomienda partir de este repositorio si se necesita un formato portable |
-| Cuantización UD-IQ4_XS con fork de llama.cpp de Unsloth | no disponible | no disponible | GGUF (según la comparación) | no disponible | Prefill de 887 a 550 tokens/s y decodificación de 52 a 27 tokens/s en la misma máquina; sí es portable a otras herramientas |
+| Qwen3.8-Flash-Next-lily-q4 | 180,8 B (MoE, 10 activos) | 262.144 | safetensors `qwen4_exp-affine-v1`, solo lily-qwen3.8-flash-next | qwen-community-1.0 | 4 bits, vision en bf16, decodificacion especulativa |
+| Qwen3.8-Flash-Next-lily-q4-xl | 180,8 B (MoE, 10 activos) | 262.144 | mismo formato, mismo motor | qwen-community-1.0 | Atención, experto compartido, LM head y embeddings a 8 bits; 2-5 % mas lento con especulacion, ~15 % sin ella; mas fiable en turnos de agente largos |
+| Qwen/Qwen3.8-Flash-Next (base) | 180,8 B (MoE, 10 activos) | 262.144 | safetensors portable | qwen-community-1.0 | Referencia bf16; requiere hardware de datacenter o cuantizacion propia |
+| llama.cpp de Unsloth (UD-IQ4_XS + MTP) | 180,8 B (MoE, 10 activos) | no disponible | GGUF, llama.cpp | qwen-community-1.0 | Medido en la misma maquina: prefill 887-550 tok/s, decodificacion 52-27 tok/s |
 
-No se dispone de datos de benchmarks que permitan comparar calidad frente a alternativas de tamaño similar; únicamente existe la comparación de velocidad medida por el autor en el mismo equipo.
+No se dispone de datos de benchmarks de calidad para establecer comparaciones de rendimiento entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- Los pesos solo se cargan en `lily-qwen3.8-flash-next`. No son legibles por Transformers, vLLM, SGLang, MLX ni llama.cpp: el diseño de tensores, los metadatos de cuantización y las tablas de n-gramas empaquetadas son específicos de ese cargador.
-- Requiere Apple Silicon con macOS 26 o superior y 128 GB de memoria unificada; no hay ruta de despliegue en GPU de Nvidia ni en hardware x86.
-- Imágenes: solo PNG o JPEG como data URI en base64, máximo ocho por petición y escaladas a 2 megapíxeles como mucho. No hay soporte de vídeo ni de recuperación de imágenes por URL.
-- La salida cuantizada no es idéntica bit a bit a la referencia en bf16; en empates próximos del argmax la decisión puede resolverse de forma distinta.
-- La decodificación especulativa pierde eficacia con temperatura distinta de cero, ya que los borradores se generan de forma greedy mientras el tronco muestrea.
-- Un solo motor atiende una petición a la vez y no hay procesamiento por lotes entre sesiones; en cargas concurrentes las peticiones se encolan.
-- No hay información sobre sesgos, composición del dataset de entrenamiento ni alineación, porque la model card no documenta el entrenamiento del modelo base.
-- Riesgo de alucinación: no evaluado en la información disponible para esta cuantización.
-- Licencia `qwen-community-1.0`: al estar etiquetada como `other`, conviene revisar el archivo LICENSE del repositorio antes de cualquier uso comercial. En la información proporcionada no se detallan las restricciones concretas de uso comercial.
-- Repositorio con 0 descargas y 0 likes y creado el 17 de septiembre de 2026: no hay validación comunitaria ni informes de terceros sobre su comportamiento.
+- Portabilidad nula: los pesos solo cargan en lily-qwen3.8-flash-next. El layout de tensores, los metadatos de cuantización y las tablas n-gram empaquetadas son específicos de ese loader. Para un formato portable hay que partir del repositorio base.
+- Plataforma única: requiere Apple Silicon y macOS 26 o superior; no hay soporte para CUDA, ROCm ni otros sistemas operativos.
+- La salida cuantizada no es bit-idéntica a la referencia bf16; los empates cercanos en el argmax pueden resolverse de forma distinta, lo que en tareas de precisión (código, matemáticas, extracción estructurada) puede introducir errores no presentes en el modelo completo.
+- Visión limitada: solo imágenes en base64 (PNG o JPEG), sin vídeo ni obtención de URLs, y escaladas a un máximo de 2 megapíxeles.
+- Concurrencia reducida: máximo cuatro peticiones simultáneas en decodificación, y las peticiones en lote pierden la decodificación especulativa, con la consiguiente caída de throughput.
+- Riesgo de alucinación: no documentado por el autor; aplican los riesgos habituales de un modelo generativo de esta escala, agravados por la cuantización a 4 bits.
+- Sesgos: no documentados en la información disponible.
+- Idiomas: no disponibles; no se puede confirmar la cobertura multilingüe del modelo base.
+- Licencia qwen-community-1.0: es necesario revisar el texto de la licencia (enlazado como `LICENSE` en el repositorio) antes de cualquier uso comercial, ya que la model card la etiqueta como `other` y no se detallan aquí sus restricciones.
+- Madurez: 23 descargas y 2 likes; proyecto de un único autor, sin validación independiente de calidad publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fabiogreter/Qwen3.8-Flash-Next-lily-q4
+- Repositorio del modelo: https://huggingface.co/fabiogreter/Qwen3.8-Flash-Next-lily-q4
+- Variante XL: https://huggingface.co/fabiogreter/Qwen3.8-Flash-Next-lily-q4-xl
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio del motor de inferencia lily-qwen3.8-flash-next: https://github.com/fabiogreter/lily-qwen3.8-flash-next
-- Documento de rendimiento del motor: https://github.com/fabiogreter/lily-qwen3.8-flash-next/blob/main/docs/performance.md
-- Licencia del modelo: archivo LICENSE del repositorio de Hugging Face
-- Los resultados de búsqueda web disponibles no contienen enlaces relevantes para este modelo: solo devuelven listas de niveles del modo ARAM: Mayhem de League of Legends, sin relación con la ficha.
+- Motor de inferencia: https://github.com/fabiogreter/lily-qwen3.8-flash-next
+- Documento de rendimiento: https://github.com/fabiogreter/lily-qwen3.8-flash-next/blob/main/docs/performance.md
+- Documento de arquitectura del motor: no disponible como enlace directo; se referencia en la model card dentro del repositorio de GitHub.

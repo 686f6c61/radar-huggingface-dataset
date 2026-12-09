@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "mradermacher/ngo-nepali-llm-4b-GGUF",
+  "slug": "mradermacher-ngo-nepali-llm-4b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/ngo-nepali-llm-4b-GGUF",
+  "created_at": "2026-12-09T17:23:10.000Z",
+  "updated_at": "2026-12-09T17:23:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 478088384,
+  "parameters_human": "478.1M",
+  "storage_bytes": 1550248896,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mradermacher/NeuralAI-GGUF - Free GGUF Download | GraySoft",
+      "url": "http://go/v1/AdnoGmfm3hF4axmOsAERsZ3U-YTQH7akMYzypp9Qg6wJ9pYh3vSFK0dk69Vxd0hQhGiIf5ObRbEg7VQNOUIDLVF3RcIBjP-vnINcOnCPzWMbTLCZc7Ny6NajjOu1HthoGq1FjDxsYtpviR0o8NoABiWozWRBE65_sblpDVJPHk3pRfpe0AY_dAk8SZHhLXwdf3J34oJhUksSkoh4CI10Bm1WfVN4_nmobamxvhWeSXvJAQ",
+      "snippet": "Runs locally from ~208.5 MB disk (4 GB VRAM class GPUs with llama.cpp / guIDE). About < quantize version: 2 < output tensor quantised: 1 < convert type: hf < vocab type: < tags: <…"
+    }
+  ]
+}

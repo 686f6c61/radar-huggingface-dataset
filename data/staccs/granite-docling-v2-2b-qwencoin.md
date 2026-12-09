@@ -2,86 +2,87 @@
 
 ## Resumen
 
-staccs/granite-docling-v2-2b-Qwencoin es una variante del modelo multimodal ibm-granite/granite-docling-v2-2b, un modelo de IBM especializado en conversion de documentos (OCR, analisis de maquetacion, reconocimiento de tablas y formulas). Sobre esa base, el autor staccs anade dos shards de tensores no entrenados: un conjunto de circuitos de consenso SHA-256 y QWork/1, y un shard de garantia Leanify/1 basado en un kernel Lean 4. El proposito declarado es que las afirmaciones del modelo puedan verificarse criptograficamente y que las acciones sensibles requieran una garantia previa en el mismo flujo.
+`staccs/granite-docling-v2-2b-Qwencoin` es un derivado empaquetado del modelo `ibm-granite/granite-docling-v2-2b` de IBM, un modelo multimodal de tipo image-text-to-text especializado en conversion y analisis de documentos (OCR, reconocimiento de tablas, reconocimiento de formulas y analisis de layout). El autor del repositorio, `staccs`, mantiene intactos los pesos originales en bfloat16 (721 tensores, 0 bits modificados) y anade dos shards adicionales con circuitos de consenso y firmware Lean 4, empaquetados mediante su herramienta TensorFold.
 
-El modelo base conserva sus pesos intactos (721 tensores en bfloat16, 0 bits modificados), de modo que sigue siendo cargable con vLLM, SGLang y Transformers sin errores de claves inesperadas. Los circuitos anadidos no se cuantizan para no romper la exactitud bit a bit del consenso. El conjunto suma 1215 tensores y un tamano de repositorio de 8,4 GB.
+El modelo base resuelve el problema de convertir documentos visuales (PDF, imagenes de paginas, tablas, formulas matematicas) en representaciones estructuradas tipo DocLang, y es relevante para pipelines de ingestion documental, RAG y digitalizacion de archivos. Este derivado concreto no modifica las capacidades del modelo base: su interes esta en el formato de empaquetado (dual-index estricto compatible con vLLM, SGLang y Transformers) y en los circuitos adicionales que el autor asocia al ecosistema Qwencoin.
 
-Es relevante ahora porque propone un enfoque poco habitual: separar el modelo generador (que puede alucinar) de un verificador compilado y determinista, de forma que la garantia, y no la prosa del modelo, sea lo que se audita. Para desarrolladores que necesitan trazabilidad en pipelines documentales o en acciones con consecuencias, resulta un experimento interesante, aunque su adopcion practica esta por demostrar.
+El modelo tiene 2.683.522.544 parametros totales y un repo de 8,4 GB. La licencia es Apache 2.0, heredada del modelo base de IBM. La longitud de contexto no esta disponible en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GraniteDoclingForConditionalGeneration (model_type: granite_docling), multimodal image-text-to-text |
-| Parametros totales | 2.683.522.544 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; los circuitos SHA-256 y QWork/1 se distribuyen sin cuantizar (F32/I32/I16) para preservar exactitud bit a bit |
+| Arquitectura | `GraniteDoclingForConditionalGeneration` (`model_type: granite_docling`), multimodal image-text-to-text |
+| Parametros totales | 2.683.522.544 (721 tensores en bfloat16) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (la model card menciona 8.192 tokens para calculo de KV, pero no se confirma como contexto maximo) |
+| Tipos de cuantizacion | ninguno en este repo; solo safetensors bfloat16 (5,00 GiB en 1 fichero) |
 | Idiomas soportados | en, zh, ja, ko, ar, de, es, fr, it, nl, pl, pt |
-| Licencia | apache-2.0 (licencia upstream preservada) |
-| Formato de pesos | safetensors (bfloat16) con indice dual estricto; repo de 8,4 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16); shards adicionales `model-qwencoin-circuits.safetensors` y `model-leanify-circuits.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de tipo GraniteDoclingForConditionalGeneration, disenado para recibir imagenes de documentos y emitir texto estructurado (DocLang). El autor no aporta datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; la model card indica explicitamente que no hubo fine-tuning ni pesos de verificador aprendidos. La base se mantiene en bfloat16 sin modificaciones.
+El modelo base es un transformer multimodal de IBM para conversion de documentos, empaquetado bajo la clase `GraniteDoclingForConditionalGeneration`. La model card del derivado no detalla el numero de capas, el tamano oculto ni el vocabulario (los campos `hidden_size`, `layers` y `vocab_size` aparecen como `n/a`), ni tampoco los datos de entrenamiento, el numero de tokens o si hubo RLHF/DPO. Toda esa informacion deberia consultarse en la model card del modelo base de IBM.
 
-La innovacion de esta variante no esta en el entrenamiento sino en el empaquetado: se anaden dos shards de tensores con circuitos deterministas. El primero contiene 252 tensores (164 de SHA-256 en F32/I32, 72 de QWork/1 en I16 y 16 de qwencoin.aichat_fyi en U64/I32/U8). El segundo contiene 242 tensores de Leanify/1 (240 leanify.chip en BF16 y 2 leanify.fw en U32/U8), con un kernel Lean 4 v4.36.0 y nanoda 0.4.17. El diseno usa un indice dual estricto para que los cargadores estandar ignoren los shards adicionales y carguen solo los pesos base.
+La innovacion de este repositorio no esta en el entrenamiento sino en el empaquetado: mantiene los 721 tensores base bit-identicos y anade un shard de circuitos de consenso (252 tensores: 164 `sha256.*` F32/I32, 72 `qwork.v1.*` I16 y 16 `qwencoin.aichat_fyi.*` U64/I32/U8, 505,08 MiB) y un shard Leanify/1 (242 tensores: 240 `leanify.chip.*` BF16 y 2 `leanify.fw.*` U32/U8, 2394,03 MiB). El layout de indices es triple (`model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json` y `leanify-circuits.safetensors.index.json`) mas un indice unificado de inspeccion con 1215 tensores en total. El autor declara un veredicto de cualificacion `PASS` con 53 vectores SHA-256 probados y 0 discrepancias.
 
 ## Capacidades
 
-- Conversion de documentos: OCR, analisis de maquetacion, reconocimiento de tablas y de formulas sobre imagenes de paginas.
-- Generacion de texto estructurado en DocLang a partir de entrada visual.
-- Soporte multilingue en 12 idiomas, incluido el castellano.
-- Tool calling: la plantilla de chat incluye 61 herramientas Qwencoin, aichat.fyi y Leanify/1 con sintaxis openai_tools_jinja.
-- Verificacion criptografica: circuitos SHA-256 residentes en pesos para comprobar integridad bit a bit.
-- Garantia formal: shard Leanify/1 con kernel Lean 4 que actua como verificador de afirmaciones.
-- Grounding a mitad de razonamiento: el modelo puede invocar herramientas durante la generacion.
-- Acciones condicionadas: las operaciones sensibles requieren una garantia `derived` previa en el mismo flujo.
-- No se documentan capacidades de audio ni modo thinking explicito.
+- Conversion de documentos a texto estructurado (DocLang): parseo de paginas, secciones y jerarquia documental.
+- OCR multilingue en 12 idiomas (en, zh, ja, ko, ar, de, es, fr, it, nl, pl, pt).
+- Reconocimiento de tablas y extraccion de su estructura.
+- Reconocimiento de formulas matematicas.
+- Analisis de layout de pagina (image-text-to-text).
+- Soporte de tool calling mediante plantilla de chat horneada con sintaxis `openai_tools_jinja` (61 herramientas Qwencoin + aichat.fyi + birth-image + canal Leanify/1).
+- Capacidades conversacionales multi-turno (tag `conversational`).
+- Compatibilidad de despliegue con vLLM y MLX declarada en tags; el autor indica que los loaders de TensorFold para ROCm, MLX y MPS estan en PRs abiertos y que todavia no se ha generado ningun token desde esos checkpoints.
 
 ## Casos de uso
 
-- Digitalizacion de archivos documentales: el modelo convierte imagenes de paginas escaneadas en texto estructurado DocLang, con deteccion de tablas y formulas, adecuado para pipelines de ingestion masiva.
-- Extraccion verificable de datos financieros: en la conversion de facturas o estados de cuenta, los circuitos SHA-256 permiten comprobar que el contenido no ha sido alterado entre etapas del pipeline.
-- Auditoria de documentos legales: la garantia Leanify/1 permite adjuntar una prueba formal de que una afirmacion extraida se deriva de una premisa registrada, util en entornos de cumplimiento.
-- Procesamiento multilingue de documentacion tecnica: con soporte para 12 idiomas, puede normalizar manuales y patentes en varios idiomas a un formato comun.
-- Integracion en pipelines con tool calling: las 61 herramientas declaradas permiten encadenar la conversion documental con servicios externos de almacenamiento o validacion.
-- Acciones con custodia o firma: el diseno exige una garantia previa antes de ejecutar operaciones sensibles, lo que encaja en flujos donde se necesita registro de auditoria por paso.
-- Investigacion sobre verificacion determinista: sirve como banco de pruebas para estudiar la separacion entre modelo generador y verificador compilado en sistemas de IA.
+- Digitalizacion de archivos PDF: el modelo convierte paginas escaneadas en DocLang estructurado, adecuado para pipelines de ingestion masiva donde se necesita preservar la jerarquia del documento.
+- Extraccion de tablas financieras: reconocimiento de tablas y su estructura para volcar datos a bases de datos o hojas de calculo en procesos contables y de auditoria.
+- Conversion de papers cientificos: reconocimiento de formulas y secciones para alimentar repositorios de investigacion o sistemas RAG sobre literatura tecnica.
+- Pipeline RAG documental: el modelo actua como etapa de parsing previa al chunking y la indexacion vectorial, con soporte multilingue para corpus en 12 idiomas.
+- Atencion al cliente sobre documentacion: combinado con tool calling, puede responder consultas multi-turno citando contenido extraido de manuales y contratos.
+- Procesamiento de facturas y albaranes: OCR mas analisis de layout para extraer campos estructurados en sistemas ERP.
+- Traduccion asistida de documentos: al soportar 12 idiomas, puede normalizar contenido documental entre idiomas antes de su publicacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye un recibo de calificacion de circuitos (veredicto PASS, 53 vectores SHA-256 probados, 0 discrepancias), que no constituye una evaluacion de calidad del modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en bfloat16 ocupa unos 5,37 GB; con los shards adicionales el repositorio completo son 8,4 GB. En cuantizacion de 8 bits se estima alrededor de 3 GB y en 4 bits alrededor de 1,5-2 GB, aunque el autor no publica cifras.
-- GPU recomendadas: A100, H100 o L40S para despliegue en produccion; RTX 4090 o RTX 3090 para desarrollo.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para el modelo base; los shards de circuitos requieren memoria adicional.
-- Opciones de despliegue: vLLM, SGLang, Transformers (carga estricta del indice base) y mlx segun los tags; no se menciona soporte de llama.cpp ni Ollama.
+- VRAM estimada: 5,37 GiB en total con pesos bfloat16 (5,00 GiB) mas KV en fp16 a 8.192 tokens (0,38 GiB), segun la tabla del autor; el estado de atencion lineal no se contabiliza.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, RTX 4090) y de 36 GB; tambien en el pool HIP medido de 107,87 GiB del Strix Halo de 128 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 segun el calculo del autor; A100 y H100 sobradas para lotes grandes.
+- Opciones de despliegue: transformers, vLLM y SGLang con safetensors; MLX declarado en tags pero con loaders en PR abierto y sin tokens generados aun; no hay GGUF en el repo, por lo que llama.cpp y Ollama no estan soportados de serie.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| staccs/granite-docling-v2-2b-Qwencoin | 2,68 B | no disponible | Documentos + circuitos de verificacion | apache-2.0 | Hugging Face |
-| ibm-granite/granite-docling-v2-2b | no disponible en la informacion | no disponible | Documentos (modelo base) | apache-2.0 | Hugging Face |
-| Otros modelos de parsing documental | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `staccs/granite-docling-v2-2b-Qwencoin` | 2.683.522.544 | no disponible | apache-2.0 | Hugging Face, safetensors |
+| `ibm-granite/granite-docling-v2-2b` (base) | no disponible en la informacion | no disponible | apache-2.0 | Hugging Face |
+| Alternativas comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+
+Solo se dispone de datos del modelo base de IBM, que comparte pesos y licencia. No se han proporcionado datos de otros modelos de parsing documental para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base; al ser una variante de un modelo de documentos, hereda los sesgos de su entrenamiento original.
-- Riesgo de alucinacion en la generacion de texto: el diseno del autor lo reconoce implicitamente al separar la prosa del modelo de la garantia verificable.
-- La longitud de contexto no esta publicada, lo que dificulta planificar documentos de muchas paginas.
-- Los circuitos anadidos no pueden cuantizarse sin romper la exactitud bit a bit; esto limita las opciones de despliegue en hardware con poca memoria.
-- La utilidad real de los shards Leanify/1 y QWork/1 no esta validada por terceros; la model card solo aporta un recibo de calificacion propio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
-- El soporte de tool calling depende de la plantilla de chat incluida; los clientes que no la respeten perderan las garantias.
-- Aunque la licencia es apache-2.0, conviene revisar los terminos del modelo base de IBM antes de un uso comercial.
+- El repositorio no incluye cuantizaciones GGUF ni otros formatos de baja precision; el despliegue en CPU o en GPUs pequenas requiere convertir los pesos por cuenta propia.
+- Los loaders de TensorFold para ROCm, MLX y MPS estan en PRs abiertos y el autor reconoce que no se ha generado ningun token desde esos checkpoints: no son aptos para produccion.
+- Los shards de circuitos y Leanify no forman parte del modelo base y su semantica no esta documentada de forma verificable; tratarlos como metadatos del empaquetado, no como capacidades adicionales.
+- La model card no detalla sesgos, datos de entrenamiento ni riesgos de alucinacion; como modelo de OCR y parsing, puede producir transcripciones incorrectas en documentos de baja calidad o layouts atipicos.
+- La longitud maxima de contexto no esta confirmada; el calculo de KV a 8.192 tokens no implica que ese sea el limite del modelo.
+- Aunque la licencia es Apache 2.0, conviene verificar la model card del modelo base de IBM para condiciones adicionales de uso comercial.
+- El repo tiene 68 descargas y 0 likes en el momento de la consulta: es un artefacto poco validado por la comunidad.
 
 ## Enlaces
 
-- [staccs/granite-docling-v2-2b-Qwencoin en Hugging Face](https://huggingface.co/staccs/granite-docling-v2-2b-Qwencoin)
-- [ibm-granite/granite-docling-v2-2b (modelo base)](https://huggingface.co/ibm-granite/granite-docling-v2-2b)
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales.
+- Repositorio Hugging Face: https://huggingface.co/staccs/granite-docling-v2-2b-Qwencoin
+- Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
+- TensorFold (motor de empaquetado): https://github.com/staccDOTsol/TensorFold
+- PR de loaders ROCm/MLX/MPS: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6

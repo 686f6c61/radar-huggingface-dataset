@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Anutej9/bertweet-guard es un modelo de lenguaje publicado en Hugging Face por el usuario Anutej9. El repositorio declara el tag de arquitectura `roberta`, lo que lo sitúa en la familia de encoders transformer basados en RoBERTa, y contiene 134.902.275 parámetros en formato safetensors, con un tamaño de repositorio de 0,5 GB. La licencia declarada es Apache 2.0, lo que permite uso comercial sin restricciones adicionales conocidas.
+bertweet-guard es un modelo de la familia RoBERTa publicado en Hugging Face por el usuario Anutej9 bajo licencia Apache 2.0. Por su nombre y su linaje arquitectónico (RoBERTa, base habitual de los modelos BERTweet de procesamiento de tuits), se trata presumiblemente de un modelo de encoder orientado a clasificación o moderación de contenido en redes sociales, aunque la model card no incluye ninguna descripción funcional, dataset de entrenamiento ni métricas. El repositorio contiene únicamente la cabecera de licencia, sin documentación adicional.
 
-La model card publicada por el autor se limita a la línea de licencia, sin descripción de arquitectura, datos de entrenamiento, idiomas o uso previsto. El pipeline no está declarado en Hugging Face y el modelo acumula cero descargas y cero likes en el momento de la consulta, por lo que se trata de un artefacto recién subido y sin validación por parte de la comunidad.
+El modelo tiene 134.901.506 parámetros en formato safetensors, lo que coincide con la configuración estándar de RoBERTa-base (12 capas, 768 dimensiones ocultas, 12 cabezas de atención). El tamaño del repositorio, 3,3 GB, es notablemente superior al de un checkpoint RoBERTa-base en fp32 (unos 500 MB), lo que sugiere la presencia de múltiples ficheros de pesos, estados de optimizador u otros artefactos de entrenamiento no documentados.
 
-Por el nombre (`bertweet-guard`) y la arquitectura declarada, el modelo apunta a un encoder derivado de BERTweet, un modelo preentrenado sobre corpus de Twitter/X, orientado a tareas de filtrado o moderación. Esta interpretación es una inferencia a partir del nombre y del tag de arquitectura, no un dato confirmado por el autor. No hay información publicada sobre el procedimiento de entrenamiento ni sobre el rendimiento en tareas concretas.
+Su relevancia práctica es limitada en el estado actual: con 23 descargas, 0 likes y una model card vacía, no hay evidencia publicada de su rendimiento, de su dominio de aplicación real ni de la calidad de sus pesos. Cualquier evaluación seria requiere inspección directa del repositorio y pruebas empíricas por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder de la familia RoBERTa (tag `roberta` en el repositorio) |
-| Parametros totales | 134.902.275 (dato de los pesos safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; los pesos safetensors permiten cuantizacion posterior a int8/fp16 con herramientas externas |
+| Arquitectura | RoBERTa (encoder transformer, presumiblemente base: 12 capas, 768 ocultas, 12 cabezas) |
+| Parametros totales | 134.901.506 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la arquitectura RoBERTa soporta hasta 512 tokens posicionales) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas estándar) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El único dato tecnico confirmado es el tag `roberta` del repositorio, que sitúa el modelo en la familia de encoders transformer con atención bidireccional completa, normalización por capas pre-activación y embeddings posicionales aprendidos, tal como se definen en la arquitectura RoBERTa. El recuento de 134,9 millones de parámetros es coherente con la variante base de esta familia (aproximadamente 12 capas, 768 dimensiones ocultas y 12 cabezas de atención), aunque no se ha publicado la configuración exacta de capas ni el vocabulario del tokenizador.
+La arquitectura declarada en los tags del repositorio es RoBERTa, un transformer encoder bidireccional derivado de BERT con entrenamiento mejorado (dynamic masking, eliminación de la tarea NSP, batches mayores). El recuento de parámetros, 134,9 millones, encaja exactamente con RoBERTa-base. El nombre "bertweet" sugiere una adaptación del tokenizador y del preentrenamiento al dominio de tuits (normalización de texto informal, emoticonos, hashtags, menciones), siguiendo el enfoque de los modelos BERTweet de VinAI.
 
-No hay información disponible sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF, DPO o fine-tuning supervisado. El nombre del modelo sugiere una posible inicialización a partir de BERTweet, un checkpoint RoBERTa-base preentrenado sobre 850 millones de tweets en inglés, pero esto no está confirmado en la model card ni en ningún otro material publicado. Tampoco se documenta ninguna innovación técnica adicional.
+No se dispone de información sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, la existencia de fine-tuning supervisado, ni el uso de técnicas de alineación como RLHF o DPO. La model card no documenta ninguna innovación técnica ni detalla la tarea concreta para la que se entrenó el modelo, más allá de la etiqueta "guard" en el nombre, que apunta a moderación o filtrado de contenido.
 
 ## Capacidades
 
-- No se han publicado capacidades concretas en la informacion disponible.
-- Por su arquitectura de encoder, el modelo puede en principio utilizarse para representaciones contextuales de texto y para tareas de clasificación mediante el añadido de una cabeza de clasificación, pero no se confirma que incluya pesos de una cabeza entrenada.
-- No hay constancia de soporte de tool calling, function calling ni uso como agente.
-- No hay constancia de un modo de razonamiento explícito (thinking mode).
-- No hay constancia de capacidades multilingües; los idiomas soportados no están declarados.
-- No hay constancia de capacidades de visión, audio ni multimodalidad.
-- Al ser un encoder y no un modelo generativo autorregresivo, la generación libre de texto no es un uso esperado de esta arquitectura.
+- Codificación de texto bidireccional: al ser un encoder, produce representaciones contextuales aptas para clasificación, extracción de entidades y ranking, no para generación libre de texto.
+- Clasificación de secuencias: la presencia de una cabeza de clasificación (no confirmada en la documentación) permitiría tareas de etiquetado binario o multiclase, coherente con un uso de moderación de contenido.
+- Procesamiento de texto informal: si el tokenizador deriva de BERTweet, estaría adaptado a lenguaje de redes sociales (abreviaturas, emoticonos, URLs, menciones).
+- Tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la arquitectura encoder no está diseñada para ello.
+- Capacidades multilingües: no documentadas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones plausibles para un encoder de 134,9 millones de parámetros orientado a texto corto. No están respaldados por documentación del autor, por lo que deben validarse empíricamente antes de llevarlos a producción.
-
-- Filtrado de contenido en redes sociales: el modelo puede actuar como clasificador de textos cortos tipo publicación o comentario, con una latencia baja gracias a su tamaño contenido y a una posible ventana de 512 tokens propia de la familia RoBERTa. Requiere entrenar o verificar la cabeza de clasificación.
-- Moderación de comentarios en plataformas de noticias: integrado como servicio de scoring previo a la revisión humana, el modelo permitiría priorizar la cola de revisión por puntuación de riesgo en lugar de revisar todo el volumen manualmente.
-- Etiquetado asistido para anotación: uso como pre-anotador en herramientas de etiquetado, de modo que los anotadores humanos corrijan predicciones en vez de etiquetar desde cero, reduciendo el coste por muestra.
-- Detección de spam en foros y secciones de comentarios: un encoder de este tamaño se ejecuta en CPU con latencias de milisegundos por lote, lo que permite filtrar en tiempo real sin depender de GPU.
-- Extracción de embeddings para búsqueda semántica de publicaciones: los estados ocultos del encoder pueden alimentar un índice vectorial para recuperación de mensajes similares, deduplicación de contenido o agrupamiento temático.
-- Active learning sobre corpus sociales: las probabilidades del modelo pueden usarse para seleccionar las muestras más informativas que conviene anotar a continuación, optimizando el presupuesto de anotación en proyectos de moderación a escala.
-- Análisis de sentimiento o de toxicidad en investigación social: como componente de un pipeline de análisis cuantitativo de conversaciones en redes, siempre que se valide el rendimiento real del checkpoint en el dominio objetivo.
+- Filtrado de comentarios en plataformas sociales: un encoder tipo RoBERTa es adecuado para clasificar comentarios tóxicos o spam en tiempo real, con latencias de milisegundos en GPU consumer. Requiere validar previamente que la cabeza de clasificación esté entrenada para esa tarea.
+- Moderación de reseñas de producto: clasificación binaria de reseñas auténticas frente a reseñas fraudulentas o generadas automáticamente, aprovechando la adaptación al lenguaje informal si el tokenizador es de tipo BERTweet.
+- Detección de spam en foros y comunidades: etiquetado de mensajes con enlaces sospechosos o patrones repetitivos; el tamaño base permite desplegar el modelo en CPU para volúmenes moderados.
+- Enrutamiento y triaje de tickets de soporte: usar los embeddings del encoder para agrupar o clasificar consultas de clientes por temática antes de derivarlas a un agente humano o a un LLM generativo.
+- Análisis de sentimiento en redes sociales: fine-tuning ligero sobre las representaciones del modelo para clasificar polaridad en tuits, gracias a la ventana de 512 tokens y al vocabulario orientado a texto social.
+- Componente de guardarraíl en pipelines de LLM: como clasificador previo o posterior a un modelo generativo para bloquear entradas o salidas no deseadas, con coste computacional muy inferior al de un LLM.
+- Extracción de entidades en textos breves: identificación de menciones, hashtags o URLs en publicaciones, si el modelo conserva las capacidades de representación token a token de RoBERTa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, F1, MMLU, GLUE ni ninguna otra evaluación, y no hay papers ni blogs asociados al repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 0,54 GB solo para los pesos (134,9 millones de parámetros × 4 bytes), más el consumo de activaciones y del runtime.
-- VRAM estimada en fp16: aproximadamente 0,27 GB para los pesos.
-- VRAM estimada en int8: aproximadamente 0,14 GB para los pesos.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090 o incluso GPUs con 4 GB de VRAM, además de ejecución en CPU.
-- GPU de centro de datos (A100, H100, L40S) innecesarias para inferencia de una sola instancia; solo tendrían sentido para despliegues con altísima concurrencia o fine-tuning.
-- Opciones de despliegue: Hugging Face Transformers como vía principal, exportación a ONNX Runtime o TorchScript para inferencia optimizada, y servidores de inferencia compatibles con encoders. La conversión a GGUF para llama.cpp no está documentada para este repositorio.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (134,9 M de parámetros × 4 bytes), unos 0,27 GB en fp16 y alrededor de 0,14 GB en int8. El tamaño del repositorio (3,3 GB) no refleja el peso real de inferencia y probablemente incluye artefactos adicionales.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para estas GPUs y se desaprovechará su capacidad.
+- GPU consumer: sí, cabe holgadamente en cualquier GPU consumer moderna e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: PyTorch con Transformers, ONNX Runtime, TorchScript; para CPU, es viable el despliegue con quantización dinámica int8. Herramientas como vLLM o TGI no son adecuadas para un encoder de clasificación.
+- Latencia y throughput estimados: no disponibles en la documentación; por el tamaño, se espera latencia de pocos milisegundos por lote en GPU y decenas de milisegundos en CPU para batches pequeños, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas corresponden a la documentación pública de cada modelo; los campos no verificados se marcan como no disponibles.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Anutej9/bertweet-guard | 134,9 M | no disponible (arquitectura hasta 512) | no documentada (presumiblemente clasificación/moderación) | Apache 2.0 | Hugging Face, 23 descargas |
+| vinai/bertweet-base | ~135 M | 128 tokens (posiciones entrenadas) | Codificación de texto social | MIT | Hugging Face, ampliamente usado |
+| roberta-base | 125 M | 512 tokens | Codificación general | MIT | Hugging Face, referencia estándar |
+| distilbert-base-uncased | 66 M | 512 tokens | Codificación general | Apache 2.0 | Hugging Face, alternativa ligera |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Anutej9/bertweet-guard | 134,9 M | no disponible | Apache 2.0 | 0 descargas, sin model card descriptiva |
-| BERTweet-base (VinAI) | ~135 M | 514 tokens (configuracion publica de BERTweet) | MIT | Preentrenado sobre 850 M de tweets en ingles |
-| RoBERTa-base (Meta) | ~125 M | 512 tokens | MIT | Checkpoint generico de referencia de la familia |
-
-La comparación de rendimiento entre estos modelos no es posible con la información disponible, ya que bertweet-guard no publica resultados de evaluación. La principal diferencia operativa es la madurez: BERTweet y RoBERTa cuentan con documentación extensa y uso ampliamente validado, mientras que bertweet-guard carece de cualquier validación pública.
+La comparación se basa en la arquitectura y el recuento de parámetros, no en rendimiento, ya que bertweet-guard no publica métricas. Frente a roberta-base y bertweet-base, carece de documentación y de comunidad, lo que lo hace menos fiable para producción sin una evaluación propia.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene información sobre sesgos, datos de entrenamiento ni evaluación de riesgos, por lo que no es posible auditar el comportamiento del modelo.
-- Riesgo de alucinación: no aplica en el sentido generativo si el modelo se usa como encoder, pero sí existe riesgo de predicciones erróneas o sobreconfiadas si se emplea como clasificador sin una validación previa en el dominio objetivo.
-- Sin datos sobre idiomas soportados; si el modelo deriva de BERTweet, el rendimiento fuera del inglés podría degradarse de forma significativa.
-- Longitud de contexto no documentada; si sigue la configuración habitual de la familia RoBERTa, el truncado a 512 tokens impediría procesar documentos largos sin segmentación previa.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte, y la licencia del checkpoint del que derive el modelo (si procede de BERTweet) podría imponer condiciones adicionales no declaradas.
-- Cero descargas y cero likes: no hay evidencia de que el checkpoint haya sido probado por terceros ni de que los pesos funcionen correctamente.
-- Fecha de creación y actualización registradas en 2026, con menos de media hora entre ambas; esto sugiere una subida automatizada o incompleta.
-- Para cualquier despliegue en producción se recomienda validar el modelo en un conjunto de evaluación propio y revisar los pesos antes de confiar en ellos.
+- Ausencia total de documentación: la model card solo contiene la licencia, sin describir la tarea, los datos ni el proceso de entrenamiento.
+- Rendimiento no verificado: no hay benchmarks ni evaluaciones publicadas; no se puede asumir calidad alguna.
+- Sesgos desconocidos: al no documentarse el corpus, no es posible evaluar sesgos de género, raza, idioma o dominio.
+- Riesgo de alucinación: bajo en sentido estricto al ser un encoder, pero riesgo de clasificaciones erróneas o sobreconfiadas si la cabeza no está bien calibrada.
+- Limitaciones de contexto: la arquitectura RoBERTa está limitada a 512 posiciones; textos más largos requieren truncado o segmentación.
+- Idiomas: no declarados; si deriva de BERTweet, el foco probable es el inglés, con posible degradación en castellano.
+- Licencia: Apache 2.0 permite uso comercial, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo, al no existir garantías ni documentación de procedencia de los datos.
+- Tamaño del repositorio anómalo (3,3 GB frente a los ~0,5 GB esperables): conviene inspeccionar los ficheros antes de descargar y verificar qué artefactos adicionales contiene.
+- Madurez: 23 descargas y 0 likes indican un modelo sin validación por la comunidad; no recomendable para producción sin auditoría previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Anutej9/bertweet-guard
-- No se han encontrado papers, repositorios, blogs ni demos asociados al modelo en la busqueda web realizada. Los resultados devueltos por la busqueda corresponden a la planta Kochia (Bassia scoparia) y no guardan relacion con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/Anutej9/bertweet-guard
+- Repositorio de referencia BERTweet (VinAI): https://github.com/VinAIResearch/BERTweet
+- Modelo vinai/bertweet-base: https://huggingface.co/vinai/bertweet-base
+- Modelo roberta-base: https://huggingface.co/FacebookAI/roberta-base
+- Paper de RoBERTa: https://arxiv.org/abs/1907.11692
+- Paper de BERTweet: https://arxiv.org/abs/2005.10200

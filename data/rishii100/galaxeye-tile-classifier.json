@@ -48,6 +48,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Satellite Tile Land-Use Classification",
+      "dataset": "EuroSAT 7-Class Subset (64×64 RGB Tiles)",
+      "metric": "Holdout Accuracy",
+      "value": 95.71
+    }
+  ],
   "sources": []
 }

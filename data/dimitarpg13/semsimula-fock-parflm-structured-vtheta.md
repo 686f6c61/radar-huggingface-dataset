@@ -2,89 +2,96 @@
 
 ## Resumen
 
-El modelo `semsimula-fock-parflm-structured-vtheta` es una variante estructurada del Fock-PARFLM v2.1, un modelo de lenguaje conservador desarrollado por dimitarpg13 dentro del marco Semantic Simulation. Sustituye el potencial escalar MLP \(V_\theta\) por una mezcla de \(K=8\) pozos cuadráticos diagonales (SQ3), manteniendo el potencial pairwise MLP \(V_\phi\) y el mecanismo de registros Fock (16 registros con disciplina LIFO y canal inverso). Con 18,2 millones de parámetros, es un modelo no-transformer, libre de atención, con inferencia de memoria constante y gradientes analíticos para el componente \(V_\theta\). Entrenado exclusivamente en inglés sobre el dataset TinyStories, alcanza una perplexity de validación de 10.90 (SQ3, K=8). Su relevancia radica en explorar arquitecturas basadas en mecánica lagrangiana y energía, ofreciendo una alternativa interpretable y computacionalmente ligera a los transformers convencionales, aunque con un rendimiento inferior en tareas estándar de modelado de lenguaje. El checkpoint publicado incluye una corrección de una fuga causal arquitectónica detectada en una auditoría posterior a la publicación, lo que añade una capa de rigor metodológico al proyecto.
+semsimula-fock-parflm-structured-vtheta es un modelo de lenguaje de investigación desarrollado por dimitarpg13 dentro del marco Semantic Simulation (SPLM). No es un transformer: se trata de un modelo de lenguaje conservativo basado en mecánica lagrangiana, con un potencial escalar V_theta estructurado como una mezcla de 8 pozos cuadráticos diagonales (SQ3) y un potencial de pares V_phi implementado con MLP. Incorpora un mecanismo de registros de Fock (16 registros con disciplina de pila LIFO y canal inverso) que sustituye la atención por un enrutamiento disperso con memoria constante en inferencia.
+
+El modelo resuelve un problema de investigación concreto: explorar alternativas no-transformer, sin atención y con gradientes analíticos, donde el potencial escalar es legible directamente de los parámetros (centros atractores explícitos) en lugar de requerir extracción por descenso de gradiente. Está entrenado únicamente sobre TinyStories, con 18.194.420 parámetros totales y un contexto efectivo ligado a los 16 registros de Fock más la ventana de tokens procesada por paso de integración.
+
+Es relevante ahora por su transparencia metodológica: la model card documenta una auditoría causal que detectó y corrigió una fuga de información futura en el canal inverso de Fock (arquitectura con `prefix_causal_registers=True`), con verificación bit-exacta de que perturbar tokens posteriores a la posición t no altera los logits pasados (delta 0.0 en float64). El checkpoint publicado es la versión reentrenada sin fuga, con perplejidad de validación de 10.90 en TinyStories (SQ3, K=8).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fock-PARFLM v2.1 con \(V_\theta\) estructurado (SQ3: mezcla de 8 pozos cuadráticos diagonales) |
+| Arquitectura | FockMultiXiPARFLM: modelo de lenguaje conservativo no-transformer, sin atencion, con potencial escalar estructurado (mezcla de 8 pozos cuadraticos diagonales, SQ3), potencial de pares MLP y registros de Fock |
 | Parametros totales | 18.194.420 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en precisión completa, probablemente fp32) |
-| Idiomas soportados | inglés |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (formato no especificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana definida por 16 registros de Fock y pasos de integracion; no se declara un valor en tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | no disponible (repo PyTorch, 0.4 GB; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia SPLM (Semantic Simulation Language Models), que se basa en principios de mecánica lagrangiana y energía. En lugar de atención, utiliza un campo de fuerza derivado de dos potenciales: un potencial escalar \(V_\theta\) (aquí una mezcla de pozos cuadráticos diagonales) y un potencial pairwise \(V_\phi\) (una MLP). Adicionalmente, incorpora un mecanismo de registros Fock: 16 partículas virtuales con puertas de creación estructuradas Q/K/V, disciplina de pila LIFO y un canal inverso opcional (que fue corregido para eliminar una fuga causal). La arquitectura es attention-free y promete inferencia con memoria constante. El entrenamiento se realizó sobre TinyStories (roneneldan/TinyStories), minimizando cross-entropy, sin RLHF ni DPO. El autor reporta una corrección post-publicación de una fuga causal en el canal inverso, que fue verificada con sondas bit-exactas y re-entrenamiento del modelo; el checkpoint actual incluye esta corrección (`prefix_causal_registers=True`). No se proporcionan detalles sobre el número de tokens ni la composición exacta del dataset de entrenamiento.
+La arquitectura sustituye la auto-atención por un esquema de registros de Fock: 16 registros con disciplina LIFO, un canal inverso y enrutamiento disperso, lo que produce memoria constante durante la inferencia. La dinámica del modelo se formula como un sistema conservativo con potencial escalar V_theta y potencial de pares V_phi. En esta variante SQ3, V_theta se reemplaza por una mezcla de K=8 pozos cuadráticos diagonales, lo que permite calcular la fuerza del potencial escalar de forma analítica, sin `torch.autograd.grad` y eliminando el grafo de segundo orden para ese componente. Los centros atractores mu_k(xi) son legibles directamente de los parámetros. El paisaje de V_theta resultante es el más comprimido de las tres arquitecturas de la familia (media 0.017, rango 16.0), ya que V_phi y los registros de Fock asumen la mayor parte del presupuesto de fuerza.
+
+El entrenamiento se realizó sobre el dataset roneneldan/TinyStories durante 16.000 pasos, con checkpoints en 4k, 8k, 12k y 16k. La versión publicada incorpora la corrección de fuga causal (`prefix_causal_registers=True`): una auditoría posterior al entrenamiento detectó que el canal inverso mezclaba el contenido de cada token en un estado de registro global compartido por todas las posiciones del mismo paso de integración, filtrando información de tokens futuros hacia predicciones pasadas. El reentrenamiento con la corrección cuesta +0.54 PPL respecto a la arquitectura con fuga (10.36 PPL), un impuesto modesto comparado con el +3.51 nats observado en la variante a escala OpenWebText. La sonda de perturbación futura es bit-exacta (0.0 de cambio en logits pasados en float64) en los pasos 8.000 y 16.000, y la sonda arquitectónica determinista `eval_max_delta` es 0.0 en los cuatro checkpoints. No se documentan en la información disponible fases de RLHF, DPO ni composición detallada del corpus más allá de TinyStories.
 
 ## Capacidades
 
-- Generación de texto en inglés, con modelado de lenguaje autorregresivo.
-- Inferencia sin atención, lo que reduce el coste computacional y la memoria durante el despliegue.
-- Gradientes analíticos para el potencial \(V_\theta\), eliminando la necesidad de autograd para ese componente.
-- Interpretabilidad estructural: los centros atractores semánticos \(\mu_k(\xi)\) son legibles directamente desde los parámetros del modelo.
-- Memoria constante durante la inferencia, gracias al mecanismo de registros Fock.
-- Diseño basado en energía, lo que permite análisis de la dinámica interna mediante conceptos de mecánica lagrangiana.
-- No soporta tool calling, agentes, visión ni capacidades multimodales.
+- Generación de texto en inglés, orientada a narrativa simple y vocabulario infantil (dominio TinyStories).
+- Modelado de lenguaje causal con predicción autorregresiva token a token.
+- Inferencia con memoria constante: el estado no crece con la longitud de la secuencia, gracias a los 16 registros de Fock y al enrutamiento disperso.
+- Gradientes analíticos para el potencial escalar, lo que permite inspeccionar fuerzas y atractores sin diferenciación automática.
+- Interpretabilidad estructural: los 8 centros atractores semánticos son legibles directamente de los pesos.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think).
+- Capacidad multilingüe: no disponible; solo se declara inglés.
+- No se declara soporte de cuantización ni de formatos de despliegue estándar (GGUF, etc.).
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas a transformers: el modelo sirve como banco de pruebas para estudiar modelos basados en energía y su viabilidad en NLP.
-- Análisis de representaciones internas: los atractores explícitos y los potenciales permiten inspeccionar cómo se organiza el espacio semántico.
-- Experimentos de eficiencia computacional: su inferencia con memoria constante lo hace adecuado para estudiar el trade-off entre rendimiento y consumo de recursos.
-- Educación y divulgación: su tamaño reducido y su diseño interpretable lo convierten en un ejemplo didáctico de modelos no-transformer.
-- Validación de correcciones arquitectónicas: el proceso de detección y corrección de la fuga causal ofrece un caso de estudio para auditorías de causalidad en modelos generativos.
-- Comparación con modelos baseline: permite evaluar el impacto de la estructura del potencial en la perplexity frente a variantes con MLP.
+- Investigación en arquitecturas no-transformer: sirve como referencia reproducible para estudiar dinámicas conservativas, registros de Fock y enrutamiento disperso frente a atención, con checkpoints en cuatro puntos de entrenamiento y una auditoría causal documentada.
+- Estudio de interpretabilidad mecanicista: al ser los centros atractores mu_k legibles directamente de los parámetros, se pueden analizar qué regiones semánticas captura cada pozo sin técnicas de extracción por gradiente.
+- Experimentos de eficiencia en inferencia: la memoria constante permite procesar secuencias largas en dispositivos con VRAM limitada, útil para comparar curvas de coste frente a transformers de tamaño similar.
+- Validación de metodologías de auditoría causal: el par de modelos con y sin fuga (10.36 vs 10.90 PPL) constituye un caso controlado para probar herramientas de detección de leakage en arquitecturas con estado compartido.
+- Generación de cuentos sintéticos para aumento de datos: entrenado en TinyStories, puede producir narrativas simples en inglés para pipelines de datos sintéticos de bajo coste, siempre con revisión posterior.
+- Docencia y divulgación: ejemplo didáctico de modelo de lenguaje formulado como sistema físico (lagrangiano, potencial escalar, geodésicas riemannianas) con métricas verificables y código PyTorch.
 
 ## Benchmarks y rendimiento
 
-El único resultado oficial del model-index es la perplexity de validación en TinyStories. El autor declara además valores comparativos en la model card, que se indican como no verificados.
+| Benchmark | Metrica | Valor | Verificado |
+|---|---|---|---|
+| TinyStories (validation) | Perplejidad (SQ3, K=8) | 10.90 | No (declarado por el autor) |
+| TinyStories (validation) | Perplejidad, variante MLP de referencia | 9.70 | No (declarado por el autor) |
+| TinyStories (validation) | Perplejidad, arquitectura con fuga (misma semilla, 16k pasos) | 10.36 | No (declarado por el autor) |
 
-| Modelo | Perplexity (TinyStories validación) | Fuente |
-|---|---|---|
-| semsimula-fock-parflm-structured-vtheta | 10.90 (SQ3, K=8) | model-index (no verificado) |
-| Fock-PARFLM v2.1 (MLP \(V_\theta\)) | 9.70 | declarado por el autor en la model card |
-| Fock-PARFLM v2.1 (versión leaky) | 10.36 | declarado por el autor en la model card |
-
-No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
+La brecha entre la variante estructurada y la línea base MLP honesta es de 1.20 PPL (12.4% de entropía cruzada excedente). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~72 MB en fp32 (18,2 M parámetros × 4 bytes), más overhead de activaciones; cabe en cualquier GPU con más de 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna (incluso integradas) o CPU; no requiere hardware especializado.
-- Cabe en GPUs de consumo como RTX 3060, RTX 4090, etc., con margen amplio.
-- Opciones de despliegue: al ser un modelo PyTorch, puede ejecutarse con Hugging Face Transformers (si se adapta), o directamente con PyTorch. No se mencionan soportes para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles, pero por su tamaño y ausencia de atención se espera una inferencia muy rápida en hardware modesto.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 18,2 millones de parámetros, los pesos en fp32 ocupan aproximadamente 73 MB y en fp16 unos 36 MB; el resto del consumo depende del estado de los 16 registros de Fock y del grafo de integración.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre debería bastar para inferencia en fp32; no se documentan requisitos específicos.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna (RTX 3060 en adelante), aunque el dato no está confirmado por el autor.
+- Opciones de despliegue: solo se declara PyTorch como librería. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; al ser una arquitectura no-transformer, es improbable que esos motores la soporten sin adaptación.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Dentro de la familia SPLM, se pueden comparar las variantes que comparten dataset y objetivo. Los datos de la tabla provienen de la model card y de la página del modelo Fock-PARFLM v2.1.
+| Modelo | Parametros | Contexto | Perplejidad TinyStories | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| semsimula-fock-parflm-structured-vtheta (SQ3) | 18.194.420 | no disponible | 10.90 | cc-by-4.0 | Hugging Face |
+| semsimula-fock-parflm (MLP V_theta) | 17.407.980 | no disponible | 9.70 | no disponible en la informacion | Hugging Face |
+| semsimula-parflm | no disponible | no disponible | no disponible (brecha de 0.17 PPL frente a su linea base) | no disponible en la informacion | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Perplexity (TinyStories) | Licencia |
-|---|---|---|---|---|
-| semsimula-fock-parflm-structured-vtheta | 18,2 M | no disponible | 10.90 | CC-BY-4.0 |
-| semsimula-fock-parflm (MLP \(V_\theta\)) | 17,4 M (según card) | no disponible | 9.30 (según búsqueda web) | CC-BY-4.0 |
-| semsimula-parflm-multixi | no disponible | no disponible | no disponible | CC-BY-4.0 |
-
-No se dispone de comparativas con modelos externos de tamaño similar (p. ej., GPT-2 small) por falta de datos públicos.
+Las tres variantes pertenecen a la misma familia SPLM y comparten el mecanismo de registros de Fock; la comparativa se limita a perplejidad en TinyStories. No se dispone de datos para comparar con transformers de tamaño equivalente en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en TinyStories, un dataset de historias simples para niños; su vocabulario y dominio son muy limitados y no es adecuado para tareas generales de lenguaje.
-- La perplexity reportada (10.90) es alta en comparación con modelos convencionales del mismo tamaño, lo que indica una capacidad de modelado limitada.
-- El modelo es experimental y no está optimizado para producción; no se recomienda su uso en aplicaciones comerciales sin una evaluación exhaustiva.
-- Riesgo de alucinación y sesgos inherentes a los datos de entrenamiento (historias infantiles), que pueden reflejar estereotipos o contenido simplificado.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero la falta de documentación sobre el pipeline de entrenamiento y la ausencia de benchmarks estándar dificultan su adopción en entornos serios.
-- La corrección de la fuga causal, aunque verificada, introduce una pequeña penalización en perplexity (+0.54 PPL) que debe tenerse en cuenta al comparar con versiones anteriores.
+- Modelo de investigación: entrenado exclusivamente en TinyStories, con vocabulario y estructuras narrativas muy limitadas; no es adecuado para producción general.
+- Solo inglés declarado; no hay evidencia de capacidades multilingües.
+- Riesgo alto de alucinación y de generar texto incoherente fuera del dominio de cuentos infantiles.
+- Historial de fuga causal: la arquitectura original filtraba información futura en el canal inverso; el checkpoint publicado está corregido y verificado, pero variantes derivadas o forks podrían no estarlo.
+- La perplejidad declarada (10.90) no está verificada de forma independiente (`verified: false`).
+- No se documentan sesgos específicos, pero el corpus TinyStories condiciona fuertemente el estilo y el contenido generado.
+- Licencia CC BY 4.0: permite uso comercial con atribución, sin garantías; conviene revisar los términos exactos antes de integrarlo en un producto.
+- No hay soporte documentado de cuantización, tool calling ni motores de inferencia estándar, lo que complica el despliegue en infraestructura convencional.
+- La longitud de contexto efectiva no está cuantificada en tokens, lo que dificulta planificar casos de uso con entradas largas.
 
 ## Enlaces
 
-- [Hugging Face: dimitarpg13/semsimula-fock-parflm-structured-vtheta](https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta)
-- [Repositorio del paper (GitHub): semsimula-paper](https://github.com/dimitarpg13/semsimula-paper)
-- [Nota de auditoría de la fuga causal (GitHub)](https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Fock-PARFLM_Causal_Leak_Audit_Results.md)
-- [DOI del marco Semantic Simulation](https://doi.org/10.5281/zenodo.19712427)
-- [Modelo base Fock-PARFLM v2.1 (Hugging Face)](https://huggingface.co/dimitarpg13/semsimula-fock-parflm)
+- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta
+- Variante MLP de referencia: https://huggingface.co/dimitarpg13/semsimula-fock-parflm
+- Auditoría de fuga causal (nota companion): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Fock-PARFLM_Causal_Leak_Audit_Results.md
+- Verificación de la corrección en este repositorio: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta/blob/main/causal_leak_fix_verification.md
+- Marco Semantic Simulation (DOI): https://doi.org/10.5281/zenodo.19712427
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

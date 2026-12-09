@@ -64,6 +64,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Edit F0.5",
+      "value": 0.7176
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Clean Over-Edit Rate",
+      "value": 0.0667
+    },
+    {
+      "task": "66-Pair European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "66-Pair chrF++",
+      "value": 61.81
+    }
+  ],
   "sources": []
 }

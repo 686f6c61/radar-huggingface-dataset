@@ -2,47 +2,50 @@
 
 ## Resumen
 
-EpHod es un modelo de ensamblaje diseñado para predecir el pH óptimo catalítico (`pHopt`) de enzimas a partir de su secuencia de aminoácidos. Desarrollado por OneScience-Group, combina un modelo de lenguaje de proteínas (ESM-1v) con dos ramas de predicción: una red neuronal de atención ligera residual (RLATtr) y un modelo de regresión de vectores de soporte (SVR). El resultado final es la media aritmética de las predicciones de ambas ramas.
+EpHod es un modelo de predicción del pH óptimo catalítico (`pHopt`) de enzimas a partir de su secuencia de aminoácidos. Lo desarrolla el grupo OneScience y se distribuye bajo licencia MIT. No es un modelo generativo de lenguaje: es un sistema de regresión especializado en bioquímica que combina un codificador proteico preentrenado (ESM-1v, 650 M de parámetros) con dos cabezas de predicción independientes, una red neuronal con atención residual ligera (RLATtr) y una regresión de vectores de soporte (SVR), cuyas salidas se promedian en un ensemble.
 
-El modelo está pensado para aplicaciones en biocatálisis, ingeniería de proteínas y biotecnología industrial, donde conocer el pH óptimo de una enzima es crítico para optimizar procesos. EpHod se basa en un pipeline que primero codifica la secuencia de aminoácidos en representaciones de proteínas de 1280 dimensiones mediante ESM-1v, y luego utiliza RLATtr y SVR para generar las predicciones. La arquitectura es ligera en comparación con modelos generativos de lenguaje, con un componente principal de aproximadamente 650 millones de parámetros (ESM-1v). El contexto de entrada está limitado a 1022 residuos, truncándose las secuencias más largas.
+El problema que resuelve es relevante en ingeniería de proteínas y biología sintética: determinar experimentalmente el pH óptimo de una enzima es costoso y lento, y disponer de una estimación computacional acelera el cribado de candidatos enzimaáticos para procesos industriales (biocatálisis, detergentes, alimentación, farmacia). EpHod aprovecha representaciones de proteínas de ESM-1v para transferir conocimiento de un corpus masivo de secuencias a la tarea concreta de regresión de pH.
+
+Técnicamente, el modelo se apoya en un transformer proteico (ESM-1v) que genera representaciones de 1280 dimensiones por residuo, sobre las que operan las dos ramas de predicción. La rama RLATtr se preentrenó con aproximadamente 1,9 millones de proteínas etiquetadas con pH ambiental óptimo (`pHenv`) y después se afinó con 9855 enzimas etiquetadas con `pHopt`. El repositorio ocupa 8,2 GB e incluye los pesos necesarios para inferencia.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Ensemble de ESM-1v (transformer de proteínas) + RLATtr (red de atención residual) + SVR |
-| Parámetros totales | ESM-1v: ~650 millones; RLATtr y SVR: no disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1022 residuos (secuencias más largas se truncan) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (secuencias de proteínas) |
+| Arquitectura | Ensemble: codificador ESM-1v (transformer proteico) + red de atención residual ligera (RLATtr) + regresión de vectores de soporte (SVR) |
+| Parámetros totales | ESM-1v: aproximadamente 650 M; RLATtr y SVR: no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1022 residuos (las secuencias más largas se truncan) |
+| Tipos de cuantización | no disponible (pesos PyTorch en coma flotante; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | en (etiqueta de idioma del repositorio; la entrada real son secuencias de aminoácidos) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt), pickle (.pkl) |
+| Formato de pesos | PyTorch (`.pt` para ESM-1v y RLATtr, `.pkl` para el modelo SVR y estadísticas de normalización) |
 
 ## Arquitectura y entrenamiento
 
-EpHod no es un modelo generativo, sino un sistema de regresión en ensamblaje. La primera etapa utiliza ESM-1v, un transformer de lenguaje de proteínas preentrenado, para codificar la secuencia de aminoácidos en representaciones a nivel de residuo de 1280 dimensiones. Estas representaciones alimentan dos ramas independientes: RLATtr, una red neuronal de atención ligera con conexiones residuales que predice `pHopt` y puede producir pesos de atención y una representación de 2560 dimensiones; y SVR, un modelo de regresión de vectores de soporte que opera sobre representaciones ESM-1v agrupadas y estandarizadas. La predicción final del ensamblaje es la media aritmética de las salidas de RLATtr y SVR.
+EpHod es un pipeline de tres etapas. Primero, ESM-1v (`esm1v_t33_650M_UR90S_1.pt`) codifica la secuencia de aminoácidos en representaciones a nivel de residuo de 1280 dimensiones. Sobre esas representaciones actúan dos ramas: RLATtr, una red neuronal con atención residual ligera que predice `pHopt` y puede emitir opcionalmente pesos de atención por residuo y una representación proteica final de 2560 dimensiones; y SVR, que opera sobre representaciones ESM-1v agregadas (pooled) y estandarizadas. La predicción final es la media aritmética de ambas ramas.
 
-La rama RLATtr fue preentrenada en aproximadamente 1,9 millones de proteínas etiquetadas con su pH ambiental óptimo (`pHenv`) y posteriormente ajustada finamente en 9.855 enzimas con pH catalítico óptimo (`pHopt`). El pipeline de inferencia utiliza un tamaño de lote fijo de 1 para evitar sesgos relacionados con el agrupamiento. Las secuencias de entrada de más de 1022 residuos se truncan antes de la codificación.
+El entrenamiento de RLATtr se realizó en dos fases: un preentrenamiento con aproximadamente 1,9 millones de proteínas etiquetadas con pH ambiental óptimo (`pHenv`), seguido de un ajuste fino sobre 9855 enzimas con pH catalítico óptimo (`pHopt`). No se documentan en la información disponible detalles sobre composición exacta del dataset, uso de RLHF/DPO (no aplica a una tarea de regresión) ni innovaciones como decodificación especulativa o atención lineal. La entrada se trunca a 1022 residuos y el punto de entrada de inferencia usa tamaño de lote fijo de 1 para evitar sesgos asociados al pooling.
 
 ## Capacidades
 
-- Predicción del pH óptimo catalítico (`pHopt`) de enzimas a partir de secuencias de aminoácidos.
-- Salida de dos predicciones independientes (RLATtr y SVR) más una predicción de ensamblaje.
-- Generación opcional de pesos de atención a nivel de residuo mediante RLATtr, útil para interpretabilidad.
-- Extracción opcional de representaciones de proteínas de 2560 dimensiones (EpHod protein representation).
-- Procesamiento de múltiples secuencias de entrada en formato FASTA para comparación de candidatos.
-- Sin soporte de tool calling, agentes, razonamiento multi-paso ni generación de texto; es un modelo de regresión especializado.
+- Predicción de regresión del pH óptimo catalítico (`pHopt`) de enzimas a partir de secuencia de aminoácidos.
+- Cribado comparativo de candidatos enzimáticos según su pH óptimo predicho.
+- Extracción opcional de pesos de atención a nivel de residuo de la rama RLATtr (análisis de interpretabilidad).
+- Extracción opcional de una representación proteica de 2560 dimensiones generada por RLATtr.
+- Salida desglosada por rama (`RLATtr`, `SVR`, `Ensemble`) para inspección de la variabilidad entre componentes.
+- Ejecución en CPU y en aceleradores soportados por PyTorch (GPU o DCU de SCNet), con GPU recomendada para la inferencia de ESM-1v.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso; es un modelo de regresión de dominio específico.
 
 ## Casos de uso
 
-- Predicción de pH óptimo de enzimas en biocatálisis: los investigadores pueden pasar una secuencia FASTA y obtener el `pHopt` estimado para seleccionar condiciones de reacción adecuadas.
-- Screening de variantes enzimáticas: comparar varias secuencias candidatas de una misma enzima para identificar cuál presenta un pH óptimo más cercano al deseado en un proceso industrial.
-- Análisis de interpretabilidad: activar `--save_attention_weights 1` para examinar qué residuos de la secuencia influyen más en la predicción, lo que ayuda a entender los determinantes estructurales del pH óptimo.
-- Extracción de representaciones: usar la salida de 2560 dimensiones de RLATtr como características para entrenar modelos posteriores de ingeniería de proteínas o clasificación funcional.
-- Diseño racional de enzimas: combinar las predicciones de EpHod con técnicas de mutagénesis dirigida para optimizar enzimas hacia un pH óptimo concreto.
-- Integración en pipelines de biotecnología: automatizar la caracterización de enzimas en flujos de trabajo de descubrimiento de biocatalizadores, donde el pH óptimo es un parámetro clave.
-- Docencia e investigación en bioinformática: servir como ejemplo práctico de modelo de ensamblaje que combina aprendizaje profundo y regresión clásica en un dominio biológico.
+- Cribado de enzimas industriales: dada una biblioteca de secuencias candidatas, EpHod predice el pH óptimo de cada una y permite priorizar aquellas compatibles con las condiciones del proceso (por ejemplo, pH alcalino en detergentes), reduciendo el número de ensayos húmedos.
+- Ingeniería de proteínas dirigida: al evaluar variantes de una enzima con mutaciones puntuales, el modelo estima si el cambio desplaza el pH óptimo, lo que ayuda a seleccionar mutaciones antes de la validación experimental.
+- Anotación funcional de genomas y metagenomas: para enzimas putativas sin caracterizar, la predicción de `pHopt` aporta una pista funcional sobre el nicho ambiental del organismo de origen.
+- Análisis de atención para interpretabilidad: activando `--save_attention_weights 1`, se obtienen pesos por residuo que permiten inspeccionar qué regiones de la secuencia influyen en la predicción, útil en estudios de mecanismo catalítico.
+- Generación de features para modelos posteriores: con `--save_embeddings 1`, la representación de 2560 dimensiones puede alimentar clasificadores o regresores aguas abajo (por ejemplo, predicción de estabilidad térmica o de especificidad de sustrato).
+- Priorización en pipelines de bioprospección: integrado como paso computacional previo al clonaje y expresión, filtra candidatos con pH óptimo incompatible con el tampón o el reactor previsto.
+- Docencia y prototipado en bioinformática: al ejecutarse en CPU (aunque más lento) y distribuirse con licencia MIT, sirve para demostrar pipelines de aprendizaje profundo aplicado a proteínas sin infraestructura de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -50,29 +53,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda GPU o acelerador DCU para la inferencia de ESM-1v; la ejecución en CPU es posible pero significativamente más lenta.
-- ESM-1v contiene aproximadamente 650 millones de parámetros, por lo que el consumo de memoria depende de la longitud de la secuencia de entrada.
-- No se especifica la VRAM mínima; si la memoria del dispositivo es insuficiente, se debe reducir la longitud de la secuencia o procesar las secuencias individualmente.
-- El despliegue se realiza mediante el script `scripts/inference.py` en Python con PyTorch; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- El tamaño del repositorio es de 8,2 GB, que incluye los pesos de ESM-1v, RLATtr y el modelo SVR.
+- VRAM estimada: no disponible de forma numérica; el consumo depende de la longitud de secuencia. La model card indica que, si la memoria del dispositivo es insuficiente, se reduzca la longitud de entrada o se procesen las secuencias individualmente.
+- ESM-1v contiene aproximadamente 650 M de parámetros, lo que domina el coste de inferencia; RLATtr y SVR añaden una carga comparativamente menor.
+- GPU recomendada: cualquier acelerador soportado por PyTorch; se recomienda GPU o DCU de SCNet para la inferencia de ESM-1v. No se especifican modelos concretos (A100, H100, RTX 4090) en la documentación disponible.
+- CPU: soportada, pero significativamente más lenta.
+- Despliegue: script propio `scripts/inference.py` sobre el paquete `onescience[bio-gpu]` o `onescience[bio-dcu]`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
+- Latencia y throughput: no disponibles. El punto de entrada usa lote fijo de 1, lo que limita el throughput y evita sesgos de pooling.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos sobre modelos comparables en la información disponible. EpHod es un modelo especializado en predicción de pH óptimo de enzimas, por lo que su comparación directa con modelos de lenguaje generales no es significativa.
+| Modelo | Tipo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| EpHod | Ensemble ESM-1v + RLATtr + SVR | ESM-1v ~650 M | 1022 residuos | Regresión de pH óptimo enzimático | MIT | Hugging Face (OneScience-Group/EpHod) |
+| ESM-1v (base) | Transformer proteico | ~650 M | 1022 residuos | Representaciones y mutaciones de proteínas | MIT | fair-esm |
+| Otros predictores de pH enzimático | no disponible | no disponible | no disponible | Regresión de pH óptimo | no disponible | no disponible |
+
+No se dispone en la información proporcionada de datos comparativos de rendimiento frente a alternativas específicas de predicción de pH óptimo; la comparación se limita a la naturaleza arquitectónica.
 
 ## Limitaciones y advertencias
 
-- Las secuencias de más de 1022 residuos se truncan, lo que puede perder información relevante en enzimas grandes.
-- El pipeline utiliza un tamaño de lote fijo de 1, lo que limita el rendimiento en procesamiento por lotes y puede resultar lento para conjuntos de datos extensos.
-- La precisión de la predicción depende de la calidad de las representaciones de ESM-1v y del ajuste fino de RLATtr; no se han publicado métricas de error en la información proporcionada.
-- El modelo está diseñado exclusivamente para enzimas y predicción de pH óptimo; no es aplicable a otras tareas de biología o lenguaje natural.
-- No se mencionan sesgos conocidos, pero al estar basado en ESM-1v, puede heredar sesgos del conjunto de datos de proteínas utilizado en su preentrenamiento.
-- La licencia MIT permite uso comercial, pero se debe verificar la procedencia de los pesos de ESM-1v, que tienen su propia licencia de Facebook AI Research (no especificada aquí).
+- Entrada truncada a 1022 residuos: las enzimas más largas pierden información de la cola de la secuencia, lo que puede sesgar la predicción.
+- Lote fijo de 1 en el punto de entrada de inferencia: evita sesgos de pooling pero impide procesar lotes grandes, con impacto en el throughput.
+- Modelo de regresión de dominio específico: no genera texto ni admite instrucciones; cualquier uso fuera de la predicción de pH o extracción de representaciones carece de sentido.
+- Riesgo de extrapolación: al ser un modelo entrenado con 9855 enzimas etiquetadas con `pHopt`, su fiabilidad fuera de la distribución de familias proteicas representadas en el entrenamiento no está garantizada.
+- Sesgos del corpus de entrenamiento: la composición del dataset (organismos, familias enzimáticas, rangos de pH) puede introducir sesgos sistemáticos no documentados en la información disponible.
+- Idiomas: la etiqueta de idioma es `en`, pero la entrada real son secuencias de aminoácidos; no hay capacidades multilingües en el sentido de NLP.
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las licencias de los pesos de ESM-1v descargados desde el repositorio de fair-esm y de los datos de entrenamiento publicados en Zenodo.
+- Requiere descargar y colocar manualmente tres artefactos (pesos ESM-1v, pesos RLATtr y modelo SVR con estadísticas de normalización); una configuración incorrecta de rutas provoca fallos de inferencia.
+- No se documentan métricas de calibración ni intervalos de confianza; la predicción puntual debe tratarse como estimación orientativa, no como valor experimental.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OneScience-Group/EpHod
-- Artículo científico: https://doi.org/10.1038/s42256-025-01026-6
-- Datos y pesos de RLATtr en Zenodo: https://doi.org/10.5281/zenodo.14252615
-- Checkpoint de ESM-1v: https://dl.fbaipublicfiles.com/fair-esm/models/esm1v_t33_650M_UR90S_1.pt
-- Organización OneScience en Hugging Face: https://huggingface.co/OneScience-Group/models
+- Artículo: Machine learning prediction of enzyme optimum pH: https://doi.org/10.1038/s42256-025-01026-6
+- Pesos RLATtr y datos de entrenamiento (Zenodo): https://doi.org/10.5281/zenodo.14252615
+- Checkpoint ESM-1v: https://dl.fbaipublicfiles.com/fair-esm/models/esm1v_t33_650M_UR90S_1.pt
+- Entorno OneCode para AI4S: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

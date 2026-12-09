@@ -2,80 +2,92 @@
 
 ## Resumen
 
-zia-ai-assistant-e4b-i1-GGUF es una cuantizacion en formato GGUF del modelo zia-ai-assistant-e4b, publicado por el usuario mradermacher en Hugging Face. El modelo base procede de Ziaullah102 y, por el nombre y los tags del repositorio, se presenta como un asistente conversacional. El repositorio contiene unicamente los pesos cuantizados generados con el metodo imatrix (importancia ponderada), no el modelo original.
+zia-ai-assistant-e4b-i1-GGUF es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo Ziaullah102/zia-ai-assistant-e4b, un asistente conversacional afinado para urdu y roman-urdu (urdu escrito con alfabeto latino) con soporte de inglés. El modelo base emplea una arquitectura de la familia Gemma 4 (etiquetada como `gemma4` en los tags) y cuenta con aproximadamente 7.518 millones de parámetros en formato safetensors, lo que lo sitúa en la categoría de modelos de ~7-8B.
 
-El dato verificable es el numero de parametros reportado en safetensors: 7.518.069.290, es decir, aproximadamente 7.500 millones de parametros. El sufijo "e4b" del nombre sugiere una variante de 4.000 millones de parametros activos, pero esta interpretacion no esta confirmada por ninguna fuente oficial, por lo que debe tratarse con cautela. El repositorio ocupa 43,7 GB, coherente con un conjunto amplio de cuantizaciones que van desde IQ1_S hasta Q6_K.
+La relevancia de esta ficha radica en que cubre un nicho poco atendido: asistentes conversacionales de calidad para urdu, un idioma con escasa representación en el ecosistema open source. Las cuantizaciones i1 (imatrix) de mradermacher permiten ejecutar el modelo en hardware de consumo, desde ~3,4 GB en IQ1_S hasta ~6,3 GB en Q6_K, facilitando su despliegue local con llama.cpp u Ollama.
 
-La relevancia de esta ficha es limitada: se trata de una publicacion reciente (creada el 6 de diciembre de 2026 segun los metadatos) sin descargas ni likes, sin model card detallada del modelo base y sin licencia declarada. La busqueda web no ha devuelto informacion tecnica sobre el modelo; el unico resultado encontrado trata sobre un robot domestico de Amazon y no guarda relacion con este modelo. Por tanto, muchos campos de esta ficha se marcan como no disponibles.
+El repositorio incluye además un archivo imatrix para generar cuantizaciones propias y, según la model card, el modelo es de tipo visión, con posibles archivos mmproj alojados en el repositorio estático complementario. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
-| Parametros totales | 7.518.069.290 (dato de safetensors) |
-| Parametros activos | no disponible (el sufijo "e4b" sugiere ~4.000 M activos, sin confirmar) |
+| Arquitectura | Transformer de la familia Gemma 4 (según tag `gemma4`); detalles no disponibles |
+| Parámetros totales | 7.518.069.290 (~7,5B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantización | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; además de cuantizaciones estáticas en repositorio separado |
+| Idiomas soportados | urdu (ur), roman-urdu, inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base zia-ai-assistant-e4b. Los metadatos de la cuantizacion indican `convert_type: hf`, lo que confirma que el punto de partida fue un checkpoint en formato Hugging Face, y `quantize_version: 2`, que corresponde al esquema de cuantizacion de llama.cpp. El proceso aplicado por mradermacher es una cuantizacion con matriz de importancia (imatrix), que calibra la perdida de precision por tensor en funcion de su relevancia para la perplejidad, lo que suele mejorar la calidad de las cuantizaciones de baja precision (Q2, IQ2, IQ3) frente a la cuantizacion uniforme.
+El modelo base Ziaullah102/zia-ai-assistant-e4b está etiquetado como `gemma4`, lo que indica que deriva de la familia Gemma 4 de Google, aunque la model card no detalla la arquitectura interna (número de capas, dimensiones ocultas, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa). Con 7.518 millones de parámetros, encaja en el rango típico de los modelos Gemma de tamaño medio.
 
-No hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas del modelo base. El tag `conversational` indica que fue ajustado para dialogo, pero no se especifica la metodologia de ajuste.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de afinado, ni si se emplearon técnicas de RLHF, DPO o SFT. Los tags indican un ajuste orientado a chat conversacional en urdu y roman-urdu. Las cuantizaciones de este repositorio se generaron con el método i1 (imatrix), que emplea una matriz de importancia para preservar mejor la calidad en tasas de bits bajas; el archivo imatrix está incluido en el repositorio para que otros puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` y el nombre del modelo apuntan a un uso como asistente de dialogo, aunque no se detallan capacidades concretas.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que el formato GGUF puede servirse mediante los endpoints de Hugging Face.
-- Razonamiento, codigo, matematicas, vision, audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking o etiquetas think: no disponible.
+- Generación de texto conversacional en urdu, roman-urdu e inglés.
+- Asistencia tipo chat multi-turno (tag `conversational`).
+- Procesamiento de visión: la model card indica explícitamente que es un modelo de visión, con posibles archivos mmproj en el repositorio estático.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües limitadas a urdu, roman-urdu e inglés según los metadatos.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-Dado que no se han publicado capacidades verificadas, los casos de uso son genericos para un modelo conversacional de ~7.500 millones de parametros en formato GGUF:
-
-- Asistente conversacional local: el modelo puede desplegarse con llama.cpp u Ollama en hardware de consumo para mantener dialogos multi-turno sin conexion a servicios en la nube, gracias a las cuantizaciones de baja precision incluidas en el repositorio.
-- Prototipado de chatbots: las variantes Q4_K_M e IQ4_XS permiten iterar rapidamente en un equipo de desarrollo con una sola GPU consumer, evaluando la calidad del modelo base antes de comprometerse con el original en safetensors.
-- Evaluacion comparativa de cuantizaciones: el amplio conjunto de 24 variantes (desde IQ1_S hasta Q6_K) permite medir la degradacion de calidad frente al coste de memoria, util para decidir que cuantizacion usar en produccion.
-- Despliegue en entornos con memoria limitada: las variantes IQ2 e IQ3 posibilitan ejecutar el modelo en equipos con poca VRAM o incluso en CPU, a costa de una perdida de calidad que debe validarse empiricamente.
-- Filtrado y generacion de texto en pipelines internos: con una licencia no confirmada, su uso en produccion requiere antes verificar los terminos del modelo base.
-- Investigacion sobre cuantizacion: el repositorio sirve como material para estudiar el efecto de imatrix en modelos de ~7.500 millones de parametros.
+- Asistencia conversacional en urdu para atención al cliente: el modelo puede mantener diálogos multi-turno en urdu y roman-urdu, adecuado para negocios con clientela pakistaní o diáspora que escribe en alfabeto latino.
+- Traducción y normalización urdu-roman urdu: útil para convertir texto entre ambos sistemas de escritura en flujos de moderación de contenido o preprocesamiento de datos.
+- Chatbot local en hardware de consumo: con cuantizaciones de 5,3-5,9 GB (Q4_K_S a Q5_K_M) puede ejecutarse en GPUs de 8 GB o en CPU con llama.cpp, ideal para prototipos sin infraestructura cloud.
+- Educación y tutoría en urdu: respuestas conversacionales en el idioma del estudiante, desplegable en entornos con conectividad limitada gracias a su tamaño reducido.
+- Procesamiento de documentos con componente visual: al ser un modelo de visión, puede emplearse para describir o responder preguntas sobre imágenes en contextos donde el usuario opera en urdu.
+- Investigación lingüística sobre urdu: generación de texto y variantes para estudios de corpus o evaluación de modelos de bajo recursos.
+- Integración en pipelines de CI/CD para generación de respuestas en aplicaciones multilingües: el formato GGUF permite servirlo con llama.cpp u Ollama dentro de contenedores ligeros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Como referencia orientativa para un modelo de ~7.500 millones de parametros: Q4_K_M ocupa aproximadamente 4,5-5 GB, Q5_K_M en torno a 5,5 GB, Q6_K cerca de 6,5 GB y las variantes IQ2/IQ3 entre 2,5 y 3,5 GB. Estas cifras son estimaciones basadas en el tamano del modelo, no datos publicados por el autor.
-- GPU recomendadas: una RTX 3060 de 12 GB o superior deberia acomodar las cuantizaciones Q4 y Q5 con contexto moderado; para contexto largo o Q6_K se recomienda 16 GB o mas (RTX 4080, RTX 4090, A100).
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas para cuantizaciones Q4 o inferiores; las variantes IQ1/IQ2 podrian ejecutarse incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (según cuantización): ~3,4 GB (IQ1_S) hasta ~6,3 GB (Q6_K); las cuantizaciones recomendadas Q4_K_M (~5,4 GB) y Q5_K_M (~5,9 GB) requieren GPUs de 8 GB o más para dejar margen al contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB con cuantizaciones Q4 o inferiores; en 6 GB solo con IQ3 o menores.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo Hugging Face. vLLM y TGI no soportan GGUF de forma nativa sin conversión.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma familia o tamano, ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| zia-ai-assistant-e4b (este) | ~7,5B | no disponible | urdu, roman-urdu, inglés | Apache 2.0 | GGUF, safetensors |
+| Gemma 2 9B | ~9B | 8K | multilingüe (no urdu específico) | Gemma license | safetensors, GGUF |
+| Qwen2.5 7B | ~7,6B | 128K | multilingüe (incluye urdu parcial) | Apache 2.0 | safetensors, GGUF |
+| Mistral 7B | ~7,2B | 32K | principalmente inglés | Apache 2.0 | safetensors, GGUF |
+
+Los datos de la comparativa para los modelos alternativos provienen de conocimiento general; la información proporcionada no incluye comparaciones directas ni benchmarks del modelo evaluado frente a ellos.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base zia-ai-assistant-e4b antes de cualquier despliegue en produccion.
-- Model card inexistente o minima: no hay informacion sobre datos de entrenamiento, sesgos, idiomas o limitaciones, lo que impide una evaluacion de riesgos rigurosa.
-- Riesgo de alucinacion: desconocido, pero inherente a cualquier modelo generativo de este tamano sin documentacion de evaluacion.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles.
-- Cuantizaciones agresivas: las variantes IQ1_S e IQ2 pueden degradar notablemente la coherencia y la fidelidad al modelo original; conviene validar con tareas propias antes de usarlas.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que los fallos hayan sido reportados y corregidos por la comunidad.
-- Origen del modelo base poco documentado: el autor Ziaullah102 no cuenta con informacion tecnica publica verificable en la busqueda realizada.
+- No se han publicado benchmarks, por lo que el rendimiento real frente a alternativas es desconocido.
+- El modelo está especializado en urdu y roman-urdu; su calidad en castellano u otros idiomas distintos del inglés es previsiblemente baja.
+- Riesgo de alucinación inherente a los modelos de ~7B afinados para chat, sin datos de evaluación que lo cuantifiquen.
+- Sesgos conocidos: no documentados; al entrenarse sobre datos de urdu, puede reflejar sesgos culturales o lingüísticos de ese corpus.
+- Longitud de contexto no disponible: limita la planificación de aplicaciones con documentos largos.
+- Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, IQ2_*) degradan notablemente la calidad; mradermacher las etiqueta como "for the desperate" o "very low quality".
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Ziaullah102/zia-ai-assistant-e4b antes de uso comercial, ya que hereda las restricciones de la familia Gemma si aplica.
+- El repositorio ocupa 111,7 GB por incluir todas las cuantizaciones; descargar solo el archivo GGUF deseado.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/zia-ai-assistant-e4b-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/zia-ai-assistant-e4b-i1-GGUF
 - Modelo base: https://huggingface.co/Ziaullah102/zia-ai-assistant-e4b
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/zia-ai-assistant-e4b-GGUF
+- Página de descargas del modelo: https://hf.tst.eu/model#zia-ai-assistant-e4b-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://nethype.de

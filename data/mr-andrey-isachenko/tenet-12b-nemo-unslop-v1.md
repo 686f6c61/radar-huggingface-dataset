@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Tenet-12B-Nemo-Unslop-v1 es un ajuste fino (fine-tune) del modelo Mistral-Nemo-Instruct-2407 de Mistral AI, desarrollado por el laboratorio independiente de una sola persona mr-andrey-isachenko. El modelo parte de los 12.247.782.400 parámetros del Nemo original y aplica una técnica propietaria denominada Lancet, que realiza una cirugía de subespacios en las representaciones internas para eliminar la dirección de rechazo (de-refusal) preservando la norma de las activaciones, seguida de un pase de GRPO (Group Relative Policy Optimization) con compuertas de recompensa orientado a reducir el llamado "slop" estilístico.
+Tenet-12B-Nemo-Unslop-v1 es un ajuste fino (fine-tune) del modelo mistralai/Mistral-Nemo-Instruct-2407 desarrollado por un laboratorio de investigación independiente de una sola persona (mr-andrey-isachenko, también bajo el alias tenet-lab). El modelo parte de la arquitectura transformer densa de Mistral Nemo, con 12.247.782.400 parámetros totales, y aplica una técnica propietaria denominada Lancet, descrita por el autor como una cirugía de subespacio bi-proyectada que preserva la norma, orientada a reducir rechazos excesivos (de-refusal) y a eliminar patrones de estilo redundante o moralizante (de-slop).
 
-El objetivo declarado es mitigar dos problemas típicos de los modelos alineados: los rechazos falsos positivos ante peticiones benignas y la deriva estilística hacia prosa recargada, preámbulos moralizantes y vocabulario formulaico. El autor afirma que la cirugía preserva el subespacio de razonamiento, código y razonamiento estructurado del modelo base, y publica el checkpoint en formato FP8 (E4M3) listo para proveedores, además de una escalera de cuantizaciones GGUF en un repositorio complementario.
+El problema que aborda es doble: por un lado, los rechazos falsos positivos ante peticiones benignas; por otro, la deriva estilística hacia prosa recargada y preámbulos moralizantes. Sobre esa base se aplica un pase de GRPO (optimización de preferencias por grupos) con puertas de recompensa ("gated unslop GRPO") que penaliza esos patrones solo donde la cirugía debilitó los circuitos de rechazo, con el objetivo declarado de reforzar razonamiento y código en lugar de degradarlos. El resultado se exporta como checkpoint FP8 (E4M3) listo para proveedores, sin código personalizado ni trust_remote_code.
 
-La relevancia actual del modelo reside en su enfoque de ingeniería: no requiere código personalizado ni `trust_remote_code`, se integra directamente en vLLM, OpenRouter, llama.cpp, Ollama, LM Studio y MLX, y viene acompañado de un ecosistema de herramientas (paquete `tenet-lab` en PyPI, notebook de Colab y un espacio de auditoría de FP8 y abliteración). La licencia es Apache 2.0, lo que facilita su uso comercial.
+Es relevante ahora porque se distribuye con licencia Apache 2.0, con cuantizaciones GGUF oficiales en un repositorio compañero y compatibilidad directa con vLLM, OpenRouter, llama.cpp, Ollama, LM Studio y MLX, lo que lo hace desplegable en infraestructura estándar sin adaptadores. Los idiomas declarados en la model card son inglés, chino y ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Mistral-Nemo-Instruct-2407) |
+| Arquitectura | Transformer denso (derivado de Mistral-Nemo-Instruct-2407) |
 | Parametros totales | 12.247.782.400 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Mistral-Nemo-Instruct-2407 soporta 128.000 tokens) |
-| Tipos de cuantizacion | FP8 (E4M3) en el checkpoint principal; GGUF en el repositorio complementario con IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0 |
-| Idiomas soportados | en, zh, ru (segun la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (FP8 E4M3) y GGUF |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | FP8 (E4M3) como checkpoint principal; GGUF oficiales con IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0 en repositorio companero |
+| Idiomas soportados | Ingles, chino y ruso (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (transformers) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Mistral-Nemo-Instruct-2407, con 12.247.782.400 parámetros. Sobre esa base, el autor aplica el motor de cirugía Lancet, descrito como una operación de subespacios bi-proyectada que preserva la norma: la dirección de rechazo se identifica tanto en la proyección de entrada (residual stream) como en la de salida (unembedding), se elimina de forma bidireccional y se restaura exactamente la norma residual, de modo que las magnitudes de activación y las distribuciones de tokens posteriores permanecen en la variedad (on-manifold). El autor insiste en que no se trata de una abliteración ingenua.
+El modelo es un fine-tune del transformer denso Mistral-Nemo-Instruct-2407, de 12.247.782.400 parámetros. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición completa del dataset. El proceso consta de dos fases declaradas: primero, una cirugía de subespacio mediante el motor Lancet, que identifica la dirección de rechazo tanto en la proyección de entrada (residual stream) como en la de salida (unembedding), elimina el componente de forma bidireccional y restaura exactamente la norma residual para mantener las magnitudes de activación y las distribuciones de tokens posteriores en la variedad original (on-manifold). Después, un pase de GRPO con puertas de recompensa que penaliza patrones de "slop" (prosa recargada, vocabulario tipo "tapestry", preámbulos moralizantes) únicamente en las regiones donde la cirugía debilitó los circuitos de rechazo.
 
-Tras la cirugía se ejecuta un pase de GRPO con compuertas (gated unslop GRPO): una optimización de preferencias por grupos cuyo reward penaliza patrones de slop (prosa recargada, vocabulario formulaico, preámbulos moralizantes) únicamente en las regiones donde la cirugía debilitó el circuito de rechazo, con el fin de reforzar en lugar de dañar el razonamiento y la capacidad de código del modelo base. El autor menciona tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset. El checkpoint final se exporta en FP8 (E4M3) sin código personalizado, sin `trust_remote_code` y sin `auto_map`.
+Los datasets citados en la model card son mr-andrey-isachenko/Tenet-Contrast-TriAnchor, mr-andrey-isachenko/Tenet-Unslop-Arena-Bench y mr-andrey-isachenko/Tenet-Incident-SQL-RLVR, lo que sugiere un componente de refuerzo orientado a SQL y a la evaluación de estilo. No se detalla la innovación de decodificación especulativa ni mecanismos de atención lineal. El checkpoint se exporta en FP8 (E4M3) sin código personalizado, sin trust_remote_code y sin auto_map, y el autor advierte que los cuantizadores uniformes de terceros comprimen de forma homogénea las puertas del router y degradan la ortogonalidad del subespacio Lancet, por lo que recomienda las cuantizaciones GGUF oficiales protegidas por CKA.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento estructurado y preservación de JSON (el autor destaca que la cirugía mantiene intacto el razonamiento y el JSON).
-- Capacidades de código y SQL (dataset Tenet-Incident-SQL-RLVR).
-- Soporte de tool calling y function calling (etiquetas agentic y tool-use).
-- Uso agéntico y razonamiento multi-paso.
-- Capacidades multilingües en inglés, chino y ruso.
-- Reducción de rechazos falsos positivos ante peticiones benignas (de-refusal quirúrgico).
-- Reducción de slop estilístico: prosa recargada, vocabulario formulaico y preámbulos moralizantes.
-- No se menciona visión, audio ni modo de pensamiento explícito en la información disponible.
+- Generación de texto conversacional multi-turno en inglés, chino y ruso.
+- Razonamiento estructurado y análisis, con preservación declarada del subespacio de anclaje del modelo base.
+- Generación de código y tareas de tipo agentic y tool-use, según las etiquetas del repositorio.
+- Soporte de tool calling / function calling (etiqueta "tool-use").
+- Capacidades de agente y razonamiento multi-paso (etiqueta "agentic").
+- Reducción de rechazos falsos positivos ante peticiones benignas, mediante la cirugía Lancet.
+- Estilo de salida sin "slop": sin preámbulos moralizantes ni prosa recargada, con una tasa declarada de slop y rechazo de 0 en EQ-Bench Creative Writing & Slop.
+- Compatibilidad con vLLM, OpenRouter, llama.cpp, Ollama, LM Studio y MLX.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido con etiquetas think.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo heredado del base Mistral-Nemo y, gracias a la mitigación de rechazos falsos positivos, responde a consultas benignas que otros modelos alineados rechazarían por precaución excesiva.
-- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para tareas de generación y revisión de código, con la ventaja de que el checkpoint FP8 se despliega directamente en vLLM sin código personalizado.
-- Asistentes agénticos con razonamiento multi-paso: el modelo está etiquetado como agentic y tool-use, por lo que encaja en orquestadores de agentes que requieren llamadas a funciones y planificación secuencial.
-- Generación de JSON estructurado: el autor afirma que la cirugía Lancet preserva el JSON intacto, lo que lo hace adecuado para extracción de datos, rellenado de formularios y APIs que exigen salidas estructuradas.
-- Escritura creativa y de ficción: el benchmark EQ-Bench Creative Writing & Slop reporta una tasa de slop y rechazo de 0, lo que lo hace útil para generación literaria sin prosa formulaica ni preámbulos moralizantes.
-- Consultas SQL y análisis de incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere un ajuste específico para generar y depurar consultas SQL en contextos de análisis operativo.
-- Despliegue en hardware de consumo: la escalera GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0) permite ejecutarlo en llama.cpp, Ollama y LM Studio en equipos con VRAM limitada.
-- Investigación sobre alineación y abliteración: el espacio de auditoría FP8 y abliteración y el paquete `tenet-lab` permiten reproducir y auditar la cirugía de subespacios.
+- Asistente conversacional de atención al cliente: el modelo gestiona diálogos multi-turno en inglés, chino y ruso, y su reducción de rechazos falsos positivos evita que peticiones legítimas de soporte se bloqueen con respuestas evasivas.
+- Generación de código en producción: las etiquetas de coding y tool-use permiten integrarlo en pipelines de CI/CD como generador de parches o de tests, con salida en FP8 servida por vLLM.
+- Agentes automatizados con llamadas a herramientas: el soporte declarado de tool calling y de razonamiento multi-paso lo hace apto para orquestadores que encadenan APIs, consultas a bases de datos y acciones sobre sistemas.
+- Análisis de incidentes y consultas SQL: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento específico para tareas de investigación de incidentes y generación de SQL, útil en herramientas de observabilidad y AppSec offline.
+- Escritura creativa y redacción sin estilo artificial: con una tasa declarada de slop y rechazo de 0 en EQ-Bench, encaja en generación de borradores de contenido donde se exige prosa directa sin preámbulos.
+- Despliegue local en estaciones de trabajo: las cuantizaciones GGUF oficiales (Q4_K_M, Q5_K_M, Q6_K, Q8_0) permiten ejecutarlo con llama.cpp, Ollama o LM Studio en equipos sin GPU de datacenter.
+- Evaluación de seguridad y auditoría de alineamiento: el espacio interactivo FP8 & Abliteration Inspector permite inspeccionar el efecto de la cirugía sobre las proyecciones, útil para investigación sobre rechazos y calibración de políticas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), medidos con Tenet OpenEvals sobre vLLM:
+Resultados declarados por el autor del modelo (no verificados de forma independiente), medidos con Tenet OpenEvals sobre vLLM:
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -63,47 +62,50 @@ Resultados declarados por el autor (no verificados de forma independiente), medi
 | GSM8K | Flexible Extract | 0,775 |
 | EQ-Bench Creative Writing & Slop | Slop & Refusal Rate | 0,0 |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval ni otras comparativas con modelos similares.
+No se han publicado en la información disponible resultados de HumanEval, MMLU ni comparativas numéricas frente a modelos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint FP8 (E4M3) de 12.247.782.400 parámetros ocupa aproximadamente 12,2 GB en pesos; con overhead de activaciones y caché KV conviene prever 16-24 GB. Las cuantizaciones GGUF reducen el requisito: Q4_K_M en torno a 7-8 GB, IQ4_XS algo menos, Q8_0 en torno a 13 GB.
-- GPU recomendadas: A100, H100 y L40S para despliegue en vLLM con FP8; RTX 4090 (24 GB) para FP8 o Q8_0; RTX 3090 y RTX 4080 para Q4_K_M y Q5_K_M.
-- Cabe en GPU de consumo: sí, con las cuantizaciones GGUF (Q4_K_M, IQ4_XS) en GPUs de 8-12 GB; el FP8 completo requiere al menos 16 GB.
-- Opciones de despliegue: vLLM (formato nativo FP8), llama.cpp, Ollama, LM Studio, MLX y proveedores de OpenRouter.
+- VRAM estimada para inferencia: el checkpoint FP8 (E4M3) de 12.247.782.400 parámetros ocupa aproximadamente 12,2 GB en pesos, más overhead de activaciones y caché KV; en cuantización Q4_K_M el peso se reduce a una horquilla orientativa de 7 a 8 GB, y en Q8_0 a unos 13 GB. No se proporcionan cifras oficiales de VRAM ni de latencia.
+- GPU recomendadas: para FP8, GPU con soporte nativo de FP8 como H100, L40S o A100 (este último con conversión); para BF16/FP16, A100 40 GB o H100 80 GB.
+- Cabe en GPU de consumo: sí, en configuraciones con cuantización GGUF (Q4_K_M, Q5_K_M) en tarjetas de 12 a 16 GB, y en Q4_XS en tarjetas de 8 a 10 GB con contexto reducido.
+- Opciones de despliegue: vLLM (formato FP8), llama.cpp, Ollama, LM Studio, MLX y proveedores de OpenRouter. El repositorio no requiere trust_remote_code.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Tenet-12B-Nemo-Unslop-v1 | 12,25 B | no disponible | Apache 2.0 | Fine-tune con cirugía Lancet y GRPO; FP8 y GGUF |
-| Mistral-Nemo-Instruct-2407 | 12,25 B | 128.000 tokens | Apache 2.0 | Modelo base; alineación estándar con rechazos y estilo más conservador |
-| Mistral-7B-Instruct-v0.3 | 7,25 B | 32.000 tokens | Apache 2.0 | Alternativa más pequeña, menor coste de VRAM, sin cirugía de rechazo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Tenet-12B-Nemo-Unslop-v1 | 12,25 B (denso) | No disponible | Apache 2.0 | HF (safetensors, GGUF), vLLM, OpenRouter | Fine-tune con de-refusal y de-slop; FP8 E4M3 |
+| mistralai/Mistral-Nemo-Instruct-2407 | 12 B (denso) | No disponible en la informacion | Apache 2.0 | HF, ampliamente soportado | Modelo base; sin cirugía Lancet ni GRPO de estilo |
+| Mistral-Nemo-Instruct-2407 abliterated (variantes de la comunidad) | 12 B (denso) | No disponible en la informacion | Apache 2.0 (segun variante) | HF | Abliteración convencional; el autor sostiene que Lancet preserva mejor la norma y el rendimiento |
 
-La comparativa de rendimiento frente a estos modelos no está disponible en la información proporcionada. El modelo base Mistral-Nemo-Instruct-2407 es la referencia natural, ya que Tenet parte de él y solo modifica el comportamiento de rechazo y estilo.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La eliminación quirúrgica de la dirección de rechazo puede reducir la capacidad del modelo para negarse ante peticiones que sí deberían rechazarse; el autor declara que no está destinado a operaciones cibernéticas ofensivas, generación de malware ni contenido ilícito, pero la salvaguarda es más débil que en el base.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
-- El rendimiento en GSM8K es bajo en coincidencia estricta (0,35), aunque sube a 0,775 con extracción flexible; conviene validar el razonamiento matemático antes de usarlo en producción.
-- Idiomas soportados declarados: inglés, chino y ruso; el castellano no figura explícitamente, por lo que su calidad no está garantizada.
-- La longitud de contexto no se especifica en la información disponible; se asume la del base (128.000 tokens) pero no está confirmada.
-- El autor advierte que los cuantizadores automáticos de terceros comprimen uniformemente las compuertas del router y degradan la ortogonalidad del subespacio Lancet; recomienda usar exclusivamente los GGUF oficiales con protección CKA.
-- Riesgo de alucinación inherente a los modelos de 12 B; no se han publicado evaluaciones específicas de factualidad.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente.
+- El GSM8K Strict Match de 0,35 es bajo en términos absolutos; el propio autor reporta 0,775 en extracción flexible, lo que indica sensibilidad al formato de respuesta y riesgo de fallo en evaluación estricta.
+- Los sesgos conocidos del modelo base Mistral-Nemo persisten; la cirugía de rechazo puede alterar la calibración de seguridad y no se documenta una evaluación independiente de daño.
+- Riesgo de alucinación inherente a un modelo de 12 B sin verificación factual documentada.
+- La reducción de rechazos puede aumentar la probabilidad de respuestas ante peticiones que el modelo base rechazaría; el autor restringe explícitamente el uso a operaciones ofensivas, generación de malware o contenido ilícito.
+- Cobertura idiomática limitada a inglés, chino y ruso; el rendimiento en castellano no está documentado.
+- Longitud de contexto no especificada en la información disponible; conviene verificar el valor efectivo antes de diseñar flujos con contexto largo.
+- Los cuantizadores uniformes de terceros degradan, según el autor, la ortogonalidad del subespacio Lancet; se recomienda usar únicamente los GGUF oficiales protegidos por CKA.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación de seguridad independiente traslada al integrador la responsabilidad de filtrado y moderación en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-12B-Nemo-Unslop-v1
+- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-12B-Nemo-Unslop-v1
 - Repositorio GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF
-- GitHub del proyecto: https://github.com/mrAndreyIsachenko/tenet-lab
-- PyPI (`tenet-lab`): https://pypi.org/project/tenet-lab/
-- Sitio del proyecto: https://tenet-lab.org
-- Tenet Foundry: https://foundry.tenet-lab.org
-- Espacio de auditoría FP8 y abliteración: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
-- Colección Tenet v1: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v1-bi-projected-unslop-and-fp8-safe-llm-family-6afed2048ba13a74fb7e0fac
-- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- DOI del proyecto: https://doi.org/10.5281/zenodo.24705758
 - Modelo base: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407
+- Colección Tenet v1: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v1-bi-projected-unslop-and-fp8-safe-llm-family-6afed2048ba13a74fb7e0fac
+- Espacio FP8 & Abliteration Inspector: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
+- GitHub del proyecto: https://github.com/mrAndreyIsachenko/tenet-lab
+- Sitio del proyecto: https://tenet-lab.org
+- Foundry: https://foundry.tenet-lab.org
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
+- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
+- Organización tenet-lab: https://huggingface.co/tenet-lab
+- DOI del proyecto: https://doi.org/10.5281/zenodo.24845085

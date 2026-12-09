@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "altoblunderer/roberta-goemotions",
+  "slug": "altoblunderer-roberta-goemotions",
+  "author": "altoblunderer",
+  "url": "https://huggingface.co/altoblunderer/roberta-goemotions",
+  "created_at": "2026-12-09T14:18:21.000Z",
+  "updated_at": "2026-12-09T14:18:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "emotion",
+    "en",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124667164,
+  "parameters_human": "124.7M",
+  "storage_bytes": 498692800,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": "FacebookAI/roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

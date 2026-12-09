@@ -2,112 +2,94 @@
 
 ## Resumen
 
-MeteoNorm-RF es una reproducción de ingeniería independiente publicada por OneScience-Group en Hugging Face que implementa el método de normalización meteorológica mediante bosques aleatorios (random forests) descrito en el artículo «Assessing the impact of clean air action on air quality trends in Beijing using a machine learning technique» (Atmospheric Chemistry and Physics, 2019), firmado por equipos de la Universidad de Birmingham, la Academia China de Ciencias e instituciones colaboradoras. No es un modelo de lenguaje ni una red neuronal: es un modelo tabular de regresión con seis salidas que estima concentraciones de contaminantes normalizadas meteorológicamente a partir de observaciones horarias de 12 estaciones nacionales de monitorización de Pekín y de datos meteorológicos del aeropuerto.
+MeteoNorm-RF es una reproduccion de ingenieria del metodo de normalizacion meteorologica basado en random forests descrito en el articulo "Assessing the impact of clean air action on air quality trends in Beijing using a machine learning technique" (Atmospheric Chemistry and Physics, 2019), desarrollado originalmente por equipos de la University of Birmingham, la Chinese Academy of Sciences e instituciones colaboradoras. El modelo separa el efecto de la meteorologia de las tendencias de emisiones a largo plazo en la contaminacion atmosferica de Pekin, permitiendo evaluar el impacto real de las politicas de aire limpio.
 
-El problema que aborda es la separación del efecto de la meteorología respecto de las tendencias de emisión a largo plazo, de forma que pueda evaluarse si las políticas de aire limpio han reducido realmente la contaminación. Para ello remuestrea condiciones meteorológicas dentro de horas coincidentes y ventanas estacionales cercanas, generando conjuntos normalizados, y aplica después un análisis de tendencia robusto de Theil-Sen. El método conserva además las diferencias estacionales, diurnas y entre estaciones.
+Tecnicamente no es un modelo de lenguaje ni una red neuronal profunda: es un ensemble de random forests con seis salidas (una por contaminante) que estima concentraciones normalizadas meteorologicamente mediante remuestreo de condiciones meteorologicas dentro de horas coincidentes y ventanas estacionales cercanas. Trabaja con datos horarios de seis contaminantes en 12 estaciones de monitorizacion nacional de Pekin, junto con meteorologia aeroportuaria, y se complementa con analisis de tendencias Theil-Sen.
 
-Su relevancia actual es doble: por un lado, es un caso de reproducción abierta para AI4S (IA aplicada a la ciencia) dentro del ecosistema OneScience, orientado a validación de ingeniería (datos sintéticos, entrenamiento multi-GPU con `torchrun`, métricas de calidad del aire y visualización); por otro, sirve de plantilla metodológica para replicar estudios de atribución de políticas ambientales en otras redes de monitorización. El repositorio no incluye pesos preentrenados, ya que el artículo original no los publica.
+Su relevancia actual es metodologica y de reproducibilidad: el repositorio de OneScience-Group empaqueta el pipeline completo (generacion de datos sinteticos, entrenamiento, inferencia, evaluacion con metricas especificas de calidad del aire y visualizacion) sobre PyTorch, con soporte para GPU y DCU, y una licencia Apache 2.0 que facilita su reutilizacion en validacion de ingenieria y docencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random forest (bosque aleatorio) de regresión con seis salidas; modelo tabular, no neuronal. Framework de ejecución: PyTorch |
-| Parametros totales | No disponible (no aplica en el sentido de redes neuronales; el README indica 12 arboles por defecto frente a los cientos del articulo, sin especificar profundidad ni numero de hojas) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no aplica: entradas tabulares de 21 caracteristicas, sin ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible (no aplica: el checkpoint es un bosque serializado, no pesos de precision reducida) |
-| Idiomas soportados | en (etiqueta declarada del repositorio; las entradas y salidas son numericas, no linguisticas) |
-| Licencia | Apache 2.0 (codigo del repositorio); el articulo original se distribuye bajo CC BY 4.0 |
-| Formato de pesos | Pickle (`result/checkpoints/meteonorm_rf.pkl`); no se distribuyen pesos (`weight/` vacio) |
-| Variables de entrada | 21 caracteristicas temporales, meteorologicas y de estacion |
-| Variables de salida | Concentraciones de seis contaminantes |
-| Resolucion temporal | Horaria |
-| Estaciones | 12 estaciones de monitorizacion |
-| Frameworks y entorno | PyTorch; `onescience[earth-gpu]` / `onescience[earth-dcu]`; Python 3.11 |
+| Arquitectura | Random forest (ensemble de arboles de decision) con seis salidas, una por contaminante |
+| Parametros totales | no disponible (no se especifica numero de arboles ni profundidad; el entrenamiento por defecto usa 12 arboles en lugar de los cientos del articulo) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada tabular horaria con 21 caracteristicas) |
+| Tipos de cuantizacion | no disponible (no aplica a random forests; el checkpoint se guarda como `.pkl`) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 (codigo); el articulo original esta bajo CC BY 4.0 |
+| Formato de pesos | checkpoint pickle (`result/checkpoints/meteonorm_rf.pkl`); no se distribuyen pesos preentrenados |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un bosque aleatorio de regresión con seis salidas simultáneas, entrenado sobre datos tabulares con 21 características de entrada (temporales, meteorológicas y de estación), 12 estaciones de monitorización, seis contaminantes y frecuencia horaria. El entrenamiento emplea una partición fija 70/30 y soporta paralelismo a nivel de proceso sobre los árboles, además de ejecución distribuida mediante `torchrun` (`--nproc_per_node=8`). Los artefactos se guardan en `result/checkpoints/meteonorm_rf.pkl` y `result/training/metrics.json`. No se emplean técnicas de alineación tipo RLHF o DPO, que no aplican a este tipo de modelo.
+El modelo es un random forest multi-salida que predice concentraciones horarias de seis contaminantes a partir de 21 caracteristicas temporales, meteorologicas y de estacion. La innovacion central no esta en la arquitectura del aprendiz, sino en el procedimiento de normalizacion meteorologica: tras ajustar el bosque, se remuestrean las condiciones meteorologicas dentro de horas coincidentes y ventanas estacionales cercanas para generar ensembles de prediccion con meteorologia "normalizada", aislando asi la senal de emisiones de la variabilidad meteorologica. Sobre esas concentraciones normalizadas se aplica un analisis de tendencia Theil-Sen robusto.
 
-La innovación metodológica no reside en la arquitectura, sino en el preprocesado y el análisis posterior: la normalización meteorológica se obtiene remuestreando condiciones meteorológicas dentro de horas coincidentes y ventanas estacionales cercanas, lo que permite construir conjuntos normalizados comparables entre años, y las tendencias se calculan con el estimador de Theil-Sen, robusto frente a valores atípicos. El repositorio incluye un generador de datos sintéticos (`scripts/fake_data.py`) que reproduce el número real de estaciones, contaminantes, características y frecuencia horaria, pero reduce el periodo a 30 días; estos datos sirven exclusivamente para validar el pipeline de entrenamiento, inferencia y evaluación, y no representan observaciones oficiales ni la escala del entrenamiento original. El artículo original no publica pesos preentrenados y el repositorio no incluye ninguno.
+El repositorio no incluye los datos reales del articulo: se distribuye un conjunto sintetico de validacion de ingenieria con 12 estaciones, seis contaminantes, 21 caracteristicas y frecuencia horaria, pero con el periodo reducido a 30 dias, preservando la estructura de emisiones, trafico, meteorologia y estaciones. El entrenamiento usa una particion fija 70/30 y soporta paralelismo de arboles a nivel de proceso, incluyendo ejecucion distribuida con `torchrun` en 8 procesos. No se documenta el numero de tokens ni composicion de dataset en el sentido de modelos generativos, ni fases de RLHF o DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Predicción de concentraciones de seis contaminantes a partir de características temporales, meteorológicas y de estación.
-- Normalización meteorológica mediante remuestreo de condiciones atmosféricas en horas coincidentes y ventanas estacionales próximas.
-- Cálculo de tendencias a largo plazo con el estimador de Theil-Sen para los seis contaminantes.
-- Conservación de diferencias estacionales, diurnas y entre estaciones en las series normalizadas.
-- Evaluación con un conjunto amplio de métricas de calidad del aire: RMSE, R², FAC2, MB, MGE, NMB, NMGE, COE e IOA.
-- Generación de comparativas visuales entre concentraciones observadas y normalizadas (`result/evaluation/comparison.png`).
-- Entrenamiento distribuido multi-GPU y multi-DCU mediante `torchrun`, con flujos de trabajo de checkpoint.
-- Validación de conectividad en CPU con la configuración de muestra pequeña.
-- No dispone de tool calling ni function calling: no aplica a un modelo tabular de regresión.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de capacidades multilingües ni de procesamiento de lenguaje natural.
-- No dispone de modo thinking, visión ni audio.
+- Prediccion de concentraciones horarias de seis contaminantes atmosfericos a partir de variables temporales, meteorologicas y de estacion.
+- Normalizacion meteorologica mediante remuestreo de condiciones climaticas en horas coincidentes y ventanas estacionales.
+- Analisis de tendencias a largo plazo con el estimador robusto Theil-Sen para los seis contaminantes.
+- Preservacion de diferencias estacionales, diurnas y entre estaciones en las predicciones normalizadas.
+- Evaluacion con metricas especificas de calidad del aire: RMSE, R², FAC2, MB, MGE, NMB, NMGE, COE e IOA.
+- Generacion de visualizaciones comparativas entre habilidad predictiva y tendencias normalizadas.
+- Entrenamiento distribuido multi-GPU y multi-DCU mediante `torchrun`.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo thinking: no es un modelo generativo.
 
 ## Casos de uso
 
-- Evaluación de políticas de aire limpio: el modelo permite estimar qué parte de la reducción de contaminantes en Pekín se debe a cambios de emisión y qué parte a variaciones meteorológicas, aplicando normalización y tendencia de Theil-Sen sobre series horarias de 12 estaciones.
-- Normalización meteorológica de series históricas: dado un conjunto de observaciones horarias con meteorología asociada, el modelo genera concentraciones normalizadas comparables entre periodos, lo que facilita comparaciones interanuales sin el sesgo de años meteorológicamente benignos o adversos.
-- Análisis de tendencias robustas por contaminante y estación: con las predicciones normalizadas se calculan tendencias Theil-Sen desagregadas para cada uno de los seis contaminantes y cada una de las 12 estaciones, útil para informes regulatorios.
-- Reproducción y validación de estudios científicos: el repositorio funciona como referencia ejecutable para verificar los resultados del artículo de 2019, con métricas de evaluación ya implementadas y comparación gráfica observado frente a normalizado.
-- Validación de pipelines distribuidos en clústeres GPU/DCU: el flujo con `torchrun` y el paralelismo por árboles sirven para comprobar el rendimiento de tareas de entrenamiento distribuidas y la gestión de checkpoints en infraestructura OneScience.
-- Adaptación a otras redes de monitorización: el esquema tabular (características temporales, meteorológicas y de estación) es reutilizable en otras ciudades o países sustituyendo el conjunto de datos, siempre que se mantenga la estructura de características y la resolución horaria.
-- Docencia y formación en AI4S: el par de scripts de datos sintéticos y entrenamiento permite ilustrar el ciclo completo de un experimento científico reproducible sin necesidad de acceder a datos oficiales restringidos.
-- Análisis contrafactual de episodios meteorológicos: al remuestrear condiciones meteorológicas, es posible estimar qué concentración se habría observado bajo un régimen meteorológico distinto al registrado.
+- Evaluacion de politicas de aire limpio: el modelo permite estimar cuanto de la mejora observada en la calidad del aire de Pekin se debe a reduccion real de emisiones y cuanto a cambios meteorologicos, aplicando normalizacion meteorologica y tendencias Theil-Sen sobre series historicas.
+- Analisis de tendencias regulatorias: util para agencias ambientales que necesitan informes robustos de evolucion de seis contaminantes en 12 estaciones, con metricas estandarizadas (FAC2, IOA, NMB) que facilitan la comparacion entre periodos.
+- Validacion de pipelines de datos ambientales: al preservar 12 estaciones, seis contaminantes, 21 caracteristicas y frecuencia horaria, sirve como banco de pruebas para verificar la integridad de nuevos datasets antes de sustituir los datos sinteticos por observaciones reales.
+- Reproducibilidad cientifica: investigadores pueden reejecutar el metodo del articulo de 2019 con un pipeline empaquetado, comparando sus resultados con los publicados y adaptando hiperparametros del bosque.
+- Docencia en ciencia de datos ambiental: el conjunto sintetico de 30 dias y el entrenamiento rapido permiten demostrar en clase el flujo completo de normalizacion meteorologica, metricas de calidad del aire y visualizacion sin necesidad de datos restringidos.
+- Despliegue en infraestructura nacional (DCU/GPU): el soporte de DTK y `torchrun` con 8 procesos permite integrar el entrenamiento en clusters institucionales chinos ya existentes, validando paralelismo y checkpoints en produccion.
+- Analisis de atribucion en estudios epidemiologicos: las concentraciones normalizadas meteorologicamente pueden alimentar modelos de exposicion que necesitan separar el efecto del clima del de las emisiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio define un conjunto de métricas de evaluación (RMSE, R², FAC2, MB, MGE, NMB, NMGE, COE e IOA) y guarda los resultados en `result/evaluation/metrics.json`, pero el propio README advierte de que los datos utilizados son sintéticos y que los resultados de esa validación de ingeniería no representan el rendimiento formal del artículo.
-
-| Conjunto de evaluacion | Metricas calculadas | Valores publicados |
-|---|---|---|
-| Datos sinteticos (30 dias) | RMSE, R², FAC2, MB, MGE, NMB, NMGE, COE, IOA | No disponibles |
-| Observaciones oficiales (articulo 2019) | No detalladas en la informacion proporcionada | No disponibles |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados sobre datos sinteticos validan unicamente la ingenieria y no representan el rendimiento formal del articulo; el articulo original (doi:10.5194/acp-19-11303-2019) contiene las metricas de referencia, pero no se reproducen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- GPU o DCU recomendada para el flujo completo de entrenamiento e inferencia; la CPU es suficiente para validación de conectividad con la configuración de muestra pequeña.
-- Usuarios de DCU deben instalar DTK previamente; se recomienda DTK 25.04.2 o posterior, o la versión sugerida por OneScience para el clúster en uso.
-- VRAM estimada: no disponible. Al tratarse de un bosque aleatorio tabular de 12 árboles por defecto, las necesidades de memoria son muy inferiores a las de un modelo neuronal de tamaño comparable, por lo que cabe con holgura en cualquier GPU de consumo, pero no se publican cifras concretas.
-- GPU recomendadas: no disponible. El README únicamente indica que se recomienda GPU o DCU y que el entrenamiento distribuido de referencia se lanza con 8 procesos (`torchrun --nproc_per_node=8`).
-- Entornos soportados: `onescience[earth-gpu]` y `onescience[earth-dcu]`, sobre Python 3.11 (con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12` en el caso de GPU).
-- Opciones de despliegue: script de inferencia local (`scripts/inference.py`) que carga el checkpoint pickle y escribe `result/output/predictions.npz`. No hay integración documentada con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible; al ser un random forest sobre datos tabulares, el coste es principalmente de CPU y memoria RAM, no de VRAM. El checkpoint por defecto (12 arboles) es de tamano reducido.
+- GPU recomendadas: no se especifican modelos concretos; la model card recomienda GPU o DCU para entrenamiento e indica que una CPU basta para validacion de conectividad con la configuracion de muestra pequena.
+- Cabe en GPU consumer: previsiblemente si, dado el caracter tabular y el reducido numero de arboles por defecto, aunque no se documenta una estimacion concreta.
+- Opciones de despliegue: scripts propios (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), `torchrun` para multi-GPU/multi-nodo, y el entorno `onescience[earth-gpu]` o `onescience[earth-dcu]`.
+- DCU: requiere DTK 25.04.2 o superior (o la version recomendada por OneScience para el cluster actual).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. En la información proporcionada no se identifican modelos comparables con especificaciones publicadas. La referencia metodológica directa es la implementación del artículo original de 2019, escrita en R con el paquete `randomForest`, de la que este repositorio es una reproducción independiente en Python/PyTorch, pero no se ofrecen datos comparativos de parámetros, contexto, rendimiento ni disponibilidad entre ambas.
-
-| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MeteoNorm-RF (este repositorio) | No disponible (12 arboles por defecto) | No aplica | Sin valores publicados | Apache 2.0 | Hugging Face, sin pesos |
-| Implementacion original del articulo (R, randomForest) | No disponible | No aplica | No disponible en la informacion proporcionada | Articulo CC BY 4.0 | Referencia bibliografica |
-| Otros modelos de normalizacion meteorologica | No disponible | No disponible | No disponible | No disponible | No disponibles |
+| MeteoNorm-RF (OneScience-Group) | Random forest multi-salida + normalizacion meteorologica | no disponible (12 arboles por defecto) | no aplica (entrada tabular horaria) | Apache 2.0 | Hugging Face, sin pesos preentrenados |
+| Metodo original del articulo ACP 2019 | Random forest + remuestreo meteorologico | no disponible (cientos de arboles) | no aplica | CC BY 4.0 (paper) | Publicacion cientifica, sin codigo empaquetado |
+| Modelos de calidad del aire basados en deep learning (p. ej. LSTM/CNN espacio-temporales) | Redes neuronales | variable, millones | variable | variable | Multiples repositorios |
+| Modelos de dispersion fisica (CMAQ, CAMx) | Modelos fisico-quimicos | no aplica | no aplica | variable | Software cientifico |
+
+La comparacion con modelos de deep learning o de dispersion fisica es solo orientativa: MeteoNorm-RF no compite en la misma categoria de rendimiento predictivo bruto, sino en capacidad de atribucion causal entre meteorologia y emisiones. No se dispone de datos numericos comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los datos incluidos en el repositorio son sintéticos y cubren solo 30 días; los resultados de entrenamiento y evaluación obtenidos con ellos validan la ingeniería, no el comportamiento científico del modelo.
-- El repositorio no incluye pesos preentrenados (`weight/` está vacío) y el artículo original tampoco los publica, por lo que cualquier uso real exige entrenar desde cero con datos propios.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, ni agentes, ni razonamiento multi-paso, pese a que la ficha de Hugging Face lo etiquete como modelo al uso.
-- Ámbito geográfico y temporal limitado: el diseño metodológico se validó con 12 estaciones de Pekín y meteorología del aeropuerto; extrapolarlo a otras regiones sin reentrenamiento puede introducir sesgos sistemáticos.
-- La reducción por defecto de cientos de árboles a 12 disminuye la capacidad del bosque y puede degradar la estabilidad de las predicciones normalizadas si se usa tal cual.
-- Riesgo de sobreajuste al esquema de partición fija 70/30 si el conjunto de datos propio es pequeño o poco representativo de la variabilidad estacional.
-- Riesgo de interpretación incorrecta: las concentraciones normalizadas son estimaciones contrafactuales, no observaciones, y no deben presentarse como mediciones.
-- Idiomas: la documentación está únicamente en inglés y las entradas son numéricas, por lo que no hay soporte multilingüe que evaluar.
-- Licencia: el código se distribuye bajo Apache 2.0, lo que permite uso comercial con atribución; el artículo original está bajo CC BY 4.0. La model card queda truncada al describir las condiciones de los datos oficiales («the paper, official observ…»), por lo que deben verificarse por separado los términos de uso de las observaciones originales antes de cualquier aplicación en producción.
-- No hay resultados de benchmarks publicados ni métricas de latencia o rendimiento, lo que impide estimar el coste operativo en un despliegue real.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes; cualquier uso en ese sentido es inadecuado.
+- Los datos incluidos son sinteticos y de 30 dias; los resultados obtenidos no representan observaciones oficiales ni el rendimiento del articulo. Es imprescindible sustituirlos por datos reales para cualquier conclusion cientifica.
+- No se distribuyen pesos preentrenados: el articulo original no los proporciona y el repositorio no incluye nada en `weight/`. Cada usuario debe entrenar su propio bosque.
+- El modelo esta especializado en Pekin (12 estaciones nacionales) y seis contaminantes; su transferencia a otras ciudades o redes de monitorizacion requiere reentrenamiento y validacion.
+- El numero de arboles por defecto (12) es muy inferior al usado en el articulo (cientos), lo que reduce la estabilidad de las predicciones y de las tendencias estimadas.
+- Riesgo de sobreajuste y de extrapolacion fuera del rango meteorologico observado en el remuestreo; las ventanas estacionales cercanas pueden no cubrir eventos extremos.
+- Idioma de documentacion y datos: solo ingles.
+- Licencia Apache 2.0 para el codigo, pero el articulo original esta bajo CC BY 4.0; citar adecuadamente ambas fuentes en trabajos derivados.
+- El repositorio se declara como reproduccion independiente de ingenieria, no como version oficial de los autores del articulo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/MeteoNorm-RF
-- Articulo de referencia (DOI): https://doi.org/10.5194/acp-19-11303-2019
-- Entorno OneCode de programacion AI4S: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
-- Repositorio principal OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
-- Repositorio principal OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
-
-Nota: la busqueda web realizada no devolvio resultados relevantes sobre el modelo; unicamente aparecieron perfiles personales de redes sociales sin relacion con el proyecto, por lo que no se incluyen como enlaces.
+- Hugging Face: https://huggingface.co/OneScience-Group/MeteoNorm-RF
+- Articulo original: https://doi.org/10.5194/acp-19-11303-2019
+- OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- OneSkills en GitHub: https://github.com/onescience-ai/oneskills
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

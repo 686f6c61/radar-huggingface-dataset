@@ -2,110 +2,111 @@
 
 ## Resumen
 
-EdgeRock-4B-GPTQ es la versión cuantizada a 4 bits (GPTQ, W4A16) de EdgeRock-4B, el primer modelo abierto de Rock Matrix. El modelo base combina estado recurrente, atención de ventana deslizante y Rock Memory Anchors (RMA) para retener información distante dentro de un historial persistente de tamaño constante; este paquete conserva esa arquitectura y sus capacidades de memoria (ventana local de 1024 tokens, 1024 anclas por grupo KV y fronteras de commit de 256 tokens). El resultado es un modelo de razonamiento con huella de memoria fija, pensado para despliegue en el borde y para servir muchas peticiones concurrentes en GPU.
+EdgeRock-4B-GPTQ es la version cuantizada a 4 bits del modelo EdgeRock-4B de Rock Matrix, un transformer de 4.578 millones de parametros disenado especificamente para inferencia en dispositivos edge con memoria constante. La innovacion central del modelo reside en su mecanica de memoria: combina estado recurrente, atencion de ventana deslizante y Rock Memory Anchors (RMA) para mantener un historial persistente de capacidad fija independientemente de la longitud del contexto generado.
 
-El checkpoint contiene 4.578.061.568 parámetros (aproximadamente 4,58 mil millones) y ocupa 3,4 GB en el repositorio, frente a los pesos BF16 del modelo original. La cuantización aplica GPTQ secuencial basado en Hessiano con damping del 1% y tamaño de bloque 128 sobre las 256 matrices lineales grandes del backbone y de RMA; cabeceras de embedding/salida, redes de admisión, compuertas recurrentes pequeñas y parámetros de normalización mantienen su precisión original.
+Este paquete de despliegue, publicado por hkust-aaron, aplica cuantizacion GPTQ W4A16 (pesos INT4, activaciones BF16) sobre las 256 matrices lineales principales del backbone y las RMA, reduciendo el checkpoint a 3.4 GB e incluyendo un runtime Triton empaquetado que decodifica los pesos por tiles sin expandir el modelo completo a BF16 en memoria.
 
-La relevancia de esta release es de ingeniería: incluye un runtime INT4 empaquetado en Triton que decodifica cada tile bajo demanda en lugar de expandir el checkpoint completo a BF16 en memoria, con activaciones BF16 y acumulación FP32. Es un modelo publicado muy recientemente (19 de octubre de 2026) sin descargas ni valoraciones todavía, y su licencia no es estándar, por lo que conviene evaluar ambos aspectos antes de adoptarlo.
+Es relevante porque aborda dos cuellos de botella simultaneos en despliegues de razonamiento de larga duracion: el crecimiento del KV cache con el contexto y el coste de memoria de los pesos. El modelo esta disponible en ingles y chino, con licencia propietaria EdgeRock Model License 1.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con estado recurrente, atención de ventana deslizante y Rock Memory Anchors (RMA); historial persistente de tamaño constante |
-| Parámetros totales | 4.578.061.568 (≈4,58 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como cifra única; la arquitectura fija ventana local de 1024 tokens, 1024 anclas por grupo KV y fronteras de commit de 256 tokens |
-| Tipos de cuantización | GPTQ INT4 con activaciones BF16 (W4A16), group size 128, zero point simétrico de 8, escalas FP32; existe una release hermana en FP8 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | EdgeRock Model License 1.0 (pesos); código bajo Apache-2.0 |
-| Formato de pesos | safetensors con layout GPTQ v1 (qweight / qzeros / scales / g_idx), sin reordenamiento de activaciones; requiere `trust_remote_code=True` y el cargador `packed_int4` incluido |
-
-Otros datos del paquete: algoritmo de cuantización GPTQ secuencial basado en Hessiano, damping 1%, block size 128; 256 matrices lineales cuantizadas; calibración con el split de entrenamiento de WikiText-2 (128 secuencias de 512 tokens); runtime verificado en Linux sobre GPU NVIDIA Hopper; entradas de texto (el frontend visual del modelo original permanece en el proyecto fuente).
+| Arquitectura | Transformer hibrido con estado recurrente, atencion de ventana deslizante y Rock Memory Anchors (RMA) |
+| Parametros totales | 4.578.061.568 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana local de 1.024 tokens; 1.024 anclas por grupo KV; limites de commit de 256 tokens; historial persistente de capacidad fija |
+| Tipos de cuantizacion | GPTQ W4A16 (INT4 pesos / BF16 activaciones), group size 128, escalas FP32, zero point simetrico de 8 |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | EdgeRock Model License 1.0 (pesos); Apache-2.0 (codigo) |
+| Formato de pesos | safetensors con layout GPTQ v1 (qweight / qzeros / scales / g_idx), empaquetado INT4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base EdgeRock-4B, según la documentación pública, es un modelo de razonamiento textual y visual con una arquitectura que combina tres mecanismos: estado recurrente, atención de ventana deslizante de 1024 tokens y Rock Memory Anchors, que permiten retener información distante seleccionada dentro de un historial persistente de tamaño constante. Las fronteras de commit de 256 tokens definen cuándo se actualiza ese estado de memoria. El efecto práctico es que el coste de memoria del historial no crece con la longitud de la conversación, lo que deja más VRAM libre para razonamiento sostenido y servir peticiones concurrentes. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+EdgeRock-4B se construye sobre un transformer hibrido que sustituye el KV cache de crecimiento lineal por un mecanismo de memoria persistente de tamano fijo. La arquitectura mantiene tres componentes: un estado recurrente que comprime el historial, una atencion local de ventana deslizante de 1.024 tokens para el contexto inmediato, y las Rock Memory Anchors (RMA), que retienen informacion distante seleccionada mediante redes de admision con 1.024 anclas por grupo KV. Los limites de commit de 256 tokens determinan cuando el estado recurrente se actualiza con el contenido reciente.
 
-Esta release no reentrena el modelo: aplica cuantización GPTQ sobre el checkpoint `rockmatrix-ai/EdgeRock` (revisión `a6a53a5573f12df4a26eb67d3e990a3574f5edf0`). Solo se cuantizan las 256 matrices lineales grandes del backbone y de RMA; el resto de tensores (cabeceras de embedding y salida, redes de admisión, compuertas recurrentes pequeñas, normalizaciones) conservan la precisión del modelo fuente, y 290 tensores no cuantizados coinciden exactamente con el original. La innovación técnica del paquete es el runtime: las matrices lineales permanecen empaquetadas en VRAM durante la generación y el kernel Triton decodifica cada tile a medida que se usa, con activaciones BF16 y acumulación FP32 estándar, sin materializar el checkpoint completo en BF16.
+La cuantizacion aplicada en este paquete es GPTQ secuencial basado en Hessiano con damping del 1% y block size de 128, calibrado sobre 128 secuencias de 512 tokens del split de entrenamiento de WikiText-2. Se cuantizaron 256 matrices lineales grandes del backbone y las RMA. Permanecen en precision original (BF16) el embedding y la cabeza de salida, las redes de admision, las compuertas recurrentes pequenas y los parametros de normalizacion. El paquete incluye un runtime Triton que decodifica cada tile INT4 a BF16 durante la multiplicacion matricial, con acumulacion FP32, evitando materializar el checkpoint completo en memoria.
+
+No se dispone de informacion detallada sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, con plantilla de chat (`apply_chat_template`).
-- Razonamiento multi-paso con memoria de largo alcance de capacidad constante: el estado persistente retiene información más allá de la ventana local de 1024 tokens mediante anclas RMA.
-- Matemáticas y aritmética: la validación del paquete incluye comprobaciones aritméticas y el ejemplo de la model card resuelve un producto de dos cifras.
-- Memoria de contexto prolongada: se ha verificado una actualización de memoria más allá de la ventana local.
-- Generación determinista disponible (`do_sample=False`), útil para pipelines reproducibles.
-- Capacidad visual (herencia del modelo base): el frontend visual sigue en el proyecto fuente; este paquete declarar entradas de texto.
-- No se documentan en la información disponible soporte de tool calling, function calling ni comportamiento de agente; tampoco un modo "thinking" explícito.
+- Generacion de texto conversacional con plantilla de chat (`apply_chat_template`).
+- Razonamiento de multiples pasos con memoria de largo alcance: el estado persistente de capacidad fija permite mantener informacion de turnos anteriores sin crecimiento del uso de memoria.
+- Generacion de larga duracion: el modelo puede generar hasta 2.048 tokens nuevos por defecto en los ejemplos de la model card manteniendo memoria constante.
+- Capacidades matematicas basicas y aritmetica (el ejemplo de la model card resuelve `17 * 23`).
+- Soporte bilingue ingles-chino.
+- Capacidad visual: la model card indica que el frontend visual original permanece en el proyecto fuente, aunque esta version solo acepta entrada de texto.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-step explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales de larga duración: al mantener un historial persistente de tamaño constante, el modelo puede sostener sesiones extensas sin que el consumo de VRAM crezca con el número de turnos, algo crítico en dispositivos de borde y en servicios con muchas conversaciones simultáneas.
-- Despliegue en el borde y en hardware modesto: con pesos INT4 de 3,4 GB y decodificación de tiles bajo demanda, es candidato para equipos con GPU de gama media o entornos embebidos donde un modelo de 4B en BF16 no cabría con holgura.
-- Servicio concurrente en una sola GPU: la ventana local fija de 1024 tokens y las anclas de memoria acotadas reducen el coste por sesión, lo que permite aumentar el número de peticiones simultáneas en un servidor Hopper.
-- Razonamiento aritmético y resolución de problemas paso a paso en inglés o chino: útil para asistentes educativos o herramientas internas de cálculo, con la cautela de que la cuantización introduce un error relativo máximo de 0,004673 en los kernels lineales.
-- Procesamiento de documentos largos con memoria anclada: informes, actas o registros donde solo una parte de la información temprana debe retenerse, aprovechando las 1024 anclas por grupo KV y las fronteras de commit de 256 tokens.
-- Evaluación e investigación sobre arquitecturas de memoria constante: el paquete incluye scripts de reproducción (`quantize.py`), calibración y procedencia, lo que lo hace útil para reproducir experimentos de cuantización sobre arquitecturas no estándar.
-- Prototipado de pipelines con `transformers`: la integración es directa mediante el cargador incluido y `AutoTokenizer`, adecuada para pruebas de concepto antes de invertir en un motor de inferencia.
+- Asistentes conversacionales de larga duracion en dispositivos edge: el modelo mantiene un historial persistente de capacidad fija, por lo que una conversacion de miles de turnos no incrementa el consumo de memoria del estado recurrente, a diferencia de un transformer con KV cache convencional.
+- Razonamiento sobre documentos extensos con memoria acotada: las RMA permiten retener fragmentos distantes seleccionados (hasta 1.024 anclas por grupo KV) mientras la ventana local de 1.024 tokens procesa el contexto inmediato, adecuado para resumen iterativo o QA sobre corpus largos en hardware limitado.
+- Despliegue en GPUs de consumo: con 3.4 GB de pesos INT4, el modelo cabe en GPUs consumer de 8 GB o mas, lo que permite ejecutar razonamiento de contexto largo en estaciones de trabajo sin aceleradores de datacenter.
+- Agentes autonomos con sesiones prolongadas: la memoria de capacidad fija evita el crecimiento progresivo de VRAM en bucles de agente de muchos pasos, simplificando el dimensionamiento del servidor.
+- Procesamiento de flujos de texto continuos (logs, transcripciones, telemetria): el estado recurrente con limites de commit de 256 tokens permite actualizar el contexto de forma incremental sin recompilar todo el historial.
+- Aplicaciones bilingues ingles-chino en el borde: atencion al cliente o asistencia documental para mercados angloparlantes y sinofonos en dispositivos con recursos restringidos.
+- Investigacion en arquitecturas de memoria eficiente: el paquete incluye scripts de conversion (`quantize.py`), calibracion reproducible y validacion, util para reproducir y extender el enfoque RMA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para este paquete cuantizado. La model card indica explícitamente que los resultados del modelo original están en el informe técnico, pero que esta release no ha sido evaluada sobre la suite completa de benchmarks.
+No se han publicado resultados de benchmarks del paquete cuantizado en la informacion disponible. La model card indica explicitamente que "this quantized package has not been evaluated on the complete benchmark suite" y remite al informe tecnico del modelo original para los resultados de referencia.
 
-Lo que sí se publica son comprobaciones de conversión y de runtime:
+Los unicos datos de validacion disponibles son de conversion y runtime:
 
-| Comprobación | Resultado |
+| Verificacion | Resultado |
 |---|---|
-| Comprobaciones funcionales de generación | 3/3 |
-| Tensores no cuantizados idénticos al modelo fuente | 290 |
-| Recarga en proceso nuevo, diferencia máxima de logits de prueba | 0 |
-| Error relativo máximo del kernel lineal en las comprobaciones de conversión | 0,004673 |
-
-No hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput en la información proporcionada.
+| Comprobaciones funcionales de generacion | 3/3 |
+| Tensores sin cuantizar identicos al origen | 290 |
+| Recarga en proceso nuevo, diferencia maxima de logits de prueba | 0 |
+| Error relativo maximo del kernel lineal en conversion | 0,004673 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos empaquetados ocupan 3,4 GB y permanecen en VRAM durante la generación; a ello se suman activaciones BF16 y el estado de memoria (ventana de 1024 tokens, 1024 anclas por grupo KV). Una estimación razonable es partir de 5-6 GB, aunque no se publica una cifra oficial de VRAM.
-- GPU verificada: Linux con GPU NVIDIA Hopper (familia H100/H200) usando el runtime Triton suministrado. Es el único entorno declarado como verificado.
-- GPU de consumo: por la huella de pesos, es plausible en tarjetas con 8 GB o más (por ejemplo, RTX 4060 Ti 16 GB, RTX 4070 Ti, RTX 4090), pero no hay validación publicada en estas GPU; el kernel Triton y el cargador personalizado condicionan la compatibilidad.
-- Opciones de despliegue: cargador propio `packed_int4.load_int4` sobre `transformers` con `trust_remote_code=True`. La model card advierte que la carga mediante motores AWQ/GPTQ genéricos no ha sido validada, por lo que vLLM, TGI, llama.cpp u Ollama no están soportados de forma comprobada.
-- Latencia y throughput: no disponibles. El diseño de decodificación de tiles bajo demanda implica trabajo adicional por multiplicación, pero no se publican cifras.
+- VRAM estimada para inferencia: aproximadamente 3.4 GB para los pesos empaquetados INT4, mas overhead de activaciones BF16, estado recurrente y anclas RMA. El runtime no expande el checkpoint a BF16 persistente.
+- GPU recomendadas: el runtime esta verificado en NVIDIA Hopper (H100); por el tamano, deberia funcionar en GPUs Ampere y Ada (A100, RTX 3090, RTX 4090) con suficiente VRAM.
+- GPU de consumo: si, cabe en GPUs con 8 GB o mas de VRAM (RTX 3060 Ti 8 GB, RTX 4060 Ti 16 GB, RTX 4070, etc.), siempre que el runtime Triton sea compatible.
+- Opciones de despliegue: el paquete incluye un loader propio (`packed_int4.load_int4`) y un runtime Triton especifico. La model card advierte que la carga con motores AWQ/GPTQ genericos (vLLM, TGI, llama.cpp, Ollama) no ha sido validada.
+- Latencia y throughput: no disponible en la informacion proporcionada.
+- Sistema operativo verificado: Linux.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EdgeRock-4B-GPTQ (este) | 4,58 B | Ventana local 1024 + memoria constante (cifra total no disponible) | INT4 W4A16, group 128 | EdgeRock Model License 1.0 | Hugging Face, runtime propio |
-| EdgeRock-4B (base) | 4,58 B | Igual que el anterior | BF16 | EdgeRock Model License 1.0 | Hugging Face |
-| EdgeRock-4B-FP8 | 4,58 B | Igual que el anterior | FP8 | EdgeRock Model License 1.0 | Hugging Face |
-| Otros modelos densos de ~4 B | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks del modelo original ni del cuantizado en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible. Se ofrece una comparacion estructural con alternativas de tamano y proposito similares:
 
-La comparación relevante dentro de la información disponible es entre las tres variantes de la misma familia: misma arquitectura, mismos parámetros y misma licencia, diferenciándose en el formato numérico (BF16, FP8, INT4) y en el runtime necesario. No se han encontrado datos que permitan comparar con modelos de otros desarrolladores.
+| Modelo | Parametros | Contexto | Memoria en generacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EdgeRock-4B-GPTQ | 4.578 M | Ventana local 1.024 + historial fijo | Constante (estado recurrente + RMA) | EdgeRock Model License 1.0 | Hugging Face |
+| Qwen2.5-3B-Instruct | 3.090 M | 32.768 tokens | KV cache lineal con el contexto | Apache-2.0 | Hugging Face, vLLM, Ollama |
+| Llama-3.2-3B-Instruct | 3.210 M | 131.072 tokens | KV cache lineal con el contexto | Llama 3.2 Community License | Hugging Face, vLLM, Ollama |
+| Phi-3.5-mini-instruct | 3.820 M | 131.072 tokens | KV cache lineal con el contexto | MIT | Hugging Face, vLLM, Ollama |
+
+La diferencia clave de EdgeRock frente a estas alternativas es la memoria constante en generacion larga, a costa de un ecosistema de despliegue mucho mas restringido (runtime propio, sin soporte validado en motores estandar) y una licencia propietaria.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad o alineación en la información disponible.
-- Alucinación: es un modelo de 4,58 B orientado a razonamiento; no se publican tasas de alucinación ni evaluaciones de fidelidad factual. La cuantización INT4 añade una fuente adicional de degradación (error relativo máximo de 0,004673 en los kernels lineales).
-- Idiomas: cobertura declarada únicamente de inglés y chino; el rendimiento en castellano no está verificado.
-- Contexto: el diseño de memoria constante no equivale a una ventana de atención completa; la información fuera de la ventana local de 1024 tokens solo se conserva si queda anclada, y la longitud de contexto total no se publica.
-- Modalidad: aunque el modelo base soporta razonamiento sobre imagen, este paquete declara entradas de texto; el frontend visual permanece en el proyecto fuente y requeriría trabajo adicional.
-- Licencia: los pesos usan la EdgeRock Model License 1.0 (etiquetada como "other"), no una licencia permisiva estándar. Es imprescindible revisar el archivo `LICENSE` antes de cualquier uso comercial; el código auxiliar sí es Apache-2.0.
-- Ejecución de código remoto: el uso requiere `trust_remote_code=True` y cargar módulos Python del repositorio (`packed_int4`), lo que implica auditar el código antes de ejecutarlo en producción.
-- Compatibilidad: solo se ha validado el runtime suministrado en Linux con GPU Hopper; no hay validación en motores de inferencia estándar ni en GPU de consumo.
-- Madurez: el repositorio tiene 0 descargas y 0 valoraciones en el momento de la consulta, y la model card advierte de que el paquete cuantizado no se ha evaluado sobre la suite completa de benchmarks.
-- Rendimiento no medido: no hay cifras publicadas de latencia, throughput ni coste por token para esta variante.
+- El paquete cuantizado no ha sido evaluado en la suite completa de benchmarks; el rendimiento real frente al modelo original en tareas de razonamiento no esta cuantificado.
+- La carga con motores GPTQ/AWQ genericos (vLLM, TGI, llama.cpp, Ollama) no ha sido validada; solo se garantiza el runtime Triton incluido en Linux sobre GPU NVIDIA Hopper.
+- Solo entrada de texto: el frontend visual del proyecto original no esta incluido en este paquete.
+- Cobertura linguistica limitada a ingles y chino; no se ha verificado el rendimiento en castellano ni en otros idiomas.
+- La ventana de atencion local es de solo 1.024 tokens; el acceso a informacion distante depende de la seleccion de las RMA y puede perder detalles no anclados.
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad factual.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Licencia propietaria EdgeRock Model License 1.0 para los pesos: es necesario revisar los terminos antes de cualquier uso comercial. El codigo se distribuye bajo Apache-2.0.
+- Requiere `trust_remote_code=True` y carga codigo personalizado del repositorio, lo que implica revisar el codigo antes de ejecutarlo en produccion.
+- La cuantizacion se calibro unicamente con WikiText-2 (128 secuencias de 512 tokens), lo que puede no representar dominios especializados como codigo o matematicas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hkust-aaron/EdgeRock-4B-GPTQ
-- Modelo base: https://huggingface.co/rockmatrix-ai/EdgeRock
-- Revisión concreta del modelo base: https://huggingface.co/rockmatrix-ai/EdgeRock/tree/a6a53a5573f12df4a26eb67d3e990a3574f5edf0
-- Colección de modelos y releases cuantizadas: https://huggingface.co/collections/hkust-aaron/edgerock-models-and-quantized-releases-6ad672506320a5546779b18c
-- Variante FP8: https://huggingface.co/hkust-aaron/EdgeRock-4B-FP8
+- Modelo original: https://huggingface.co/rockmatrix-ai/EdgeRock
+- Coleccion de modelos EdgeRock: https://huggingface.co/collections/hkust-aaron/edgerock-models-and-quantized-releases-6ad672506320a5546779b18c
 - Repositorio GitHub: https://github.com/rockmatrix-ai/EdgeRock
-- Informe técnico (PDF): https://github.com/rockmatrix-ai/EdgeRock/blob/main/docs/report/EdgeRock_Technical_Report.pdf
-- arXiv: https://arxiv.org/abs/2610.10118
-- Página de modelos de Rock Matrix: https://rockmatrix.ai/models/
-- Modelos con etiqueta edgerock en Hugging Face: https://huggingface.co/models?other=edgerock
-- Servicio de API GenAI de HKUST (modelos soportados): https://itso.hkust.edu.hk/services/general-it-services/generative-ai-tools/hkust-genai-api-service/supported-models
+- Directorio de modelos en GitHub: https://github.com/rockmatrix-ai/EdgeRock#model-directory
+- Informe tecnico: https://github.com/rockmatrix-ai/EdgeRock/blob/main/docs/report/EdgeRock_Technical_Report.pdf
+- Articulo arXiv: https://arxiv.org/abs/2610.10118
+- Whitepaper Rock Matrix (ingles): https://rockmatrix.ai/documents/rock-matrix-whitepaper-en.pdf
+- Whitepaper Rock Matrix (chino): https://rockmatrix.ai/documents/rock-matrix-whitepaper-zh.pdf
+- Copias del whitepaper en GitHub: https://github.com/rockmatrix-ai/EdgeRock/tree/main/docs/whitepaper

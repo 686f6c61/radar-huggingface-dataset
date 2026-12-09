@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "AugmentationAI/augmem",
+  "slug": "augmentationai-augmem",
+  "author": "AugmentationAI",
+  "url": "https://huggingface.co/AugmentationAI/augmem",
+  "created_at": "2026-12-09T04:00:18.000Z",
+  "updated_at": "2026-12-09T04:23:32.000Z",
+  "license": "agpl-3.0-or-later",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "safetensors",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "augmem",
+    "memory",
+    "retrieval",
+    "bm25",
+    "longmemeval",
+    "mcp",
+    "local-first",
+    "rust",
+    "scripted-tools",
+    "feature-extraction",
+    "en",
+    "base_model:nomic-ai/nomic-embed-text-v1.5",
+    "base_model:finetune:nomic-ai/nomic-embed-text-v1.5",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 196836,
+  "storage_human": "196836 B",
+  "context_length": null,
+  "base_model": "nomic-ai/nomic-embed-text-v1.5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Local Memory Retrieval Adapter",
+      "dataset": "Clean-Room Synthetic Disjoint 60-Query / 180-Doc Eval (seed 20261208)",
+      "metric": "Recall@1 (%)",
+      "value": 95
+    },
+    {
+      "task": "Local Memory Retrieval Adapter",
+      "dataset": "Clean-Room Synthetic Disjoint 60-Query / 180-Doc Eval (seed 20261208)",
+      "metric": "Recall@3 (%)",
+      "value": 100
+    },
+    {
+      "task": "Local Memory Retrieval Adapter",
+      "dataset": "Clean-Room Synthetic Disjoint 60-Query / 180-Doc Eval (seed 20261208)",
+      "metric": "Mean Reciprocal Rank (MRR)",
+      "value": 0.9722
+    }
+  ],
+  "sources": []
+}

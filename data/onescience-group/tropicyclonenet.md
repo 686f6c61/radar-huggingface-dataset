@@ -2,100 +2,93 @@
 
 ## Resumen
 
-TropiCycloneNet es un método de aprendizaje profundo multimodal para la predicción conjunta, a escala global, de la trayectoria y la intensidad de ciclones tropicales. Lo proponen investigadores de la Zhejiang University of Technology, la Shandong University, la Tianjin University of Technology y el Zhejiang Key Laboratory of Visual Information Intelligent Processing, y el trabajo asociado se publicó en Nature Communications (DOI 10.1038/s41467-025-61087-4). El repositorio de Hugging Face analizado es una reproducción de ingeniería independiente de las especificaciones públicas del modelo, con código bajo licencia Apache-2.0.
+TropiCycloneNet es un método de aprendizaje profundo multimodal para la predicción conjunta de trayectoria e intensidad de ciclones tropicales a escala global. Lo proponen investigadores de la Universidad Tecnológica de Zhejiang, la Universidad de Shandong, la Universidad Tecnológica de Tianjin y el Laboratorio Clave de Zhejiang de Procesamiento Inteligente de Información Visual, y se publicó en *Nature Communications* (DOI 10.1038/s41467-025-61087-4). El repositorio de Hugging Face es una reproducción de ingeniería independiente de las especificaciones públicas del modelo, no un checkpoint oficial entrenado.
 
-El modelo fusiona tres fuentes de información: atributos intrínsecos del ciclón, campos meteorológicos locales y variables ambientales. A partir de ocho estados consecutivos con cadencia de seis horas —cuatro atributos del ciclón, un campo de geopotencial en 500 hPa de 81×81 y variables ambientales— predice cuatro estados futuros, es decir, pronósticos a 6, 12, 18 y 24 horas de trayectoria (longitud y latitud), presión central y viento máximo sostenido. Mediante una codificación conjunta temporal, espacial y ambiental y varios generadores, produce varias trayectorias candidatas con sus probabilidades asociadas.
+El modelo fusiona atributos intrínsecos del ciclón, campos meteorológicos locales y variables ambientales, y genera varias trayectorias candidatas mediante múltiples generadores, lo que permite representar la incertidumbre del pronóstico. Se entrenó con casi 70 años de registros de trayectoria óptima del dataset TCND, campos ERA5 y características ambientales de seis cuencas oceánicas, y produce pronósticos a 6, 12, 18 y 24 horas de posición, presión central y viento máximo sostenido.
 
-Su relevancia es doble: por un lado, aborda una tarea de alto impacto social (predicción ciclónica operativa) con un enfoque de fusión multimodal y salidas probabilísticas; por otro, el repositorio sirve como pieza de validación reproducible del ecosistema OneScience para ciencia de la Tierra, con scripts de datos sintéticos, entrenamiento monoproceso y distribuido, inferencia y evaluación.
+Es relevante porque aborda un problema operativo clásico (predicción de ciclones) con un enfoque probabilístico multimodal y porque publica tanto el benchmark (TCND) como el código, algo poco habitual en este dominio. La ficha se basa en la model card del repositorio y en la información pública disponible; el repositorio no incluye pesos preentrenados oficiales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal profunda multimodal con codificación conjunta temporal, espacial y ambiental y múltiples generadores; el detalle de capas no está disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo de mezcla de expertos tipo LLM; dato no disponible) |
-| Longitud de contexto | no aplica en el sentido de los LLM; ventana de entrada de 8 estados cada 6 h (48 h de historial) y predicción de 4 estados futuros (24 h) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (inglés), según los metadatos de la model card |
-| Licencia | Apache-2.0 para el código del repositorio; el artículo original es CC BY 4.0 y los datos TCND, el código oficial y los pesos quedan sujetos a sus respectivas licencias |
-| Formato de pesos | no disponible (no se publican pesos preentrenados; el repositorio genera checkpoints de PyTorch en `result/checkpoints/tropicyclonenet.pt`) |
-| Framework | PyTorch |
-| Autor / organización | OneScience-Group |
-| Fecha de publicación del repositorio | 16 de septiembre de 2026 |
-| Descargas / likes en Hugging Face | 0 / 0 |
+| Arquitectura | Red neuronal multimodal con codificación conjunta temporal, espacial y ambiental y múltiples generadores (detalle de capas no disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana de entrada de 8 estados cada 6 horas y horizonte de predicción de 4 estados (24 h) |
+| Tipos de cuantizacion | no disponible (no es un modelo de lenguaje; no se documentan cuantizaciones) |
+| Idiomas soportados | en (documentación y código) |
+| Licencia | Apache 2.0 (código de la reproducción); paper bajo CC BY 4.0; datos TCND y pesos oficiales sujetos a sus propias licencias |
+| Formato de pesos | checkpoint PyTorch `.pt` generado por el propio entrenamiento (`result/checkpoints/tropicyclonenet.pt`); no se distribuyen pesos oficiales |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe una arquitectura de aprendizaje profundo multimodal que combina tres modalidades de entrada (denominadas Data1d, Data3d y variables ambientales) mediante una codificación conjunta en los ejes temporal, espacial y ambiental. Sobre esa representación compartida, el modelo emplea varios generadores que producen desarrollos alternativos del ciclón; en inferencia se obtienen seis candidatos de trayectoria e intensidad con sus probabilidades asociadas, lo que da al sistema un comportamiento de conjunto (ensemble) en lugar de una única predicción determinista. El repositorio no detalla el número de capas, la dimensión oculta, el número exacto de parámetros ni el mecanismo de atención o convolución empleado, por lo que estos datos figuran como no disponibles.
+La arquitectura es un modelo multimodal que combina tres tipos de entrada: `Data1d` (atributos del ciclón, cuatro variables), `Data3d` (campo de geopotencial en 500 hPa de 81x81, es decir, una rejilla espacial) y variables ambientales. Cada modalidad se codifica y se fusiona mediante codificación conjunta temporal, espacial y ambiental. La salida se produce a través de varios generadores, cada uno de los cuales emite una trayectoria e intensidad candidatas con su probabilidad asociada, lo que convierte el modelo en un predictor probabilístico además de determinista.
 
-En cuanto al entrenamiento, el modelo se entrenó con casi 70 años de registros best-track del conjunto TCND, campos ERA5 y variables ambientales que abarcan seis cuencas oceánicas. La configuración de referencia de los scripts usa ocho estados cada seis horas como entrada y cuatro estados futuros como objetivo. El repositorio incluye un modo de datos sintéticos (`scripts/fake_data.py`) que preserva las formas de cada modalidad, el orden temporal, el protocolo de seis cuencas y los seis generadores, pero reduce el número de ciclones, la anchura oculta y las épocas: sus resultados validan únicamente el flujo de ingeniería y no reproducen el rendimiento del artículo. El entrenamiento admite ejecución monoproceso (`python scripts/train.py`) y distribuida con `torchrun --nproc_per_node=2`, con DDP verificado a dos procesos. No se especifica en la información proporcionada si hubo RLHF, DPO ni ninguna otra fase de ajuste por preferencias.
+El entrenamiento utiliza casi 70 años de registros de mejor trayectoria del dataset TCND, campos ERA5 y características ambientales de seis cuencas oceánicas. La entrada canónica son ocho estados cada seis horas que contienen los cuatro atributos del ciclón, el campo de 81x81 en 500 hPa y las variables ambientales; el objetivo son cuatro estados futuros. La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio). El repositorio incluye datos sintéticos que preservan las formas de las modalidades, el orden temporal, el protocolo de seis cuencas y los seis generadores, reduciendo el número de ciclones, el ancho oculto y las épocas; esos resultados solo validan el flujo de ingeniería y no representan el rendimiento del paper.
 
 ## Capacidades
 
-- Predicción de trayectoria de ciclones tropicales a escala global: estima longitud y latitud para horizontes de 6, 12, 18 y 24 horas.
-- Predicción de intensidad: estima la presión central y el viento máximo sostenido para los mismos horizontes.
-- Modelado multimodal: fusiona entradas unidimensionales (atributos del ciclón), tridimensionales (campos de geopotencial, 81×81 en 500 hPa) y variables ambientales.
-- Generación de múltiples tendencias: produce seis trayectorias candidatas a partir de varios generadores y conserva las probabilidades de cada generador en la salida.
-- Cobertura multi-cuenca: el protocolo de entrenamiento abarca seis cuencas oceánicas.
-- Entrenamiento distribuido: soporte de entrenamiento multiproceso con DDP mediante `torchrun`.
-- Evaluación integrada: calcula MAE de trayectoria en círculo máximo (great-circle), MAE de presión y MAE de velocidad del viento, y genera una figura comparativa por horizonte temporal.
-- Ejecución en ModelScope o OneCode: el repositorio permite validar datos estructurados, entrenamiento, inferencia, métricas probabilísticas de precipitación y visualización en esos entornos.
-- No dispone de soporte de tool calling, function calling, capacidades de agente, razonamiento multi-paso genérico, visión natural ni audio: es un modelo científico específico de dominio.
+- Predicción de trayectoria: longitud y latitud del ciclón a horizontes de 6, 12, 18 y 24 horas.
+- Predicción de intensidad: presión central y viento máximo sostenido en los mismos horizontes.
+- Modelado multimodal: fusión de `Data1d`, `Data3d` y entradas ambientales en un único codificador conjunto.
+- Pronóstico probabilístico: generación de seis trayectorias candidatas con sus probabilidades retenidas en la salida.
+- Cobertura global: protocolo de seis cuencas oceánicas.
+- Ejecución reproducible: scripts de validación de datos estructurados, entrenamiento, inferencia, métricas probabilísticas de precipitación y visualización en ModelScope o OneCode.
+- Entrenamiento distribuido: soporte de DDP multi-GPU mediante `torchrun`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los modelos de lenguaje; no es un modelo conversacional.
 
 ## Casos de uso
 
-- Predicción operativa de trayectoria: el modelo genera posiciones de longitud y latitud a 6, 12, 18 y 24 horas a partir de 48 horas de historial meteorológico, lo que permite alimentar boletines de seguimiento de ciclones con actualizaciones cada seis horas.
-- Predicción de intensidad para avisos de categoría: al estimar presión central y viento máximo sostenido, sirve para anticipar transiciones de categoría (por ejemplo, de tormenta tropical a huracán) con un día de antelación.
-- Generación de escenarios múltiples para gestión de incertidumbre: los seis candidatos con sus probabilidades permiten construir un conjunto de trayectorias alternativas y comunicar rangos de riesgo en lugar de una única línea determinista.
-- Apoyo a la navegación y a la logística marítima: los pronósticos de 24 horas permiten a operadores de rutas oceánicas y plataformas offshore evaluar desvíos de rumbo y ventanas de seguridad.
-- Análisis retrospectivo y climatología: entrenado con casi 70 años de registros best-track y campos ERA5, puede reutilizarse para estudiar patrones históricos de intensificación y validar hipótesis sobre seis cuencas oceánicas.
-- Validación de pipelines de ciencia de la Tierra en OneScience: los scripts de datos sintéticos, entrenamiento, inferencia y evaluación sirven para verificar flujos multimodales, DDP y métricas en entornos GPU o DCU antes de escalar a datos reales.
-- Investigación reproducible en predicción multimodal: al separar generadores y probabilidades, es una base para experimentar con estrategias de fusión de datos 1D, 3D y ambientales y comparar métricas de MAE entre configuraciones.
-- Prototipado en clústeres heterogéneos: al soportar tanto GPU como DCU (DTK 25.04.2), encaja en infraestructuras mixtas de cálculo científico.
+- Pronóstico operativo de trayectoria a corto plazo: el modelo predice posición a 6-24 horas con varios candidatos, lo que permite a un centro meteorológico emitir avisos con una estimación de incertidumbre en lugar de una única trayectoria determinista.
+- Estimación de intensidad para alertas: la predicción de presión central y viento máximo sostenido alimenta la clasificación de categoría de huracán y la activación de protocolos de evacuación costera.
+- Investigación climática comparativa: al cubrir seis cuencas y casi 70 años de registros, sirve para estudiar tendencias de intensificación y validar métodos de *nowcasting* frente a baselines estadísticos.
+- Generación de escenarios de riesgo para reaseguros: las seis trayectorias candidatas con probabilidad permiten construir distribuciones de pérdida en lugar de un único escenario, útil para modelado catastrófico.
+- Validación de pipelines de datos Earth Science: los scripts de datos sintéticos y evaluación permiten verificar la integración de ERA5, TCND y variables ambientales antes de lanzar un entrenamiento completo.
+- Reproducción y extensión académica: el código Apache 2.0 y los scripts de entrenamiento distribuido permiten a un grupo de investigación reentrenar con nuevas cuencas, variables o arquitecturas de generador.
+- Docencia y prototipado en ModelScope/OneCode: el flujo completo (datos, entrenamiento, inferencia, métricas y visualización) se ejecuta en entornos gestionados, lo que facilita demostraciones sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados obtenidos con los datos sintéticos del repositorio verifican el flujo de ingeniería y no representan el rendimiento del artículo, y no se proporciona ninguna cifra numérica de MAE ni comparación con otros métodos. El repositorio define las métricas que reporta la evaluación (MAE de trayectoria en círculo máximo, MAE de presión y MAE de velocidad del viento, con figura de comparación por horizonte temporal), pero no incluye sus valores.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados con datos sintéticos no representan el rendimiento del paper y que no se proporciona un checkpoint preentrenado oficial verificable con licencia explícita. Las métricas que reporta el script de evaluación son MAE de trayectoria en círculo máximo, MAE de presión y MAE de velocidad del viento, pero no se incluyen valores numéricos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; la documentación solo indica que se recomienda una GPU.
-- Aceleradores alternativos: se admite DCU con DTK 25.04.2 o una versión compatible recomendada por OneScience.
-- Ejecución en CPU: es posible ejecutar la configuración de conectividad por defecto con muestras pequeñas; no se especifica su idoneidad para datos reales.
-- ¿Cabe en GPU de consumo?: no disponible.
-- Entrenamiento multi-GPU: verificado con dos procesos mediante `torchrun --nproc_per_node=2 --nnodes=1` con DDP; no se documentan configuraciones de mayor escala.
-- Opciones de despliegue: scripts propios de Python sobre PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), con instalación mediante `pip install onescience[earth-gpu]` o `pip install onescience[earth-dcu]` en Python 3.11. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible; el tamaño del modelo no se documenta y no se distribuyen pesos. La entrada incluye un campo de 81x81 por estado y ocho estados, lo que implica un uso de memoria moderado pero no cuantificado.
+- GPU recomendadas: no se especifican modelos concretos. La model card recomienda GPU o DCU; para DCU exige DTK 25.04.2 o una versión compatible recomendada por OneScience.
+- CPU: puede ejecutar la configuración de conectividad por defecto con datos sintéticos de muestra pequeña.
+- Cabe en GPU de consumo: probablemente sí para la configuración sintética, pero no hay datos publicados que lo confirmen.
+- Opciones de despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`, y entrenamiento DDP con `torchrun`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
-- Artefactos generados: `result/checkpoints/tropicyclonenet.pt` (checkpoint recuperable con estado del modelo y configuración), `result/training/metrics.json`, `result/output/predictions.npz` y `result/evaluation/metrics.json` junto con `result/evaluation/comparison.png`.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos alternativos de predicción de ciclones tropicales ni ofrece cifras comparativas de parámetros, contexto, rendimiento, licencia o disponibilidad frente a otras propuestas.
+| Modelo | Tipo | Cobertura | Horizonte | Licencia | Pesos disponibles |
+|---|---|---|---|---|---|
+| TropiCycloneNet | Multimodal DL, generadores múltiples | Global, 6 cuencas | 24 h | Apache 2.0 (código) | No (solo checkpoint propio) |
+| Modelos numéricos operativos (p. ej. HWRF, GFS) | Física dinámica | Global o regional | Días | Dominio público / institucional | No aplica |
+| Baselines estadísticos de trayectoria (climatología y persistencia) | Estadístico | Global | 24-120 h | Variable | No aplica |
+
+No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparación cuantitativa con alternativas de aprendizaje profundo del mismo dominio.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es una reproducción de ingeniería independiente de las especificaciones públicas del modelo, no una publicación de los autores originales del artículo.
-- No se proporciona ningún checkpoint preentrenado oficial ni enlace al mismo, porque no se confirmó la existencia de pesos cargables directamente con una licencia explícita; los únicos pesos disponibles son los que genera el propio usuario al entrenar.
-- Los datos sintéticos incluidos reducen el número de ciclones, la anchura oculta y las épocas: sus resultados validan el flujo de ingeniería y no deben presentarse como rendimiento del modelo del artículo.
-- No se han publicado en la información disponible cifras de benchmarks, por lo que no es posible verificar la calidad predictiva ni compararla con métodos alternativos.
-- Uso operativo en seguridad de vidas: un modelo no validado con pesos oficiales no debería emplearse como única fuente para decisiones críticas de evacuación o alerta; requiere validación independiente y contraste con servicios meteorológicos oficiales.
-- Dependencia de datos externos: el entrenamiento depende de registros best-track del TCND, campos ERA5 y variables ambientales de seis cuencas, sujetos a sus propias licencias y condiciones de uso distintas de la Apache-2.0 del código.
-- Restricciones de licencia: el código es Apache-2.0, el artículo original es CC BY 4.0, y los datos, el código oficial y los pesos conservan sus licencias y términos respectivos; el uso comercial debe revisarse caso por caso.
-- Idioma y alcance: los metadatos declaran únicamente inglés y el modelo está especializado en predicción ciclónica; no es un modelo de propósito general ni cubre tareas de lenguaje natural.
-- Sesgos potenciales: no se documenta ningún análisis de sesgo; la cobertura por cuencas y la calidad del best-track pueden introducir diferencias de rendimiento entre regiones.
-- Riesgo de alucinación en sentido estricto: no aplica a un modelo numérico de predicción, pero sí existe riesgo de sobreconfianza en las salidas cuando el modelo se ejecuta fuera del dominio de entrenamiento o con entradas mal normalizadas.
-- Requisitos de entorno sensibles: la instalación depende del índice de paquetes de OneScience (mirror propio) y, en DCU, de una versión concreta de DTK, lo que puede complicar la reproducibilidad en otras infraestructuras.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin historial de uso público que permita evaluar su robustez.
+- No se distribuyen pesos preentrenados oficiales: el repositorio solo permite entrenar desde cero o ejecutar con datos sintéticos, por lo que no es usable directamente en producción sin un entrenamiento previo.
+- Los resultados con datos sintéticos no representan el rendimiento del paper; cualquier métrica obtenida del flujo por defecto es solo una comprobación de ingeniería.
+- Horizonte limitado a 24 horas; no cubre predicción a medio plazo (48-120 h) que sí ofrecen los modelos numéricos operativos.
+- Dependencia de datos ERA5 y TCND: la calidad y disponibilidad de estas fuentes condicionan la reproducibilidad; sus licencias son independientes de la Apache 2.0 del código.
+- Riesgo de error en casos extremos: los ciclones de rápida intensificación y los cambios de trayectoria bruscos son los escenarios donde los modelos de aprendizaje profundo suelen fallar con más frecuencia; la model card no documenta análisis de errores por régimen.
+- Idiomas: la documentación está en inglés y chino; no hay soporte multilingüe más allá de eso.
+- Sesgos potenciales: el entrenamiento con casi 70 años de registros históricos puede infrarrepresentar regímenes climáticos recientes; no se documenta ningún análisis de sesgo por cuenca.
+- Uso comercial: el código es Apache 2.0, pero el paper es CC BY 4.0 y los datos y pesos oficiales quedan sujetos a sus propios términos, que deben revisarse antes de un despliegue comercial.
+- Requiere GPU o DCU para un entrenamiento realista; la ejecución en CPU solo está validada para la configuración sintética mínima.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/TropiCycloneNet
-- Artículo (Nature Communications): https://doi.org/10.1038/s41467-025-61087-4
-- Código oficial del artículo: https://github.com/xiaochengfuhuo/TropiCycloneNet
+- Hugging Face: https://huggingface.co/OneScience-Group/TropiCycloneNet
+- Paper: https://doi.org/10.1038/s41467-025-61087-4
+- Código oficial del paper: https://github.com/xiaochengfuhuo/TropiCycloneNet
 - OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
 - OneSkills en GitHub: https://github.com/onescience-ai/oneskills
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
 - OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
-- Búsqueda web: no se encontró ningún resultado relevante sobre el modelo; los enlaces devueltos por el buscador no guardan relación con TropiCycloneNet ni con ciencia de la Tierra.

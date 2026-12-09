@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "25DS3000083/steel-defect-convnext-tiny-fpn",
+  "slug": "25ds3000083-steel-defect-convnext-tiny-fpn",
+  "author": "25DS3000083",
+  "url": "https://huggingface.co/25DS3000083/steel-defect-convnext-tiny-fpn",
+  "created_at": "2026-12-09T19:00:14.000Z",
+  "updated_at": "2026-12-09T19:05:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "semantic-segmentation",
+    "industrial-defect-detection",
+    "steel-surface-defects",
+    "convnext",
+    "fpn",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29809637,
+  "parameters_human": "29.8M",
+  "storage_bytes": 119262628,
+  "storage_human": "119 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": null,
+      "metric": "Macro Dice (val)",
+      "value": 0.6654659038690922
+    }
+  ],
+  "sources": []
+}

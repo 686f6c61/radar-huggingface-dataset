@@ -2,113 +2,95 @@
 
 ## Resumen
 
-khronnuz/Ling-3.0-flash-exl3 es una cuantización EXL3 (formato de ExLlamaV3) del modelo inclusionAI/Ling-3.0-flash, publicada por el usuario khronnuz. No es un modelo entrenado desde cero: es un derivado de pesos con precisión reducida, pensado para servir el modelo base en GPUs con menos memoria que la requerida por BF16. El repositorio ocupa 68,4 GB y su licencia declarada es MIT, heredada de la declaración del modelo base.
+Ling-3.0-flash-exl3 es una cuantización EXL3 del modelo inclusionAI/Ling-3.0-flash, publicada por el usuario khronnuz. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos orientada a inferencia eficiente con ExLlamaV3, que reduce el espacio ocupado y acelera la ejecución en GPU manteniendo la fidelidad respecto a la versión original en BF16. El repositorio ocupa 121,4 GB e incluye dos packs de cuantización en ramas separadas, uno de 3,03 bpw y otro de 4,03 bpw.
 
-El pack se distribuye en la rama `4.03bpw_h8`, con una tasa serializada de 4,03 bits por peso. No todos los tensores están a 4 bits: el decodificador usa 4 bits, la atención de alta calidad (HQ) y los componentes de expertos compartidos usan 6 bits, y la cabeza de salida usa 8 bits. El módulo MTP (multi-token prediction) se convirtió a 8 bits sin calibración, y el propio autor advierte de que eso no constituye una decodificación especulativa cualificada.
+El modelo base pertenece a la familia Ling de inclusionAI y emplea la arquitectura bailing_hybrid, que combina atención y expertos compartidos con un esquema de mezcla de expertos. La model card del derivado no detalla el número de parámetros, la longitud de contexto ni la composición del dataset de entrenamiento, por lo que esos datos deben consultarse en el repositorio del modelo original. La licencia declarada es MIT, heredada del modelo base.
 
-La relevancia de esta ficha es doble. Por un lado, es un ejemplo de cuantización experimental con métricas publicadas de fidelidad (KL media de 0,004584 frente a una referencia BF16 independiente, con una coincidencia top-1 de 0,9896). Por otro, tiene una limitación operativa importante: ni ExLlamaV3 estándar ni TabbyAPI cargan este pack sin aplicar un parche de arquitectura que no está en el repositorio upstream. El autor lo describe explícitamente como un quant experimental, no adoptado para servir en producción.
+La relevancia de esta publicación es práctica: permite ejecutar Ling-3.0-flash en entornos con memoria limitada mediante ExLlamaV3 y TabbyAPI, a cambio de aplicar un parche de arquitectura que aún no forma parte de la versión estándar de ExLlamaV3. Es una pieza útil para quienes ya trabajan con el modelo base y necesitan desplegarlo con cuantización de 3 o 4 bits por peso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida (tag `bailing_hybrid`) con expertos enrutados y expertos compartidos; detalles completos no disponibles |
+| Arquitectura | bailing_hybrid (modelo base), cuantizado con EXL3 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (el modelo base es de tipo MoE, pero la model card no da cifras) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 4,03 bpw (rama `4.03bpw_h8`): decodificador 4 bits, atención HQ y expertos compartidos 6 bits, cabeza de salida 8 bits, MTP 8 bits sin calibración; codebook `mul1`, output scales `always` |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (declarada por el modelo base; ese repositorio no incluye archivo LICENSE propio) |
-| Formato de pesos | EXL3 (ExLlamaV3), `custom_code`; requiere parche de arquitectura no upstream |
-| Autor de la cuantizacion | khronnuz |
-| Modelo base | inclusionAI/Ling-3.0-flash |
-| Revision fuente | `ef06d91fe382109ae82647da88ff99b0f11745b0` |
-| Tamano del repositorio | 68,4 GB |
-| Calibracion | self-trace de 250×2048 a partir de un pack de 8 bpw de los mismos pesos originales (no es el corpus por defecto del conversor; no es una recuantizacion de ese pack de 8 bpw) |
-| Muestreo recomendado (fuente, no medido en este quant) | `temperature=0.6`, `top_p=0.95`, `top_k=20`, modo thinking activado por defecto |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | EXL3 3,03 bpw y 4,03 bpw; atención y expertos compartidos en 5 y 6 bits respectivamente; cabeza de salida en 8 bits; MTP en 8 bits |
+| Idiomas soportados | no disponible en la model card; la evaluación KL cubre inglés, portugués, chino y Python |
+| Licencia | MIT |
+| Formato de pesos | EXL3 (packs de ExLlamaV3, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe el entrenamiento del modelo base. El tag `bailing_hybrid` apunta a una arquitectura híbrida de mezcla de expertos, y la propia model card del quant confirma la presencia de expertos enrutados por capa y de componentes de expertos compartidos, además de un módulo MTP y una cabeza de salida separada. No hay datos publicados en esta información sobre número de tokens de entrenamiento, composición del dataset, ni sobre si hubo RLHF, DPO u otro tipo de ajuste por preferencias.
+El modelo base Ling-3.0-flash emplea la arquitectura bailing_hybrid, que según la etiqueta del repositorio combina mecanismos de atención con expertos compartidos en un esquema de mezcla de expertos. La model card del derivado no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifica la innovación técnica concreta del modelo base más allá de la etiqueta de arquitectura.
 
-Lo que sí está documentado es el proceso de cuantización. La conversión se hizo con el conversor 1.5.1 y el codebook `mul1`, con escalas de salida tipo `always`. La calibración usó un self-trace de 250 secuencias de 2048 tokens obtenido de un pack de 8 bpw de los mismos pesos originales; ese pack de 8 bpw no está publicado en el repositorio. El módulo MTP se convirtió a 8 bits sin calibración. La innovación técnica relevante aquí no es del modelo, sino del runtime: se necesita el parche de arquitectura Ling-3.0-flash del commit `everson/exllamav3@a7b05152924da3b2a88d9c2cff0a4e2d6703157b` (`v1.5.1-61-ga7b0515`, conversor 1.5.1), que no forma parte de ExLlamaV3 upstream.
+La contribución de este repositorio es la cuantización. Los packs se generaron con ExLlamaV3 (conversor 1.5.1) usando los pesos originales, codebook `mul1`, escalas de salida en modo `always` y una self-trace de 250×2048 generada con una conversión de 8 bpw. La asignación serializada de bits es de 3,03 y 4,03 bpw, ligeramente por encima de las tasas solicitadas de 3,0 y 4,0 bpw. El pack de 3,03 bpw usa decodificador de 3 bits, atención y expertos compartidos de 5 bits y cabeza de salida de 8 bits; el de 4,03 bpw sube el decodificador a 4 bits y la atención a 6 bits. La cabeza MTP es de 8 bits y no está calibrada. Es importante señalar que ExLlamaV3 estándar y TabbyAPI no cargan estos packs: requieren el parche de arquitectura Ling-3.0-flash propuesto en el PR #419 de ExLlamaV3, probado en la revisión `a7b0515` (v1.5.1-61-ga7b0515).
 
 ## Capacidades
 
-- Generación de texto: es la tarea declarada del pipeline (`text-generation`).
-- Razonamiento con modo thinking: el muestreo recomendado por la fuente asume `thinking` activado por defecto, aunque no se detalla su comportamiento.
-- Componentes de atención HQ y expertos compartidos a 6 bits, lo que sugiere que el modelo base incorpora mecanismos de atención diferenciados, sin más detalle disponible.
-- Módulo MTP presente y convertido a 8 bits; el autor indica que no está cualificado para decodificación especulativa.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto: el pipeline declarado es text-generation, por lo que el modelo está orientado a producir texto a partir de prompts.
+- Razonamiento con modo thinking: la model card recomienda thinking activado por defecto, con temperatura 0,6, top_p 0,95 y top_k 20.
+- Soporte multilingüe parcial: la evaluación KL incluye documentos en inglés, portugués y chino, además de código Python, lo que sugiere cobertura de esos idiomas, aunque no se declara una lista oficial.
+- Generación de código: la presencia de Python en la evaluación de fidelidad indica capacidad para código, pero no hay benchmarks que la cuantifiquen.
+- Mezcla de expertos: el modelo base usa arquitectura MoE con expertos compartidos, lo que en teoría permite activar solo una fracción de los parámetros por token.
+- Tool calling y agentes: no disponible en la información proporcionada.
 - Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación de fidelidad de cuantización: el pack publica métricas concretas (KL media 0,004584212044818999; NLL de referencia 1,0382978705275576; NLL candidata 1,0313966549510345; acuerdo top-1 0,9895833333333334 sobre 384 posiciones puntuadas de sondas de 129/257 tokens) que permiten reproducir y auditar el efecto de bajar de BF16 a 4,03 bpw.
-- Servicio de inferencia en laboratorio con TabbyAPI parcheado: es la vía prevista por el autor para cargar el pack, siempre que se aplique el commit de arquitectura indicado y no la versión upstream.
-- Despliegue con offload CPU+GPU: el autor documenta un reparto probado de 352 expertos en CPU y 160 expertos en GPU por cada capa enrutada, útil como punto de partida en máquinas con mucha RAM y GPU de 48 GB o menos.
-- Investigación sobre cuantización de capas mixtas: el pack mezcla 4 bits en el decodificador, 6 bits en atención HQ y expertos compartidos, y 8 bits en la cabeza de salida y en MTP, lo que lo convierte en un caso práctico para estudiar el impacto de la precisión por componente.
-- Pruebas de decodificación especulativa: el módulo MTP a 8 bits sin calibrar permite experimentar, pero el propio autor advierte de que no está cualificado para ello, así que solo es apto como banco de pruebas.
-- Base para recuantizaciones: el autor menciona salidas incompletas a 2,50 bpw que no están publicadas, de modo que este repositorio sirve como referencia para líneas de trabajo de compresión más agresiva.
-- Docencia y análisis de derivados de licencia permisiva: es un caso claro de derivado MIT sin archivo LICENSE propio heredado del repositorio base, útil para estudiar cómo se propaga la licencia en cuantizaciones.
+- Despliegue en GPU de gama alta con memoria ajustada: el pack de 3,03 bpw permite cargar Ling-3.0-flash en una GPU donde la versión BF16 no cabría, manteniendo una divergencia KL media de 0,040 nats frente al original. Adecuado para prototipos y pruebas de concepto.
+- Servicio de generación de texto con TabbyAPI: una vez aplicado el parche de ExLlamaV3, el pack de 4,03 bpw puede servirse mediante la API compatible con OpenAI de TabbyAPI para aplicaciones de chat o completado.
+- Evaluación comparativa de cuantizaciones: los datos de KL por posición y por documento permiten a un equipo de infraestructura decidir entre 3,03 y 4,03 bpw según su tolerancia a la pérdida de fidelidad, con un control de 8 bpw como referencia.
+- Procesamiento de documentos multilingües: dado que la evaluación cubre inglés, portugués y chino, el modelo puede emplearse en tareas de resumen o extracción sobre corpus en esos idiomas, siempre que se valide la calidad real con pruebas propias.
+- Asistencia de código en local: el pack de 4,03 bpw, con mayor fidelidad (KL media de 0,0148 nats), es la opción razonable para autocompletado o generación de código Python en un entorno controlado sin depender de APIs externas.
+- Investigación sobre cuantización EXL3: el repositorio documenta de forma reproducible el proceso de conversión, la self-trace y la metodología de evaluación KL, lo que lo convierte en un caso de estudio para quienes diseñan sus propias cuantizaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros no aparecen en la model card ni en los resultados de búsqueda). Lo único medido por el autor son métricas de fidelidad de la cuantización frente a una referencia BF16 independiente, sobre 384 posiciones puntuadas de sondas de 129 y 257 tokens, que el propio autor califica como no representativas y no equivalentes a una cualificación de calidad ni de velocidad.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye una evaluación de divergencia KL con teacher forcing sobre ocho documentos (dos en inglés, dos en portugués, dos en chino y dos en Python), con 1.025 tokens de entrada por documento, 256 posiciones de warmup y 768 posiciones puntuadas, lo que suma 6.144 posiciones por candidato. La KL se calcula en nats y se normaliza sobre 157.184 columnas de la cabeza de salida.
 
-| Metrica | Valor |
-|---|---|
-| Posiciones evaluadas | 384 (sondas de 129/257 tokens) |
-| KL media frente a referencia BF16 | 0,004584212044818999 |
-| NLL de referencia | 1,0382978705275576 |
-| NLL candidata | 1,0313966549510345 |
-| Acuerdo top-1 | 0,9895833333333334 |
-| Repetición exacta del candidato | sí; KL de repetición = 0 |
-| Throughput de decodificación | no medido |
+| Candidato | KL media (nats) |
+|---|---:|
+| 3,03 bpw / H8 | 0,04015158961282057 |
+| 4,03 bpw / H8 | 0,014791435550705148 |
+| Control 8 bpw | 0,0029975456714980728 |
+
+La aceptación independiente verificó las capturas almacenadas y recalculó las comparaciones principales y los controles de fila errónea en NumPy FP64. La repetición dentro del mismo backend fue exacta para el original y los tres candidatos. El autor advierte que la comparación entre BF16 original y ejecución EXL3 en FP16/mixta incluye diferencias de backend y precisión, por lo que la KL no es error puro de cuantización de pesos. Son resultados de ventana corta sobre ocho documentos, no benchmarks de capacidad.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: 68,4 GB en disco, en formato EXL3 de 4,03 bpw. La VRAM necesaria para inferencia es superior a esa cifra, ya que hay que sumar caché KV, y la longitud de contexto no está disponible, por lo que no se puede calcular con precisión.
-- El autor confirma que el pack no cabe de forma residente en una GPU de 48 GB.
-- Reparto probado: 352 expertos en CPU y 160 expertos en GPU por cada capa enrutada. El autor indica que ese reparto no está optimizado. Esto exige una cantidad de RAM del sistema elevada, no cuantificada en la información disponible.
-- GPU de gama alta recomendadas: no disponible como recomendación del autor. Por tamaño, un despliegue sin offload requiere agregar al menos 70-80 GB de VRAM, lo que apunta a A100 80 GB, H100 80 GB o configuraciones multi-GPU.
-- GPU de consumo: no cabe en RTX 4090, RTX 3090 ni similares (24 GB) sin offload masivo a CPU, y ese escenario no fue optimizado ni medido.
-- Opciones de despliegue: ExLlamaV3 y TabbyAPI, en ambos casos aplicando el parche de arquitectura `everson/exllamav3@a7b0515`. Las versiones estándar de ExLlamaV3 y TabbyAPI no cargan este pack. No hay soporte indicado para vLLM, llama.cpp, Ollama, TGI ni GGUF.
-- Latencia y throughput: no medidos. El autor insiste en que no se deben usar como referencia ni la velocidad del conversor ni la del trace de 8 bpw.
+- VRAM estimada: el repositorio completo ocupa 121,4 GB, pero cada pack se descarga por separado. El pack de 3,03 bpw debería ocupar aproximadamente la mitad que el de 4,03 bpw, aunque la model card no publica el tamaño exacto de cada rama.
+- GPU recomendadas: no disponible en la información proporcionada. Por el volumen de pesos, se necesita una GPU con suficiente memoria para el pack elegido más el contexto; una RTX 4090 de 24 GB probablemente no sea suficiente para el pack de 4,03 bpw si el modelo base es grande, pero no hay datos confirmados.
+- Cabe en consumer GPU: no disponible; depende del tamaño real del modelo base, que no se especifica.
+- Opciones de despliegue: ExLlamaV3 con el parche del PR #419 y TabbyAPI sobre ese fork. ExLlamaV3 estándar y TabbyAPI sin parche no cargan estos packs.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay datos publicados en la información disponible sobre modelos comparables de la misma categoría. La comparación factible es entre esta cuantización y otros artefactos del mismo modelo, todos con la misma licencia MIT y todos derivados de inclusionAI/Ling-3.0-flash:
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| khronnuz/Ling-3.0-flash-exl3 | no disponible | no disponible | MIT | EXL3 | Cuantización de 3,03 y 4,03 bpw con parche de arquitectura |
+| inclusionAI/Ling-3.0-flash | no disponible | no disponible | MIT | safetensors (presumiblemente) | Modelo base en BF16, sin cuantizar |
+| Otras cuantizaciones del mismo base | no disponible | no disponible | MIT | no disponible | No se han encontrado en la información proporcionada |
 
-| Artefacto | Precision | Tamano / rama | Disponibilidad | Notas |
-|---|---|---|---|---|
-| khronnuz/Ling-3.0-flash-exl3 | 4,03 bpw (4/6/8 bits por componente) | 68,4 GB, rama `4.03bpw_h8` | Publicado | Requiere parche de arquitectura no upstream |
-| Pack de 8 bpw usado como origen del trace | 8 bpw | no disponible | No publicado en el repositorio | El autor indica que este pack no es una recuantización de él |
-| Salidas incompletas a 2,50 bpw | 2,50 bpw | no disponible | No publicadas | El autor las menciona como incompletas |
-| inclusionAI/Ling-3.0-flash | BF16 | no disponible | Repositorio upstream | Modelo base; licencia MIT declarada, sin archivo LICENSE |
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Cuantización experimental: el autor declara explícitamente que no es un modelo adoptado para servir en producción.
-- Compatibilidad rota con el runtime estándar: ExLlamaV3 y TabbyAPI de serie no cargan el pack; hace falta un commit que no está en el upstream de ExLlamaV3.
-- Fidelidad medida sobre una muestra no representativa: 384 posiciones de sondas cortas (129/257 tokens). No es una cualificación de calidad.
-- Throughput y latencia no medidos: no hay ningún dato de velocidad de inferencia de este pack.
-- MTP a 8 bits sin calibración y sin cualificar para decodificación especulativa: usarlo como tal no está respaldado por el autor.
-- Reparto CPU/GPU no optimizado: el único reparto documentado (352/160 expertos) no fue ajustado, por lo que el rendimiento en ese escenario es incierto.
-- Licencia: MIT declarada por el modelo base, pero ese repositorio no incluye archivo LICENSE propio. El cuantizador mantiene la licencia declarada y no añade un archivo que la fuente no tenía, lo que puede complicar la verificación formal en un contexto comercial.
-- Idiomas soportados no documentados, lo que impide garantizar cobertura multilingüe.
-- Longitud de contexto desconocida: no se puede planificar despliegue de contexto largo ni estimar caché KV.
-- Sesgos, riesgo de alucinación y comportamiento en dominios concretos: no disponible en la información proporcionada.
-- Adopción nula hasta la fecha de la ficha (0 descargas, 0 likes), lo que reduce la superficie de validación por terceros.
+- Requiere un fork parcheado de ExLlamaV3: los packs no cargan en ExLlamaV3 estándar ni en TabbyAPI sin el PR #419. Esto añade fricción operativa y riesgo de incompatibilidad con futuras versiones.
+- Fidelidad limitada: la KL media de 0,040 nats en el pack de 3,03 bpw es más de diez veces superior a la del control de 8 bpw (0,0030 nats), lo que implica una degradación medible en la distribución de salida.
+- Evaluación restringida: los datos de KL provienen de ocho documentos y ventanas de 1.025 tokens; no cubren contextos largos, tool calling ni tareas de razonamiento complejo.
+- MTP sin calibrar: la cabeza de predicción multi-token está en 8 bits y no se calibró, lo que puede afectar a la decodificación especulativa.
+- Sesgos y alucinaciones: no hay información sobre sesgos del modelo base ni sobre tasas de alucinación. Al ser un derivado cuantizado, hereda los del original y añade el error de cuantización.
+- Idiomas: no se declara una lista oficial de idiomas soportados; la cobertura multilingüe solo está sugerida por la evaluación KL.
+- Licencia: MIT declarada por el modelo base, pero el repositorio original no incluye un archivo LICENSE separado. El autor del derivado mantiene la licencia declarada sin añadir uno. Conviene verificar los términos antes de un uso comercial.
+- Uso comercial: la licencia MIT lo permite en principio, pero la dependencia de un fork no oficial de ExLlamaV3 debe evaluarse para producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/khronnuz/Ling-3.0-flash-exl3
-- Rama del quant 4,03 bpw / H8: https://huggingface.co/khronnuz/Ling-3.0-flash-exl3/tree/4.03bpw_h8
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-flash
-- Parche de arquitectura requerido (ExLlamaV3, commit no upstream): https://github.com/everson/exllamav3/commit/a7b05152924da3b2a88d9c2cff0a4e2d6703157b
-- Revisión fuente de los pesos: `ef06d91fe382109ae82647da88ff99b0f11745b0`
-- Papers, blogs, repos adicionales o demos: no disponible. Los resultados de búsqueda web proporcionados no contenían enlaces relevantes al modelo ni a su cuantización.
+- PR de ExLlamaV3 con el parche de arquitectura: https://github.com/turboderp-org/exllamav3/pull/419
+- Rama del pack de 3,03 bpw: https://huggingface.co/khronnuz/Ling-3.0-flash-exl3/tree/3.03bpw_h8
+- Rama del pack de 4,03 bpw: https://huggingface.co/khronnuz/Ling-3.0-flash-exl3/tree/4.03bpw_h8

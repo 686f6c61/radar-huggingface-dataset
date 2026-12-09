@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "nerako/pi05-agentic-vla-sft-checkpoints",
+  "slug": "nerako-pi05-agentic-vla-sft-checkpoints",
+  "author": "nerako",
+  "url": "https://huggingface.co/nerako/pi05-agentic-vla-sft-checkpoints",
+  "created_at": "2026-12-09T14:38:59.000Z",
+  "updated_at": "2026-12-09T14:46:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "openpi",
+    "vision-language-action",
+    "spatial-reasoning",
+    "en",
+    "dataset:nerako/Spatial-Reasoning-VLA-SFT",
+    "dataset:nerako/Spatial-Reasoning-VLA-SFT-Stage2-Part2",
+    "base_model:JSLdr/pi05-droid-jointpos-agentic-vla-v2",
+    "base_model:finetune:JSLdr/pi05-droid-jointpos-agentic-vla-v2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 41893877134,
+  "storage_human": "41.9 GB",
+  "context_length": null,
+  "base_model": "JSLdr/pi05-droid-jointpos-agentic-vla-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

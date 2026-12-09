@@ -2,109 +2,96 @@
 
 ## Resumen
 
-MetNet-2 es una reproduccion de ingenieria independiente, publicada por el grupo OneScience, de las especificaciones publicas del modelo MetNet-2 de Google Research para prediccion probabilistica de precipitacion. El modelo genera distribuciones de probabilidad de precipitacion por celda de rejilla con hasta 12 horas de antelacion, a partir de entradas de radar (MRMS), satelite (GOES) y estado atmosferico asimilado (HRRR). El repositorio no incluye pesos preentrenados oficiales: solo codigo de entrenamiento, inferencia, evaluacion y visualizacion, ademas de un generador de datos sinteticos para validar la conectividad del pipeline.
+MetNet-2 es un modelo de aprendizaje profundo para la predicción probabilística de precipitación a alta resolución con un horizonte de hasta 12 horas. Fue propuesto originalmente por el equipo de Google Research en el artículo "Deep learning for twelve hour precipitation forecasts" (Nature Communications, 2022) y esta ficha corresponde a la reproducción de ingeniería publicada por OneScience-Group en Hugging Face bajo licencia Apache 2.0.
 
-El interes de esta ficha es acotado y conviene ser explicito: no se trata de un LLM ni de un modelo de proposito general. Es un modelo cientifico de AI4S (IA para la ciencia) orientado a nowcasting y prediccion a corto plazo de precipitacion, con una arquitectura ConvLSTM combinada con modulacion FiLM dependiente del horizonte temporal y bloques residuales dilatados multiescala. La salida es una distribucion condicional de 512 categorias de precipitacion sobre un dominio espacial de 512×512 con 641 canales de entrada.
+El modelo parte de entradas heterogéneas (radar MRMS, imágenes de satélite GOES, estados atmosféricos asimilados de HRRR, geografía estática e información temporal) y genera, para cada celda de la rejilla, una distribución de probabilidad condicional sobre 512 categorías de precipitación, con intervalos de dos minutos hasta las 12 horas de anticipación. El dominio espacial de referencia es de 512×512 con 641 canales de entrada.
 
-Su relevancia actual es fundamentalmente metodologica y de reproducibilidad: permite a equipos de investigacion reconstruir el contrato logico completo del modelo (641 canales, 512 categorias, protocolo de 12 horas) y validar en entornos OneCode, ModelScope, GPU y DCU sin necesidad de disponer de los pesos originales ni del dataset meteorologico completo.
+Es relevante para el ámbito de la ciencia de la Tierra porque combina pronóstico a corto plazo (nowcasting) con un horizonte que supera ampliamente los enfoques de extrapolación de radar convencionales. Conviene subir la advertencia de que el repositorio no incluye pesos preentrenados oficiales: se trata de una reproducción que permite entrenar y validar la arquitectura con datos propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvLSTM con modulacion FiLM dependiente del horizonte temporal y pilas residuales dilatadas multiescala |
+| Arquitectura | ConvLSTM con modulación FiLM dependiente del lead-time y pilas residuales dilatadas multiescala |
 | Parametros totales | no disponible |
-| Longitud de contexto | no aplica (modelo de prediccion meteorologica; horizonte de hasta 12 horas con intervalos de 2 minutos) |
-| Canales de entrada | 641 |
-| Dominio espacial | 512×512 |
-| Categorias de salida | 512 categorias de precipitacion (distribucion condicional) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de 641 canales sobre rejilla 512×512 y horizonte de 12 h a intervalos de 2 min |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun los tags del repositorio) |
-| Licencia | apache-2.0 (repositorio); pesos y datos sujetos a sus licencias respectivas |
-| Formato de pesos | No se distribuyen pesos. Checkpoint generado localmente en PyTorch (`result/checkpoints/metnet_2.pt`) |
-| Framework | PyTorch |
-| Entradas | Radar MRMS, satelite GOES, estados atmosfericos HRRR, geografia estatica e informacion temporal |
-| Dato adicional | Reproduccion independiente, no pesos oficiales |
+| Idiomas soportados | en (documentación y metadatos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (.pt); checkpoint generado localmente en result/checkpoints/metnet_2.pt |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita en la model card combina tres componentes: ConvLSTM para el modelado espacio-temporal de la secuencia de entrada, modulacion FiLM condicionada por el horizonte de prediccion (lead-time FiLM) para adaptar la representacion a cada paso temporal, y pilas residuales dilatadas multiescala para capturar dependencias espaciales de largo alcance. La salida es una distribucion condicional discreta de 512 categorias de precipitacion por celda de rejilla, con intervalos de prediccion de dos minutos y alcance de hasta 12 horas.
+La arquitectura combina capas ConvLSTM para modelar la evolución espacio-temporal, modulación FiLM condicionada por el lead-time para adaptar la representación a cada horizonte de predicción y pilas de convoluciones residuales dilatadas multiescala para capturar estructura espacial a distintas resoluciones. La salida es una distribución condicional discreta de 512 categorías de precipitación por celda de rejilla, de la que se derivan probabilidades y CDF.
 
-El metodo original, propuesto por el equipo de Google Research, construye sus datos de entrenamiento y test para el periodo 2017-2020 a partir de radar MRMS, imagenes de satelite GOES y estados atmosfericos asimilados HRRR. El repositorio de OneScience no reproduce ese entrenamiento a escala de paper: genera ocho registros de ventana deterministas y construye en tiempo de ejecucion unicamente ventanas de 32×32 mas sus halos, conservando la forma logica completa y la agrupacion de canales. La propia model card advierte que estos datos sinteticos validan exclusivamente la conectividad de ingenieria y no representan distribuciones meteorologicas reales, entrenamiento a escala de paper ni rendimiento de paper. La configuracion por defecto reduce numero de muestras, anchura de red, bloques residuales y pasos de entrenamiento, sin reducir los 641 canales, las 512 categorias de precipitacion ni el protocolo de 12 horas. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas equivalentes de alineacion, algo por otra parte ajeno a este dominio.
+El artículo original construye los datos de entrenamiento y test con registros de 2017 a 2020 provenientes de MRMS (radar), GOES (satélite) y HRRR (estados atmosféricos asimilados), más geografía estática e información temporal, bajo un protocolo de 641 canales y dominio espacial de 512×512. El repositorio de OneScience no incluye los datos reales ni los pesos del paper: genera ocho ventanas deterministas sintéticas y construye en tiempo de ejecución solo ventanas de 32×32 con sus halos, manteniendo la forma lógica y la agrupación de canales. El autor indica explícitamente que estos datos sintéticos validan únicamente la conectividad de ingeniería y no representan distribuciones meteorológicas reales ni el rendimiento del paper. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo por otra parte esperable en un modelo meteorológico.
 
 ## Capacidades
 
-- Prediccion probabilistica de precipitacion por celda de rejilla con hasta 12 horas de antelacion y resolucion temporal de dos minutos.
-- Modelado de una distribucion condicional discreta de 512 categorias de precipitacion, con generacion de la funcion de distribucion acumulada (CDF) asociada.
-- Integracion multimodal de fuentes heterogeneas: radar MRMS, satelite GOES, estados atmosfericos HRRR, geografia estatica e informacion temporal, agregadas en 641 canales.
-- Evaluacion probabilistica mediante discrete CRPS, Brier Score y CSI en multiples umbrales de precipitacion.
-- Visualizacion comparativa de objetivo, tasa esperada y error (`result/evaluation/comparison.png`).
-- Validacion del contrato logico completo `641×512×512` mediante campos procedurales deterministas, sin materializar la entrada completa.
-- Entrenamiento distribuido multi-GPU mediante `torchrun`, con guardado de checkpoints y metricas en `result/checkpoints/metnet_2.pt` y `result/training/metrics.json`.
-- Ejecucion en entornos ModelScope y OneCode, incluyendo datos estructurados, entrenamiento, inferencia, metricas y visualizacion.
-- Soporte de hardware GPU y DCU (esta ultima requiere DTK 25.04.2 o superior).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision general, audio ni modo de pensamiento.
+- Predicción probabilística de precipitación por celda de rejilla con distribución condicional sobre 512 categorías.
+- Pronóstico con horizonte de hasta 12 horas a intervalos de 2 minutos.
+- Integración de entradas multimodales: radar, satélite, estados atmosféricos, geografía estática y variables temporales.
+- Generación de CDF y probabilidades acumuladas a partir de la distribución discreta.
+- Evaluación con métricas probabilísticas: CRPS discreto, Brier Score y CSI en múltiples umbrales de precipitación.
+- Entrenamiento distribuido multi-GPU mediante torchrun.
+- Ejecución en entornos GPU y DCU (con DTK 25.04.2 o superior).
+- Soporte de ejecución en ModelScope y OneCode para flujos AI4S.
+- No soporta tool calling, function calling, agentes ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Prediccion categorica de precipitacion: el modelo produce una distribucion de 512 categorias por celda, lo que permite emitir probabilidades calibradas en lugar de una unica estimacion puntual, util para servicios meteorologicos que necesitan comunicar incertidumbre al usuario final.
-- Analisis de riesgo de precipitacion extrema: al disponer de la CDF completa, un equipo hidrologico puede calcular la probabilidad de superar umbrales criticos de acumulacion (por ejemplo, en cuencas propensas a inundaciones) en ventanas de hasta 12 horas.
-- Validacion del metodo cientifico: grupos de investigacion pueden reproducir y auditar los componentes ConvLSTM, lead-time FiLM y pilas residuales dilatadas multiscala de forma aislada, comparando el comportamiento de cada bloque dentro del protocolo de 12 horas.
-- Validacion de ingenieria local: el script de datos sinteticos permite ejercitar el contrato completo `641×512×512` en una maquina sin GPU de gran memoria, verificando formas, agrupacion de canales y flujo de datos antes de comprometer recursos de computo.
-- Desarrollo y depuracion en entornos AI4S: la integracion con ModelScope y OneCode permite iterar sobre el pipeline (datos estructurados, entrenamiento, inferencia, metricas y visualizacion) en notebooks o entornos gestionados.
-- Escalado a entrenamiento distribuido: el comando `torchrun --nproc_per_node=8 --nnodes=1` sirve como plantilla para validar el flujo de checkpoints y sincronizacion de gradientes en clusters con multiples aceleradores, incluidos nodos DCU.
-- Evaluacion de modelos de nowcasting: el script `result.py` calcula discrete CRPS, Brier Score y CSI a varios umbrales, lo que permite comparar esta implementacion con otros metodos de prediccion a corto plazo bajo una bateria comun de metricas probabilisticas.
-- Investigacion en destilacion o reduccion de coste: dado que el modelo tiene una entrada de 641 canales y un dominio de 512×512, el repositorio es un banco de pruebas realista para estudiar tecnicas de reduccion de memoria, ventanas con halo o carga parcial de datos.
+- Nowcasting operativo de precipitación: el modelo permite generar mapas probabilísticos a 2 minutos de resolución y hasta 12 horas, adecuados para alertas tempranas en servicios meteorológicos que ya dispongan de flujos MRMS/GOES/HRRR.
+- Análisis de riesgo de precipitación extrema: la distribución sobre 512 categorías permite calcular probabilidad de superar umbrales críticos y derivar avisos por inundación o lluvias intensas.
+- Validación de métodos núcleo: sirve para reproducir y verificar experimentalmente los componentes ConvLSTM, la modulación FiLM por lead-time y las pilas residuales dilatadas en un entorno controlado.
+- Investigación académica en predicción meteorológica con deep learning: punto de partida reproducible para comparar variantes arquitectónicas bajo el mismo protocolo de 641 canales y 512 categorías.
+- Validación de ingeniería local: el script de datos sintéticos permite ejercitar el contrato lógico completo 641×512×512 sin materializar la entrada completa, útil para pruebas de CI en pipelines de ciencia de datos.
+- Formación y docencia: el flujo de entrenamiento, inferencia y evaluación con datos sintéticos facilita demostraciones reproducibles en cursos de AI4S sin necesidad de acceso a datos meteorológicos restringidos.
+- Despliegue en clústeres con aceleradores nacionales: la compatibilidad con DCU y DTK permite ejecutar entrenamiento e inferencia en infraestructuras no NVIDIA, relevante en entornos con requisitos de soberanía tecnológica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card indica de forma explicita que la evaluacion incluida en el repositorio se ejecuta sobre datos sinteticos, que sus resultados validan unicamente la ingenieria y que no representan el rendimiento del paper. Los scripts de evaluacion calculan discrete CRPS, Brier Score y CSI, pero los valores obtenidos con datos sinteticos no son comparables con los del MetNet-2 original.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explícitamente que los resultados obtenidos con datos sintéticos validan únicamente la ingeniería y no representan el rendimiento del paper. Las métricas que el propio flujo calcula (CRPS discreto, Brier Score y CSI) solo tienen sentido con datos reales de MRMS, GOES y HRRR y recursos de cómputo completos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican cifras de memoria ni de tamano de pesos.
-- GPU o DCU recomendadas: se recomienda GPU o DCU; no se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la informacion disponible.
-- CPU: suficiente para validacion de conectividad con la configuracion de muestra pequena por defecto.
-- DCU: requiere DTK 25.04.2 o superior, o la version recomendada por OneScience para el cluster en uso.
-- Entrenamiento multi-GPU: soportado mediante `torchrun` con `--nproc_per_node=8 --nnodes=1`, backend `c10d`, puerto maestro 29500.
-- Configuracion por defecto: reduce numero de muestras, anchura de red, bloques residuales y pasos de entrenamiento; no reduce los 641 canales, las 512 categorias ni el protocolo de 12 horas. Los experimentos formales requieren datos reales de MRMS, GOES y HRRR y recursos de computo completos.
-- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`, `scripts/fake_data.py`). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni runtimes equivalentes.
-- Latencia y throughput estimados: no disponible.
-- Entorno de software: Python 3.11, paquete `onescience[earth-gpu]` o `onescience[earth-dcu]` instalado desde el mirror de OneScience.
+- VRAM estimada para inferencia: no disponible. La entrada lógica es de 641×512×512, lo que implica un volumen de datos muy elevado; el repositorio mitiga esto construyendo solo ventanas de 32×32 con halos en tiempo de ejecución.
+- GPU recomendadas: no se especifican modelos concretos. El autor recomienda GPU o DCU; para DCU se requiere DTK 25.04.2 o superior.
+- CPU: válida únicamente para validación de conectividad con la configuración de muestra pequeña por defecto.
+- Entrenamiento multi-GPU: el ejemplo del repositorio usa torchrun con 8 procesos por nodo.
+- Cabe en GPU de consumo: no confirmado; la configuración por defecto reduce número de muestras, anchura de red, bloques residuales y pasos de entrenamiento, pero no reduce los 641 canales, las 512 categorías ni el protocolo de 12 horas.
+- Opciones de despliegue: scripts de PyTorch del propio repositorio (train.py, inference.py, result.py) y paquete onescience con extras earth-gpu o earth-dcu. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, algo coherente con que no es un modelo de lenguaje.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Horizonte | Enfoque | Licencia | Disponibilidad |
+| Modelo | Enfoque | Horizonte | Resolución temporal | Licencia | Pesos preentrenados |
 |---|---|---|---|---|---|
-| OneScience-Group/MetNet-2 | no disponible | Hasta 12 h, intervalos de 2 min | ConvLSTM + FiLM + residual dilatado multiescala | apache-2.0 (codigo) | Repositorio en Hugging Face sin pesos preentrenados |
-| MetNet-2 (Google Research, metodo original) | no disponible | Hasta 12 h, intervalos de 2 min | ConvLSTM + FiLM + residual dilatado multiescala | no disponible | Paper publicado; no se distribuyen pesos cargables directamente |
-| Otros modelos de nowcasting (GraphCast, Pangu-Weather, NowcastNet, etc.) | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos comparativos en la informacion disponible |
+| MetNet-2 (OneScience) | ConvLSTM + FiLM + residual dilatado | 12 h | 2 min | Apache 2.0 | No incluidos; entrenamiento local |
+| MetNet (Google Research) | Arquitectura predecesora, axial self-attention | 8 h | 1 min | No disponible en la información | No disponible en la información |
+| DGMR (DeepMind) | GAN generativa para nowcasting | ~90 min | 5 min | No disponible en la información | No disponible en la información |
 
-La informacion proporcionada no incluye resultados de benchmarks ni especificaciones de terceros que permitan una comparacion cuantitativa fiable. La unica referencia metodologica citada es el paper de Google Research sobre prediccion de precipitacion a doce horas.
+No se dispone en la información proporcionada de datos de rendimiento comparativo entre estos modelos, por lo que la comparativa se limita a alcance, horizonte y disponibilidad de pesos.
 
 ## Limitaciones y advertencias
 
-- No se distribuyen pesos preentrenados. El repositorio no incluye nada bajo `weight/`; el checkpoint se genera localmente en `result/checkpoints/metnet_2.pt` y no debe presentarse como un peso oficial de MetNet-2.
-- Los datos incluidos son sinteticos y deterministas (`scripts/fake_data.py`). No representan distribuciones meteorologicas reales y sus resultados no son extrapolables al rendimiento del paper.
-- Los resultados de evaluacion con datos sinteticos validan exclusivamente la ingenieria; publicarlos como metricas de rendimiento del modelo seria incorrecto.
-- Para experimentos formales se necesitan datos reales de MRMS, GOES y HRRR, ademas de recursos de computo completos. El acceso y uso de esos conjuntos esta sujeto a sus propias licencias y condiciones, no cubiertas por la licencia apache-2.0 del repositorio.
-- El repositorio es una reproduccion independiente de especificaciones publicas, no una implementacion oficial de Google Research.
-- El campo de idioma declarado es `en`, aunque se trata de un modelo numerico sin capacidades linguisticas; esta etiqueta no implica soporte multilingue.
-- La configuracion por defecto reduce anchura de red, numero de bloques residuales, muestras y pasos de entrenamiento, por lo que un checkpoint obtenido con ella no equivale al modelo descrito en el paper.
-- La escala de entrada (641 canales, 512×512) impone requisitos de memoria elevados en entrenamiento completo; la carga por ventanas con halo es una mitigacion de ingenieria, no una reduccion del coste del modelo.
-- La incertidumbre de las predicciones es intrinseca al problema; el modelo emite una distribucion sobre 512 categorias y su utilidad depende de la calibracion, que no puede verificarse con datos sinteticos.
-- No hay evidencia en la informacion disponible sobre sesgos especificos, comportamiento fuera del dominio de entrenamiento (2017-2020 en el metodo original) o degradacion en regiones sin cobertura de radar MRMS o satelite GOES.
-- No se documentan garantias de reproducibilidad, versionado de datos ni limites de uso comercial mas alla de lo que establece la licencia apache-2.0 del codigo.
-- La fecha de creacion del repositorio indicada en Hugging Face es 2026-09-11, con cero descargas y cero likes en el momento de la consulta.
+- El repositorio no incluye pesos preentrenados oficiales; el checkpoint generado localmente no debe presentarse como peso oficial del paper.
+- Los datos sintéticos incluidos validan solo la conectividad de ingeniería y no representan distribuciones meteorológicas reales ni el rendimiento publicado.
+- Para obtener resultados con validez científica se requieren datos reales de MRMS, GOES y HRRR y recursos de cómputo completos, no disponibles en el repositorio.
+- La configuración por defecto reduce muestras, anchura de red, bloques residuales y pasos de entrenamiento, por lo que no reproduce el régimen del paper.
+- El modelo está orientado exclusivamente a precipitación; no cubre otras variables meteorológicas ni tareas de lenguaje.
+- No se documentan sesgos específicos, pero cualquier modelo entrenado con datos regionales (MRMS/GOES/HRRR cubren principalmente Estados Unidos) heredará sesgos geográficos y de cobertura.
+- Riesgo de calibración deficiente de las probabilidades si se entrena con datos sintéticos o con subconjuntos reducidos.
+- La licencia Apache 2.0 se aplica al código de este repositorio; el uso de pesos, datos y proyectos de terceros queda sujeto a sus propias licencias y términos.
+- No se especifican requisitos de VRAM ni latencias, lo que dificulta planificar despliegues en producción.
+- El idioma de la documentación es únicamente inglés.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/MetNet-2
-- Paper de referencia: Deep learning for twelve hour precipitation forecasts — https://doi.org/10.1038/s41467-022-32483-x
-- Entorno OneCode (programacion AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
-- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- OneScience Skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Hugging Face: https://huggingface.co/OneScience-Group/MetNet-2
+- Paper: https://doi.org/10.1038/s41467-022-32483-x
 - OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- OneScience Skills en GitHub: https://github.com/onescience-ai/oneskills
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

@@ -2,84 +2,91 @@
 
 ## Resumen
 
-Fovea v0.2 es un adaptador LoRA publicado por el usuario hectormh sobre el modelo base ByteDance/Ouro-2.6B, un transformer con capas compartidas (universal transformer) de 2.600 millones de parametros, 48 capas y ventana de contexto de 64k tokens. El adaptador reconvierte el modelo generativo en un motor de decisiones tipadas: en lugar de producir texto, emite distribuciones de probabilidad calibradas sobre preguntas de tipo `choice` (eleccion multiple), `noul` (booleano) y `score` (ordinal), sin generar ningun token de salida.
+Fovea v0.2 es un adaptador LoRA publicado por el usuario independiente hectormh sobre el modelo base ByteDance/Ouro-2.6B, un transformer con arquitectura Universal Transformer (capas recurrentes compartidas, 48 capas fisicas). Fovea no es un modelo generativo al uso: se ha reentrenado como un motor de decisiones tipadas que emite distribuciones de probabilidad calibradas sobre preguntas de tipo `choice` (eleccion multiple), `noul` (booleano) y `score` (ordinal), sin generar ningun token de salida de texto.
 
-La propuesta tecnica se apoya en la profundidad recurrente nativa de Ouro: el adaptador ejecuta entre 1 y 4 bucles del universal transformer (de 48 a 192 capas efectivas) con una salida temprana calibrada cuando la probabilidad maxima supera un umbral, y anade una cabeza de lectura compacta de 32 simbolos (A-Z, 1-6) sobre la que se calcula la distribucion. Incorpora una cache de prefijo por bucle en GPU que acelera entre 2,24x y 2,62x las peticiones multi-pregunta sobre documentos largos.
+El modelo resuelve un problema concreto: sustituir la generacion autoregresiva por una lectura directa de logits sobre un vocabulario compacto de 32 simbolos (A-Z, 1-6) para producir respuestas estructuradas y calibradas en una sola pasada. Su profundidad es adaptativa: ejecuta entre 1 y 4 bucles del Universal Transformer (48 a 192 capas efectivas) y aplica una salida temprana cuando la probabilidad maxima calibrada supera un umbral configurable.
 
-El modelo es relevante para quienes necesitan evaluar decisiones estructuradas (clasificacion, verificacion booleana, puntuacion ordinal) con latencia baja y sin coste de decodificacion, ya que no genera tokens. Se distribuye bajo licencia Apache-2.0, solo en ingles, con pesos en safetensors de tipo PEFT/LoRA (0,1 GB) y una variante FP8 que reduce el pico de VRAM a 2,85-2,91 GB frente a 5,00-5,07 GB en bf16.
+Es relevante para desarrolladores que necesitan clasificacion o toma de decisiones determinista, con huella de memoria reducida (2,85-2,91 GB en FP8 nativo, 5,00-5,07 GB en bf16) y latencia baja gracias a la cache de prefijo por bucle. El adaptador se publica bajo licencia Apache-2.0 y esta pensado para integrarse mediante una API compatible con `/v1/systemone`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Universal transformer con capas compartidas (looped transformer) sobre ByteDance/Ouro-2.6B; adaptador LoRA + cabeza de lectura de 32 simbolos |
-| Parametros totales | 2,6B (modelo base; el adaptador LoRA es de 0,1 GB) |
+| Arquitectura | Universal Transformer (looped transformer) sobre ByteDance/Ouro-2.6B, con LoRA y cabecera de lectura de 32 simbolos |
+| Parametros totales | 2,6B (modelo base; el adaptador LoRA se fusiona en carga) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 64k tokens (RoPE del modelo base); entrenamiento hasta 3.584 tokens |
-| Tipos de cuantizacion | bf16 y FP8 (variantes nativas documentadas) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA, fusionado al cargar) |
+| Longitud de contexto | 64k tokens (RoPE); entrenamiento hasta 3584 tokens |
+| Tipos de cuantizacion | bf16 y FP8 nativo |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ouro-2.6B es un universal transformer de 48 capas compartidas con `hidden_size=2048` y contexto de 64k tokens. Fovea aplica LoRA con `r=32` y `alpha=64` sobre las proyecciones `q/k/v/o/gate/up/down`, fusionado en carga, y anade una cabeza de lectura de 32 simbolos sobre la que se calcula la distribucion de probabilidad. La profundidad es adaptativa: de 1 a 4 bucles (48 a 192 capas efectivas) con salida temprana calibrada mediante el umbral `adaptive_exit_threshold=0.90` (perfil por defecto), `fast_exit_threshold=0.85` en perfil rapido, o ejecucion fija de 1, 2, 3 o 4 bucles segun el perfil `fovea-ut1`/`ut2`/`ut3`/`deep`. Incluye una cache de prefijo KV por bucle (`LoopedPrefixCache`, LRU con `max_entries=4` y `max_total_tokens=4096`).
+El modelo base Ouro-2.6B es un Universal Transformer con 48 capas compartidas, `hidden_size=2048` y contexto RoPE de 64k. Fovea aplica sobre el un adaptador LoRA con `r=32` y `alpha=64` en las proyecciones `q/k/v/o/gate/up/down_proj`, que se fusiona en carga, mas una cabecera compacta de lectura de 32 simbolos (A-Z, 1-6) y un ajuste fino de la compuerta nativa `early_exit_gate` de Ouro. La profundidad recurrente es configurable de 1 a 4 bucles, lo que da entre 48 y 192 capas efectivas. Incorpora una cache KV per-bucle (`LoopedPrefixCache`, LRU con `max_entries=4` y `max_total_tokens=4096`) que reporta una aceleracion de 2,24x-2,62x en peticiones multi-consulta sobre documentos de 7,25k caracteres.
 
-El entrenamiento se realizo en tres etapas mas un pulido de salida temprana, con 32.000 registros iniciales (BPTT completo de 4 pasos), 6.000 registros de contexto largo a LR bajo (2,5e-5), 18.000 registros nuevos con `max_train_len=3584` y 3.600 registros de pulido con supervision BCE sobre la compuerta nativa `early_exit_gate` de Ouro (`gate_weight=0.15`). La procedencia de datos es publica y permisiva: `totum-labs/plumb-decisions`, `mghafiri/decision-model-scenarios-v2`, `amyrmahdy/decima-system-one-tasks`, `caiovicentino1/eikos-decisions`, `decisionmodels/sn92-generalist-train`, `totum-labs/plumb-data` y datos sinteticos programaticos. El autor documenta una metodologia anti-contaminacion con cero solapamientos exactos, de estado normalizado y de 8-gramas sobre JevBench publico (231 casos) y DecisionBench (23.900 filas); el unico caveat reconocido es la exposicion del preentrenamiento upstream de Ouro, no auditable retroactivamente.
+El entrenamiento se organizo en tres etapas mas un pulido de salida temprana, con BPTT (backpropagation through time) sobre los bucles: 32.000 registros en etapa 1, 6.000 de contexto largo en etapa 2, 18.000 nuevos en etapa 3 (8.330 documentos de mas de 3,5k caracteres) y 3.600 registros de pulido de la compuerta de salida temprana con supervision BCE (`gate_weight=0.15`). Las fuentes son corpus publicos permisivos (Apache-2.0, MIT, CC-BY-4.0): `totum-labs/plumb-decisions`, `mghafiri/decision-model-scenarios-v2`, `amyrmahdy/decima-system-one-tasks`, `caiovicentino1/eikos-decisions`, `decisionmodels/sn92-generalist-train` y `totum-labs/plumb-data`, entre otros. Se aplico un cribado anti-contaminacion contra JevBench (231 casos, 0 solapamientos exactos ni de 8-gramas) y DecisionBench (23.900 filas, 0 solapamientos exactos; 0,19% de coincidencias de 8-gramas en frases genericas de boilerplate legal/financiero).
 
 ## Capacidades
 
-- Decision tipada `choice`: devuelve distribucion calibrada sobre opciones de eleccion multiple.
-- Decision tipada `noul`: devuelve probabilidad calibrada para preguntas booleanas.
-- Decision tipada `score`: devuelve distribucion sobre valores ordinales.
-- Cero tokens de salida generados: la respuesta es una distribucion de probabilidad, no texto libre.
-- Salida temprana adaptativa por confianza calibrada (hasta 3 bucles antes del maximo de 4).
-- Cache de prefijo por bucle para peticiones multi-pregunta sobre un mismo documento.
-- Helper determinista local (`facts.py`, <0,5 ms en CPU) para fechas ISO y en lenguaje natural, intervalos de dias laborables, sumas y diferencias monetarias, y conteos de frases, palabras, elementos de lista y citas.
+- Decision tipada con distribuciones de probabilidad calibradas sobre preguntas `choice`, `noul` (booleano) y `score` (ordinal).
+- Cero tokens de salida generados: la respuesta se lee directamente de logits sobre el vocabulario de 32 simbolos.
+- Profundidad adaptativa con salida temprana calibrada (umbral 0,90 por defecto; 0,85 en perfil rapido).
+- Perfiles de ejecucion: `fovea-adaptive`, `fovea-deep` (4 bucles fijos), `fovea-fast`, `fovea-ut1`/`ut2`/`ut3`.
+- Cache de prefijo por bucle para peticiones multi-consulta sobre un mismo documento.
+- Helper determinista local (`src/fovea/facts.py`, menos de 0,5 ms en CPU) para extraer fechas ISO y naturales, intervalos de dias laborables, resumenes de importes monetarios y recuentos de frases, palabras y elementos de lista.
 - Sin llamadas externas ni peticiones de red en inferencia.
-- Interfaz compatible con API `/v1/systemone` de TypeSafe.
-- Capacidad multilingue: no disponible (solo ingles).
+- Capacidades multilingues: solo ingles (`en`).
+- No dispone de generacion de texto libre, codigo, matematicas, vision ni tool calling.
 
 ## Casos de uso
 
-- Verificacion booleana de respuestas: dado un par `{request, response}`, el modelo emite una probabilidad calibrada de que la respuesta sea correcta, con el helper de conteo para validar longitudes y citas; adecuado porque no genera texto y evita alucinacion en la salida.
-- Clasificacion de documentos en categorias cerradas: con 64k de contexto y cache de prefijo por bucle, se puede clasificar un documento largo una sola vez y lanzar multiples preguntas `choice` reutilizando el prefijo, con la aceleracion documentada de 2,24x-2,62x.
-- Enrutado de tickets de soporte: preguntas `choice` sobre categoria y `score` sobre urgencia en un unico motor, sin coste de decodificacion, lo que reduce latencia frente a un LLM generativo.
-- Evaluacion de politicas y reglas: el helper determinista extrae fechas e importes y el modelo puntua el cumplimiento ordinal, util en auditoria de politicas internas.
-- Moderacion y filtrado de contenido: preguntas `noul` calibradas con umbral de salida temprana para decidir si un contenido requiere revision, con perfil `fovea-fast` para latencia minima.
-- Puntuacion de relevancia en busqueda o RAG: `score` ordinal sobre pares consulta-documento, con distribucion calibrada para ordenar resultados sin generacion.
-- Control de calidad en pipelines de datos: verificacion automatica de estructura y contenido de registros con el helper de conteo y decisiones tipadas sobre cada registro.
+- Clasificacion de tickets de soporte: el modelo emite una distribucion calibrada sobre categorias predefinidas (`choice`) sin generar texto, lo que permite umbralizar la confianza y derivar a revision humana cuando la probabilidad maxima queda por debajo del umbral de salida.
+- Verificacion de respuestas estructuradas: con el helper de recuentos y el formato `{request, response}`, se puede comprobar de forma determinista si una respuesta contiene el numero esperado de frases, palabras o citas, y emitir un `noul` booleano.
+- Moderacion binaria de contenido: preguntas `noul` sobre si un texto cumple una politica concreta, con probabilidad calibrada para ajustar el punto de corte segun el coste de falsos positivos y negativos.
+- Puntuacion ordinal de calidad: preguntas `score` (1-6) para evaluar respuestas de un pipeline generativo, con distribucion completa en lugar de una etiqueta unica.
+- Extraccion de fechas e importes en documentos: el helper determinista resuelve fechas ISO y naturales, intervalos de dias laborables y resumenes monetarios antes de la decision tipada, sin coste de red.
+- Enrutamiento de consultas multi-pregunta sobre un mismo documento: gracias a la cache de prefijo por bucle (2,24x-2,62x de aceleracion), un lote de cinco preguntas sobre un texto de 7,25k caracteres se resuelve con una sola carga del prefijo.
+- Despliegue en entornos con VRAM limitada: el perfil FP8 nativo (2,85-2,91 GB) permite ejecutar el motor en GPUs de consumo medio sin sacrificar la calibracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona resultados completos en `bf16` y `FP8`, pero no incluye las cifras numericas en el texto proporcionado. Los datos de rendimiento documentados son operativos: pico de VRAM de 2,85-2,91 GB en FP8 y 5,00-5,07 GB en bf16, y aceleracion de 2,24x-2,62x con cache de prefijo en peticiones de 5 preguntas sobre un documento publico de 7,25k caracteres.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona verificaciones de anti-contaminacion (JevBench, DecisionBench) y mediciones de memoria (2,85-2,91 GB en FP8, 5,00-5,07 GB en bf16) y de aceleracion por cache (2,24x-2,62x), pero no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de calibracion (ECE, Brier) con valores numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5,00-5,07 GB en bf16; 2,85-2,91 GB en FP8 nativo (carga fusionada capa a capa en CPU).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para bf16 o 3-4 GB para FP8; A100, H100 y RTX 4090 son sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas (por ejemplo RTX 3060, RTX 4060, RTX 4070) en bf16, y en tarjetas con 4 GB en FP8.
-- Opciones de despliegue: la model card no detalla soporte explicito de vLLM, llama.cpp, Ollama o TGI; el adaptador se carga con PEFT sobre Ouro-2.6B y la API `/v1/systemone` es propia del proyecto.
-- Latencia y throughput: no disponible de forma absoluta; la cache de prefijo aporta 2,24x-2,62x de aceleracion en el escenario multi-pregunta descrito, y el helper determinista opera en menos de 0,5 ms en CPU.
+- VRAM estimada: 2,85-2,91 GB en FP8 nativo (cargador por capas fusionado en CPU); 5,00-5,07 GB en bf16.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para bf16; 4 GB para FP8. No se especifican modelos concretos en la informacion disponible.
+- Cabe en GPUs de consumo (gama media con 6-8 GB), aunque no se detallan modelos exactos.
+- Opciones de despliegue: el adaptador es PEFT/LoRA sobre safetensors y se sirve mediante una API compatible con `/v1/systemone`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia: el helper determinista tarda menos de 0,5 ms en CPU; la aceleracion de cache es de 2,24x-2,62x en peticiones multi-consulta. No se publican cifras absolutas de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de decision tipada calibrada con cero tokens de salida. Como referencia del modelo base, Ouro-2.6B es un universal transformer de 2,6B parametros con 48 capas compartidas y 64k de contexto, pero no se dispone de datos de rendimiento de Fovea frente a alternativas.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fovea v0.2 | 2,6B (48-192 capas efectivas) | 64k (entrenado a 3584) | Decision tipada calibrada | Apache-2.0 | Hugging Face (adaptador PEFT) |
+| ByteDance/Ouro-2.6B | 2,6B | 64k | Generacion de texto | Apache-2.0 | Hugging Face |
+| Qwen2.5-3B | 3B | 32k | Generacion de texto | Apache-2.0 | Hugging Face |
+| Llama-3.2-3B | 3B | 128k | Generacion de texto | Llama 3.2 Community | Hugging Face |
+
+La comparacion directa es limitada: Fovea no es un modelo generativo sino un motor de decision tipada, por lo que las alternativas de la misma categoria (clasificadores o cabezas de decision calibradas sobre LLM) no estan identificadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- No es un modelo generativo: no produce texto, codigo ni razonamiento en lenguaje natural; solo distribuciones sobre opciones predefinidas.
-- La calibracion de probabilidades depende de los umbrales de `calibration.json`; cambios en el umbral alteran el equilibrio entre latencia y precision.
-- La exposicion del preentrenamiento de Ouro-2.6B no es auditable, por lo que la contaminacion de benchmarks upstream no puede descartarse por completo.
-- El helper determinista solo cubre fechas, importes monetarios y conteos; fuera de esos dominios no inyecta informacion.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no documenta garantias de calibracion en dominios distintos a los de entrenamiento.
-- Riesgo de alucinacion: bajo en la salida (no genera texto), pero la distribucion puede estar mal calibrada en dominios fuera de distribucion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Solo soporta ingles; no hay capacidades multilingues.
+- No genera texto libre: cualquier caso de uso que requiera generacion, codigo o razonamiento abierto queda fuera de su alcance.
+- La calibracion depende del umbral configurado (0,90 por defecto); un umbral mal ajustado degrada la precision o aumenta la latencia por ejecucion de bucles adicionales.
+- La exposicion del modelo base Ouro-2.6B a datos de pretraining no puede auditarse retroactivamente, segun admite la propia model card.
+- El cribado anti-contaminacion detecto un 0,19% de coincidencias de 8-gramas en frases genericas de boilerplate; aunque se inspeccionaron, persiste un riesgo residual bajo de solapamiento.
+- Riesgo de alucinacion: al no generar texto, el riesgo se traslada a la calibracion de probabilidades; una distribucion mal calibrada puede inducir decisiones erroneas con alta confianza.
+- Licencia Apache-2.0 permite uso comercial, pero el adaptador depende del modelo base ByteDance/Ouro-2.6B, cuya licencia tambien es Apache-2.0.
+- El repositorio tiene 0,1 GB y 28 descargas, con 0 likes: es un proyecto reciente (creado el 2026-12-05) sin validacion comunitaria extensa.
+- No se han publicado benchmarks publicos que permitan verificar el rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hectormh/fovea-2.6b
+- Hugging Face: https://huggingface.co/hectormh/fovea-2.6b
 - Modelo base: https://huggingface.co/ByteDance/Ouro-2.6B
 - Dataset `totum-labs/plumb-decisions`: https://huggingface.co/datasets/totum-labs/plumb-decisions
 - Dataset `mghafiri/decision-model-scenarios-v2`: https://huggingface.co/datasets/mghafiri/decision-model-scenarios-v2

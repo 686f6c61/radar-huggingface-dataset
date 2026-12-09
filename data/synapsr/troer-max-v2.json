@@ -59,13 +59,13 @@
     {
       "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
       "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
-      "metric": "chrF++ (Overall, 6 tracks)",
+      "metric": "chrF++ (Overall, 6 tracks, 48 items)",
       "value": 54.96
     },
     {
       "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
       "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
-      "metric": "BLEU (Overall, 6 tracks)",
+      "metric": "BLEU (Overall, 6 tracks, 48 items)",
       "value": 31.98
     },
     {
@@ -73,12 +73,6 @@
       "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
       "metric": "Symbolic Grammar Fidelity",
       "value": 98.48
-    },
-    {
-      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
-      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
-      "metric": "Terminology & Toponym Hit %",
-      "value": 95.8
     },
     {
       "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
@@ -115,24 +109,6 @@
       "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
       "metric": "chrF++ (Gallo (Haute-Bretagne))",
       "value": 42.61
-    },
-    {
-      "task": "Breton & Gallo Machine Translation — Fast Mode (4.48 s/sent)",
-      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (Fast Mode)",
-      "metric": "chrF++ (Fast Mode)",
-      "value": 53.64
-    },
-    {
-      "task": "Breton & Gallo Machine Translation — Fast Mode (4.48 s/sent)",
-      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (Fast Mode)",
-      "metric": "BLEU (Fast Mode)",
-      "value": 30.6
-    },
-    {
-      "task": "Breton & Gallo Machine Translation — Fast Mode (4.48 s/sent)",
-      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (Fast Mode)",
-      "metric": "Symbolic Grammar Fidelity (Fast Mode)",
-      "value": 98.07
     }
   ],
   "sources": []

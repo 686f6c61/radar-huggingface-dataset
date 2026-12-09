@@ -1,101 +1,107 @@
 # Ternii/Qwen3.8-Flash-Next-TR2.31-G-GGUF
 
 ## Resumen
-Qwen3.8-Flash-Next TR2.31-G es una cuantizacion extrema en formato GGUF del modelo Qwen3.8-Flash-Next de Qwen, un transformer de tipo Mixture-of-Experts con 177 mil millones de parametros totales (176.943.899.520 exactos segun los pesos safetensors del modelo base) y unos 6 mil millones activos por token. La desarrolla el autor independiente Ternii aplicando su esquema propietario TR Quantisation (ternary/trit), que reduce el modelo a 89,8 GB en disco para que pueda ejecutarse en Macs de consumo, desde un MacBook Air de 16 GB hasta un Mac de 128 GB donde cabe entero en memoria.
 
-El atractivo principal es que permite ejecutar un MoE de 180B en hardware Apple Silicon sin reentrenamiento: los expertos enrutados se almacenan a 2 trits (9 niveles), el resto de capas lineales a 3 trits (27 niveles), la tabla de embeddings n-grama se redondea a valores de 3 trits y se guarda en un contenedor Q5_0, y los pesos de hiperconexion van a 8 bits. Con el modelo completo en memoria alcanza unos 75,9 tokens/s en un M5 Max de 128 GB, y unos 12,8 tokens/s en un MacBook Air M5 de 16 GB con los expertos en SSD.
+Qwen3.8-Flash-Next-TR2.31-G-GGUF es una cuantización de tipo ternario del modelo Qwen3.8-Flash-Next de Qwen, publicada por el usuario Ternii. Se trata de un transformer con arquitectura MoE (mixture of experts) de 177B parámetros totales (el original tiene 180B; esta versión omite la cabeza de predicción multi-token de 4B) con 6B parámetros activos por token. La innovación principal es la cuantización TR (ternary/trit), que representa los pesos en trits (base 3) en lugar de bits: los expertos enrutados a 2 trits (9 niveles) y el resto de capas lineales a 3 trits (27 niveles), con una escala de 16 bits por grupo de 128 pesos. El resultado es un archivo de 89,8 GB que cabe en un MacBook Air de 16 GB manteniendo los expertos en SSD con una caché fija en memoria.
 
-La contrapartida es que requiere una compilacion parcheada de llama.cpp (los tipos de tensor `TQ9_128` y `TQ27_128` no existen en upstream), por lo que las builds estandar, LM Studio y Ollama no pueden cargarlo. La licencia es la Qwen Community License 1.0, y el modelo solo declara soporte de ingles.
+El modelo resuelve el problema de ejecutar modelos MoE de gran tamaño en hardware de consumo limitado, concretamente en Apple Silicon. Requiere una versión parcheada de llama.cpp (release `llama.cpp-tr-b11721-r3` o posterior) porque los tipos de tensor `TQ9_128` y `TQ27_128` no existen en la versión upstream, por lo que LM Studio y Ollama no pueden cargarlo. El rendimiento medido es de aproximadamente 73 tokens/s en un M5 Max de 128 GB (todo en memoria) y unos 12 tokens/s en un MacBook Air M5 de 16 GB (expertos en SSD).
+
+La relevancia actual radica en que demuestra que es viable ejecutar un MoE de 177B parámetros en hardware de consumo con una pérdida de calidad mínima (GSM8K de 92,80 frente a 93,25 del modelo a precisión completa, diferencia no significativa). Está pensado para el ecosistema Apple Silicon y también para el DGX Spark con CUDA en Linux arm64.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion dispersa (sparse attention) y capa de multi-token prediction (MTP) |
-| Parametros totales | 176.943.899.520 (177B); el archivo GGUF excluye la cabeza MTP de 4B |
-| Parametros activos | Aproximadamente 6B por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | TR Quantisation: expertos enrutados a 2 trits (9 niveles), capas lineales a 3 trits (27 niveles), escala de 16 bits por grupo de 128 pesos, embeddings n-grama en contenedor Q5_0, hiperconexiones a 8 bits |
-| Idiomas soportados | Ingles |
-| Licencia | Qwen Community License 1.0 (qwen-community-1.0) |
-| Formato de pesos | GGUF (tipos de tensor propietarios `TQ9_128` y `TQ27_128`) |
+| Arquitectura | Transformer MoE (mixture of experts) |
+| Parametros totales | 176.943.899.520 (177B; el original tiene 180B, se omite la cabeza de predicción multi-token de 4B) |
+| Parametros activos | 6B por token |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | TR ternaria: expertos enrutados a 2 trits (9 niveles), otras capas lineales a 3 trits (27 niveles), escala de 16 bits por grupo de 128 pesos, tabla de embeddings n-gram redondeada a 3 trits y almacenada en contenedor Q5_0, pesos de hiperconexión a 8 bits |
+| Idiomas soportados | en (inglés) |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
+| Formato de pesos | GGUF (tipos de tensor TQ9_128 / TQ27_128, requieren llama.cpp parcheado) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer MoE de Qwen con atencion dispersa: las 12 capas de atencion completa usan `compress_ratios` de 4, lo que reduce el coste de atencion en secuencias largas. Incluye una capa de multi-token prediction (MTP) de 4B que en este archivo GGUF se omite, pero que el runtime aprovecha mediante un predictor aprendido aparte (`Qwen3.8-Flash-Next-TR2.31-G.trpw`, 115 MiB) para leer anticipadamente de la SSD los expertos de la siguiente capa. Este predictor nunca altera la salida: el texto es byte a byte identico con el activado o desactivado, y solo acelera la decodificacion.
 
-La cuantizacion se aplica sobre los pesos BF16 originales de Qwen, sin reentrenamiento ni destilacion. Comparte calibracion y tensores no-expertos con la variante TR3-G del mismo autor (1.080 de 1.224 tensores identicos byte a byte); solo difieren los 144 tensores de expertos enrutados, que aqui bajan de 3 a 2 trits. El proceso de calibracion se apoya en los datasets declarados en la model card (nvidia/OpenCodeInstruct, EleutherAI/hendrycks_math, openai/gsm8k y OpenAssistant/oasst2), aunque no se detalla la composicion exacta ni el numero de tokens usados en el ajuste de escalas.
+El modelo base es Qwen3.8-Flash-Next, un transformer con arquitectura MoE de 180B parámetros totales y 6B activos por token, desarrollado por el equipo Qwen. Incluye una capa de predicción multi-token (multi-token-prediction) de 4B parámetros que se omite en esta cuantización. La cuantización TR no implica reentrenamiento: se construye a partir de los pesos BF16 de Qwen, no de ningún checkpoint de NVIDIA, y utiliza la misma calibración y los mismos tensores no-expertos que la variante TR3-G (1.080 de 1.224 tensores son byte-idénticos; solo difieren los 144 tensores de expertos enrutados, que pasan a 2 trits en lugar de 3).
+
+La innovación técnica clave es la representación ternaria de pesos con escalas compartidas por grupos de 128 pesos, junto con un sistema de caché de expertos en SSD para hardware con memoria limitada. En Macs de 128 GB el modelo completo cabe en memoria y un archivo adicional pequeño actúa como borrador especulativo usando la capa de predicción multi-token propia de Qwen. En equipos de 16 GB, los expertos permanecen en SSD y una caché fija en memoria retiene los más usados, con ajustes de solapamiento (`LLAMA_MOE_SSD_OVERLAP`) y lectura anticipada de expertos para prompts de 64 a 1.023 tokens. El modelo fue calibrado y validado con datasets como nvidia/OpenCodeInstruct, EleutherAI/hendrycks_math, openai/gsm8k y OpenAssistant/oasst2.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno en ingles.
-- Razonamiento y matematicas: el autor reporta puntuaciones de GSM8K en torno a 92,8-93,25 segun la ruta de inferencia, lo que indica capacidad aritmetica solida incluso tras la cuantizacion a 2 trits en los expertos.
-- Generacion de codigo: el dataset de calibracion incluye OpenCodeInstruct, y el modelo base Qwen es fuerte en tareas de programacion.
-- Ejecucion en hardware de consumo: disenado explicitamente para Apple Silicon (MacBook Air M5 de 16 GB, M5 Max de 128 GB) y para NVIDIA DGX Spark mediante la build Linux arm64 con CUDA.
-- Decodificacion especulativa nativa a traves de la capa MTP del modelo base y del predictor de expertos.
-- Modo de cache de expertos en SSD con solapamiento (`LLAMA_MOE_SSD_OVERLAP=1`) para equipos con menos de 48 GB de memoria.
-- No se documenta soporte de tool calling, function calling, vision, audio ni capacidades de agente en la informacion disponible.
+
+- Generación de texto conversacional multi-turno.
+- Razonamiento y matemáticas (validado con GSM8K, 92,80 de precisión).
+- Generación de código (calibrado con OpenCodeInstruct).
+- Capacidad de decodificación especulativa mediante la capa de predicción multi-token de Qwen (solo en Macs con 128 GB).
+- Ejecución en Apple Silicon (Metal) y en DGX Spark (Linux arm64 con CUDA).
+- Soporte de prompts largos (lectura optimizada para prompts de 512 a 2.048 tokens).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
+- Visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
-- Inferencia local en MacBook Air de 16 GB: el modelo cabe con los expertos en SSD y una cache fija en memoria de los mas usados, ofreciendo unos 12,8 tokens/s, suficiente para asistentes de escritura y chat personal sin conexion.
-- Estaciones de trabajo Mac de 128 GB: al residir el modelo completo en memoria se alcanzan unos 75,9 tokens/s, adecuado para generacion de codigo interactiva y analisis de documentos largos en local.
-- Despliegue en NVIDIA DGX Spark: la build r4 en adelante incluye CUDA para Linux arm64, con unos 36,5 tokens/s de decodificacion y 864 tokens/s de lectura de prompt a 2.048 tokens, util para prototipos de agentes en entornos edge.
-- Procesamiento por lotes de tareas matematicas: con GSM8K en torno a 92,8, sirve para resolver y verificar problemas aritmeticos en pipelines automatizados de evaluacion o tutoria.
-- Generacion asistida de codigo en entornos sin GPU dedicada: la calibracion con OpenCodeInstruct y el rendimiento del modelo base lo hacen viable para autocompletado y explicacion de fragmentos en IDE sobre Apple Silicon.
-- Investigacion sobre cuantizacion extrema: el repositorio y las builds parcheadas de llama.cpp permiten estudiar el impacto de 2 frente a 3 trits en un MoE de 177B, con comparaciones controladas de log-probabilidades y salidas.
-- Experimentacion con decodificacion especulativa: la capa MTP y el predictor `.trpw` ofrecen un banco de pruebas para medir aceleraciones de decodificacion sin cambiar la salida.
+
+- Inferencia local en MacBook Air de 16 GB: el modelo permite ejecutar un MoE de 177B parámetros en un portátil de consumo gracias a la caché de expertos en SSD, con unos 12,8 tokens/s en decodificación. Adecuado para desarrolladores que quieren probar modelos grandes sin infraestructura de servidor.
+- Estación de trabajo Mac de 128 GB: con todo el modelo en memoria y decodificación especulativa, se alcanzan unos 75,9 tokens/s, lo que permite uso interactivo intensivo para generación de código y razonamiento.
+- Generación de código en local: calibrado con OpenCodeInstruct, puede asistir en tareas de programación sin enviar datos a la nube, útil para entornos con requisitos de privacidad.
+- Resolución de problemas matemáticos: con un GSM8K de 92,80, es adecuado para tutoría automatizada o verificación de cálculos en pipelines educativos.
+- Prototipado de agentes conversacionales: el soporte multi-turno y la ventana de contexto (no especificada) permiten construir asistentes conversacionales en local para pruebas.
+- Evaluación de cuantizaciones ternarias: sirve como referencia para investigadores que estudian el impacto de la cuantización extrema (2-3 trits) en la calidad de modelos MoE, con métricas reproducibles en hardware de consumo.
+- Despliegue en DGX Spark: la build Linux arm64 con CUDA permite ejecutar el modelo en este dispositivo con lectura de prompts de hasta 1.327 tokens/s a `-ub 2048`.
 
 ## Benchmarks y rendimiento
-Los unicos datos publicados en la informacion disponible son de GSM8K y de velocidad, medidos por el autor.
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| GSM8K | 92,80 | DGX Spark, ruta de tensor cores (`GGML_CUDA_TQ_MM=0`), n = 1.319 |
-| GSM8K | 93,25 | DGX Spark, ruta alternativa, n = 1.319 (diferencia no significativa) |
-| GSM8K | 92,87 | DGX Spark, ruta de prompt nueva en r6 (no significativa frente a 92,80) |
-| Decodificacion | 75,9 tokens/s | M5 Max 128 GB, modelo completo en memoria, con drafting (r10) |
-| Decodificacion | 73,9 tokens/s | M5 Max 128 GB, con drafting (r9) |
-| Decodificacion | 12,8 tokens/s | MacBook Air M5 16 GB, instalacion limpia (r9) |
-| Decodificacion | 36,5 tokens/s | DGX Spark (r6), frente a 33,5 en r5 |
-| Lectura de prompt | 864 tokens/s a 2.048 tokens | DGX Spark (r6), frente a 826 en r5 |
-| Lectura de prompt | 95 tokens/s (prompts de 512) y 170 tokens/s (prompts de 1.024) | MacBook Air M5 16 GB (r9), frente a 75 y 113 en r8 |
+| Benchmark | TR2.31-G (r4, CUDA) | TR2.31-G (r6, CUDA) | Referencia BF16 | Notas |
+|---|---|---|---|---|
+| GSM8K | 92,80 | 92,87 | 93,25 | n = 1.319; diferencias no significativas |
 
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
+Rendimiento medido en hardware:
+
+| Hardware | Modo | Decodificación (tokens/s) | Lectura de prompt (tokens/s) |
+|---|---|---|---|
+| MacBook Air M5, 16 GB | Expertos en SSD | 12,8 | 95 (512 tokens), 170 (1.024 tokens) |
+| Mac M5 Max, 128 GB | Todo en memoria, con drafting | 75,9 | no disponible |
+| Mac M5 Max, 128 GB | Todo en memoria, sin drafting | ~66,6 (×1,14 respecto a 75,9/1,03) | no disponible |
+| DGX Spark (CUDA) | r6 | 36,5 | 864 (2.048 tokens, `-ub 512`); 1.327 (`-ub 2048`, r12) |
 
 ## Requisitos de hardware
-- Espacio en disco: 89,8 GB para los shards del modelo, mas 115 MiB del predictor `.trpw`, que debe mantenerse junto a los shards.
-- Memoria: funciona desde 16 GB en Apple Silicon usando cache de expertos en SSD; con 128 GB el modelo completo reside en memoria y se activa la decodificacion especulativa.
-- GPU recomendadas: Apple M5 Max de 128 GB para maximo rendimiento; Apple M5 de 16 GB como minimo probado; NVIDIA DGX Spark mediante la build Linux arm64 con CUDA.
-- No cabe en GPUs de consumo convencionales (RTX 4090, etc.) por el tamano del archivo, salvo con volcado a SSD no soportado oficialmente.
-- Despliegue: exclusivamente con la compilacion parcheada de llama.cpp del repositorio ternii-ai/tritq-vllm (release `llama.cpp-tr-b11721-r3` o posterior; el instalador usa r11). Las builds estandar de llama.cpp, LM Studio y Ollama no pueden cargar los tipos de tensor propietarios.
-- Ajustes relevantes: por debajo de 48 GB el instalador activa dos parametros de cache de expertos y `LLAMA_MOE_SSD_OVERLAP=1`; `GGML_CUDA_TQ_MM_V2=1` recupera la ruta de prompt de r5 en DGX Spark.
-- Latencia y throughput: ver tabla de benchmarks; las cifras de velocidad son las reportadas por el autor y reproducidas en una re-prueba independiente en la misma maquina de 16 GB.
+
+- VRAM/RAM estimada: 89,8 GB en disco; en Macs de 128 GB cabe completo en memoria; en equipos de 16 GB los expertos se mantienen en SSD con caché en RAM.
+- GPU recomendadas: Apple Silicon (M5 Max de 128 GB para rendimiento completo; M5 de 16 GB para modo SSD); NVIDIA DGX Spark (Linux arm64 con CUDA).
+- Cabe en GPU de consumo: sí, en Apple Silicon de 16 GB o más (con modo SSD); no se documenta soporte para GPUs NVIDIA de consumo.
+- Opciones de despliegue: exclusivamente llama.cpp parcheado (release `llama.cpp-tr-b11721-r3` o posterior; el instalador usa r11 en macOS y r12 en CUDA). No funciona con llama.cpp upstream, LM Studio ni Ollama.
+- Latencia y throughput: 12,8 tokens/s en MacBook Air M5 16 GB; 75,9 tokens/s en M5 Max 128 GB con drafting; 36,5 tokens/s en DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next TR2.31-G (este) | 177B totales, ~6B activos | No disponible | 2/3 trits TR Quantisation, 89,8 GB | Qwen Community 1.0 | GGUF con llama.cpp parcheado |
-| Qwen3.8-Flash-Next-TR3-G (mismo autor) | 177B totales, ~6B activos | No disponible | 3 trits, mayor tamano en disco | Qwen Community 1.0 | GGUF con llama.cpp parcheado |
-| Qwen/Qwen3.8-Flash-Next (base) | 180B totales (incluye MTP de 4B), ~6B activos | No disponible | BF16 | Qwen Community 1.0 | Safetensors, requiere hardware de datacenter |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-TR2.31-G (este) | 177B | 6B | no disponible | qwen-community-1.0 | GGUF ternario | Requiere llama.cpp parcheado; 89,8 GB |
+| Qwen3.8-Flash-Next-TR3-G | 177B | 6B | no disponible | qwen-community-1.0 | GGUF ternario | Misma calibración; expertos a 3 trits en lugar de 2 |
+| Qwen3.8-Flash-Next (BF16) | 180B | 6B | no disponible | qwen-community-1.0 | safetensors | Modelo original a precisión completa; requiere mucha más memoria |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Requiere una compilacion parcheada de llama.cpp; las herramientas estandar (LM Studio, Ollama upstream, builds oficiales) no cargan los tipos `TQ9_128` y `TQ27_128`.
-- Solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- La cuantizacion a 2 trits en los expertos enrutados puede degradar tareas distintas de las medidas; solo hay datos de GSM8K.
-- Riesgo de alucinacion inherente al modelo base, agravado por la cuantizacion agresiva; no hay evaluaciones de fidelidad factual publicadas.
-- La licencia Qwen Community License 1.0 impone condiciones adicionales para uso comercial; conviene revisar el archivo LICENSE antes de desplegar en produccion.
-- El rendimiento depende criticamente de la velocidad del SSD en el modo de cache de expertos (equipos con menos de 48 GB), por lo que las cifras pueden variar entre maquinas.
-- Las cifras de velocidad y precision son mediciones del autor con protocolos propios (log-probabilidades top-8, comparaciones de respuestas); no hay evaluacion independiente a gran escala.
-- El predictor `.trpw` debe acompanar a los shards; sin el, el rendimiento de decodificacion cae.
-- El modelo base tiene 180B parametros, pero este archivo omite la cabeza MTP de 4B, de modo que funcionalidades que dependan de ella en el modelo original no estan disponibles directamente.
+
+- Requiere una versión parcheada de llama.cpp; las builds estándar, LM Studio y Ollama no pueden cargarlo.
+- Solo soporta inglés según la model card.
+- La longitud de contexto no está especificada.
+- El rendimiento en modo SSD (16 GB) es bajo (12,8 tokens/s) y depende de la velocidad del SSD.
+- La cuantización a 2-3 trits puede degradar la calidad en tareas distintas de las evaluadas (solo se reporta GSM8K).
+- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones específicas de sesgos.
+- La decodificación especulativa con drafting solo está disponible en Macs de 128 GB.
+- Las rutas CUDA con tensor cores cambian las salidas respecto a la ruta estándar (diferencias no significativas en GSM8K, pero relevantes para reproducibilidad).
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR2.31-G-GGUF
+
+- Hugging Face: https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR2.31-G-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Variante TR3-G del mismo autor: https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR3-G-GGUF
-- Repositorio de llama.cpp parcheado: https://github.com/ternii-ai/tritq-vllm
-- Release r4 (Linux arm64 con CUDA para DGX Spark): https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r4
+- Variante TR3-G: https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR3-G-GGUF
+- Repositorio llama.cpp parcheado: https://github.com/ternii-ai/tritq-vllm
+- Release r4: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r4
 - Release r5: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r5
 - Release r6: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r6
 - Release r7: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r7
@@ -103,3 +109,4 @@ No se dispone de datos de benchmarks comparativos con otros modelos de la misma 
 - Release r9: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r9
 - Release r10: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r10
 - Release r11: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r11
+- Release r12: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r12

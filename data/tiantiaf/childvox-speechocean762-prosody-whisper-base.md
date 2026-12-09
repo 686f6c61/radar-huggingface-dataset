@@ -1,72 +1,73 @@
 # tiantiaf/childvox-speechocean762-prosody-whisper-base
 
 ## Resumen
+ChildVox SpeechOcean762 Prosody Whisper-Base es un modelo de clasificación de audio derivado de `openai/whisper-base` y ajustado por Tiantian Feng (University of Southern California) para evaluar la calidad de la prosodia en habla infantil. Forma parte del benchmark ChildVox, aceptado en EMNLP 2026, que mide la capacidad de modelos de audio y de audio-lenguaje para caracterizar el sonido durante la infancia. El modelo resuelve una tarea concreta: asignar un segmento de audio de 10 segundos a una de tres categorías de entonación derivadas de las puntuaciones del corpus SpeechOcean762.
 
-El modelo `tiantiaf/childvox-speechocean762-prosody-whisper-base` es un checkpoint de la familia Whisper-base, adaptado para la tarea de prosodia sobre el corpus SpeechOcean762, un conjunto de datos de inglés no nativo diseñado para la puntuación de pronunciación. El autor, Tiantian Feng, lo publica dentro del marco ChildVox, un benchmark unificado que cubre la trayectoria completa del desarrollo vocal infantil, desde sonidos fisiológicos hasta habla escolar. El modelo se ha subido al Hub mediante la integración PyTorchModelHubMixin, pero la model card es extremadamente escueta: no incluye licencia, idiomas, pipeline ni documentación técnica. El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que los pesos podrían no estar realmente disponibles o que se trata de un placeholder. A pesar de ello, el nombre indica que se basa en Whisper-base, un modelo de reconocimiento de voz de 74 millones de parámetros, aunque esta cifra no se confirma en la información proporcionada. La relevancia actual radica en su posible uso para la evaluación automática de la prosodia en habla infantil, un área con aplicaciones en logopedia, educación y desarrollo de asistentes de pronunciación.
+El interés actual reside en que la evaluación automática de pronunciación y prosodia en niños es un problema poco cubierto por los modelos generalistas, que se entrenan mayoritariamente con habla adulta. Este modelo ofrece un punto de partida reproducible (con validación cruzada de 5 folds) para investigación en tecnología del habla infantil, con una licencia OpenRAIL que permite uso académico pero excluye explícitamente el uso comercial.
+
+Arquitectura transformer encoder de Whisper-Base (unos 74 millones de parámetros), con entrada de audio a 16 kHz mono y salida de clasificación en tres clases. El repositorio es de tamaño mínimo (0,0 GB según Hugging Face, pesos en safetensors) y está pensado para integrarse mediante el paquete `childvox-release`, no mediante el pipeline estándar de `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper-base (según el nombre del modelo) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer encoder (Whisper-Base) con cabeza de clasificación |
+| Parametros totales | no disponible (Whisper-Base tiene aproximadamente 74 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | 10 segundos de audio (entrada recortada; el modelo base admite 15 s) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según tags) |
+| Idiomas soportados | multilingüe (según metadatos); el corpus de entrenamiento es inglés no nativo |
+| Licencia | OpenRAIL |
+| Formato de pesos | safetensors (librería transformers, con mixins de PyTorch) |
 
 ## Arquitectura y entrenamiento
+El modelo parte del encoder de `openai/whisper-base`, un transformer con atención completa sobre espectrogramas mel, y sustituye la cabeza de transcripción por una cabeza de clasificación de tres clases. La entrada se procesa a 16 kHz, mono, con recorte a 10 segundos (160 000 muestras), aunque la arquitectura base admite 15 segundos. La salida incluye logits y embeddings cuando se invoca con `return_feature=True`, lo que permite reutilizar representaciones para tareas posteriores.
 
-La arquitectura subyacente es presumiblemente la de Whisper-base, un modelo transformer encoder-decoder entrenado para reconocimiento de voz. Sin embargo, la model card no proporciona detalles sobre el proceso de fine-tuning, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. El nombre del modelo sugiere que se ha ajustado específicamente para la tarea de prosodia en el corpus SpeechOcean762, que contiene grabaciones de habla no nativa con anotaciones de pronunciación. No se dispone de información sobre innovaciones técnicas adicionales, como decodificación especulativa o atención lineal. El autor menciona un enlace a un repositorio GitHub (`childvox-release`) y un paper pendiente, pero no se han publicado detalles técnicos en la model card.
+El ajuste fino se realiza sobre SpeechOcean762, un corpus de inglés no nativo con anotaciones de calidad de pronunciación y prosodia, con mitades de hablantes infantiles y adultos. Las etiquetas de prosodia se agrupan a partir de las puntuaciones originales: "Poor intonation" para puntuaciones menores o iguales a 6, "Nearly correct intonation" para 7-8 y "Correct intonation" para mayores que 8. El autor publica cinco folds independientes, lo que sugiere una validación cruzada de 5 pliegues; no se documentan en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO, algo esperable en una tarea de clasificación supervisada.
 
 ## Capacidades
-
-- Según el nombre y el contexto de ChildVox, el modelo está orientado a tareas de prosodia, como la evaluación de la pronunciación y el análisis de la entonación en habla infantil.
-- No se dispone de documentación que confirme capacidades específicas como generación de texto, razonamiento, código, matemáticas, visión, tool calling o soporte para agentes.
-- El modelo es de tipo audio, por lo que se espera que procese señales de voz, pero no se especifican los formatos de entrada ni las tareas exactas.
-- No hay información sobre capacidades multilingües; el corpus SpeechOcean762 es de inglés no nativo, pero no se indica si el modelo soporta otros idiomas.
+- Clasificación de calidad prosódica en tres clases (entonación pobre, casi correcta y correcta) a partir de audio de 10 segundos.
+- Extracción de embeddings del encoder Whisper para reutilización en tareas posteriores (por ejemplo, análisis o clustering de habla infantil).
+- Procesamiento de habla infantil y adulta, dado que el corpus de entrenamiento contiene ambas mitades.
+- Entrada de audio multilingüe potencial (el modelo base es multilingüe), aunque el ajuste se realizó sobre inglés no nativo.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- No dispone de modo thinking, visión ni audio generativo.
 
 ## Casos de uso
-
-- Evaluación de pronunciación en niños: el modelo podría utilizarse para puntuar la prosodia de habla infantil en contextos educativos o clínicos, aunque no se han publicado resultados que lo confirmen.
-- Análisis de desarrollo vocal: dentro del marco ChildVox, podría emplearse para estudiar la evolución de la prosodia desde el balbuceo hasta el habla escolar, pero se requiere más documentación.
-- Asistentes de aprendizaje de idiomas: podría integrarse en aplicaciones que corrigen la entonación y el ritmo del habla de estudiantes de inglés, basándose en el corpus SpeechOcean762.
-- Investigación en logopedia: podría servir para analizar patrones prosódicos en poblaciones con trastornos del habla, aunque no hay evidencia publicada.
-- Sistemas de retroalimentación en tiempo real: si se despliega con un framework ligero, podría ofrecer correcciones de pronunciación en aplicaciones móviles, pero se necesitan pruebas de rendimiento.
-- Benchmarking en ChildVox: el modelo podría utilizarse como referencia para comparar otros sistemas en tareas de prosodia, pero no se han publicado métricas.
+- Investigación en evaluación automática de pronunciación infantil: el modelo clasifica la entonación de grabaciones de 10 segundos y permite comparar sistemas de evaluación de prosodia en estudios académicos.
+- Benchmarking de modelos de audio para habla infantil: al formar parte de ChildVox, se usa como referencia para medir cuánto entienden otros modelos del habla de niños.
+- Herramientas de apoyo a logopedas (con supervisión humana): puede priorizar grabaciones con entonación pobre para revisión experta, nunca como diagnóstico.
+- Análisis de corpus de habla infantil: extraer embeddings y etiquetas de prosodia para segmentar y estudiar grandes colecciones de grabaciones.
+- Docencia e investigación en procesamiento del habla: ejemplo reproducible de ajuste fino de Whisper para clasificación con validación cruzada de 5 folds.
+- Desarrollo de aplicaciones educativas de idiomas para niños: retroalimentación no clínica sobre entonación, siempre con consentimiento y cumplimiento normativo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El paper de ChildVox menciona que Whisper-Large obtiene los mejores resultados en el dataset SpeechOcean762, pero no se proporcionan cifras concretas para este modelo Whisper-base. Por tanto, no es posible presentar una tabla comparativa con datos verificados.
+No se han publicado resultados de benchmarks en la información disponible. La model card declara métricas F1 y accuracy, pero no incluye valores numéricos.
 
 ## Requisitos de hardware
-
-- No se dispone de información oficial sobre requisitos de hardware.
-- Dado que se basa en Whisper-base, un modelo de 74M parámetros, es razonable estimar que puede ejecutarse en GPUs de consumo como una RTX 3060 o incluso en CPU, pero esta es una estimación no confirmada.
-- El tamaño del repositorio (0.0 GB) sugiere que los pesos podrían no estar disponibles, por lo que no se puede verificar el despliegue real.
-- No se han indicado opciones de despliegue como vLLM, llama.cpp, Ollama o TGI.
-- No se conocen datos de latencia ni throughput.
+- VRAM estimada para inferencia: menos de 1 GB en FP32 para Whisper-Base (aproximadamente 74 M de parámetros); en la práctica, 1-2 GB con overhead de PyTorch.
+- GPU recomendadas: cualquier GPU con al menos 4 GB, incluidas GTX 1650, RTX 3060, RTX 4090, A100 y H100; también funciona en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: el paquete `childvox-release` con `WhisperWrapper.from_pretrained`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI al ser un clasificador con cabeza personalizada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No se dispone de información suficiente para establecer una comparativa con otros modelos de prosodia o fine-tunings de Whisper. No se han encontrado modelos comparables en la información proporcionada. Por tanto, la comparativa no está disponible.
+No disponible. No se han identificado en la información proporcionada modelos comparables de clasificación de prosodia infantil con la misma tarea y corpus.
 
 ## Limitaciones y advertencias
-
-- La model card no incluye licencia, lo que impide conocer las restricciones de uso comercial.
-- El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que los pesos podrían no estar realmente subidos o que el modelo es un placeholder.
-- No hay documentación sobre sesgos, riesgos de alucinación o limitaciones de contexto.
-- No se especifican los idiomas soportados ni el formato de entrada de audio.
-- La falta de benchmarks y de detalles de entrenamiento impide evaluar su fiabilidad en producción.
-- Se recomienda contactar al autor o consultar el repositorio GitHub para obtener información adicional antes de cualquier uso.
+- Uso clínico o diagnóstico explícitamente fuera de alcance: no debe emplearse para cribado de trastornos del desarrollo o del lenguaje.
+- Evaluación individual sin revisión de un experto humano desaconsejada por el autor.
+- Prohibido el uso comercial según la model card ("No commercial use"), pese a la licencia OpenRAIL.
+- Prohibidos la vigilancia y cualquier aplicación invasiva de la privacidad.
+- Datos de habla infantil altamente sensibles: se requiere consentimiento de las familias y aprobación de un comité de ética o IRB.
+- Entrada limitada a 10 segundos a 16 kHz mono; grabaciones más largas deben recortarse.
+- Entrenado sobre inglés no nativo de SpeechOcean762, por lo que el rendimiento en otros idiomas no está validado.
+- Riesgo de sesgo por la composición demográfica del corpus y por la agrupación de etiquetas en tres clases.
+- Al ser un clasificador, no genera texto y no puede explicar sus decisiones.
 
 ## Enlaces
-
-- [Hugging Face - tiantiaf/childvox-speechocean762-prosody-whisper-base](https://huggingface.co/tiantiaf/childvox-speechocean762-prosody-whisper-base)
-- [Repositorio GitHub - childvox-release](https://github.com/tiantiaf0627/childvox-release)
-- [Sitio web de ChildVox](https://tiantiaf0627.github.io/childvox/)
-- [Colección ChildVox en Hugging Face](https://huggingface.co/collections/tiantiaf/childvox)
-- [Paper ChildVox (arXiv)](https://arxiv.org/pdf/2605.29257)
-- [Corpus SpeechOcean762 en GitHub](https://github.com/jimbozhang/speechocean762)
+- Hugging Face: https://huggingface.co/tiantiaf/childvox-speechocean762-prosody-whisper-base
+- Repositorio GitHub: https://github.com/tiantiaf0627/childvox-release
+- Paper ChildVox (arXiv): https://arxiv.org/abs/2605.29257
+- Paper SpeechOcean762 (Interspeech 2021): https://doi.org/10.21437/Interspeech.2021-1259
+- Modelo base: https://huggingface.co/openai/whisper-base

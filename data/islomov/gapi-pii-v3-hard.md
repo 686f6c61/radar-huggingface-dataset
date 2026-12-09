@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Gapi PII v3 hard es un modelo BERT de 12 capas y 108,9 millones de parámetros especializado en la detección de datos personales (PII) en transcripciones de llamadas en uzbeko. Lo desarrolla el autor islomov como parte del motor de reconocimiento de voz Gapi (gapi.uz), y constituye la versión afinada del modelo base islomov/rubai-PII-detection-v1-latin. Resuelve un problema concreto: el texto generado por ASR en uzbeko es ruidoso, con números dictados en palabras, dígitos repetidos en grupos y palabras rusas intercaladas en frases uzbekas, lo que rompe los detectores de PII convencionales.
+Gapi PII v3 hard es un modelo de clasificación de tokens (token-classification) especializado en la detección de datos personales identificables (PII) en textos en uzbeko y ruso. Lo desarrolla el autor islomov y se distribuye bajo licencia Apache 2.0. Su propósito es localizar y enmascarar información sensible —nombres, teléfonos, direcciones, fechas, documentos de identidad y números de tarjeta— antes de que esos datos se almacenen o procesen, lo que lo hace relevante para pipelines de anonimización, cumplimiento normativo y protección de datos en producción.
 
-El modelo realiza token-classification con 13 etiquetas BIO (O más B/I para cada una de las seis clases: NAME, PHONE, ADDRESS, DATE, DOCUMENT_ID y CARD_NUMBER) y devuelve spans exactos de caracteres junto con una copia del texto enmascarada. Está pensado para integrarse en pipelines de anonimización previos al almacenamiento, de modo que los datos personales se enmascaren antes de persistirse.
+El modelo parte de `islomov/rubai-PII-detection-v1-latin`, un checkpoint BERT base, y se ha ajustado específicamente para manejar texto "sucio": números dictados en palabras, dígitos agrupados y repetidos, y palabras rusas insertadas en frases en uzbeko. Con 108.906.253 parámetros, es un modelo compacto que cabe holgadamente en CPU y en GPUs de consumo, y se ofrece tanto en safetensors (PyTorch) como en ONNX int8 (aproximadamente 110 MB).
 
-Es relevante ahora porque cubre un hueco poco atendido: la anonimización de PII en lenguas de Asia Central con code-switching ruso-uzbeko, un escenario frecuente en centros de contacto de la región. Su licencia Apache-2.0 y la disponibilidad de los pesos en safetensors facilitan su adopción tanto en investigación como en producción.
+Es relevante ahora porque la detección de PII en lenguas de bajos recursos como el uzbeko está poco cubierta por los modelos multilingües genéricos, y este checkpoint reporta mejoras sustanciales frente a su modelo base en transcripciones de llamadas reales (F1 exacto del 85,5 % frente al 49,2 %). Además, es el modelo que alimenta la opción `pii` del servicio de reconocimiento de voz Gapi.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder), 12 capas |
+| Arquitectura | BERT (transformer encoder) para token-classification |
 | Parámetros totales | 108.906.253 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de 256 tokens con solapamiento para textos largos |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | uzbeko (alfabeto latino, con palabras rusas intercaladas); ruso |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,4 GB) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventanas deslizantes de 256 tokens con solapamiento (según la model card) |
+| Tipos de cuantización | int8 (ONNX), fp32 (ONNX y PyTorch) |
+| Idiomas soportados | uzbeko (uz), ruso (ru) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT estándar de 12 capas con cabeza de clasificación de tokens para 13 etiquetas BIO. Se obtiene por fine-tuning del modelo islomov/rubai-PII-detection-v1-latin, del que conserva el tokenizador sin cambios. El esquema BIO permite separar entidades adyacentes, como dos nombres consecutivos o un número y su repetición dictada, en lugar de fusionarlos en un único span.
+El modelo es un encoder BERT afinado para clasificación de tokens con seis clases de entidad: `NAME`, `PHONE`, `ADDRESS`, `DATE`, `DOCUMENT_ID` y `CARD_NUMBER`. Deriva del checkpoint `islomov/rubai-PII-detection-v1-latin`, que a su vez se basa en un BERT de tamaño base. El ajuste se orienta a texto conversacional y ruidoso: la model card indica que se entrena para leer transcripciones de llamadas, chats, logs y salidas de reconocimiento de voz, incluyendo números dictados en palabras y mezcla de ruso dentro de frases en uzbeko.
 
-El entrenamiento se orienta a transcripciones de llamadas en uzbeko, un dominio con peculiaridades específicas: números dictados en palabras, dígitos agrupados y repetidos, y mezcla de léxico ruso dentro de oraciones uzbekas. La model card no detalla el volumen de tokens de entrenamiento ni la composición exacta del dataset, y tampoco indica si se aplicaron técnicas de RLHF o DPO (no procede en un modelo de clasificación de tokens). La innovación principal es el tratamiento del texto dictado ruidoso y la devolución de offsets a nivel de carácter Unicode, con lectura de textos largos en ventanas solapadas de 256 tokens.
+La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO. Sí describe el proceso de inferencia: el texto se procesa en ventanas solapadas de 256 tokens, los offsets se devuelven como caracteres Unicode sobre el texto original, y el etiquetado se asigna a cada palabra a partir del primer sub-token, un detalle importante para reproducir las métricas. La variante int8 ONNX es aproximadamente 2,7 veces más rápida que PyTorch en 4 hilos de CPU (1.392 fragmentos en 26 s frente a 70 s), mientras que la fp32 ONNX reproduce exactamente la salida de PyTorch.
 
 ## Capacidades
 
-- Detección de entidades PII con spans exactos de caracteres sobre seis clases: NAME, PHONE, ADDRESS, DATE, DOCUMENT_ID y CARD_NUMBER.
-- Enmascaramiento selectivo: `detect(texts, redact_labels=[...])` permite enmascarar solo las clases indicadas.
-- Manejo de números dictados en palabras (por ejemplo, "to'qson bir yuz yigirma uch..." como teléfono).
-- Manejo de dígitos agrupados y repetidos en la dictación.
-- Procesamiento de code-switching ruso-uzbeko dentro de la misma frase.
-- Soporte de textos largos mediante ventanas solapadas de 256 tokens, con offsets en caracteres Unicode.
-- Verificación de integridad de los archivos contra `release.json` antes de la carga.
-- Sin registro ni almacenamiento del texto procesado por parte del componente.
-- No soporta tool calling, agentes, visión ni audio; es un modelo puramente de clasificación de tokens.
+- Detección de entidades PII con spans exactos de caracteres y texto enmascarado listo para usar.
+- Clases soportadas: nombres y apellidos con sufijos, teléfonos en dígitos o palabras (incluida dictado parcial y repetido), direcciones (distritos, calles, mahallas, números de casa y apartamento), fechas y fechas de nacimiento, documentos de identidad y números de tarjeta bancaria.
+- Manejo de texto estructurado mediante la librería `berkiting` y la función `detect_any`: reconoce líneas de log, JSON, `key=value` y CSV, convierte delimitadores en espacios sin alterar offsets y añade reglas para claves como `name`, `phone`, `passport_no` o `card`, tarjetas válidas por Luhn, teléfonos `+998` y fechas ISO.
+- Procesamiento de textos largos mediante ventanas solapadas de 256 tokens.
+- Enmascarado selectivo: `detect(texts, redact_labels=[...])` permite enmascarar solo las clases indicadas.
+- Soporte bilingüe uzbeko-ruso, incluido uzbeko en escritura cirílica (con rendimiento inferior).
+- Ejecución en CPU sin PyTorch mediante el paquete `berkiting` (ONNX int8, aproximadamente 110 MB).
+- No se mencionan en la información disponible capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Anonimización previa al almacenamiento en centros de contacto: el modelo enmascara nombres, teléfonos y direcciones en las transcripciones ASR antes de que se persistan en base de datos, reduciendo la superficie de exposición de datos personales.
-- Cumplimiento normativo en grabaciones de llamadas: permite generar versiones redactadas de las transcripciones para auditoría o analítica sin exponer PII, con la posibilidad de elegir qué clases enmascarar según la política interna.
-- Preprocesamiento para entrenamiento de modelos de ASR o NLP: se eliminan datos personales de los corpus de transcripciones antes de reutilizarlos en el ajuste de otros modelos.
-- Búsqueda y analítica sobre transcripciones: al enmascarar solo NAME y PHONE, se conservan direcciones y fechas para análisis de negocio mientras se protege la identidad del cliente.
-- Enrutado y clasificación de llamadas: los spans detectados permiten extraer entidades estructuradas (por ejemplo, el número de tarjeta o el documento de identidad) para tareas de verificación sin almacenar el texto completo.
-- Moderación y revisión humana asistida: el modelo marca los fragmentos candidatos a PII y un revisor humano valida los casos dudosos, aprovechando la salida de spans para señalar exactamente qué revisar.
-- Integración en pipelines de privacidad por diseño: al ejecutarse en CPU (`device="cpu"`) con un repo de 0,4 GB, puede desplegarse como paso previo en entornos con recursos limitados.
+- Anonimización de transcripciones de llamadas: el modelo está entrenado específicamente para dictado telefónico, con números en palabras y repeticiones, y reporta un F1 exacto del 85,5 % y una recall de enmascarado del 92,6 % en un conjunto de llamadas en uzbeko retenido.
+- Limpieza de logs de aplicación: combinado con las reglas de `berkiting`, detecta valores sensibles en líneas `key=value`, JSON y CSV; la model card reporta un F1 exacto del 83,9 % en logs frente al 29,6 % del modelo solo, por lo que es adecuado para pipelines de observabilidad que no deben almacenar PII.
+- Preparación de datasets para entrenamiento: permite enmascarar campos de un JSONL o una columna CSV con pandas antes de publicar o compartir datos, reduciendo el riesgo de filtrar información personal.
+- Cumplimiento y privacidad en producción: un servicio HTTP de enmascarado (hay un ejemplo en `examples/`) puede colocarse delante de sistemas de almacenamiento o analítica para redactar PII en tiempo de ingesta.
+- Procesamiento de documentos administrativos: solicitudes, contratos, órdenes e identificaciones; la model card reporta 100 % de F1 exacto y recall en un conjunto pequeño de 16 entidades, útil para digitalización de expedientes.
+- Enmascarado de chats y SMS: con un F1 exacto del 87,5 % y recall del 100 % en 8 entidades de prueba, encaja en moderación o soporte al cliente que necesite preservar la privacidad de los usuarios.
+- Preprocesado para reconocimiento de voz: es el modelo detrás de la opción `pii` de Gapi, por lo que puede integrarse en pipelines de ASR para redactar la salida antes de persistirla.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre fragmentos de transcripciones de llamadas en uzbeko (conjunto de test de 1.392 fragmentos). Exact F1 exige clase correcta y ambos límites correctos; masking recall es la proporción de caracteres de datos personales que acaban enmascarados.
+Datos reportados en la model card (F1 exacto exige clase y ambos límites correctos; la recall de enmascarado es la proporción de caracteres de datos personales que acaban enmascarados):
 
-| Conjunto de test | Fragmentos | Exact F1 | Masking recall |
+| Texto | Tamaño | F1 exacto | Recall de enmascarado |
 |---|---:|---:|---:|
-| Transcripciones de llamadas | 1.392 | 85,5 % | 92,6 % |
-| — modelo base sobre los mismos textos | 1.392 | 49,2 % | 67,7 % |
-| Dominio general (visto por el modelo base) | 3.000 | 95,4 % | 99,1 % |
+| Transcripciones de llamadas en uzbeko, retenidas | 1.392 fragmentos | 85,5 % | 92,6 % |
+| — el modelo base en los mismos textos | 1.392 fragmentos | 49,2 % | 67,7 % |
+| Texto de dominio general (visto por el modelo base) | 3.000 frases | 95,4 % | 99,1 % |
+| Documentos: solicitudes, contratos, órdenes, IDs | 16 entidades | 100 % | 100 % |
+| Mensajes de chat y SMS | 8 entidades | 87,5 % | 100 % |
+| Texto en ruso | 5 entidades | 100 % | 100 % |
+| Logs de aplicación, solo el modelo | 16 entidades | 29,6 % | 53,0 % |
+| Logs de aplicación, con reglas de `berkiting` | 16 entidades | 83,9 % | 93,5 % |
+| Uzbeko en escritura cirílica | 5 entidades | 54,5 % | 91,2 % |
 
-Resultados por clase sobre el conjunto de llamadas (Exact F1), con el modelo base entre paréntesis:
-
-| Clase | Exact F1 |
-|---|---|
-| NAME | 96,0 % (base: 76,1 %) |
-| PHONE | 80,4 % (base: 31,8 %) |
-| ADDRESS | 71,3 % (base: 21,7 %) |
-
-No se publican resultados para DOCUMENT_ID ni CARD_NUMBER por insuficiencia de ejemplos en las referencias. Las referencias del conjunto de llamadas son etiquetas automáticas bajo una política escrita, no anotación humana independiente.
+Por clase en el conjunto de llamadas: `NAME` 96,0 %, `PHONE` 80,4 %, `ADDRESS` 71,3 % de F1 exacto (modelo base: 76,1 / 31,8 / 21,7 %). La model card advierte que las referencias del conjunto de llamadas son etiquetas automáticas bajo una política escrita, no anotación humana independiente, y que las filas pequeñas son comprobaciones de cordura con ejemplos inventados, no benchmarks. El modelo int8 ONNX obtiene 85,6 % de F1 exacto y 92,9 % de recall de enmascarado en el mismo conjunto de llamadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 108,9 M de parámetros; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU (`device="cpu"`) o en GPU (`device="cuda:0"`). Cualquier GPU con al menos 1-2 GB de VRAM es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU consumer: sí, en todas las GPU consumer modernas e incluso en CPU.
-- Opciones de despliegue: componente propio `gapi_pii_v0.PIIComponent` incluido en el repo; carga directa con `transformers` (`AutoModelForTokenClassification` y `AutoTokenizer`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; el modelo int8 ONNX ocupa aproximadamente 110 MB y el checkpoint PyTorch completo ronda 0,4 GB en fp32.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; A100, H100 o RTX 4090 son innecesarias para este tamaño, pero funcionan si se usa la ruta PyTorch en `cuda:0`.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4060, etc.) e incluso en CPU.
+- Opciones de despliegue: `berkiting` (ONNX int8, sin PyTorch), PyTorch con `transformers>=4.57.3` y `torch>=2.9`, ONNX fp32, y carga directa con `AutoModelForTokenClassification`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: en 4 hilos de CPU, el int8 ONNX procesa 1.392 fragmentos en 26 s frente a 70 s de PyTorch (2,7 veces más rápido). No se proporcionan cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| islomov/gapi-pii-v3-hard | 108,9 M | ventanas de 256 tokens | uz, ru | Apache-2.0 | Exact F1 85,5 % en llamadas |
-| islomov/rubai-PII-detection-v1-latin (modelo base) | no disponible | no disponible | uz, ru | Apache-2.0 | Exact F1 49,2 % en llamadas; 95,4 % en dominio general |
-| Modelos NER multilingües genéricos (p. ej. XLM-R o mBERT ajustados) | no disponible | no disponible | multilingüe | variable | No se dispone de resultados comparables en la información proporcionada |
+|---|---:|---|---|---|---|
+| gapi-pii-v3-hard | 108,9 M | ventanas de 256 tokens | uz, ru | apache-2.0 | Especializado en PII uzbeko/ruso; F1 exacto 85,5 % en llamadas |
+| rubai-PII-detection-v1-latin (modelo base) | no disponible | no disponible | uz, ru | no disponible | F1 exacto 49,2 % en el mismo conjunto de llamadas |
+| Modelos NER multilingües genéricos | no disponible | no disponible | multilingüe | variable | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de benchmarks de alternativas genéricas sobre el mismo conjunto de llamadas, por lo que la comparación cuantitativa se limita al modelo base.
+No se han publicado en la información disponible comparaciones con otros detectores de PII de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un anonimizador completo: aproximadamente el 7 % de los caracteres de datos personales en texto de llamadas queda sin enmascarar, sobre todo fragmentos de direcciones y teléfonos.
-- No detecta correos electrónicos, URL, matrículas de vehículos ni números fiscales.
-- Entrenado para uzbeko en alfabeto latino con palabras rusas intercaladas; el texto en cirílico no fue probado.
-- Riesgo de alucinación de spans: puede marcar fragmentos que no son PII o fallar límites de entidad, especialmente en ADDRESS (71,3 % Exact F1).
-- Las referencias del conjunto de llamadas son etiquetas automáticas bajo una política escrita, no anotación humana independiente, lo que puede inflar o sesgar las métricas.
-- No se publican métricas fiables para DOCUMENT_ID ni CARD_NUMBER.
-- En producción, donde una fuga de datos sea costosa, se recomienda mantener una revisión humana o una segunda comprobación.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las obligaciones de atribución y el cumplimiento de la normativa de protección de datos aplicable (RGPD u otras).
-- El modelo no registra ni almacena el texto procesado, pero la responsabilidad del tratamiento posterior recae en la aplicación que lo integra.
+- El rendimiento cae notablemente en logs si se usa el modelo solo (F1 exacto 29,6 %); requiere las reglas de `berkiting` o `detect_any` para resultados aceptables.
+- El uzbeko en escritura cirílica obtiene un F1 exacto bajo (54,5 %), aunque la recall de enmascarado es del 91,2 %.
+- La clase `ADDRESS` es la más débil en llamadas (71,3 % de F1 exacto), seguida de `PHONE` (80,4 %).
+- Las referencias del conjunto de llamadas son etiquetas automáticas, no anotación humana independiente, por lo que las métricas deben tomarse con cautela.
+- Las filas de documentos, chat, ruso y cirílico se basan en pocas entidades (5-16) y son comprobaciones de cordura, no benchmarks representativos.
+- Riesgo de alucinación y de falsos positivos/negativos inherente a un modelo de clasificación de tokens; no se documentan sesgos específicos en la información disponible.
+- El modelo etiqueta palabras separadas por espacios, por lo que texto estructurado sin las reglas auxiliares puede leerse como una sola palabra pegada a su clave.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía alguna sobre la idoneidad para cumplimiento normativo; la responsabilidad de validar el enmascarado recae en el integrador.
+- Solo cubre uzbeko y ruso; no se debe asumir buen rendimiento en otras lenguas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/islomov/gapi-pii-v3-hard
 - Modelo base: https://huggingface.co/islomov/rubai-PII-detection-v1-latin
-- Gapi (producto de reconocimiento de voz): https://gapi.uz
+- Servicio Gapi: https://gapi.uz
+- Paquete `berkiting`: no disponible como enlace directo en la información proporcionada (se instala con `pip install berkiting`)
+- Ejemplos de uso: carpeta `examples/` del repositorio del modelo en Hugging Face

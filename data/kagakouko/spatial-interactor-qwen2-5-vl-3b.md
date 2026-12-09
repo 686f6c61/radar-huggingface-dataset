@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Spatial-Interactor-Qwen2.5-VL-3B es un ajuste fino de parametros completos (full-parameter) en BF16 sobre Qwen/Qwen2.5-VL-3B-Instruct, orientado especificamente al razonamiento espacial a partir de interacciones con el mundo fisico observable. Lo publica el usuario kagakouko en Hugging Face y procede del trabajo "Spatial-Interactor: Learning Spatial Reasoning through Interaction with the Observable Physical World", desarrollado por el grupo ZJU-OmniAI (Universidad de Zhejiang), cuyo codigo y pagina de proyecto se enlazan en la model card.
+Spatial-Interactor Qwen2.5-VL-3B es un ajuste fino de parametros completos (full-parameter) del modelo vision-lenguaje Qwen2.5-VL-3B-Instruct, desarrollado por el grupo ZJU-OmniAI de la Universidad de Zhejiang y publicado en Hugging Face bajo el identificador kagakouko. Su objetivo es el razonamiento espacial en entornos fisicos observables: el modelo aprende transiciones de estado del mundo local y de ego-movimiento (movimiento del propio agente) a partir de trayectorias de interaccion, y las integra a lo largo de secuencias largas para responder preguntas sobre la evolucion del entorno.
 
-El modelo resuelve un problema concreto: que un VLM de tamano pequeno sea capaz de inferir transiciones de estado local del mundo y de ego-movimiento (world-state y ego-motion) y de encadenarlas a lo largo de trayectorias largas de video, algo critico en robotica, conduccion autonoma y agentes embodied. Para ello combina un entrenamiento supervisado (SFT) sobre el split L1-L2 del dataset LSI-108K mas una mezcla publica de QA espacial, seguido de On-Policy Distillation (OPD) con recompensas verificables y autodestilacion privilegiada basada solo en CoT sobre preguntas de video de horizonte largo.
+El modelo resuelve un problema concreto en IA encarnada (embodied AI) y robotica: los VLM genericos reconocen objetos en una imagen, pero no razonan sobre como cambia la escena cuando el observador se desplaza o actua. Spatial-Interactor se entrena en dos fases: un ajuste supervisado (SFT) sobre el dataset LSI-108K y una destilacion on-policy (OPD) que integra transiciones sucesivas en trayectorias largas. La traza privilegiada de transiciones solo se usa durante el entrenamiento; en inferencia basta con imagen o video y pregunta, igual que el modelo base.
 
-Su relevancia actual radica en que entrega capacidades de razonamiento espacial temporal en un checkpoint de ~4,07 mil millones de parametros que se ejecuta con la interfaz estandar de Transformers del modelo base, sin necesidad de trazas privilegiadas, modelo de recompensa ni rama de profesor en inferencia. Es, por tanto, una pieza candidata para prototipos embodied en hardware de gama media. La model card no publica resultados de benchmarks ni lista de idiomas soportados.
+Tecnicamente es un transformer vision-lenguaje de 4.065.787.904 parametros totales (segun los safetensors), con pesos en BF16 y un repositorio de 8,2 GB. Hereda la ventana de contexto y el procesador de Qwen2.5-VL-3B-Instruct. Es relevante para quien necesite razonamiento espacial y temporal sobre video en un tamano que cabe en GPU de consumo, aunque su licencia de investigacion limita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-language (encoder visual + proyector multimodal + LLM decoder), heredada de Qwen2.5-VL-3B-Instruct |
-| Parametros totales | 4.065.787.904 (~4,07 B) segun safetensors |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | Solo BF16 en safetensors; no se publican cuantizaciones GGUF, AWQ, GPTQ ni FP8 |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | qwen-research (license_name: qwen-research, license: other) |
-| Formato de pesos | safetensors (checkpoint full-parameter en BF16); tamano del repo 8,1 GB |
+| Arquitectura | Transformer vision-lenguaje (VLM) basada en Qwen2.5-VL-3B-Instruct; vision encoder mas LLM decoder |
+| Parametros totales | 4.065.787.904 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-VL-3B-Instruct) |
+| Tipos de cuantizacion | pesos publicados en BF16; no se documentan otras cuantizaciones en la model card |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (Qwen Research License) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2.5-VL-3B-Instruct: un transformer multimodal con encoder visual, proyector multimodal que alinea las representaciones visuales con el espacio de embeddings del lenguaje, y un decoder de lenguaje autorregresivo. Acepta entradas de imagen y video junto con preguntas en lenguaje natural, y su pipeline declarado es image-text-to-text. No es un modelo MoE ni un modelo de espacio de estados (SSM): es un transformer denso de ~4,07 B de parametros totales.
+La arquitectura es la de Qwen2.5-VL-3B-Instruct: un transformer multimodal con codificador visual y decodificador de lenguaje, capaz de procesar imagenes y video junto con texto. El ajuste es de parametros completos en BF16, no un adaptador, por lo que se modifican todos los pesos del modelo base. El entrenamiento se estructura en un curriculum de tres niveles (segun la figura de vision general de la model card) y dos etapas: primero SFT sobre el dataset LSI-108K, que ensena transiciones locales de estado del mundo y ego-movimiento; despues, destilacion on-policy (OPD) para integrar transiciones sucesivas en trayectorias largas.
 
-El entrenamiento consta de dos etapas descritas en la model card. La primera es un SFT sobre el split L1-L2 de LSI-108K junto con la mezcla publica de QA espacial descrita en el paper. La segunda es On-Policy Distillation (OPD), que parte del checkpoint SFT y combina recompensas verificables sobre la respuesta con autodestilacion privilegiada basada unicamente en CoT para preguntas de video de horizonte largo. Durante el entrenamiento, el encoder visual permanece congelado, mientras que el modelo de lenguaje y el proyector multimodal se actualizan; la traza privilegiada de transiciones se usa solo en entrenamiento. En inferencia, el checkpoint consume las mismas entradas de imagen/video y pregunta que el modelo base y no requiere traza adicional, modelo de recompensa ni rama de profesor. Para evaluacion en video, la model card recomienda preservar el orden cronologico de los fotogramas y usar el presupuesto de frames del benchmark objetivo; la evaluacion principal del paper usa 32 fotogramas ordenados.
+La innovacion principal es el uso de una traza privilegiada de transiciones durante el entrenamiento: el modelo aprende a predecir como evoluciona la escena a partir de informacion supervisada que en inferencia no esta disponible. En produccion, el checkpoint recibe exactamente las mismas entradas que el modelo base (imagen o video y pregunta), sin traza adicional, modelo de recompensa ni rama de profesor. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion del dataset, salvo su nombre y enlace (LSI-108K).
 
 ## Capacidades
 
-- Generacion de texto e image-text-to-text conversacional a partir de imagenes y video, con la interfaz estandar de Transformers del modelo base.
-- Razonamiento espacial explicito: estimacion de estado local del mundo y de transiciones de ego-movimiento derivadas del ajuste fino especifico.
-- Razonamiento sobre trayectorias largas de video, apoyado en la etapa OPD sobre preguntas de video de horizonte largo (32 fotogramas ordenados en la evaluacion principal del paper).
-- Comprension de escenas fisicas orientada a embodied AI: relaciones espaciales entre objetos, movimiento relativo y cambios de estado.
-- Capacidades heredadas de Qwen2.5-VL-3B-Instruct en conversacion multimodal (no se detallan en la informacion proporcionada mas alla de la etiqueta conversational).
-- Tool calling / function calling: no documentado en la informacion proporcionada para este checkpoint.
-- Soporte de agentes y multi-step reasoning: no documentado explicitamente; el enfasis esta puesto en el encadenamiento de transiciones sobre trayectorias, no en agentes con herramientas.
-- Capacidades multilingues: no disponibles (la model card no lista idiomas).
-- Capacidades especiales: modo de razonamiento basado en CoT para autodestilacion durante el entrenamiento; sin vision adicional ni audio documentados.
+- Razonamiento espacial sobre imagenes y video: estado del mundo local y transiciones entre fotogramas.
+- Razonamiento de ego-movimiento: inferir como se desplaza el observador a partir de la secuencia visual.
+- Integracion de trayectorias largas: encadenar transiciones sucesivas para responder preguntas sobre la evolucion de la escena.
+- Entrada image-text-to-text y video-text-to-text, con el mismo formato de entrada que Qwen2.5-VL-3B-Instruct.
+- Comprension visual general heredada del modelo base (descripcion de escenas, objetos y relaciones).
+- Conversacion multi-turno segun la plantilla de chat incluida en el repositorio.
+- Soporte de tool calling y function calling: no documentado en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: orientado a IA encarnada, pero sin interfaz de agente documentada.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: no se documentan modos de pensamiento, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Manipulacion robotica con feedback visual: el modelo puede responder preguntas del tipo "¿donde esta el objeto respecto al efector?" en cada fotograma, y su entrenamiento en transiciones de ego-movimiento permite mantener coherencia entre pasos sucesivos de una secuencia de agarre.
-- Navegacion asistida en interiores: dado un video de 32 fotogramas en orden cronologico, el modelo razona sobre cambios de posicion relativa y estado del entorno, lo que sirve como modulo de comprension de escena en un stack de navegacion.
-- Inspeccion de infraestructuras con dron: analisis de secuencias de video de recorridos para localizar elementos y describir su posicion relativa a lo largo de la trayectoria, aprovechando el ajuste en trayectorias largas.
-- Anotacion y curado de datasets espaciales: generacion de pares pregunta-respuesta espaciales sobre video e imagen para pre-etiquetado, dado el dominio del modelo (LSI-108K y mezclas de QA espacial).
-- Asistencia a personas con discapacidad visual: descripcion de escenas en tiempo real o casi real, incluyendo relaciones espaciales y cambios de posicion, en una GPU de gama media gracias al tamano de 4,07 B.
-- Analisis de video para retail o logistica: seguimiento de objetos y estados (por ejemplo, si un articulo ha sido retirado o recolocado) a partir de secuencias de camara fija.
-- Prototipado en investigacion embodied/AR-VR: sustituto ligero y desplegable del modelo base para experimentos de razonamiento espacial sin necesidad de infraestructura de profesor o recompensa en inferencia.
+- Robotica movil con camara a bordo: dado un video de la camara del robot, el modelo responde preguntas sobre como cambia la posicion relativa de los objetos al desplazarse, util para planificacion de navegacion en interiores.
+- Navegacion asistida y seguimiento de trayectorias: procesar secuencias de video para estimar el ego-movimiento y verificar si el agente mantiene la ruta prevista, aprovechando la integracion de transiciones de la etapa OPD.
+- Evaluacion de politicas de manipulacion: analizar videos de episodios de agarre y colocacion para determinar si el estado del mundo evoluciono como se esperaba, como verificador automatico en bucles de entrenamiento por refuerzo.
+- Anotacion y control de calidad de datasets de video: generar descripciones de transiciones espaciales entre fotogramas para etiquetar clips de robotica o conduccion, reduciendo el trabajo manual.
+- Asistencia en realidad aumentada y vision por computador en el borde: al ser un modelo de 4.000 millones de parametros, puede desplegarse en estaciones con GPU de consumo para responder consultas espaciales en tiempo casi real.
+- Investigacion en IA encarnada: servir de linea base reproducible (checkpoint completo en BF16 y guia de entrenamiento publicada) para comparar metodos de razonamiento espacial sobre Qwen2.5-VL-3B.
+- Analisis de video de vigilancia o industrial: responder preguntas sobre la evolucion de una escena a lo largo de un clip, por ejemplo si un objeto se movio entre dos instantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia un paper y una pagina de proyecto, pero no incluye tablas numericas (MMLU, HumanEval, GSM8K, VSI-Bench ni similares) en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en BF16: ~8,1 GB de checkpoint, equivalente a unos 8,1 GB de VRAM solo para los parametros.
-- VRAM estimada para inferencia: ~10-12 GB en BF16 con overhead de activaciones y cache KV; entre 4 y 6 GB si se cuantiza a 4 bits (requiere conversion propia, no se publican GGUF ni AWQ/GPTQ).
-- El coste de VRAM crece con el numero de fotogramas de video: la evaluacion principal del paper usa 32 fotogramas ordenados, lo que anade tokens visuales al contexto y puede elevar el consumo.
-- GPU recomendadas: A100 40/80 GB y H100 para lotes grandes y video de contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) para uso monousuario comodo; RTX 4080/4070 Ti (16 GB) y RTX 4060 Ti 16 GB como minimo practico en BF16.
-- Cabe en GPU de consumo: si. 24 GB sin problemas en BF16; 12-16 GB requiere cuantizacion o reducir frames y longitud de contexto.
-- Opciones de despliegue: Transformers (ruta oficial indicada en la model card), Text Generation Inference (el repo incluye la etiqueta text-generation-inference y endpoints_compatible), y vLLM por soporte de la familia Qwen2.5-VL. Ollama y llama.cpp requeririan convertir los pesos a GGUF, formato que no se distribuye.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: en torno a 8-9 GB solo para pesos (4.065 millones de parametros a 2 bytes), mas memoria para el codificador visual, el procesador y la cache KV; en la practica, 12-16 GB para imagenes y 16-24 GB para video con muchos fotogramas.
+- Cuantizacion a 8 bits: aproximadamente 4-5 GB de pesos, viable en GPUs de 8-12 GB.
+- Cuantizacion a 4 bits: aproximadamente 2,5-3 GB de pesos, aunque no se documentan GGUF oficiales y habria que generarlos.
+- GPUs recomendadas: A100 40/80 GB o H100 para lotes grandes y video de contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia comoda en BF16.
+- GPU de consumo: cabe en RTX 4090, RTX 3090, RTX 4080 y, con cuantizacion, en GPUs de 8-12 GB como RTX 3060 12 GB o RTX 4060 Ti 16 GB.
+- Despliegue: transformers con AutoModelForImageTextToText y AutoProcessor (ruta documentada); text-generation-inference esta entre las etiquetas del repositorio; vLLM, llama.cpp y Ollama no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spatial-Interactor-Qwen2.5-VL-3B | 4.065.787.904 (~4,07 B) | No disponible | Razonamiento espacial y transiciones en video (SFT + OPD) | qwen-research | Hugging Face, safetensors BF16 |
-| Qwen2.5-VL-3B-Instruct (modelo base) | Mismo numero de parametros (es el mismo checkpoint ajustado) | No disponible en la informacion proporcionada | VLM conversacional generalista imagen/video | qwen-research | Hugging Face, safetensors |
-| Otros VLM especializados en razonamiento espacial (por ejemplo, de la familia SpatialRGPT o RoboPoint) | No disponible | No disponible | Razonamiento espacial / affordance robotica | No disponible | No disponible |
+| Spatial-Interactor Qwen2.5-VL-3B | 4.065.787.904 | no disponible | Razonamiento espacial y ego-movimiento sobre video | qwen-research | Hugging Face, pesos safetensors BF16 |
+| Qwen2.5-VL-3B-Instruct (modelo base) | ~3.750 millones (3B) | no disponible en esta ficha | VLM generalista imagen/video | qwen-research | Hugging Face, ampliamente desplegado |
+| Qwen2.5-VL-7B-Instruct | ~8.300 millones (7B) | no disponible en esta ficha | VLM generalista de mayor capacidad | qwen-research | Hugging Face |
+| Modelos VLM de 3B de otros laboratorios (por ejemplo, familia Llama o Gemma vision) | 3-4 mil millones | variable | VLM generalista | licencias propias | Hugging Face |
 
-La busqueda web realizada no devolvio informacion utilizable sobre modelos alternativos; los unicos datos comparativos fiables son los del modelo base, del que este checkpoint hereda arquitectura, tamano y licencia, y del que se diferencia unicamente por el ajuste fino y la etapa de destilacion.
+La comparacion de rendimiento con alternativas no puede establecerse porque no se han publicado benchmarks en la informacion disponible. La ventaja diferencial de Spatial-Interactor frente al base es el entrenamiento especifico en transiciones espaciales; su desventaja es la menor difusion, el menor numero de descargas (19) y la ausencia de resultados publicados.
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-research: es una licencia de investigacion con restricciones para uso comercial. Cualquier despliegue productivo requiere revisar los terminos del enlace de licencia del modelo base.
-- Los pesos derivan del modelo base, por lo que heredan sus sesgos y limitaciones de alineacion; la model card no documenta mitigaciones adicionales.
-- Riesgo de alucinacion en coordenadas, distancias y relaciones espaciales: no se publican metricas de error espacial que permitan acotar la fiabilidad.
-- Ausencia total de benchmarks publicos en la informacion disponible: no hay evidencia cuantitativa de mejora frente al modelo base.
-- Solo se distribuye el checkpoint en BF16; no hay GGUF, AWQ ni GPTQ, lo que obliga a convertir para despliegues en GPU pequenas o CPU.
-- Restriccion practica de video: la evaluacion principal usa 32 fotogramas ordenados; alterar el orden o exceder ese presupuesto puede degradar el razonamiento sobre trayectorias.
-- Idiomas soportados no documentados: se desconoce el comportamiento fuera del ingles o de los idiomas cubiertos por el modelo base.
-- Obligacion de cumplir las licencias de los datasets y medios de entrada; el propio autor lo advierte en la model card.
-- Capacidades de tool calling, agentes y multi-step reasoning con herramientas no estan documentadas para este checkpoint.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente por parte de la comunidad.
-- Escala 3B: esperable menor robustez que variantes de 7B o mayores en tareas espaciales complejas, aunque no hay datos publicados que lo cuantifiquen.
+- Licencia qwen-research: restringe el uso comercial; hay que revisar los terminos de la Qwen Research License antes de cualquier despliegue en produccion.
+- El checkpoint esta especializado en razonamiento espacial y ego-movimiento; puede degradarse en tareas generales de VLM respecto al modelo base si el ajuste provoco olvido catastrofico, algo no evaluado en la informacion disponible.
+- Riesgo de alucinacion en la descripcion de transiciones espaciales, especialmente con video de baja calidad, oclusiones o movimientos rapidos de camara.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue uniforme.
+- Longitud de contexto no documentada en esta ficha; para trayectorias largas conviene verificar los limites reales del modelo base.
+- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que complica el despliegue en hardware limitado sin conversion manual.
+- Requiere cumplir tambien las licencias de los datasets y medios de entrada utilizados.
+- Comunidad muy pequena (19 descargas, 2 likes): menor soporte, menos reportes de errores y menor validacion independiente.
+- No hay benchmarks publicados que respalden las afirmaciones de mejora en razonamiento espacial.
 
 ## Enlaces
 
@@ -93,6 +93,7 @@ La busqueda web realizada no devolvio informacion utilizable sobre modelos alter
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct/blob/main/LICENSE
 - Pagina del proyecto: https://zju-omniai.github.io/Spatial-Interactor/
-- Codigo: https://github.com/ZJU-OmniAI/Spatial-Interactor
+- Paper (PDF): https://zju-omniai.github.io/Spatial-Interactor/assets/paper.pdf
+- Repositorio de codigo: https://github.com/ZJU-OmniAI/Spatial-Interactor
+- Guia de entrenamiento (SFT y OPD): https://github.com/ZJU-OmniAI/Spatial-Interactor/blob/main/docs/TRAINING.md
 - Dataset LSI-108K: https://huggingface.co/datasets/kagakouko/LSI-108K
-- La busqueda web ejecutada no devolvio ningun enlace relevante sobre este modelo: los resultados fueron paginas genericas de ayuda de Google (YouTube Help, Gmail Help, Google Help), sin relacion con el modelo.

@@ -2,77 +2,94 @@
 
 ## Resumen
 
-Ragabhai/freeautosubtitlesHINDI es un repositorio publicado en Hugging Face por el usuario Ragabhai que, por su identificador y por el contenido mínimo de su model card, parece orientado a la generación automática de subtítulos en hindi. El repositorio tiene un tamaño de 0,1 GB, lo que sugiere que contiene pesos de un modelo de tamaño reducido o, más probablemente, artefactos auxiliares (ficheros de configuración, tokenizadores, vocabularios o pesos cuantizados) más que un modelo de gran escala.
+FreeAutoSubtitles es un conjunto de pesos de reconocimiento automático del habla (ASR) cuantizados en formato ONNX, publicados por el usuario Ragabhai, que alimentan la aplicación web FreeAutoSubtitles.com. No se trata de un modelo único, sino de un paquete de tres sistemas de transcripción orientados a distintos idiomas: un IndicConformer de 120M para hindi y hinglish, un Parakeet de 110M para inglés y una combinación de Whisper Base y Moonshine Streaming Small para español. El objetivo es ofrecer subtitulado automático local, sin subida de vídeo a servidores y sin marcas de agua.
 
-La información disponible es muy escasa: la model card se limita a declarar la licencia MIT y no incluye descripción, arquitectura, datos de entrenamiento ni resultados de evaluación. El repositorio no registra descargas ni interacciones, y no consta pipeline declarado ni idiomas configurados en los metadatos. Cualquier evaluación técnica debe por tanto tratarse como preliminar y verificarse directamente contra los ficheros del repositorio antes de usarlo en producción.
+La propuesta técnica clave es la ejecución íntegra en el navegador mediante ONNX Runtime Web, con aceleración por WebGPU y WASM multihilo. El paquete incluye además la segmentación de voz con Silero VAD y el quemado de subtítulos en MP4, de modo que todo el proceso ocurre en el cliente. Los pesos están cuantizados con un esquema asimétrico Q4 propietario denominado PWMM (block_size=16), lo que reduce el tamaño de descarga a unos 105-158 MB por idioma.
 
-A pesar de la falta de documentación, el caso de uso implícito (subtitulado automático en hindi) es relevante para pipelines de transcripción y traducción audiovisual, un ámbito donde los modelos específicos de idioma siguen siendo necesarios para lenguas con menos recursos relativos que el inglés.
+El modelo resulta relevante para desarrolladores que necesiten transcripción de bajo coste y privacidad estricta en aplicaciones web, y como referencia de despliegue de ASR en el navegador. La licencia es MIT y el repositorio ocupa 0,8 GB, con 22 descargas y ningún like en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | IndicConformer 120M CTC (hindi/hinglish); Parakeet 110M FastConformer-CTC con 8x subsampling (inglés); Whisper Base y Moonshine Streaming Small (español) |
+| Parametros totales | 120M (hindi), 110M (inglés), no disponible con precisión para los modelos de español |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | hindi (inferido del identificador y el propósito del repositorio; no declarado en los metadatos) |
+| Tipos de cuantizacion | PWMM asimétrica Q4 (block_size=16) para hindi e inglés; FP16 / Q4 / INT8 para español |
+| Idiomas soportados | Hindi (devanagari), hinglish (transliteración), inglés, español (España y Latinoamérica) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (tamaño del repo: 0,1 GB) |
+| Formato de pesos | ONNX (ejecutable con onnxruntime-web) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, de un modelo de reconocimiento automático de voz (ASR) o de un componente de traducción orientado a la generación de subtítulos. Tampoco hay datos sobre el número de parámetros, la composición del corpus de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO.
+El paquete combina tres arquitecturas ASR distintas según el idioma. Para hindi y hinglish se emplea un IndicConformer de 120M parámetros con cabecera CTC y un vocabulario de 257 canales podado específicamente para hindi, lo que permite generar devanagari nativo y, mediante transliteración en el navegador, hinglish en un clic. Para inglés se usa Parakeet 110M FastConformer-CTC con subsampling 8x y decodificación PnC (punctuation and capitalization), que incorpora puntuación y mayúsculas de forma nativa. Para español se ofrecen dos alternativas: Whisper Base adaptado a WebGPU y Moonshine Streaming Small en variantes ES, con soporte de acentos de España y Latinoamérica, puntuación y tildes.
 
-El tamaño del repositorio (0,1 GB) es compatible con pesos de un modelo pequeño, con un checkpoint cuantizado o con un conjunto de artefactos de postprocesado de subtítulos, pero no permite determinar la arquitectura por sí solo. Se recomienda inspeccionar los ficheros del repositorio (config.json, tokenizer, safetensors o bin) para confirmar la naturaleza del artefacto antes de integrarlo en cualquier flujo de trabajo.
+La innovación principal no está en el entrenamiento, del que la model card no aporta detalles (no se indican tokens, composición del dataset ni si hubo RLHF o DPO), sino en la optimización para inferencia en navegador. La cuantización PWMM asimétrica Q4 con block_size=16 reduce el peso a unos 105-115 MB por modelo, y el pipeline integra Silero VAD para segmentar el habla antes de la inferencia. Todo el procesamiento, incluida la decodificación de audio y el quemado de subtítulos H.264, se ejecuta localmente con WebGPU y WASM multihilo.
 
 ## Capacidades
 
-- Generación automática de subtítulos en hindi, según el propósito declarado en el identificador del repositorio.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- Cobertura multilingüe: no declarada; el foco parece ser el hindi.
-- No consta modo de razonamiento (thinking), visión, audio ni otras capacidades especiales documentadas.
-- No se ha documentado ninguna capacidad adicional en la model card.
+- Transcripción de voz a texto en hindi (devanagari), inglés y español (España y Latinoamérica).
+- Transliteración automática de hindi a hinglish en el navegador.
+- Generación de subtítulos con marcas de tiempo y exportación a SRT, VTT, ASS y JSON con timestamps a nivel de palabra.
+- Puntuación y mayúsculas nativas en inglés; puntuación y tildes en español.
+- Segmentación de voz integrada mediante Silero VAD.
+- Quemado de subtítulos en vídeo MP4 (H.264) sin subida a servidor.
+- Funcionamiento offline tras la primera caché de los pesos en el almacenamiento del navegador.
+- Ejecución en cliente con WebGPU y WASM multihilo, sin cuotas de servidor ni marcas de agua.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Subtitulado de vídeo en hindi: el modelo podría emplearse para generar pistas de subtítulos a partir de audio en hindi, integrándose en un pipeline de transcripción y segmentación temporal; la idoneidad depende de verificar su naturaleza ASR o de traducción.
-- Postprocesado de subtítulos existentes: si el repositorio contiene reglas o modelos de corrección, podría usarse para normalizar marcas de tiempo y formato de ficheros SRT/VTT en hindi.
-- Localización de contenido audiovisual: utilizable como componente de un flujo de localización hacia hindi, combinado con un motor ASR y un traductor, siempre que se valide su calidad en muestras reales.
-- Generación de subtítulos para accesibilidad: aplicable a la creación de subtítulos para vídeos educativos o institucionales en hindi, con revisión humana obligatoria por la ausencia de métricas publicadas.
-- Prototipado e investigación: útil como punto de partida para experimentos de subtitulado en hindi, dado su tamaño reducido y licencia permisiva.
-- Integración en herramientas de edición de vídeo: puede incorporarse como módulo de generación de subtítulos en aplicaciones de edición que acepten modelos de Hugging Face, tras validar el formato de salida.
-- Evaluación comparativa de sistemas de subtitulado: sirve como referencia de base en pruebas internas frente a soluciones comerciales o modelos multilingües más grandes.
+- Subtitulado de vídeo para creadores: un editor web puede cargar un MP4, transcribirlo con el modelo hindi o inglés y exportar SRT o quemar los subtítulos, todo sin subir el archivo a ningún servidor, lo que elimina costes de GPU y problemas de privacidad.
+- Generación de subtítulos para Reels, TikTok y Shorts: el pipeline ligero (105-158 MB) y la ejecución en WebGPU permiten procesar clips cortos en el navegador con latencia baja y sin marcas de agua.
+- Transcripción de reuniones y clases en inglés: el modelo Parakeet con PnC produce texto con puntuación y mayúsculas listo para actas o apuntes, sin necesidad de postprocesado.
+- Contenido en hindi y hinglish para audiencias indias: la transliteración integrada permite generar subtítulos en caracteres latinos (hinglish) además de devanagari, útil para redes sociales y vídeos informales.
+- Subtitulado en español para España y Latinoamérica: las variantes Whisper Base y Moonshine cubren acentos de ambas regiones, adecuado para plataformas de formación o divulgación con audiencia hispanohablante.
+- Herramientas de accesibilidad offline: al cachear los pesos, una aplicación web puede ofrecer transcripción en entornos con conectividad limitada o políticas de datos estrictas (sanidad, educación, sector público).
+- Conversión por lotes en el cliente: la integración con Silero VAD y la exportación a múltiples formatos permite construir utilidades de conversión MP4/MP3 a SRT que se ejecutan íntegramente en el navegador del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio (0,1 GB) sugiere que, si contiene pesos, podrían caber en GPUs de consumo, pero no se puede confirmar sin conocer la arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente sí si se trata de un modelo pequeño o cuantizado, pero requiere verificación.
-- Opciones de despliegue: no documentadas; candidatas habituales serían llama.cpp, Ollama, vLLM o TGI si el artefacto es un modelo de lenguaje, o un runtime ASR específico si es un modelo de reconocimiento de voz.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; los pesos cuantizados ocupan entre 105 y 158 MB, por lo que el consumo de memoria es moderado y compatible con GPUs integradas y navegadores con WebGPU.
+- GPU recomendadas: cualquier GPU con soporte WebGPU (por ejemplo, integradas de Intel, AMD o Apple Silicon); en ausencia de WebGPU, el fallback es WASM multihilo en CPU.
+- Cabe en GPU de consumo: sí, al ejecutarse en el navegador sobre hardware de consumo; no requiere GPU de datacenter.
+- Opciones de despliegue: ONNX Runtime Web (WebGPU y WASM multihilo), con integración de Silero VAD; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput estimados: no disponibles; la model card solo indica que la inferencia es rápida en GPU y CPU WASM.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría, tamaño o tarea, ni se dispone de datos de rendimiento para establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+|---|---|---|---|---|---|
+| FreeAutoSubtitles (este paquete) | 110M-120M por modelo | no disponible | hi, hinglish, en, es | MIT | ONNX, navegador (WebGPU/WASM) |
+| OpenAI Whisper (base/small) | 74M-244M | 30 s de audio por ventana | multilingüe | MIT | PyTorch, ONNX, whisper.cpp |
+| NVIDIA Parakeet CTC | ~110M (variantes) | no disponible | principalmente inglés | no disponible | NeMo, ONNX |
+| Moonshine | ~27M-62M (variantes) | streaming | inglés (variantes ES) | MIT | ONNX, edge |
+
+La comparativa es aproximada: la model card no ofrece métricas comparativas ni detalles de entrenamiento de los modelos base, por lo que no es posible establecer una comparación cuantitativa de precisión (WER) frente a Whisper, Parakeet o Moonshine originales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay arquitectura, datos de entrenamiento ni evaluación publicados, lo que impide valorar su calidad.
-- Riesgo elevado de alucinación o errores de transcripción no cuantificados, al no existir métricas de referencia (WER, BLEU u otras).
-- Cobertura lingüística no declarada en los metadatos; el hindi se infiere del identificador, no de una especificación formal.
-- Sin descargas ni interacciones registradas: no hay evidencia de uso comunitario ni de validación externa.
-- Licencia MIT: permite uso comercial y modificación, pero no exime de verificar la procedencia de los datos de entrenamiento y posibles derechos de terceros.
-- No apto para producción sin una evaluación previa sobre un conjunto de validación propio y revisión humana de los subtítulos generados.
-- El tamaño reducido del repositorio puede indicar que no contiene un modelo completo, sino artefactos parciales; conviene inspeccionar los ficheros antes de su integración.
+- La model card no documenta el proceso de entrenamiento, los datos utilizados ni evaluaciones de sesgo; se desconoce el comportamiento en acentos, ruido o dominios alejados de los datos de entrenamiento.
+- Riesgo de alucinación y errores de transcripción inherentes a los modelos CTC y Whisper, especialmente en audio con ruido, solapamiento de hablantes o vocabulario técnico.
+- El soporte de idiomas se limita a hindi, hinglish, inglés y español; no hay evidencia de otras lenguas.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre los modelos base subyacentes (IndicConformer, Parakeet, Whisper, Moonshine) ni sobre posibles restricciones heredadas de sus licencias originales; conviene verificar cada componente.
+- La ejecución depende de WebGPU o WASM multihilo; navegadores sin WebGPU pueden degradar el rendimiento o no funcionar correctamente.
+- El repositorio tiene muy poca tracción (22 descargas, 0 likes) y fue creado en noviembre de 2026, por lo que la madurez y el mantenimiento a largo plazo no están contrastados.
+- No se ofrecen métricas de latencia, throughput ni WER, lo que dificulta planificar producción sin una evaluación propia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Ragabhai/freeautosubtitlesHINDI
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/Ragabhai/freeautosubtitlesHINDI
+- Aplicación principal: https://freeautosubtitles.com/
+- Subtítulos en hindi y hinglish: https://freeautosubtitles.com/hindi-auto-captions
+- Subtítulos en inglés: https://freeautosubtitles.com/english-auto-captions
+- Subtítulos en español: https://freeautosubtitles.com/subtitulos-automaticos-gratis
+- Conversor MP4 a SRT: https://freeautosubtitles.com/mp4-to-srt-free
+- Generador MP3/audio a SRT: https://freeautosubtitles.com/mp3-to-srt-free
+- Quemar SRT en MP4: https://freeautosubtitles.com/burn-srt-to-mp4-free
+- Subtítulos para Reels, TikTok y Shorts: https://freeautosubtitles.com/reels-shorts-auto-captions

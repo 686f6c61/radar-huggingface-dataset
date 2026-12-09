@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ChildVox - tiantiaf0627.github.io",
-      "url": "https://tiantiaf0627.github.io/childvox/",
-      "snippet": "ChildVox is a unified benchmark covering the full developmental trajectory through which children \"express\" themselves, ranging from physiological sounds at birth, through infant vocalizations and toddler babble, to school-age speech."
-    },
-    {
-      "title": "ChildVox - a tiantiaf Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/tiantiaf/childvox",
-      "snippet": "Unlock the magic of AI with handpicked models, awesome datasets, papers, and mind-blowing Spaces from tiantiaf"
-    },
-    {
-      "title": "GitHub - jimbozhang/speechocean762: A non-native English corpus for ...",
-      "url": "https://github.com/jimbozhang/speechocean762",
-      "snippet": "A non-native English corpus for pronunciation scoring task - jimbozhang/speechocean762"
-    },
-    {
-      "title": "ChildVox: A Speech, Audio, and Large Audio-Language Model Benchmark in ...",
-      "url": "https://arxiv.org/pdf/2605.29257",
-      "snippet": "Specifically, Whisper-Large obtains the best results on all tasks from the SpeechOcean762 dataset. This suggests the strong speech recognition capabilities acquired from large-scale multilingual pre-training."
-    },
-    {
-      "title": "tiantiaf (Tiantian Feng) - Hugging Face",
-      "url": "https://huggingface.co/tiantiaf/collections",
-      "snippet": "A Speech Foundation Model Benchmark for Classifying Dialects and Regional Languages around the Globe - Whisper-Large-v3 Family"
-    }
-  ]
+  "sources": []
 }

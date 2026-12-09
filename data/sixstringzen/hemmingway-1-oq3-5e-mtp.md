@@ -2,101 +2,107 @@
 
 ## Resumen
 
-Hemmingway-1-oQ3.5e-mtp es una cuantizacion derivada del modelo Altworld/Hemmingway-1, publicada por el usuario sixstringzen. No es un modelo entrenado desde cero: es una conversion de pesos pensada exclusivamente para MLX y oMLX sobre Apple silicon. El artefacto conserva los tensores de prediccion multi-token (MTP) del modelo original, algo poco habitual en releases cuantizados, y aplica el metodo oQ3.5e de cuantizacion afin de precision mixta con 3 bits como base.
+Hemmingway-1 oQ3.5e con MTP es una cuantizacion de 3,5 bits del modelo Hemmingway-1, publicada por el usuario sixstringzen para su uso con MLX y oMLX sobre Apple Silicon. El modelo original lo desarrollo Altworld y esta orientado a escritura creativa y generacion de texto conversacional en ingles. Esta version concreta no es un modelo nuevo: es una conversion de pesos que preserva los tensores de prediccion multi-token (MTP) del modelo fuente y aplica una cuantizacion afin de precision mixta.
 
-El modelo subyacente tiene 27.320.697.856 parametros (unos 27,3 mil millones) y su arquitectura se identifica como `qwen3_5_text` en el modelo fuente; el artefacto convertido declara `qwen3_5` para encajar con la version de oMLX usada. Esta orientado a generacion de texto y escritura creativa, con el ingles como unico idioma declarado, y se distribuye bajo licencia Apache 2.0.
+El artefacto ocupa 13,19 GiB y contiene 27.320.697.856 parametros distribuidos en tres shards de safetensors. La cuantizacion usa una base de 3 bits con grupo de 64 y sobrescrituras de mayor precision en tensores sensibles (8 tensores a 4 bits, 72 a 5 bits y 2 a 8 bits), incluyendo los embeddings y la cabeza de salida a 8 bits. El objetivo declarado es ofrecer una variante de bajo peso que quepa en maquinas Apple Silicon con memoria unificada limitada, manteniendo la fidelidad respecto al modelo BF16 de referencia.
 
-Su relevancia es practica mas que cientifica: permite ejecutar un modelo de ~27B en equipos Apple silicon con un peso de solo 13,19 GiB, gracias a una mezcla de precisiones que asigna 4, 5 y 8 bits a los tensores mas sensibles segun su importancia de activacion. La contrapartida es que el autor no ha publicado una prueba de generacion ni una comparacion controlada contra el modelo BF16 original, por lo que la paridad de calidad no esta verificada.
+Su relevancia es practica: permite ejecutar un modelo de unos 27.000 millones de parametros en entornos locales de Apple sin recurrir a GPUs dedicadas, a costa de una perdida de calidad medible. La model card incluye un informe de evaluacion A/B con tres jueces, en el que esta variante obtiene un 48,9 % de victorias frente a la referencia BF16, lo que la situa cerca de la paridad pero por debajo de ella.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia qwen3_5 (el modelo fuente declara `qwen3_5_text`; el artefacto convertido declara `qwen3_5`) |
-| Parametros totales | 27.320.697.856 (27,3 mil millones) |
-| Parametros activos | No aplica: no se documenta una arquitectura MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | oQ3.5e: cuantizacion afin de precision mixta con 3 bits de base y grupo de 64; 8 tensores a 4 bits, 72 a 5 bits y 2 a 8 bits; dtypes no cuantizados en bfloat16 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors para MLX, 3 shards, 1.876 tensores indexados (no es GGUF) |
-| Cuantizador | oMLX 0.7.0.dev2 |
-| Dataset de calibracion | `oqe_code_multilingual`, 128 muestras de 512 tokens, 504 entradas de imatrix |
-| Tensores MTP | 29 tensores preservados |
-| Tamano del artefacto | 14.164.227.529 bytes (13,19 GiB) |
-| Fecha de publicacion | 20 de septiembre de 2026 (segun metadatos del repositorio) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer, familia qwen3_5 (texto); el modelo fuente declara `qwen3_5_text` y el artefacto convertido usa `qwen3_5` |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | oQ2e (2 bits), oQ3e (3 bits), oQ3.5e (3 bits con sobrescrituras), oQ4e (4 bits), oQ6e (6 bits), oQ8e (8 bits); esta build: base 3 bits, grupo 64, precision mixta 4-8 bits |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLX safetensors (no GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe el entrenamiento del modelo base. Hemmingway-1 procede de Altworld y su model card es la que documenta el uso previsto y los detalles de entrenamiento; este repositorio solo contiene pesos convertidos y el informe de cuantizacion asociado, por lo que no se dispone de numero de tokens, composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. Tampoco se detalla la longitud de contexto soportada ni la configuracion del tokenizador.
+La arquitectura del modelo fuente es un transformer de la familia qwen3_5, con 27.320.697.856 parametros. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo fases de RLHF o DPO; esa informacion queda remitida a la model card del modelo original de Altworld, que no forma parte de la informacion disponible. Lo que si se documenta es la presencia de tensores de prediccion multi-token (MTP), una tecnica de decodificacion especulativa que permite predecir varios tokens por paso y acelerar la generacion; esta conversion preserva 29 tensores MTP.
 
-Lo que si esta documentado es el proceso de cuantizacion. Se aplico oQe (enhanced oQ), una variante de cuantizacion afin mixta que usa la importancia de activacion para asignar precision adicional a los tensores sensibles. La base es de 3 bits con grupo de 64, con excepciones de 4, 5 y 8 bits; en concreto, `language_model.model.embed_tokens` y `language_model.lm_head` se mantienen a 8 bits. El informe `oq_imatrix_report.json` registra la pasada de sensibilidad, la calibracion y la cobertura de tensores, y no reporta desajustes de forma matricial ni shards ausentes. La cobertura estricta de imatrix se desactivo para el fallback conocido de `language_model.lm_head`.
-
-La innovacion destacable es la preservacion de los 29 tensores de MTP (multi-token prediction), que permiten en teoria decodificacion asistida prediciendo varios tokens futuros a la vez. El autor advierte que la decodificacion asistida por MTP no se ha evaluado de forma independiente, de modo que su beneficio real en latencia o throughput no esta cuantificado.
+La innovacion tecnica de esta build es el metodo de cuantizacion oQe, que usa la importancia de activaciones (imatrix) para asignar mayor precision a los tensores mas sensibles. Se aplico con oMLX 0.7.0.dev2, grupo de 64, dtype no cuantizado bfloat16 y un dataset de calibracion llamado `oqe_code_multilingual` con 128 muestras de 512 tokens y 504 entradas de imatrix. El informe registra cero desajustes de forma matricial y ningun shard de pesos ausente. La verificacion estructural del 20 de septiembre de 2026 confirma tres shards, 1.876 tensores indexados y 29 tensores MTP, pero no se ha registrado una prueba de generacion (smoke test) para esta cuantizacion concreta.
 
 ## Capacidades
 
-- Generacion de texto en ingles: el pipeline declarado es `text-generation` y el unico idioma soportado es el ingles.
-- Escritura creativa y prosa: el repositorio se etiqueta explicitamente con `creative-writing`, lo que sugiere un ajuste orientado a texto literario y narrativo.
-- Modo conversacional: la etiqueta `conversational` indica uso en dialogos multi-turno.
-- Modo de razonamiento visible: el autor menciona el parametro `enable_thinking`; si se establece en `false`, el modelo produce prosa directa sin planificacion visible.
-- Prediccion multi-token (MTP): los tensores estan presentes en el artefacto, aunque no se ha medido su impacto en la generacion.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Vision, audio u otras modalidades: no documentado; el modelo se declara como text-generation.
-- Capacidades multilingues: no disponibles; solo ingles.
+- Generacion de texto y escritura creativa: es el uso principal declarado, con enfasis en prosa y texto conversacional en ingles.
+- Generacion conversacional multi-turno.
+- Prediccion multi-token (MTP) para acelerar la decodificacion en tiempo de inferencia.
+- Modo de razonamiento visible controlable: la model card indica que se puede poner `enable_thinking` a `false` para obtener prosa directa sin planificacion visible (etiquetas think).
+- Capacidades de codigo: el dataset de calibracion es multilingue de codigo, aunque no se documenta el rendimiento del modelo en tareas de programacion.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Escritura creativa asistida en local: el modelo puede generar relatos, dialogos y texto narrativo en ingles directamente en un Mac con Apple silicon, con `enable_thinking` en `false` para obtener prosa sin planificacion intermedia. El sesgo creativo viene marcado por las etiquetas del repositorio y por el nombre del modelo base.
-- Asistentes de redaccion en aplicaciones de escritorio para macOS: al ejecutarse sobre MLX, puede integrarse en herramientas nativas de Mac para reescritura, continuacion de texto y ajuste de estilo sin enviar datos a servicios externos.
-- Procesamiento de texto con requisitos de privacidad: el peso de 13,19 GiB permite ejecutar el modelo en memoria unificada local, de modo que documentos confidenciales en ingles no salen del equipo. Es util en entornos editoriales, legales o medicos donde el envio a APIs de terceros no es viable.
-- Generacion de contenido editorial por lotes: resumenes, reescrituras y variaciones de titulares sobre corpus en ingles, ejecutados de forma desatendida en un equipo Apple silicon con memoria suficiente.
-- Investigacion sobre decodificacion MTP: al conservar los 29 tensores de prediccion multi-token, el artefacto sirve como banco de pruebas para estudiar decodificacion especulativa en MLX, comparando la generacion con y sin cabezas MTP.
-- Evaluacion de tecnicas de cuantizacion: es un caso de estudio util para medir como afecta oQ3.5e con base de 3 bits a la coherencia y al seguimiento de instrucciones frente al modelo BF16 de origen, especialmente teniendo en cuenta que la calibracion se hizo con un dataset de codigo multilingue y no de prosa.
-- Chat conversacional integrado en herramientas de guion o narrativa: la etiqueta `conversational` respalda su uso como asistente de trama, generacion de variantes de escena y desarrollo de personajes en sesiones multi-turno.
+- Escritura creativa asistida en local: redaccion de relatos, dialogos y borradores de ficcion en ingles sobre un Mac con Apple Silicon, aprovechando que el modelo esta orientado explicitamente a creative-writing y que la cuantizacion de 13,19 GiB cabe en memoria unificada de 16-24 GB.
+- Prototipado de aplicaciones de texto sin GPU dedicada: desarrolladores que quieran integrar un modelo de ~27.000 millones de parametros en una app de escritorio MLX y validar prompts y flujos antes de pasar a un despliegue en servidor con el modelo BF16.
+- Generacion de texto conversacional en herramientas de escritura: asistentes de parafraseo, continuacion de texto y reescritura de parrafos en ingles, con la opcion de desactivar el modo de razonamiento para reducir latencia y evitar planificacion visible.
+- Evaluacion comparativa de cuantizaciones: investigadores que quieran reproducir o ampliar el estudio A/B incluido en la model card, comparando esta variante con oQ2e, oQ4e u oQ8e sobre el mismo conjunto de prompts.
+- Experimentacion con decodificacion especulativa: estudio del impacto de los tensores MTP preservados en el throughput de generacion dentro de oMLX, dado que esta build mantiene los 29 tensores MTP del modelo fuente.
+- Demos y entornos de investigacion con memoria limitada: ejecucion de un modelo de gran tamano en portatiles Apple para pruebas de calidad de prosa, aceptando la perdida de fidelidad medida frente a BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha registrado una prueba de generacion (smoke test) para esta cuantizacion, que no existe una comparacion BF16 controlada y que la decodificacion asistida por MTP no se ha evaluado por separado. Las comprobaciones realizadas son estructurales: tres shards de safetensors, 1.876 tensores indexados y 29 tensores MTP, sin shards ausentes.
+La model card incluye una evaluacion de calidad A/B frente a la referencia BF16 local, con 15 prompts, tres lineas de jueces (Claude, Gemini y Grok) y orden de respuestas intercambiado, lo que produce 90 valoraciones por cuantizacion. Los jueces puntuaron adherencia a instrucciones, ajuste a la tarea, claridad y control, y criterio de escritura en una escala de 0 a 4. Los resultados publicados para esta build son parciales en la informacion disponible:
+
+| Condicion | Victorias | Derrotas | Empates | Valoraciones | % victorias | % derrotas | % empates |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| oQ2e | 31 | 58 | 1 | 90 | 34,4 | 64,4 | 1,1 |
+| oQ3.5e | 44 | 42 | 4 | 90 | 48,9 (segun el texto de la model card) | no disponible en el extracto | no disponible en el extracto |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La propia model card advierte que el estudio no incluye intervalos de confianza ni afirmaciones de significacion estadistica, y que las valoraciones describen una unica salida congelada por condicion y prompt, no muestras independientes de generacion.
 
 ## Requisitos de hardware
 
-- Pesos en disco y en memoria: 13,19 GiB (14.164.227.529 bytes) en cuantizacion mixta de 3 bits, mas el overhead de bfloat16 en los tensores no cuantizados.
-- Memoria unificada estimada para inferencia: a partir del tamano de los pesos, un minimo practico en torno a 16-18 GB para contextos cortos y 24-32 GB recomendados si se trabaja con contextos largos o lotes. Es una estimacion derivada del tamano del artefacto; el autor no publica cifras de consumo.
-- Equipos Apple silicon: Mac con M-series y 16 GB o mas de memoria unificada para el caso minimo; configuraciones Pro con 24-36 GB y Max/Ultra con 64-128 GB para mayor comodidad. No se especifican modelos concretos en la documentacion.
-- GPU NVIDIA o AMD: no soportadas de forma directa. Los pesos son safetensors de MLX y el autor no verifica compatibilidad con otros runtimes de MLX ni con versiones anteriores de oMLX.
-- Opciones de despliegue: oMLX 0.7.0.dev2 mediante su navegador de modelos, cargandolo como LLM. Al no ser GGUF, no es directamente utilizable en llama.cpp, Ollama ni con convertidores estandar basados en GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: 13,19 GiB para esta build oQ3.5e; el conjunto de cuantizaciones va de 10,14 GiB (oQ2e) a 27,10 GiB (oQ8e).
+- Entorno objetivo: Apple Silicon con memoria unificada; la libreria es MLX y el runtime recomendado es oMLX.
+- Cabe en consumer hardware: si, en Macs con 16 GB o mas de memoria unificada para esta build; las variantes oQ6e y oQ8e requieren 24-32 GB o mas.
+- GPU recomendadas: no disponible para CUDA; el artefacto es MLX safetensors y no GGUF, por lo que no es directamente compatible con llama.cpp, vLLM u Ollama.
+- Opciones de despliegue: oMLX 0.7.0.dev2 (probado); otros runtimes MLX o versiones anteriores de oMLX no estan verificados.
+- Latencia y throughput: no disponibles; no se ha registrado una prueba de generacion para esta cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision / formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Hemmingway-1-oQ3.5e-mtp (esta ficha) | 27,3 mil millones | No disponible | oQ3.5e, 3 bits de base con mezcla hasta 8 bits; safetensors MLX | Apache 2.0 | Hugging Face; 0 descargas, 0 likes |
-| Altworld/Hemmingway-1 (modelo fuente) | 27,3 mil millones (misma base) | No disponible | BF16 original, antes de cuantizar | Apache 2.0 | Hugging Face |
+| Hemmingway-1 oQ3.5e (esta build) | 27.320.697.856 | no disponible | MLX safetensors | apache-2.0 | 13,19 GiB; 48,9 % de victorias frente a BF16 en el estudio A/B |
+| Hemmingway-1 oQ2e | mismo modelo fuente | no disponible | MLX safetensors | apache-2.0 | 10,14 GiB; 34,4 % de victorias frente a BF16 |
+| Hemmingway-1 oQ4e | mismo modelo fuente | no disponible | MLX safetensors | apache-2.0 | 15,21 GiB; resultados no incluidos en el extracto |
+| Hemmingway-1 oQ8e | mismo modelo fuente | no disponible | MLX safetensors | apache-2.0 | 27,10 GiB; maxima fidelidad de la serie |
+| Hemmingway-1 BF16 (Altworld) | mismo modelo fuente | no disponible | safetensors | apache-2.0 | Referencia de calidad del estudio A/B |
 
-No se dispone de datos de rendimiento ni de especificaciones de contexto para establecer comparaciones con otros modelos de la misma categoria. La busqueda web realizada no devolvio informacion relevante sobre el modelo ni sobre su familia arquitectonica, por lo que no se pueden aportar alternativas comparables con datos verificables.
+No se dispone de datos para comparar con modelos de otras familias de tamano similar; no disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion puede alterar la eleccion de palabras, la coherencia y el seguimiento de instrucciones. No se ha publicado una comparacion controlada contra el modelo BF16 de origen.
-- No existe una prueba de generacion registrada para esta build; las verificaciones realizadas son unicamente estructurales (integridad de shards e indices de tensores).
-- La calibracion se hizo con `oqe_code_multilingual`, un dataset de codigo multilingue. No se uso un dataset de calibracion especifico de prosa, lo que es relevante en un modelo orientado a escritura creativa.
-- Los tensores MTP estan presentes, pero la decodificacion asistida por MTP no se ha evaluado; no hay garantia de mejora en latencia ni en calidad.
-- Compatibilidad limitada: requiere MLX y, segun el autor, oMLX 0.7.0.dev2. No se ha verificado el funcionamiento con otros runtimes de MLX ni con versiones anteriores de oMLX.
-- Formato no estandar para el ecosistema general: al no ser GGUF, no se puede cargar en llama.cpp, Ollama o TGI sin una conversion adicional no documentada.
-- Idioma unico: solo ingles. No hay soporte multilingue declarado, lo que limita su uso en castellano.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no hay evaluaciones de veracidad publicadas para esta build.
-- Sesgos: no documentados en la informacion disponible. Se heredan los del modelo base, cuya model card no se reproduce aqui.
-- Adopcion nula: el repositorio registra 0 descargas y 0 likes, por lo que no existe validacion por parte de la comunidad.
-- Licencia: Apache 2.0, que permite uso comercial, pero se mantienen las condiciones y la atribucion del modelo fuente Altworld/Hemmingway-1.
+- Perdida de calidad medible: la propia model card situa esta build en un 48,9 % de victorias frente al BF16, es decir, ligeramente por debajo de la paridad; no se establece equivalencia de calidad con el modelo fuente.
+- Sin prueba de generacion registrada: la verificacion es solo estructural (shards, tensores, indices) y no demuestra que el artefacto genere texto correctamente.
+- Compatibilidad restringida: solo MLX safetensors, no GGUF; no verificado con otros runtimes MLX ni con versiones anteriores de oMLX.
+- Idioma: solo ingles; no se documenta soporte multilingue.
+- Contexto: la longitud de contexto no esta disponible en la informacion proporcionada.
+- Alucinacion y sesgos: no se documentan analisis especificos; al ser un modelo orientado a escritura creativa, no debe usarse como fuente de hechos sin verificacion.
+- Tool calling y agentes: no se documenta soporte, por lo que no es adecuado para pipelines de agentes sin validacion previa.
+- Licencia: apache-2.0, lo que permite uso comercial, pero conviene revisar la licencia y las condiciones del modelo fuente de Altworld por si anaden restricciones.
+- Estudio de calidad con limitaciones metodologicas: sin intervalos de confianza, con una sola salida congelada por condicion y prompt, y con correcciones posteriores en el analisis (revision 2 del 22 de septiembre de 2026).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sixstringzen/Hemmingway-1-oQ3.5e-mtp
 - Modelo base: https://huggingface.co/Altworld/Hemmingway-1
-- Informe de cuantizacion e imatrix: https://huggingface.co/sixstringzen/Hemmingway-1-oQ3.5e-mtp/blob/main/oq_imatrix_report.json
-- Cuantizador oMLX: https://github.com/jundot/omlx
-- Resultados de la busqueda web: no se encontro informacion relevante sobre el modelo; los resultados devueltos correspondian a documentacion de Flutter y no guardan relacion con esta ficha.
+- Coleccion de cuantizaciones: https://huggingface.co/collections/sixstringzen/hemmingway-1-omlx-oqe-quantizations-apple-silicon-evidence-6ab06103552bc3c7e9ad8afa
+- Build oQ2e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ2e-mtp
+- Build oQ3e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ3e-mtp
+- Build oQ4e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ4e-mtp
+- Build oQ6e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ6e-mtp
+- Build oQ8e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ8e-mtp
+- Informe de imatrix: https://huggingface.co/sixstringzen/Hemmingway-1-oQ3.5e-mtp/blob/main/oq_imatrix_report.json
+- Dataset de benchmark: https://huggingface.co/datasets/sixstringzen/hemmingway-1-omlx-quantization-benchmark-v1
+- Registro de correccion del benchmark: https://huggingface.co/datasets/sixstringzen/hemmingway-1-omlx-quantization-benchmark-v1/blob/main/CORRECTION.md
+- Repositorio oMLX: https://github.com/jundot/omlx

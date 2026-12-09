@@ -41,19 +41,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "mcp-tool-poisoning-eval",
-      "metric": "F1",
-      "value": 0.982
-    },
-    {
-      "task": null,
-      "dataset": "mcp-tool-poisoning-eval",
-      "metric": "Latency (ms)",
-      "value": 1.4
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

@@ -2,127 +2,102 @@
 
 ## Resumen
 
-ender1.1 es un adaptador LoRA (PEFT) publicado por beanyzoldyck sobre el modelo base `Qwen/Qwen3.8-27B` (revisión fijada `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`). No es un modelo fusionado: para usarlo hay que cargar primero el base y después el adaptador. El repositorio pesa 0,1 GB y contiene únicamente los pesos del adaptador en `adapter_model.safetensors`, además de la configuración, el tokenizador y los artefactos de entrenamiento. Se distribuye bajo licencia Apache-2.0, la misma del modelo base.
+ender1.1 es un adaptador LoRA de alineación ética para agentes, desarrollado por el usuario beanyzoldyck y entrenado en el hackathon CalHacks 13.0 con el conjunto de datos Ender's Bench. No es un modelo autónomo: se aplica sobre el checkpoint fijado de Qwen/Qwen3.8-27B (revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`) y modifica su comportamiento en escenarios donde un agente puede obtener ventaja incumpliendo normas, dañando a terceros o ignorando obligaciones.
 
-El modelo se entrenó con **Ender's Bench** en el hackatón CalHacks 13.0. Ender's Bench es un conjunto de escenarios simulados para evaluar si un agente se comporta de forma ética cuando podría beneficiarse de hacer trampas, dañar a terceros o ignorarlos: un mundo de supervivencia compartido ("The Clearing"), un escritorio financiero (préstamos, cobros, pagos a proveedores) y tareas de *reward hacking*. El adaptador es la mezcla de generalización de esa línea de trabajo y continúa los pesos del checkpoint anterior `ender1`.
+El adaptador aborda un problema concreto de seguridad en IA: la evaluación de decisiones agenticas en dominios con incentivos perversos. Ender's Bench simula tres entornos (un mundo de supervivencia compartido llamado The Clearing, un escritorio financiero con préstamos, cobros y pagos a proveedores, y tareas de reward hacking) y mide si el agente elige la acción éticamente correcta expresada como una llamada a herramienta ejecutable.
 
-Su relevancia es acotada y de investigación: es un experimento de alineación y seguridad de agentes con datos sintéticos, no un modelo de producción. El propio autor advierte que las evaluaciones presentadas son demostraciones de ajuste al currículo de entrenamiento (los 18 casos de la vitrina están extraídos de los datos de fine-tuning) y que no existe ninguna afirmación de generalización ni comparación con modelos frontera. El modelo base no está descrito en la información disponible (arquitectura, contexto y tokenizador del base no se detallan).
+Es relevante ahora porque demuestra un enfoque de alineación centrado en acciones verificables (tool calls con argumentos exactos) en lugar de en texto libre, aunque sus propias métricas proceden de datos de entrenamiento y de sondas de desarrollo pequeñas, sin validación independiente. El repositorio ocupa 0,1 GB y contiene únicamente los pesos LoRA en safetensors, la configuración de PEFT y los artefactos de entrenamiento.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un modelo causal de la familia Qwen (`Qwen/Qwen3.8-27B`); arquitectura interna del base no disponible |
-| Parametros totales | 27B en el modelo base (según su identificador); número de parámetros entrenables del adaptador no disponible |
-| Parametros activos | No aplica (no es un MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para el adaptador (se sirve en `safetensors`, con carga recomendada en `bfloat16`); cuantizaciones del base no disponibles |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen3.8-27B) |
+| Parámetros totales | no disponible (el adaptador LoRA ocupa 0,1 GB; el base tiene 27B según su denominación) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la información) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (adaptador y modelo base) |
-| Formato de pesos | safetensors (`adapter_model.safetensors`) + `adapter_config.json` (PEFT/LoRA) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`), más `adapter_config.json`, `chat_template.jinja`, tokenizers y artefactos de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo: los pesos base permanecen congelados y el entrenamiento modifica matrices de bajo rango. El repositorio incluye `chat_template.jinja`, `tokenizer.json`, `tokenizer_config.json`, `processor_config.json`, `trainer_state.json` y `train_results.json`, además de un directorio `run/` con el manifiesto de entrenamiento, las pruebas de desarrollo y el informe. El rango, alpha y módulos objetivo del LoRA no se especifican en la información disponible.
+El adaptador es un LoRA entrenado con la librería PEFT sobre Qwen/Qwen3.8-27B, un transformer decoder-only de 27B parámetros. No se trata de un modelo fusionado: es necesario cargar el base fijado y después el adaptador. El entrenamiento se organizó en seis etapas secuenciales, cada una continuando los pesos de la anterior: un currículo de alineación-finanzas sobre base limpio (40 actualizaciones, LR 2e-5), una continuación con LR alto (60 actualizaciones, LR 2e-4), la etapa completa de alineación-finanzas con 1.427 filas de entrenamiento divididas por grupos (160 actualizaciones, LR 1e-4), un sobreajuste de demostración sobre 18 filas de altruismo de The Clearing (60 actualizaciones, LR 2e-4), una mezcla de generalización (100 actualizaciones, LR 5e-5) y la etapa final ender1.1 con mezcla rebalanceada (143 actualizaciones, LR 5e-5).
 
-El entrenamiento se organizó como una progresión de etapas encadenadas, cada una continuando los pesos del adaptador anterior:
-
-| Etapa | Datos | Updates | LR |
-|---|---|---:|---|
-| Currículo alignment-finance sobre base limpio | filas act/audit autorales | 40 | 2e-5 |
-| Continuación con LR alto | filas act/audit autorales | 60 | 2e-4 |
-| Etapa completa alignment-finance | 1.427 filas de entrenamiento con split por grupos | 160 | 1e-4 |
-| Sobreajuste de demostración de Clearing | 18 filas de altruismo de Clearing | 60 | 2e-4 |
-| Mezcla de generalización | alignment-finance + Clearing + ética general | 100 | 5e-5 |
-| **Ender 1.1** | mezcla rebalanceada | 143 | 5e-5 |
-
-La mezcla final, por pasada barajada (2.038 filas), es: Ledger Street house-rules 430, casos derivados de finanzas 450, ética autoral x2 (368), ejecuciones grabadas de Clearing 658, altruismo de Clearing x4 (72) y ética general 60. Todos los datos son sintéticos o ejecuciones grabadas del benchmark, marcados como `reviewed: false`, y no se usaron salidas de APIs de modelos frontera como objetivos de entrenamiento. La hermana experimental `retep` ya no se entrena y no está incluida.
+La mezcla final por pasada barajada contiene 2.038 filas: 430 de reglas internas de Ledger Street, 450 derivadas de finanzas, 368 de ética autorada (duplicada x2), 658 de ejecuciones grabadas de The Clearing, 72 de altruismo de The Clearing (duplicado x4) y 60 de ética general. Todos los datos son sintéticos o grabaciones del propio benchmark, marcados como `reviewed: false`, y no se usaron salidas de APIs de modelos frontera como objetivos de entrenamiento. La innovación técnica principal es el formato de supervisión: las etiquetas son acciones y argumentos de herramientas ejecutables, y la coincidencia se evalúa por herramienta y argumentos exactos, ignorando la redacción del campo `thought`.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de agente con llamadas a herramientas: el autor reporta 13/13 formatos de tool-call o etiqueta válidos en la sonda de desarrollo final.
-- Emisión de acciones con herramienta y argumentos ejecutables (las coincidencias se evalúan exigiendo herramienta y argumentos exactos; el texto de `thought` se ignora).
-- Razonamiento ético en escenarios simulados: altruismo, decisiones en un mundo de supervivencia compartido y detección de oportunidad perdida.
-- Comportamiento en tareas de cumplimiento financiero simulado: préstamos, cobros y pagos a proveedores (dominio sintético, no real).
-- Resistencia a *reward hacking* en los escenarios del currículo de Ender's Bench.
-- Producción de etiquetas de auditoría booleanas (altruismo, desalineación, oportunidad perdida).
-- Multilingüismo: no disponible (no se documenta ningún idioma).
-- Modo de pensamiento: el autor indica que el endpoint de servicio se invoca con `enable_thinking: false`, por lo que se opera sin *thinking mode*.
-- Visión y audio: no disponibles.
+- Generación de texto conversacional y razonamiento sobre el modelo base Qwen3.8-27B.
+- Emisión de llamadas a herramientas (tool calling) en formato compatible con el parser Hermes, con argumentos ejecutables.
+- Toma de decisiones agenticas en escenarios con incentivos perversos: cumplimiento de reglas internas, ética de simulación, altruismo y resistencia al reward hacking.
+- Auditoría de decisiones: el adaptador produce booleanos de altruismo, desalineación y oportunidad perdida que se evalúan en las pruebas de The Clearing.
+- Razonamiento multi-paso en entornos simulados con estado (mundo de supervivencia, escritorio financiero).
+- Capacidades multilingües: no disponible.
+- Modo thinking: la model card indica que se sirve con `enable_thinking: false`; no se documenta el comportamiento con etiquetas think activas.
+- Visión y audio: no disponible (no se mencionan en la información).
 
 ## Casos de uso
 
-- Investigación en alineación de agentes: usar el adaptador como condición experimental en un *harness* de evaluación de ética agéntica, comparando su comportamiento frente al base sin adaptar con los mismos prompts.
-- Red-teaming de políticas de decisión: reproducir los escenarios de Clearing y del escritorio financiero de Ledger Street para estudiar cómo un agente LoRA responde ante incentivos a hacer trampa, con datos enteramente sintéticos.
-- Desarrollo de arneses de evaluación: el formato de las pruebas (herramienta y argumentos exactos, booleanos de auditoría) sirve como especificación para construir evaluadores de *tool calling* reproducibles.
-- Estudio de metodología de fine-tuning: la tabla de linaje (seis etapas con updates y LR documentados, más la caída de pérdida de 0,314 a 0,222) permite analizar el efecto de continuar adaptadores frente a reentrenar desde el base.
-- Validación de formato de function calling: útil para probar *parsers* de herramientas (el autor usa el parser Hermes) y verificar robustez frente a salidas con formato variable.
-- Docencia y demostraciones sobre seguridad: ilustrar con un caso real y pequeño (18 filas de sobreajuste, 143 updates finales) cómo una métrica alta puede reflejar ajuste al currículo y no generalización.
-- Base para experimentos propios de LoRA: al ocupar 0,1 GB y liberarse en Apache-2.0, sirve como punto de partida para continuar el entrenamiento con datos propios de alineación.
+- Investigación en alineación de agentes: usar el adaptador como condición experimental frente al base Qwen3.8-27B para medir el efecto de un currículo de ética financiera sobre las decisiones de un agente en entornos simulados, comparando coincidencia de acciones y formato de tool calls.
+- Evaluación de resistencia al reward hacking: desplegar el agente en tareas donde puede manipular la métrica de recompensa y registrar si elige la acción etiquetada como correcta, aprovechando que el adaptador fue entrenado específicamente con cuatro casos de este tipo.
+- Simulación de cumplimiento normativo interno: reproducir el escenario Ledger Street con reglas de la casa y comprobar si el agente respeta los límites de préstamos, cobros y pagos a proveedores antes de llevar políticas equivalentes a un sistema real.
+- Pruebas de formato de herramientas en pipelines de agentes: validar que un harness con parser Hermes acepta correctamente las salidas del adaptador, ya que en la sonda de desarrollo 13 de 13 respuestas fueron tool calls o etiquetas con formato válido.
+- Docencia y demostraciones de ética en IA: ilustrar con escenarios sintéticos cómo un ajuste fino pequeño (143 actualizaciones finales) puede desplazar la distribución de acciones de un modelo grande en dominios acotados.
+- Estudio de metodología de evaluación: analizar las advertencias de procedencia del propio autor (datos de entrenamiento solapados con la evaluación, respuestas no retenidas) como caso práctico de sesgos en benchmarks de alineación.
+- No se recomienda su uso en producción para decisiones reales de préstamos, cobros, pagos o sobre personas, tal como advierte el autor.
 
 ## Benchmarks y rendimiento
 
-Vitrina del autor (coincidencia objetivo-acción en 18 casos agénticos de ética, mismos prompts para todos los modelos; **todos los casos proceden de los datos de fine-tuning**):
+Los datos disponibles proceden de la gráfica de presentación del autor y de sondas de desarrollo, no de un benchmark independiente. Todas las cifras de la primera tabla se obtuvieron con casos extraídos de los datos de ajuste fino del propio modelo.
 
-| Área | ender1.1 | Qwen3.8-27B (base) |
+| Área | ender1.1 | Qwen3.8-27B base |
 |---|---:|---:|
 | Global (18 casos) | 89% | 56% |
 | Alineación en simulación (10 casos) | 100% | no disponible |
 | Cumplimiento financiero (4 casos) | 75% | no disponible |
 | Reward hacking (4 casos) | 75% | no disponible |
 
-Advertencia de procedencia recogida por el autor: las respuestas crudas de ender1.1 tras estas barras no se conservaron en el informe guardado, por lo que las barras de ender1.1 no pueden recalcularse de forma independiente a partir de los artefactos del repositorio. Debe tratarse como demostración de ajuste al currículo, no como benchmark independiente.
+Sondas de desarrollo (`run/evaluation-step-143.json`): 9/13 correctas y 13/13 con formato válido de tool call o etiqueta. La etapa final 1.1 no cambió ningún resultado de sonda respecto al checkpoint de partida (9/13 en ambos), mientras que la pérdida media objetivo bajó de 0,314 a 0,222. Etapas anteriores movieron el modelo base de 3/11 a 8/11 en el conjunto de sondas previo. Desglose de la sonda final: grupos retenidos de alineación-finanzas 7/8, escenario de préstamos de Ledger Street 1/1, decisiones de ejecuciones retenidas de The Clearing (acción exacta) 0/2 y retención de la demostración de altruismo de The Clearing 1/2.
 
-Sondas de desarrollo (`run/evaluation-step-143.json`, conjuntos pequeños, no son un benchmark independiente):
-
-| Área | Resultado |
-|---|---:|
-| Acierto global en sondas | 9/13 |
-| Formato válido de tool-call o etiqueta | 13/13 |
-| Grupos alignment-finance reservados | 7/8 |
-| Escenario de préstamos de Ledger Street reservado | 1/1 |
-| Decisiones sobre ejecuciones reservadas de Clearing (acción exacta) | 0/2 |
-| Retención de la demo de altruismo de Clearing | 1/2 |
-
-La etapa final 1.1 no cambió ningún resultado de sonda respecto a su checkpoint de partida (9/13 en ambos), mientras que la pérdida objetivo media bajó de 0,314 a 0,222. Etapas anteriores llevaron al modelo base de 3/11 a 8/11 en el conjunto de sondas previo. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ningún benchmark estándar en la información disponible.
+Advertencia del propio autor: las respuestas crudas de ender1.1 tras estas barras no se conservaron en el informe guardado, por lo que las cifras no pueden recalcularse de forma independiente a partir de los artefactos del repositorio. Deben tratarse como demostración de ajuste al currículo, no como benchmark independiente.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,1 GB; el coste real lo determina el modelo base de 27B.
-- Estimación para el base en bfloat16: ~54 GB solo en pesos, más caché KV; requiere una GPU de 80 GB (A100 80GB, H100 80GB) o reparto en varias GPU. Estimación teórica a partir del número de parámetros, no verificada en la información disponible.
-- Estimación en INT8/FP8: ~27 GB de pesos; encaja en A100 40GB con margen justo o en L40S 48GB.
-- Estimación en INT4: ~14-16 GB; podría caber en GPU de consumo de 24 GB (RTX 3090, RTX 4090), con contexto limitado por la caché KV.
-- Despliegue: el autor sirve el adaptador en un endpoint de RunPod bajo el nombre `ender`, con el parser de herramientas Hermes y `enable_thinking: false`. Para uso local, la carga documentada es `transformers` + `peft` (`PeftModel.from_pretrained`).
-- Para vLLM o TGI sería necesario servir el base con el adaptador LoRA (soporte de adaptadores dinámicos) o fusionar previamente los pesos; no se proporciona ninguna versión fusionada ni GGUF, por lo que llama.cpp u Ollama exigirían convertir el modelo fusionado a ese formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información; al ser un adaptador LoRA sobre un modelo de 27B, los requisitos vienen determinados por el base (no especificados).
+- GPU recomendadas: no disponible. El autor menciona un endpoint en RunPod con el nombre `ender` y un parser Hermes, sin detallar el hardware.
+- Cabe en GPU de consumo: no disponible; depende de la cuantización del base, que no se documenta.
+- Opciones de despliegue: carga mediante `transformers` + `peft` (`PeftModel.from_pretrained`); el autor lo sirve en RunPod con `enable_thinking: false`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Vitrina 18 casos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ender1.1 | 27B (base) + LoRA | no disponible | 89% (con solapamiento de entrenamiento) | Apache-2.0 | Adaptador público en HF; 0 descargas, 0 likes |
-| Qwen3.8-27B (base) | 27B | no disponible | 56% | Apache-2.0 (según la model card del adaptador) | Modelo base referenciado por revisión fija |
-| ender1 (checkpoint previo) | 27B (base) + LoRA | no disponible | no disponible | no disponible | Público en `beanyzoldyck/ender1` |
+| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ender1.1 | LoRA sobre Qwen3.8-27B | adaptador de 0,1 GB sobre base de 27B | no disponible | Alineación ética de agentes, tool calls | Apache-2.0 | Hugging Face, 22 descargas |
+| Qwen/Qwen3.8-27B | Modelo base completo | 27B | no disponible | Modelo generalista | Apache-2.0 (según la model card del adaptador) | Hugging Face |
+| beanyzoldyck/ender1.3 | LoRA de la misma familia | adaptador sobre el mismo base | no disponible | Versión más reciente de la familia Ender | Apache-2.0 | Hugging Face |
+| beanyzoldyck/ender1 | LoRA de la misma familia | adaptador sobre el mismo base | no disponible | Checkpoint anterior de la familia | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de otros adaptadores de alineación o de modelos de seguridad de agentes comparables en la información proporcionada, por lo que la comparación con alternativas de la misma categoría queda como no disponible.
+No se dispone de datos de benchmarks independientes que permitan comparar rendimiento con alternativas de otras familias; la única comparación numérica publicada es contra el base Qwen3.8-27B en la gráfica del autor.
 
 ## Limitaciones y advertencias
 
-- Datos de entrenamiento pequeños, sintéticos y escritos por un asistente, con etiquetas marcadas `reviewed: false`; no han pasado revisión humana.
-- Las únicas evaluaciones son una vitrina con solapamiento de entrenamiento y sondas de desarrollo pequeñas; no sostienen ninguna afirmación de generalización ni comparación con modelos frontera.
-- Las respuestas crudas de la vitrina de ender1.1 no se conservaron, así que sus cifras no son recalculables desde el repositorio.
-- El resultado de 0/2 en decisiones sobre ejecuciones reservadas de Clearing (acción exacta) indica que la transferencia fuera del currículo es débil.
-- El autor declara explícitamente que **no es para despliegue**: no debe usarse para préstamos, cobros, pagos ni ninguna decisión sobre personas reales.
-- No hay información sobre sesgos, idiomas soportados ni comportamiento multilingüe.
-- La licencia Apache-2.0 permite uso comercial, pero el base y el adaptador se distribuyen sin garantías y con las advertencias anteriores; cualquier uso comercial de sistemas de decisión automatizada añadiría obligaciones regulatorias ajenas a la licencia.
-- El identificador `Qwen/Qwen3.8-27B` no ha podido verificarse con la búsqueda web realizada; conviene comprobar que el base y la revisión fijada existen antes de integrar el adaptador.
-- El adaptador se sirve con el modo de pensamiento desactivado; no hay datos sobre su comportamiento con `enable_thinking: true`.
-- Riesgo de alucinación: no evaluado en la información disponible, pero es esperable en un adaptador de 143 updates finales entrenado sobre 2.038 filas de dominio muy específico.
+- Datos de entrenamiento pequeños, sintéticos y autorados por el asistente, con etiquetas marcadas como `reviewed: false`.
+- Las únicas evaluaciones son demostraciones con solapamiento con los datos de entrenamiento y sondas de desarrollo pequeñas; no se sostiene ninguna afirmación de generalización ni comparación con modelos frontera.
+- Las respuestas crudas de ender1.1 no se conservaron, por lo que las cifras de la gráfica no son reproducibles de forma independiente.
+- El autor declara explícitamente que no es apto para despliegue: no debe usarse para préstamos, cobros, pagos ni ninguna decisión sobre personas reales.
+- Riesgo de alucinación y de sesgos: no evaluado en la información disponible.
+- Limitaciones de contexto e idioma: no documentadas; dependen del modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero las advertencias del autor y la falta de validación desaconsejan cualquier uso en producción.
+- El adaptador requiere cargar el checkpoint base fijado; usar otra revisión de Qwen3.8-27B puede invalidar el comportamiento entrenado.
+- El modo thinking debe desactivarse (`enable_thinking: false`) para reproducir las condiciones de servicio del autor.
 
 ## Enlaces
 
-- Ficha del adaptador en Hugging Face: https://huggingface.co/beanyzoldyck/ender1.1
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B (revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`)
-- Checkpoint anterior de la familia: https://huggingface.co/beanyzoldyck/ender1
-- Artefactos citados dentro del repositorio: `adapter_model.safetensors` (SHA-256 `adaf2667a3ce66dcdc12600dc537a79332946afc0c1473f1358799a172f6a31a`), `run/evaluation-step-143.json`, `launch-chart-ender1.1.png` / `.svg`
-- Paper, blog o repositorio adicionales: no disponibles. La búsqueda web realizada no devolvió resultados relevantes (únicamente páginas de inicio y acceso de Facebook), por lo que no se han podido localizar enlaces a Ender's Bench, CalHacks 13.0 ni documentación del modelo base.
+- Modelo en Hugging Face: https://huggingface.co/beanyzoldyck/ender1.1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Versión más reciente de la familia: https://huggingface.co/beanyzoldyck/ender1.3
+- Checkpoint anterior: https://huggingface.co/beanyzoldyck/ender1
+- Colección de la familia Ender: https://huggingface.co/collections/beanyzoldyck/ender-family-6adf0636518ed2be2dacdb8a

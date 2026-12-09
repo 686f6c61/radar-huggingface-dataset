@@ -2,87 +2,91 @@
 
 ## Resumen
 
-OPTD-Qwen3-4B-Mid es un checkpoint estudiante de destilación publicado por ModalityDance, inicializado desde Qwen/Qwen3-4B y entrenado con el método On-Policy Transition Distillation (OPTD). El modelo tiene 4.411.424.256 parámetros, se distribuye en safetensors BF16 y declara inglés como idioma, con orientación a matemáticas y código. Su modo de generación es nativo sin thinking (`enable_thinking=False`).
+OPTD-Qwen3-4B-Mid es un ajuste fino del modelo Qwen3-4B de Alibaba, desarrollado por ModalityDance, que aplica una tecnica de destilacion denominada On-Policy Transition Distillation (OPTD). El objetivo es transferir a un modelo estudiante de 4.400 millones de parametros no solo las predicciones finales de un profesor especializado en matematicas y codigo, sino tambien como evolucionan esas predicciones a traves de las capas intermedias. El checkpoint acompania al articulo arXiv 2610.28048.
 
-El checkpoint aplica 50 actualizaciones de entrenamiento y alinea la política estudiante con la del profesor en bloques intermedios concretos y en la salida final, usando rollouts generados por el propio estudiante. Es un modelo de 4B pensado para investigación sobre destilación de especialistas a estudiantes, no para sustituir a modelos generalistas de mayor tamaño.
+La innovacion principal reside en el uso de respuestas generadas por el propio estudiante (on-policy) y en la supervision de transiciones entre capas (intermedias 7, 13 y 19 en base cero). El sufijo "Mid" identifica la ubicacion de esa supervision durante el entrenamiento, no una version ni un ranking de calidad. El modelo se distribuye como checkpoint completo listo para inferencia con Transformers, sin necesidad de los profesores ni del framework de entrenamiento.
 
-Su relevancia actual está en que permite estudiar y reproducir experimentos de destilación on-policy con un modelo denso de 4B, formato estándar de transformers y requisitos de hardware moderados. No se han publicado benchmarks ni una licencia específica en la información disponible, por lo que su uso en producción requiere validación previa.
+Es relevante para quienes investigan destilacion de modelos pequenos orientados a razonamiento matematico y generacion de codigo, y como alternativa ligera a modelos mayores en tareas acotadas. La model card recomienda explicitamente el modo sin pensamiento (enable_thinking=False) para este tamano, siguiendo la configuracion del articulo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, inicializado desde Qwen/Qwen3-4B |
-| Parámetros totales | 4.411.424.256 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada; debe consultarse la model card de Qwen/Qwen3-4B |
-| Tipos de cuantización | BF16 safetensors en el repositorio; no se han publicado cuantizaciones GGUF, AWQ, GPTQ ni otras |
-| Idiomas soportados | Inglés (`en`) según la model card; el modelo base Qwen3 es multilingüe, pero este checkpoint declara solo inglés |
-| Licencia | No disponible; se remite a las licencias upstream de Qwen/Qwen3-4B y del modelo especialista |
-| Formato de pesos | safetensors (BF16) |
-| Modelo base | Qwen/Qwen3-4B |
-| Modo de generación | Nativo sin thinking (`enable_thinking=False`) |
-| Actualizaciones de entrenamiento | 50 |
-| Dominios de entrenamiento | Matemáticas y código (`math`, `coding`) |
-| Bloques intermedios alineados | 7, 13 y 19 (indexados desde cero) |
-| Tamaño del repositorio | 8,8 GB |
-| Compatibilidad de despliegue | transformers, text-generation-inference (TGI), `endpoints_compatible` |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B) |
+| Parametros totales | 4.411.424.256 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16 safetensors) |
+| Idiomas soportados | en |
+| Licencia | no disponible (sujeta a las licencias upstream de Qwen3-4B y modelos especialistas) |
+| Formato de pesos | safetensors (BF16), tokenizer y generation config incluidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen3-4B y se entrena como estudiante dentro del esquema OPTD. El objetivo combina la destilación on-policy final con la alineación de los incrementos de log-probabilidad entre profesor y estudiante en los bloques intermedios 7, 13 y 19, además de la salida final. La actualización práctica utiliza identidades candidatas top-16 de la política final fija, recompensas de transición separadas (`detached`) y probabilidades del estudiante en la capa de destino, calculadas sobre rollouts generados por el propio estudiante.
+El modelo parte de Qwen/Qwen3-4B, un transformer decoder-only denso de 4.400 millones de parametros. Sobre esa inicializacion se aplica On-Policy Transition Distillation: el estudiante genera sus propias respuestas (on-policy) y recibe supervision tanto de la prediccion final del profesor como de la evolucion de sus predicciones a traves de las capas. En este checkpoint "Mid" la supervision de transicion se aplica en las capas intermedias 7, 13 y 19 (indexadas desde cero).
 
-El entrenamiento se limita a los dominios de matemáticas y código, con 50 actualizaciones y modo de generación sin thinking. No se documentan el número de tokens de entrenamiento, la composición exacta del dataset, el profesor o especialista utilizado, ni el uso de RLHF o DPO. El repositorio incluye el modelo de inferencia completo, el tokenizador, la configuración de generación y metadatos de entrenamiento; no incluye estados del optimizador ni shards de entrenamiento distribuido.
+El entrenamiento consta de 50 actualizaciones y se centra en dos dominios: matematicas y codigo. Los profesores especialistas no se detallan en la informacion disponible. El repositorio incluye `training_metadata.json` con la configuracion de entrenamiento y `checksums.json` con hashes SHA256 del checkpoint y del tokenizer; el estado del optimizador no se incluye. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés, con entrenamiento específico en matemáticas y código.
-- Resolución de problemas matemáticos y generación de explicaciones paso a paso en modo no-thinking.
-- Generación, revisión y explicación de código, condicionada a validación externa mediante tests y sandbox.
-- Modo de generación nativo sin thinking; no se documenta un modo thinking explícito.
-- Soporte de tool calling y function calling: no documentado en la model card; no debe asumirse.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo puede usarse como motor de razonamiento dentro de una orquestación externa, pero sin garantías de soporte nativo.
-- Capacidades multilingües: solo se declara inglés; el modelo base Qwen3 es multilingüe, pero este fine-tune no declara otros idiomas.
-- Capacidades especiales: destilación de transiciones entre profesor y estudiante; no se documentan visión, audio ni otras modalidades.
-- Integración con transformers y text-generation-inference; etiqueta `endpoints_compatible`.
+- Generacion de texto conversacional en ingles.
+- Razonamiento matematico: resolucion de ecuaciones y problemas aritmeticos/algebraicos (el ejemplo de la model card resuelve `2x + 5 = 17`).
+- Generacion de codigo, orientada por el dominio de entrenamiento.
+- Razonamiento en modo sin pensamiento (`enable_thinking=False`), que es el modo recomendado para este checkpoint.
+- Plantilla de chat compatible con `apply_chat_template` de Transformers.
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun la metadata (`language: en`).
+- Vision, audio u otras modalidades: no soportadas.
 
 ## Casos de uso
 
-- Tutoría de matemáticas en inglés: el modelo puede generar resoluciones paso a paso de ecuaciones y problemas aritméticos usando la plantilla de chat con `enable_thinking=False`, `temperature=0.7`, `top_p=0.95` y hasta 1024 tokens nuevos. Es adecuado por su entrenamiento en el dominio `math`, pero las respuestas deben verificarse con un solucionador simbólico o un corrector automático.
-- Generación de código en pipelines de CI/CD: puede producir fragmentos de código y explicaciones en inglés como candidatos iniciales dentro de un flujo externo que ejecute tests, análisis estático y revisión humana. No se documenta tool calling, por lo que la orquestación y la ejecución deben implementarse fuera del modelo.
-- Investigación en destilación on-policy: sirve como estudiante de referencia para reproducir experimentos OPTD, comparar con Qwen3-4B y analizar el efecto de alinear bloques intermedios concretos. Los metadatos de 50 actualizaciones y los bloques 7/13/19 facilitan la configuración experimental.
-- Evaluación de robustez de modelos destilados: permite lanzar baterías de prompts de matemáticas y código, comparar salidas con el modelo base y estudiar fallos, sesgos o degradación fuera de dominio. Es útil porque el checkpoint es pequeño y se puede ejecutar en una sola GPU.
-- Documentación técnica y generación de docstrings: puede redactar comentarios y documentación de código en inglés a partir de fragmentos fuente, siempre que un revisor valide la precisión técnica. Su formación en código lo hace adecuado para prototipos, no para documentación crítica sin revisión.
-- Generación de datasets sintéticos para matemáticas y código: puede producir problemas, soluciones y explicaciones que después se filtran con verificadores automáticos y revisión humana. Es adecuado para experimentos controlados por su tamaño y su enfoque en esos dominios.
-- Prototipos de razonamiento multi-paso con orquestación externa: puede actuar como motor de generación dentro de un agente implementado fuera del modelo, con herramientas, memoria y control de flujo gestionados por el sistema. No se debe asumir soporte nativo de agentes ni de function calling.
-- Despliegue local en una GPU de 24 GB para experimentación: el checkpoint BF16 permite pruebas de inferencia y fine-tuning ligero en entornos de investigación con una sola RTX 4090 o RTX 3090, siempre que se controle la longitud de contexto y el tamaño de lote.
+- Asistencia en resolucion de problemas matematicos: el modelo esta especializado en matematicas y puede emplearse como tutor o corrector automatico de ejercicios algebraicos y aritmeticos en ingles, con generacion controlada por temperatura y top-p.
+- Generacion de codigo en entornos de desarrollo: dado su entrenamiento en codigo, puede integrarse en asistentes de IDE o pipelines de generacion de fragmentos, siempre ejecutando el codigo resultante en un sandbox aislado, como advierte la model card.
+- Investigacion en destilacion de modelos: sirve como checkpoint de referencia para reproducir o comparar la tecnica OPTD frente a destilacion clasica de logits finales, gracias a los metadatos de entrenamiento y checksums publicados.
+- Evaluacion comparativa de modelos pequenos de razonamiento: util como linea base de 4.400 millones de parametros en benchmarks de matematicas y codigo, con la advertencia de replicar el modo de prompt, revisiones de dataset y graders del articulo.
+- Prototipado de chatbots tecnicos en ingles: al ser un modelo completo y ligero, permite desplegar asistentes conversacionales de dominio tecnico en infraestructura modesta.
+- Fine-tuning posterior: al publicarse pesos completos en BF16 y tokenizer, puede servir de punto de partida para ajustes especificos en dominios cientificos o educativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de datos de MMLU, HumanEval, GSM8K ni de comparaciones cuantitativas con otros modelos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo (arXiv 2610.28048) para la evaluacion, indicando que deben respetarse el modo de prompt, las revisiones de dataset, los tamanos de muestra y los graders del paper. No se inventan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: los pesos ocupan aproximadamente 8,8 GB; con activaciones y caché KV conviene reservar entre 12 y 18 GB según la longitud de contexto y el tamaño de lote.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, A100 80 GB y H100. Para contextos largos o lotes mayores, son preferibles las GPU de 40 GB o más.
-- GPU consumer: cabe en tarjetas de 24 GB con holgura para contextos moderados. En tarjetas de 16 GB puede funcionar con contexto corto y lote pequeño, pero el margen es reducido. En tarjetas de 12 GB no es viable en BF16 sin cuantización, y no se han publicado cuantizaciones.
-- Opciones de despliegue: transformers y text-generation-inference (TGI) son las opciones documentadas. vLLM o SGLang podrían ser compatibles por la arquitectura Qwen3, pero no se ha verificado en la información proporcionada. llama.cpp y Ollama requieren una conversión a GGUF que no está disponible en el repositorio.
-- Latencia y throughput: no disponible. No se han publicado medidas de tokens por segundo, latencia por petición ni rendimiento con lotes concurrentes.
+- VRAM estimada para inferencia en BF16: aproximadamente 8,8 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se recomienda al menos 12-16 GB para contextos moderados.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 4,5-5 GB de pesos; en 4 bits, en torno a 2,5-3 GB (estimaciones, no verificadas en la informacion disponible).
+- GPU recomendadas: A100 o H100 para mayor throughput; RTX 4090 (24 GB) para BF16 sin problemas; GPUs consumer de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080) viables en cuantizacion o BF16 con contexto reducido.
+- Cabe en GPU consumer: si, en modelos con al menos 12 GB en cuantizacion y 16-24 GB en BF16.
+- Opciones de despliegue: Transformers con Accelerate (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados explicitamente para este checkpoint, aunque los tags incluyen `text-generation-inference`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OPTD-Qwen3-4B-Mid | 4.411.424.256 | No disponible | No disponible | safetensors BF16 | Fine-tune OPTD sobre Qwen3-4B, inglés, dominios math/coding, modo no-thinking |
-| Qwen/Qwen3-4B | 4B nominal; dato exacto no disponible | No disponible | No disponible en la información | No disponible | Modelo base; deben consultarse su model card, contexto y licencia upstream |
-| Alternativas de 3-4B (Qwen2.5-3B, Llama-3.2-3B) | No disponible | No disponible | No disponible | No disponible | No se dispone de datos en la información proporcionada para una comparación cuantitativa |
+| OPTD-Qwen3-4B-Mid | 4.411 M | no disponible | Destilacion OPTD, matematicas y codigo | no disponible (upstream Qwen3) | Hugging Face |
+| Qwen/Qwen3-4B (base) | ~4.400 M | no disponible | Modelo generalista con modo thinking | licencia de Qwen3 | Hugging Face |
+| Otros checkpoints OPTD de Qwen3-4B (Late) | ~4.400 M | no disponible | Misma tecnica, supervision en otras capas | no disponible | Coleccion OPTD en Hugging Face |
 
-No se dispone de resultados de benchmarks que permitan comparar rendimiento con Qwen3-4B ni con otras alternativas de tamaño similar. La comparación debe limitarse, por ahora, a parámetros, formato, licencia y disponibilidad.
+La comparacion cuantitativa de rendimiento frente a estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declara inglés; el rendimiento en castellano u otros idiomas no está documentado y no debe asumirse a partir del modelo base.
-- No se han publicado benchmarks; no se puede afirmar que supere a Qwen3-4B ni a otros modelos de 3-4B en matemáticas o código.
-- Riesgo de alucinación y de generar código incorrecto o inseguro; la model card advierte de que las salidas pueden ser erróneas o seguir instrucciones no deseadas.
-- El código generado debe evaluarse en un sandbox aislado antes de ejecutarse en producción.
-- La licencia
+- Sesgos: no documentados; al entrenarse solo en ingles y en dominios de matematicas y codigo, el comportamiento fuera de esos dominios puede ser limitado o sesgado.
+- Riesgo de alucinacion: la propia model card advierte que las respuestas generadas pueden ser incorrectas.
+- Seguridad del codigo: el codigo generado debe ejecutarse unicamente en un sandbox aislado.
+- Idioma: soporte limitado al ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Contexto: la longitud de contexto no se especifica; no debe asumirse la del Qwen3-4B original sin verificar la configuracion de generacion.
+- Licencia: no hay una licencia nueva otorgada; los pesos del estudiante y de los especialistas conservan sus terminos upstream. Antes de uso comercial o redistribucion debe consultarse la licencia de Qwen/Qwen3-4B.
+- Modo de uso: debe emplearse en modo sin pensamiento; usar el modo thinking puede degradar el comportamiento previsto.
+- Entrenamiento corto (50 actualizaciones): el alcance de la mejora frente al modelo base no esta cuantificado en la informacion disponible.
+- Reproducibilidad de benchmarks: los resultados dependen del modo de prompt, revisiones de dataset y graders del articulo; no se deben comparar con otras configuraciones.
+
+## Enlaces
+
+- Modelo en Hugging Face: https://huggingface.co/ModalityDance/OPTD-Qwen3-4B-Mid
+- Articulo arXiv: https://arxiv.org/abs/2610.28048
+- Pagina del paper en Hugging Face: https://huggingface.co/papers/2610.28048
+- Coleccion de modelos OPTD: https://huggingface.co/collections/ModalityDance/optd
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B

@@ -2,86 +2,90 @@
 
 ## Resumen
 
-Esta ficha describe una cuantizacion INT8 del modelo allenai/Llama-3.1-Tulu-3-8B-SFT, publicada por el usuario fbaldassarri. No es un modelo entrenado desde cero, sino un artefacto de compresion: parte de los pesos del Tulu 3 8B SFT de AI2 (Allen Institute for AI) y los reduce a 8 bits mediante el algoritmo GPTQ implementado en Intel AutoRound 0.16.1, con grupo de 128 y cuantizacion asimetrica. El objetivo es abaratar la inferencia en hardware Intel (CPU, iGPU Arc y NPU de la serie Core Ultra) sin renunciar al formato de pesos que consume transformers.
+Esta ficha describe una cuantizacion INT8 del modelo allenai/Llama-3.1-Tulu-3-8B-SFT, publicada por el usuario fbaldassarri. No se trata de un modelo original, sino de un artefacto derivado del checkpoint SFT de Tulu 3 de AI2, que a su vez parte de Llama 3.1 8B. La cuantizacion se ha realizado con Intel AutoRound v0.16.1 aplicando el algoritmo GPTQ en modo weights-only quantization (WoQ), con 8 bits, tamano de grupo 128 y esquema asimetrico. El objetivo es reducir el peso del modelo para inferencia en CPU Intel, iGPU Arc mediante intel-extension-for-pytorch y NPU de la serie Core Ultra mediante OpenVINO.
 
-El modelo base, Tulu 3 8B SFT, es un Llama 3.1 8B afinado por AI2 con una mezcla de datos de instrucciones, razonamiento y conversacion, y constituye la etapa supervisada (SFT) de la familia Tulu 3. Esta version cuantizada conserva la plantilla de chat del modelo original y esta pensada para uso conversacional en ingles.
+El modelo base Tulu 3 8B SFT es un ajuste supervisado sobre Llama 3.1 8B orientado a instrucciones y conversacion, desarrollado por el Allen Institute for AI. La cuantizacion conserva la plantilla de chat y el comportamiento instruct del modelo original, pero no anade capacidades nuevas. El checkpoint cuantizado ocupa unos 11,4 GB en el repositorio y declara 2.865.238.016 parametros en los tensores safetensors, un dato que no coincide con los aproximadamente 8.000 millones de parametros del modelo base y que conviene verificar antes de usarlo en produccion.
 
-La relevancia practica es acotada: el repositorio tiene cero descargas y cero likes, y el pipeline de cuantizacion referenciado apunta a un dominio (git.epicdynamic.com) que no es el repositorio oficial de Intel. Conviene tratarlo como un experimento reproducible de cuantizacion mas que como un artefacto de produccion consolidado, y en cualquier caso verificar la integridad de los pesos antes de desplegarlo.
+La relevancia de este artefacto es acotada: es una publicacion de un tercero, con 28 descargas y sin likes en el momento de la consulta, pensada para despliegues en hardware Intel sin GPU dedicada. Para la mayoria de casos de produccion conviene partir del modelo base oficial de AI2 o de cuantizaciones mantenidas por el propio autor del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), cuantizado post-entrenamiento |
-| Parametros totales | 2.865.238.016 segun safetensors del repo cuantizado; el modelo base se denomina 8B (no disponible el recuento exacto del base) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el base Llama 3.1 soporta 128K, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | INT8, weights-only (WoQ), GPTQ/AutoGPTQ, group size 128, asimetrica |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con configuracion de cuantizacion auto_gptq; libreria transformers |
+| Arquitectura | Transformer decoder-only tipo Llama (model_type: llama), derivada de Llama 3.1 8B |
+| Parametros totales | 2.865.238.016 segun safetensors del repo cuantizado (el modelo base declara aproximadamente 8.000 millones; discrepancia no aclarada en la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 8B soporta 128.000 tokens; la model card de esta cuantizacion no lo declara) |
+| Tipos de cuantizacion | INT8 (8 bits), GPTQ/AutoGPTQ via Intel AutoRound, group size 128, asimetrica (sym=false), WoQ |
+| Idiomas soportados | en (ingles) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors con configuracion de cuantizacion GPTQ; compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.1 8B: un transformer decoder-only denso con atencion por grupos (GQA) y RoPE, afinado por AI2 en la etapa SFT de Tulu 3. Sobre esa base, esta publicacion aplica cuantizacion de solo pesos (weights-only quantization) con el algoritmo GPTQ mediante Intel AutoRound 0.16.1. La calibracion se ejecuto en CPU con 128 muestras, 200 iteraciones de ajuste SignSGD, longitud de secuencia 512 y batch de 4, cargando los pesos en bfloat16. El proceso completo duro aproximadamente 24.124 segundos (unas 402 minutos).
+La arquitectura subyacente es la de Llama 3.1 8B: un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). Sobre esa base, AI2 aplico un ajuste supervisado (SFT) para producir Tulu 3 8B SFT, orientado a seguir instrucciones y mantener conversaciones multi-turno. La model card de esta cuantizacion no detalla la composicion del dataset de SFT ni el numero de tokens utilizados; esa informacion corresponde al modelo base y no se reproduce aqui.
 
-La model card reporta telemetria de perdida de reconstruccion por bloque (32 bloques), con un factor de mejora medio de 1,37x y maximo de 1,56x en el bloque 31. No obstante, los valores de perdida inicial y final aparecen como 0.00000 en el resumen, lo que hace que esa telemetria no sea interpretable como indicador de calidad. No se documentan en la informacion disponible los datos exactos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO en esta etapa SFT).
+La innovacion tecnica de este artefacto es exclusivamente el proceso de cuantizacion. Se empleo Intel AutoRound 0.16.1 con el algoritmo GPTQ en modo WoQ, calibrando sobre CPU con 128 muestras, 200 iteraciones de ajuste SignSGD, longitud de secuencia 512 y batch de 4, partiendo de pesos en bfloat16. El proceso completo duro 24.124 segundos (unas 6,7 horas). La model card reporta telemetria de perdida de reconstruccion por bloque, con un factor de mejora medio de 1,37x y maximo de 1,56x en el bloque 31, aunque los valores absolutos de perdida aparecen como 0.00000, lo que limita la utilidad de esa metrica como indicador de calidad. No se documenta ninguna innovacion arquitectonica adicional ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles mediante plantilla de chat.
-- Razonamiento e instrucciones generales heredados del afinado SFT de Tulu 3.
-- Generacion de codigo y matematicas a nivel del modelo base (sin datos de benchmark especificos en esta ficha).
-- Uso como modelo instruct/chat: la model card insiste en aplicar la plantilla de chat en lugar de prompts de texto plano.
-- Inferencia optimizada para CPU Intel, iGPU Arc (via intel-extension-for-pytorch) y NPU Core Ultra (via OpenVINO).
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto y conversacion multi-turno en ingles, usando la plantilla de chat integrada del modelo base.
+- Seguimiento de instrucciones heredado del ajuste SFT de Tulu 3.
+- Razonamiento y respuesta a preguntas en ingles, en la medida en que lo soporte el modelo base.
+- Capacidad de codigo y matematicas: no verificada ni documentada en la model card de esta cuantizacion.
+- Tool calling y function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas al ingles segun el campo language del repositorio.
+- Vision o audio: no soportado.
+- Modo thinking explicito: no documentado.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo sin GPU dedicada: al ser INT8 weights-only, permite ejecutar un 8B en CPU Intel con huella de memoria reducida respecto a bfloat16.
-- Prototipado de asistentes conversacionales en ingles: la plantilla de chat y el formato transformers permiten integrarlo rapidamente en aplicaciones de chat.
-- Inferencia en portatiles con Intel Core Ultra: el soporte declarado para NPU via OpenVINO lo hace candidato para asistentes locales de baja latencia.
-- Evaluacion de pipelines de cuantizacion: sirve como referencia reproducible del flujo AutoRound + GPTQ con los parametros documentados.
-- Generacion de texto por lotes en servidores CPU: util para tareas de resumen o clasificacion donde no hay GPU disponible.
-- Base para comparativas de calidad INT8 frente al modelo original en tareas de instrucciones, dado que el base es publico y esta en Apache 2.0.
+- Inferencia en CPU Intel sin GPU dedicada: el modelo esta cuantizado especificamente para ejecutarse con intel-extension-for-pytorch en CPU, lo que permite desplegar un asistente conversacional en servidores sin acelerador grafico.
+- Despliegue en iGPU Intel Arc: la cuantizacion INT8 con group size 128 esta pensada para equipos con grafica integrada Arc, como portatiles con Core Ultra, donde un modelo de 8B en FP16 no cabria en memoria compartida.
+- Ejecucion en NPU Intel (AI Boost): la model card indica compatibilidad con OpenVINO para la NPU de la serie Core Ultra, lo que habilita asistentes locales de baja latencia en portatiles.
+- Prototipado de chatbots en ingles sobre hardware de consumo: al ocupar unos 11,4 GB en disco y requerir menos memoria que el checkpoint original, sirve para validar flujos conversacionales en equipos de desarrollo.
+- Evaluacion comparativa de cuantizaciones: util como referencia para medir la degradacion de calidad de INT8 GPTQ frente al modelo SFT original en tareas de instrucciones.
+- Experimentacion con la receta de AutoRound: la model card incluye la receta de replicacion completa, lo que permite reutilizarla como plantilla para cuantizar otros modelos Llama con la misma configuracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye telemetria interna de perdida de reconstruccion por bloque durante la cuantizacion, no evaluaciones de tareas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repo ocupa 11,4 GB; en INT8 con grupo 128 el peso efectivo ronda los 8-9 GB, por lo que se recomienda al menos 12 GB de memoria disponible para inferencia comoda.
-- GPU: no se documenta soporte CUDA especifico; el artefacto esta orientado a CPU Intel, iGPU Arc y NPU Core Ultra.
-- Consumer GPU: no confirmado en la informacion disponible; el foco declarado es hardware Intel integrado.
-- Despliegue: transformers con auto_gptq, intel-extension-for-pytorch y OpenVINO; text-generation-inference aparece como tag pero no se detalla compatibilidad.
+- VRAM/memoria estimada: al ser INT8 con group size 128, el peso de los parametros ronda los 8-9 GB, mas overhead de activaciones y cache KV; el repositorio ocupa 11,4 GB en disco.
+- GPU dedicadas: la model card no las menciona como objetivo; esta orientada a CPU Intel, iGPU Arc y NPU Core Ultra.
+- Cabe en GPU de consumo: probablemente en tarjetas con 12 GB o mas de VRAM, aunque no esta validado ni documentado por el autor.
+- Opciones de despliegue: transformers con AutoGPTQ, intel-extension-for-pytorch (CPU e iGPU Arc), OpenVINO (NPU). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este artefacto (Tulu 3 8B SFT INT8 GPTQ) | 2.865.238.016 segun safetensors | No disponible | INT8 gs128 asimetrica | Apache 2.0 | Hugging Face, 0 descargas |
-| allenai/Llama-3.1-Tulu-3-8B-SFT | 8B (nominal) | No disponible en esta ficha | bfloat16 original | Apache 2.0 | Hugging Face, modelo base oficial |
-| Llama 3.1 8B Instruct (Meta) | 8B | 128K (segun Meta) | Multiples | Llama 3.1 Community License | Hugging Face, ampliamente adoptado |
+| Esta cuantizacion (fbaldassarri) | 2.865.238.016 declarados en safetensors (base de aproximadamente 8B) | no disponible | INT8 GPTQ, gs128, asimetrica | llama3.1 | Hugging Face, 28 descargas |
+| allenai/Llama-3.1-Tulu-3-8B-SFT | aproximadamente 8.000 millones | 128.000 tokens (segun Llama 3.1) | bfloat16 original | llama3.1 | Hugging Face, modelo oficial de AI2 |
+| Llama 3.1 8B Instruct (Meta) | aproximadamente 8.000 millones | 128.000 tokens | bfloat16 y multiples cuantizaciones de la comunidad | llama3.1 | Hugging Face, oficial de Meta |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La diferencia principal frente al modelo base es el formato y el hardware objetivo: esta version pesa menos y esta pensada para Intel, pero carece de evaluacion de calidad publicada. Frente a Llama 3.1 8B Instruct, el ajuste SFT de Tulu 3 esta orientado a instrucciones con un dataset propio de AI2, aunque las capacidades concretas no se detallan en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- La cuantizacion INT8 puede degradar ligeramente la calidad respecto al modelo base; no se aportan metricas que lo cuantifiquen.
-- La telemetria de perdida por bloque aparece a cero, lo que impide validar la calidad de la cuantizacion con los datos publicados.
-- El pipeline de reproduccion apunta a git.epicdynamic.com, no al repositorio oficial de Intel; verificar procedencia antes de ejecutar scripts.
-- Cero descargas y cero likes: sin validacion comunitaria.
-- Riesgo de alucinacion inherente al modelo base, no mitigado especificamente en esta version.
-- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo base y de Llama 3.1 antes de uso comercial.
-- No se documenta soporte de tool calling ni de agentes; no asumir estas capacidades en produccion.
+- El numero de parametros declarado en safetensors (2.865.238.016) no coincide con el tamano esperado de un modelo de 8B; conviene verificar la integridad del checkpoint antes de usarlo.
+- No hay benchmarks publicados que permitan cuantificar la degradacion introducida por la cuantizacion INT8.
+- La telemetria de perdida de reconstruccion reporta valores de 0.00000, lo que reduce su valor como indicador de calidad.
+- Modelo solo en ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Riesgo de alucinacion inherente al modelo base, no mitigado ni evaluado en esta cuantizacion.
+- Sesgos: no documentados en la model card; se heredan los del modelo base Tulu 3 y Llama 3.1.
+- Licencia Llama 3.1 Community License: permite uso comercial con condiciones, pero impone restricciones (por ejemplo, nomenclatura y politicas de uso aceptable) que deben revisarse antes de desplegar.
+- Artefacto publicado por un tercero no oficial, con muy poca adopcion (28 descargas, 0 likes); para produccion es preferible partir del modelo oficial de AI2 o de cuantizaciones mantenidas por el autor original.
+- No se documenta soporte para tool calling, agentes ni modo thinking en esta version cuantizada.
 
 ## Enlaces
 
-- Repositorio cuantizado: https://huggingface.co/fbaldassarri/allenai_Llama-3.1-Tulu-3-8B-SFT-auto_gptq-int8-gs128-asym
-- Modelo base: https://huggingface.co/allenai/Llama-3.1-Tulu-3-8B-SFT
-- Intel AutoRound: https://github.com/intel/auto-round
-- Pipeline de cuantizacion referenciado: https://git.epicdynamic.com/auto-round-pipeline
-- Licencia Apache 2.0: https://choosealicense.com/licenses/apache-2.0/
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/fbaldassarri/allenai_Llama-3.1-Tulu-3-8B-SFT-auto_gptq-int8-gs128-asym
+- Modelo base en Hugging Face: https://huggingface.co/allenai/Llama-3.1-Tulu-3-8B-SFT
+- Intel AutoRound (repositorio): https://github.com/intel/auto-round
+- Receta de replicacion auto-round-pipeline: https://git.epicdynamic.com/auto-round-pipeline
+- Licencia Llama 3.1: https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE

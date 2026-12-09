@@ -2,98 +2,109 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo original, sino una **cuantización en formato MLC-LLM del modelo `aliasrobotics/alias3-micro-1026`**, publicada por el usuario `eduardoworrel`. El modelo base lo desarrolla Alias Robotics (empresa especializada en ciberseguridad para robótica) y está etiquetado en el ecosistema de ciberseguridad, lo que orienta su entrenamiento o ajuste hacia tareas de seguridad informática. La intervención del autor del repo se limita a la conversión y compilación del artefacto para su ejecución en navegador mediante WebGPU (WebLLM), no al entrenamiento.
+alias3-micro-1026-MLC-q4f16_1 es una compilación cuantizada para MLC-LLM y WebLLM del modelo aliasrobotics/alias3-micro-1026, desarrollado por Alias Robotics y orientado a ciberseguridad con una arquitectura de doble sistema (System 1 / System 2). Esta variante concreta, publicada por el usuario eduardoworrel, empaqueta los pesos en formato q4f16_1 (2,37 GB distribuidos en 76 shards) junto con una biblioteca de modelo WebGPU, de modo que el modelo puede ejecutarse íntegramente en el navegador mediante WebLLM 0.2.86 sobre Chrome y WebGPU.
 
-El paquete está pensado para **inferencia en el cliente**: la etiqueta `qwen3_5` sugiere que la arquitectura subyacente pertenece a la familia Qwen3.5, aunque la model card no lo confirma ni detalla parámetros, contexto o datos de entrenamiento. El repositorio ocupa 2,4 GB e incluye los pesos cuantizados en el esquema `q4f16_1` (grupos de 4 bits con escalas en fp16) junto con la configuración de MLC y, previsiblemente, las librerías compiladas para el backend WebGPU.
+El modelo base emplea una arquitectura híbrida etiquetada como qwen3_5 con soporte nativo de GatedDeltaNet, y añade una interfaz de "cabeza de decisión" bilineal (pointer head) que permite leer decisiones tipadas —sí/no, opción múltiple y severidad— en un único forward pass, sin bucle de decodificación. Esta build está pensada para chat y para decisiones de System 1 en el navegador, y su relevancia radica en que demuestra inferencia local de un modelo de ciberseguridad con lectura de logits y de hidden state sin servidor.
 
-Su relevancia práctica es acotada pero específica: permite desplegar un modelo pequeño de dominio ciberseguridad **sin servidor y sin salida de datos del dispositivo**, algo útil en escenarios air-gapped, SOCs con requisitos de soberanía del dato o asistentes integrados en el navegador. Con 0 descargas y 0 likes en el momento de la consulta, es un artefacto reciente y sin validación comunitaria.
+La licencia es Apache 2.0 y la model card del autor base califica los pesos como "research preview". El conjunto de tests de decisión es reducido (50-65 preguntas por modo), por lo que las comparaciones de precisión solo detectan pérdidas grandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag `qwen3_5` apunta a una base de la familia Qwen3.5; sin confirmar en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `q4f16_1`: cuantizacion por grupos de 4 bits con escalas en fp16 (esquema de MLC-LLM); el mismo autor publica una variante `q4f32` |
+| Arquitectura | Transformer híbrido qwen3_5 con GatedDeltaNet (según la model card) |
+| Parametros totales | no disponible (la model card no los declara; el nombre "micro" y el tamaño de 2,37 GB en q4f16_1 sugieren un modelo pequeño) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card indica que el contexto se fijó en `mlc-chat-config.json`, sin especificar el valor) |
+| Tipos de cuantizacion | q4f16_1 (pesos de 4 bits, activaciones en fp16); existe también una variante q4f32_1 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLC-LLM (`params_shard_*.bin` + `mlc-chat-config.json`), compilado para WebGPU / WebLLM; el SDK del autor tambien distribuye ONNX |
-| Tamano del repositorio | 2,4 GB |
-| Modelo base | `aliasrobotics/alias3-micro-1026` |
-| Pipeline | text-generation |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-10-25 |
+| Formato de pesos | MLC (params_shard_0.bin … params_shard_75.bin), model-lib.wasm, mlc-chat-config.json, ndarray-cache.json, tensor-cache.json |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada en la model card sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni las fases de alineamiento (RLHF/DPO). El unico indicio arquitectonico es la etiqueta `qwen3_5`, que situaria el modelo base en la familia Qwen3.5 de Alibaba; dado que el tag `qwen3_5` aparece en el repositorio y no en una declaracion explicita del autor, debe tratarse como una hipotesis y no como un dato verificado.
+La model card describe el modelo base como un transformer híbrido con soporte nativo `qwen3_5` y GatedDeltaNet, una variante de atención lineal con estado recurrente que reduce el coste de contexto largo frente a la atención cuadrática estándar. Sobre esa base, el modelo incorpora una interfaz de decisión tipada inspirada en las pointer networks de Vinyals et al. (2015) y en la línea Jev / System One de TypeSafe AI: una cabeza bilineal (`head.bin` para sí/no y opción múltiple, `head_score.bin` para severidad) que lee el hidden state y emite una decisión en un solo forward pass. El marco System 1 / System 2 adapta el enfoque de doble proceso de Kahneman: System 1 son decisiones rápidas de un solo paso y System 2 es la generación autoregresiva habitual a partir de los mismos pesos.
 
-El trabajo tecnico de este repositorio es la **conversion a MLC-LLM**: tokenizer y pesos se empaquetan en el formato de MLC y se compilan para el runtime WebGPU, lo que habilita ejecucion dentro de un navegador mediante WebLLM. La cuantizacion `q4f16_1` agrupa los pesos en bloques de 4 bits con factores de escala en fp16, reduciendo el peso del artefacto a 2,4 GB (compatible con un modelo de pocos miles de millones de parametros, estimacion no confirmada). El autor mantiene ademas un SDK (`ct0-edge`) que expone el mismo modelo como ONNX sobre `onnxruntime-web`, con backend WebGPU y fallback WASM.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card menciona que la cabeza de severidad es una prueba de concepto ajustada sobre 30 casos sintéticos. Esta build concreta se produjo con mlc-llm usando soporte nativo de `qwen3_5`, reescribiendo los nombres de claves del checkpoint en la cabecera de safetensors, y reutilizando la biblioteca oficial precompilada `Qwen3.5-4B-q4f16_1_cs1k-webgpu.wasm` (v0_2_86), byte a byte idéntica. El nombre de esa biblioteca sugiere una base de 4B parámetros, aunque la model card no lo confirma explícitamente para este modelo.
 
 ## Capacidades
 
-- Generacion de texto (`pipeline_tag: text-generation`) en ingles y otros idiomas: cobertura exacta **no disponible**.
-- Dominio declarado de **ciberseguridad** mediante la etiqueta `cybersecurity`, presumiblemente por el ajuste del modelo base de Alias Robotics.
-- Ejecucion **integramente en el cliente** (navegador con WebGPU o Node/edge), sin llamadas a servidor.
-- Soporte de tool calling / function calling: **no disponible**, no declarado.
-- Soporte de agentes y razonamiento multi-paso: **no disponible**, no declarado.
-- Modo "thinking", vision o audio: **no disponible**, no declarado.
-- Capacidades multilingues: **no disponible**; la model card no incluye la lista de idiomas.
+- Generación de texto conversacional (System 2) mediante el bucle de decodificación estándar.
+- Decisiones tipadas de un solo forward pass (System 1): sí/no, opción múltiple y puntuación de severidad.
+- Lectura de logits directamente desde el modelo, útil para clasificación binaria o de dígitos.
+- Lectura del hidden state a través de la cabeza bilineal (`head.bin`, `head_score.bin`).
+- Enfoque específico en ciberseguridad, según las etiquetas y la model card del autor base.
+- Ejecución en navegador con WebGPU mediante WebLLM 0.2.86, sin runtime de servidor.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- **Triaje de alertas en el SOC desde el navegador**: al ejecutarse sobre WebGPU en la maquina del analista, el modelo puede resumir y clasificar alertas sin que el contenido salga del puesto de trabajo, lo que simplifica el cumplimiento en entornos con datos sensibles.
-- **Asistente de explicacion de CVEs en redes air-gapped**: desplegado como artefacto local (MLC u ONNX), permite consultar el significado de un CVE, el vector de ataque y el parche recomendado en equipos sin conectividad.
-- **Revision de codigo seguro en el editor**: integrado via WebLLM en una extension de VS Code o en una pagina interna, sirve para señalar patrones inseguros (inyeccion, desbordamientos, manejo de secretos) en el codigo que el desarrollador esta escribiendo, sin enviar el codigo a un tercero.
-- **Analisis y resumen de logs**: con la ventana de contexto real sin confirmar, es adecuado para resumir bloques acotados de trazas y etiquetar eventos anomálos en pipelines de automatizacion en el edge, donde no hay GPU de datacenter.
-- **Generacion de borradores de reglas de deteccion**: producir esqueletos de reglas Sigma o YARA a partir de una descripcion textual del comportamiento a detectar, siempre con revision humana antes de desplegar.
-- **Formacion y concienciacion**: simular escenarios de phishing o de respuesta a incidentes en una demo web autocontenida, sin coste de API y sin riesgo de fuga de los datos de los participantes.
-- **Enrutado y clasificacion en el edge**: usar el SDK ONNX/`onnxruntime-web` para clasificar texto de entrada (por ejemplo, severity de un aviso) en un dispositivo o pasarela antes de escalar al sistema central.
+- Clasificación de alertas de seguridad en el navegador: el modelo puede emitir decisiones sí/no o de opción múltiple sobre una alerta concreta en un único forward pass (mediana de 0,82 s por decisión en un Apple M2 Pro), lo que permite triaje local sin enviar datos a un servidor.
+- Puntuación de severidad de incidentes: mediante `head_score.bin` se obtiene una estimación de severidad, útil como señal preliminar en paneles de operaciones de seguridad, siempre que se valide con un conjunto etiquetado mayor.
+- Asistente de chat para analistas: la generación (System 2) permite conversaciones multi-turno sobre conceptos de seguridad y explicaciones de decisiones tomadas por el modelo.
+- Demos y prototipos sin infraestructura: al ejecutarse íntegramente en el navegador con WebLLM, sirve para validar flujos de decisión en entornos donde no se puede desplegar un servidor GPU.
+- Evaluación de cuantización en el borde: este repo permite comparar la fidelidad de q4f16_1 frente a la variante q4f32_1 y frente al original en PyTorch bf16, con lecturas de cabeza correlacionadas (Pearson 0,955-0,963 frente a ONNX decode-only).
+- Filtrado previo en pipelines de revisión: usar la decisión de sí/no como primer filtro barato antes de invocar un modelo mayor o un analista humano, reduciendo coste por consulta.
+- Investigación sobre cabezas de decisión tipadas: la combinación de logits y hidden state en un mismo artefacto facilita reproducir experimentos de pointer networks aplicadas a dominios de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio esta practicamente vacia (solo metadatos YAML) y no incluye MMLU, HumanEval, GSM8K ni evaluaciones especificas de ciberseguridad. Tampoco se han publicado medidas de latencia o throughput para el backend WebGPU.
+Los datos disponibles no son benchmarks estándar (MMLU, HumanEval, GSM8K), sino un conjunto propio de decisiones. Se presentan tal cual, sin inventar cifras adicionales.
+
+| Prueba | Original (PyTorch bf16) | MLC q4f16_1 |
+|---|---|---|
+| Sí/no (65 preguntas), logits | 54/65 | 52/65 |
+| Sí/no (65 preguntas), head.bin | 54/65 | 56/65 |
+| Opción múltiple (57), logits | 39/57 | 38/57 |
+| Opción múltiple (57), head.bin | 46/57 | 44/57 |
+| Severidad exacta (50), logits | 20/50 | 20/50 |
+| Severidad exacta (50), head_score.bin | 26/50 | 25/50 |
+| Severidad ±1 (50), head_score.bin | 47/50 | 47/50 |
+| Respuestas cambiadas vs original | — | 17,4 % |
+
+Rendimiento en navegador: carga de 11,7 s en Chrome WebGPU sobre Apple M2 Pro; una decisión con un solo prefill tiene mediana de 0,82 s y p90 de 2,8 s; la media por sonda con todas las lecturas es de 4,3 s. Coincidencia con el original: 142/172 decisiones (lectura por defecto según modo). Las diferencias no son estadísticamente distinguibles (0 de 10 tests pareados de McNemar, antes o después de corrección de Holm), pero el conjunto de test solo detecta pérdidas grandes.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: los pesos cuantizados ocupan aproximadamente 2,4 GB (tamano del repositorio); en ejecucion hay que sumar la cache KV y el buffer de trabajo del runtime, por lo que conviene reservar del orden de 3-4 GB de memoria de GPU. Cifra estimada, no publicada por el autor.
-- **GPU de datacenter**: A100, H100 o L40S son innecesarias para este artefacto; el formato esta orientado a cliente. Para servir el modelo base sin cuantizar harian falta mas recursos, no especificados.
-- **GPU de consumo**: cabe en tarjetas con 8 GB o mas (RTX 3060 Ti, 4060, 4070, 4080) y en GPUs integradas Apple Silicon con soporte WebGPU. En iGPUs modestas el limite practico sera la memoria compartida y el ancho de banda.
-- **CPU**: existe fallback WASM a traves de `onnxruntime-web` en el SDK `ct0-edge`, con latencia muy superior a WebGPU.
-- **Despliegue**: MLC-LLM (`mlc_llm serve`, compilacion para el backend deseado), WebLLM en navegador (Chrome/Edge con WebGPU), y el SDK `ct0-edge` con ONNX Runtime Web para browser, Node y edge. No hay indicios de artefactos GGUF, por lo que llama.cpp/Ollama no son aplicables sin una conversion adicional.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada: no disponible de forma explícita; el artefacto ocupa 2,37 GB en disco y está pensado para ejecutarse en el navegador sobre WebGPU, por lo que la memoria necesaria depende del backend gráfico del equipo.
+- GPU recomendadas: cualquier GPU con soporte WebGPU en Chrome; la model card reporta mediciones en un Apple M2 Pro.
+- Cabe en GPU de consumo: sí, al menos en el equipo de referencia (Apple M2 Pro); no se detallan otras GPU.
+- Opciones de despliegue: WebLLM 0.2.86 sobre Chrome WebGPU; variantes alternativas del mismo autor para ONNX (transformers.js, GenAI, decode-only) y LiteRT.js.
+- Latencia y throughput: mediana de 0,82 s por decisión con un prefill, p90 de 2,8 s; 4,3 s de media por sonda con todas las lecturas; carga de 11,7 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantizacion / formato | Tamano | Destino | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `eduardoworrel/alias3-micro-1026-MLC-q4f16_1` (este) | q4f16_1, MLC-LLM | 2,4 GB | WebGPU / WebLLM | Apache 2.0 | 0 descargas, sin validacion |
-| `eduardoworrel/ct0-alias3-micro-mlc-q4f32` | q4f32, MLC-LLM | no disponible | WebGPU / WebLLM | Apache 2.0 (segun repo del autor) | variante alternativa del mismo autor |
-| `eduardoworrel/ct0-alias3-micro-mlc` | MLC-LLM (esquema sin detallar) | no disponible | WebGPU / WebLLM | Apache 2.0 (segun repo del autor) | variante previa del mismo autor |
-| `aliasrobotics/alias3-micro-1026` (base) | safetensors sin cuantizar | no disponible | Servidor / GPU | no disponible en la informacion proporcionada | modelo de referencia |
+| alias3-micro-1026-MLC-q4f16_1 | no disponible | no disponible | MLC / WebLLM | Apache 2.0 | Build de navegador, System 1 + System 2 |
+| alias3-micro-1026-MLC-q4f32_1 | no disponible | no disponible | MLC / WebLLM | Apache 2.0 | Misma base, mayor fidelidad para lecturas de cabeza |
+| alias3-micro-1026-ONNX-decode-only | no disponible | no disponible | ONNX | Apache 2.0 | Referencia usada para medir correlación de la cabeza |
+| aliasrobotics/alias3-micro-1026 (original) | no disponible | no disponible | PyTorch bf16 | Apache 2.0 | Modelo base, "research preview" |
 
-No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparacion cuantitativa con alternativas de la misma categoria (por ejemplo, otros modelos pequenos orientados a ciberseguridad o la familia Qwen3.5 original): **no disponible**.
+No se dispone de datos de benchmarks comparables con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Artefacto sin validacion**: 0 descargas y 0 likes, publicacion sin discusion ni evaluaciones de terceros. No hay evidencia publica de su calidad.
-- **Model card vacia**: no se documentan parametros, contexto, idiomas, datos de entrenamiento ni limitaciones. Cualquier decision de produccion exige evaluar el modelo base por separado.
-- **Cuantizacion agresiva**: `q4f16_1` degrada la precision respecto al modelo en bf16/fp16; es esperable perdida de exactitud en tareas de razonamiento y en la generacion de identificadores tecnicos (hashes, rutas, nombres de funciones), critico en ciberseguridad.
-- **Riesgo de alucinacion en dominio sensible**: recomendaciones de mitigacion, identificadores de CVE o reglas de deteccion inventadas pueden tener consecuencias reales. Requiere revision humana obligatoria.
-- **Doble uso**: un modelo afinado en ciberseguridad puede emplearse tanto en defensa como en tareas ofensivas; la licencia Apache 2.0 no impone restricciones de uso adicionales.
-- **Idioma no verificado**: sin lista de idiomas, no hay garantia de calidad en castellano; el modelo base parece orientado al ingles.
-- **Dependencia del linaje del modelo base**: la licencia y las condiciones de `aliasrobotics/alias3-micro-1026` deben verificarse antes de un uso comercial, aunque este derivado se declare Apache 2.0.
-- **Acoplamiento al runtime**: el artefacto MLC esta compilado para versiones concretas de MLC-LLM/WebLLM; actualizaciones del runtime pueden romper la compatibilidad. La ejecucion en navegador depende de la disponibilidad de WebGPU en el cliente.
-- **Fecha del repositorio**: creado el 2026-10-25, sin historial de mantenimiento posterior.
+- Los pesos base están etiquetados como "research preview" por Alias Robotics; no están pensados para producción crítica sin validación adicional.
+- El conjunto de evaluación de decisiones es pequeño (50-65 preguntas por modo) y solo detecta pérdidas grandes de precisión; las conclusiones de equivalencia con el original son limitadas.
+- La cabeza de severidad (`head_score.bin`) se ajustó sobre 30 casos sintéticos; usarla como puntuador de severidad requiere un conjunto etiquetado mayor e independiente.
+- El 17,4 % de las decisiones individuales cambian respecto al original, aunque la precisión agregada no difiera de forma significativa.
+- No hay información sobre sesgos, composición del dataset de entrenamiento ni idiomas soportados.
+- Riesgo de alucinación en la generación (System 2): no se han publicado evaluaciones específicas.
+- La ejecución depende de WebGPU y de Chrome; el rendimiento y la disponibilidad pueden variar en otras plataformas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de la biblioteca precompilada de mlc-ai.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/eduardoworrel/alias3-micro-1026-MLC-q4f16_1
 - Modelo base: https://huggingface.co/aliasrobotics/alias3-micro-1026
-- Variante q4f32 del mismo autor: https://huggingface.co/eduardoworrel/ct0-alias3-micro-mlc-q4f32
-- Variante MLC previa: https://huggingface.co/eduardoworrel/ct0-alias3-micro-mlc
-- SDK on-device (browser, Node, edge): https://github.com/eduardoworrel/ct0-edge
-- README del SDK: https://github.com/eduardoworrel/ct0-edge/blob/main/README.md
-- Ficha en registro de terceros: https://free2aitools.com/model/eduardoworrel/ct0-alias3-micro-mlc
+- Variante MLC q4f32_1: https://huggingface.co/eduardoworrel/alias3-micro-1026-MLC-q4f32_1
+- Variante ONNX (transformers.js): https://huggingface.co/eduardoworrel/alias3-micro-1026-ONNX
+- Variante ONNX GenAI: https://huggingface.co/eduardoworrel/alias3-micro-1026-ONNX-genai
+- Variante ONNX decode-only: https://huggingface.co/eduardoworrel/alias3-micro-1026-ONNX-decode-only
+- Variante LiteRT.js: https://huggingface.co/eduardoworrel/alias3-micro-1026-LiteRT
+- Paper: https://arxiv.org/abs/2610.16550
+- Pointer networks (Vinyals et al., 2015): https://arxiv.org/abs/1506.03134
+- Documentación de TypeSafe AI: https://docs.typesafe.ai

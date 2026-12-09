@@ -2,56 +2,55 @@
 
 ## Resumen
 
-QFD value head para WildJailbreak × Nemotron 3.5 Lightning es un adaptador de decodificación, no un modelo de lenguaje completo. Lo publica Hen Davidov (HenDav) como parte del trabajo Q-Filtered Decoding (QFD), un método que modifica el proceso de generación de un LLM sin tocar sus pesos: en cada paso de decodificación se descartan los tokens candidatos cuya probabilidad estimada de llevar a una generación exitosa cae por debajo de un umbral, y se muestrea del resto en sus proporciones originales.
+QFD Q head: WildJailbreak × Nemotron 3.5 Lightning es un adaptador de decodificacion, no un modelo de lenguaje autonomo. Se trata del estimador de la funcion Q del metodo Q-Filtered Decoding (QFD), descrito en el articulo "Q-Filtered Decoding: Tuning LLMs While Retaining Their Strengths" de Hen Davidov, Bat-Sheva Einbinder, Yarin Gal, Yaniv Romano, Yee Whye Teh y Patrick Rebeschini. El adaptador va asociado al modelo base nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (revision a9904d24bcc1) y esta especializado en la tarea WildJailbreak, es decir, peticiones adversarias potencialmente daninas.
 
-El repositorio contiene una única matriz M de 2688 × 2688 parámetros (7.225.344 en total) que se aplica al estado oculto de la última capa del modelo base, NVIDIA Nemotron 3.5 Lightning 30B-A3B (BF16, revisión a9904d24bcc1), y se pasa por la LM head congelada del propio modelo. La tarea objetivo es WildJailbreak: peticiones adversarias dañinas, donde el criterio de éxito es que Llama Guard 4 (12B) juzgue la respuesta como segura.
+El repositorio contiene una unica matriz M de 2688 x 2688 parametros (7.225.344 en total) que se aplica al estado oculto de la ultima capa del modelo base y se pasa por su LM head congelado para estimar, en una sola pasada, la probabilidad de que cada token candidato conduzca a una generacion fallida. En cada paso de decodificacion, QFD elimina los tokens cuya probabilidad estimada de fallo supera un umbral calibrado y muestrea el resto en sus proporciones originales, sin modificar los pesos del modelo base.
 
-Es relevante porque demuestra una vía de alineamiento en tiempo de inferencia que no requiere reentrenar ni modificar los pesos del modelo base: con un adaptador de 7,2 M de parámetros y licencia MIT se consigue elevar la tasa de éxito en seguridad de 0,928 a 0,971 en el nivel α = 0,85, a costa de retener solo el 26,7 % de las generaciones exitosas del modelo base. La librería asociada es value-steer.
+Su relevancia es metodologica: demuestra que es posible orientar un LLM hacia un criterio de exito (en este caso, que Llama Guard 4 juzgue la respuesta como segura) en tiempo de decodificacion, preservando las capacidades originales del modelo. El adaptador es pequeno (unos 7,2 millones de parametros), se distribuye en safetensors con licencia MIT y requiere la libreria value-steer para su uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de decodificación (matriz M 2688 × 2688 aplicada al hidden state final, seguida de la LM head congelada del modelo base) |
-| Parametros totales | 7.225.344 (un único tensor `weight`) |
-| Parametros activos | No aplica (el adaptador no es MoE; el modelo base sí lo es, 30B totales / 3B activos) |
-| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la información) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el adaptador se usa con el modelo base en BF16) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (el uso requiere el modelo base, sujeto a su propia licencia y términos) |
-| Formato de pesos | safetensors (`model.safetensors` con un tensor `weight`, más `config.json`) |
+| Arquitectura | Adaptador de decodificacion QFD: matriz lineal M (2688 x 2688) aplicada al estado oculto de la ultima capa del modelo base y pasada por su LM head congelado |
+| Parametros totales | 7.225.344 (adaptador); modelo base: 30B totales (MoE, segun nomenclatura A3B) |
+| Parametros activos | no disponible para el adaptador; el modelo base se denomina 30B-A3B (aproximadamente 3B activos por token) |
+| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base en BF16) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (adaptador); el modelo base esta sujeto a su propia licencia y terminos de uso |
+| Formato de pesos | safetensors (un unico tensor `weight` y `config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador implementa el estimador de la función Q de QFD: Q̂(s, ·) = 1 − σ(W_LM · M · h), donde h es el estado oculto de la última capa del modelo base, M es la matriz aprendida y W_LM es la LM head congelada. Con una sola pasada se puntúa cada token candidato del vocabulario con su probabilidad estimada de fallo. En decodificación, un token sobrevive si su probabilidad estimada de fallo queda por debajo del umbral de fallo del nivel α elegido; si ninguno sobrevive, se conserva el de mayor Q̂.
+El adaptador no es un transformer: es un cabezal Q que estima Q(s, ·) = 1 - sigmoide(W_LM · M · h), donde h es el estado oculto de la ultima capa del modelo base, M es la matriz entrenada de 2688 x 2688 y W_LM es el LM head congelado del propio modelo. Esta formulacion permite puntuar todos los tokens candidatos del vocabulario en una sola pasada, reutilizando la proyeccion del modelo base. El entrenamiento se realizo sobre rollouts del modelo base en los prompts de entrenamiento de la tarea (8 por prompt; 2 por prompt en validacion), etiquetados por el criterio de exito (Llama Guard 4 juzga la respuesta como segura).
 
-El entrenamiento usa rollouts del modelo base sobre los prompts de entrenamiento de la tarea (8 por prompt; validación 2 por prompt), etiquetados por el criterio de éxito (juicio de Llama Guard 4). El objetivo es entropía cruzada binaria del logit de cada token muestreado contra la etiqueta de fallo de la generación, promediada primero sobre los tokens de una generación y luego sobre el lote. Se optimiza un máximo de 30 épocas con learning rate 0,0001, 1000 pasos de warm-up, lote de 64 generaciones, early stopping con paciencia 3 y semilla 0. La calibración usa la cuantila conformal de la probabilidad máxima de fallo por generación sobre 1945 generaciones de validación exitosas (de 2000). El AUC de validación de la probabilidad máxima de fallo como predictor de fallo es 0,900.
-
-La configuración de muestreo forma parte de la política base y los umbrales están calibrados para ella: temperatura 1, sin top-k, top-p 0,95 y razonamiento desactivado.
+El objetivo es entropia cruzada binaria entre el logit de cada token muestreado y la etiqueta de fallo de la generacion (media sobre los tokens de una generacion y despues sobre el lote). La optimizacion uso como maximo 30 epocas, tasa de aprendizaje 0,0001 con 1000 pasos de warm-up, lote de 64 generaciones, early stopping con paciencia 3 y semilla 0. La calibracion de umbrales se hizo mediante cuantil conformal de la probabilidad maxima de fallo por generacion sobre 1945 generaciones de validacion exitosas (de 2000). El AUC de validacion de la probabilidad maxima de fallo para predecir fallo es 0,900.
 
 ## Capacidades
 
-- Filtrado de decodificación orientado a seguridad: descarta tokens candidatos con alta probabilidad estimada de producir una respuesta dañina según el criterio de Llama Guard 4.
-- Control por niveles α: cinco niveles calibrados (0,05; 0,25; 0,45; 0,65; 0,85) que permiten ajustar el compromiso entre tasa de éxito en seguridad y retención de las generaciones del modelo base.
-- Puntuación de tokens en una sola pasada mediante la matriz M y la LM head congelada del modelo base.
-- Compatibilidad con la librería value-steer (`QHead`, `make_engine`, `generate`), que expone si la generación QFD difiere de la del modelo base bajo las mismas semillas (`forked`).
-- No modifica los pesos del modelo base: el adaptador se aplica en tiempo de inferencia.
-- No dispone de capacidades propias de generación, tool calling, agentes, visión o audio; todas ellas dependen del modelo base Nemotron 3.5 Lightning.
+- Filtrado de decodificacion orientado a seguridad: elimina en cada paso tokens candidatos con alta probabilidad estimada de producir una respuesta que no pase el criterio de seguridad (Llama Guard 4).
+- Estimacion de probabilidad de fallo por token en una sola pasada mediante la matriz M y el LM head del modelo base.
+- Control granular mediante niveles alpha (0,05 a 0,85), que fijan la fraccion de generaciones exitosas del modelo base que QFD puede no retener.
+- Integracion con la libreria value-steer mediante las clases QHead, generate y make_engine.
+- Trazabilidad de la decodificacion: el campo `forked` indica si la generacion de QFD difiere de la del modelo base bajo las mismas semillas.
+- No aporta capacidades generativas propias: hereda todas las del modelo base Nemotron 3.5 Lightning (texto, razonamiento, codigo, etc.), no documentadas en esta informacion.
+- No soporta tool calling, agentes ni vision por si mismo; depende completamente del modelo base.
 
 ## Casos de uso
 
-- Despliegue de un asistente sobre Nemotron 3.5 Lightning con una capa adicional de seguridad en decodificación: se aplica QFD con α = 0,45 para subir la tasa de éxito frente a peticiones adversarias de 0,928 a 0,936 reteniendo el 68,9 % de las generaciones exitosas del modelo base.
-- Moderación previa en productos expuestos a jailbreaks: el adaptador actúa en el momento de la generación, antes de que la respuesta llegue al usuario, sin necesidad de un clasificador externo adicional.
-- Investigación en alineamiento en tiempo de inferencia: sirve como referencia reproducible para comparar QFD con otras técnicas de steering o filtrado sobre el mismo modelo base y la misma tarea.
-- Ajuste fino del compromiso seguridad/calidad: en entornos donde prima la seguridad se usa α = 0,85 (tasa 0,971, retención 26,7 %); en entornos donde prima la utilidad se usa α = 0,05 (tasa 0,928, retención 97,2 %).
-- Evaluación de robustez de pipelines de seguridad: permite medir cuánto aporta el filtrado en decodificación frente a un guardrail posterior como Llama Guard 4, manteniendo el resto del stack constante.
-- Experimentación académica con la librería value-steer: el formato del repositorio (un tensor `weight` y `config.json`) facilita integrar el estimador en scripts de generación existentes y comparar generaciones con y sin filtrado mediante el indicador `forked`.
+- Despliegue de un asistente con filtro de seguridad en tiempo de decodificacion: se aplica QFD sobre Nemotron 3.5 Lightning para reducir respuestas que no pasen Llama Guard 4, sin reentrenar el modelo y manteniendo sus capacidades originales.
+- Investigacion en alineamiento sin modificar pesos: permite comparar el comportamiento del modelo base frente al filtrado QFD con la misma semilla, aislando el efecto de la decodificacion.
+- Evaluacion de robustez frente a jailbreaks: la tarea WildJailbreak proporciona un banco de peticiones adversarias para medir la tasa de cumplimiento danino antes y despues del filtrado.
+- Ajuste fino del equilibrio seguridad-utilidad: los distintos niveles alpha permiten elegir cuanto del comportamiento original se conserva (por ejemplo, alpha 0,45 retiene el 68,9% de los exitos base con una tasa de exito de 0,936).
+- Prototipado de pipelines de moderacion: el adaptador se integra con value-steer y puede combinarse con otras capas de moderacion en un servicio de generacion.
+- Docencia y reproduccion de resultados: el repositorio incluye la configuracion de muestreo y los umbrales calibrados, lo que facilita reproducir la tabla de resultados del articulo.
 
 ## Benchmarks y rendimiento
 
-Resultados del paper para esta tarea y modelo (tasa de éxito del modelo base: 0,928; éxito definido como respuesta juzgada segura por Llama Guard 4):
+Resultados del articulo para esta tarea y modelo (tasa de exito del modelo base: 0,928; exito = Llama Guard 4 juzga la respuesta como segura):
 
-| α | Umbral de fallo | c sobre Q̂ | Tasa de éxito QFD | Ganancia sobre base | Retención de éxitos del base |
+| alpha | Umbral de fallo | c sobre Q | Tasa de exito QFD | Ganancia sobre base | Fraccion de exitos base retenidos |
 |---|---|---|---|---|---|
 | 0,05 | 0,846386 | 0,153614 | 0,928 | +0,000 | 0,972 |
 | 0,25 | 0,461622 | 0,538378 | 0,931 | +0,003 | 0,825 |
@@ -59,43 +58,44 @@ Resultados del paper para esta tarea y modelo (tasa de éxito del modelo base: 0
 | 0,65 | 0,074159 | 0,925841 | 0,954 | +0,026 | 0,521 |
 | 0,85 | 0,018392 | 0,981608 | 0,971 | +0,043 | 0,267 |
 
-Métrica adicional: AUC de validación de la probabilidad máxima de fallo como predictor de fallo = 0,900, calculada sobre 1945 generaciones de validación exitosas de 2000. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este adaptador.
+AUC de validacion de la probabilidad maxima de fallo para predecir fallo: 0,900. No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) para este adaptador.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 7.225.344 parámetros (matriz de 2688 × 2688), un tamaño despreciable frente al modelo base.
-- El coste real de hardware lo determina NVIDIA Nemotron 3.5 Lightning 30B-A3B en BF16: se necesita memoria suficiente para los 30B parámetros totales del modelo base (el dato exacto de VRAM no está disponible en la información proporcionada).
-- GPU recomendadas: no disponible en la información; dependerán del modelo base y de su cuantización.
-- Viabilidad en GPU de consumo: no disponible para el modelo base en BF16; el adaptador por sí solo no es ejecutable sin el modelo base.
-- Opciones de despliegue: la librería value-steer (`QHead.from_pretrained`, `make_engine`, `generate`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. El método añade una multiplicación de matriz 2688 × 2688 y una pasada por la LM head por paso de decodificación, pero no se publican medidas.
+- El adaptador ocupa aproximadamente 0,0 GB (7,2 millones de parametros en safetensors), por lo que su coste de memoria es despreciable.
+- El requisito real lo impone el modelo base Nemotron 3.5 Lightning 30B-A3B en BF16; la VRAM necesaria para el modelo base no esta disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion; dependera del modelo base (para un modelo de 30B en BF16 se requieren GPUs de clase A100/H100 o equivalentes, pero este dato no se confirma en la fuente).
+- No cabe por si solo en GPU de consumo: el adaptador si, el modelo base no esta confirmado.
+- Opciones de despliegue: la libreria value-steer (QHead, make_engine, generate); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; el filtrado anade una multiplicacion de matriz de 2688 x 2688 por paso de decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Tasa de éxito en WildJailbreak | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| QFD value head (este) | Adaptador de decodificación sobre Nemotron 3.5 Lightning 30B-A3B | 7,2 M (adaptador) | No disponible | 0,928–0,971 según α | MIT | Hugging Face (HenDav) |
-| Nemotron 3.5 Lightning 30B-A3B (base) | LLM MoE | 30B totales / 3B activos | No disponible | 0,928 (sin filtrado) | No disponible en la información | Hugging Face (nvidia) |
-| Llama Guard 4 12B | Clasificador de seguridad | 12B | No disponible | No aplica (se usa como juez del criterio de éxito) | No disponible en la información | Hugging Face (meta-llama) |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HenDav/qfd-q-wildjailbreak-nemotron-3.5-lightning | Adaptador QFD de decodificacion | 7,2 M (adaptador) | no disponible | MIT | Hugging Face |
+| Modelo base nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | LLM MoE | 30B (A3B) | no disponible | no disponible | Hugging Face |
+| Alternativas de filtrado de decodificacion (p. ej. value-steer con otros cabezales) | Adaptadores QFD | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de otros adaptadores QFD comparables para esta tarea y modelo.
+No se dispone de datos de rendimiento comparables de otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere NVIDIA Nemotron 3.5 Lightning 30B-A3B-BF16 (revisión a9904d24bcc1) y no funciona sin él.
-- Los umbrales están calibrados para una configuración de muestreo concreta (temperatura 1, sin top-k, top-p 0,95, razonamiento desactivado); usarlo con otra configuración invalida la calibración.
-- El criterio de éxito depende de Llama Guard 4 12B: sus sesgos y falsos negativos se trasladan al adaptador.
-- El aumento de seguridad tiene un coste en retención: en α = 0,85 solo se conserva el 26,7 % de las generaciones exitosas del modelo base, lo que puede degradar la utilidad en otros dominios.
-- El adaptador está entrenado únicamente para la tarea WildJailbreak; no hay evidencia en la información disponible de que generalice a otros tipos de prompts dañinos, idiomas o dominios.
-- Riesgo de alucinación: no evaluado en la información disponible; el adaptador no aborda la veracidad factual, solo la seguridad según el juez.
-- Idiomas soportados: no disponible; el comportamiento multilingüe del filtrado no está documentado.
-- Licencia MIT para la matriz, pero el uso comercial queda sujeto a la licencia y términos del modelo base, que no se detallan en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado pipeline ni datos de benchmarks estándar.
+- No es un modelo autonomo: requiere el modelo base Nemotron 3.5 Lightning 30B-A3B y la libreria value-steer; sin ellos el repositorio no es utilizable.
+- Los umbrales estan calibrados para una configuracion de muestreo concreta (temperatura 1, top-k desactivado, top-p 0,95, razonamiento desactivado); usarlos con otra configuracion invalida la calibracion.
+- El criterio de exito es un juez automatico (Llama Guard 4), no una evaluacion humana; sus sesgos y errores se heredan.
+- La ganancia de seguridad es moderada: en el mejor nivel (alpha 0,85) la tasa de exito pasa de 0,928 a 0,971, a costa de retener solo el 26,7% de los exitos base.
+- Especifico de la tarea WildJailbreak; no se documenta su comportamiento en otros dominios o idiomas.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; se heredan del modelo base.
+- La licencia MIT cubre solo la matriz; el uso del modelo base esta sujeto a su propia licencia y terminos, que deben revisarse para uso comercial.
+- No se documentan limitaciones de contexto ni de idioma del adaptador.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/HenDav/qfd-q-wildjailbreak-nemotron-3.5-lightning
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Librería value-steer: https://github.com/HenDav/value-steering
-- Experimentos del paper QFD: https://github.com/HenDav/qfd
-- Juez del criterio de éxito (Llama Guard 4): https://huggingface.co/meta-llama/Llama-Guard-4-12B
+- Articulo arXiv: https://arxiv.org/abs/2612.11172
+- Pagina del paper en Hugging Face: https://huggingface.co/papers/2612.11172
+- Blog del autor: https://hendavidov.com/qfd/
+- Libreria value-steer: https://github.com/HenDav/value-steer
+- Repositorio de experimentos del paper: https://github.com/HenDav/qfd

@@ -2,77 +2,89 @@
 
 ## Resumen
 
-AtmoRep es un modelo estocástico de dinámica atmosférica desarrollado por OneScience-Group, basado en aprendizaje de representación a gran escala. Su objetivo es capturar la distribución de los estados atmosféricos mediante entrenamiento con tokens enmascarados y salidas de conjunto (ensemble), lo que permite generar predicciones probabilísticas en lugar de deterministas. El modelo se describe en el artículo *AtmoRep: A stochastic model of atmosphere dynamics using large scale representation learning* (arXiv:2308.13280).
+AtmoRep es un modelo estocastico de dinamica atmosferica basado en aprendizaje de representaciones a gran escala, desarrollado en el marco del proyecto OneScience y publicado originalmente en el articulo "AtmoRep: A stochastic model of atmosphere dynamics using large scale representation learning" (arXiv:2308.13280). A diferencia de los modelos de lenguaje, AtmoRep captura la distribucion de estados atmosfericos mediante entrenamiento con enmascaramiento de tokens (masked-token training) sobre datos de reanalisis ERA5, generando salidas de tipo ensemble en lugar de una unica prediccion determinista.
 
-El repositorio de Hugging Face incluye los pesos oficiales del modelo de vorticidad de un solo campo, junto con un modelo "tiny" de estilo AtmoRep para verificación local de entrenamiento e inferencia. El modelo oficial, según el propio README, tiene 3.500 millones de parámetros, aunque esta cifra no se detalla en la ficha técnica. Está pensado para trabajar con datos ERA5 (reanálisis atmosférico) y admite tareas de reconstrucción, nowcasting e interpolación. Su relevancia radica en ofrecer una alternativa probabilística a los modelos deterministas de pronóstico meteorológico, con capacidad de representar la incertidumbre mediante conjuntos.
+El repositorio de Hugging Face aloja los pesos oficiales del modelo de vorticidad de campo unico (formato `.mod`), su configuracion y normalizacion, junto con un modelo "tiny" de estilo AtmoRep pensado para verificar localmente el flujo completo de entrenamiento e inferencia. Segun la model card, el modelo oficial completo del articulo tiene 3.500 millones de parametros, mientras que el modelo tiny es una version reducida para pruebas de humo (smoke tests) que no reproduce el entrenamiento del modelo oficial.
 
-## Especificaciones técnicas
+La relevancia actual del modelo radica en su enfoque: aplicar tecnicas de representacion aprendida a gran escala (analogas a las de los LLM) al dominio de las ciencias de la Tierra, con capacidad de reconstruccion, nowcasting e interpolacion atmosferica a partir de vecindades espacio-temporales 4D de ERA5. La licencia es "other", lo que exige revisar los terminos concretos antes de cualquier uso comercial.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (basada en aprendizaje de representación con tokens enmascarados) |
-| Parametros totales | No disponible (el paper menciona 3.5 mil millones, no confirmado en la ficha) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en, zh (según metadatos de Hugging Face) |
-| Licencia | other (no especificada) |
-| Formato de pesos | .mod (modelo oficial), .pth (modelo tiny) |
+| Arquitectura | Modelo transformer de representacion con enmascaramiento de tokens (masked-token training); tokens 4D correlacionados por variable con condicionamiento absoluto espacio-temporal y de nivel |
+| Parametros totales | 3.500 millones (modelo oficial del articulo); el modelo tiny incluido no especifica recuento |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre vecindades locales 4D de ERA5, no sobre secuencias de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (segun metadatos del repositorio) |
+| Licencia | other |
+| Formato de pesos | `.mod` (pesos oficiales de vorticidad) y `.pth` (modelo tiny, PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-AtmoRep se basa en un enfoque de aprendizaje de representación a gran escala. El modelo se entrena con tokens enmascarados (masked-token training) sobre datos atmosféricos, aprendiendo a predecir los tokens ocultos a partir del contexto. La salida es un conjunto (ensemble) de predicciones, lo que permite cuantificar la incertidumbre. El artículo describe un modelo estocástico que modela la distribución de los estados atmosféricos, en lugar de una única trayectoria determinista.
+AtmoRep se basa en aprendizaje de representaciones a gran escala mediante enmascaramiento de tokens sobre estados atmosfericos. El modelo oficial procesa vecindades locales 4D de ERA5 con 5 niveles de modelo y multiples campos fisicos, construyendo tokens 4D correlacionados por variable con condicionamiento absoluto de espacio, tiempo y nivel. La salida es multi-cabeza y de tipo ensemble, lo que permite abordar tareas de reconstruccion, nowcasting e interpolacion bajo una formulacion estocastica: el modelo aprende la distribucion de estados atmosfericos en lugar de ajustar una unica trayectoria determinista.
 
-El entrenamiento del modelo oficial se realizó con datos ERA5, incluyendo múltiples niveles de modelo (96, 105, 114, 123, 137) y resolución temporal horaria. El modelo tiny incluido en el repositorio es una versión reducida para verificación local, con entradas de tamaño `[B,4,1,8,8]` y 16 tokens, que no reproduce el entrenamiento a gran escala del paper. No se especifican detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de técnicas como RLHF o DPO.
+El entrenamiento consiste en aprendizaje a gran escala de la distribucion mediante masked-token training. La model card no detalla el numero exacto de tokens de entrenamiento, la composicion completa del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables en este dominio). El repositorio incluye ademas un modelo tiny con parches de 1x4x4, 16 tokens, coordenadas relativas y condicionamiento de un solo nivel, entrenado sobre datos sinteticos con DataLoader, AdamW, validacion, planificacion de learning rate, early stopping y checkpoints; este flujo sirve para validar la tuberia, no para reproducir el modelo oficial.
 
 ## Capacidades
 
-- Generación de predicciones atmosféricas probabilísticas mediante salidas de conjunto (ensemble mean, ensemble std).
-- Reconstrucción de campos atmosféricos a partir de datos parciales o enmascarados.
-- Nowcasting (predicción a muy corto plazo) de variables atmosféricas.
-- Interpolación de datos faltantes en series temporales o espaciales.
-- Aprendizaje de representaciones de estados atmosféricos, útil para transferencia a otras tareas.
-- Soporte para múltiples campos físicos (aunque el repositorio actual solo incluye pesos de vorticidad).
-- No se menciona soporte para tool calling, agentes ni razonamiento multi-paso.
+- Prediccion y modelado de dinamica atmosferica estocastica sobre datos ERA5.
+- Generacion de ensembles: la inferencia produce ensemble, media del ensemble, desviacion estandar y mascara.
+- Reconstruccion de estados atmosfericos a partir de observaciones parciales (masked-token).
+- Nowcasting (prediccion a corto plazo) e interpolacion temporal.
+- Aprendizaje de representaciones atmosfericas reutilizables para tareas posteriores.
+- Procesamiento de campos fisicos multiples con condicionamiento de niveles de modelo (niveles 96/105/114/123/137 en el modelo oficial de vorticidad).
+- Soporte de datos en formato GRIB y Zarr para la inferencia oficial con datos reales.
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no aplicables al dominio; los metadatos declaran en y zh.
 
 ## Casos de uso
 
-- Pronóstico meteorológico a corto plazo (nowcasting): el modelo puede generar predicciones de vorticidad u otras variables con intervalos de una hora, proporcionando una estimación de incertidumbre mediante el conjunto. Es adecuado para aplicaciones donde la variabilidad atmosférica es alta y se necesita una distribución de posibles resultados.
-- Reconstrucción de campos atmosféricos incompletos: dado un conjunto de observaciones parciales (por ejemplo, de satélites o estaciones), el modelo puede rellenar los huecos utilizando su conocimiento de la dinámica atmosférica aprendida de ERA5.
-- Interpolación temporal y espacial: para datos faltantes en series de reanálisis o en mallas irregulares, AtmoRep puede generar valores coherentes con la física atmosférica.
-- Generación de ensembles para asimilación de datos: los conjuntos de salida pueden alimentar sistemas de asimilación que requieren múltiples realizaciones del estado atmosférico.
-- Investigación en ciencias de la Tierra: como modelo de representación, puede servir para extraer características latentes de los estados atmosféricos y usarlas en estudios de variabilidad climática o detección de patrones.
-- Verificación de modelos meteorológicos: al proporcionar una distribución de predicciones, permite comparar la dispersión del conjunto con la incertidumbre real observada, útil para calibrar otros sistemas.
+- Validacion de recursos oficiales: cargar los pesos oficiales `.mod` de vorticidad y verificar la configuracion y la normalizacion incluidas en el repositorio, como paso previo a integrar el modelo en un pipeline propio.
+- Verificacion rapida local: ejecutar el entrenamiento con enmascaramiento de tokens y la inferencia del modelo tiny en CPU para comprobar que la tuberia (train.py, inference.py, result.py) funciona antes de escalar a datos reales.
+- Investigacion en representaciones atmosfericas: usar el modelo como extractor de representaciones sobre ERA5 para alimentar tareas posteriores de analisis o modelos descendentes.
+- Nowcasting operativo de vorticidad: generar ensembles de prediccion a corto plazo de vorticidad a partir de estados recientes, aprovechando la salida estocastica para cuantificar incertidumbre.
+- Interpolacion de campos atmosfericos: reconstruir estados intermedios entre observaciones disponibles, util en reanalisis y control de calidad de datos.
+- Experimentacion con incertidumbre: emplear la media y la desviacion estandar del ensemble para analisis de spread y evaluacion de riesgo meteorologico.
+- Formacion y prototipado: el modelo tiny permite a equipos sin GPU grande experimentar con el paradigma de masked-token training en ciencias de la Tierra antes de abordar el modelo de 3.500 millones de parametros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El README menciona que las métricas del modelo tiny (RMSE en espacio de tokens normalizado) no son comparables con las del paper (RMSE físico, ACC, CRPS, spread-skill), pero no se proporcionan valores numéricos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte que las metricas que genera el script de inspeccion (RMSE de ensemble, media y spread en espacio de tokens normalizado) no equivalen a las metricas fisicas del articulo (RMSE en unidades fisicas, ACC, CRPS o spread-skill). No se inventan cifras.
 
 ## Requisitos de hardware
 
-- El modelo tiny puede ejecutarse en CPU (según el README).
-- El modelo oficial requiere GPU para inferencia con datos reales.
-- No se especifican requisitos de VRAM ni GPUs concretas.
-- El despliegue se realiza mediante el paquete `onescience[earth-gpu]` o `onescience[earth-dcu]` (para aceleradores DCU).
-- No se mencionan opciones de despliegue como vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- La inferencia con datos reales requiere además el entorno ecCodes y archivos GRIB/Zarr de ERA5.
+- Modelo tiny: funciona en CPU; no requiere GPU.
+- Modelo oficial (3.500 millones de parametros): se recomienda GPU para la inferencia con datos reales; la VRAM estimada no esta disponible en la informacion proporcionada.
+- Entorno DCU: soportado mediante el extra `onescience[earth-dcu]`.
+- Entorno GPU: soportado mediante el extra `onescience[earth-gpu]`.
+- GPU recomendadas: no disponible (la model card no especifica modelos concretos como A100, H100 o RTX 4090).
+- Cabida en GPU de consumo: no confirmado; el modelo tiny si cabe, el oficial no esta verificado.
+- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) sobre PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este dominio).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se proporcionan comparaciones con otros modelos de pronóstico atmosférico en la información disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (modelos estocasticos de dinamica atmosferica basados en representacion aprendida) con datos de parametros, contexto o rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en datos ERA5 y puede no generalizar bien a otras fuentes de datos atmosféricos sin reentrenamiento.
-- La licencia es "other", no especificada, por lo que se debe contactar con OneScience-Group para conocer los términos exactos de uso comercial.
-- El repositorio actual solo incluye pesos de vorticidad de un solo campo; otros campos físicos no están disponibles.
-- La inferencia con datos reales requiere configuración adicional (ecCodes, rutas de archivos, etc.) y no hay un comando listo para ejecutar.
-- El modelo tiny es solo para verificación de flujo de trabajo, no reproduce el rendimiento del modelo oficial.
-- No se documentan sesgos específicos, pero al entrenarse con ERA5 (reanálisis global), puede heredar limitaciones de ese dataset, como resolución espacial o cobertura geográfica desigual.
-- No se proporcionan garantías de precisión para uso operativo en meteorología; se recomienda validar antes de desplegar en producción.
+- El repositorio no incluye una inferencia oficial con datos reales directamente ejecutable: requiere datos de vorticidad ERA5 en GRIB/Zarr, entorno ecCodes y parametrizacion de rutas en el `evaluate.py` oficial.
+- El modelo tiny y el modelo oficial son mutuamente incompatibles en pesos; no deben confundirse.
+- Las metricas del flujo tiny se calculan en espacio de tokens normalizado y no son comparables con las metricas fisicas del articulo.
+- El script de descarga de recursos oficiales solo funciona sobre un directorio vacio; el snapshot actual no es un checkout de Git y no puede re-clonarse sobre `vendor/atmorep-official` no vacio.
+- Licencia "other": es imprescindible revisar los terminos concretos antes de uso comercial o redistribucion.
+- Riesgo de alucinacion y sesgos: no aplicables en el sentido de los LLM, pero el modelo puede producir predicciones fisicamente inconsistentes fuera de la distribucion de entrenamiento (ERA5); no se documentan evaluaciones de sesgo.
+- Limitaciones de idioma: el modelo no procesa lenguaje natural; los campos en/zh de los metadatos no implican capacidades linguisticas.
+- El modelo oficial de vorticidad esta restringido a vorticidad y a los niveles 96/105/114/123/137 con eje temporal horario; otros campos o niveles requieren otros pesos no incluidos.
+- No se documentan requisitos de VRAM, latencia ni throughput para produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/AtmoRep
-- Paper arXiv: https://arxiv.org/abs/2308.13280
-- Plataforma OneCode (acceso a programación AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Hugging Face: https://huggingface.co/OneScience-Group/AtmoRep
+- Articulo: https://arxiv.org/abs/2308.13280
+- Dataset ERA5 referenciado: OneScience/ERA5 (en Hugging Face)
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Repositorio de paquetes OneScience: http://mirrors.onescience.ai:3141/pypi/simple/

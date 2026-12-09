@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/CaIR_Math_Qwen3-8B-GGUF",
+  "slug": "mradermacher-cair_math_qwen3-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/CaIR_Math_Qwen3-8B-GGUF",
+  "created_at": "2026-12-09T16:59:26.000Z",
+  "updated_at": "2026-12-09T17:26:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:BytedTsinghua-SIA/DAPO-Math-17k",
+    "base_model:shi-rq/CaIR_Math_Qwen3-8B",
+    "base_model:quantized:shi-rq/CaIR_Math_Qwen3-8B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 73425339136,
+  "storage_human": "73.4 GB",
+  "context_length": 40960,
+  "base_model": "shi-rq/CaIR_Math_Qwen3-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

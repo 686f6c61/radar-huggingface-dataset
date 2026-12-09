@@ -52,31 +52,5 @@
   "renamed_to": "cavi-ai/Audio8-ASR-Infinite-MLX-4bit",
   "renamed_at": "2026-11-11T04:30:58.716Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.fr/",
-      "snippet": "Encore plus » Account Options. Connexion; Paramètres de recherche"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/#!%20/=",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/?hl=fr",
-      "snippet": "Publicité À propos de Google Google.com in English © 2026 - Confidentialité - Conditions"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com.nf/webhp?gl=nf&hl=en&pws=0",
-      "snippet": "Advertising Business Solutions About Google Google.com © 2026 - Privacy - Terms"
-    },
-    {
-      "title": "Sign in - Google Accounts",
-      "url": "https://accounts.google.com/",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode Next Create account"
-    }
-  ]
+  "sources": []
 }

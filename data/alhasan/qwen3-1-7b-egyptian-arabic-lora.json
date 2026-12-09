@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Explorateur de fichiers dans Windows | Microsoft Support",
-      "url": "https://support.microsoft.com/fr-fr/windows/experience/fileexplorer/file-explorer-in-windows",
-      "snippet": "Pour ouvrir Explorateur de fichiers dans Windows 11, sélectionnez-la dans la barre des tâches ou le menu Démarrer, ou appuyez sur …"
-    },
-    {
-      "title": "File Explorer in Windows | Microsoft Support",
-      "url": "https://support.microsoft.com/en-us/windows/experience/fileexplorer/file-explorer-in-windows",
-      "snippet": "Find and open File Explorer in Windows, and customize Quick access by pinning and removing files and folders."
-    },
-    {
-      "title": "Comment maîtriser de A à Z l'explorateur de fichiers de Windows 11",
-      "url": "https://www.clubic.com/guide-511348-comment-maitriser-de-a-a-z-l-explorateur-de-fichiers-de-windows-11.html",
-      "snippet": "Dec 10, 2023 · Parmi les fonctions les plus utilisées de l'explorateur Windows, on retrouve évidemment la possibilité de copier, …"
-    },
-    {
-      "title": "Get Help With File Explorer in Windows 11",
-      "url": "https://windowsreport.com/get-help-with-file-explorer-in-windows/",
-      "snippet": "Jul 21, 2026 · Learn where to get help with File Explorer in Windows using built in tools, support pages, and troubleshooters."
-    },
-    {
-      "title": "Windows 11 : 10 astuces et fonctions cachées pour maîtriser l ... - 01net",
-      "url": "https://www.01net.com/astuces/windows-11-10-astuces-et-fonctions-cachees-pour-bien-maitriser-lexplorateur-de-fichiers.html",
-      "snippet": "Sep 11, 2024 · L’Explorateur de fichiers de Windows 11 renferme de nombreux secrets. Adoptez les bons réflexes pour en maîtriser …"
-    }
-  ]
+  "sources": []
 }

@@ -2,80 +2,82 @@
 
 ## Resumen
 
-`microduck-sock-heist-6m-continue-2-e` es un checkpoint de política de aprendizaje por refuerzo (reinforcement learning) entrenado para el robot cuadrúpedo de bajo coste microduck de Pollen Robotics. No es un modelo de lenguaje: es una política de control continuo que mapea una observación de 61 dimensiones a 14 acciones a 50 Hz, empaquetada en formato ONNX para su despliegue directo en el robot. El autor es el usuario de Hugging Face GinDuck y el modelo se publica como parte de sus experimentos personales de "sock heist" (robar un calcetín esquivando guardias).
+microduck-sock-heist-6m-continue-2-e es un checkpoint de política de refuerzo (reinforcement learning) entrenado para el robot cuadrúpedo de bajo coste microduck, desarrollado por el ecosistema de Pollen Robotics. No es un modelo de lenguaje: es una política de control motor que mapea observaciones de 61 dimensiones a 14 acciones a 50 Hz, empaquetada en ONNX y consumida por el daemon `robotctl` del robot. El autor del checkpoint es el usuario GinDuck y la tarea concreta es "sock heist", un escenario de manipulación/desplazamiento en el que el robot debe esquivar guardias y coger un calcetín sin ser detectado.
 
-La política está descrita como "perpetua": se ejecuta de forma continua hasta que se le indica lo contrario, comportándose como una marcha que se carga en una ranura de política del daemon del robot. Se entrenó con el simulador mjlab (basado en MuJoCo) dentro del repositorio de retos de microduck, con 4096 entornos paralelos, semilla 1 y 600 iteraciones de checkpoint sobre un entrenamiento previo ("continue-2").
+El modelo se presenta como una política "perpetua": se ejecuta de forma continua hasta que se le indica lo contrario, funcionando como una marcha (gait) cargada en una ranura de política del robot. Según la model card, completa cada episodio en menos de 10 segundos. El repositorio ocupa 0.0 GB, lo que es coherente con una política pequeña basada en red neuronal compacta típica de control robótico en simulación (mjlab).
 
-Su relevancia es acotada pero concreta: sirve como ejemplo reproducible de un pipeline completo de RL para robótica de bajo coste, desde el entrenamiento en simulación hasta el despliegue en hardware real mediante ONNX y una CLI de carga de políticas. La información pública disponible es muy limitada (0 descargas, 0 likes, repositorio de 0.0 GB) y no incluye benchmarks ni datos de licencia.
+Es relevante en el contexto de la robótica de bajo coste y el aprendizaje por refuerzo aplicado a robots de sobremesa: demuestra un flujo completo de entrenamiento en simulación (mjlab, 4096 entornos paralelos, 1000 iteraciones) y despliegue en hardware real mediante un manifiesto de política versionado y un fichero ONNX con normalizador de observaciones incorporado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control por aprendizaje por refuerzo; red neuronal exportada a ONNX (topología interna no disponible) |
+| Arquitectura | no disponible (política de RL empaquetada en ONNX; el autor no detalla la topología de red) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de observación de 61 dimensiones por paso |
-| Tipos de cuantizacion | no disponible (se distribuye como `policy.onnx`) |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (política de control, sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (se distribuye directamente en ONNX) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` con esquema 2 del manifiesto de políticas de microduck |
+| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (schema 2 del manifiesto de políticas microduck) |
+
+Otros datos operativos: observación de 61 dimensiones, 14 acciones, frecuencia de control de 50 Hz, política perpetua (sin condición de terminación propia).
 
 ## Arquitectura y entrenamiento
 
-La política se entrena mediante aprendizaje por refuerzo en el simulador mjlab (versión `mjlab-microduck 0.1.0 @ 1efd853be`), un entorno basado en MuJoCo para el robot microduck. El espacio de observación tiene 61 dimensiones y el de acciones 14, con una frecuencia de control de 50 Hz. El entrenamiento se realizó con la tarea `Mjlab-SockHeist6m-MicroDuck`, 4096 entornos paralelos, 1000 iteraciones máximas configuradas y semilla 1, partiendo de un run anterior (`sock-continue-2`, commit `10ba3a426`).
+La información disponible no especifica la arquitectura interna de la red (número de capas, anchura, tipo de capa). Lo que sí se documenta es el marco de entrenamiento: se usa mjlab (versión base `mjlab-microduck 0.1.0 @ 1efd853be`), un entorno de simulación física para el microduck, dentro del repositorio `pollen-robotics/microduck-challenges`. La tarea es `Mjlab-SockHeist6m-MicroDuck`, entrenada con 4096 entornos paralelos, un máximo de 1000 iteraciones del agente, semilla 1 y registro en TensorBoard. El checkpoint cargado corresponde a la iteración 600, en la rama `sock-continue-2` (commit `10ba3a426`), iniciado el 2026-11-01.
 
-El checkpoint publicado corresponde a la iteración 600 del entrenamiento. La normalización de observaciones está integrada dentro de `policy.onnx`, de modo que el consumidor debe alimentar observaciones en crudo. El autor advierte explícitamente de que el entrenamiento no es reproducible bit a bit entre máquinas: misma semilla y mismo código producen políticas comparables, no pesos idénticos. No se dispone de información sobre la topología exacta de la red (número de capas, anchura, función de activación) ni sobre el algoritmo de RL empleado.
+El autor advierte explícitamente que el entrenamiento no es bit-reproducible entre máquinas: repetir el mismo comando con la misma semilla produce una política comparable, no pesos idénticos. El normalizador de observaciones está integrado dentro del fichero `policy.onnx`, de modo que el robot debe alimentar observaciones en bruto. No se documenta si hubo fases de RLHF, DPO ni ajuste fino supervisado; se trata de RL puro en simulación orientado a una tarea concreta.
 
 ## Capacidades
 
-- Control locomotriz continuo del robot microduck a 50 Hz con 14 acciones.
-- Ejecución de una política "perpetua": se mantiene activa hasta que se le ordena detenerse.
-- Navegación y evasión de obstáculos (guardias) en el escenario de entrenamiento "sock heist".
-- Manipulación o interacción para recoger un objeto (el calcetín) sin ser detectado.
-- Finalización de la tarea en menos de 10 segundos según la model card.
-- Integración con el daemon del robot mediante `robotctl policy load <slot>`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo generativo.
+- Control motor continuo del microduck: convierte observaciones de 61 dimensiones en 14 acciones a 50 Hz.
+- Ejecución de una política perpetua: mantiene la marcha/comportamiento hasta que el daemon la descarga o la sustituye.
+- Resolución de la tarea "sock heist": esquivar guardias y recoger el calcetín sin ser detectado, completando cada episodio en menos de 10 segundos según el autor.
+- Despliegue directo en hardware real mediante `robotctl policy load <slot> <repo>`.
+- Autocontenida en inferencia: normalizador de observaciones embebido en el ONNX, sin preprocesado externo.
+- No soporta tool calling, function calling, agentes multi-paso, generación de texto, visión, audio ni capacidades multilingües: no es un modelo fundacional.
 
 ## Casos de uso
 
-- Demostración de RL en robótica de bajo coste: sirve como referencia reproducible para quien quiera entrenar y desplegar políticas propias en microduck siguiendo el pipeline de `microduck-challenges`.
-- Benchmark de simulación a realidad: permite evaluar cómo se transfiere una política entrenada en mjlab a hardware real, comparando tiempos de tarea y tasas de éxito.
-- Pruebas de infraestructura de despliegue: útil para validar el daemon, la CLI `robotctl` y el esquema 2 de manifiestos de políticas antes de cargar políticas en producción.
-- Educación y divulgación: ejemplo tangible de entrenamiento con 4096 entornos paralelos y exportación a ONNX para un robot cuadrúpedo pequeño.
-- Investigación en comportamientos emergentes: la política "perpetua" permite estudiar marchas continuas y su estabilidad en el tiempo.
-- Base para fine-tuning: al ser un checkpoint intermedio de un run "continue", puede servir como punto de partida para variantes de la tarea (por ejemplo, distintos objetos u obstáculos).
-- Validación de pipelines ONNX en robótica: al incluir la normalización dentro del modelo, es un caso práctico de exportación autocontenida.
+- Demostración de aprendizaje por refuerzo en robótica de bajo coste: servir como ejemplo reproducible de un pipeline sim-a-real con mjlab y microduck, útil en docencia e investigación.
+- Benchmark de políticas en la Microduck Arena: el checkpoint puede compararse con otras políticas del mismo reto mediante el leaderboard y las repeticiones 3D de QuackPack.
+- Base para continuación de entrenamiento (continual learning): al ser un checkpoint intermedio (`continue-2`, iteración 600), sirve como punto de partida para nuevas fases de RL sobre la misma tarea.
+- Pruebas de integración del daemon `robotctl`: validar la carga de políticas, el esquema 2 de manifiestos y el flujo ONNX en un robot físico o simulado.
+- Investigación en comportamientos evasivos y navegación reactiva: el escenario "esquivar guardias" es un banco de pruebas para políticas que combinan locomoción y evasión.
+- Evaluación de robustez sim-a-real: comprobar cómo se comporta una política entrenada con 4096 entornos paralelos al transferirse a hardware real con ruido y latencia.
+- Generación de datos de referencia para comparativas: usar los episodios de menos de 10 segundos como línea base de velocidad de resolución de la tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica declarada es cualitativa: la política "termina cada ejecución en menos de 10 segundos" en el escenario de entrenamiento, sin datos de tasa de éxito, recompensa media ni comparación con otros checkpoints.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento declarado por el autor es cualitativo y específico de la tarea: cada episodio se completa en menos de 10 segundos y la política evita ser detectada por los guardias. No hay métricas numéricas de recompensa, tasa de éxito ni comparación cuantitativa con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y la política se ejecuta en el propio robot, no en GPU de servidor.
-- GPU recomendadas: no aplica para inferencia en el robot; el entrenamiento se realizó con 4096 entornos paralelos, lo que requiere una GPU de clase servidor (modelo concreto no disponible).
-- Cabe en GPU de consumo: la inferencia ONNX de una política de control a 50 Hz es viable en CPU y en GPUs de consumo, aunque no se especifican requisitos.
-- Opciones de despliegue: ONNX Runtime sobre el daemon de microduck, cargada mediante `robotctl policy load <slot>`.
-- Latencia y throughput estimados: frecuencia de control fijada a 50 Hz (20 ms por paso); no se publican latencias medidas.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0.0 GB) y la naturaleza de política de control, la huella es mínima y cabe en CPU.
+- GPU recomendadas: no aplica para inferencia; el entrenamiento documentado usa GPU (4096 entornos paralelos, RL no bit-reproducible entre máquinas), pero no se especifica el modelo de GPU.
+- Cabe en GPU de consumo: sí, con toda probabilidad, dado el tamaño del artefacto; no se documenta un mínimo concreto.
+- Opciones de despliegue: daemon `robotctl` del microduck cargando `policy.onnx`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican).
+- Latencia y throughput: control a 50 Hz (20 ms por paso); no se publican latencias medidas ni throughput de entrenamiento.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada otras políticas comparables para microduck ni checkpoints alternativos de la misma tarea con los que establecer una comparación cuantitativa.
+No se dispone de información sobre otras políticas comparables en la documentación proporcionada. La referencia natural es el resto de políticas del reto `microduck-challenges` y del leaderboard de la Microduck Arena, pero no se ofrecen sus especificaciones ni resultados. Comparativa cuantitativa: no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia; el uso comercial queda sin regular explícitamente y requiere contactar con el autor.
-- No hay información sobre sesgos, pero al ser una política entrenada en un escenario concreto ("sock heist") su comportamiento fuera de ese dominio es impredecible.
-- Riesgo de sobreajuste al simulador: no se documenta la tasa de éxito en hardware real ni técnicas de domain randomization.
-- El entrenamiento no es bit-reproducible; los pesos no pueden regenerarse de forma idéntica.
-- Repositorio de 0.0 GB y 0 descargas: no hay evidencia de uso en producción ni validación por terceros.
-- La topología de la red y los hiperparámetros de RL no se detallan, lo que dificulta auditorías técnicas.
-- El modelo no es un LLM: no procesa lenguaje, no tiene contexto textual ni capacidades de razonamiento simbólico.
+- Ámbito muy restringido: es una política para una tarea y un robot concretos; no generaliza a otras tareas, morfologías ni dominios.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de reutilizarlo en producción.
+- Reproducibilidad limitada: el propio autor indica que el entrenamiento no es bit-reproducible; los pesos no se pueden regenerar de forma idéntica.
+- Sin métricas formales: no hay tasas de éxito, curvas de recompensa ni evaluación estadística publicada, solo una descripción cualitativa.
+- Riesgo de brecha sim-a-real: no se documenta validación en hardware físico más allá de la afirmación de que "funciona en un robot".
+- Dependencia del ecosistema microduck: requiere el daemon `robotctl`, el esquema 2 de manifiestos y la convención de observaciones de 61 dimensiones; fuera de ese stack no es directamente utilizable.
+- Sin información sobre sesgos, alucinación o multilingüismo: no aplican a un modelo de control, pero tampoco hay análisis de fallos o modos de error.
+- Popularidad muy baja (19 descargas, 0 likes): poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GinDuck/microduck-sock-heist-6m-continue-2-e
-- Repositorio de retos de microduck: https://github.com/pollen-robotics/microduck-challenges
-- Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
-- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon (no se proporciona URL directa)
+- Repositorio microduck: https://github.com/pollen-robotics/microduck
+- Retos de entrenamiento microduck: https://github.com/pollen-robotics/microduck-challenges
+- Microduck Arena / QuackPack (iMundo): https://www.imundo.ch/quackpack/

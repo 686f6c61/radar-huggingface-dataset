@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "feignOP/flan-t5-large-news-headlines-lora",
+  "slug": "feignop-flan-t5-large-news-headlines-lora",
+  "author": "feignOP",
+  "url": "https://huggingface.co/feignOP/flan-t5-large-news-headlines-lora",
+  "created_at": "2026-12-09T15:27:01.000Z",
+  "updated_at": "2026-12-09T15:27:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "headline-generation",
+    "lora",
+    "flan-t5",
+    "summarization",
+    "en",
+    "dataset:nis12ram/Inshorts-ds",
+    "base_model:google/flan-t5-large",
+    "base_model:adapter:google/flan-t5-large",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 73262464,
+  "storage_human": "73 MB",
+  "context_length": null,
+  "base_model": "google/flan-t5-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

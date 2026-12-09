@@ -2,105 +2,90 @@
 
 ## Resumen
 
-DLESyM (Deep Learning Earth System Model) es un modelo de sistema terrestre basado en aprendizaje profundo que acopla de forma asincrona modulos neuronales de atmosfera y oceano para ejecutar simulaciones climaticas libres de larga duracion y diagnostico de precipitacion. Lo publica el grupo OneScience-Group en Hugging Face como reproduccion de ingenieria independiente de las especificaciones publicas de DLESyM, cuyo articulo de referencia es "A Deep Learning Earth System Model for Efficient Simulation of the Observed Climate" (arXiv:2409.16247).
+DLESyM (Deep Learning Earth System Model) es un modelo de sistema terrestre que acopla de forma asíncrona módulos de atmósfera y océano basados en aprendizaje profundo para simulaciones climáticas libres de larga duración y diagnóstico de precipitación. Lo desarrolla un equipo de investigación en ciencias de la atmósfera y aprendizaje automático, y esta ficha corresponde a una reproducción de ingeniería independiente publicada por OneScience-Group. El modelo aborda el coste computacional de los modelos climáticos acoplados tradicionales, sustituyendo componentes físicos por redes neuronales que permiten rollouts estables a menor coste.
 
-A diferencia de un modelo de lenguaje, DLESyM no procesa texto: trabaja sobre campos geoespaciales de variables climaticas. Combina un modulo atmosferico (DLWP), un modulo oceanico (DLOM) y un modulo de precipitacion, con arquitectura basada en U-Net. El entrenamiento se realizo con campos ERA5 del periodo 1983-2017, radiacion de onda larga saliente (OLR) de ISCCP y temperatura superficial del mar (SST).
+La arquitectura se basa en módulos U-Net: DLWP (atmosférico), DLOM (oceánico) y un módulo de precipitación, entrenados conjuntamente con campos ERA5, OLR de ISCCP y SST del periodo 1983-2017. El acoplamiento es asíncrono, lo que permite ejecutar los módulos con distintas frecuencias temporales y mantener la estabilidad en simulaciones prolongadas.
 
-El problema que resuelve es el coste computacional de las simulaciones climaticas acopladas: los modelos numericos tradicionales requieren supercomputacion masiva para rollouts largos, mientras que un emulador neuronal puede ejecutar ciclos acoplados atmosfera-oceano de forma mucho mas eficiente. Es relevante para investigacion climatica porque permite analisis de variabilidad interna (ENSO, monzones, modos anulares) y validacion de metricas climaticas con infraestructura de GPU convencional.
+Es relevante porque demuestra que un sistema terrestre puramente basado en deep learning puede reproducir el clima observado y analizar variabilidad interna (ENSO, monzones, modos anulares) con un coste muy inferior al de los modelos numéricos acoplados. El repositorio de Hugging Face no incluye pesos: solo configuraciones y scripts de entrenamiento, inferencia y evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales acopladas con modulos U-Net (DLWP atmosferico, DLOM oceanico y modulo de precipitacion), acoplamiento asincrono |
+| Arquitectura | U-Net (módulos DLWP atmosférico, DLOM oceánico y módulo de precipitación, acoplados asíncronamente) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de campos climaticos, no de texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana temporal definida por los ciclos de acoplamiento) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles; la model card declara unicamente este idioma) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible; no se incluyen pesos bajo `weight/` en el repositorio de Hugging Face. Los pesos oficiales se distribuyen en https://github.com/AtmosSci-DLESM/DLESyM |
-| Framework | PyTorch |
-| Modalidad de entrada | Campos climaticos (ERA5, OLR de ISCCP, SST), no texto |
-| Fecha de creacion del repositorio | 2026-09-17 |
-| Descargas / likes | 0 / 0 |
+| Idiomas soportados | en (documentación y metadatos; el modelo opera sobre campos físicos, no texto) |
+| Licencia | Apache 2.0 (repositorio de reproducción); pesos y código originales sujetos a sus propias licencias |
+| Formato de pesos | no incluidos en el repositorio; pesos oficiales en el repositorio GitHub de los autores |
 
 ## Arquitectura y entrenamiento
 
-DLESyM es un emulador climatico de aprendizaje profundo que acopla tres componentes: un modulo atmosferico denominado DLWP (Deep Learning Weather Prediction), un modulo oceanico DLOM (Deep Learning Ocean Model) y un modulo de diagnostico de precipitacion. La etiqueta de Hugging Face indica arquitectura U-Net, y el acoplamiento entre modulos es asincrono, lo que permite a cada componente avanzar con su propio paso temporal dentro del ciclo acoplado. El entrenamiento optimiza conjuntamente los modulos de atmosfera, oceano y precipitacion, y la inferencia ejecuta cuatro ciclos acoplados, tras los cuales la evaluacion reporta diagnosticos de deriva (drift) finitos.
+DLESyM combina tres módulos neuronales: DLWP para la atmósfera, DLOM para el océano y un módulo específico de precipitación. Cada uno se implementa como una U-Net que mapea estados del sistema en pasos temporales sucesivos. El acoplamiento es asíncrono: los módulos intercambian información con frecuencias distintas, lo que reduce el coste y mejora la estabilidad de los rollouts largos frente a un acoplamiento síncrono.
 
-Los datos de entrenamiento declarados son campos ERA5 del periodo 1983-2017, radiacion de onda larga saliente (OLR) de ISCCP y temperatura superficial del mar (SST). No se especifican en la informacion disponible el numero total de tokens o muestras equivalentes, la composicion exacta del dataset, la resolucion espacial de los campos ni si se aplicaron etapas de RLHF o DPO (tecnicas propias de modelos de lenguaje que no aplican de forma directa a este tipo de modelo). Tampoco se detallan innovaciones adicionales como decodificacion especulativa o atencion lineal, que no tienen sentido en este dominio.
-
-Un punto importante: este repositorio de Hugging Face se declara explicitamente como una reproduccion de ingenieria independiente de las especificaciones publicas de DLESyM. No incluye pesos entrenados; solo proporciona configuraciones y scripts para validacion de datos, entrenamiento, inferencia, metricas climaticas y visualizacion, ademas de soporte para entrenamiento multi-GPU mediante `torchrun`.
+El entrenamiento utiliza campos de reanálisis ERA5, radiación de onda larga saliente de ISCCP y temperatura superficial del mar (SST) para el periodo 1983-2017. La optimización es conjunta sobre los tres módulos, de modo que el módulo de precipitación aprende a diagnosticar precipitación acumulada a partir de los estados atmosféricos generados. La model card no detalla el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables en este dominio). El repositorio de OneScience proporciona scripts de entrenamiento con soporte multi-GPU mediante `torchrun` y una configuración de smoke test sobre CPU.
 
 ## Capacidades
 
-- Simulacion climatica de larga duracion: ejecuta rollouts atmosfera-oceano estables mediante acoplamiento asincrono de modulos neuronales.
-- Analisis de variabilidad climatica: permite estudiar fenomenos como ENSO, monzones y modos anulares.
-- Diagnostico de precipitacion: deriva precipitacion acumulada a partir de estados atmosfericos.
-- Entrenamiento conjunto multi-modulo: optimiza simultaneamente atmosfera, oceano y precipitacion.
-- Entrenamiento multi-GPU y multi-proceso mediante `torchrun --standalone --nproc_per_node=N`.
-- Validacion de datos, calculo de metricas climaticas y visualizacion de resultados mediante scripts incluidos.
-- Ejecucion en configuracion "smoke" sobre CPU con una muestra pequena, util para validar conectividad y dependencias.
-- Inferencia acoplada con evaluacion de diagnosticos de deriva finitos tras cuatro ciclos.
-- No soporta generacion de texto, razonamiento linguistico, codigo, tool calling ni function calling, ya que no es un modelo de lenguaje.
-- No se declaran capacidades de vision, audio ni modo de razonamiento (thinking mode).
+- Simulación climática libre de larga duración con rollouts atmósfera-océano estables.
+- Análisis de variabilidad climática interna: ENSO, monzones y modos anulares.
+- Diagnóstico de precipitación acumulada a partir de estados atmosféricos.
+- Acoplamiento asíncrono atmósfera-océano con módulos entrenados conjuntamente.
+- Entrenamiento multi-GPU y multi-proceso mediante `torchrun`.
+- Evaluación con diagnósticos de deriva (drift) tras cuatro ciclos de acoplamiento en inferencia.
+- Ejecución en GPU, DCU (aceleradores con DTK 25.04.2) y CPU para validación de conectividad.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los modelos de lenguaje: es un modelo de simulación física.
 
 ## Casos de uso
 
-- Simulacion climatica de larga duracion: ejecutar rollouts acoplados atmosfera-oceano durante decadas simuladas para estudiar la evolucion del clima observado, aprovechando el acoplamiento asincrono que mantiene la estabilidad numerica en horizontes largos.
-- Analisis de ENSO: utilizar los ciclos acoplados para reproducir y analizar la variabilidad de El Nino-Oscilacion del Sur, comparando los estados simulados con reanlisis historicos.
-- Estudio de monzones: simular la estacionalidad y la intensidad de sistemas monzonicos a partir de los campos atmosfericos y oceanicos generados por el modelo.
-- Analisis de modos anulares: estudiar patrones de variabilidad extratropical como la Oscilacion del Atlantico Norte o la Oscilacion Anular Austral dentro de los rollouts del modelo.
-- Diagnostico de precipitacion: alimentar estados atmosfericos simulados al modulo de precipitacion para obtener campos de precipitacion acumulada, utiles en estudios hidrologicos y de validacion de modelos.
-- Validacion de pipelines de modelado climatico: usar los scripts de validacion de datos, entrenamiento, inferencia, metricas y visualizacion para verificar la reproducibilidad de una configuracion antes de lanzar experimentos mayores.
-- Entrenamiento distribuido en clúster: lanzar entrenamiento conjunto de los tres modulos en multiples GPUs con `torchrun` para reproducir o ajustar el modelo con los datos ERA5/ISCCP/SST indicados.
-- Pruebas de integracion en infraestructura DCU o GPU: validar el entorno OneScience (`onescience[earth-dcu]` o `onescience[earth-gpu]`) con la configuracion smoke antes de desplegar simulaciones completas.
+- Simulación climática de larga duración: ejecutar rollouts acoplados atmósfera-océano durante décadas simuladas para estudiar la evolución del clima actual, aprovechando la estabilidad del acoplamiento asíncrono.
+- Análisis de ENSO: generar trayectorias largas y analizar la periodicidad e intensidad de El Niño-Oscilación del Sur en la variabilidad interna simulada.
+- Estudio de monzones: simular ciclos anuales y evaluar la estacionalidad y las anomalías de precipitación monzónica con el módulo de diagnóstico.
+- Análisis de modos anulares: caracterizar patrones de variabilidad extratropical (por ejemplo, NAO o SAM) en simulaciones de clima actual.
+- Diagnóstico de precipitación: alimentar estados atmosféricos simulados o reanalizados y obtener precipitación acumulada para comparación con observaciones.
+- Validación de pipelines de ciencia climática: usar los scripts de entrenamiento, inferencia y evaluación del repositorio para verificar datos, métricas climáticas y visualización antes de escalar a producción.
+- Experimentos de sensibilidad y benchmarking de modelos neuronales del clima: comparar la deriva y las métricas de un sistema puramente deep learning frente a modelos numéricos acoplados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de Hugging Face no incluye cifras de metricas climaticas (por ejemplo RMSE de variables atmosfericas, indices de ENSO o scores de precipitacion), y unicamente menciona que la evaluacion reporta diagnosticos de deriva finitos tras cuatro ciclos acoplados. Para resultados cuantitativos habria que consultar el articulo arXiv:2409.16247 y el repositorio oficial de GitHub, fuera de la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda GPU o DCU para el entrenamiento y la inferencia. El uso de CPU esta limitado a la configuracion smoke por defecto con una muestra pequena, util para validar conectividad y dependencias.
-- Los usuarios de DCU deben instalar previamente DTK 25.04.2 o una version compatible recomendada por OneScience.
-- Entorno DCU: `conda create -n onescience311 python=3.11 -y` seguido de `pip install onescience[earth-dcu]` desde el mirror de OneScience.
-- Entorno GPU: creacion del entorno con `libstdcxx-ng=12 libgcc-ng=12 gcc_linux-64=12 gxx_linux-64=12` y `pip install onescience[earth-gpu]`.
-- Entrenamiento distribuido mediante `torchrun --standalone --nproc_per_node=2 scripts/train.py` (el numero de procesos es configurable).
-- VRAM estimada para inferencia: no disponible.
-- Modelos de GPU recomendados (A100, H100, RTX 4090, etc.): no disponible. La informacion solo indica "GPU o DCU" sin especificar modelos ni memoria.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: la model card menciona ejecucion mediante los scripts del propio repositorio (`fake_data.py`, `train.py`, `inference.py`, `result.py`) y el paquete `onescience`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de campos climaticos.
-- Latencia y throughput estimados: no disponible.
+- GPU o DCU recomendados para entrenamiento e inferencia; la CPU solo soporta la configuración de smoke test por defecto.
+- DCU: requiere DTK 25.04.2 o versión compatible recomendada por OneScience, con el extra `onescience[earth-dcu]`.
+- GPU: instalación mediante `onescience[earth-gpu]`, con Python 3.11 y toolchain GCC 12 (`libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12`, `gxx_linux-64=12`).
+- Entrenamiento multi-GPU con `torchrun --standalone --nproc_per_node=N scripts/train.py`.
+- VRAM estimada: no disponible (la model card no especifica tamaño de los módulos ni resolución de los campos).
+- Modelos de GPU concretos (A100, H100, RTX 4090): no disponibles en la información proporcionada.
+- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) sobre PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos cuantitativos de modelos comparables, por lo que la comparacion se limita a identificar alternativas de la misma categoria sin cifras verificables en la fuente.
-
-| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Acoplamiento | Datos de entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DLESyM (OneScience-Group) | Emulador de sistema terrestre acoplado atmosfera-oceano | no disponible | no aplica (no es modelo de texto) | Apache 2.0 | Repositorio de Hugging Face con configuraciones y scripts; pesos oficiales en GitHub |
-| Otros emuladores climaticos de aprendizaje profundo (por ejemplo, modelos de la familia de prediccion meteorologica neuronal) | Emuladores climaticos/meteorologicos | no disponible en la informacion proporcionada | no aplica | no disponible | no disponible |
+| DLESyM (esta ficha) | U-Net acoplada atmósfera-océano | Asíncrono | ERA5, ISCCP OLR, SST (1983-2017) | Apache 2.0 (reproducción) | Configuraciones y scripts en HF; pesos en GitHub de los autores |
+| Modelos numéricos acoplados (p. ej. CESM, ECMWF IFS acoplado) | Físicos | Síncrono | Física y asimilación | Varía | Estándar en centros climáticos |
+| Modelos neuronales atmosféricos individuales (p. ej. FourCastNet, GraphCast) | Red neuronal atmosférica | No acoplado al océano | Reanálisis | Varía | Públicos |
 
-No se dispone de datos en la informacion proporcionada para comparar parametros, contexto o rendimiento frente a alternativas concretas.
+La comparación cuantitativa con alternativas concretas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio se declara como una reproduccion de ingenieria independiente de las especificaciones publicas de DLESyM, no como la implementacion oficial de los autores.
-- No se incluyen pesos entrenados bajo `weight/`. Sin los pesos oficiales del repositorio de GitHub, el modelo no puede ejecutarse en inferencia real; solo pueden probarse los scripts con datos sinteticos (`fake_data.py`) o configuraciones smoke.
-- El repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad en el momento de la consulta.
-- No hay informacion sobre sesgos del modelo. En el contexto climatico, el sesgo relevante seria el derivado de los datos de entrenamiento (ERA5 1983-2017), que cubren un periodo historico concreto y podrian no representar regimenes climaticos fuera de ese rango temporal.
-- Riesgo de deriva en rollouts largos: la model card menciona diagnosticos de deriva finitos como parte de la evaluacion, lo que sugiere que la estabilidad de simulaciones prolongadas es un aspecto a vigilar y no una garantia.
-- Limitacion idiomatica: los unicos idiomas declarados son el ingles, aunque en la practica el modelo no procesa lenguaje natural.
-- No se especifican la resolucion espacial ni las variables exactas de entrada/salida, lo que dificulta evaluar su adecuacion a un caso de uso concreto sin consultar el articulo original.
-- Restricciones de licencia: la licencia del repositorio es Apache 2.0, pero la propia model card advierte que el preprint original, el codigo oficial, los pesos y los datos asociados estan sujetos a sus propias licencias y terminos, que deben verificarse por separado antes de un uso comercial.
-- Caveat de produccion: no se han publicado resultados de benchmarks en la informacion disponible, por lo que no hay evidencia cuantitativa de calidad climatica que respalde su uso en entornos operativos.
-- Los resultados de la busqueda web realizada no contienen informacion relacionada con este modelo: los enlaces devueltos tratan sobre acuerdos fiscales entre Belgica y Francia para trabajadores transfronterizos y no aportan datos tecnicos.
+- El repositorio de Hugging Face no incluye pesos (`weight/` vacío): es una reproducción de ingeniería, no el modelo entrenado listo para usar.
+- Los pesos y el código originales están sujetos a sus propias licencias y términos, distintos de la Apache 2.0 del repositorio de reproducción.
+- Entrenado con datos de 1983-2017: no cubre escenarios de cambio climático futuro ni periodos fuera de ese rango sin reentrenamiento o validación adicional.
+- Sesgos potenciales derivados de ERA5 e ISCCP: errores sistemáticos de reanálisis y observaciones pueden propagarse a las simulaciones.
+- Riesgo de deriva en rollouts muy largos; la evaluación reportada se limita a cuatro ciclos de acoplamiento en inferencia.
+- Idioma y documentación únicamente en inglés; no hay soporte multilingüe.
+- No es un modelo de lenguaje: no admite tool calling, agentes ni generación de texto.
+- Para producción climática se requiere validación independiente de métricas y estabilidad; la model card no aporta cifras de benchmark.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/OneScience-Group/DLESyM
-- Articulo de referencia (arXiv): https://arxiv.org/abs/2409.16247
-- Repositorio oficial con configuraciones y pesos: https://github.com/AtmosSci-DLESM/DLESyM
-- No se han encontrado otros enlaces relevantes (papers, blogs, demos o repositorios adicionales) en los resultados de la busqueda web proporcionada.
+- Hugging Face: https://huggingface.co/OneScience-Group/DLESyM
+- Paper (arXiv): https://arxiv.org/abs/2409.16247
+- Código y pesos oficiales: https://github.com/AtmosSci-DLESM/DLESyM

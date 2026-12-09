@@ -2,124 +2,107 @@
 
 ## Resumen
 
-ChessCam MobileNetV4 es un modelo de visión por computador especializado en la lectura de posiciones de ajedrez a partir de imágenes de cámara. Lo desarrolla PBatch23888 para el proyecto ChessCam, una aplicación web que reconoce tableros de ajedrez en directo desde el navegador. El modelo resuelve un problema doble: para cada una de las 64 casillas predice qué pieza la ocupa (o si está vacía) y, además, estima la posición de cada casilla en la imagen, de modo que la aplicación puede localizar y recortar el tablero por sí misma sin detección previa.
+ChessCam MobileNetV4 es un modelo de visión por computador especializado en la lectura de posiciones de ajedrez a partir de imágenes o vídeo de cámara. Lo desarrolla PBatch23888 para su integración en ChessCam, una aplicación web que reconoce tableros de ajedrez en el navegador y los convierte a notación FEN. El modelo resuelve un problema doble: por un lado clasifica la pieza de cada una de las 64 casillas y, por otro, predice la posición geométrica de cada casilla en la imagen, lo que permite a la aplicación localizar y recortar el tablero por sí misma sin intervención del usuario.
 
-Técnicamente es un modelo híbrido: un codificador convolucional MobileNetV4 Conv-M de timm combinado con un decodificador transformer de 4 capas y 8 cabezas con 64 consultas de casilla aprendidas, un diseño inspirado en ChessQueries. Trabaja con entradas de 320 × 320 píxeles RGBA y produce una salida en formato FEN. Se distribuye destilado a partir de ChessQ Lite V6, un modelo profesor de mayor tamaño.
+Técnicamente es un modelo híbrido: un codificador convolucional MobileNetV4 Conv-Medium (extraído de timm) seguido de un decodificador transformer de 4 capas con 64 consultas aprendidas, una por casilla, inspirado en el diseño ChessQueries. Trabaja sobre entradas de 320 × 320 píxeles RGBA y se distribuye en dos formatos: LiteRT (TFLite) para ejecución en navegador vía WebAssembly y safetensors para PyTorch. Su relevancia actual radica en que demuestra que un modelo de menos de 22 MB puede ejecutar reconocimiento de tablero en tiempo casi interactivo (unos 100 ms por fotograma en la CPU de un Pixel 7a) sin GPU ni servidor.
 
-Su relevancia práctica está en la eficiencia: con 24,0 MB en FP16 y unos 103 ms por fotograma en la CPU de un Pixel 7a mediante LiteRT.js, permite inferencia en el navegador sin GPU. La licencia MIT y los formatos TFLite y safetensors facilitan su integración tanto en web como en pipelines de PyTorch.
+El modelo se ha destilado a partir de un profesor DINOv3 ViT-B/16 de 512 × 512, lo que le permite heredar capacidad de representación visual con una huella mucho menor. La licencia MIT y la disponibilidad de pesos en dos formatos lo hacen directamente utilizable tanto en producción web como en pipelines de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador MobileNetV4 Conv-M (timm, features_only) + decodificador transformer post-norm de 4 capas, 8 cabezas, ancho 256, con 64 consultas de casilla aprendidas |
+| Arquitectura | CNN MobileNetV4 Conv-Medium (encoder) + transformer decoder de 4 capas con 64 consultas aprendidas |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 320 × 320) |
-| Tipos de cuantizacion | FP16 (TFLite) y FP32 (safetensors); calibración de temperatura incorporada (T = 1.7798) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Longitud de contexto | no aplica (modelo de visión, entrada fija 320 × 320) |
+| Tipos de cuantizacion | FP16 (LiteRT), FP32 (safetensors) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | LiteRT/TFLite (FP16, 24,0 MB) y safetensors (FP32, 47,5 MB) |
+| Formato de pesos | LiteRT/TFLite (FP16), safetensors (FP32) |
 
 ## Arquitectura y entrenamiento
 
-El codificador es `mobilenetv4_conv_medium` de timm en modo `features_only`. Sus mapas de características de stride 16 y stride 32 se proyectan cada uno a 256 canales, se les añade codificación posicional senoidal 2D y un embedding por nivel, y se pasan a un decodificador transformer post-norm de 4 capas y 8 cabezas con ancho 256. Las 64 consultas de casilla aprendidas atienden a estas características. Una cabeza de posición (Linear 256 → 256, GELU, Linear 256 → 3) sobre cada casilla decodificada devuelve su centro y su incertidumbre como desviación estándar.
+El codificador es la variante `mobilenetv4_conv_medium` de timm en modo `features_only`. Los mapas de características de stride 16 y stride 32 se proyectan a 256 canales cada uno y se fusionan mediante FPN (el de stride 32 se sobremuestrea 2× por vecino más cercano y se suma al de stride 16), produciendo una rejilla única de 20 × 20 (400 tokens). A esos tokens se les añaden codificaciones posicionales senoidales 2D y se pasan a un decodificador transformer post-norm de 4 capas, 8 cabezas, anchura 256 y FFN de 512, donde 64 consultas aprendidas (una por casilla, en orden FEN de a8 a h1) atienden a la rejilla. Una cabeza de posición (Linear 256→256, GELU, Linear 256→3) produce para cada casilla su centro (x, y) y una desviación estándar de incertidumbre.
 
-El entrenamiento consta de dos etapas a 320 × 320: primero, 30 épocas sobre 117.477 recortes de tablero procedentes de 12 conjuntos de datos, con destilación desde ChessQ Lite V6; después, se añade la cabeza de posición y el modelo se afina para localizar el tablero. La calibración de temperatura (T = 1.7798) va incorporada en los pesos. La aplicación encaja una homografía sobre los centros de casilla, robusta ante casillas ocultas por manos, y considera el tablero encontrado cuando al menos 40 de las 64 casillas concuerdan con el ajuste y la incertidumbre mediana es como máximo 0,6 de casilla.
+El entrenamiento emplea destilación desde un profesor DINOv3 ViT-B/16 (`vit_base_patch16_dinov3.lvd1689m`, 512 × 512) entrenado sobre los 15 conjuntos de datos del proyecto (solo `Split.TRAIN`). El modelo final incorpora una temperatura de calibración horneada en los pesos (T = 1.8160) para que las probabilidades de pieza sean utilizables directamente en producción. La entrada es uint8 RGBA de forma (1, 320, 320, 4) y el coste computacional es de 2,15 GMAC por fotograma.
 
 ## Capacidades
 
-- Clasificación de pieza por casilla en 13 clases (`. P N B R Q K p n b r q k`), con las 64 casillas en orden FEN (a8, b8, …, h1).
-- Regresión de la posición de cada casilla: centro (x, y) en [0, 1] y desviación estándar de incertidumbre.
-- Localización autónoma del tablero mediante homografía a partir de los centros de casilla, sin detector externo.
-- Salida de atención por consulta para orientar el tablero (determinar hacia dónde queda la fila 8).
-- Conversión de imagen a FEN como tarea principal (image-to-fen).
-- Inferencia en navegador mediante LiteRT.js sobre CPU (WebAssembly, 8 hilos).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Clasificación de pieza por casilla: 13 clases (`. P N B R Q K p n b r q k`) para las 64 casillas en orden FEN.
+- Localización geométrica de cada casilla: centro (x, y) normalizado en [0, 1] más incertidumbre por casilla, lo que permite estimar una homografía y recortar el tablero.
+- Detección de orientación del tablero mediante el mapa de atención de las consultas (hacia dónde queda la fila 8).
+- Robustez ante oclusiones parciales: la homografía se ajusta de forma robusta a casillas tapadas por manos u objetos.
+- Conversión implícita de imagen a FEN (image-to-FEN) combinando clasificación y geometría.
+- Ejecución en navegador sin GPU mediante LiteRT.js sobre WebAssembly.
+- No soporta tool calling, agentes, texto ni razonamiento multi-paso: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Digitalización de partidas en directo: el modelo lee el tablero desde la cámara del navegador y emite FEN por fotograma, lo que permite registrar partidas jugadas sobre un tablero físico sin sensores electrónicos.
-- Asistencia en análisis post-partida: a partir de los FEN reconstruidos se puede alimentar un motor de ajedrez para revisar errores y generar informes, aprovechando la tolerancia a casillas ocultas por manos.
-- Retransmisión de torneos amateur: con 103 ms por fotograma en CPU de móvil, se puede integrar en una web de streaming para mostrar la posición actual y estadísticas en tiempo real sin infraestructura de GPU.
-- Aplicaciones educativas de ajedrez: la salida de posición e incertidumbre por casilla permite señalar casillas mal reconocidas y pedir al usuario que reencuadre, útil en apps de entrenamiento.
-- Digitalización masiva de material fotográfico: el formato safetensors FP32 permite procesar por lotes archivos de imágenes de tableros en pipelines de PyTorch para construir bases de datos de posiciones.
-- Herramienta de arbitraje o verificación: la detección de orientación (fila 8) y la homografía permiten comprobar que la posición capturada es coherente, útil para validar reclamaciones en partidas presenciales.
-- Integración en editores de ajedrez web: conversión directa de una foto o fotograma a FEN para cargar la posición en un tablero digital sin transcripción manual.
+- Digitalización de partidas en directo desde el móvil: el modelo procesa fotogramas de cámara a 320 × 320 y, con el tracker BeamTracker, reconstruye la secuencia de jugadas; en la evaluación de vídeo logra 81/97 partidas perfectas con 0,48 casillas mal leídas por fotograma.
+- Aplicación web de análisis de ajedrez sin servidor: al ejecutarse con LiteRT.js en CPU (unos 100 ms por fotograma en un Pixel 7a), permite subir o capturar una imagen y obtener el FEN íntegramente en el cliente, sin coste de infraestructura ni envío de datos.
+- Corrección automática de diagramas de ajedrez en publicaciones: dado un diagrama escaneado o fotografiado, el modelo devuelve la posición en FEN para su validación con un motor como Stockfish.
+- Asistencia a árbitros y clubs: lectura automática de posiciones en torneos para verificar reclamaciones o registrar incidencias, gracias a la predicción de incertidumbre por casilla que señala zonas dudosas.
+- Extracción de datos para entrenamiento de motores: generación masiva de pares imagen-FEN a partir de archivos de vídeo de partidas, útil para aumentar datasets de ajedrez.
+- Integración en apps móviles offline: el archivo TFLite de 21,8 MB cabe en el paquete de una app y se ejecuta en CPU, sin necesidad de conexión ni de GPU.
+- Herramienta educativa: seguimiento en tiempo real de un tablero físico para mostrar sugerencias o explicaciones sobre la posición detectada.
 
 ## Benchmarks y rendimiento
 
-Evaluación a nivel de imagen (Exact Board % / Per-Square %) sobre las particiones de test reservadas:
+Evaluación a nivel de imagen (Formato: % de tablero exacto / % por casilla):
 
 | Modelo | Entrada | Test | Video Test |
 |---|---:|---:|---:|
-| ChessCam MobileNetV4 v3 | 320 × 320 | 34,0% / 94,31% | 56,5% / 98,05% |
+| ChessCam MobileNetV4 v5 (profesor DINOv3-B) | 320 × 320 | 36,0% / 95,03% | 71,3% / 99,11% |
+| ChessCam MobileNetV4 v4 | 320 × 320 | 36,0% / 95,09% | 68,2% / 98,83% |
+| ChessCam MobileNetV4 v3 | 320 × 320 | 32,0% / 94,28% | 57,9% / 98,06% |
 | ChessQ Lite V6 | 644 × 644 | 62,0% / 98,66% | 64,4% / 97,87% |
 
-Resultados por conjunto de datos (selección):
-
-| Conjunto (test) | ChessCam MobileNetV4 v3 | ChessQ Lite V6 |
-|---|---:|---:|
-| ChessQ Test (crop) | 34,0% / 94,31% | 62,0% / 98,66% |
-| ChessQ Test (whole) | 12,0% / 92,22% | 62,0% / 98,81% |
-| YunkerChess | 75,0% / 99,13% | 81,5% / 99,35% |
-| ChessFlow | 48,0% / 98,05% | 73,0% / 98,78% |
-| Anna Cramling | 40,3% / 96,07% | 47,7% / 95,93% |
-| ChessBase India | 62,6% / 98,96% | 77,1% / 99,20% |
-
-Evaluación a nivel de vídeo, modo grabación/subida (78 partidas de test, 6 canales, 4 fps, BeamTracker):
+Evaluación a nivel de vídeo (97 partidas de test, 6 canales, 4 fps, BeamTracker):
 
 | Modelo | Partidas perfectas | Prefijo correcto | Correcciones | Casillas mal leídas/fotograma |
 |---|---:|---:|---:|---:|
-| ChessCam MobileNetV4 v3 | 59/78 (75,6%) | 89,2% | 377 (4,83/partida) | 0,93 |
+| ChessCam MobileNetV4 v5 | 81/97 (83,5%) | 91,7% | 338 (3,48/partida) | 0,48 |
+| ChessCam MobileNetV4 v4 | 80/97 (82,5%) | 91,2% | 239 (2,46/partida) | 0,55 |
+| ChessCam MobileNetV4 v3 | 73/97 (75,3%) | 87,4% | 577 (5,95/partida) | 0,93 |
 
-Evaluación a nivel de vídeo, modo juego (156 lados de partida, PlayTracker):
-
-| Modelo | Lados perfectos | Jugadas erróneas enviadas | Jugadas del usuario no enviadas | Retardo mediano |
-|---|---:|---:|---:|---:|
-| ChessCam MobileNetV4 v3 | 97/156 (62,2%) | 9 (0,4%) | 141 (5,5%) | 1,05 s |
-
-Velocidad (LiteRT.js 2.6.0, Chrome, CPU de Pixel 7a, WebAssembly, 8 hilos):
-
-| Modelo | Tiempo por fotograma |
-|---|---:|
-| ChessCam MobileNetV4 v3 | 103 ms |
+En desglose por conjunto de datos, v5 destaca en ChessReD (87,5% / 99,75%), ChessCog (84,5% / 99,72%), CVChess (96,9% / 99,95%) y Charlotte (89,2% / 99,73%), mientras que rinde peor en ChessQ Test whole (20,0% / 92,31%) y Samryan (17,4% / 97,08%).
 
 ## Requisitos de hardware
 
-- Inferencia web: CPU de móvil o escritorio mediante LiteRT.js y WebAssembly; no requiere GPU. El modelo FP16 ocupa 24,0 MB.
-- VRAM estimada: no aplica en el despliegue TFLite; en PyTorch con FP32, el fichero pesa 47,5 MB y cabe holgadamente en cualquier GPU, incluso integrada.
-- GPU recomendadas: no hay requisitos publicados; para procesamiento por lotes en PyTorch cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente.
-- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño reducido del modelo.
-- Opciones de despliegue: LiteRT.js en navegador (documentado por el autor) y PyTorch con safetensors; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 103 ms por fotograma en CPU de Pixel 7a con 8 hilos; el autor no publica cifras para otros dispositivos.
+- VRAM estimada: inferior a 200 MB en FP16; el modelo TFLite ocupa 21,8 MB y el safetensors FP32 43,3 MB.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Para lotes grandes en servidor, cualquier GPU moderna (RTX 4090, A100, H100) acelera el procesamiento, pero no es necesaria.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles de gama media.
+- Opciones de despliegue: LiteRT.js (WebAssembly, navegador), LiteRT/TFLite nativo en Android/iOS, PyTorch con safetensors en servidor, exportación a ONNX no documentada.
+- Latencia y throughput: aproximadamente 100 ms por fotograma en la CPU de un Pixel 7a con LiteRT.js; el coste es de 2,15 GMAC por inferencia a 320 × 320.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Exact Board % (Test) | Per-Square % (Test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Tablero exacto (test) | Por casilla (test) | Licencia | Disponibilidad |
 |---|---:|---:|---:|---:|---|---|
-| ChessCam MobileNetV4 v3 | no disponible | 320 × 320 | 34,0% | 94,31% | MIT | Hugging Face (TFLite y safetensors) |
-| ChessQ Lite V6 | no disponible | 644 × 644 | 62,0% | 98,66% | no disponible | Hugging Face (joelseytre/chessq-lite) |
+| ChessCam MobileNetV4 v5 | no disponible | 320 × 320 | 36,0% | 95,03% | MIT | Hugging Face |
+| ChessQ Lite V6 | no disponible | 644 × 644 | 62,0% | 98,66% | no disponible | no disponible |
+| ChessCam MobileNetV4 v4 | no disponible | 320 × 320 | 36,0% | 95,09% | MIT | Hugging Face |
+| ChessCam MobileNetV4 v3 | no disponible | 320 × 320 | 32,0% | 94,28% | MIT | Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada. ChessQ Lite V6 es el modelo profesor y ofrece mayor precisión a costa de una entrada cuatro veces mayor y, presumiblemente, mayor coste computacional, aunque no se publican cifras de latencia para él.
+ChessQ Lite V6 obtiene mejor precisión por imagen en el conjunto de test, pero requiere una entrada de 644 × 644 (cuatro veces más píxeles) y su licencia y disponibilidad no están documentadas en la información proporcionada. ChessCam prioriza velocidad y despliegue en navegador frente a precisión bruta en imagen estática.
 
 ## Limitaciones y advertencias
 
-- Precisión notablemente inferior a la del profesor en tableros completos sin recorte: 12,0% de tableros exactos en ChessQ Test (whole) frente al 62,0% de ChessQ Lite V6.
-- El rendimiento varía mucho por canal: en modo juego, Anna Cramling acumula 4 jugadas erróneas y 75 no enviadas, y MaDD no logra ningún lado perfecto.
-- Depende de la homografía y de umbrales heurísticos (40 de 64 casillas concordantes, incertidumbre mediana ≤ 0,6): tableros muy pequeños, mal encuadrados u ocluidos pueden no detectarse.
-- Riesgo de confusión entre piezas de apariencia similar y en condiciones de iluminación adversas; la incertidumbre por casilla debe usarse para filtrar.
-- No procesa lenguaje ni admite instrucciones: cualquier lógica de corrección o de agente debe implementarse fuera del modelo.
-- No se documentan sesgos demográficos ni de otro tipo, pero al entrenarse con 12 conjuntos de datos puede heredar sus sesgos de estilo de tablero, piezas y cámaras.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías ni documenta el rendimiento fuera de los conjuntos evaluados.
-- El orden de las salidas depende del runtime: debe identificarse por forma, no por posición.
+- Precisión limitada en tableros completos: solo el 36,0% de las imágenes de test se leen de forma exacta, aunque el 95,03% de las casillas individuales son correctas.
+- Rendimiento bajo en el conjunto ChessQ Test whole (20,0% de tablero exacto) y en Samryan (17,4%), lo que sugiere dificultades con tableros completos no recortados o con estilos visuales concretos.
+- Depende del tracker externo (BeamTracker) para convertir lecturas por fotograma en secuencias de jugadas fiables.
+- Entrada fija de 320 × 320: tableros muy pequeños en la imagen pueden requerir recrop y reintento.
+- No procesa texto ni lenguaje natural; no es un modelo de propósito general.
+- Riesgo de confusión entre piezas visualmente similares (peón y pieza menor, rey y reina) en imágenes borrosas o con poca luz; la incertidumbre por casilla ayuda a detectarlo pero no lo elimina.
+- Licencia MIT permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento subyacentes (ChessReD, ChessCog, SLCC, etc.), no detalladas en la información disponible.
+- No se documentan sesgos demográficos ni de otro tipo; al ser un modelo de visión sobre tableros, el riesgo principal es de rendimiento diferencial según condiciones de captura (iluminación, ángulo, tipo de piezas).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PBatch23888/chesscam-mobilenetv4
-- Modelo base (timm): https://huggingface.co/timm/mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k
-- Modelo profesor ChessQ Lite V6: https://huggingface.co/joelseytre/chessq-lite
+- Aplicación ChessCam: https://www.chesscam.net
 - Repositorio ChessQueries: https://github.com/JSeytre/chessqueries
 - Paper ChessQueries: https://arxiv.org/abs/2608.30762
-- Aplicación ChessCam: https://www.chesscam.net
-- LiteRT.js (documentación de Google): https://ai.google.dev/edge/litert/web
+- LiteRT.js (Google AI Edge): https://ai.google.dev/edge/litert/web
+- Modelo base en timm: https://huggingface.co/timm/mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k

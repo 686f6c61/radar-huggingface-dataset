@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Coldstack/invoice-extract-v2-9b",
+  "slug": "coldstack-invoice-extract-v2-9b",
+  "author": "Coldstack",
+  "url": "https://huggingface.co/Coldstack/invoice-extract-v2-9b",
+  "created_at": "2026-12-09T20:34:40.000Z",
+  "updated_at": "2026-12-09T20:34:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "llama.cpp",
+    "coldstack",
+    "coldcartridge",
+    "invoice",
+    "structured-extraction",
+    "json",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32243712,
+  "parameters_human": "32.2M",
+  "storage_bytes": 123041711,
+  "storage_human": "123 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

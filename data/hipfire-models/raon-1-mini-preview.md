@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Raon-1-mini-preview es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado originalmente por KRAFTON y distribuido aqui en la version cuantizada MQ4 XTS por hipfire-models. Con 28.800 millones de parametros totales y 4.300 millones activos por token, el modelo esta disenado para cargas de razonamiento intensivo con un coste computacional por token relativamente bajo. La arquitectura combina atencion MLA (Multi-head Latent Attention) con proyecciones RDA gated-delta, residuales multi-stream mHC (4 flujos) y expertos con activacion SiTU.
+Raon-1-mini-preview es un modelo de lenguaje de arquitectura MoE (mixture of experts) desarrollado por KRAFTON, distribuido bajo licencia Apache-2.0. Cuenta con 28.800 millones de parametros totales y 4.300 millones de parametros activos por token, lo que lo situa en la categoria de modelos eficientes en inferencia con capacidad de razonamiento explicito. La ficha que nos ocupa, `hipfire-models/raon-1-mini-preview`, no es el modelo original sino una cuantizacion comunitaria del mismo realizada por el usuario hipfire-models, orientada a hardware AMD ROCm.
 
-El modelo se presenta como un sistema de razonamiento con modo "thinking" activado por defecto, soporte de tool calling mediante etiquetas XML `<tool_call>` y compatibilidad con los endpoints de OpenAI y Anthropic. Esta orientado a despliegues en hardware AMD ROCm, como demuestran las mediciones de rendimiento publicadas para RX 7900 XTX y Radeon AI PRO R9700.
+La relevancia de esta publicacion radica en que ofrece una version cuantizada a 4 bits (esquema MQ4 XTS) que reduce el peso del modelo a 17,70 GB, permitiendo su despliegue en GPU de consumo como la RX 7900 XTX de 24 GB o la Radeon AI PRO R9700 de 32 GB. El modelo base incorpora innovaciones arquitectonicas poco habituales, como atencion MLA combinada con RDA gated-delta, residuos multi-stream mHC y expertos SiTU.
 
-La relevancia de esta ficha radica en que la version cuantizada reduce el peso del modelo a 17,70 GB (desde los 36,3 GB del repositorio original), permitiendo su ejecucion en GPUs de consumo con 20-24 GB de VRAM y manteniendo una divergencia KL baja respecto al profesor BF16. La licencia Apache-2.0 facilita el uso comercial sin restricciones adicionales.
+El modelo soporta modo de razonamiento (thinking) activado por defecto, tool calling mediante etiquetas XML y endpoints compatibles con OpenAI y Anthropic. Su publicacion se orienta a desarrolladores que trabajan en el ecosistema AMD y necesitan un modelo de razonamiento con contexto largo (hasta 131K tokens segun las pruebas de emulacion reportadas) en hardware no-NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atencion MLA + RDA gated-delta, residuales multi-stream mHC (4 flujos), expertos SiTU |
+| Arquitectura | Transformer MoE con atencion MLA + RDA gated-delta, residuos multi-stream mHC y expertos SiTU |
 | Parametros totales | 28.800 millones (28,8B) |
-| Parametros activos | 4.300 millones (4,3B) por token |
-| Longitud de contexto | 131.000 tokens (verificado en emulacion de 20 GB; no confirmado oficialmente en la model card) |
-| Tipos de cuantizacion | MQ4V2 (qt 44) simetrico para expertos enrutados, compartidos y dense-MLP; Q8F16 para atencion (MLA, RDA, gates, factores LoRA) y `lm_head` |
+| Parametros activos | 4.300 millones (4,3B) |
+| Longitud de contexto | 131.000 tokens (verificado en emulacion de 20 GB); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | MQ4V2 simetrico (qt 44) para expertos enrutados, compartidos y dense-MLP; Q8F16 para atencion (MLA, RDA, gates, factores LoRA) y `lm_head` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | `.mq4-xts` (formato propietario de hipfire, 17,70 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 28,8B parametros totales y 4,3B activos. Incorpora atencion MLA (Multi-head Latent Attention), que comprime las claves y valores en un espacio latente para reducir el coste de memoria del KV cache, junto con proyecciones RDA gated-delta. Los residuales se organizan en 4 flujos paralelos (multi-stream mHC) y los expertos utilizan activacion SiTU. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base emplea una arquitectura MoE con 28,8B de parametros totales y 4,3B activos. La atencion combina mecanismos MLA (multi-head latent attention) con RDA gated-delta, una variante de atencion lineal con compuertas delta. Ademas, incorpora residuos multi-stream mHC (multi-head channel) y expertos con activacion SiTU. Esta combinacion busca reducir el coste computacional de la atencion en contextos largos manteniendo la capacidad expresiva de un MoE de gran tamano.
 
-La version distribuida por hipfire-models aplica una cuantizacion post-entrenamiento: MQ4V2 simetrica con alpha AWQ por grupo y refit de escalas GPTQ (XTS) para los expertos, y Q8F16 para las proyecciones de atencion y `lm_head`. La divergencia KL frente al profesor BF16 es de 0,081 en WikiText-2 (2048 secuencias x 24) y 0,0138 en un conjunto de codigo (512 x 24), frente a 0,102 y 0,019 respectivamente con cuantizacion RTN del mismo layout, lo que indica una mejora medible del calibrado.
+La version distribuida por hipfire-models es una cuantizacion post-entrenamiento, no un reentrenamiento. Los expertos se cuantizan con MQ4V2 simetrico aplicando alpha AWQ por grupo y refit de escalas GPTQ (XTS), mientras que las proyecciones de atencion y el `lm_head` se mantienen en Q8F16. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo "thinking" activado por defecto (desactivable con `enable_thinking: false`).
-- Razonamiento matematico y de codigo, con recomendacion de ajustar `presence_penalty` a 0 en tareas de codigo y matematicas.
-- Tool calling mediante etiquetas XML `<tool_call>`.
-- Compatibilidad con endpoints de OpenAI y Anthropic para integracion en pipelines existentes.
-- Renderizado de prompts byte-identico a la plantilla de chat de referencia.
+- Generacion de texto y razonamiento multi-paso con modo thinking activado por defecto (se puede desactivar con `enable_thinking: false`).
+- Tool calling mediante etiquetas XML `<tool_call>`, con soporte para endpoints compatibles con OpenAI y Anthropic.
+- Razonamiento sobre codigo y matematicas (se recomienda desactivar `presence_penalty` en estos casos).
+- Procesamiento de prompts largos: se ha verificado recuperacion exacta de una aguja (needle) de 27K tokens dentro de un contexto de 131K.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no disponibles.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento agentico multi-paso: el modelo puede encadenar llamadas a herramientas mediante `<tool_call>` y mantener el estado de la conversacion, adecuado para orquestadores de agentes que necesiten un modelo con modo thinking y bajo coste por token (4,3B activos).
-- Asistencia de codigo en produccion: con `presence_penalty` a 0 y tool calling, puede integrarse en pipelines de CI/CD para revision de parches, generacion de tests o explicacion de errores de compilacion.
-- Analisis de documentos largos: la ventana de contexto de hasta 131K tokens (verificada en emulacion de 20 GB) permite procesar informes extensos o bases de codigo completas en una sola pasada.
-- Despliegue en estaciones de trabajo con GPU AMD: las mediciones en RX 7900 XTX (24 GB) y Radeon AI PRO R9700 (32 GB) lo hacen viable en entornos ROCm sin necesidad de GPUs de datacenter.
-- Atencion al cliente con razonamiento: el modo thinking permite respuestas razonadas en conversaciones multi-turno, con la posibilidad de desactivarlo para reducir latencia en respuestas simples.
-- Evaluacion e investigacion de tecnicas de cuantizacion: el formato MQ4 XTS y los datos de KLD publicados lo convierten en una referencia para estudiar el impacto de AWQ + GPTQ refit en modelos MoE.
+- Asistente de razonamiento con contexto largo: el modelo puede mantener conversaciones multi-turno con documentos extensos gracias a su ventana de 131K tokens, adecuado para analisis de informes o expedientes completos.
+- Generacion de codigo en produccion: el soporte de tool calling y los endpoints OpenAI/Anthropic permiten integrarlo en pipelines de CI/CD o en asistentes de IDE que invocan funciones externas.
+- Agentes autonomos multi-paso: el modo thinking y el tool calling XML facilitan la construccion de agentes que planifican, ejecutan herramientas y verifican resultados.
+- Despliegue en hardware AMD de consumo: con 17,70 GB, cabe en una RX 7900 XTX de 24 GB, lo que permite ejecutar un modelo de razonamiento de 28,8B en estaciones de trabajo con GPU AMD.
+- Analisis de repositorios de codigo: la baja KLD en el conjunto de codigo (0,0138 frente al profesor BF16) sugiere que la cuantizacion preserva bien la calidad en tareas de programacion.
+- Atencion al cliente automatizada: la combinacion de contexto largo y tool calling permite gestionar consultas que requieren consultar sistemas externos y mantener el hilo de la conversacion.
+- Procesamiento por lotes en servidores ROCm: el throughput reportado (hasta 2.927 tok/s en pp512 con la R9700) lo hace viable para cargas de preprocesamiento de prompts en servidores con GPU AMD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos publicados son de divergencia KL y velocidad de inferencia.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de calidad son las divergencias KL respecto al profesor BF16:
 
-Divergencia KL frente al profesor BF16:
-
-| Conjunto | Este archivo (MQ4 XTS) | Mismo layout, RTN |
+| Conjunto | Esta cuantizacion (MQ4 XTS) | Mismo layout, expertos RTN |
 |---|---:|---:|
-| WikiText-2 (2048 x 24) | 0,081 | 0,102 |
-| Codigo (512 x 24) | 0,0138 | 0,019 |
+| WikiText-2 (2048 × 24) | 0,081 | 0,102 |
+| Codigo (512 × 24) | 0,0138 | 0,019 |
 
-Rendimiento en tokens por segundo (mediana de 3 procesos x 3 repeticiones, protocolo raon-bench):
+Rendimiento medido (tok/s, mediana de 3 procesos × 3 repeticiones, decodificacion greedy de 128 tokens):
 
 | Tarjeta | pp512 | pp2048 | pp8192 | pp16384 | tg128 |
 |---|---:|---:|---:|---:|---:|
 | RX 7900 XTX (gfx1100, 24 GB) | 2.568 | 2.552 | 2.332 | 1.798 | 63,9 |
 | Radeon AI PRO R9700 (gfx1201, 32 GB) | 2.927 | 2.895 | 2.742 | 2.545 | 71,4 |
 
-En emulacion de capacidad de 20 GB sobre la XTX, el archivo carga con contexto de 131K, recupera exactamente una aguja de 27K tokens y procesa prompts de 32K a 1.312 tok/s. No hay mediciones en hardware real de RX 7900 XT.
+En la RX 7900 XT (20 GB) no se han medido resultados reales; en emulacion de capacidad sobre la XTX, el archivo carga con contexto de 131K y procesa prompts de 32K tokens a 1.312 tok/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 17,70 GB solo para los pesos; se recomienda al menos 20 GB para margen de KV cache y overhead.
-- GPU verificadas: RX 7900 XTX (24 GB, gfx1100) y Radeon AI PRO R9700 (32 GB, gfx1201).
-- GPU de consumo: cabe en RX 7900 XT (20 GB) segun emulacion, aunque sin medicion real; en GPUs NVIDIA de 24 GB el soporte depende del backend hipfire (no confirmado).
-- Despliegue: mediante el runtime hipfire (`hipfire pull` / `hipfire serve`), con endpoints compatibles OpenAI y Anthropic. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- Throughput: 63,9 tok/s de decodificacion en RX 7900 XTX y 71,4 tok/s en R9700; procesamiento de prompt de 2.568 tok/s (pp512) en XTX.
-- Nota: las mediciones en RX 7900 XTX se tomaron con el reloj maximo de shaders limitado a 2.400 MHz; con relojes de fabrica los valores pueden diferir.
+- VRAM estimada: 17,70 GB para el archivo de pesos; se necesita margen adicional para el contexto KV, por lo que se recomienda al menos 20 GB.
+- GPU verificadas: RX 7900 XTX (24 GB), Radeon AI PRO R9700 (32 GB). La RX 7900 XT (20 GB) carga en emulacion pero no se ha medido en hardware real.
+- GPU de consumo: si, cabe en RX 7900 XTX y en RX 7900 XT (con contexto limitado). No se reportan pruebas en GPU NVIDIA.
+- Opciones de despliegue: exclusivamente mediante el runtime hipfire (`hipfire pull` / `hipfire serve`), sobre ROCm. No se ofrece version GGUF ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 63,9 tok/s de decodificacion en la XTX y 71,4 tok/s en la R9700; procesamiento de prompts entre 1.798 y 2.927 tok/s segun longitud y tarjeta.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa rigurosa. Como referencia estructural, el modelo se situa en la categoria de MoE de ~28B totales con ~4B activos, comparable en orden de magnitud a otros MoE de esa franja, pero sin datos publicados de rendimiento frente a ellos.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| Raon-1-mini-preview (hipfire MQ4 XTS) | 28,8B / 4,3B | 131K (verificado en emulacion) | Apache-2.0 | `.mq4-xts` / hipfire (ROCm) |
+| KRAFTON/Raon-1-mini-preview (original) | 28,8B / 4,3B | no disponible | Apache-2.0 | safetensors / transformers |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Raon-1-mini-preview (hipfire MQ4 XTS) | 28,8B | 4,3B | hasta 131K (verificado) | Apache-2.0 | Hugging Face (hipfire) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada, por lo que no es posible establecer una comparacion de rendimiento fiable.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo, toxicidad o robustez; se desconoce el comportamiento en dominios sensibles.
-- Riesgo de alucinacion inherente a modelos de razonamiento con modo thinking activado por defecto; se recomienda verificar salidas en produccion.
-- Idiomas soportados no documentados; el rendimiento fuera del ingles (y posiblemente coreano, dado el origen KRAFTON) no esta verificado.
-- El formato `.mq4-xts` es propietario del runtime hipfire; no es directamente compatible con vLLM, llama.cpp u otros motores sin conversion.
-- Las mediciones de velocidad solo cubren GPUs AMD ROCm; el rendimiento en NVIDIA o CPU no esta documentado.
-- La longitud de contexto de 131K se verifico en emulacion de capacidad, no en hardware de 20 GB real; el contexto efectivo en produccion puede variar.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y la cuantizacion deben verificarse por separado en cuanto a atribucion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
+- La cuantizacion MQ4 XTS introduce una divergencia respecto al modelo BF16 (KLD de 0,081 en WikiText-2), lo que puede degradar tareas sensibles a la precision numerica.
+- Es un modelo de razonamiento con thinking activado por defecto: consume mas tokens por respuesta si no se desactiva, lo que afecta a la latencia y al coste.
+- El formato `.mq4-xts` es propietario del runtime hipfire; no hay versiones GGUF, safetensors cuantizados ni compatibilidad con ecosistemas estandar como llama.cpp o vLLM.
+- Solo se ha verificado en GPU AMD con ROCm (gfx1100 y gfx1201); no hay datos de funcionamiento en NVIDIA ni en CPU.
+- La RX 7900 XT (20 GB) solo se ha probado en emulacion de capacidad, no en hardware real, por lo que su comportamiento definitivo es incierto.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo base.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y esta cuantizacion son distribuciones independientes; conviene verificar los terminos del modelo original de KRAFTON.
+- El repositorio tiene 26 descargas y 0 likes, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face (cuantizacion hipfire): https://huggingface.co/hipfire-models/raon-1-mini-preview
-- Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini-preview
+- Cuantizacion en Hugging Face: https://huggingface.co/hipfire-models/raon-1-mini-preview
+- Modelo base original: https://huggingface.co/KRAFTON/Raon-1-mini-preview
+- Paper, blog o repositorio del modelo base: no disponible
+- Demo o espacio de prueba: no disponible

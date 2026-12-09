@@ -2,105 +2,116 @@
 
 ## Resumen
 
-MemoryLab A v5 es un adaptador LoRA de investigación construido sobre Qwen2.5-Coder-0.5B-Instruct, desarrollado por el usuario Rox-ana en el marco de un proyecto de microcredencial de la UC3M. Su propósito no es la generación de código general, sino una tarea muy acotada: clasificar operaciones de memoria inválidas en pequeños programas C sintéticos. Concretamente, el modelo emite una de tres etiquetas (`NONE`, `USE_AFTER_FREE`, `DOUBLE_FREE`) para un programa dado, bajo un modelo abstracto de memoria restringido donde las reservas siempre tienen éxito y los alias preservan la identidad del bloque de heap.
+MemoryLab A v5 es un adaptador LoRA (PEFT) construido sobre Qwen/Qwen2.5-Coder-0.5B-Instruct, desarrollado por Rox-ana como parte del proyecto "Teaching Small Code Language Models to Track Dynamic Memory States in C Through Execution Traces". No es un modelo de pesos completos, sino un adaptador de bajo rango que especializa un modelo base de aproximadamente 0,5 mil millones de parametros en una tarea muy concreta: predecir la primera operacion de memoria invalida en programas C sinteticos y secuenciales.
 
-El modelo base es un transformer decoder-only de 0,5 mil millones de parámetros, y el adaptador añade un ajuste supervisado con LoRA de rango 8 durante 3 épocas sobre 2.595 programas C sintéticos. El resultado es un adaptador que pasa de un rendimiento prácticamente nulo en zero-shot (34,67% en el benchmark estándar con el modelo original) a un 97,33% de precisión en ese mismo conjunto, y de un 25-50% a un 88,75% en el benchmark de aliasing causal.
+La tarea se formula como clasificacion estructurada: el modelo devuelve un objeto JSON con un unico campo `operation_error` cuyo valor debe ser `NONE`, `USE_AFTER_FREE` o `DOUBLE_FREE`. El modelo trabaja bajo un modelo operacional simplificado del heap (cada `malloc` tiene exito, las asignaciones reciben identidades abstractas distintas, los alias conservan la identidad del bloque), no bajo la especificacion completa de C.
 
-Su relevancia es doble: por un lado, demuestra que un modelo de 0,5B puede resolver una tarea de análisis estático acotada con un ajuste fino barato; por otro, es un ejemplo metodológico de evaluación con contrafactuales y de honestidad sobre los límites de los benchmarks de desarrollo. No es una herramienta de producción: es un artefacto de investigación reproducible.
+Su relevancia es fundamentalmente investigadora y didactica: demuestra que un modelo de codigo muy pequeno, ajustado con LoRA sobre datos sinteticos generados por un simulador determinista, puede superar ampliamente a su modelo base en una tarea de razonamiento sobre estados de memoria, con resultados de hasta 97,33% de exactitud en el benchmark estandar. No esta pensado para analisis de seguridad en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (rango 8) |
-| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-Coder-0.5B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere los pesos del modelo base Qwen2.5-Coder-0.5B-Instruct |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-0.5B-Instruct |
+| Parametros totales | ~0,5B en el modelo base; el adaptador LoRA es de rango 8 (tamano exacto del adaptador no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-0.5B-Instruct) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del despliegue del modelo base) |
+| Idiomas soportados | Ingles (instrucciones y fragmentos de codigo C) |
+| Licencia | Apache-2.0 (adaptador y modelo base) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 0,5B parámetros especializado en código. El ajuste se realizó con supervisión (SFT) mediante LoRA de rango 8 durante 3 épocas, sobre un conjunto final de 2.595 programas C sintéticos. Los ejemplos cubren reserva de punteros, aliasing, reasignación, liberación de heap y escrituras, con variantes contrafactuales seguras e inseguras del mismo programa. No se menciona RLHF ni DPO.
+El adaptador se aplica sobre Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de aproximadamente 0,5 mil millones de parametros. El ajuste se realizo mediante supervised fine-tuning con LoRA de rango 8, durante 3 epocas, con learning rate 2e-4, batch size por dispositivo de 2 y acumulacion de gradientes de 4, sobre una NVIDIA Tesla T4 en Google Colab. A v5 se inicializo desde el modelo base original, no continuando desde A v4.
 
-La innovación metodológica no está en la arquitectura, sino en el diseño de datos y evaluación: el modelo opera bajo un modelo abstracto de memoria explícito (las reservas siempre tienen éxito, los alias preservan la identidad del bloque, la reasignación de punteros no actualiza los alias existentes y las fugas de memoria no se consideran errores) y debe identificar la primera operación inválida. La variante publicada, Model A v5, es de predicción solo de etiqueta; una variante separada, Model B, exploró entrenamiento supervisado con trazas de ejecución, pero no se publica en este repositorio.
+El conjunto de entrenamiento final contiene 2.595 ejemplos C sinteticos etiquetados por un simulador determinista de estados de memoria en Python. El generador compone operaciones abstractas (`allocate`, `alias`, `reassign`, `free`, `write`); el simulador rastrea referencias puntero-a-bloque y el estado de asignacion/liberacion de cada bloque, y asigna la etiqueta segun la primera operacion invalida simulada. Un renderizador convierte esas operaciones en fragmentos C cortos, con comprobaciones de sintaxis mediante GCC y de duplicados exactos. Los programas con operaciones invalidas deliberadas no se ejecutaron, dado que su comportamiento en C real es indefinido. La distribucion final fue aproximadamente 1.077 `NONE`, 761 `USE_AFTER_FREE` y 757 `DOUBLE_FREE`. Las aumentaciones posteriores anadieron secuencias mas largas, multiples bloques de heap, variantes contrafactuales seguras/inseguras, cadenas de alias y reasignacion de punteros.
 
 ## Capacidades
 
-- Clasificación de errores de memoria en programas C sintéticos: emite `NONE`, `USE_AFTER_FREE` o `DOUBLE_FREE`.
-- Detección de uso tras liberación (write sobre un puntero a un bloque liberado) y de doble liberación.
-- Razonamiento sobre aliasing de punteros bajo un modelo abstracto de memoria restringido.
-- Salida estructurada en JSON con la clave `operation_error`, si se le pide mediante system prompt.
-- Capacidad de seguir instrucciones heredada del modelo base (Qwen2.5-Coder-0.5B-Instruct), aunque el ajuste la especializa hacia la tarea de clasificación.
-- No soporta tool calling ni function calling de forma específica para esta tarea.
-- No soporta agentes ni razonamiento multi-paso más allá de la clasificación directa.
-- Multilingüe: no, solo inglés según la model card.
-- No dispone de modo thinking, visión ni audio.
+- Clasificacion de la primera operacion de memoria invalida en programas C sinteticos: `NONE`, `USE_AFTER_FREE` o `DOUBLE_FREE`.
+- Salida estructurada en JSON con el campo `operation_error`.
+- Razonamiento sobre alias de punteros y reasignaciones dentro del modelo operacional simplificado del proyecto.
+- Seguimiento de multiples bloques de heap y de cadenas de alias en las variantes aumentadas del dataset.
+- Generacion de texto en ingles (idioma unico declarado).
+- No soporta tool calling ni function calling (no documentado).
+- No soporta agentes ni razonamiento multi-paso general (no documentado).
+- No soporta vision ni audio.
+- No dispone de modo thinking documentado.
 
 ## Casos de uso
 
-- Investigación en análisis estático asistido por modelos pequeños: usar el adaptador como clasificador de referencia para comparar con analizadores estáticos o dynamic checkers en un corpus sintético controlado, aprovechando su alta precisión (97,33%) en el benchmark estándar.
-- Generación de datos de evaluación: emplear el modelo como etiquetador automático de programas C sintéticos generados por un fuzzer o generador de mutantes, siempre que se validen las etiquetas con una herramienta formal antes de usarlas.
-- Docencia en seguridad de memoria: ilustrar con un modelo de 0,5B cómo el ajuste fino con LoRA puede enseñar a un LLM a razonar sobre use-after-free y double-free bajo supuestos explícitos.
-- Reproducción de experimentos de fine-tuning: el repositorio sirve como plantilla de pipeline PEFT (carga del adaptador con `PeftModel.from_pretrained`, evaluación con benchmarks contrafactuales) para cursos o talleres.
-- Estudio de robustez ante aliasing causal: el benchmark de 160 programas con aliasing causal permite analizar cómo el modelo distingue programas seguros de inseguros (80/80 seguros correctos, 62/80 inseguros detectados).
-- Prototipado de asistentes de revisión de código en entornos educativos: integrar el modelo en un linter didáctico que explique al alumno por qué un fragmento C puede provocar un doble free, limitado a programas pequeños y sin control de flujo complejo.
+- Docencia de seguridad de memoria en C: usar el adaptador como ejemplo practico de como un modelo pequeno puede aprender a distinguir entre uso tras liberacion y doble liberacion en programas didacticos controlados.
+- Investigacion sobre supervision de estados de memoria: servir de punto de partida reproducible para experimentos de seguimiento de heap, alias y reasignacion con modelos de codigo pequenos.
+- Generacion de datasets etiquetados: el pipeline simulador-renderizador descrito puede reutilizarse para producir corpus sinteticos etiquetados de errores de memoria, y el adaptador sirve como baseline de clasificacion.
+- Evaluacion de adaptadores LoRA en tareas estrechas: comparar el rendimiento del adaptador frente al modelo base con prompts zero-shot en benchmarks sinteticos controlados.
+- Prototipado de asistentes de revision de codigo C en entornos de laboratorio: integrar el adaptador como primer filtro heuristico sobre fragmentos cortos, siempre con revision humana posterior.
+- Estudio de robustez ante alias causales: emplear el benchmark de alias causales (88,75% de exactitud) para analizar donde falla el modelo y disenar mejores aumentaciones de datos.
+- Experimentos de destilacion o currículum de datos: usar las iteraciones v2-v5 (675, 1.395, 1.875 y 2.595 ejemplos) como referencia de escalado de datos en tareas de razonamiento semantico.
 
 ## Benchmarks y rendimiento
 
-Los resultados provienen de benchmarks sintéticos de desarrollo, no de holdouts independientes.
+Resultados medidos en benchmarks sinteticos de desarrollo controlados, no en conjuntos de test independientes no vistos (las familias de evaluacion informaron el desarrollo posterior del modelo):
 
-| Modelo / estrategia | Estándar (150) | Aliasing causal (160) |
+| Benchmark | Programas | Exactitud | Macro F1 |
+|---|---:|---:|---:|
+| Standard | 150 | 97,33% | 0,9733 |
+| Advanced challenge | 90 | 70,00% | 0,7029 |
+| Structural | 180 | 99,44% | 0,9944 |
+| Causal aliasing | 160 | 88,75% | 0,8804 |
+
+En el conjunto de alias causales, A v5 clasifico correctamente 80/80 ejemplos seguros y 62/80 ejemplos con errores; fallo 18/80 errores reales prediciendo `NONE`.
+
+Comparacion con el modelo base y prompt engineering:
+
+| Configuracion | Exactitud estandar (150) | Exactitud causal (160) |
 |---|---:|---:|
-| Qwen original, prompt zero-shot básico | 34,67% | 25,00% |
-| Qwen original, prompt zero-shot optimizado | 39,33% | 50,00% |
-| MemoryLab A v5, fine-tuned | 97,33% | 88,75% |
+| Qwen original + prompt zero-shot basico | 34,67% | 25,00% |
+| Qwen original + prompt zero-shot detallado | No disponible (texto truncado en la model card) | No disponible (texto truncado en la model card) |
 
-| Benchmark | Accuracy | Macro F1 |
+Comparacion interna entre variantes del proyecto:
+
+| Modelo | Ejemplos de entrenamiento | Exactitud estandar |
 |---|---:|---:|
-| Estándar, 150 programas | 97,33% | 0,9733 |
-| Desafío avanzado, 90 programas | 70,00% | 0,7029 |
-| Estructural, 180 programas | 99,44% | 0,9944 |
-| Aliasing causal, 160 programas | 88,75% | 0,8804 |
-
-En el benchmark causal, el modelo clasificó correctamente los 80 programas seguros y detectó 62 de los 80 con errores de memoria. El Qwen original predijo `DOUBLE_FREE` para todos los ejemplos causales con el prompt básico y `NONE` para todos con el prompt optimizado.
+| A v2 | 675 | 94,67% |
+| B v2 (supervision de trazas) | 675 | 80,00% |
+| A v5 (publicado) | 2.595 | 97,33% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 0,5B en fp16 ocupa aproximadamente 1 GB de pesos; con el adaptador LoRA el incremento es mínimo (rango 8). En cuantización de 4 bits cabría en menos de 1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU para inferencia puntual.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU con al menos 2-4 GB de VRAM.
-- Opciones de despliegue: `transformers` + `peft` (el método documentado en la model card); llama.cpp u Ollama requerirían fusionar el adaptador con el modelo base y convertirlo a GGUF, lo que no está documentado en el repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, la latencia por programa debería ser de decenas de milisegundos en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: el modelo base de 0,5B en FP16 ocupa aproximadamente 1 GB de pesos; en cuantizacion de 4 bits, alrededor de 0,3-0,5 GB. El adaptador LoRA anade una cantidad minima (rango 8). Cifras orientativas, no publicadas por el autor.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el entrenamiento se realizo en una NVIDIA Tesla T4. Para inferencia basta una GTX 1650, RTX 3050 o superior.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM en FP16, y en CPU mediante llama.cpp u Ollama con cuantizacion.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base Qwen2.5-Coder-0.5B-Instruct y aplicar el adaptador con la libreria `peft` (por ejemplo, con `transformers` + `peft`). Para despliegue en CPU o cuantizado, es necesario fusionar el adaptador con el modelo base y convertir a GGUF para llama.cpp u Ollama. vLLM y TGI son viables tras la fusion del adaptador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MemoryLab A v5 (este) | 0,5B + LoRA r8 | no disponible | Clasificación de errores de memoria en C | apache-2.0 | Hugging Face (adaptador) |
-| Qwen2.5-Coder-0.5B-Instruct | 0,5B | no disponible | Generación de código general | apache-2.0 | Hugging Face |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible | Generación de código general | apache-2.0 | Hugging Face |
+| MemoryLab A v5 (este) | ~0,5B base + LoRA r8 | No disponible | Clasificacion de errores de memoria en C sintetico | Apache-2.0 | Hugging Face (adaptador PEFT) |
+| Qwen2.5-Coder-0.5B-Instruct (base) | ~0,5B | No disponible en esta ficha | Generacion de codigo general | Apache-2.0 | Hugging Face |
+| Modelo B v2 (mismo proyecto) | ~0,5B base + LoRA | No disponible | Supervision de trazas de memoria | Apache-2.0 (presumible) | No publicado como artefacto final |
 
-La comparación directa más relevante es con su propio modelo base sin ajustar: en el benchmark estándar, el adaptador sube del 34,67-39,33% al 97,33%, y en aliasing causal del 25-50% al 88,75%. No se dispone de comparación con herramientas de análisis estático dedicadas (p. ej. Infer, Clang Static Analyzer) en la información proporcionada.
+No se dispone de comparacion con modelos especializados en analisis estatico de memoria C (por ejemplo, herramientas simbolicas como CBMC o Infer), que no son modelos de lenguaje y no son directamente comparables en parametros ni contexto.
 
 ## Limitaciones y advertencias
 
-- Diseñado exclusivamente para programas C sintéticos controlados; no debe aplicarse a código C arbitrario ni real.
-- No sustituye a analizadores estáticos ni a dynamic memory checkers como AddressSanitizer o Valgrind.
-- No modela flujo de control general de C, concurrencia, aritmética de punteros, tiempos de vida de pila ni patrones de propiedad complejos.
-- Los programas con comportamiento indefinido se clasifican según el modelo abstracto del proyecto, no según la semántica real del estándar C.
-- El rendimiento es sensible a la estructura del programa y a los patrones de aliasing: en el benchmark de desafío avanzado cae al 70,00%.
-- Puede omitir operaciones inválidas o producir salidas incorrectas.
-- Los benchmarks son de desarrollo, no holdouts independientes: el benchmark causal influyó en la construcción posterior de datos de entrenamiento y otras familias de test se inspeccionaron durante el desarrollo. No deben interpretarse como estimaciones de rendimiento en el mundo real.
-- Los benchmarks contienen regularidades estructurales sintéticas que pueden inflar los resultados.
-- Idioma: solo inglés; no se garantiza un comportamiento correcto con prompts en castellano.
-- Licencia apache-2.0 permite uso comercial del adaptador, pero el modelo base Qwen2.5-Coder-0.5B-Instruct tiene su propia licencia que debe verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente por parte de la comunidad.
+- El modelo solo clasifica dentro de un modelo operacional simplificado: asume que todo `malloc` tiene exito, ignora fugas de memoria y no cubre la especificacion completa de C.
+- Fuera de alcance declarado: escaneo de vulnerabilidades en produccion, analisis estatico general, programas C completos, flujo de control complejo, aritmetica de punteros, concurrencia y analisis de tiempo de vida de pila.
+- No debe usarse como unico mecanismo de verificacion de seguridad de memoria; el propio autor lo advierte explicitamente.
+- Riesgo de falsos negativos: en el benchmark de alias causales fallo 18/80 errores reales prediciendo `NONE`, lo que indica una tendencia a infraestimar errores.
+- Los benchmarks son sinteticos y de desarrollo, no conjuntos de test independientes; las familias de evaluacion informaron el desarrollo del modelo, por lo que las cifras pueden estar optimistas.
+- El modelo solo maneja ingles; no se declara soporte multilingue.
+- El adaptador no se ha publicado como modelo de pesos completos; requiere el modelo base y la libreria `peft` para su uso.
+- El dataset de entrenamiento no esta publicado como dataset independiente de Hugging Face, lo que limita la reproducibilidad completa.
+- No se registraron telemetria energetica ni duracion agregada de entrenamiento; no se aporta estimacion de emisiones.
+- No se realizaron ablaciones con tamano de datos igualado, por lo que las mejoras no pueden atribuirse de forma unica a una tecnica de aumentacion concreta.
+- Uso comercial permitido por la licencia Apache-2.0, pero las limitaciones tecnicas desaconsejan su uso en entornos de seguridad critica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rox-ana/memorylab-qwen2.5-coder-0.5b-lora-v5
+- Modelo en Hugging Face: https://huggingface.co/Rox-ana/memorylab-qwen2.5-coder-0.5b-lora-v5
+- Perfil del autor: https://huggingface.co/Rox-ana
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Paper, blog, repositorio o demo del proyecto: no disponible en la informacion proporcionada.

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-PrismVerify-8B-v2-GGUF es la distribucion en formato GGUF del modelo PrismVerify-8B-v2, un modelo de lenguaje de 8.190.735.360 parametros (aproximadamente 8,19 mil millones) desarrollado originalmente por el usuario flintglass y cuantizado por mradermacher para su uso con llama.cpp y herramientas compatibles. El modelo base no dispone de model card publica mas alla de la referencia a su origen, por lo que la mayor parte de sus caracteristicas tecnicas (arquitectura exacta, datos de entrenamiento, licencia) no estan documentadas en la informacion disponible.
+PrismVerify-8B-v2 es un modelo de lenguaje especializado en deteccion de alucinaciones y verificacion de groundedness (anclaje factual) en pipelines de generacion aumentada por recuperacion (RAG). Lo desarrolla flintglass y esta construido sobre una base Qwen3 de 8.190.735.360 parametros, afinado mediante tecnicas de aprendizaje por refuerzo con retroalimentacion verificable (RLVR) y optimizacion GRPO. Su proposito es evaluar si una respuesta generada esta respaldada por el contexto recuperado, una tarea critica para desplegar sistemas RAG en produccion con garantias de fiabilidad.
 
-El repositorio contiene unicamente cuantizaciones estaticas del modelo original, generadas con la herramienta de cuantizacion de mradermacher (quantize_version 2, convert_type hf), que abarcan desde Q2_K hasta Q8_0 e incluyen variantes IQ4_XS y x-f16. El tamano total del repositorio es de 52,2 GB, lo que refleja la suma de todas las variantes de cuantizacion publicadas.
+La version aqui descrita es una cuantizacion estatica en formato GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El repositorio incluye 11 variantes de cuantizacion desde Q2_K (3,4 GB) hasta f16 (16,5 GB), lo que facilita el despliegue en escenarios con restricciones de VRAM.
 
-La relevancia de esta ficha es limitada pero practica: permite a desarrolladores acceder al modelo en formatos ligeros para inferencia local sin necesidad de GPU de datacenter, siempre que acepten la ausencia de documentacion sobre el modelo base. El nombre "PrismVerify" sugiere un posible enfoque en verificacion o razonamiento, pero no hay confirmacion documental al respecto.
+El modelo se distribuye bajo licencia Apache 2.0, esta orientado al idioma ingles y se publica con acceso abierto. Es relevante ahora porque la verificacion automatica de respuestas en sistemas RAG es uno de los cuellos de botella principales para llevar asistentes basados en recuperacion a entornos productivos con requisitos de trazabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Transformer (base Qwen3, afinado con RLVR/GRPO) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base PrismVerify-8B-v2. El numero de parametros (8,19 mil millones) es compatible con un transformer denso de escala 8B, pero no se confirma si emplea atencion estandar, atencion lineal, arquitectura hibrida o alguna variante MoE. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo parte de una arquitectura transformer Qwen3 de aproximadamente 8.200 millones de parametros. Sobre esa base, el autor aplico un proceso de aprendizaje por refuerzo con retroalimentacion verificable (RLVR) optimizado mediante GRPO, una variante de optimizacion de politica que prescinde del modelo critico y emplea senales de recompensa verificables. Este enfoque esta disenado especificamente para tareas de verificacion factual, donde la recompensa puede computarse de forma objetiva a partir de la correspondencia entre la respuesta y el contexto de referencia.
 
-La unica informacion tecnica verificable procede de los metadatos de cuantizacion del repositorio: se ha usado la version 2 del pipeline de cuantizacion de mradermacher, con conversion desde pesos Hugging Face (convert_type: hf) y cuantizacion de tensores de salida (output_tensor_quantised: 1). No se ha aplicado cuantizacion del proyector multimodal (skip_mmproj vacio). No hay innovaciones tecnicas documentadas por el autor del modelo base.
+Los datos de entrenamiento provienen de dos corpus propietarios del autor: flintglass/PrismVerify-Corpus y flintglass/PrismVerify-Hard-Corpus. El segundo sugiere la inclusion de ejemplos de dificultad elevada, probablemente casos con contextos ambiguos o contradicciones. No se dispone de informacion publica sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni la existencia de fases adicionales de RLHF o DPO. La cuantizacion ha sido realizada por mradermacher con la version 2 del proceso de cuantizacion y tensiones de salida cuantizadas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio indica que el modelo esta orientado a dialogos multi-turno, aunque no se detalla el formato de prompt recomendado.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante la infraestructura de endpoints de Hugging Face o APIs compatibles con el formato de chat.
-- Razonamiento y verificacion: el nombre "PrismVerify" podria indicar capacidades de verificacion o comprobacion de afirmaciones, pero no hay documentacion que lo confirme.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Verificacion de groundedness: evalua si una respuesta generada esta respaldada por el contexto recuperado en un pipeline RAG.
+- Deteccion de alucinaciones: identifica afirmaciones no sustentadas por las fuentes proporcionadas.
+- Fact-checking automatizado: comprobacion de afirmaciones contra documentos de referencia.
+- Razonamiento multi-paso orientado a verificacion, entrenado mediante RLVR.
+- Generacion de texto conversacional (formato chat).
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: al estar disponible en GGUF con cuantizaciones desde Q2_K hasta Q8_0, permite desplegar un chatbot de ~8B en estaciones de trabajo sin GPU de datacenter, usando llama.cpp u Ollama, y validar el comportamiento conversacional antes de invertir en infraestructura mayor.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 variantes de cuantizacion, lo que facilita medir el impacto de la precision (de Q2_K a Q8_0) en la calidad de las respuestas para un mismo modelo, util en estudios de compresion de modelos.
-- Verificacion de afirmaciones en pipelines internos: si el modelo cumple lo que su nombre sugiere, podria integrarse como segundo paso de validacion en flujos de generacion aumentada por recuperacion (RAG), comprobando la coherencia de las respuestas antes de mostrarlas al usuario; requiere validacion empirica previa.
-- Despliegue en entornos con recursos limitados: las variantes Q4_K_M e IQ4_XS ocupan aproximadamente entre 4,5 y 5 GB, lo que permite ejecutar el modelo en GPUs consumer de 8 GB de VRAM o en CPU con RAM suficiente, para tareas de clasificacion, resumen o extraccion de informacion.
-- Base para fine-tuning ligero: al existir pesos en safetensors en el repositorio original, se puede partir de ellos para ajuste con LoRA/QLoRA y luego recuantizar a GGUF para despliegue en produccion de baja latencia.
-- Servicio de chat en API compatible con OpenAI: gracias a la etiqueta endpoints_compatible, puede exponerse mediante servidores como llama.cpp server o vLLM con adaptador GGUF para integrarse en aplicaciones existentes que ya consumen APIs de chat.
+- Verificacion en pipelines RAG de atencion al cliente: el modelo recibe la respuesta generada y el contexto recuperado, y emite un juicio de groundedness que permite bloquear o marcar respuestas no sustentadas antes de mostrarlas al usuario.
+- Filtrado de alucinaciones en asistentes documentales: integrado como etapa de post-procesado, descarta afirmaciones que no aparecen en los documentos fuente, reduciendo el riesgo de informacion erronea en entornos legales o medicos.
+- Evaluacion automatica de calidad en despliegues de LLM: actua como juez de fidelidad en sistemas de evaluacion continua, sustituyendo revision manual en lotes de gran volumen.
+- Moderacion de contenido factual en plataformas editoriales: comprueba articulos o resumenes generados automaticamente contra las fuentes citadas antes de su publicacion.
+- Auditoria de respuestas en asistentes de codigo o documentacion tecnica: verifica que las explicaciones generadas coinciden con la documentacion de referencia recuperada.
+- Investigacion en NLP sobre alucinaciones: sirve como modelo de referencia para experimentos de deteccion de groundedness y como baseline en estudios comparativos, gracias a su licencia Apache 2.0 y a su disponibilidad en GGUF para ejecucion local.
 
 ## Benchmarks y rendimiento
 
@@ -52,45 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de llama.cpp):
-  - Q2_K: ~3,2-3,5 GB
-  - Q3_K_M: ~4,0-4,3 GB
-  - Q4_K_M: ~4,8-5,2 GB
-  - Q5_K_M: ~5,6-6,0 GB
-  - Q6_K: ~6,5-6,9 GB
-  - Q8_0: ~8,5-9,0 GB
-  - x-f16: ~16,4 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q8; A100/H100 solo necesarias para f16 o para servir muchas peticiones concurrentes.
-- Cabe en GPU consumer: si, desde una RTX 3060 12 GB (Q8_0) o incluso GPUs de 8 GB con Q4_K_M. En CPU, con 8-16 GB de RAM para Q4-Q5.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF; vLLM requiere conversion a otro formato o soporte experimental de GGUF.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la cuantizacion. Como referencia orientativa para un modelo denso de 8B en Q4_K_M sobre RTX 4090, cabria esperar decenas de tokens por segundo, pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~3,4 GB; Q4_K_M ~5,1 GB; Q6_K ~6,8 GB; Q8_0 ~8,8 GB; f16 ~16,5 GB. Anadir margen para el contexto KV cache.
+- GPU recomendadas: RTX 3060 12 GB o superior para cuantizaciones Q4/Q5; RTX 4090 para Q8_0 o f16 con contexto amplio; A100/H100 para despliegues de alta concurrencia con f16.
+- Cabe en GPU de consumo: si, desde 6-8 GB de VRAM con cuantizaciones Q4_K_S o Q4_K_M; Q8_0 requiere ~10-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Se comparan alternativas de tamano similar ampliamente documentadas:
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Documentacion |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| PrismVerify-8B-v2-GGUF | 8,19B | no disponible | no disponible | Si (12 variantes) | Minima |
-| Llama 3.1 8B Instruct | 8,03B | 128k | Llama 3.1 Community | Si | Completa |
-| Mistral 7B Instruct v0.3 | 7,25B | 32k | Apache 2.0 | Si | Completa |
-| Qwen2.5 7B Instruct | 7,62B | 128k | Apache 2.0 (mayoria variantes) | Si | Completa |
+| PrismVerify-8B-v2 (este) | 8,19 B | no disponible | Verificacion de groundedness / deteccion de alucinaciones | Apache 2.0 | GGUF, safetensors |
+| Qwen3-8B (base) | ~8 B | no disponible | LLM generalista | Apache 2.0 | safetensors, GGUF |
+| Modelos jueces de groundedness genericos | no disponible | no disponible | Verificacion factual | variable | variable |
 
-La comparativa de rendimiento no es posible sin benchmarks publicados. La principal desventaja de PrismVerify-8B-v2-GGUF frente a estas alternativas es la falta de documentacion sobre arquitectura, licencia y contexto, lo que complica su adopcion en produccion.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La comparativa se limita a parametros, licencia y formato de distribucion.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card del modelo base: no se documentan arquitectura, datos de entrenamiento, contexto maximo ni formato de prompt, lo que impide garantizar un uso correcto.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; en un contexto de produccion esto es un bloqueante hasta verificarlo con el autor original (flintglass).
-- Riesgo de alucinacion: sin datos de alineacion ni evaluaciones, no se puede estimar la tasa de alucinacion; debe validarse empiricamente antes de cualquier uso critico.
-- Idiomas no declarados: no hay garantia de calidad en castellano ni en otros idiomas distintos del que se haya usado en el entrenamiento (desconocido).
-- Contexto desconocido: no se puede planificar el uso en tareas de contexto largo (RAG con muchos documentos, resumen de textos extensos).
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion por terceros; el modelo es practicamente desconocido.
-- Cuantizaciones muy agresivas (Q2_K, Q3_K_S): pueden degradar notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- Fecha de creacion futura (2026-12-06): el metadato del repositorio indica una fecha posterior a la actual, lo que sugiere posible error de registro o naturaleza sintetica del repositorio; conviene verificar la autenticidad del modelo antes de usarlo.
+- Idioma: el modelo esta entrenado y orientado exclusivamente al ingles; su rendimiento en castellano u otros idiomas no esta garantizado.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; al derivar de Qwen3, puede heredar sesgos del modelo base y de los corpus de entrenamiento.
+- Alucinacion: aunque el modelo esta disenado para detectarla, sigue siendo un LLM generativo y puede producir juicios erroneos, especialmente con contextos ambiguos o contradictorios.
+- Contexto: la longitud de contexto no esta especificada; no se recomienda asumir ventanas largas sin verificacion empirica.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios especificos.
+- Produccion: conviene calibrar el umbral de decision del modelo con datos propios y combinarlo con heuristicas adicionales; no debe usarse como unica barrera de seguridad factual.
+- Cuantizaciones bajas (Q2_K, Q3_K_S): pueden degradar la calidad de los juicios de verificacion; se recomienda Q4_K_M o superior para uso en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/PrismVerify-8B-v2-GGUF
-- Modelo base (safetensors): https://huggingface.co/flintglass/PrismVerify-8B-v2
-- Perfil del cuantizador: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/flintglass/PrismVerify-8B-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismVerify-Corpus
+- Dataset de entrenamiento (dificil): https://huggingface.co/datasets/flintglass/PrismVerify-Hard-Corpus
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PrismVerify-8B-v2-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

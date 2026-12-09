@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ariaze/ARAZmixMOSS",
+  "slug": "ariaze-arazmixmoss",
+  "author": "ariaze",
+  "url": "https://huggingface.co/ariaze/ARAZmixMOSS",
+  "created_at": "2026-12-09T14:34:55.000Z",
+  "updated_at": "2026-12-09T14:36:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ventilateurs de Plafond Design & Silencieux – Moteur DC | Ariaze",
+      "url": "https://www.ariaze.fr/collections/nos-ventilateurs",
+      "snippet": "Ventilateur de plafond Mistral blanc marron 132 cm moteur DC - Ariaze 639,99€ Ajouter"
+    },
+    {
+      "title": "Ventilateur de Plafond Design – Forme Originale & Silencieux | Ariaze",
+      "url": "https://www.ariaze.fr/collections/style-design",
+      "snippet": "Ventilateurs de plafond au design sculptural et original : pales ovales, palmier, formes uniques. Moteur DC silencieux, télécommande …"
+    },
+    {
+      "title": "Test et avis ariaze.fr : score de confiance et analyse",
+      "url": "https://verifsites.com/site-test/ariaze-fr-avis-clients-et-score-de-confiance/",
+      "snippet": "Jul 2, 2026 · Ariaze.fr est un site e-commerce spécialisé dans la vente de ventilateurs de plafond design en bois massif, positionnés …"
+    }
+  ]
+}

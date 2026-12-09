@@ -2,92 +2,100 @@
 
 ## Resumen
 
-LPCombine-Gemma-4-31B-it es un artefacto publicado por LatentPort (Simon P. Villani) sobre el checkpoint base google/gemma-4-31B-it. No se trata de un modelo entrenado desde cero ni de un fine-tuning clasico: es un paquete de estado combinable que permite fusionar dos contextos capturados de forma independiente (dos prefills) en un unico estado reanudable, de modo que una sesion de inferencia pueda continuar a partir de ambos. La tecnica se denomina state-combination y se apoya en la libreria latentport (version 0.4.9 o superior) con backend BF16.
+LPCombine-Gemma-4-31B-it es un artefacto publicado por latentport (Simon P. Villani) que no consiste en un modelo entrenado de forma convencional, sino en un paquete de estado combinable construido sobre el checkpoint base google/gemma-4-31B-it. Su funcion es fusionar dos contextos capturados de forma independiente en un unico estado reanudable, de modo que el modelo pueda responder a preguntas que requieren informacion repartida entre ambas capturas sin necesidad de reprocesar todo el prompt desde cero. La libreria asociada, LatentPort 0.4.11 o superior, gestiona la captura de estados, la combinacion y la reanudacion de sesiones.
 
-El interes practico esta en la gestion de contexto: en lugar de concatenar texto y volver a prefillar, el metodo empalma la cache del contexto derecho sobre la del izquierdo y verifica que los valores de la primera capa de atencion coinciden con las proyecciones de tokens del modelo fijado. Esto abre la puerta a composiciones de contexto con coste de computo reducido, aunque con restricciones tecnicas importantes derivadas de la atencion deslizante.
+El modelo hereda la arquitectura y los pesos de Gemma 4 31B instruct, por lo que sus capacidades de generacion, razonamiento y codigo son las del checkpoint base. Lo diferencial es el mecanismo de combinacion de estados: a partir de la version 0.4.11, las instantaneas almacenan activaciones de embedding de entrada, lo que permite recuperar el contexto derecho emparejando esas activaciones contra la tabla de embeddings del modelo activo y reproducir la decodificacion solo desde cache. El resultado es una via para concatenar contextos sin reenviar tokens retenidos, con validacion en backend BF16, NF4 y GGUF.
 
-La informacion publicada es muy limitada: la model card no detalla parametros, contexto nativo, idiomas ni resultados de benchmarks del modelo base. Todo lo relativo al checkpoint subyacente debe consultarse en la ficha oficial de google/gemma-4-31B-it.
+La relevancia actual es practica: ofrece una primitiva para pipelines con contextos largos o multi-sesion (agentes, atencion al cliente, analisis documental) donde reprocesar prefijos completos resulta caro. La licencia del artefacto es Apache-2.0, aunque los pesos base quedan sujetos a los terminos upstream de Gemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del checkpoint base google/gemma-4-31B-it) |
-| Parametros totales | no disponible (el nombre sugiere 31B; no confirmado en la informacion proporcionada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (unico backend documentado para la operacion de combinacion) |
+| Arquitectura | Transformer decoder-only (heredada de google/gemma-4-31B-it); artefacto de combinacion de estados sobre el checkpoint base |
+| Parametros totales | 31B (checkpoint base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16, NF4, GGUF (validado con Q4_K_M) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (los pesos base quedan sujetos a los terminos de Google) |
-| Formato de pesos | no disponible (artefacto consumido via libreria latentport; el state cache se gestiona en runtime) |
+| Licencia | Apache-2.0 (artefacto); pesos base sujetos a terminos upstream |
+| Formato de pesos | Artefacto LatentPort; checkpoint base en safetensors y variante GGUF Q4_K_M |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no implica entrenamiento: es una publicacion de estado y utilidades sobre el modelo base. La operacion LPCombine toma dos estados "context-ready" (dos prefills) generados con el mismo modelo, pesos, tokenizador, backend y politica de posiciones, y anexa el contexto derecho a la cache del izquierdo en ese orden. El metodo cache-only ajusta los valores de la primera capa de atencion a las proyecciones de tokens del modelo fijado y verifica la coincidencia antes de actualizar la sesion.
+El artefacto no documenta un proceso de entrenamiento propio: se apoya en el checkpoint google/gemma-4-31B-it, cuya revision base queda fijada en 842da3794eaa0b77d5f08bae87a17459d91ff475. La innovacion tecnica no reside en la red neuronal sino en el mecanismo de combinacion de estados de LatentPort. Cada contexto se captura como un estado de cache; la operacion `combine` anexa el contexto derecho al cache izquierdo en ese orden. Desde la version 0.4.11, las instantaneas guardan activaciones de embedding de entrada, y la modalidad cache-only empareja esas activaciones contra la tabla de embeddings del modelo activo para recuperar y reproducir el contexto derecho. La captura con `model.live()` permite omitir tokens de replay retenidos.
 
-La model card documenta que el codebook cache-only se deriva del checkpoint base fijado en runtime, con una revision concreta registrada (842da3794eaa0b77d5f08bae87a17459d91ff475). La evaluacion publicada es minima: en BF16 el siguiente token greedy coincidio con el de un append nativo en las 2 pruebas realizadas y el guardado/carga de snapshot paso correctamente. No se documentan datos de entrenamiento, RLHF, DPO ni innovaciones de decodificacion mas alla del propio mecanismo de combinacion de estados.
+La validacion publicada se limita a pruebas de recuperacion exacta y coincidencia de logits nativos de siguiente token en BF16, NF4 y GGUF, ademas de una prueba con prompts de HumanEval y GSM8K divididos entre los dos estados. No se documentan tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO para este artefacto.
 
 ## Capacidades
 
-- Combinacion de dos contextos independientes en un unico estado reanudable, preservando el orden izquierdo-derecho.
-- Reanudacion de sesion sobre el estado combinado mediante `model.session(merged)`.
-- Instalacion del resultado en una sesion activa con `session.combine(right)`.
-- Operacion por linea de comandos sobre estados guardados: `latentport combine LEFT RIGHT OUTPUT`.
-- Modo cache-only para decodificacion sobre backend compatible (BF16).
-- Replay de tokens retenidos mediante `model.live(retain_replay=True)`.
-- Verificacion de tokens recuperados antes de actualizar la sesion.
-- Guardado y carga de snapshots de estado.
-- Las capacidades generativas (texto, razonamiento, codigo, tool calling, multilingue) son las del checkpoint base google/gemma-4-31B-it y no se detallan en esta ficha.
+- Generacion de texto y razonamiento heredados del checkpoint Gemma 4 31B instruct.
+- Generacion de codigo y resolucion de problemas matematicos (se mencionan HumanEval y GSM8K en la validacion).
+- Combinacion de dos contextos capturados en un unico estado reanudable.
+- Decodificacion cache-only en BF16, NF4 y GGUF, con recuperacion del contexto derecho mediante emparejamiento de activaciones de embedding.
+- Guardado y carga de instantaneas de estado.
+- Instalacion del resultado combinado en una sesion activa mediante `session.combine(right)`.
+- Interfaz de linea de comandos: `latentport combine LEFT RIGHT OUTPUT --method cache`.
+- Soporte de modo live con retencion o no de tokens de replay.
+- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Composicion de contextos de multiples fuentes: prefillar por separado el expediente de un cliente y el historial de conversacion, y combinarlos en un solo estado para responder consultas cruzadas, como ilustra el ejemplo de la model card con un equipo y su contrasena.
-- Agentes con memoria compartida: capturar el contexto de dos subtareas resueltas por separado y fusionarlas para que un paso posterior de razonamiento multi-step disponga de ambos resultados sin re-prefill completo.
-- Recuperacion aumentada por partes: prefillar cada documento recuperado de forma independiente y combinar los estados relevantes en lugar de concatenar todo el texto en un unico prompt.
-- Edicion de contexto en produccion: sustituir o anadir bloques de contexto en una sesion viva con `session.combine`, util en asistentes de larga duracion donde el contexto cambia por partes.
-- Persistencia y reanudacion de sesiones: guardar snapshots de estado combinado y recargarlos para continuar conversaciones tras un reinicio del servicio.
-- Pipelines offline por lotes: usar `latentport combine` sobre estados guardados para preparar contextos compuestos en procesos batch sin mantener el modelo en memoria durante toda la composicion.
-- Experimentacion en investigacion: estudiar el comportamiento de la atencion deslizante y la fidelidad de la cache al empalmar contextos, con validacion de tokens recuperados incluida.
+- Agentes multi-sesion con memoria repartida: capturar el contexto de una sesion previa como estado izquierdo y el de la sesion actual como derecho, combinarlos y responder preguntas que cruzan ambos sin reprocesar el prefijo completo.
+- Atencion al cliente con historial fragmentado: fusionar el estado de una conversacion antigua con el de la conversacion en curso para mantener coherencia sin reenviar todo el historial al modelo.
+- Analisis documental por lotes: capturar cada documento como estado independiente y combinar pares cuando una consulta requiere informacion de dos fuentes, aprovechando la decodificacion cache-only.
+- Pipelines de evaluacion de codigo: dividir prompts de HumanEval o GSM8K entre dos estados, como en la validacion del autor, para medir consistencia frente al prefill nativo en tareas de codigo y matematicas.
+- Despliegue con cuantizacion en produccion: usar la variante GGUF Q4_K_M validada para ejecutar la combinacion en entornos con VRAM limitada, manteniendo la coincidencia de logits nativos.
+- Reanudacion de trabajos largos: guardar instantaneas de estado y reanudarlas en otra sesion o proceso, reduciendo el coste de recalcular prefijos extensos.
+- Experimentacion con contextos sinteticos: construir estados con passcodes, hechos o tablas y combinarlos para probar recuperacion exacta de informacion entre contextos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion documentada es de correccion funcional: en BF16, el siguiente token greedy coincidio con el append nativo en 2 de 2 pruebas y el guardado/carga de snapshot paso; en las pruebas cache-only se elimino la metadata de tokens del contexto derecho antes de combinar y se registran los recuentos de tokens por prueba en runtime-validation.json.
+Los datos publicados son pruebas de validacion internas, no benchmarks estandar de capacidad del modelo. Se reproducen tal cual:
+
+| Prueba | Backend | Resultado |
+|---|---|---|
+| Coincidencia de siguiente token greedy con append nativo | BF16 | 2 de 2 |
+| Coincidencia de logits nativos de siguiente token | NF4 | 2 de 2 (tambien tras guardar/cargar instantanea) |
+| Coincidencia de logits nativos de siguiente token | GGUF | 2 de 2 (tambien tras guardar/cargar instantanea) |
+| Completaciones greedy nativas con prompts HumanEval/GSM8K divididos | BF16 | 2 de 2 |
+| Puntuacion de tarea con `combine()` | BF16 | 2 de 2 |
+| Puntuacion de tarea con prefill nativo (control) | BF16 | 2 de 2 |
+
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval completo, GSM8K completo) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del checkpoint base de 31B y del backend BF16, que implica pesos en precision completa o media).
-- GPU recomendadas: no disponibles en la informacion proporcionada; el backend documentado es BF16, lo que descarta en la practica GPUs de gama consumer con poca memoria para un modelo de este tamano.
-- Compatibilidad con GPU consumer: no confirmada; BF16 sobre un modelo de 31B excede la VRAM de las tarjetas consumer habituales.
-- Opciones de despliegue: libreria latentport (pip install "latentport[bf16]>=0.4.9"); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita; depende del checkpoint base de 31B y de la cuantizacion elegida. En BF16 el checkpoint completo exige del orden de decenas de GB, por lo que no cabe en GPU de consumo.
+- GPU recomendadas: no especificadas por el autor; la validacion GPU uso el checkpoint GGUF Q4_K_M pineado, adecuado para GPUs con menos VRAM.
+- Cabe en GPU de consumo: la variante GGUF Q4_K_M esta validada y es la opcion practica para GPUs de consumo con VRAM suficiente; BF16 y NF4 requieren hardware de mayor capacidad.
+- Opciones de despliegue: LatentPort 0.4.11 o superior con extras `bf16`, `nf4` o `gguf`; para GGUF se debe indicar `backend="gguf"` y `model_path`, manteniendo juntos todos los shards de un checkpoint dividido.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LPCombine-Gemma-4-31B-it | no disponible (base 31B) | no disponible | Combinacion de estados sobre Gemma 4 31B | Apache-2.0 (pesos base con terminos propios) | Hugging Face, libreria latentport |
-| google/gemma-4-31B-it | no disponible en esta ficha | no disponible | Modelo base generativo | Terminos de Google | Hugging Face |
-| Alternativas de state-combination | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre otros artefactos comparables de combinacion de estados ni de metricas que permitan una comparacion cuantitativa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (combinacion de estados de cache) ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- La operacion reproduce (replay) el contexto derecho; no es una simple concatenacion de caches sin coste.
-- El modo cache-only exige que todos los tokens permanezcan en la primera capa de atencion deslizante; una vez que esa ventana descarta posiciones antiguas, hay que usar tokens retenidos.
-- Ambos estados deben haberse generado con el mismo modelo, pesos, tokenizador, backend y politica de posiciones; cualquier desviacion invalida la combinacion.
-- Requiere LatentPort 0.4.9 o superior y el backend BF16; no se documentan otros backends.
-- La validacion publicada es muy reducida (2 pruebas), insuficiente para garantizar comportamiento en produccion.
-- Los pesos base estan sujetos a los terminos upstream de Google, aunque el artefacto se declare Apache-2.0; conviene revisar las condiciones de uso comercial del checkpoint base.
-- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limites de contexto del modelo subyacente en la ficha del artefacto.
-- El artefacto registra 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni mantenimiento comunitario.
+- La operacion reproduce el contexto derecho; no elimina el coste de replay salvo que se use la captura con `model.live()` para omitir tokens retenidos.
+- Cada activacion almacenada debe mapear a un token unico en el checkpoint activo; si no, la combinacion cache-only falla.
+- Las instantaneas antiguas deben recapturarse para disponer del cache de embeddings introducido en 0.4.11.
+- Se requiere el mismo modelo, pesos, tokenizer, backend y politica de posicion en ambos estados de entrada.
+- Cualquier separador deseado debe insertarse antes de la captura.
+- La validacion publicada es muy reducida (2 ensayos por backend), por lo que no garantiza comportamiento en produccion a gran escala.
+- Riesgo de alucinacion y sesgos: no documentados para este artefacto; se heredan los del checkpoint base Gemma 4 31B.
+- Idiomas soportados: no disponibles en la informacion proporcionada.
+- Licencia: el artefacto es Apache-2.0, pero los pesos base estan sujetos a los terminos upstream de Gemma; verificar compatibilidad para uso comercial.
+- El numero de descargas (23) y likes (0) indica adopcion muy temprana; no hay evidencia de uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/latentport/LPCombine-Gemma-4-31B-it
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Revision del checkpoint base: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
-- Web de LatentPort: https://latentport.com
-- Codigo fuente: https://github.com/LatentPort/latentport
-- Paquete PyPI: https://pypi.org/project/latentport/
+- Revision base pineada: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
+- Checkpoint GGUF Q4_K_M validado: https://huggingface.co/unsloth/gemma-4-31B-it-GGUF/tree/c1ac76e99d5513b141e8adde7288b85c3f9c32ec
+- Web del autor: https://latentport.com
+- Repositorio: https://github.com/LatentPort/latentport
+- PyPI: https://pypi.org/project/latentport/
 - Perfil del autor: https://au.linkedin.com/in/simon-villani

@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Researcher matcher (base-v5llm-synsup-e5) es un modelo de embeddings de frases (bi-encoder) desarrollado por el usuario hackaiprospects para una tarea muy concreta: emparejar el perfil y objetivo de un usuario (buscar colaboracion, supervisor o empleo) con perfiles de investigadores almacenados en una base de datos. El modelo proyecta ambos tipos de texto a un mismo espacio vectorial, de modo que los mejores candidatos se obtienen por similitud de vecinos mas cercanos. Se construye como un fine-tuning del conocido `BAAI/bge-base-en-v1.5`, un transformer BERT de 109 millones de parametros, lo que lo situa en la gama "base" y lo hace ligero para despliegue en CPU o GPU modestas.
+Researcher-matcher-bge-base-v5 es un modelo de embeddings bi-encoder desarrollado por el usuario hackaiprospects, especializado en la tarea de emparejar perfiles de investigadores con consultas de usuarios que buscan colaboración, supervisión o empleo. Se trata de un fine-tuning del modelo BAAI/bge-base-en-v1.5, un transformer BERT de 109 millones de parámetros, sobre el que se ha aplicado un ajuste específico para el dominio de matching académico. El modelo proyecta tanto el perfil del usuario como los perfiles de investigadores almacenados en un mismo espacio vectorial, de forma que las coincidencias más relevantes se obtienen mediante búsqueda de vecinos más cercanos.
 
-La relevancia del modelo es acotada pero clara: no es un modelo generativo de proposito general, sino un componente de recuperacion (retrieval) dentro de un sistema de recomendacion de investigadores. Resuelve el problema de la busqueda semantica entre un texto de consulta libre y fichas estructuradas de investigadores, algo que un modelo generico de embeddings hace peor porque no captura la intencion especifica de "busco supervisor" frente a "busco colaborador". El autor reporta metricas de recall sobre un conjunto de test congelado de 380 eventos reales y 4.823 investigadores.
+La relevancia del modelo radica en su especialización: frente a un modelo de embeddings genérico, este bi-encoder ha sido entrenado con pares reales y negativos duros (hard negatives) para capturar las particularidades del lenguaje académico y las intenciones de búsqueda de colaboradores. El modelo reporta métricas de recall sobre un conjunto de test congelado de 380 eventos reales y 4.823 investigadores, lo que permite evaluar su utilidad en un escenario de producción concreto.
 
-El modelo se publica con muy poca documentacion adicional: sin licencia declarada, sin lista de idiomas y sin resultados de benchmarks estandar. Su interes practico depende de que el usuario reproduzca exactamente el pipeline de renderizado de textos del proyecto original, ya que el modelo fue entrenado con un formato de entrada especifico.
+El modelo tiene un tamaño de repositorio de 1,3 GB, lo que sugiere la presencia de múltiples artefactos además de los pesos del transformer. Su uso está condicionado a un pipeline de preprocesado específico del proyecto original, lo que limita su aplicabilidad directa fuera de ese contexto sin trabajo adicional de integración.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (bi-encoder), fine-tune de BAAI/bge-base-en-v1.5 |
+| Arquitectura | Transformer bi-encoder (BERT base) |
 | Parametros totales | 109.482.240 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base bge-base-en-v1.5 admite 512 tokens; el autor no lo especifica) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantizacion estandar de sentence-transformers/transformers) |
-| Idiomas soportados | No disponibles (el modelo base es principalmente ingles) |
-| Licencia | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo base en inglés) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Dimension de embedding | No disponible (el modelo base bge-base-en-v1.5 produce 768 dimensiones; el autor no lo confirma) |
-| Funcion de similitud | Producto escalar sobre embeddings normalizados (similitud coseno) |
-| Tamano del repo | 0.9 GB |
+| Modelo base | BAAI/bge-base-en-v1.5 |
+| Dimension de embedding | no disponible |
+| Libreria | sentence-transformers |
+| Pipeline | sentence-similarity |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder basado en BERT: codifica por separado el texto del usuario y el texto del investigador, y la puntuacion de afinidad es el producto escalar de sus embeddings normalizados. Esta arquitectura permite precalcular los embeddings de todos los investigadores y hacer busquedas por vecino mas cercano en tiempo de consulta, lo que es eficiente para catalogos de miles de perfiles (el test usa 4.823 investigadores).
+El modelo es un bi-encoder basado en la arquitectura BERT base de BAAI/bge-base-en-v1.5, con 109,5 millones de parámetros. La arquitectura bi-encoder codifica de forma independiente la consulta del usuario y el perfil del investigador, generando embeddings normalizados que se comparan mediante producto escalar (similitud coseno). Esta arquitectura permite precalcular los embeddings de los investigadores y realizar búsquedas eficientes por vecinos más cercanos en producción.
 
-El entrenamiento se realizo sobre 5.846 filas del fichero `train_v5_llm_synsup.jsonl`, durante 5.0 epocas con learning rate 2e-05, usando `CachedMNRL` (Multiple Negatives Ranking Loss con cache) y negativos duros. El nombre del modelo sugiere el uso de supervision sintetica generada por LLM ("llm_synsup") y de la variante de entrenamiento "e5". No se detalla la composicion exacta del dataset ni si hubo etapas adicionales de alineacion.
+El entrenamiento se realizó sobre 5.846 filas del fichero `train_v5_llm_synsup.jsonl`, durante 8 épocas con una tasa de aprendizaje de 2e-05, empleando la función de pérdida CachedMNRL (Multiple Negatives Ranking Loss con caché) con negativos duros. El nombre del modelo sugiere el uso de datos sintéticos de supervisión generados con un LLM (`llm_synsup`), aunque la model card no detalla la composición exacta del dataset ni el proceso de generación. No se menciona el uso de RLHF ni DPO, algo esperable en un modelo de embeddings.
 
-Una innovacion practica relevante es que el modelo no opera sobre texto libre sin procesar: espera que las entradas se rendericen con funciones especificas del proyecto (`embedding/stored_profiles.py::render_stored` para investigadores y `embedding/views.py::render_query` para usuarios). Esto significa que el formato de entrada forma parte del contrato del modelo y debe replicarse para obtener el rendimiento reportado.
+Una innovación destacable es la dependencia de funciones de renderizado específicas del proyecto (`embedding/stored_profiles.py::render_stored` para investigadores y `embedding/views.py::render_query` para usuarios). Esto implica que el modelo espera un formato de entrada concreto y que su uso fuera de ese pipeline requeriría replicar dicho preprocesado.
 
 ## Capacidades
 
-- Generacion de embeddings de frases para similitud semantica y recuperacion (feature-extraction).
-- Emparejamiento usuario-investigador condicionado al objetivo: colaboracion, supervision o empleo.
-- Busqueda por vecino mas cercano sobre catalogos de perfiles precalculados.
-- Discriminacion entre intenciones de busqueda distintas (el modelo distingue el tipo de goal en el texto de consulta).
-- Integracion con `sentence-transformers` y con Text Embeddings Inference (tag `text-embeddings-inference` y `endpoints_compatible`).
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un encoder de recuperacion.
-- Capacidades multilingues: no declaradas; el modelo base esta orientado a ingles.
+- Generación de embeddings de texto para similitud semántica y búsqueda por vecinos más cercanos.
+- Emparejamiento especializado de perfiles de investigadores con consultas de usuarios en tres modalidades: colaboración, supervisión y empleo.
+- Codificación independiente de consulta y documento (bi-encoder), lo que permite precalcular embeddings de investigadores y escalar la búsqueda.
+- Normalización de embeddings integrada para usar producto escalar como medida de similitud.
+- No soporta tool calling ni function calling (es un modelo de embeddings, no generativo).
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües no documentadas; el modelo base es monolingüe en inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Busqueda de supervisor academico: un estudiante describe su area de interes y su objetivo de doctorado; el sistema codifica la consulta y recupera los investigadores mas afines por similitud coseno sobre embeddings precalculados.
-- Recomendacion de colaboradores cientificos: una plataforma de investigacion sugiere coautores potenciales comparando el perfil del usuario con el catalogo de investigadores, usando la metrica recall@15 reportada (0.48 en colaboracion).
-- Matching de ofertas de empleo cientifico: portales de empleo academico o industrial usan el modelo para ordenar candidatos investigadores frente a una descripcion de puesto, con recall@100 de 0.62 en el caso de job.
-- Motor de descubrimiento dentro de un repositorio institucional: indexar fichas de investigadores y permitir busquedas en lenguaje natural sobre ellas, aprovechando la eficiencia del bi-encoder para catalogos de miles de entradas.
-- Filtrado previo en pipelines de recomendacion: usar el modelo como etapa de recuperacion barata (top-100) antes de un re-ranker mas costoso o de una revision humana.
-- Deduplicacion y agrupacion de perfiles: los embeddings permiten detectar investigadores con perfiles muy similares o solapados dentro de una base de datos.
-- Despliegue como endpoint de embeddings: gracias a la compatibilidad con Text Embeddings Inference, puede servirse como microservicio de inferencia para otras aplicaciones internas.
+- Búsqueda de colaboradores académicos: el modelo permite indexar los perfiles de investigadores de una institución y, dada una consulta de un usuario que describe su línea de investigación y objetivos, recuperar los candidatos más afines mediante búsqueda vectorial. Es adecuado porque ha sido entrenado específicamente con pares usuario-investigador y negativos duros del dominio académico.
+- Recomendación de supervisores de tesis: un estudiante describe su área de interés y el modelo recupera investigadores con líneas de supervisión compatibles. La métrica recall@15 de 0,58 en el conjunto de test de supervisión respalda su utilidad para esta tarea.
+- Matching de ofertas de empleo científico: dado un perfil de candidato, el modelo identifica investigadores o grupos que buscan personal. El recall@100 de 0,65 en la modalidad de empleo indica que la recuperación amplia es razonable, aunque requiere re-ranking posterior.
+- Construcción de un motor de recomendación interno para una plataforma de investigación: el modelo puede integrarse como capa de recuperación en un sistema de dos etapas (recuperación con bi-encoder y re-ranking con cross-encoder).
+- Enriquecimiento de directorios de investigadores: agrupar perfiles similares o detectar áreas de especialización mediante clustering sobre los embeddings generados.
+- Prototipado rápido de sistemas de matching académico: al estar disponible en sentence-transformers y ser compatible con text-embeddings-inference, permite desplegar un endpoint de embeddings con relativa facilidad, siempre que se replique el preprocesado de entrada.
 
 ## Benchmarks y rendimiento
 
-El autor publica un test congelado con 380 eventos reales y 4.823 investigadores, midiendo recall@15 y recall@100 por tipo de objetivo:
+Conjunto de test congelado: 380 eventos reales, 4.823 investigadores. Métricas de recall@15 y recall@100 por modalidad:
 
 | Objetivo (n) | recall@15 | recall@100 |
 |---|---|---|
-| Colaboracion (310) | 0.48 | 0.80 |
-| Supervision (36) | 0.61 | 0.83 |
-| Empleo (34) | 0.44 | 0.62 |
+| Colaboración (310) | 0,50 | 0,80 |
+| Supervisión (36) | 0,58 | 0,81 |
+| Empleo (34) | 0,44 | 0,65 |
 
-El propio autor advierte que los valores de rol e indice h almacenados son los actuales, por lo que las puntuaciones historicas del test son algo optimistas. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, MTEB u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB) en la información disponible. La model card advierte que los valores de rol e índice h almacenados son valores actuales, por lo que las puntuaciones históricas del test son algo optimistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,44 GB solo para pesos (109 M de parametros); en fp16 alrededor de 0,22 GB. Con activaciones y overhead de runtime, un entorno de 1-2 GB de VRAM es suficiente.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para lotes moderados.
-- GPU profesionales (A100, H100) no son necesarias; el cuello de botella en produccion sera la busqueda por vecino mas cercano sobre el catalogo, no el encoder.
-- Opciones de despliegue: `sentence-transformers` (referencia del autor), Text Embeddings Inference (tag `text-embeddings-inference`), y servidores de embeddings compatibles con endpoints. No se menciona soporte GGUF ni Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Para catalogos de pocos miles de investigadores, el precalculo de embeddings permite respuestas en milisegundos con un indice vectorial adecuado.
+- VRAM estimada para inferencia: al tratarse de un modelo BERT base de 109 millones de parámetros, los pesos en fp32 ocupan aproximadamente 440 MB; en fp16, unos 220 MB. La VRAM total dependerá del tamaño de lote y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en fp16 con lotes pequeños. Para indexación masiva de investigadores se recomienda una GPU con mayor throughput (A100, H100, RTX 4090, L4).
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, siempre que se ajuste el tamaño de lote.
+- Opciones de despliegue: sentence-transformers (nativo), text-embeddings-inference (el modelo está etiquetado como compatible con endpoints), y potencialmente ONNX o TensorRT previa conversión. No se documenta soporte de llama.cpp ni Ollama, al no ser un modelo generativo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| researcher-matcher-bge-base-v5 | 109 M | no disponible | Matching usuario-investigador | no disponible | Hugging Face (0 descargas) |
-| BAAI/bge-base-en-v1.5 | 109 M | 512 tokens | Embeddings generales en ingles | MIT (segun el modelo base original) | Hugging Face, ampliamente usado |
-| BAAI/bge-small-en-v1.5 | 33 M | 512 tokens | Embeddings generales en ingles | MIT (segun el modelo base original) | Hugging Face |
-| sentence-transformers/all-MiniLM-L6-v2 | 22 M | 256 tokens | Embeddings generales rapidos | Apache 2.0 (segun el modelo original) | Hugging Face |
+| researcher-matcher-bge-base-v5 | 109,5 M | no disponible | Matching académico (colaboración, supervisión, empleo) | no disponible | Hugging Face |
+| BAAI/bge-base-en-v1.5 | 109,5 M | 512 tokens | Embeddings generales en inglés | MIT | Hugging Face |
+| BAAI/bge-large-en-v1.5 | 335 M | 512 tokens | Embeddings generales en inglés | MIT | Hugging Face |
+| intfloat/e5-base-v2 | 109 M | 512 tokens | Embeddings generales en inglés | MIT | Hugging Face |
 
-La comparativa de rendimiento frente a estos modelos no esta disponible: el autor solo reporta recall sobre su propio test congelado, sin comparacion con el modelo base ni con alternativas. La ventaja esperada del fine-tune es la especializacion en la tarea de matching con objetivos, a costa de perder generalidad.
+La comparativa se basa en características conocidas de los modelos alternativos; no se dispone de resultados de benchmarks comparativos directos entre researcher-matcher-bge-base-v5 y los modelos citados en la información proporcionada. El modelo especializado debería superar a los genéricos en la tarea concreta de matching académico, pero no hay datos públicos que lo confirmen más allá del test congelado reportado por el autor.
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona correctamente si las entradas se renderizan con las funciones del proyecto original (`render_stored` y `render_query`); usar texto libre puede degradar mucho el rendimiento.
-- Las metricas del test son algo optimistas segun el propio autor, porque el rol y el indice h almacenados son valores actuales y no historicos.
-- El conjunto de test es pequeno para dos de los objetivos (36 eventos de supervision y 34 de empleo), por lo que esas cifras tienen alta varianza.
-- Licencia no declarada: no hay garantia explicita de uso comercial; conviene contactar con el autor antes de usarlo en produccion.
-- Idiomas no declarados; el modelo base esta orientado a ingles, por lo que el rendimiento en castellano es incierto.
-- Riesgo de sesgo: al entrenar sobre perfiles de investigadores reales y supervision sintetica, puede reproducir sesgos de genero, institucion o disciplina presentes en los datos.
-- No es un modelo generativo: no debe usarse para responder preguntas ni para tareas fuera de la recuperacion semantica.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion externa por parte de la comunidad.
-- La fecha de creacion del repositorio (2026-12-05) es posterior a la fecha actual de referencia habitual; conviene verificar la vigencia del artefacto antes de integrarlo.
+- Sesgos conocidos: no documentados. Al derivar de un modelo entrenado principalmente con texto en inglés, puede heredar sesgos lingüísticos y culturales del corpus original.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero los rankings pueden producir falsos positivos si los perfiles contienen información ambigua o incompleta.
+- Limitaciones de contexto o idioma: la longitud máxima de contexto no está documentada; el modelo base bge-base-en-v1.5 soporta 512 tokens, por lo que es probable que herede esa restricción, aunque no se confirma. Los idiomas soportados no están disponibles; el modelo base es monolingüe en inglés.
+- Dependencia de preprocesado: el modelo requiere que las entradas se rendericen con funciones específicas del proyecto original (`render_stored` y `render_query`). Sin ese preprocesado, el rendimiento puede degradarse significativamente.
+- Restricciones de licencia: la licencia no está disponible, lo que impide confirmar si el uso comercial está permitido. Es un riesgo importante para producción.
+- Caveat del test: la model card advierte que los valores de rol e índice h son actuales, por lo que las métricas históricas son algo optimistas y no reflejan fielmente el rendimiento en un escenario temporal real.
+- Tamaño del conjunto de test: 380 eventos, con solo 36 y 34 muestras en las modalidades de supervisión y empleo, lo que reduce la significancia estadística de esas métricas.
+- Sin soporte generativo: no puede utilizarse para tareas de generación, razonamiento o agentes; su uso está acotado a recuperación y similitud semántica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hackaiprospects/researcher-matcher-bge-base-v5
-- Modelo base: https://huggingface.co/BAAI/bge-base-en-v1.5
-- Libreria sentence-transformers: https://www.sbert.net/
+- Modelo base BAAI/bge-base-en-v1.5: https://huggingface.co/BAAI/bge-base-en-v1.5
+- Librería sentence-transformers: https://www.sbert.net/
 - Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MOTOR-TALK - Europas größte Auto- und Motor-Community!",
-      "url": "https://www.motor-talk.de/",
-      "snippet": "Europas größte Auto- und Motor Community! DAS Forum für technische Probleme, Tuning und Fragen zum Auto oder Motorrad."
-    },
-    {
-      "title": "agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp5-nb21iid16 ...",
-      "url": "https://huggingface.co/agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp5-nb21iid16",
-      "snippet": "Instructions to use agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp5-nb21iid16 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Versicherungswechsel Huk-Coburg/Huk24 Kilometerangabe?",
-      "url": "https://www.motor-talk.de/forum/versicherungswechsel-huk-coburg-huk24-kilometerangabe-t1923154.html",
-      "snippet": "Aug 1, 2008 · Hi Zur Zeit habe ich meinen Golf4 bei der Huk-Coburg versichert, werde aber evtl. in den nächsten Monaten auf die …"
-    },
-    {
-      "title": "agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp5-nb21groot16 ...",
-      "url": "https://huggingface.co/agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp5-nb21groot16",
-      "snippet": "Instructions to use agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp5-nb21groot16 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Rechtlich abgesichert bei Online-Betrug – das gilt es zu beachten",
-      "url": "https://www.humboldt-forum-recht.de/rechtlich-abgesichert-bei-online-betrug-das-gilt-es-zu-beachten/",
-      "snippet": "Oct 11, 2023 · Bei Online-Betrug drohen finanzielle Verluste. So erkennen Sie unseriöse Shops, prüfen Trust-Siegel und sichern sich …"
-    }
-  ]
+  "sources": []
 }

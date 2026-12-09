@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "uctnlp/omniASR-CTC-300m-Zulu-AUG-ANV-with-ENG",
+  "slug": "uctnlp-omniasr-ctc-300m-zulu-aug-anv-with-eng",
+  "author": "uctnlp",
+  "url": "https://huggingface.co/uctnlp/omniASR-CTC-300m-Zulu-AUG-ANV-with-ENG",
+  "created_at": "2026-12-09T14:40:09.000Z",
+  "updated_at": "2026-12-09T14:40:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "speech",
+    "audio",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 325983920,
+  "parameters_human": "326.0M",
+  "storage_bytes": 1304079833,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "New Scottish SAS contracts - British Medical Association",
+      "url": "https://www.bma.org.uk/pay-and-contracts/contracts/sas-doctor-contract/new-scottish-sas-contracts",
+      "snippet": "Apr 29, 2025 · These negotiations concluded with MSG presenting a ‘full and final’ offer on a contract package which comprised a …Read more"
+    },
+    {
+      "title": "New contract offer for SAS Doctors and Dentists in Scotland",
+      "url": "https://www.bma.org.uk/media/6339/sas-contract-offer-detailed-summary-28-october-2022.pdf",
+      "snippet": "These negotiations have now concluded with MSG presenting a ‘full and final’ offer on a contract package which comprises a revised …Read more"
+    }
+  ]
+}

@@ -2,84 +2,93 @@
 
 ## Resumen
 
-SimpleFold es un modelo generativo de plegamiento de proteínas desarrollado originalmente por Apple y publicado en Hugging Face por el grupo OneScience. Su objetivo es predecir la estructura tridimensional de una proteína a partir de su secuencia de aminoácidos en formato FASTA, generando salidas en formato mmCIF o PDB. A diferencia de otros predictores basados en arquitecturas tipo transformer con entrenamiento autoregresivo, SimpleFold emplea capas Transformer estándar combinadas con un objetivo de *flow matching*, una técnica de modelado generativo que permite muestrear estructuras de forma continua y eficiente.
+SimpleFold es un modelo generativo de plegamiento de proteinas publicado por Apple y redistribuido en Hugging Face por OneScience-Group. Su funcion es predecir la estructura tridimensional de una proteina a partir de su secuencia en formato FASTA, devolviendo la conformacion resultante en mmCIF o PDB. Resuelve el problema clasico de prediccion de estructura proteica, un ambito dominado por AlphaFold y Boltz, pero lo hace con una propuesta arquitectonica mas sencilla.
 
-El paquete publicado incluye dos tamaños de checkpoint (SimpleFold-1B y SimpleFold-100M), además de pesos auxiliares para pLDDT (predicción de confianza por residuo), archivos CCD (Chemical Component Dictionary), pesos de Boltz y una copia local de ESM-2 3B para representaciones de secuencia. El repositorio está organizado para permitir inferencia offline, entrenamiento desde cero y fine-tuning, con scripts preparados para entornos NVIDIA GPU y Hygon DCU. Su licencia MIT facilita su uso comercial y académico, y su relevancia actual radica en ofrecer una alternativa abierta y entrenable para la predicción de estructura de proteínas, un campo dominado por sistemas propietarios o con restricciones de uso.
+A diferencia de aproximaciones con modulos especializados de atencion sobre pares de residuos, SimpleFold emplea capas Transformer estandar combinadas con un objetivo de flow matching, lo que simplifica el diseno y el entrenamiento. El paquete incluye dos checkpoints (SimpleFold-1B y SimpleFold-100M), pesos pLDDT, ficheros auxiliares CCD, pesos auxiliares de Boltz y pesos locales de ESM-2 3B, de modo que la inferencia puede ejecutarse de forma completamente offline.
+
+La relevancia actual del modelo radica en su licencia MIT y en la disponibilidad de scripts de entrenamiento, ajuste fino y validacion de pipelines, algo poco habitual en modelos de estructura proteica de esta escala. El repositorio ocupa 37 GB e incluye todo el material necesario para reproducir la inferencia sin dependencias externas de descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer estándar con objetivo de *flow matching* |
-| Parametros totales | Dos variantes: SimpleFold-1B (aprox. 1.000 millones) y SimpleFold-100M (aprox. 100 millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No especificado (los pesos se distribuyen como checkpoints de PyTorch) |
-| Idiomas soportados | en, zh (etiquetas de metadatos; el modelo opera sobre secuencias de proteínas, no texto natural) |
+| Arquitectura | Transformer estandar con objetivo de flow matching |
+| Parametros totales | Dos variantes: SimpleFold-1B (1000 M) y SimpleFold-100M (100 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende de la longitud de la secuencia FASTA de entrada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | en, zh (documentacion y model card) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoints de PyTorch (`.ckpt`), con pesos auxiliares en el directorio `weight/` |
+| Formato de pesos | Checkpoints PyTorch (.ckpt) en el directorio `weights/`; salidas en mmCIF y PDB |
 
 ## Arquitectura y entrenamiento
 
-SimpleFold se basa en capas Transformer estándar y utiliza un objetivo de *flow matching* para modelar la distribución de estructuras proteicas. En lugar de predecir directamente las coordenadas atómicas, el modelo aprende un flujo continuo que transforma ruido gaussiano en estructuras 3D válidas, condicionado por la secuencia de entrada. Este enfoque permite generar múltiples conformaciones muestreadas, lo que resulta útil para estudiar el paisaje conformacional de una proteína.
+SimpleFold se construye sobre capas Transformer estandar y se entrena con un objetivo de flow matching, un paradigma generativo que aprende un campo de velocidades que transporta una distribucion simple (por ejemplo, ruido gaussiano) hacia la distribucion de estructuras proteicas reales. La prediccion se realiza condicionada por la secuencia FASTA de entrada, y el muestreo se controla mediante parametros como `--num_steps` (pasos de integracion) y `--tau` (temperatura del sampler), junto con `--nsample_per_protein` para generar varias conformaciones por proteina.
 
-Los detalles exactos del entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no se especifican en la información disponible. Sin embargo, el repositorio incluye scripts de procesamiento de datos (`process_data.py` y `tokenize_data.py`) que aceptan archivos mmCIF como entrada, lo que sugiere un pipeline basado en estructuras experimentales del PDB. También se proporcionan pesos de ESM-2 3B, probablemente utilizados para extraer representaciones de secuencia que se incorporan como características auxiliares. La inclusión de pesos de pLDDT y CCD indica que el modelo también produce estimaciones de confianza por residuo y maneja la química de ligandos o modificaciones.
+El paquete integra pesos auxiliares que complementan el modelo principal: pesos pLDDT para estimar la confianza por residuo, ficheros CCD (Chemical Component Dictionary) para el tratamiento de componentes quimicos, pesos auxiliares de Boltz y pesos locales de ESM-2 3B, presumiblemente usados como codificador de secuencia o para caracteristicas auxiliares. No se especifica en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO (no aplicables en este dominio). El repositorio incluye scripts de procesamiento (`process_data.py`), tokenizacion (`tokenize_data.py`) y entrenamiento (`train.py`, `train_fsdp.py`), lo que permite validar y reproducir el pipeline.
 
 ## Capacidades
 
-- Predicción de estructura de proteínas a partir de secuencias FASTA, generando salidas en formato mmCIF o PDB.
-- Inferencia local offline: todos los pesos y ejemplos necesarios están incluidos en el repositorio, permitiendo ejecutar los scripts sin conexión.
-- Entrenamiento desde cero y fine-tuning: soporta la validación de pipelines de entrenamiento tras preparar datos tokenizados según los archivos de configuración en `config/data/*.yaml`.
-- Reanudación de entrenamiento y fine-tuning mediante checkpoints (ejemplo: `train.py load_ckpt_path=weight/simplefold_100M.ckpt`).
-- Soporte para entornos con GPU NVIDIA y DCU de Hygon, con instrucciones específicas para cada plataforma.
-- Incluye pesos auxiliares para pLDDT (confianza por residuo), CCD (diccionario químico) y ESM-2 3B (representaciones de secuencia), lo que amplía su utilidad en tareas de biología estructural.
+- Prediccion de estructura proteica tridimensional a partir de secuencias FASTA, con salida en mmCIF o PDB.
+- Generacion de multiples conformaciones por proteina mediante el parametro `nsample_per_protein`.
+- Estimacion de confianza por residuo mediante pesos pLDDT integrados.
+- Inferencia local completamente offline, sin dependencias de descarga externa una vez descargado el paquete.
+- Soporte de entrenamiento y ajuste fino con checkpoints de partida (`load_ckpt_path`).
+- Entrenamiento distribuido mediante FSDP (`train_fsdp.py`).
+- Procesamiento de datos estructurales mmCIF y tokenizacion integrados en el paquete.
+- Soporte de aceleracion en GPU NVIDIA y en DCU Hygon (con DTK 25.04.2 o superior).
+- Ejecucion en CPU para comprobaciones de conectividad (rendimiento reducido).
 
 ## Casos de uso
 
-- Predicción de estructura de proteínas en investigación académica: un investigador puede pasar una secuencia FASTA de una proteína desconocida y obtener un modelo 3D en formato PDB o mmCIF para su posterior análisis, sin depender de servicios externos.
-- Validación de pipelines de entrenamiento en entornos de laboratorio: los scripts de entrenamiento y fine-tuning permiten probar la reproducibilidad del modelo con datos propios, útil para grupos que desarrollan nuevas variantes o estudian el efecto de mutaciones.
-- Inferencia offline en entornos con conectividad restringida: al incluir todos los pesos y ejemplos en el repositorio, SimpleFold puede ejecutarse en clústeres aislados o en instalaciones con políticas de seguridad estrictas.
-- Generación de múltiples conformaciones para estudios de dinámica: gracias al objetivo de *flow matching*, el modelo puede muestrear varias estructuras plausibles para una misma secuencia, lo que ayuda a explorar la flexibilidad conformacional de proteínas.
-- Integración en flujos de trabajo de diseño de proteínas: los investigadores pueden combinar SimpleFold con herramientas de diseño racional para evaluar la estabilidad o la función de variantes diseñadas, usando las predicciones como criterio de filtrado.
-- Formación y evaluación de modelos en entornos educativos: al ser un modelo abierto con licencia MIT, puede utilizarse en cursos de bioinformática para enseñar conceptos de predicción de estructura y modelado generativo.
+- Prediccion de estructura para proteinas de interes en investigacion academica: dado un FASTA de una proteina diana, el modelo genera su estructura en mmCIF o PDB con confianza pLDDT por residuo, util para analisis estructural preliminar antes de cristalografia o cryo-EM.
+- Pipeline de anotacion estructural a gran escala: procesando lotes de secuencias con SimpleFold-100M para obtener estructuras aproximadas rapidas, y reservando SimpleFold-1B para los casos que requieran mayor fidelidad.
+- Validacion de modelos de plegamiento en entornos offline o con requisitos de privacidad: al incluir todos los pesos (incluido ESM-2 3B) en el repositorio, puede desplegarse en clusters aislados sin acceso a internet.
+- Ajuste fino sobre familias proteicas especificas: partiendo del checkpoint `simplefold_100M.ckpt` y usando `train.py` con datos tokenizados, se puede especializar el modelo en un dominio concreto (por ejemplo, enzimas de una familia).
+- Generacion de ensembles conformacionales: con `nsample_per_protein` mayor que uno se obtienen varias estructuras por secuencia, utiles para estudiar flexibilidad y estados alternativos.
+- Integracion en flujos de descubrimiento de farmacos: las estructuras predichas pueden alimentar etapas posteriores de docking o analisis de sitios de union, aprovechando la salida estandar PDB/mmCIF.
+- Despliegue en infraestructura Hygon DCU: el soporte explicito de DCU con DTK permite ejecutar el modelo en clusters nacionales que no dispongan de GPUs NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan métricas como TM-score, RMSD o comparaciones con AlphaFold, ESMFold u otros predictores en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU NVIDIA o una DCU de Hygon para ejecutar inferencia de forma eficiente.
-- Una CPU puede utilizarse para comprobaciones básicas de conectividad, pero la ejecución será lenta.
-- Para usuarios de DCU, se requiere instalar DTK (versión 25.04.2 o posterior, o una versión recomendada por OneScience).
-- No se especifica la VRAM mínima necesaria. Dado que el modelo más grande tiene aproximadamente 1.000 millones de parámetros y se incluye ESM-2 3B como peso auxiliar, se estima que se necesitan al menos 8 GB de VRAM para la variante de 1B en precisión FP16, y más si se utilizan los pesos de ESM-2. Sin embargo, esta estimación no está confirmada por la documentación oficial.
-- Opciones de despliegue: el repositorio proporciona scripts Python para inferencia y entrenamiento, con soporte para PyTorch y FSDP (entrenamiento distribuido). No se mencionan integraciones con vLLM, llama.cpp u otros motores de inferencia optimizados, ya que el modelo no es un LLM de texto.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, el checkpoint de 1B parametros en precision completa requiere del orden de varios GB, y el paquete completo (incluido ESM-2 3B y pesos auxiliares) ocupa 37 GB en disco.
+- GPU recomendadas: se indica GPU NVIDIA o DCU Hygon; no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el modelo de 100M es el candidato mas viable para GPUs de consumo, mientras que el de 1B y ESM-2 3B probablemente requieran GPUs de mayor capacidad.
+- Opciones de despliegue: scripts propios del repositorio (`scripts/run_inference.py`), backend `torch`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles; el numero de pasos de muestreo (`--num_steps`) y el tamano del modelo influyen directamente en el tiempo de inferencia.
+- Requisitos de software: Python 3.11, paquete `onescience[bio]`, y para DCU Hygon, DTK 25.04.2 o superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SimpleFold | Transformer + flow matching | 100M y 1B | No disponible | MIT | Hugging Face (OneScience-Group) |
-| AlphaFold2 | Evoformer + estructura | ~93M (sin contar ESM) | No aplica | Apache 2.0 (código), pesos con restricciones | DeepMind / GitHub |
-| ESMFold | Transformer autoregresivo (ESM-2) | ~650M (ESM-2) | No aplica | MIT (ESM-2), pesos con restricciones | Meta AI / Hugging Face |
+| SimpleFold | 100M / 1B | No disponible | Transformer + flow matching | MIT | Hugging Face (OneScience-Group) |
+| AlphaFold 2 | No disponible | No disponible | Evoformer + estructura module | No comercial (pesos) | GitHub DeepMind |
+| AlphaFold 3 | No disponible | No disponible | Diffusion module sobre pares | No comercial | Servidor DeepMind |
+| Boltz-1 / Boltz-2 | No disponible | No disponible | Pairformer + diffusion | MIT (Boltz-1) | GitHub / Hugging Face |
 
-La comparación es limitada porque no se dispone de métricas de rendimiento de SimpleFold. A diferencia de AlphaFold2, que utiliza una arquitectura especializada (Evoformer) y un pipeline de múltiples módulos, SimpleFold opta por un enfoque más simple basado en Transformer estándar y *flow matching*. ESMFold, por su parte, se basa en un modelo de lenguaje de proteínas preentrenado y genera estructuras de forma directa, sin necesidad de MSA (alineamiento múltiple de secuencias). SimpleFold podría ofrecer ventajas en términos de simplicidad y facilidad de entrenamiento, pero su rendimiento relativo sigue sin documentarse.
+La comparativa se limita a categorias y licencias, ya que no se dispone de datos de rendimiento de SimpleFold en la informacion proporcionada. Su principal diferenciador frente a AlphaFold es la licencia MIT y la inclusion de scripts de entrenamiento y ajuste fino.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks, por lo que se desconoce su precisión comparativa frente a AlphaFold2, ESMFold u otros predictores establecidos.
-- La información disponible no detalla posibles sesgos en los datos de entrenamiento ni riesgos de alucinación estructural (predicciones incorrectas con alta confianza). Es recomendable validar las estructuras generadas con métodos experimentales o herramientas de evaluación como pLDDT.
-- El modelo está pensado para secuencias de proteínas; no se menciona soporte para ácidos nucleicos, ligandos o modificaciones postraduccionales complejas (aunque la inclusión de CCD sugiere cierto manejo de química).
-- La documentación está en inglés y chino, y el soporte técnico se canaliza a través de OneScience, lo que podría limitar su accesibilidad para otros idiomas.
-- Aunque la licencia es MIT, los pesos auxiliares (ESM-2 3B, Boltz) pueden tener licencias o restricciones adicionales; es necesario revisar cada componente antes de un uso comercial.
-- El repositorio no incluye un dataset de entrenamiento; los usuarios deben preparar sus propios datos en formato mmCIF y tokenizarlos, lo que requiere un pipeline adicional.
-- No se proporcionan instrucciones claras sobre cómo manejar secuencias muy largas o proteínas multiméricas; la longitud de contexto no está especificada.
+- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no es posible evaluar su precision frente a AlphaFold o Boltz sin pruebas propias.
+- El repositorio no incluye un dataset de entrenamiento; para reentrenar o ajustar fino es necesario preparar datos mmCIF y tokenizarlos con los scripts proporcionados.
+- La model card esta mayoritariamente en ingles y chino; no hay documentacion oficial en castellano.
+- El modelo esta pensado para proteinas; no se documenta soporte para acidos nucleicos, ligandos complejos ni modificaciones postraduccionales mas alla de lo que cubran los ficheros CCD.
+- El rendimiento en CPU es bajo y solo apto para comprobaciones de conectividad.
+- Aunque la licencia es MIT, se recomienda citar el paper original de SimpleFold y los materiales de OneScience en uso cientifico.
+- Riesgo de alucinacion estructural: como modelo generativo, puede producir conformaciones plausibles pero incorrectas; debe validarse con pLDDT y, cuando sea posible, con datos experimentales.
+- No se documentan sesgos especificos, pero al ser un modelo entrenado sobre PDB puede heredar el sesgo hacia proteinas bien representadas en la base de datos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/SimpleFold
-- Repositorio principal de OneScience (GitHub): https://github.com/onescience-ai/OneScience
-- Repositorio de habilidades OneScience (GitHub): https://github.com/onescience-ai/oneskills
-- Repositorio principal de OneScience (Gitee): https://gitee.com/onescience-ai/onescience
-- Repositorio de habilidades OneScience (Gitee): https://gitee.com/onescience-ai/oneskills
-- Entorno online OneCode (enlace de demostración): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Hugging Face: https://huggingface.co/OneScience-Group/SimpleFold
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno online OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

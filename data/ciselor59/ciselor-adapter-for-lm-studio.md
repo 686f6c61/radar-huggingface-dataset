@@ -2,91 +2,85 @@
 
 ## Resumen
 
-Ciselor Adapter for LM Studio es un adaptador propietario desarrollado por el usuario independiente ciselor59 que permite cargar y ejecutar en LM Studio los modelos de la familia Olala v1.0 mini 7A1B, publicados por OVHcloud. LM Studio no puede abrir directamente los ficheros de formato Olala (a fecha de diciembre de 2026), y este adaptador actúa como puente: LM Studio se usa como interfaz de chat, mientras que el motor Ciselor realiza la inferencia en el equipo local. El repositorio no contiene pesos de modelo, sino un paquete de software (`Ciselor_Adapter.zip`) con lanzadores para Windows y Linux.
+Ciselor Adapter for LM Studio es una herramienta de integración, no un modelo de lenguaje en sentido estricto. Desarrollada por el usuario independiente ciselor59, su función es permitir que las aplicaciones LM Studio y Ollama puedan cargar y ejecutar los modelos de la familia Olala (desarrollados por OVHcloud), que de otro modo no son compatibles con estas herramientas de inferencia local. El repositorio actúa como puente entre el motor de cómputo propietario de Ciselor y las interfaces de usuario de LM Studio y Ollama.
 
-El modelo subyacente, Olala v1.0 mini 7A1B, se distribuye en varios ficheros GGUF (desde 3,7 GB en cuantización reducida hasta 13,6 GB en bf16), lo que sugiere una arquitectura de tipo mezcla de expertos con aproximadamente 7.000 millones de parámetros totales y 1.000 millones activos, aunque esta interpretación se deduce del nombre y no está confirmada en la información disponible. El adaptador en sí no aporta capacidades nuevas al modelo: su función es exclusivamente de interoperabilidad.
+El proyecto se apoya en el modelo Olala v1.0 mini 7A1B, un modelo de OVHcloud con arquitectura presumiblemente MoE (la nomenclatura "7A1B" sugiere 7.000 millones de parámetros totales y 1.000 millones activos, aunque no se confirma en la información disponible). Ciselor Adapter distribuye los pesos en formato GGUF en varias cuantizaciones, desde 3,7 GB hasta 13,6 GB en bf16, y ofrece un lanzador que descarga, verifica y ejecuta el modelo seleccionado en el equipo del usuario.
 
-La relevancia de este repositorio es limitada y muy específica: solo interesa a quienes quieran probar los modelos Olala dentro de LM Studio en Windows o Linux, aceptando una licencia comercial propietaria y las restricciones de una integración en fase beta. No hay métricas de rendimiento publicadas, el repositorio tiene 0 descargas y 0 likes, y el soporte de plataformas excluye macOS.
+La relevancia del proyecto es limitada pero concreta: cubre un nicho de compatibilidad para usuarios que quieren ejecutar modelos Olala en LM Studio u Ollama sin disponer de soporte nativo. El repositorio tiene 34 descargas, 0 likes y un tamaño de 0,0 GB (los pesos se alojan en repositorios separados). La licencia es propietaria (Ciselor Commercial Licence v1.1) y el software solo está disponible para Windows y Linux, sin versión para macOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de interoperabilidad (no es un modelo); el modelo subyacente Olala v1.0 mini 7A1B usa una arquitectura no detallada en la informacion disponible (el nombre "7A1B" sugiere MoE con ~7B totales y ~1B activos, sin confirmar) |
-| Parametros totales | No disponible para el adaptador; para Olala v1.0 mini 7A1B, aproximadamente 7B segun el nombre (no confirmado) |
-| Parametros activos | No disponible (posiblemente ~1B segun el nombre "7A1B", sin confirmar) |
+| Arquitectura | No disponible (adaptador de integración; el modelo subyacente Olala v1.0 mini 7A1B es de OVHcloud) |
+| Parametros totales | No disponible (la nomenclatura "7A1B" sugiere 7.000 millones totales, sin confirmar) |
+| Parametros activos | No disponible (posible MoE según nomenclatura, sin confirmar) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El adaptador soporta ficheros Olala en versiones 3.7G, Q5_K_M, q5_k_m, q6_k, q8_0 y bf16 |
+| Tipos de cuantizacion | GGUF: Q5_K_M (6,0 GB), Q6_K (6,3 GB), Q8_0 (6,9 GB), bf16 (13,6 GB), y una variante de 3,7 GB sin cuantización especificada |
 | Idiomas soportados | No disponible |
-| Licencia | Licence commerciale Ciselor v1.1 (propietaria); los modelos Olala son de OVHcloud con su propia licencia |
-| Formato de pesos | El adaptador se distribuye como ZIP con binarios; los modelos Olala se distribuyen en GGUF (y formato propietario Olala) |
+| Licencia | Ciselor Commercial Licence v1.1 (propietaria); el modelo Olala subyacente es de OVHcloud |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no es un modelo de lenguaje ni ha sido entrenado: es una capa de software que traduce entre la interfaz de extensiones de LM Studio y el motor de inferencia Ciselor, que ejecuta los ficheros Olala en local. Segun la model card, Ciselor puede calcular en la tarjeta gráfica a través de Vulkan, y el adaptador separa el modo "thinking" del modelo de la respuesta final en la interfaz de chat. No se proporcionan detalles sobre la arquitectura interna del motor Ciselor ni sobre cómo interpreta los pesos Olala.
+La información disponible no describe la arquitectura interna del modelo Olala v1.0 mini 7A1B. La nomenclatura "7A1B" es consistente con un diseño de mezcla de expertos (MoE) con aproximadamente 7.000 millones de parámetros totales y 1.000 millones activos por token, pero este dato no se confirma en la model card. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-Respecto al modelo subyacente, Olala v1.0 mini 7A1B es desarrollado por OVHcloud y, segun la model card, "piensa antes de responder" (modo de razonamiento con etiquetas think). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El adaptador requiere LM Studio (no LM Studio Bionic) y está probado en Windows 10/11 de 64 bits y Linux de 64 bits reciente; no hay versión para macOS.
+Respecto a Ciselor Adapter, se trata de una capa de software propietario que actúa como intermediario entre LM Studio u Ollama y el motor de cómputo de Ciselor. El adaptador puede ejecutar el modelo en GPU mediante Vulkan o en CPU (el archivo bf16 se probó en procesador). Incluye descarga automática y verificación de integridad de los pesos, y expone el modelo en Ollama bajo el identificador `ciselor/olala`. La model card indica que el modelo "piensa antes de responder", lo que sugiere la presencia de etiquetas think en la salida, separadas de la respuesta final en la interfaz.
 
 ## Capacidades
 
-- Ejecución de modelos Olala v1.0 mini 7A1B dentro de LM Studio mediante el motor Ciselor.
-- Modo de razonamiento: el modelo genera un bloque de pensamiento separado de la respuesta final, que la interfaz muestra plegado.
-- Aceleración por GPU a través de Vulkan en el motor Ciselor.
-- Selección de modelo entre varias versiones y cuantizaciones (3.7G, Q5_K_M, q5_k_m, q6_k, q8_0, bf16).
-- Descarga y verificación automática del modelo si no está presente en el equipo.
-- Solo texto: no hay soporte de herramientas, function calling, ficheros adjuntos, visión ni audio.
-- No se documentan capacidades multilingües específicas del modelo subyacente.
+- Generación de texto conversacional multi-turno a través de LM Studio y Ollama.
+- Modo de razonamiento previo a la respuesta (etiquetas think), con la traza de pensamiento separada de la respuesta final en la interfaz.
+- Soporte de conversaciones con varias preguntas y regeneración de respuestas.
+- Ejecución local en GPU mediante Vulkan o en CPU.
+- Descarga y verificación automática de los pesos del modelo.
+- Integración con aplicaciones de terceros que consumen la API de Ollama mediante el identificador `ciselor/olala`.
+- No soporta tool calling, function calling, agentes, visión, audio ni archivos adjuntos (la model card indica explícitamente "Text only: no tools, no attached files").
 
 ## Casos de uso
 
-- Evaluación local de los modelos Olala en LM Studio: un desarrollador que quiera comparar las distintas cuantizaciones (3.7G, Q5_K_M, q8_0, bf16) puede lanzarlas desde el mismo adaptador y medir calidad y velocidad en su propio hardware.
-- Pruebas de razonamiento con modo thinking: útil para experimentar con la separación entre cadena de pensamiento y respuesta en una interfaz de chat, sin necesidad de escribir código de integración.
-- Despliegue en estaciones de trabajo Windows sin soporte nativo de Olala: equipos con GPU de consumo y LM Studio ya instalado pueden ejecutar el modelo sin migrar a otro stack.
-- Prototipado rápido de asistentes de texto: al ser solo texto y sin herramientas, encaja en demos de chat multi-turno y generación de texto donde no se requiere function calling.
-- Formación y divulgación: permite mostrar en un entorno gráfico cómo funciona un modelo con modo de razonamiento y cómo varía la huella de memoria según la cuantización.
-- Validación en Linux de servidores ligeros: el lanzador `start_ciselor_adapter.sh` permite probar el motor Ciselor en Linux de 64 bits, aunque la integración con LM Studio en Linux no estaba verificada en el momento de la publicación.
+- Evaluación local de modelos Olala: un desarrollador que quiera probar el modelo Olala v1.0 mini 7A1B en su equipo sin depender de infraestructura en la nube puede usar Ciselor Adapter para cargarlo en LM Studio y conversar con él de forma inmediata.
+- Uso de Olala desde aplicaciones compatibles con Ollama: cualquier herramienta que hable con la API de Ollama puede consumir `ciselor/olala` tras ejecutar el script de conexión, lo que permite integrar el modelo en flujos existentes sin modificar el código de la aplicación.
+- Prototipado de asistentes conversacionales en local: gracias al modo de razonamiento con etiquetas think, es adecuado para experimentar con respuestas razonadas en un entorno de escritorio, con la traza de pensamiento visible por separado.
+- Pruebas de privacidad en inferencia local: dado que los chats no salen del equipo, sirve para escenarios donde no se permite enviar datos a servicios externos, como borradores de documentos internos o consultas sobre información sensible.
+- Experimentación con cuantizaciones GGUF: el adaptador permite comparar el mismo modelo en Q5_K_M, Q6_K, Q8_0 y bf16, útil para medir el equilibrio entre calidad y consumo de memoria en un equipo concreto.
+- Formación y demos técnicas: para talleres o demostraciones sobre ejecución local de LLM en Windows o Linux, el flujo de tres pasos (descargar, lanzar, chatear) simplifica la puesta en marcha frente a configuraciones manuales de llama.cpp o vLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la velocidad en LM Studio no se ha medido todavía.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la velocidad en LM Studio y Ollama "has not been measured yet" (no se ha medido todavía).
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantización elegida. La versión 3.7G requiere aproximadamente 4 GB; Q5_K_M y q5_k_m, unos 6-7 GB; q8_0, unos 7-8 GB; bf16, unos 14 GB o más, además del overhead del motor y del contexto.
-- GPU recomendadas: no especificadas. El motor usa Vulkan, por lo que debería funcionar con GPU AMD, Intel y NVIDIA compatibles con Vulkan; no se confirma soporte CUDA nativo.
-- GPU de consumo: las cuantizaciones de 3,7 GB y 6 GB son aptas para tarjetas con 8 GB de VRAM; bf16 requiere GPU de gama alta o profesional.
-- Sistemas operativos: Windows 10/11 de 64 bits y Linux de 64 bits reciente (Intel o AMD). Sin soporte para macOS.
-- Opciones de despliegue: LM Studio con la extensión `ciselor/ciselor-adapter`; el motor Ciselor se lanza aparte con los scripts incluidos. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; no se han medido.
+- VRAM estimada: no disponible de forma oficial. Como referencia por tamaño de archivo: la variante de 3,7 GB requiere al menos unos 4-5 GB de memoria libre; Q5_K_M (6,0 GB) unos 6-7 GB; Q8_0 (6,9 GB) unos 7-8 GB; bf16 (13,6 GB) unos 14-15 GB o ejecución en CPU.
+- GPU recomendadas: no especificadas. El adaptador usa Vulkan para cómputo en GPU, lo que amplía la compatibilidad a tarjetas AMD e Intel además de NVIDIA, aunque no se detallan modelos concretos.
+- Cabe en GPU de consumo: probablemente sí para las cuantizaciones de 3,7 GB a Q8_0 en tarjetas con 8 GB o más de VRAM; el archivo bf16 se probó en CPU según la model card.
+- Opciones de despliegue: LM Studio (versión estándar, no Bionic) y Ollama, ambas a través del adaptador Ciselor. No se menciona soporte para vLLM, llama.cpp directo ni TGI.
+- Latencia y throughput: no medidos según la model card.
+- Sistema operativo: Windows 10/11 de 64 bits o Linux de 64 bits reciente (Intel o AMD). No hay versión para macOS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Integracion en LM Studio |
-|---|---|---|---|---|---|
-| Ciselor Adapter + Olala v1.0 mini 7A1B | Adaptador propietario + modelo OVHcloud | ~7B totales (segun nombre, no confirmado) | No disponible | Propietaria (Ciselor) + licencia OVHcloud | Si, via extension beta |
-| llama.cpp / GGUF estandar | Runtime open source | Depende del modelo | Depende del modelo | MIT | Si, nativa |
-| Ollama | Runtime open source | Depende del modelo | Depende del modelo | MIT | Parcial (via API) |
-
-No se dispone de datos de rendimiento del adaptador ni del modelo Olala que permitan una comparación cuantitativa con alternativas. La comparación se limita a aspectos de licencia e integración.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría, y el objeto del repositorio es un adaptador de compatibilidad más que un modelo con benchmarks propios. El modelo subyacente (Olala v1.0 mini 7A1B de OVHcloud) podría compararse con otros modelos de ~7B en formato GGUF, pero no se dispone de datos de rendimiento para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El adaptador es software propietario bajo la Licence commerciale Ciselor v1.1; el uso comercial está sujeto a los términos de esa licencia, cuyo texto autoritativo está en francés.
-- No hay versión para macOS.
-- Solo texto: sin herramientas, function calling, ficheros adjuntos, visión ni audio.
-- La integración con LM Studio se apoya en una función de extensiones que LM Studio aún marca como beta, por lo que puede romperse con actualizaciones de LM Studio.
-- En Linux, el lanzador y el motor se probaron por separado con un modelo real, pero no conjuntamente con LM Studio; el soporte en Linux es, por tanto, parcialmente verificado.
-- La velocidad de inferencia en LM Studio no se ha medido; no hay datos de latencia ni throughput.
-- El modo thinking consume parte del límite de "Maximum answer length" (3000 por defecto), lo que puede truncar respuestas si no se ajusta.
-- Windows puede mostrar el aviso "Windows protected your PC" al ejecutar el lanzador; requiere confirmación manual del usuario.
-- El repositorio no contiene pesos de modelo; los modelos Olala se descargan por separado y están sujetos a su propia licencia de OVHcloud.
-- No hay información sobre sesgos, riesgo de alucinación ni cobertura idiomática del modelo subyacente; deben evaluarse empíricamente antes de cualquier uso en producción.
-- El repositorio tiene 0 descargas y 0 likes, sin historial de uso que permita valorar su fiabilidad.
+- Solo texto: no soporta herramientas, function calling ni archivos adjuntos.
+- Solo Windows y Linux; no hay versión para macOS.
+- Requiere tener instalada la aplicación LM Studio incluso para usar Ollama.
+- Las extensiones de LM Studio son una función beta, lo que introduce riesgo de inestabilidad.
+- El adaptador es software propietario bajo Ciselor Commercial Licence v1.1; es necesario revisar los términos (en francés, versión autoritativa) antes de cualquier uso comercial.
+- El modelo Olala puede afirmar hechos incorrectos; la propia model card recomienda verificar las respuestas.
+- El modo de razonamiento consume parte del límite de "Maximum answer length" (3000 por defecto), lo que puede truncar respuestas largas si no se ajusta.
+- En Linux, el lanzador y el motor se probaron con un modelo real, pero no conjuntamente con LM Studio u Ollama, por lo que la integración completa en Linux no está validada.
+- Windows puede mostrar el aviso "Windows protected your PC" al ejecutar el lanzador por primera vez.
+- El adaptador realiza comprobaciones de versión y un conteo de uso (lectura de `config.json`) al arrancar; se pueden desactivar creando un archivo `OFFLINE.txt`, relevante en entornos con requisitos estrictos de privacidad o air-gapped.
+- No se han publicado mediciones de latencia ni throughput, lo que dificulta planificar despliegues con requisitos de rendimiento.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/ciselor59/Ciselor-Adapter-for-LM-Studio
-- Licencia Ciselor (texto autoritativo en francés): https://huggingface.co/ciselor59/Ciselor-Adapter-for-LM-Studio/blob/main/LICENCE.txt
-- Modelo Olala 3.7G v4 — Ciselor: https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-3.7GB-LM-Studio-GGUF
-- Modelo Olala Q5_K_M v4 — Ciselor: https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-Q5_K_M-v4-LM-Studio-GGUF
-- LM Studio: https://lmstudio.ai
+- Licencia (francés, autoritativa): https://huggingface.co/ciselor59/Ciselor-Adapter-for-LM-Studio/blob/main/LICENCE.txt
+- Modelo Olala 3.7G v4 (Ciselor): https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-3.7GB-LM-Studio-Ollama.GGUF
+- Modelo Olala Q5_K_M v4 (Ciselor): https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-Q5_K_M-v4-LM-Studio-Ollama.GGUF
+- Modelos oficiales Olala (OVHcloud): https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF

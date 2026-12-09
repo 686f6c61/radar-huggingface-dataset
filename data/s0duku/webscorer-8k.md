@@ -2,99 +2,99 @@
 
 ## Resumen
 
-WebScorer-8K es un modelo de regresión escalar que asigna una puntuación continua de calidad entre 0 y 10 a documentos web en chino e inglés. Lo desarrolla el usuario independiente s0duku y se construye mediante fine-tuning del modelo de embeddings Qwen3-Embedding-0.6B, al que se añade una cabeza de regresión lineal sobre el último token no de padding. Su propósito es servir como filtro de calidad en pipelines de selección de datos de preentrenamiento, descartando contenido de baja calidad antes de que llegue a evaluadores más caros.
+WebScorer-8K es un modelo de regresion escalar especializado en puntuar la calidad de documentos web con un valor continuo entre 0 y 10. Lo desarrolla el usuario independiente s0duku y se construye sobre Qwen/Qwen3-Embedding-0.6B mediante un ajuste fino con LoRA de rango 8 aplicado a las 28 capas del transformer base, cuyos pesos se fusionan en el checkpoint final. Su proposito no es generar texto ni mantener conversaciones, sino actuar como filtro de calidad en pipelines de seleccion de datos para preentrenamiento.
 
-El modelo se entrena por destilación de un profesor Qwen3.8-27B-FP8 con una rúbrica de calidad, sobre 175.061 documentos etiquetados (156.866 de entrenamiento, 8.792 de validación y 9.234 de test, agrupados por hostname para evitar fuga de datos). La arquitectura final es un transformer Qwen de 28 capas con 595.779.585 parámetros, LoRA fusionado en todas las capas y una ventana de contexto de 8.192 tokens Qwen.
+La relevancia practica del modelo reside en su tamano reducido (595,7 millones de parametros, aproximadamente 1,2 GB de repositorio) frente a los clasificadores LLM de mayor tamano que suelen emplearse para tareas equivalentes. Esto permite prefiltrar grandes volumenes de documentos antes de pasar un evaluador mas caro, reduciendo coste computacional en la curaccion de corpus. El modelo fue destilado a partir de las etiquetas generadas por un profesor Qwen3.8-27B-FP8 aplicando una rubrica fija, sobre un conjunto de 175.061 documentos etiquetados, con un maximo de 8.192 tokens de contexto por documento.
 
-Es relevante porque aborda un problema práctico y costoso en la curación de corpus: la clasificación binaria de calidad suele ser demasiado gruesa, mientras que un scorer continuo permite calibrar umbrales por dominio. La variante publicada prioriza explícitamente la exclusión de documentos de baja calidad (menor fuga de puntuaciones `<5` hacia `>=5`) frente a maximizar el recall de documentos excelentes.
+Soporta chino e ingles, se distribuye con licencia MIT y esta pensado exclusivamente para inferencia de puntuacion, no para generacion. Su arquitectura anade a la representacion del embedding una cabeza lineal que proyecta la ultima representacion no rellenada a un escalar, seguida de una sigmoide escalada por 10.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 (28 capas) con LoRA fusionado y cabeza de regresión lineal (LayerNorm + Linear 1024→1 + 10·sigmoid) |
+| Arquitectura | Qwen3-Embedding-0.6B (transformer decoder) + LoRA all-layer fusionado + LayerNorm + Linear(1024 → 1) + 10*sigmoid |
 | Parametros totales | 595.779.585 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens Qwen (entrada máxima de entrenamiento) |
-| Tipos de cuantizacion | No disponible (el repo publica safetensors en bfloat16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | MIT para el fine-tune y el código; el modelo base Qwen/Qwen3-Embedding-0.6B mantiene Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors, ~1.2 GB de repo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (entradas superiores se rechazan por defecto) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bfloat16; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | chino (zh), ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (`model.safetensors`), requiere `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-Embedding-0.6B y aplica LoRA en las 28 capas del transformer (rank 8, alpha 16, dropout 0.05) sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Para la release, los pesos LoRA se fusionan en el modelo base, de modo que la inferencia no requiere PEFT ni adaptadores. Sobre la secuencia de estados ocultos finales se toma el último token no de padding, se aplica LayerNorm y una capa lineal de 1024 a 1, y el resultado se escala con `10 * sigmoid` para acotar la salida al rango 0-10. No hay fusión multi-capa de features ni un encoder bidireccional adicional.
+El modelo parte de Qwen3-Embedding-0.6B, un transformer decoder de 28 capas. Durante el entrenamiento se aplico LoRA de rango 8 con alpha 16 y dropout 0,05 sobre los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de las 28 capas. Para el release, los pesos LoRA se fusionan en el modelo base, de modo que la inferencia no requiere PEFT ni adaptadores. La cabeza de regresion toma la secuencia oculta final, selecciona el ultimo token no rellenado, aplica LayerNorm y una proyeccion lineal de 1024 a 1, y escala el resultado con 10*sigmoid para producir un valor entre 0 y 10. No hay fusion de caracteristicas multicapa ni encoder transformer bidireccional adicional.
 
-El entrenamiento consiste en destilación de un profesor Qwen3.8-27B-FP8 con una rúbrica de calidad, sobre 175.061 documentos etiquetados con un máximo de 8.192 tokens Qwen. Los splits están agrupados por hostname (con el ID de documento como fallback) para reducir la fuga entre conjuntos. Según el autor, el conjunto no es un gold standard adjudicado por humanos. La selección de la cabeza lineal frente a una MLP sobre el último token se justifica por una menor fuga de documentos con puntuación del profesor `<5` hacia el umbral `>=5` (8,60% en test frente a 9,55% de la MLP), a costa de menor recall en las bandas altas.
+El entrenamiento consistio en destilar una rubrica fija (prompt con SHA-256 `344a12f3...`) aplicada por un profesor Qwen3.8-27B-FP8 con temperatura 0 y modo de razonamiento desactivado, sobre 175.061 documentos: 156.866 de entrenamiento, 8.792 de validacion y 9.234 de test, agrupados por hostname (con el ID de documento como respaldo) para evitar fugas entre particiones. La longitud maxima de entrenamiento fue de 8.192 tokens. El modelo publicado es la variante de baja fuga seleccionada de un estudio de ablacion; se eligio la cabeza lineal frente a una alternativa MLP de ultimo token porque, aunque esta ultima lograba mayor recall en puntuaciones altas, dejaba pasar un 9,55% de documentos con puntuacion del profesor inferior a 5 frente a un 8,60% de la variante lineal. No se menciona uso de RLHF ni DPO; el paradigma es destilacion supervisada de etiquetas escalares.
 
 ## Capacidades
 
-- Puntuación continua de calidad web en el rango 0-10 para documentos individuales, no clasificación por clases discretas.
-- Regresión escalar calibrada contra una rúbrica de profesor, útil para ordenar y filtrar documentos.
-- Procesamiento de documentos largos de hasta 8.192 tokens Qwen; las entradas superiores se rechazan por defecto en el script de referencia.
-- Soporte bilingüe chino-inglés, alineado con los idiomas del modelo base y del corpus de entrenamiento.
-- Inferencia directa con `transformers` mediante `AutoModel` y `trust_remote_code=True`, ya que la cabeza de regresión está definida en `modeling_webscorer.py`.
-- Interfaz de línea de comandos (`score_text.py`) que emite JSON por línea con índice, puntuación y vista previa del texto.
-- Compatibilidad declarada con text-embeddings-inference y endpoints compatibles (según tags del repo).
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito; es un modelo de extracción/regresión, no generativo.
+- Puntuacion de calidad de documentos web: devuelve un escalar continuo entre 0 y 10 por documento, no texto generativo.
+- Clasificacion binaria implicita por umbral: permite filtrar documentos por encima o por debajo de un corte (por ejemplo, 5) para seleccion de datos.
+- Procesamiento de documentos largos: acepta hasta 8.192 tokens por documento, suficiente para articulos y paginas extensas.
+- Multilingue limitado a chino e ingles, los dos idiomas cubiertos por el dataset de entrenamiento.
+- Extraccion de caracteristicas con cabeza de regresion: el modelo expone `logits` como puntuacion escalar a traves de `AutoModel` con codigo remoto.
+- Integracion en pipelines de datos: incluye script CLI (`score_text.py`) que emite JSON por linea con indice, puntuacion y vista previa del texto.
+- Compatibilidad con text-embeddings-inference y endpoints segun los tags del repositorio.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento; no es un modelo conversacional.
 
 ## Casos de uso
 
-- Filtrado de corpus de preentrenamiento: puntuar cada documento de un crawl y descartar los que queden por debajo de un umbral calibrado, reduciendo el coste de limpieza posterior. El modelo está entrenado específicamente para priorizar la exclusión de baja calidad.
-- Pre-screen antes de un evaluador caro: usar WebScorer-8K como primera pasada sobre millones de páginas y reservar el profesor grande o la revisión humana solo para la banda ambigua (por ejemplo, puntuaciones entre 4 y 6).
-- Ranking de resultados de un crawl por hostname: al estar los splits agrupados por hostname, el scorer es adecuado para comparar la calidad relativa de documentos dentro de un mismo sitio tras calibrar umbrales.
-- Curación de datasets bilingües chino-inglés: seleccionar contenido técnico o enciclopédico en ambos idiomas para fine-tuning, descartando páginas de baja densidad informativa.
-- Monitorización de calidad de contenido publicado: puntuar páginas de un sitio propio de forma periódica y detectar degradación (contenido autogenerado, páginas vacías, relleno SEO).
-- Construcción de datasets etiquetados de calidad: usar las puntuaciones como señal débil para entrenar o validar otros clasificadores de calidad o modelos de recompensa.
-- Deduplicación y priorización en pipelines de datos: combinar la puntuación con reglas de licencia y seguridad para ordenar la cola de procesamiento y asignar recursos de revisión.
+- Filtrado de corpus para preentrenamiento: el modelo puntua cada documento y permite descartar los que quedan por debajo de un umbral calibrado, reduciendo el ruido del corpus antes de alimentar un LLM. Su tamano de 0,6B permite procesar millones de documentos con coste bajo comparado con un clasificador de 27B.
+- Precribado antes de un evaluador caro: se usa como primera etapa de un pipeline de dos niveles, donde solo los documentos con puntuacion alta pasan al evaluador grande, ahorrando inferencia del modelo de mayor tamano.
+- Curacion de datasets bilingues chino-ingles: util en equipos que construyen corpus en estos dos idiomas y necesitan una senal de calidad homogenea y reproducible derivada de una rubrica fija.
+- Monitorizacion de calidad de contenido web rastreado: al puntuar paginas de forma continua se pueden detectar degradaciones en la distribucion de calidad de un crawl y ajustar los umbrales de recoleccion.
+- Ranking relativo de documentos dentro de un dominio: tras calibrar umbrales en un dominio concreto, el modelo ordena documentos por calidad relativa para tareas de seleccion o deduplicacion priorizada.
+- Investigacion en seleccion de datos: como baseline reproducible para experimentos de data selection, dado que la rubrica del profesor y el dataset de etiquetas estan publicados y permiten replicar el proceso.
+- Analisis de procedencia de contenido: deteccion de paginas de baja calidad (spam, contenido generado automaticamente, paginas de relleno) en conjuntos de datos web antes de su inclusion en un corpus.
 
 ## Benchmarks y rendimiento
 
-Datos de evaluación publicados por el autor. Cohorte: 8.792 documentos de validación y 9.234 de test, separados por hostname/grupo.
+Resultados publicados por el autor sobre el cohorte de validacion (8.792 documentos) y test retenido (9.234 documentos), separados por hostname/grupo:
 
-| Split | MAE | Spearman | Within 1 | Recall >=7 | Recall >=8 | Fuga `<5` a `>=5` |
+| Split | MAE | Spearman | Within 1 | Recall >=7 | Recall >=8 | Fuga <5 a >=5 |
 |---|---:|---:|---:|---:|---:|---:|
-| Validación | 0,69973 | 0,82836 | 76,13% | 48,08% | 24,63% | 8,83% |
+| Validacion | 0,69973 | 0,82836 | 76,13% | 48,08% | 24,63% | 8,83% |
 | Test | 0,70428 | 0,82822 | 75,76% | 44,67% | 21,37% | 8,60% |
 
-Comparación interna con la variante de cabeza MLP sobre el último token: MAE de test 0,70111 y mayor recall en puntuaciones altas, pero 9,55% de fuga de documentos con puntuación del profesor `<5` hacia `>=5`. No se han publicado comparaciones con otros scorers de calidad externos en la información disponible.
+El autor compara con una variante MLP de ultimo token que alcanzo MAE de test 0,70111 y mayor recall en puntuaciones altas, pero con una fuga del 9,55% de documentos con puntuacion del profesor inferior a 5. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no esta orientado a esas tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 1,2-1,5 GB para pesos (595,8 M de parámetros) más overhead de activaciones y contexto; en la práctica cabe holgadamente en GPUs de 4-8 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060/4060, RTX 4090, A100 o H100 son suficientes y en la mayoría de casos el cuello de botella será el preprocesado y el I/O, no el modelo.
-- Cabe en GPU de consumo: sí, en todas las GPU consumer modernas con 4 GB o más; también puede ejecutarse en CPU para lotes pequeños, con mayor latencia.
-- Opciones de despliegue: `transformers` (requiere Transformers 4.51 o superior para Qwen3; el código custom se probó con 5.17.0), script CLI incluido, y compatibilidad declarada con text-embeddings-inference y endpoints compatibles. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. Al ser un modelo de 0,6 B con contexto de hasta 8.192 tokens, se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 1,2-1,5 GB en bfloat16 (595,7M parametros mas overhead de activaciones para 8.192 tokens de contexto).
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. El modelo es muy ligero y no requiere GPU de datacenter.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas, e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por la cabeza de regresion en `modeling_webscorer.py`), script CLI `score_text.py`, y compatibilidad declarada con text-embeddings-inference y endpoints. No se documentan variantes GGUF ni soporte para llama.cpp u Ollama.
+- Latencia y throughput: no disponible en la informacion proporcionada. Por el tamano del modelo y la longitud de contexto, se espera throughput alto en GPU, pero no hay cifras publicadas.
+- Requiere Transformers 4.51 o superior (probado con 5.17.0).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WebScorer-8K | 595,8 M | 8.192 tokens | Regresión de calidad 0-10 (zh/en) | MIT (fine-tune); Apache-2.0 (base) | Hugging Face |
-| Qwen/Qwen3-Embedding-0.6B | 595,8 M (aprox.) | No disponible en esta ficha | Embeddings de texto | Apache-2.0 | Hugging Face |
-| Qwen3.8-27B-FP8 (profesor) | 27 B (aproximado) | No disponible en esta ficha | Generación/evaluación con rúbrica | No disponible en esta ficha | Uso como profesor en el entrenamiento |
+| WebScorer-8K | 595,7M | 8.192 tokens | Regresion de calidad web (0-10) | MIT | Hugging Face |
+| Qwen/Qwen3-Embedding-0.6B (base) | 595,7M | no disponible | Embeddings de texto | no disponible | Hugging Face |
+| Qwen3.8-27B-FP8 (profesor) | 27B (aproximado) | no disponible | LLM generativo usado como etiquetador | no disponible | no disponible |
 
-No se dispone de otros scorers de calidad web comparables en la información proporcionada; la comparación relevante es con su modelo base (que produce embeddings, no puntuaciones) y con el profesor del que destila (mucho mayor y más caro de ejecutar).
+No se dispone de informacion sobre otros clasificadores de calidad web comparables en la documentacion proporcionada. La comparacion mas directa es con su modelo base, que produce embeddings pero no puntuaciones de calidad calibradas, y con el profesor de 27B, que genera las etiquetas pero a un coste computacional muy superior.
 
 ## Limitaciones y advertencias
 
-- La puntuación reproduce una rúbrica concreta de un profesor, no una medida universal de calidad documental; los umbrales deben recalibrarse por dominio.
-- El modelo solo se entrenó con documentos de hasta 8.192 tokens Qwen; documentos más largos, dominios no vistos, páginas tras paywall y páginas con mucho JavaScript pueden desplazar la distribución de puntuaciones.
-- El umbral fijo de 5 puede requerir recalibración para una colección nueva.
-- Persiste fuga de documentos de baja puntuación: 8,60% en test, concentrada en puntuaciones del profesor de 3 y 4.
-- El dataset de entrenamiento no es un gold standard adjudicado por humanos, sino etiquetas destiladas de un profesor; los sesgos del profesor se heredan.
-- Cobertura lingüística limitada a chino e inglés; otros idiomas no están soportados de forma declarada.
-- Requiere `trust_remote_code=True` por el código custom de la cabeza de regresión, lo que implica revisar `modeling_webscorer.py` antes de desplegar en entornos sensibles.
-- Debe usarse como asistente, no como sustituto de políticas de licencia, seguridad o revisión humana.
-- La licencia MIT del fine-tune no elimina las obligaciones de atribución del modelo base Apache-2.0; consultar el archivo `NOTICE`.
+- La puntuacion reproduce una rubrica especifica de un profesor concreto, no una medida universal de calidad documental; puede no coincidir con criterios humanos o de otros dominios.
+- El modelo fue entrenado con documentos de hasta 8.192 tokens; entradas superiores se rechazan por defecto y truncarlas puede alterar la puntuacion.
+- Documentos largos, dominios no vistos, paginas con paywall y paginas con mucho JavaScript pueden desplazar la distribucion de puntuaciones.
+- El umbral fijo de 5 puede requerir recalibracion para nuevas colecciones o dominios.
+- La fuga de documentos de baja puntuacion se concentra en las puntuaciones del profesor 3 y 4, lo que implica que parte del contenido mediocre puede superar el corte.
+- El dataset de etiquetas no es un estandar de oro adjudicado por humanos; las etiquetas provienen de destilacion de un profesor automatico.
+- Solo cubre chino e ingles; otros idiomas no estan soportados.
+- Debe usarse como asistencia, no como sustituto de revision humana, politica, licencia o seguridad.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio en el entorno de inferencia; conviene auditar `modeling_webscorer.py` antes de desplegar en produccion.
+- No es un modelo generativo ni conversacional; no debe emplearse para tareas de generacion de texto, razonamiento o codigo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/s0duku/webscorer-8k
 - Dataset de etiquetas: https://huggingface.co/datasets/s0duku/scoreweb-qwen3.8-labels
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Informe de experimentos: `experiments/REPORT.md` dentro del repositorio del modelo
-- Configuración de la ejecución final: `experiments/final_run_config.json`
-- Manifiesto de datos final: `experiments/final_data_manifest.json`
-- Resultados completos: `experiments/results.csv`
+- Informe de experimentos: experiments/REPORT.md (dentro del repositorio del modelo)
+- Rubrica de referencia del profesor: reference/scoreweb-rubric-prompt.txt (dentro del repositorio del modelo)

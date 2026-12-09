@@ -73,31 +73,5 @@
       "value": 10.9
     }
   ],
-  "sources": [
-    {
-      "title": "semsimula-fock-parflm-structured-vtheta - Hugging Face",
-      "url": "https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta",
-      "snippet": "A structured variant of the Fock-PARFLM v2.1 conservative language model in which the MLP scalar potential ${V}_{&#92;theta }V&#92;_&#92;backslash theta$ is replaced by a mixture of K=8 diagonal quadratic wells (SQ3), while retaining the full MLP-based pairwise potential ${V}_{&#92;varphi }V&#92;_&#92;backslash phi$ and the Fock register mechanism (16 registers, LIFO stack discipline, reverse channel). This ..."
-    },
-    {
-      "title": "dimitarpg13/semsimula-fock-parflm · Hugging Face",
-      "url": "https://huggingface.co/dimitarpg13/semsimula-fock-parflm",
-      "snippet": "The Fock-PARFLM v2.1 is the best-performing purely conservative language model in the Semantic Simulation family. It extends the PARFLM with a Fock-space latent register pool -- M=16 virtual register particles with Q/K/V-structured creation gates, LIFO stack discipline, and an optional non-conservative reverse channel -- achieving 9.30 PPL on ..."
-    },
-    {
-      "title": "README.md · dimitarpg13/semsimula-fock-parflm-structured-vtheta at main",
-      "url": "https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta/blob/main/README.md",
-      "snippet": "A structured variant of the Fock-PARFLM v2.1 conservative language model in which the MLP scalar potential ${V}_{&#92;theta }V&#92;_&#92;backslash theta$ is replaced by a mixture of K=8 diagonal quadratic wells (SQ3), while retaining the full MLP-based pairwise potential ${V}_{&#92;varphi }V&#92;_&#92;backslash phi$ and the Fock register mechanism (16 registers, LIFO ..."
-    },
-    {
-      "title": "dimitarpg13/semsimula-fock-parflm-depthcond-vtheta-openwebtext ...",
-      "url": "https://huggingface.co/dimitarpg13/semsimula-fock-parflm-depthcond-vtheta-openwebtext",
-      "snippet": "The model was trained to minimise cross-entropy, not to produce geodesic trajectories. That the learned force field happens to be nearly metric-compatible is an emergent structural property — the scalar and pairwise potentials organise the hidden-state manifold so that the minimum-energy paths are also the most predictive paths."
-    },
-    {
-      "title": "dimitarpg13/semsimula-parflm-multixi · Hugging Face",
-      "url": "https://huggingface.co/dimitarpg13/semsimula-parflm-multixi",
-      "snippet": "/ semsimula-parflm-multixi like 0 Text Generation PyTorch roneneldan/TinyStories English MultiXiPARFLM research semsimula conservative-language-model scalar-potential lagrangian-mechanics energy-based-model physics-informed parflm parf multi-channel-xi sparse-routing tinystories attention-free Eval Results (legacy) License:cc-by-4. Model card ..."
-    }
-  ]
+  "sources": []
 }

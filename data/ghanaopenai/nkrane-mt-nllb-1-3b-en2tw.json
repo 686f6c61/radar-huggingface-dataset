@@ -51,6 +51,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "English to Asante Twi Translation",
+      "dataset": "nkrane-mt-parallel-corpus-eng-twi",
+      "metric": "SacreBLEU (Substituted)",
+      "value": 33.85
+    },
+    {
+      "task": "English to Asante Twi Translation",
+      "dataset": "nkrane-mt-parallel-corpus-eng-twi",
+      "metric": "chrF2 (Substituted)",
+      "value": 55.51
+    },
+    {
+      "task": "English to Asante Twi Translation",
+      "dataset": "nkrane-mt-parallel-corpus-eng-twi",
+      "metric": "SacreBLEU (Raw Preserved)",
+      "value": 26.48
+    }
+  ],
   "sources": []
 }

@@ -2,81 +2,86 @@
 
 ## Resumen
 
-Spherical DYffusion es un método propuesto por Salva Ruhling Cachay y colaboradores para la emulación probabilística de un modelo climático global. Combina un operador neuronal de Fourier esférico (SFNO) para modelar la dinámica en la esfera con el enfoque DYffusion, que utiliza un interpolador y un pronosticador entrenados en dos etapas para generar conjuntos de simulaciones probabilísticas. El modelo está diseñado para trabajar con datos del modelo atmosférico FV3GFS, permitiendo pronósticos por conjuntos y análisis de incertidumbre en simulaciones climáticas.
+Spherical DYffusion es un método de emulación probabilística de un modelo climático global (FV3GFS) desarrollado por Salva Ruhling Cachay y colaboradores, y empaquetado en este repositorio por OneScience-Group. El enfoque combina un operador neuronal esférico de Fourier (SFNO) para modelar la dinámica sobre la esfera terrestre con el marco DYffusion, que emplea un interpolador y un pronosticador en un esquema de entrenamiento en dos etapas para generar conjuntos probabilísticos de simulaciones climáticas.
 
-La implementación publicada en Hugging Face es una versión compacta que preserva los contratos de tensores y datos del proyecto original, pensada para pruebas de humo y validación de pipelines, no para reproducir el entrenamiento a escala de paper. El repositorio incluye scripts para generar datos sintéticos, entrenar en una o varias GPUs, realizar inferencia y evaluar resultados. Los pesos de entrenamiento aún no están disponibles, aunque se espera que se suban próximamente.
+El repositorio de Hugging Face no contiene los pesos del modelo a escala del artículo, sino una implementación local compacta que preserva los contratos de tensores y de datos del proyecto original para pruebas de humo (smoke testing). Es decir, sirve para validar pipelines de entrenamiento, inferencia y visualización con datos sintéticos de 37 canales sobre una rejilla global, así como para comprobar el protocolo de variables NetCDF de FV3GFS.
 
-El modelo es relevante porque aborda el desafío de emular modelos climáticos complejos con métodos de aprendizaje profundo probabilístico, ofreciendo una alternativa más eficiente que las simulaciones numéricas tradicionales. Su licencia Apache-2.0 facilita su uso en investigación y desarrollo.
+Su relevancia actual reside en el creciente interés por los emuladores de modelos climáticos basados en aprendizaje profundo, que permiten sustituir simulaciones numéricas costosas por aproximaciones neuronales rápidas. Este paquete facilita a desarrolladores e investigadores probar la infraestructura de datos y el flujo de trabajo antes de escalar al modelo completo descrito en el artículo arXiv:2406.14798. La licencia es Apache 2.0 y el idioma declarado es inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SFNO (Spherical Fourier Neural Operator) + DYffusion (interpolador y pronosticador) |
+| Arquitectura | SFNO (spherical Fourier neural operator) combinado con DYffusion (interpolador + pronosticador en dos etapas) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre secuencias temporales de rejilla global) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pt), no se especifica safetensors |
+| Idiomas soportados | en (documentacion y metadatos; no es un modelo linguistico) |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch (.pt: model_bak.pt, last.pt); pesos FV3GFS-compatibles pendientes de publicacion en weight/ |
 
 ## Arquitectura y entrenamiento
 
-El método original, descrito en el paper "Probabilistic Emulation of a Global Climate Model with Spherical DYffusion", utiliza un SFNO para capturar las dinámicas esféricas y un esquema DYffusion que combina un interpolador temporal y un pronosticador. El entrenamiento se realiza en dos etapas: primero se entrena el interpolador para generar estados intermedios entre pasos de tiempo, y luego el pronosticador aprende a predecir el siguiente estado condicionado a esos estados interpolados. Esto permite generar conjuntos de trayectorias probabilísticas.
+La arquitectura del metodo original emplea un operador neuronal esférico de Fourier (SFNO) para capturar la dinamica sobre la esfera, junto con el marco DYffusion, que separa el aprendizaje en un interpolador (que aprende transiciones temporales entre estados) y un pronosticador (que genera predicciones probabilisticas). El entrenamiento se realiza en dos etapas, tal como describe el articulo de referencia. Esta implementacion local, sin embargo, no reproduce el entrenamiento a escala del paper: parte de inicializacion aleatoria y utiliza un fixture NPZ propio (`data/data/virtual_fv3gfs.npz`) para el pipeline de entrenamiento.
 
-La implementación en este repositorio es compacta y no reproduce el entrenamiento a escala de paper. Utiliza datos sintéticos de 37 canales en una rejilla global para verificar los contratos de datos y el flujo de trabajo. El entrenamiento comienza desde inicialización aleatoria y guarda checkpoints en `data/checkpoint/`. No se especifican detalles sobre el dataset de entrenamiento completo ni el número de tokens o épocas.
+Los datos de referencia son FV3GFS, con 37 variables de protocolo que incluyen presion superficial, temperatura superficial, ocho niveles verticales de temperatura, agua total y componentes del viento, ademas de `DSWRFtoa`, `HGTsfc` y `ocean_fraction`. El repositorio no proporciona el numero de tokens ni la composicion detallada del dataset de entrenamiento original, ni confirma el uso de RLHF o DPO (no aplicables a este tipo de modelo). El entrenamiento distribuido se soporta mediante `torchrun` con PyTorch DistributedDataParallel.
 
 ## Capacidades
 
-- Simulación probabilística de un modelo climático global mediante emulación con aprendizaje profundo.
-- Pronóstico por conjuntos (ensemble forecasting) usando el enfoque DYffusion.
-- Manejo de datos de rejilla global con 37 variables, incluyendo presión superficial, temperatura, agua total, componentes del viento, entre otras.
-- Entrenamiento distribuido multi-GPU con PyTorch DistributedDataParallel (torchrun).
-- Generación de datos sintéticos con formato NetCDF compatible con FV3GFS para pruebas de protocolo.
-- Evaluación y visualización de métricas por variable y diagnóstico global (scripts `result.py`).
-- Ejecución en entornos OneCode/ModelScope para desarrollo integrado.
+- Emulacion probabilistica de un modelo climatico global (FV3GFS) mediante conjuntos de simulaciones.
+- Modelado de dinamica esferica mediante SFNO, adecuado para campos sobre rejilla global.
+- Generacion de predicciones probabilisticas con el interpolador y el pronosticador de DYffusion.
+- Validacion de protocolos de datos NetCDF: variables, dimensiones espaciales y marcos temporales consecutivos.
+- Entrenamiento e inferencia con datos sinteticos de 37 canales para pruebas de humo.
+- Soporte de entrenamiento multi-GPU con PyTorch DistributedDataParallel via `torchrun`.
+- Evaluacion y visualizacion con diagnosticos por variable y globales, con resumenes legibles por maquina.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Validación de pipelines locales: permite comprobar el flujo de entrenamiento, inferencia y visualización con datos sintéticos antes de escalar a datos reales.
-- Verificación de protocolos FV3GFS: el script `fake_data.py` genera un fixture NetCDF con 37 variables que sirve para validar la lectura de datos, dimensiones espaciales y marcos temporales.
-- Desarrollo de emuladores climáticos: sirve como base para implementar y probar variantes del método DYffusion en entornos de investigación.
-- Entrenamiento distribuido: con `torchrun --nproc_per_node=8` se puede lanzar entrenamiento multi-GPU, útil para escalar a conjuntos de datos mayores.
-- Generación de conjuntos de pronóstico probabilístico: aunque la implementación es compacta, demuestra cómo producir predicciones por conjuntos para cuantificar incertidumbre.
-- Evaluación de métricas por variable: el script `result.py` calcula diagnósticos por variable y produce dashboards visuales, útil para analizar el rendimiento del modelo en diferentes variables climáticas.
+- Validacion de pipelines locales: permite comprobar el flujo completo de entrenamiento, inferencia y visualizacion con datos sinteticos de 37 canales antes de invertir en datos reales o en computo a gran escala.
+- Verificacion de protocolos FV3GFS: sirve para validar que los ficheros NetCDF contienen las variables, dimensiones espaciales y marcos temporales consecutivos esperados por el ecosistema de emulacion climatico.
+- Pruebas de integracion en entornos OneCode o ModelScope: el paquete independiente se puede descargar y ejecutar en el pipeline local compacto para comprobar la compatibilidad del entorno.
+- Entrenamiento distribuido en clusteres: con `torchrun --nproc_per_node=8` se puede validar la escalabilidad del codigo en multiples GPU o DCU antes de lanzar entrenamientos reales.
+- Evaluacion de diagnostico climatico: el script `result.py` genera paneles de diagnostico y metricas por variable, util para comparar configuraciones o depurar el comportamiento del modelo.
+- Desarrollo de emuladores climaticos: como base de codigo para investigadores que quieran extender la implementacion compacta hacia la escala del articulo, reutilizando los contratos de tensores y datos.
+- Docencia y formacion: el flujo sintetico permite demostrar conceptos de emulacion probabilistica y operadores esfericos sin necesidad de datos climaticos reales ni grandes recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas comparativas con otros modelos o con la simulación numérica original.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explicitamente que no reclama reproducir la configuracion de entrenamiento ni las metricas a escala del articulo.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para entrenamiento e inferencia; la CPU solo es viable para pruebas de conectividad a pequeña escala.
-- No se especifican requisitos de VRAM concretos. Dado que es una implementación compacta, es probable que quepa en GPUs de consumo, pero no hay datos confirmados.
-- Para entrenamiento multi-GPU se utiliza `torchrun` con 8 procesos, lo que sugiere la necesidad de al menos 8 GPUs si se sigue ese ejemplo, aunque se puede adaptar.
-- En entornos DCU se requiere instalar DTK 25.04.2 o superior.
-- Opciones de despliegue: no se mencionan herramientas como vLLM u Ollama, ya que no es un modelo de lenguaje. La inferencia se realiza mediante scripts Python (`inference.py`).
+- GPU o DCU recomendadas para entrenamiento e inferencia; la CPU solo es viable para importacion y verificacion de conectividad a pequena escala.
+- Usuarios de DCU deben instalar DTK 25.04.2 o superior (o la version recomendada por OneScience para su cluster).
+- Entorno Python 3.11 con dependencias `onescience[earth-gpu]` o `onescience[earth-dcu]`.
+- Entrenamiento multi-GPU soportado con `torchrun` y PyTorch DistributedDataParallel (ejemplo con 8 procesos).
+- No se especifican requisitos de VRAM, GPU concretas (A100, H100, RTX 4090) ni latencia o throughput estimados: no disponible.
+- Opciones de despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`, `scripts/local_pipeline.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
 
 ## Comparativa con modelos similares
 
-No disponible. No se proporcionan datos comparativos con otros emuladores climáticos probabilísticos en la información disponible.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de emulacion climatica (por ejemplo, otros emuladores basados en SFNO o en difusion) que permitan una comparacion rigurosa de parametros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Esta implementación es compacta y no reproduce el entrenamiento a escala de paper; los resultados pueden no ser representativos del rendimiento real del método.
-- Los pesos de entrenamiento no están disponibles actualmente; el directorio `weight/` aún no contiene archivos.
-- No se han publicado benchmarks ni métricas de rendimiento en la model card.
-- El modelo está diseñado específicamente para datos con formato FV3GFS; puede requerir adaptaciones para otros conjuntos de datos climáticos.
-- Aunque la licencia Apache-2.0 permite uso comercial, al ser una implementación de referencia, se recomienda verificar la validez científica antes de usarla en producción.
-- No hay información sobre sesgos o alucinaciones, ya que no es un modelo de lenguaje; sin embargo, los modelos de emulación climática pueden propagar errores si se usan fuera de su dominio de entrenamiento.
+- Este repositorio es una implementacion local compacta para pruebas de humo; no reproduce el entrenamiento ni las metricas a escala del articulo.
+- Los pesos FV3GFS-compatibles aun no estan publicados: el directorio `weight/` esta vacio y los ficheros se subiran "pronto", segun la model card.
+- El entrenamiento parte de inicializacion aleatoria y usa un fixture NPZ propio, por lo que las predicciones no tienen validez cientifica sin un entrenamiento real.
+- Los datos sinteticos generados por `scripts/fake_data.py` son solo para comprobaciones de protocolo, no para evaluacion climatica.
+- No es un modelo de lenguaje: no soporta generacion de texto, codigo, tool calling ni agentes; las expectativas de uso deben limitarse a emulacion climatica.
+- Idioma declarado: solo ingles en la documentacion; no hay soporte multilingue relevante.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no garantiza la validez de los resultados de esta implementacion compacta.
+- Riesgo de confusion: el nombre del repositorio puede sugerir un modelo listo para produccion, cuando en realidad es un paquete de validacion de pipeline.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/Spherical_DYffusion
-- Paper arXiv: https://arxiv.org/abs/2406.14798
-- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Skills de OneScience en GitHub: https://github.com/onescience-ai/oneskills
-- Skills de OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
-- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Articulo (arXiv): https://arxiv.org/abs/2406.14798
+- Repositorio principal OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills OneScience en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio principal OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode (demo online): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

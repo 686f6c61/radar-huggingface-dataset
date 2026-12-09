@@ -45,5 +45,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GreenPT: privacy-first AI on renewable energy",
+      "url": "https://greenpt.com/",
+      "snippet": "Chat, search, documents and API on European infrastructure powered by renewable energy. Your conversations stay out of model …"
+    },
+    {
+      "title": "GreenPT : l’IA privée, aux énergies renouvelables",
+      "url": "https://greenpt.com/fr",
+      "snippet": "Chat, recherche, documents et API sur une infrastructure européenne renouvelable. Tes conversations n’entraînent aucun modèle. …"
+    },
+    {
+      "title": "Log in to GreenPT",
+      "url": "https://apps.greenpt.ai/",
+      "snippet": "Log in to GreenPT to open Chat, Researcher, Doc Analyser and Meetings. Privacy-first, GDPR-compliant AI on renewable European …"
+    },
+    {
+      "title": "GreenPT Search - Moteur de recherche durable",
+      "url": "https://search.greenpt.ai/fr",
+      "snippet": "Un moteur de recherche durable qui privilégie d'abord les résultats traditionnels, avec enrichissement IA optionnel à la demande."
+    }
+  ]
 }

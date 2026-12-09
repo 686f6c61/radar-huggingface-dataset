@@ -56,5 +56,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "yuri-rod/nemotron-3.5-asr-ptbr-mlx-8bit · Hugging Face",
+      "url": "https://huggingface.co/yuri-rod/nemotron-3.5-asr-ptbr-mlx-8bit",
+      "snippet": "Automatic Speech Recognition model with 0.6B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "yuri-rod/nemotron-3.5-asr-ptbr-mlx-8bit at main - Hugging Face",
+      "url": "https://huggingface.co/yuri-rod/nemotron-3.5-asr-ptbr-mlx-8bit/tree/main",
+      "snippet": "Run this model with HF Jobs Run yuri-rod/nemotron-3.5-asr-ptbr-mlx-8bit on Hugging Face's managed compute, monitor its …"
+    },
+    {
+      "title": "nemotron-asr/nemotron-asr/nemotron-3.5-asr-streaming-0.6b ... - GitHub",
+      "url": "https://github.com/weyan618/nemotron-asr/blob/main/nemotron-asr/nemotron-3.5-asr-streaming-0.6b/README.md",
+      "snippet": "Developed by NVIDIA, this 600M parameter model transcribes speech into text with native support for punctuation and …"
+    },
+    {
+      "title": "mlx-speech/docs/nemotron-asr.md at main - GitHub",
+      "url": "https://github.com/appautomaton/mlx-speech/blob/main/docs/nemotron-asr.md",
+      "snippet": "Nemotron 3.5 ASR is a 0.6B multilingual FastConformer-RNN-T model with native cache-aware streaming. This port runs the …"
+    },
+    {
+      "title": "Nemotron AI Models | NVIDIA Developer",
+      "url": "https://developer.nvidia.com/topics/ai/nemotron",
+      "snippet": "Train models with reinforcement learning data released with Nemotron models, including multi-turn trajectories, tool calls, and …"
+    }
+  ]
 }

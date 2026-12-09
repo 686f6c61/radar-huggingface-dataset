@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "MurakumoKyo/Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF-BF16",
+  "slug": "murakumokyo-jumping-omni-qwen3-8-27b-uncensored-gguf-bf16",
+  "author": "MurakumoKyo",
+  "url": "https://huggingface.co/MurakumoKyo/Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF-BF16",
+  "created_at": "2026-12-09T14:47:03.000Z",
+  "updated_at": "2026-12-09T15:11:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "qwen3.8",
+    "qwen3_5",
+    "27b",
+    "dense",
+    "uncensored",
+    "abliterated",
+    "post-trained",
+    "sft",
+    "rl",
+    "coding",
+    "tool-calling",
+    "roleplay",
+    "multimodal",
+    "jumping",
+    "master-is-six",
+    "abliteration",
+    "zero-refusal",
+    "image-text-to-text",
+    "en",
+    "zh",
+    "base_model:master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
+    "base_model:quantized:master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27320697856,
+  "parameters_human": "27.32B",
+  "storage_bytes": 56516483552,
+  "storage_human": "56.5 GB",
+  "context_length": 262144,
+  "base_model": "master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "MATH-500 (Full N=500, --reasoning off)",
+      "metric": "MATH-500 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 58.2
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (Full N=1,172)",
+      "metric": "ARC-Challenge (Q8_0 ref, --reasoning off, greedy)",
+      "value": 96.5
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (Full N=1,319)",
+      "metric": "GSM8K (Q8_0 ref, --reasoning off, greedy)",
+      "value": 94.31
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus HumanEval+ (Full N=164)",
+      "metric": "HumanEval+ Pass@1 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 89.02
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus HumanEval+ (Full N=164)",
+      "metric": "HumanEval Base Pass@1 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 93.29
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus MBPP+ (Full N=378)",
+      "metric": "MBPP+ Pass@1 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 75.13
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus MBPP+ (Full N=378)",
+      "metric": "MBPP Base Pass@1 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 86.51
+    }
+  ],
+  "sources": []
+}

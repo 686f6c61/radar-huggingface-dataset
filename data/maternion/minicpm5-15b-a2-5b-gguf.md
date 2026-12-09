@@ -2,107 +2,99 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-GGUF es la distribución en formato GGUF del modelo MiniCPM5-15B-A2.5B, desarrollado por OpenBMB y cuantizado por el usuario independiente maternion. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) dispersa con 15.002.556.640 parámetros totales y aproximadamente 2.500 millones de parámetros activos por token, diseñado específicamente para agentes que se ejecutan en dispositivo (on-device agents) en teléfonos y ordenadores personales.
+MiniCPM5-15B-A2.5B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por OpenBMB dentro de la serie MiniCPM5, disenado especificamente para agentes que se ejecutan en dispositivo (on-device). Cuenta con 15.002.556.640 parametros totales y activa aproximadamente 2.500 millones por token, lo que le permite ofrecer un equilibrio poco habitual entre capacidad y coste de inferencia en hardware de consumo. Esta ficha concreta, publicada por el usuario maternion, contiene las cuantizaciones GGUF dinamicas del modelo base para su uso con llama.cpp.
 
-El modelo base pertenece a la serie MiniCPM5 de OpenBMB y está orientado a tareas de agente general y de agente de programación, con compatibilidad declarada con arneses de agente como Codex, Claude Code, DeepSeek Harness y WorkBuddy. Su propuesta central es ofrecer capacidades de agente y razonamiento de nivel competitivo con un coste de inferencia reducido gracias a la activación dispersa de expertos, manteniendo los datos privados del usuario en el propio dispositivo.
+El modelo se posiciona como una base eficiente para agentes locales en telefonos y PCs, compatible con arneses de agente como Codex, Claude Code, DeepSeek Harness y WorkBuddy. Segun la model card, alcanza 52 tokens/s en un iPhone 18 Pro Max sin restriccion de memoria y 30 tokens/s con unos 3 GB de uso de memoria, lo que lo convierte en una opcion realista para inferencia en el borde.
 
-Esta ficha corresponde a la versión cuantizada dinámica publicada por maternion, que emplea precisión mixta por tensor en lugar de tipos ggml uniformes. Los ficheros van desde 5,33 GB (2,84 bpw) hasta 15,93 GB (8,50 bpw), lo que permite desplegar el modelo en hardware muy distinto según el equilibrio deseado entre tamaño y fidelidad respecto al modelo BF16 de referencia.
+La relevancia actual del modelo radica en su densidad de capacidad: la model card afirma que supera a Qwen3.6-35B-A3B en capacidad global con menos de la mitad de parametros totales, y que obtiene 11 en el indice AA-Index, liderando entre modelos de menos de 20B. Ademas, se presenta como el primer modelo on-device en alcanzar nivel de medalla de oro en la Olimpiada Internacional de Matematicas (IMO 2026), con una puntuacion de 32 frente al corte de oro de 29.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) dispersa, transformer |
-| Parametros totales | 15.002.556.640 (~15B) |
-| Parametros activos | ~2.500 millones (~2,5B) |
+| Arquitectura | Mixture-of-Experts (MoE) disperso, transformer |
+| Parametros totales | 15.002.556.640 (15B) |
+| Parametros activos | ~2.500 millones por token (A2.5B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_S (2,84 bpw), IQ2_M (3,17 bpw), IQ3_XXS (3,50 bpw), Q3_K_M (4,00 bpw), IQ4_XS (4,60 bpw), IQ4_NL (4,92 bpw), Q4_K_M (5,21 bpw), Q5_K_M (6,18 bpw), Q6_K (6,57 bpw), Q8_K_XL (8,50 bpw); layouts mixtos por tensor |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, IQ3_M, Q3_K_XL, IQ4_XS, IQ4_NL (slot), Q4_K_M, Q4_K_XL, Q5_K_S, Q5_K_M, Q6_K, Q6_K_XL, Q8_K_XL |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts disperso de la familia MiniCPM5, con 15B parámetros totales de los que aproximadamente 2,5B se activan por token. La model card del cuantizador menciona que el modelo incorpora entrenamiento nativo de prefetch-routing, una evolución de LES 1.0 que mejora la precisión de predicción de expertos para la precarga en aproximadamente un 11% de media. Esta técnica está orientada a la inferencia en dispositivo, donde la memoria es limitada y la predicción anticipada de qué expertos se necesitarán reduce los accesos a memoria.
+MiniCPM5-15B-A2.5B es un transformer con capas de mezcla de expertos dispersa: de los 15B parametros totales solo se activan unos 2.500 millones por token, lo que reduce el coste computacional por paso de decodificacion manteniendo una capacidad de representacion alta. La model card menciona que, sobre la base de LES 1.0, el modelo incorpora entrenamiento nativo de prefetch-routing, una tecnica que mejora la precision de prediccion del experto a precargar en aproximadamente un 11% de media, lo que resulta clave para la inferencia eficiente en dispositivo.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni la presencia de fases de RLHF o DPO. La model card referencia el informe técnico de MiniCPM (arXiv:2506.07900) y una segunda referencia (arXiv:2602.09003) para obtener esos detalles. La cuantización de maternion no modifica el entrenamiento, sino que aplica una asignación de precisión por tensor: por ejemplo, en el build Q8_K_XL la atención, los expertos compartidos y el bloque denso se mantienen en bf16, mientras que los expertos enrutados usan q8_0/q6_k, lo que produce un fichero ligeramente menor que un Q8_0 estándar con menos de la mitad de su divergencia KL media.
+El modelo base se entreno con los datasets de la familia UltraData de OpenBMB: Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. Esta composicion indica un pipeline que cubre preentrenamiento web de alta calidad, datos matematicos y de codigo, ajuste supervisado orientado a agentes y una fase de aprendizaje por refuerzo. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni los detalles de la fase de RLHF/DPO.
+
+Las cuantizaciones de esta ficha emplean una asignacion dinamica de precision por tensor (mixed per-tensor precision), con tamanos que van de 5,33 GB (IQ2_S, 2,84 bpw) a 15,93 GB (Q8_K_XL, 8,50 bpw). El autor documenta la divergencia KL media y el acuerdo top-1 frente al modelo BF16 sobre wikitext-2 (100 fragmentos, contexto 512), lo que permite elegir el nivel de cuantizacion segun el compromiso entre tamano y fidelidad.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento general.
-- Razonamiento matemático de alto nivel: certificación de oro en la Olimpiada Matemática China (CMO 2026) con 123 de 126 puntos y puntuación de 32 en autoevaluación de la IMO 2026, por encima del corte de oro de 29.
-- Capacidades de agente de programación (coding agent) y de agente de trabajo general.
-- Compatibilidad con arneses de agente: Codex, Claude Code, DeepSeek Harness y WorkBuddy.
-- Inferencia local en dispositivo con velocidades declaradas de 52 tokens/s en un iPhone 18 Pro Max sin restricción de memoria y 30 tokens/s con unos 3 GB de uso de memoria.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento matematico de alto nivel: certificacion de medalla de oro en CMO 2026 (123/126) y puntuacion de 32 en IMO 2026, por encima del corte de oro de 29.
+- Capacidades de agente de codigo y de trabajo general, compatible con arneses como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
+- Soporte de tool calling / function calling (segun los tags del repositorio).
+- Razonamiento multi-paso y uso de agentes.
+- Capacidades multilingues limitadas a en y zh.
+- Inferencia on-device con soporte de prefetch-routing de expertos para acelerar la decodificacion.
 
 ## Casos de uso
 
-- Agente de programación en local: el modelo puede integrarse en arneses como Claude Code o Codex para tareas de edición de código, refactorización y generación de parches sin enviar el código a servidores externos, lo que es adecuado para entornos con requisitos de confidencialidad.
-- Asistente personal en teléfono: con el cuantizado IQ2_M (5,94 GB) o IQ3_XXS (6,56 GB) y unos 3 GB de memoria en uso según la model card, puede ejecutarse en dispositivos móviles de gama alta para tareas de agente conversacional con datos que permanecen en el dispositivo.
-- Automatización de tareas de oficina en PC: el modelo está diseñado para agentes de trabajo general, por lo que puede emplearse en flujos de gestión de documentos, correo y hojas de cálculo ejecutados localmente con llama.cpp.
-- Resolución de problemas matemáticos y razonamiento paso a paso: su rendimiento declarado en CMO e IMO lo hace adecuado para asistentes de estudio y verificación de demostraciones, aunque conviene validar las respuestas por el riesgo de alucinación.
-- Despliegue en estaciones de trabajo sin GPU dedicada: el fichero IQ2_S de 5,33 GB permite ejecutar el modelo en CPU con llama.cpp en equipos con 8 GB de RAM, a costa de una mayor divergencia respecto al modelo de referencia.
-- Prototipado de agentes multi-paso en investigación: la combinación de licencia Apache 2.0 y formato GGUF facilita experimentar con pipelines de agente y evaluar el comportamiento de la activación dispersa en hardware modesto.
-- Servicio de inferencia en servidor con vLLM o llama.cpp: el build Q8_K_XL (15,93 GB) ofrece la mayor fidelidad del conjunto y puede servirse en una GPU de 24 GB para aplicaciones conversacionales de producción.
+- Agente de codigo en local: el modelo puede integrarse en arneses tipo Codex o Claude Code para asistir en tareas de programacion sin enviar codigo a la nube, gracias a sus capacidades de agente y tool calling.
+- Asistente personal en telefono: con 30 tokens/s y unos 3 GB de memoria en un iPhone 18 Pro Max, puede gestionar conversaciones multi-turno y tareas de agente manteniendo los datos privados en el dispositivo.
+- Razonamiento matematico asistido: su rendimiento a nivel de medalla de oro en IMO/CMO lo hace adecuado para tutoria matematica, verificacion de demostraciones y resolucion de problemas competitivos.
+- Automatizacion de flujos de trabajo en PC: como work-agent local, puede orquestar herramientas y APIs mediante function calling en entornos de escritorio.
+- Despliegue en el borde con llama.cpp: las cuantizaciones desde 5,33 GB permiten ejecutarlo en equipos con recursos limitados, eligiendo el nivel de bpw segun la memoria disponible.
+- Procesamiento de documentos en chino e ingles: su soporte bilingue permite resumir, extraer y generar contenido en ambos idiomas en pipelines locales.
+- Prototipado de agentes con presupuesto de hardware reducido: al activar solo ~2,5B parametros por token, es viable para experimentacion en GPUs de consumo.
 
 ## Benchmarks y rendimiento
 
-La model card del cuantizador publica métricas de fidelidad de la cuantización frente al modelo BF16, medidas sobre wikitext-2 (100 fragmentos, contexto 512):
+| Benchmark | Resultado | Referencia |
+|---|---|---|
+| AA-Index | 11 | Primero entre modelos de menos de 20B |
+| CMO 2026 (final oficial) | 123/126 | Medalla de oro |
+| IMO 2026 (autoevaluacion) | 32 | Corte de oro: 29 |
+| Comparacion global | Supera a Qwen3.6-35B-A3B | Con menos de la mitad de parametros totales |
+| Decodificacion (iPhone 18 Pro Max, sin limite de memoria) | 52 tokens/s | — |
+| Decodificacion (iPhone 18 Pro Max, ~3 GB) | 30 tokens/s | — |
+| Precision de prefetch-routing | +11% medio | Frente a LES 1.0 |
 
-| Fichero | Tamano (GB) | bpw | KLD media |
-|---|---:|---:|---:|
-| IQ2_S | 5,33 | 2,84 | 0,234461 |
-| IQ2_M | 5,94 | 3,17 | 0,160576 |
-| IQ3_XXS | 6,56 | 3,50 | 0,097919 |
-| Q3_K_M | 7,51 | 4,00 | 0,057995 |
-| IQ4_XS | 8,63 | 4,60 | 0,027499 |
-| IQ4_NL | 9,22 | 4,92 | 0,022633 |
-| Q4_K_M | 9,78 | 5,21 | 0,019118 |
-| Q5_K_M | 11,60 | 6,18 | 0,010356 |
-| Q6_K | 12,33 | 6,57 | 0,009132 |
-| Q8_K_XL | 15,93 | 8,50 | 0,003188 |
-
-La model card del modelo base declara además una puntuación de 11 en el índice AA-Index, con el primer puesto entre modelos de menos de 20B, y afirma que supera a Qwen3.6-35B-A3B en capacidad global con menos de la mitad de parámetros totales. No se han publicado en la información disponible resultados numéricos de MMLU, HumanEval o GSM8K.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: desde unos 6 GB para IQ2_S hasta unos 17 GB para Q8_K_XL, incluyendo overhead del runtime.
-- GPU recomendadas: RTX 4090 (24 GB) o A100/H100 para los builds de mayor precisión; RTX 4060 Ti de 16 GB o RTX 4070 Ti Super para Q4_K_M e inferiores.
-- Cabe en GPU de consumo: sí, desde el build IQ2_S en tarjetas de 8 GB hasta Q6_K en tarjetas de 16 GB; Q8_K_XL requiere 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con GGUF; el modelo está etiquetado como endpoints_compatible. No se confirma soporte de vLLM ni TGI para este formato.
-- Latencia y throughput: la model card declara 52 tokens/s en un iPhone 18 Pro Max sin restricción de memoria y 30 tokens/s con unos 3 GB de uso de memoria. No se dispone de cifras para GPU de escritorio.
+- VRAM estimada para inferencia: desde ~5,3 GB (IQ2_S) hasta ~15,9 GB (Q8_K_XL), segun la cuantizacion elegida.
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones altas; GPUs de 8-12 GB para cuantizaciones IQ3/IQ4; A100/H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones por debajo de Q6_K caben en GPUs de 8-12 GB; las de 15,9 GB requieren 16 GB o mas.
+- Opciones de despliegue: llama.cpp (formato nativo de esta ficha), Ollama y otros runners compatibles con GGUF; el modelo base puede servirse con vLLM o TGI en formato safetensors.
+- Latencia y throughput: 52 tokens/s en iPhone 18 Pro Max sin restriccion de memoria y 30 tokens/s con ~3 GB de uso; no se dispone de cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B | 15B | ~2,5B | no disponible | Apache 2.0 | GGUF (esta ficha) |
-| Qwen3.6-35B-A3B | 35B | ~3B | no disponible | no disponible | no disponible |
-| Qwen3.5-35B-A3B | 35B | ~3B | no disponible | no disponible | no disponible |
-| Gemma-4-26B-A4B-it | 26B | ~4B | no disponible | no disponible | no disponible |
-| LFM2.5-24B-A2B | 24B | ~2B | no disponible | no disponible | no disponible |
-
-La model card sitúa a MiniCPM5-15B-A2.5B por delante de Qwen3.6-35B-A3B en capacidad global y en el primer puesto del AA-Index por debajo de 20B. Los datos de contexto, licencia y disponibilidad de los modelos comparados no figuran en la información proporcionada.
+| MiniCPM5-15B-A2.5B | 15B | ~2,5B | no disponible | Apache 2.0 | Lider en AA-Index entre <20B; oro en IMO/CMO |
+| Qwen3.6-35B-A3B | 35B | ~3B | no disponible | no disponible | Superado por MiniCPM5 en capacidad global segun la model card |
+| Alternativas <20B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos detallados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los builds de baja precisión (IQ2_S, IQ2_M, IQ3_XXS) presentan una divergencia KL considerable respecto al BF16 (0,23, 0,16 y 0,098 respectivamente), lo que puede degradar tareas sensibles como el razonamiento matemático o la generación de código.
-- Las etiquetas de tamaño de los ficheros no corresponden a los tipos ggml internos: cada fichero es un layout mixto por tensor y el número bpw del nombre es la referencia fiable.
-- Riesgo de alucinación inherente a los modelos de lenguaje; las afirmaciones de rendimiento en competiciones matemáticas provienen de la model card del autor y no se han verificado de forma independiente en esta ficha.
-- No se dispone de información sobre sesgos conocidos, cobertura idiomática ni longitud de contexto, lo que limita la evaluación para producción multilingüe o con documentos largos.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero conviene verificar que la cuantización derivada mantiene esa licencia, que la model card del repositorio declara como apache-2.0.
-- El repositorio ocupa 190,4 GB en total; descargar solo el fichero GGUF deseado en lugar del repositorio completo.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con datos web (Ultra-FineWeb) es previsible que herede sesgos de esas fuentes.
+- Riesgo de alucinacion: no cuantificado en la model card; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente fuera de dominios bien representados.
+- Limitaciones de contexto o idioma: solo se declaran ingles y chino; no se especifica la longitud de contexto, lo que impide garantizar ventanas largas en produccion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datasets empleados.
+- Caveat de cuantizacion: las etiquetas de tamano de los archivos no coinciden con los tipos ggml internos; el bpw del nombre es el dato fiable. Las cuantizaciones bajas (IQ2_S, IQ2_M) presentan divergencia KL elevada (0,22 y 0,15) y pueden degradar tareas de razonamiento.
+- Compatibilidad: esta ficha es una cuantizacion de terceros (maternion); para produccion critica conviene validar frente al modelo BF16 original.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/maternion/MiniCPM5-15B-A2.5B-GGUF
+- Repositorio GGUF: https://huggingface.co/maternion/MiniCPM5-15B-A2.5B-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Informe técnico MiniCPM: https://arxiv.org/pdf/2506.07900
-- Segunda referencia arXiv: https://arxiv.org/abs/2602.09003
-- Repositorio GitHub de OpenBMB MiniCPM: https://github.com/OpenBMB/MiniCPM
-- Wiki de MiniCPM (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
+- MiniCPM Tech Report: https://arxiv.org/pdf/2506.07900
+- Paper adicional (arxiv 2602.09003): https://arxiv.org/abs/2602.09003
+- Wiki MiniCPM (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
+- Repositorio GitHub: https://github.com/OpenBMB/MiniCPM
 - UltraData: https://openbmb.cn/ultradata/
 - Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
-- Model card en chino: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/main/README-cn.md

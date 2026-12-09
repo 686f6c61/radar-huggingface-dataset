@@ -64,32 +64,55 @@
   "removal_pattern": null,
   "renamed_to": "davidmelash/ukrainian-pii-ner-modernbert-large",
   "renamed_at": "2026-11-15T05:38:07.191Z",
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "ggnetwork: how to set geographic information on the vertex",
-      "url": "https://stackoverflow.com/questions/49695218/ggnetwork-how-to-set-geographic-information-on-the-vertex",
-      "snippet": "ggnetwork: how to put geographic information on the vertex ? ggnetwork(n, layout = \"fruchtermanreingold\", cell.jitter = 0.75) The …"
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (relaxed, IoU >= 0.5)",
+      "value": 0.9568
     },
     {
-      "title": "r - ggnetwork scale edge and node (vertex) size independently ...",
-      "url": "https://stackoverflow.com/questions/36835825/ggnetwork-scale-edge-and-node-vertex-size-independently-different-geoms-diffe",
-      "snippet": "Apr 25, 2016 · I want to use a different size scale for edges and nodes in a network created with the ggnetwork package. If you look …"
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro precision (relaxed)",
+      "value": 0.9789
     },
     {
-      "title": "gitを使用するとnothing to commit, working tree cleanとなる",
-      "url": "https://ja.stackoverflow.com/questions/89377/git%e3%82%92%e4%bd%bf%e7%94%a8%e3%81%99%e3%82%8b%e3%81%a8nothing-to-commit-working-tree-clean%e3%81%a8%e3%81%aa%e3%82%8b",
-      "snippet": "Jun 14, 2022 · Macbookを買い替えて移行アシスタントを使ってGitとGitHubの設定をしようとしているのですが、うまくいきませ …"
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro recall (relaxed)",
+      "value": 0.9373
     },
     {
-      "title": "Stack Overflow en español",
-      "url": "https://es.stackoverflow.com/",
-      "snippet": "Preguntas y respuestas para programadores y profesionales de la informática"
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (strict, exact boundaries)",
+      "value": 0.9208
     },
     {
-      "title": "Problema con Scripts en Visual Studio Code",
-      "url": "https://es.stackoverflow.com/questions/321611/problema-con-scripts-en-visual-studio-code",
-      "snippet": "Jan 14, 2020 · En cuanto abro Visual Studio Code, me aparece en la consola propia de VSCode, lo siguiente: . : No se puede cargar …"
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ОСОБА (relaxed)",
+      "value": 0.9961
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 АДРЕСА (relaxed)",
+      "value": 0.9673
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 НОМЕР (relaxed)",
+      "value": 0.9821
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ІНФОРМАЦІЯ (relaxed)",
+      "value": 0.8818
     }
-  ]
+  ],
+  "sources": []
 }

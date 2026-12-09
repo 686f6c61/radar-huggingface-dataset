@@ -2,69 +2,89 @@
 
 ## Resumen
 
-DOSSIER (Density of States from Stoichiometry with Encoder Representations) es un modelo de aprendizaje automático orientado a ciencia de materiales que predice la densidad de estados electrónicos (DOS) de un compuesto a partir únicamente de su fórmula estequiométrica, sin necesidad de conocer su estructura cristalina. Desarrollado por el usuario zxcghoul3228, el modelo combina un encoder ModernBERT —preentrenado mediante destilación desde un potencial interatómico universal basado en machine learning— con un decodificador deconvolucional que produce una salida sobre una rejilla de 401 puntos de energía entre -10 y +10 eV respecto al nivel de Fermi. La salida se expresa en unidades de estados por eV y por átomo (states eV⁻¹ atom⁻¹).
+DOSSIER (Density of States from Stoichiometry with Encoder Representations) es un modelo de clasificación de texto publicado por el usuario zxcghoul3228 en Hugging Face que predice la densidad de estados electrónica (DOS) de un material a partir únicamente de su fórmula química estequiométrica, sin necesidad de conocer la estructura cristalina. El modelo combina un encoder ModernBERT, preentrenado mediante destilación a partir de un potencial interatómico universal de aprendizaje automático, con una cabeza decodificadora de convolución transpuesta que proyecta la representación latente sobre una rejilla energética de 401 puntos entre −10 y +10 eV respecto al nivel de Fermi.
 
-La relevancia de este modelo radica en que permite estimar propiedades electrónicas de materiales de forma rápida y sin recurrir a costosos cálculos de primeros principios, lo que facilita el cribado de nuevos compuestos y la exploración de espacios composicionales. Aunque el repositorio no incluye métricas de validación externa, la arquitectura basada en ModernBERT y la tarea específica lo convierten en una herramienta potencialmente útil para la comunidad de materiales computacionales.
+La relevancia del modelo reside en que evita el cuello de botella computacional de los cálculos DFT (teoría del funcional de la densidad) para obtener la DOS, permitiendo un cribado rápido de composiciones químicas en fases tempranas del descubrimiento de materiales. La salida se expresa en estados eV⁻¹ átomo⁻¹. El repositorio ocupa 3,2 GB y contiene los pesos en formato PyTorch (`dos_model.pth`) junto con la configuración y el tokenizador de ModernBERT.
 
-## Especificaciones técnicas
+Se trata de un modelo de nicho con 28 descargas y ningún "like" en el momento de la consulta, lo que sugiere un uso limitado a investigación especializada. No se dispone de información sobre el número de parámetros, la longitud de contexto ni los idiomas soportados en la documentación proporcionada.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder) + cabeza deconvolucional (transposed convolution) |
-| Parametros totales | no disponible (tamano del repo: 1.6 GB) |
-| Parametros activos | no disponible |
+| Arquitectura | Encoder ModernBERT + cabeza decodificadora de convolución transpuesta |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el modelo procesa formulas quimicas, no lenguaje natural) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pth) |
+| Formato de pesos | PyTorch (`dos_model.pth`), más `config.json` y tokenizador |
+| Tarea | Predicción de densidad de estados electrónica a partir de fórmula química |
+| Rejilla de salida | 401 puntos, de −10 a +10 eV respecto al nivel de Fermi |
+| Unidades de salida | estados eV⁻¹ átomo⁻¹ |
+| Tamaño del repositorio | 3,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un encoder ModernBERT que procesa la representacion tokenizada de la formula estequiometrica, seguido de un decodificador deconvolucional que proyecta la representacion latente a una rejilla de energia fija de 401 puntos (-10 a +10 eV vs. nivel de Fermi). El encoder fue preentrenado mediante destilacion desde un potencial interatomatico universal basado en ML, lo que le confiere una comprension de las relaciones composicion-estructura. No se proporcionan detalles sobre el dataset de entrenamiento ni sobre el proceso de ajuste fino; la model card solo indica que el objetivo es mapear la estequiometria a la DOS.
+La arquitectura sigue un esquema encoder-decoder asimétrico. El encoder es un ModernBERT, un transformer bidireccional de la familia BERT con atención eficiente y contexto largo, que en este caso fue preentrenado mediante destilación a partir de un potencial interatómico universal de aprendizaje automático (la model card no especifica cuál). El texto de entrada es la fórmula química estequiométrica, tokenizada con el tokenizador de ModernBERT. La representación resultante se pasa a una cabeza de convolución transpuesta que genera la curva DOS completa sobre la rejilla de 401 puntos energéticos.
+
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco probables en un modelo de regresión científica). Tampoco se especifica el tamaño del encoder ModernBERT empleado (base o large). La innovación principal es el enfoque structure-free: predecir propiedades electrónicas sin geometría cristalina, lo que reduce drásticamente el coste frente a DFT.
 
 ## Capacidades
 
-- Prediccion de la densidad de estados electronicos (DOS) a partir de la formula estequiometrica.
-- Salida en unidades de states eV⁻¹ atom⁻¹ sobre una rejilla fija de 401 puntos de energia.
-- No requiere estructura cristalina, solo la composicion quimica.
-- Potencialmente util para cribado de materiales y estimacion de propiedades electronicas.
-- Al ser un modelo tipo encoder, puede integrarse en pipelines de clasificacion o regresion.
-- Compatible con la libreria transformers y con Hugging Face Inference Endpoints (etiqueta endpoints_compatible).
+- Predicción de la densidad de estados electrónica (DOS) a partir de una fórmula química estequiométrica, sin estructura cristalina.
+- Salida en una rejilla fija de 401 puntos entre −10 y +10 eV respecto al nivel de Fermi.
+- Unidades físicas consistentes en estados eV⁻¹ átomo⁻¹.
+- Codificación de composiciones químicas mediante tokenizador ModernBERT.
+- Compatible con la librería `transformers` y con `text-embeddings-inference` / endpoints compatibles (según los tags del repositorio).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking".
+- Capacidades multilingües: no disponibles; el dominio de entrada son fórmulas químicas, no lenguaje natural.
 
 ## Casos de uso
 
-- Cribado de nuevos materiales: evaluar rapidamente la DOS de compuestos hipoteticos sin realizar calculos DFT costosos, permitiendo priorizar candidatos para sintesis o simulaciones detalladas.
-- Estimacion de propiedades electronicas: obtener el ancho de banda prohibida o la densidad de estados en el nivel de Fermi a partir de la DOS predicha, util para clasificar materiales como conductores, semiconductores o aislantes.
-- Integracion en bases de datos de materiales: completar propiedades electronicas faltantes en catalogos como Materials Project o OQMD, usando solo la composicion.
-- Generacion de descriptores para modelos aguas abajo: usar la DOS predicha como entrada para otros modelos de machine learning que predicen propiedades macroscopicas (conductividad, etc.).
-- Exploracion de espacios composicionales: buscar compuestos con caracteristicas electronicas especificas (por ejemplo, alta DOS en el nivel de Fermi) variando la estequiometria.
-- Validacion rapida de resultados experimentales: comparar DOS predichas con espectros de fotoemision o absorcion para detectar discrepancias y guiar interpretaciones.
+- Cribado de composiciones en descubrimiento de materiales: dado un conjunto de fórmulas candidatas, el modelo genera rápidamente una estimación de la DOS para priorizar cuáles pasar a cálculos DFT más costosos, reduciendo el número de simulaciones necesarias.
+- Estimación de metalicidad o carácter aislante: a partir de la DOS predicha se puede inferir si un compuesto presenta estados en el nivel de Fermi, útil como filtro temprano en la búsqueda de conductores o semiconductores.
+- Generación de descriptores electrónicos para modelos aguas abajo: la curva DOS de 401 puntos puede usarse como feature vector en modelos de predicción de propiedades (band gap, conductividad térmica, estabilidad) sin ejecutar DFT.
+- Enriquecimiento de bases de datos de materiales: completar registros de composiciones conocidas con una DOS aproximada cuando no existe estructura cristalina resuelta, como en Materials Project o bases similares.
+- Docencia e investigación en ciencia de materiales computacional: emplear el modelo como aproximación rápida para ilustrar tendencias electrónicas a lo largo de una serie de composiciones.
+- Integración en pipelines de alto rendimiento: al ser un modelo de encoder ligero respecto a DFT, puede desplegarse en un endpoint compatible con `text-embeddings-inference` para servir predicciones por lotes de fórmulas en un servicio interno.
+- Exploración de aleaciones y compuestos dopados: evaluar cómo varía la DOS al modificar la estequiometría de un sistema conocido, como paso previo a un estudio estructural detallado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 1.6 GB, lo que sugiere que el modelo en FP32 puede requerir aproximadamente 4-6 GB de VRAM para inferencia (estimacion basada en el tamano del archivo; no se dispone de datos exactos de parametros).
-- GPU recomendada: cualquier GPU con al menos 8 GB de VRAM (por ejemplo, RTX 2070, RTX 3060, RTX 4060) para inferencia en FP32 sin problemas.
-- Para despliegue en produccion, se puede usar Hugging Face Inference Endpoints o un servidor con vLLM o TGI, aunque el modelo no esta optimizado para esos frameworks especificamente.
-- Tambien es posible ejecutar el modelo en CPU para inferencia por lotes, con latencias mayores.
+- El repositorio pesa 3,2 GB, lo que sugiere un modelo de tamaño moderado; la VRAM necesaria para inferencia no está documentada.
+- Al ser un encoder tipo BERT con una cabeza convolucional, es probable que quepa en GPU de consumo (RTX 3060, 4060, 4090), pero este dato no está confirmado en la información disponible.
+- GPU recomendadas: no disponible. Por tamaño de repositorio, una GPU con al menos 8 GB de VRAM sería un punto de partida razonable, sujeto a verificación.
+- Opciones de despliegue: `transformers` (carga mediante `AutoModel.from_config` más la cabeza deconvolucional y `load_state_dict` desde `dos_model.pth`); los tags indican compatibilidad con `text-embeddings-inference` y endpoints compatibles. No se menciona soporte de GGUF, llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma tarea (prediccion de DOS desde estequiometria). Existen modelos como MEGNet o CGCNN que predicen propiedades de materiales, pero no estan directamente disponibles para comparacion aqui. Se indica "no disponible".
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La tarea (predicción de DOS a partir de fórmula química sin estructura) es específica y no se identifican alternativas en los datos disponibles.
+
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DOSSIER | no disponible | no disponible | DOS desde fórmula química | MIT | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo acepta formulas estequiometricas como entrada; no procesa estructuras cristalinas ni otra informacion geometrica, lo que limita su precision para compuestos con polimorfismo o efectos de empaquetamiento.
-- La precision de las predicciones puede verse limitada para compuestos con comportamientos electronicos complejos (fuertes correlaciones, efectos relativistas, magnetismo), donde la DOS depende fuertemente de la estructura.
-- No se han publicado metricas de validacion externa, por lo que se recomienda validar las predicciones con calculos DFT o experimentos antes de usar en decisiones criticas.
-- El modelo puede tener sesgos hacia elementos o tipos de compuestos presentes en su dataset de entrenamiento, que no se ha hecho publico.
-- La licencia MIT permite uso comercial, pero el usuario debe verificar la procedencia de los datos de entrenamiento si se requiere atribucion o si existen restricciones adicionales.
+- El modelo predice la DOS únicamente a partir de la estequiometría; no distingue entre polimorfos con la misma fórmula, lo que puede producir predicciones idénticas para estructuras cristalinas con propiedades electrónicas muy distintas.
+- La rejilla de salida está fijada entre −10 y +10 eV respecto al nivel de Fermi; estados fuera de ese rango no se representan.
+- No se documentan sesgos, pero al ser un modelo entrenado sobre una distribución concreta de materiales, es probable que generalice peor en composiciones alejadas de los datos de entrenamiento (elementos poco frecuentes, sistemas fuertemente correlacionados, materiales magnéticos).
+- Riesgo de alucinación en sentido estadístico: la salida es una predicción continua que puede ser plausible pero físicamente incorrecta; no debe usarse como sustituto de DFT en decisiones críticas sin validación.
+- No se especifican los idiomas soportados ni la longitud de contexto; el uso previsto es con fórmulas químicas, no con texto libre.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre la exactitud científica de las predicciones.
+- Documentación muy escasa: no hay información sobre parámetros, datos de entrenamiento ni evaluación, lo que dificulta la reproducibilidad.
+- El repositorio tiene muy poca tracción (28 descargas, 0 likes), por lo que no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zxcghoul3228/DOSSIER
 - Demo Space: https://huggingface.co/spaces/zxcghoul3228/DOSSIER_demo
+- No se han encontrado otros enlaces (papers, blogs, repositorios) en la información disponible.

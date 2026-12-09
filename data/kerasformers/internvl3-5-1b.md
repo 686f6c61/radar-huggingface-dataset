@@ -2,86 +2,100 @@
 
 ## Resumen
 
-`kerasformers/internvl3.5-1b` es una conversión del modelo multimodal `OpenGVLab/InternVL3_5-1B-HF` implementada íntegramente con Keras 3, la API de alto nivel de Keras que soporta múltiples backends. El modelo original, desarrollado por OpenGVLab, es un sistema de visión-lenguaje que procesa imágenes y texto para generar respuestas textuales. Esta conversión, realizada por la organización KerasFormers, permite ejecutar el mismo checkpoint en TensorFlow, PyTorch o JAX sin modificar el código, lo que facilita su integración en entornos heterogéneos.
+InternVL3.5-1B es un modelo multimodal imagen-texto-a-texto de la familia InternVL3.5, desarrollada por OpenGVLab (Shanghai AI Laboratory). Esta ficha concreta corresponde a la conversion a Keras 3 publicada por el usuario kerasformers bajo el proyecto ZeroModels: un unico grafo de computacion que se ejecuta sin modificaciones sobre los backends TensorFlow, PyTorch y JAX. El checkpoint original que se convierte es OpenGVLab/InternVL3_5-1B-HF, con pesos almacenados en bfloat16.
 
-El modelo base InternVL3.5 introduce innovaciones como el framework Cascade Reinforcement Learning (Cascade RL), que combina RL offline y online para mejorar el razonamiento, y Visual Consistency Learning (ViCO) para reducir el coste de tokens al representar parches de imagen. Con aproximadamente 1.000 millones de parámetros, es una opción ligera dentro de la familia InternVL, adecuada para despliegues con recursos limitados. Los pesos se almacenan en bfloat16 y el repositorio ocupa 2,1 GB.
+El modelo resuelve tareas de comprension visual y conversacion multimodal: recibe una o varias imagenes junto a una instruccion textual y genera una respuesta en lenguaje natural. Con aproximadamente 1.000 millones de parametros, esta variante ocupa el extremo inferior de la familia InternVL3.5 y esta pensada para despliegues con recursos limitados, prototipado rapido y entornos donde la portabilidad entre frameworks es un requisito.
 
-La relevancia de esta conversión radica en que elimina la dependencia de `transformers` y del runtime de PyTorch en la ruta de inferencia, ofreciendo una alternativa puramente Keras que puede acelerar el desarrollo en proyectos que ya usan este framework. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La relevancia de esta publicacion es fundamentalmente de infraestructura, no de investigacion: no introduce pesos nuevos ni un entrenamiento propio, sino que reempaqueta un modelo existente para el ecosistema Keras 3 mediante la libreria zeromodels. El repositorio ocupa 2,1 GB y se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | InternViT (vision tower) + pixel-shuffle downsampler + MLP connector + decoder de texto Qwen2 |
-| Parametros totales | ~1.000 millones (modelo base 1B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 (pesos almacenados) |
-| Idiomas soportados | ingles (segun model card) |
+| Arquitectura | Transformer multimodal (vision encoder + LLM decoder), implementacion Keras 3 multi-backend |
+| Parametros totales | aproximadamente 1.000 millones (variante 1B de InternVL3.5; desglose vision/lenguaje no disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible; los pesos se publican en bfloat16 |
+| Idiomas soportados | ingles (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Keras 3 (safetensors no aplicable; pesos en formato Keras) |
+| Formato de pesos | pesos nativos de la libreria zeromodels (carga via `from_weights`); no se publican safetensors ni GGUF en este repositorio |
+| Backends soportados | TensorFlow, PyTorch, JAX mediante Keras 3 |
+| Pipeline | image-text-to-text |
+| Modelo base | OpenGVLab/InternVL3_5-1B-HF |
+| Tamano del repositorio | 2,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseño de InternVL3.5: una torre de vision InternViT procesa las imagenes, seguida de un downsampler pixel-shuffle y un conector MLP que proyecta las caracteristicas visuales al espacio del decoder de texto, que es un modelo Qwen2 inline. Las imagenes se dividen dinamicamente en tiles segun su relacion de aspecto, y cada tile genera una secuencia de tokens de longitud fija (image_seq_length). El procesador InternVLProcessor gestiona este tiling dinamico junto con una miniatura opcional.
+La arquitectura subyacente es la de InternVL3.5, descrita en el paper arXiv:2508.18265. Se trata de un diseno multimodal compuesto por un codificador visual y un modelo de lenguaje decoder que consume los tokens visuales proyectados junto con los tokens de texto. La familia InternVL3.5 se presenta en el paper como una revision orientada a versatilidad, razonamiento y eficiencia; el checkpoint de 1B es la variante mas pequena de la gama. La model card referencia tambien el informe tecnico de Qwen3 (arXiv:2505.09388) y el trabajo YaRN sobre extension de ventana de contexto (arXiv:2309.00071), lo que sugiere que el componente de lenguaje deriva de la familia Qwen y que existe soporte de extension de contexto mediante YaRN, aunque no se detallan los valores concretos aplicados a esta variante.
 
-El entrenamiento del modelo original emplea el framework Cascade RL, que combina RL offline para convergencia estable y RL online para alineacion refinada. Ademas, la version Flash de InternVL3.5 introduce ViCO, una etapa de entrenamiento ligera que reduce el coste de tokens por parche de imagen. Esta conversion de KerasFormers no modifica los pesos; simplemente los transpila al formato Keras 3 manteniendo la arquitectura y el comportamiento originales.
+Esta publicacion no documenta el proceso de entrenamiento: no se indican el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO. Tampoco se especifican innovaciones de inferencia como decodificacion especulativa. La contribucion tecnica real del repositorio es la reimplementacion en Keras 3: un unico codigo de modelo que se ejecuta de forma identica sobre TensorFlow, PyTorch y JAX, con un `InternVLProcessor` que gestiona la tokenizacion de texto y el preprocesado de imagenes, y un metodo `InternVLConditionalGenerate.generate` para la generacion condicionada.
 
 ## Capacidades
 
-- Generacion de texto a partir de imagenes y prompts de texto (image-text-to-text).
-- Razonamiento multimodal: puede responder preguntas sobre el contenido visual de una imagen.
-- Soporte de conversaciones multi-turno con contexto visual (el procesador acepta listas de mensajes con contenido mixto imagen/texto).
-- Capacidad de descripcion de imagenes en lenguaje natural.
-- Ejecucion en tres backends: TensorFlow, Torch y JAX, sin cambios en el codigo.
-- Carga directa desde Hugging Face sin conversion en caliente ni dependencia de `transformers`.
+- Generacion de texto condicionada por imagen: descripcion de escenas, respuesta a preguntas visuales y conversacion sobre el contenido de una imagen.
+- Procesamiento de conversaciones con estructura de roles (mensajes de usuario con contenido mixto imagen y texto), lo que habilita dialogos multi-turno.
+- Entrada de multiples imagenes en una misma conversacion, segun el esquema del procesador.
+- Generacion de texto autoregresiva con control de longitud mediante `max_new_tokens`.
+- Portabilidad de backend: el mismo checkpoint se ejecuta en TensorFlow, PyTorch o JAX cambiando la variable de entorno `KERAS_BACKEND`.
+- Capacidades de razonamiento, codigo, matematicas, tool calling o modo thinking: no documentadas para esta variante en la informacion disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes para accesibilidad: el modelo puede generar descripciones textuales de fotografias o ilustraciones, utiles para integrar en aplicaciones de lectura de pantalla o generacion de metadatos.
-- Moderacion de contenido visual: dado un conjunto de imagenes, el modelo puede clasificar o describir el contenido para filtrar material inapropiado en plataformas sociales.
-- Asistente de soporte tecnico con capturas de pantalla: los usuarios pueden enviar una captura de pantalla de un error y el modelo genera una explicacion del problema basandose en la imagen.
-- Anotacion de datasets para vision artificial: el modelo puede generar descripciones iniciales de imagenes que luego se refinan manualmente, acelerando la creacion de datasets etiquetados.
-- Educacion interactiva: herramientas de aprendizaje que responden preguntas sobre diagramas, mapas o figuras cientificas a partir de una imagen cargada por el estudiante.
-- Automatizacion de documentos escaneados: extraccion de informacion de facturas o formularios escaneados mediante prompts que combinan la imagen con preguntas especificas.
+- Descripcion automatica de imagenes en catalogos: dado un lote de fotografias de producto, el modelo genera descripciones en una frase que se incorporan como metadatos; el tamano de 1B permite procesar volumenes altos en hardware modesto.
+- Moderacion de contenido visual asistida: clasificar y describir imagenes subidas por usuarios para detectar contenido no deseado antes de la revision humana, usando el modelo como primer filtro.
+- Accesibilidad: generacion de texto alternativo para imagenes en aplicaciones web o moviles, con la ventaja de que la implementacion Keras puede exportarse a TensorFlow Lite o JAX para despliegue en el borde.
+- Asistente de soporte tecnico con capturas de pantalla: el usuario envia una captura de error y el modelo la interpreta y responde con pasos de resolucion, aprovechando el formato de conversacion con roles.
+- Extraccion de informacion de documentos escaneados: lectura de tickets, formularios o etiquetas y devolucion de los campos relevantes en texto estructurado.
+- Prototipado e investigacion comparativa de backends: al ejecutarse igual en JAX, PyTorch y TensorFlow, sirve para medir diferencias de rendimiento y precision numerica entre frameworks sin cambiar el codigo del modelo.
+- Educacion y demostraciones: ejemplos interactivos de vision-lenguaje en cuadernos o entornos docentes donde instalar un stack pesado de inferencia no es viable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion y la conversion no aporta datos adicionales. Para conocer el rendimiento del modelo base, se recomienda consultar la documentacion oficial de OpenGVLab/InternVL3_5-1B-HF.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta conversion no incluye metricas (MMLU, MMMU, DocVQA, TextVQA u otras) para la variante de 1B, y no se deben extrapolar los resultados de las variantes mayores de InternVL3.5.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo de 1B en bfloat16, el peso ocupa aproximadamente 2 GB. La VRAM necesaria para inferencia depende del backend y del tamano del lote, pero deberia caber en GPUs consumer con 8 GB o mas.
-- GPUs recomendadas: cualquier GPU moderna con soporte para bfloat16 (RTX 3090, RTX 4090, A100, H100). Para backends JAX o TensorFlow, se recomienda verificar la compatibilidad del driver.
-- Compatibilidad con consumer GPU: si, el modelo cabe en GPUs de gama media como RTX 3060 o superiores, siempre que se gestione adecuadamente la memoria.
-- Opciones de despliegue: al ser Keras 3, se puede servir con los servidores de inferencia que soporten este formato, como TensorFlow Serving o mediante wrappers personalizados con FastAPI. No es compatible directamente con vLLM, llama.cpp u Ollama, que esperan formatos como safetensors o GGUF.
-- Latencia y throughput: no disponible. Depende del backend, del hardware y del numero de tiles de imagen procesados.
+- VRAM estimada para inferencia: los pesos en bfloat16 suman aproximadamente 2 GB, por lo que se necesita un margen adicional para activaciones y cache de atencion; en la practica, entre 4 y 6 GB de VRAM permiten inferencia comoda, y menos de 4 GB exige cuantizacion, que este repositorio no ofrece de forma nativa.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM funciona sin problemas; una RTX 3060 de 12 GB, RTX 4070 o RTX 4090 son opciones adecuadas para uso interactivo o por lotes.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 6 GB o mas, incluidas GTX 1660 Ti, RTX 2060 y superiores.
+- CPU: viable para inferencia puntual en los backends TensorFlow y JAX, con latencia notablemente mayor; no se dispone de cifras medidas.
+- Opciones de despliegue: la via documentada es la libreria zeromodels con Keras 3 (`InternVLConditionalGenerate.from_weights`). Para vLLM, llama.cpp, Ollama o TGI seria necesario usar el checkpoint original OpenGVLab/InternVL3_5-1B-HF, ya que este repositorio no publica GGUF ni safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kerasformers/internvl3.5-1b | ~1B | no disponible | Apache 2.0 | Keras 3 | Conversion Keras del modelo InternVL3.5 |
-| OpenGVLab/InternVL3_5-1B-HF | ~1B | no disponible | Apache 2.0 | safetensors | Modelo original en formato Hugging Face |
-| Qwen2-VL-2B | 2B | 128K tokens | Apache 2.0 | safetensors | Alternativa multimodal de mayor tamano |
+| kerasformers/internvl3.5-1b | aprox. 1B | no disponible | imagen + texto a texto | Apache 2.0 | Keras 3 (TF/PyTorch/JAX) via zeromodels |
+| OpenGVLab/InternVL3_5-1B-HF | aprox. 1B | no disponible | imagen + texto a texto | Apache 2.0 | Transformers, checkpoint upstream |
+| Variantes mayores de InternVL3.5 (2B en adelante) | mayor que 1B | no disponible | imagen + texto a texto | Apache 2.0 | Transformers y conversiones comunitarias |
 
-La principal diferencia frente al modelo original es el formato de pesos: esta conversion usa Keras 3, lo que permite ejecutarse en tres backends sin dependencias de `transformers`. Frente a alternativas como Qwen2-VL-2B, el modelo de 1B es mas ligero pero tambien tiene menos capacidad de razonamiento, aunque los benchmarks no estan disponibles para confirmarlo.
+La comparacion relevante no es de calidad sino de empaquetado: frente al checkpoint original, esta version anade portabilidad entre frameworks a costa de depender de la libreria zeromodels y de no ofrecer formatos de cuantizacion estandar. No se dispone de datos de rendimiento que permitan comparar calidad con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles segun la model card; no se garantiza rendimiento en otros idiomas.
-- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas especificas es desconocido.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede producir descripciones o respuestas inexactas sobre el contenido de las imagenes.
-- La conversion a Keras 3 puede introducir diferencias numericas menores respecto al modelo original debido a operaciones de bajo nivel entre backends.
-- El repositorio no incluye cuantizaciones alternativas (GGUF, AWQ, etc.), lo que limita el despliegue en entornos con restricciones de memoria extremas.
-- Al ser un modelo de 1B, su capacidad de razonamiento complejo es limitada en comparacion con modelos de mayor tamano de la misma familia.
+- Modelo de 1B parametros: la capacidad de razonamiento y el conocimiento factual son limitados en comparacion con variantes mayores de la misma familia; es previsible una tasa de error alta en tareas que requieran conocimiento especializado.
+- Riesgo de alucinacion: como todo modelo generativo, puede describir elementos inexistentes en la imagen o inventar detalles al responder preguntas visuales, especialmente con imagenes de baja resolucion o texto pequeno.
+- Idioma: la model card declara unicamente ingles. El rendimiento en castellano no esta garantizado ni documentado, y es probable que sea sensiblemente inferior.
+- Contexto: no se documenta la longitud de ventana para esta variante; asumir contextos largos sin verificacion previa puede provocar truncamientos silenciosos.
+- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la model card del checkpoint upstream por si existen terminos adicionales sobre los datos de entrenamiento.
+- Dependencia de la libreria zeromodels: la API de carga (`from_weights`) y el procesador son especificos de ese paquete; no hay garantia de compatibilidad con el ecosistema Transformers estandar.
+- Ausencia de cuantizaciones oficiales: no se publican GGUF ni versiones INT8/INT4, lo que limita el despliegue en hardware muy restringido.
+- Sin datos de evaluacion: no hay benchmarks publicados para esta conversion, de modo que cualquier afirmacion sobre su calidad relativa carece de respaldo empirico en la informacion disponible.
+- Repositorio con adopcion muy baja (144 descargas, 0 likes en el momento de la consulta): menor probabilidad de que los problemas de integracion esten detectados y resueltos por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kerasformers/internvl3.5-1b
-- Modelo original: https://huggingface.co/OpenGVLab/InternVL3_5-1B-HF
-- Documentacion de KerasFormers para InternVL: https://imvision12.github.io/KerasFormers/internvl/
-- Repositorio GitHub de KerasFormers: https://github.com/IMvision12/KerasFormers
-- Coleccion de modelos InternVL en Hugging Face: https://huggingface.co/collections/kerasformers/internvl-6a8277076dbb163f53241dbd
-- Blog de InternVL3.5: https://internvl.github.io/blog/2025-08-26-InternVL-3.5/
-- Paper de InternVL3.5: https://arxiv.org/abs/2508.18265
+- Modelo en Hugging Face: https://huggingface.co/kerasformers/internvl3.5-1b
+- Modelo base: https://huggingface.co/OpenGVLab/InternVL3_5-1B-HF
+- Repositorio ZeroModels: https://github.com/IMvision12/ZeroModels
+- Documentacion de InternVL en ZeroModels: https://imvision12.github.io/ZeroModels/internvl/
+- Coleccion InternVL de zeromodels: https://huggingface.co/collections/zeromodels/internvl-6a8eae0aeee279da77e075c7
+- Paper InternVL3.5: https://arxiv.org/abs/2508.18265
+- Paper InternVL3.5 en HF Papers: https://huggingface.co/papers/2508.18265
+- Paper Qwen3 Technical Report: https://arxiv.org/abs/2505.09388
+- Paper Qwen3 en HF Papers: https://huggingface.co/papers/2505.09388
+- Paper YaRN: https://arxiv.org/abs/2309.00071
+- Paper YaRN en HF Papers: https://huggingface.co/papers/2309.00071

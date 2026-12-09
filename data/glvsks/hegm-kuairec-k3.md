@@ -2,77 +2,94 @@
 
 ## Resumen
 
-HEGM-KuaiRec-K3 es un repositorio publicado en Hugging Face por el usuario glvsks bajo licencia Apache 2.0. Por el identificador y la nomenclatura, todo apunta a un artefacto vinculado al conjunto de datos KuaiRec, un benchmark publico de sistemas de recomendacion desarrollado originalmente por el equipo de Kuaishou, y a las siglas HEGM, que en la literatura de recomendacion suelen asociarse a modelos de representacion heterogenea de grafos (heterogeneous entity graph models). No obstante, esta interpretacion es una inferencia a partir del nombre y no esta confirmada por el autor.
+HEGM (Hierarchical Exponential-Gaussian Mixtures) es un modelo de prediccion de distribuciones de tiempo de visualizacion para sistemas de recomendacion de video corto. Lo desarrolla el autor glvsks y se publica como checkpoint preentrenado sobre el conjunto de datos KuaiRec (version big-matrix) con 3 componentes gaussianos en la mezcla. No es un modelo de lenguaje: es un modelo predictivo especializado en estimar cuanto tiempo vera un usuario un video recomendado, combinando una componente exponencial que captura los abandonos rapidos (skips) con una mezcla gaussiana que modela el visionado comprometido, todo ello mediado por una compuerta de salto aprendida.
 
-La model card publicada es practicamente vacia: unicamente contiene la declaracion de licencia Apache 2.0, sin descripcion, sin especificaciones, sin ejemplos de uso ni resultados. El tamano del repositorio es de 0.0 GB, lo que sugiere que no contiene pesos de modelo descargables, o que estos no se han subido o se gestionan por otra via. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+El modelo se distribuye como checkpoint de PyTorch Lightning (`last.ckpt`) junto con su fichero de configuracion, y esta pensado para reproducir los resultados del paper "Hierarchical Exponential-Gaussian Mixtures for Watch-Time Distribution Prediction" (arXiv:2608.23356). Su relevancia practica esta en que la prediccion del watch-time como distribucion, en lugar de como valor puntual, permite a los sistemas de recomendacion ordenar candidatos con mayor fidelidad y modelar la incertidumbre del comportamiento del usuario.
 
-Por tanto, no es posible confirmar que se trate de un modelo de lenguaje en el sentido habitual (transformer generativo). Podria tratarse de un checkpoint de un modelo de recomendacion, de un conjunto de artefactos auxiliares o de un repositorio de prueba. Cualquier evaluacion tecnica detallada queda limitada por la ausencia total de informacion publicada por el autor.
+El repositorio de Hugging Face ocupa 0.0 GB (solo pesos y configuracion), tiene licencia Apache 2.0 y no declara idiomas ni pipeline estandar de transformers. Es un artefacto de investigacion reproducible, no un modelo listo para servir via `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Mezcla jerarquica exponencial-gaussiana (HEGM) sobre red neuronal en PyTorch Lightning; no es un transformer |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular/secuencial de recomendacion, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch en precision de entrenamiento) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 0.0 GB) |
+| Formato de pesos | checkpoint de PyTorch Lightning (`last.ckpt`) + `config.yaml` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El nombre "HEGM-KuaiRec-K3" sugiere una posible relacion con modelos de grafos heterogeneos aplicados al dataset KuaiRec, pero el autor no documenta ni la arquitectura, ni el volumen de datos de entrenamiento, ni si se emplearon tecnicas de ajuste como RLHF o DPO. Tampoco se especifica el tipo de tarea (generacion de texto, ranking, recomendacion, embeddings) ni el pipeline asociado en Hugging Face, que aparece como no disponible.
+HEGM modela la distribucion del tiempo de visualizacion como una mezcla de dos familias: una componente exponencial que explica los abandonos inmediatos (skips) y una mezcla de K componentes gaussianos que explica el visionado efectivo. Una compuerta de salto aprendida (skip gate) decide la probabilidad de que un usuario abandone antes de comprometerse con el contenido, y el resto de la masa de probabilidad se reparte entre las gaussianas. En esta version K=3, es decir, tres componentes gaussianos mas la exponencial.
+
+El checkpoint se entrena sobre KuaiRec en su release big-matrix, con los splits procesados publicados por el repositorio oficial. La model card no detalla el numero de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en este dominio). La innovacion tecnica central es la formulacion jerarquica de la mezcla, que separa explicitamente el comportamiento de abandono del de consumo, algo que los modelos de regresion puntual de watch-time no capturan.
 
 ## Capacidades
 
-- No se han documentado capacidades en la model card.
-- No hay evidencia publicada de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre cobertura multilingue.
-- No se ha publicado ninguna capacidad especial (modo thinking, vision, audio u otras).
+- Prediccion de la distribucion completa del tiempo de visualizacion (watch-time) para pares usuario-video, no solo un valor esperado.
+- Modelado explicito de la probabilidad de skip mediante compuerta aprendida.
+- Mezcla gaussiana de 3 componentes para el visionado comprometido.
+- Evaluacion con metricas de regresion (MSE, MAE) y de ranking (XAUC).
+- Reproducibilidad completa: configuracion y splits publicados en el repositorio oficial.
+- No soporta tool calling, agentes, generacion de texto, vision ni audio.
+- No es multilingue: opera sobre caracteristicas del dataset KuaiRec.
 
 ## Casos de uso
 
-- Evaluacion de sistemas de recomendacion: si el artefacto esta vinculado al dataset KuaiRec, podria emplearse en experimentos de ranking o filtrado colaborativo, aunque no hay documentacion que confirme su funcion exacta.
-- Reproduccion de experimentos academicos: util unicamente si el autor publica en el futuro la configuracion y los pesos asociados.
-- Auditoria de repositorios: sirve como caso de estudio de publicaciones incompletas en Hugging Face y de la importancia de una model card minima.
-- Integracion en pipelines de investigacion: solo viable tras contactar con el autor para obtener informacion sobre el contenido real del repositorio.
-- Docencia sobre licencias abiertas: el repositorio ilustra el uso de Apache 2.0 sin documentacion tecnica asociada.
-- No se recomienda su uso en produccion en ningun escenario, dada la ausencia de especificaciones, pesos verificables y benchmarks.
+- Ordenacion de candidatos en un feed de video corto: el modelo estima la distribucion del watch-time de cada candidato y permite rankear por valor esperado o por percentiles, mejorando la diversidad del feed frente a un regresor puntual.
+- Modelado de abandono temprano: la componente exponencial y la compuerta de salto permiten estimar la probabilidad de skip de un video, util para filtrar contenido con alta tasa de abandono antes de servirlo.
+- Investigacion academica en recomendacion: punto de partida reproducible para comparar variantes de mezclas (K=2, K=4) y arquitecturas de prediccion distribucional sobre KuaiRec.
+- Ajuste fino sobre dominios propios: el checkpoint preentrenado en KuaiRec sirve como inicializacion para reentrenar con datos de otra plataforma, reduciendo el coste de entrenamiento desde cero.
+- Estimacion de incertidumbre en la planificacion de inventario publicitario: la distribucion predicha permite calcular intervalos de confianza sobre el tiempo de atencion esperado por impresion.
+- Evaluacion offline de politicas de recomendacion: usar la distribucion predicha como estimador del reward para simular el rendimiento de una politica antes de desplegarla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de este checkpoint en el split de test publicado, segun el repositorio oficial:
+
+| Metrica | Valor |
+|---|---|
+| MSE (sec²) | 59.2050 |
+| MAE (sec) | 4.5223 |
+| XAUC | 0.5625 |
+
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
-
-El repositorio ocupa 0.0 GB, por lo que no contiene pesos que puedan cargarse en ningun entorno de inferencia.
+- VRAM estimada: no disponible; el repositorio ocupa 0.0 GB, lo que sugiere un modelo pequeno que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte CUDA y PyTorch (RTX 3060 en adelante); no requiere A100 ni H100.
+- Cabe en GPU consumer: si, practicamente en cualquier modelo con al menos unos pocos GB de VRAM.
+- Despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI; se ejecuta con el repositorio oficial de HEGM (`evaluate.py`) y PyTorch Lightning.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable sin conocer la categoria, el tamano y la tarea del artefacto. Como referencia generica, los sistemas de recomendacion basados en KuaiRec suelen compararse con modelos como SASRec, BERT4Rec o LightGCN, pero no hay datos que permitan situar a HEGM-KuaiRec-K3 frente a ellos.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HEGM (K=3) | no disponible | no aplica | MSE 59.2050, MAE 4.5223, XAUC 0.5625 | Apache 2.0 | Hugging Face + GitHub |
+| Alternativas de prediccion de watch-time | no disponible | no aplica | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion, especificaciones ni instrucciones de uso.
-- Repositorio de 0.0 GB: no contiene pesos descargables, lo que impide su uso practico.
-- Cero descargas y cero likes: no hay evidencia de uso o validacion por parte de la comunidad.
-- Imposible verificar sesgos, riesgo de alucinacion o limitaciones de contexto sin informacion tecnica.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de documentacion hace inviable asumir responsabilidades de produccion.
-- El nombre sugiere una relacion con KuaiRec y con modelos de grafos, pero es una inferencia no confirmada por el autor.
-- Se recomienda contactar con el autor o buscar publicaciones asociadas antes de considerar su uso en cualquier proyecto.
+- Modelo de investigacion, no un modelo de lenguaje: no genera texto ni responde a prompts.
+- Especifico del dataset KuaiRec: el rendimiento fuera de ese dominio no esta validado.
+- No es cargable con `transformers.AutoModel.from_pretrained`; requiere el repositorio oficial y los splits procesados.
+- La evaluacion depende de los splits publicados (incluido `meta.json`); sin ellos no se puede reproducir.
+- Sin datos sobre sesgos: no se documentan sesgos conocidos, pero al entrenarse sobre comportamiento de una plataforma concreta puede heredar sesgos de popularidad y de usuario.
+- Riesgo de sobreajuste al dominio: la distribucion aprendida puede no generalizar a otras plataformas o tipos de contenido.
+- Licencia Apache 2.0 permite uso comercial, pero no hay garantias de rendimiento en produccion.
+- No se declaran idiomas ni capacidades multilingues.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/glvsks/HEGM-KuaiRec-K3
-- Dataset KuaiRec (referencia externa, no confirmada como fuente del repositorio): https://github.com/chongminggao/KuaiRec
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/glvsks/HEGM-KuaiRec-K3
+- Paper: https://arxiv.org/abs/2608.23356
+- Repositorio de codigo: https://github.com/rw404/HEGM
+- Configuracion del experimento: https://github.com/rw404/HEGM/blob/main/configs/kuairec_k3.yaml
+- Resultados oficiales: https://github.com/rw404/HEGM#results

@@ -2,86 +2,93 @@
 
 ## Resumen
 
-Qwen3.8-27B-OnlyText es una derivación del modelo multimodal Qwen3.8-27B de Alibaba, publicada por el usuario OnlyTextLLMs. El modelo elimina los componentes de visión y audio (torre de visión, proyector y tokens especiales multimodales) del modelo original, conservando íntegramente el backbone de texto, la cabeza de lenguaje y el cabezal MTP (Multi-Token Prediction) para decodificación especulativa. El resultado es un modelo causal de solo texto con 27.320 millones de parámetros, arquitectura `Qwen3_5ForCausalLM`, 64 capas y tamaño oculto de 5120, con pesos en `bfloat16`.
+Qwen3.8-27B-OnlyText es una variante derivada del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario OnlyTextLLMs. No se trata de un modelo entrenado desde cero, sino de una cirugía de pesos: se han eliminado las torres y proyectores de visión y audio, así como los tokens especiales multimodales, conservando el backbone textual, la cabeza LM y la cabeza MTP (multi-token prediction) para decodificación especulativa. El resultado es un modelo causal de solo texto de 27.320.513.536 parámetros (27,32B) con licencia Apache 2.0.
 
-La relevancia de esta versión radica en que ofrece las capacidades de generación de texto, razonamiento y código del modelo base sin el overhead de los módulos multimodales, lo que reduce el tamaño del repositorio (54.6 GB frente a los más de 60 GB del original) y simplifica el despliegue en entornos donde solo se necesita procesamiento de texto. No se ha realizado ningún entrenamiento adicional: solo se han podado pesos, por lo que las capacidades lingüísticas y de razonamiento son heredadas directamente del modelo Qwen3.8-27B, que a su vez se basa en la arquitectura híbrida de atención de la familia Qwen3.5.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso típico de destilación de modalidades que interesa a quien despliega modelos en producción y quiere ahorrar VRAM descartando capacidades no usadas. Por otro lado, advierte de un detalle importante: el repositorio tiene 16 descargas, 0 likes y no incluye datos de entrenamiento, benchmarks ni evaluación de la poda, por lo que su calidad respecto al modelo base no está verificada de forma independiente.
 
-## Especificaciones técnicas
+La arquitectura declarada es Qwen3_5ForCausalLM, con 64 capas, tamaño oculto de 5120 y pesos en bfloat16. El repositorio ocupa 54,6 GB. El modelo base es de la familia Qwen3.8, pero la información disponible no detalla composición del dataset, número de tokens de entrenamiento ni proceso de alineación.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForCausalLM` (transformer híbrido con atención completa y lineal) |
-| Parametros totales | 27.320.513.536 (27,32 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la model card; el modelo base Qwen3.8-27B soporta 262 144 tokens según fuentes externas |
-| Tipos de cuantizacion | No disponible (pesos originales en `bfloat16`; se pueden generar cuantizaciones GGUF/AWQ sin información oficial) |
-| Idiomas soportados | Inglés (según la model card; el modelo base soporta múltiples idiomas, pero no se confirma para esta versión) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (`bfloat16`) |
+| Arquitectura | Qwen3_5ForCausalLM (transformer causal, solo texto) |
+| Parametros totales | 27.320.513.536 (27,32B) |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | en (declarado en la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura híbrida de atención del Qwen3.8-27B original: de sus 64 capas, solo 16 ejecutan atención completa (gated attention) con un intervalo de `full_attention_interval: 4`, mientras que las otras 48 utilizan un mecanismo de atención lineal, lo que reduce el coste computacional en contextos largos. El cabezal MTP (draft head) se mantiene intacto, permitiendo decodificación especulativa para acelerar la inferencia.
+El modelo es un transformer causal de solo texto con 64 capas y dimensión oculta de 5120. La modificación respecto al base consiste en la eliminación de las torres de visión y audio, sus proyectores y los tokens especiales multimodales; el backbone textual y la cabeza LM se conservan íntegros. Se preserva además la cabeza MTP, lo que permite decodificación especulativa con predicción multi-token, una técnica que puede aumentar el throughput de generación sin cambiar el modelo verificador.
 
-No se ha realizado ningún entrenamiento adicional sobre los pesos originales. El proceso de creación consistió únicamente en eliminar los pesos de la torre de visión, el proyector multimodal y los tokens especiales asociados a imagen y audio, así como ajustar el tokenizador y la configuración para el modo solo texto. Por tanto, no hay datos de entrenamiento propios ni procesos de RLHF/DPO específicos de esta versión; todas las capacidades proceden del modelo base.
+No hay información sobre el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF o DPO, ni sobre ninguna fase de ajuste posterior a la poda. La model card indica explícitamente que el repositorio "solo elimina modalidades, no añade nuevo entrenamiento", por lo que las capacidades textuales son heredadas del modelo base sin recalibración documentada.
 
 ## Capacidades
 
-- Generación de texto causal de alta calidad, incluyendo razonamiento complejo, matemáticas y comprensión lectora, heredadas del modelo Qwen3.8-27B.
-- Generación de código y soporte de lenguajes de programación, con capacidad para completar, explicar y depurar código.
-- Soporte de tool calling y function calling, lo que permite integrar el modelo en pipelines que requieren invocación de APIs o ejecución de acciones.
-- Capacidades de agente y razonamiento multi-paso, gracias al entrenamiento del modelo base en tareas de agente y automatización de oficina.
-- Decodificación especulativa mediante el cabezal MTP conservado, que acelera la generación en entornos compatibles (vLLM, SGLang).
-- Multilingüismo: aunque la model card declara solo inglés, el modelo base fue entrenado con datos multilingües; no se garantiza el mismo rendimiento en otros idiomas tras la poda.
-- Sin capacidades de visión ni audio: el modelo no procesa imágenes, vídeo ni sonido.
+- Generación de texto conversacional y continuaciones de contexto largo, heredadas del backbone de Qwen3.8-27B.
+- Razonamiento y matemáticas: presumiblemente equivalentes al base en tareas textuales, aunque sin evaluación publicada en este repositorio.
+- Generación de código: capacidad heredada, sin benchmarks propios en la información disponible.
+- Decodificación especulativa mediante la cabeza MTP conservada.
+- Tool calling y function calling: no confirmado en la model card de esta variante; depende de las capacidades del base.
+- Agentes y razonamiento multi-paso: no confirmado explícitamente para esta variante.
+- Multilingüe: limitado a inglés según el campo de idiomas del repositorio.
+- Sin visión ni audio: capacidades eliminadas deliberadamente.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 262K tokens en el modelo base), lo que permite mantener el historial completo de interacciones y documentos de referencia sin truncamiento.
-- Generación de código en producción: con soporte de tool calling, puede integrarse en pipelines de CI/CD para generar tests, documentar APIs o autocompletar funciones, reduciendo el tiempo de desarrollo.
-- Asistentes de programación locales: al ser solo texto, puede desplegarse en entornos con recursos limitados (con cuantización) para ofrecer autocompletado y explicaciones de código sin depender de servicios en la nube.
-- Procesamiento de documentos legales o técnicos: su ventana de contexto amplia permite resumir, extraer información y responder preguntas sobre contratos, informes o manuales extensos.
-- Sistemas RAG (Retrieval-Augmented Generation): el modelo puede combinarse con un motor de búsqueda vectorial para responder consultas sobre bases de conocimiento corporativas, manteniendo la coherencia gracias a su capacidad de razonamiento.
-- Automatización de tareas de oficina: hereda del modelo base la capacidad de generar correos, informes, presentaciones en texto y hojas de cálculo, facilitando flujos de trabajo administrativos.
-- Investigación en NLP: al ser una versión solo texto de un modelo multimodal, sirve como punto de partida para estudiar el impacto de la poda de modalidades en el rendimiento lingüístico.
+- Despliegue de chat textual en producción: al eliminar las torres multimodales, el checkpoint es más ligero que el base y encaja mejor en GPUs con VRAM ajustada, manteniendo la calidad del backbone textual de Qwen3.8-27B.
+- Servicio de generación de código en pipelines de CI/CD: el modelo puede integrarse vía transformers o endpoints compatibles para revisiones automáticas, generación de tests y explicación de diffs, siempre que se valide su calidad frente al base.
+- Procesamiento de documentación técnica en inglés: con 27B parámetros y contexto presumiblemente amplio, es adecuado para resumir manuales, extraer entidades y responder preguntas sobre corpus largos.
+- Generación aumentada por recuperación (RAG): el modelo puede actuar como generador final en un pipeline RAG, recibiendo fragmentos recuperados y produciendo respuestas citadas, en entornos donde no se necesita visión.
+- Inferencia de alto throughput con decodificación especulativa: la cabeza MTP conservada permite acelerar la generación en servidores con vLLM o TGI si estos frameworks soportan la arquitectura Qwen3_5.
+- Fine-tuning posterior en dominio: al ser Apache 2.0 y estar en safetensors bfloat16, sirve como base para ajuste supervisado en tareas textuales específicas (clasificación, extracción, resumen) sin cargar módulos multimodales innecesarios.
+- Evaluación comparativa de poda de modalidades: útil en investigación para medir cuánto rendimiento textual se conserva al eliminar visión y audio de un modelo multimodal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no proporciona métricas de MMLU, HumanEval, GSM8K ni otras evaluaciones para esta versión específica. Dado que no hubo entrenamiento adicional, se espera que el rendimiento en tareas de texto sea similar al del modelo base Qwen3.8-27B, pero no hay datos confirmados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en `bfloat16` ocupan aproximadamente 54.6 GB, por lo que se necesitan al menos 60 GB de VRAM para cargar el modelo sin cuantizar. Con cuantización de 8 bits se reduce a ~27 GB, y con 4 bits a ~14 GB (estimaciones basadas en el tamaño de parámetros, no en datos oficiales).
-- GPU recomendadas: para inferencia sin cuantizar, una NVIDIA A100 80GB, H100 80GB o dos RTX 4090 (24GB cada una) con tensor parallelism. Con cuantización de 4 bits, una RTX 4090 o RTX 3090 (24GB) es suficiente.
-- Compatibilidad con consumer GPU: sí, con cuantización de 4 bits u 8 bits puede ejecutarse en GPUs de 24GB, aunque con menor velocidad.
-- Opciones de despliegue: vLLM, SGLang, llama.cpp (tras conversión a GGUF), Ollama (si se publica una versión GGUF), TGI (Text Generation Inference) y Transformers con `device_map="auto"`.
-- Latencia y throughput: no disponibles. Se espera que la decodificación especulativa con el MTP head mejore la velocidad en vLLM y SGLang, pero no hay cifras publicadas.
+- VRAM estimada en bfloat16: aproximadamente 54,6 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 64-80 GB para inferencia cómoda.
+- VRAM estimada en cuantización de 8 bits: alrededor de 27-30 GB, viable en una A100 40GB o en dos RTX 4090.
+- VRAM estimada en cuantización de 4 bits: alrededor de 14-16 GB, potencialmente viable en una RTX 4090 de 24 GB, aunque no se han publicado checkpoints cuantizados para esta variante.
+- GPU recomendadas: A100 80GB o H100 para bfloat16 sin cuantizar; A100 40GB o dos RTX 4090 para 8 bits.
+- Consumer GPU: una RTX 4090 de 24 GB solo cabría con cuantización agresiva (4 bits) y no hay artefactos GGUF publicados en el repositorio.
+- Opciones de despliegue: transformers (soporte declarado); vLLM, TGI, llama.cpp y Ollama no están confirmados para la arquitectura Qwen3_5 en esta variante.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Notas |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (base) | 27,32 B | 262K | Texto, visión, audio | Apache 2.0 | Modelo original multimodal, con más peso y complejidad |
-| Qwen3.8-27B-OnlyText | 27,32 B | No disponible (probablemente 262K) | Solo texto | Apache 2.0 | Versión podada, sin módulos multimodales, conserva MTP |
-| Qwen2.5-32B (texto) | 32,5 B | 128K | Solo texto | Apache 2.0 | Alternativa de tamaño similar, sin atención híbrida ni MTP |
+| Qwen3.8-27B-OnlyText | 27,32B | no disponible | solo texto | apache-2.0 | Hugging Face, 16 descargas |
+| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | texto, visión, audio | apache-2.0 | Hugging Face, oficial |
+| Qwen2.5-32B-Instruct | 32,5B | 128K (según familia Qwen2.5) | solo texto | apache-2.0 | amplia adopción y ecosistema |
+| Gemma 2 27B | 27B | 8K | solo texto | gemma license | Hugging Face, oficial |
 
-La comparativa se limita a modelos de la misma familia o tamaño similar. No se dispone de datos de rendimiento para establecer una comparación cuantitativa.
+La comparación con Qwen2.5-32B-Instruct y Gemma 2 27B es orientativa por tamaño, no por rendimiento medido en esta variante. No hay datos de benchmarks que permitan afirmar equivalencia o superioridad.
 
 ## Limitaciones y advertencias
 
-- Sin capacidades multimodales: el modelo no puede procesar imágenes, vídeo ni audio, por lo que no es adecuado para tareas que requieran comprensión visual o auditiva.
-- Sesgos del modelo base: al ser una copia sin entrenamiento adicional, hereda los sesgos presentes en los datos de entrenamiento de Qwen3.8-27B, que pueden incluir estereotipos culturales o de género.
-- Riesgo de alucinación: como cualquier modelo de lenguaje, puede generar información falsa o inventada, especialmente en dominios especializados o con contextos ambiguos.
-- Limitaciones de idioma: la model card declara solo inglés; aunque el modelo base es multilingüe, no se garantiza el mismo rendimiento en otros idiomas tras la poda de tokens multimodales.
-- Contexto no confirmado: la longitud de contexto de 262K corresponde al modelo base, pero no está verificada en esta versión; se recomienda probar antes de usarla en producción con ventanas muy largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero se debe mantener la atribución al autor original (Qwen team) y a esta derivación.
-- Sin soporte oficial: el autor no proporciona documentación adicional ni canal de soporte; cualquier problema debe resolverse a través de la comunidad.
+- No hay evaluación publicada de la poda: se desconoce si la eliminación de módulos multimodales degrada el rendimiento textual respecto al base.
+- El campo de idiomas declara únicamente inglés; el uso en castellano no está soportado oficialmente.
+- Riesgo de alucinación inherente a los modelos generativos de esta escala, agravado por la ausencia de benchmarks y de guía de alineación en esta variante.
+- Sesgos heredados del corpus de entrenamiento del modelo base, no documentados en este repositorio.
+- Longitud de contexto no declarada: no se debe asumir una ventana concreta sin verificarla en la configuración del tokenizer y del modelo.
+- Compatibilidad de despliegue incierta: la arquitectura Qwen3_5 puede no estar soportada aún por vLLM, llama.cpp u Ollama, lo que limita opciones de producción.
+- Repositorio de terceros: no es una publicación oficial del equipo Qwen; la trazabilidad y el mantenimiento no están garantizados.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base y de los pesos originales.
+- El nombre "Qwen3.8" no corresponde a una versión ampliamente documentada en la información disponible; verificar la procedencia antes de usar en producción.
 
 ## Enlaces
 
-- [Hugging Face - OnlyTextLLMs/Qwen3.8-27B-OnlyText](https://huggingface.co/OnlyTextLLMs/Qwen3.8-27B-OnlyText)
-- [GitHub - AlibabaCloud-Official/Qwen3.8-27B](https://github.com/AlibabaCloud-Official/Qwen3.8-27B)
-- [QwenCloud - Qwen3.8-27B](https://www.qwencloud.com/models/qwen3.8-27b)
-- [Vast.ai - Qwen3.8 27B](https://vast.ai/model/qwen38-27b)
-- [vLLM Ascend - Qwen3.8-27B](https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/Qwen3.8-27B.html)
-- [Hugging Face - unsloth/Qwen3.8-27B](https://huggingface.co/unsloth/Qwen3.8-27B)
+- Modelo en Hugging Face: https://huggingface.co/OnlyTextLLMs/Qwen3.8-27B-OnlyText
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Equipo Qwen en Hugging Face: https://huggingface.co/Qwen
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

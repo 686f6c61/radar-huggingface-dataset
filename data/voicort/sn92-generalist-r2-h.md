@@ -2,77 +2,94 @@
 
 ## Resumen
 
-sn92-generalist-r2-h es un modelo publicado por el usuario voicort en Hugging Face bajo el identificador voicort/sn92-generalist-r2-h. Se distribuye con la librería transformers en formato safetensors y está etiquetado como image-text-to-text, decision-model, text-classification y reax, además de llevar el tag gemma4, lo que sugiere que deriva de la familia Gemma. El repositorio tiene un tamaño de 62,6 GB y el recuento real de parámetros en los tensores safetensors es de 31.273.088.876 (aproximadamente 31,3 mil millones).
+sn92-generalist-r2-h es un modelo de decisión de 31.273 millones de parámetros desarrollado por voicort como entrada para la ronda 2 del track generalista de REAX SN92, dentro de la familia karpo-decision-31B. No es un modelo generativo de propósito general, sino un clasificador especializado en resolver preguntas de elección múltiple y de sí/no en el formato de cable de REAX, incluyendo decisiones sobre invocación de herramientas. Parte de voicort/sn92-generalist-r2-g, que a su vez es una mezcla por aritmética de tareas de cuatro entradas públicas de la ronda 2, todas fine-tunes de MachinePulseAI/karpo-decision-31B, construido sobre Gemma 4 de Google.
 
-El modelo se presenta como un "generalist" de segunda ronda con capacidades multimodales (entrada de imagen y texto) y orientado a tareas de decisión y clasificación de texto, según sus etiquetas. La ficha oficial no aporta información sobre arquitectura interna, datos de entrenamiento, longitud de contexto ni idiomas soportados, por lo que muchos apartados de esta ficha deben marcarse como no disponibles.
+La innovación principal es la incorporación de una ronda de auto-destilación mediante LoRA sobre los pesos del modelo de lenguaje, manteniendo congelado el readout de 255 códigos. El entrenamiento usa cuatro ejecuciones LoRA con semillas distintas sobre subconjuntos bagged de unos 15.900 filas y 11 millones de tokens cada una, con una función de pérdida que combina divergencia KL contra la distribución del modelo padre (0,7) y entropía cruzada sobre la opción correcta (0,3). La fusión final aplica W = W(inicio) + 3 × (media de los cuatro deltas LoRA), con acumulación en fp32 y redondeo estocástico a bf16.
 
-Es relevante ahora por su tamaño (31B) y su naturaleza multimodal, que lo sitúan en la categoría de modelos de gran porte para tareas de razonamiento y clasificación, pero su acceso está restringido (gated) y no cuenta aún con descargas ni likes, lo que indica una disponibilidad muy reciente y una validación comunitaria todavía inexistente.
+El modelo es relevante por su enfoque metodológico: demuestra cómo la auto-destilación con LoRA y la aritmética de tareas pueden refinar un modelo de decisión sin alterar su interfaz de servicio. Sin embargo, la model card documenta de forma transparente problemas de contaminación en los datos de entrenamiento (18 filas con consultas de test de ToolRet literales) y discrepancias en las cifras reportadas en su propia nota de linaje, lo que lo convierte en un caso interesante tanto técnico como de gobernanza de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tag gemma4 sugiere base Gemma) |
+| Arquitectura | Transformer decoder con layout karpo-blocks-v1, atención bidireccional en capas globales y readout de 255 códigos |
 | Parametros totales | 31.273.088.876 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna. El tag gemma4 y la librería transformers apuntan a una arquitectura transformer derivada de la familia Gemma, pero no se confirma si se trata de un transformer denso, MoE o híbrido. El pipeline declarado es text-classification, aunque las etiquetas incluyen image-text-to-text, lo que indica capacidad multimodal de entrada.
+El modelo hereda la arquitectura de karpo-decision-31B: un transformer decoder con el layout propietario karpo-blocks-v1, atención bidireccional en las capas globales y un readout de 255 códigos que produce la distribución sobre opciones de respuesta. El readout permanece congelado durante todo el proceso de entrenamiento, de modo que la adaptación se produce exclusivamente en los pesos del modelo de lenguaje. El punto de partida es voicort/sn92-generalist-r2-g en la revisión 59a3e7e9d80a83638dea420afa18fd2b90629310, una mezcla por aritmética de tareas W = B + Σ(P_i − B) sobre cuatro entradas públicas de la ronda 2, con B = karpo-decision-31B.
 
-No hay datos publicados sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+El entrenamiento consiste en cuatro ejecuciones LoRA independientes con semillas distintas, cada una sobre un subconjunto bagged de aproximadamente 15.900 filas y 11 millones de tokens (texto de prompt incluido). Cada ejecución usa rango 64, alpha 128, sobre las 410 proyecciones lineales del decoder, con tasa de aprendizaje 2e-5 y una época. La pérdida combina 0,7 × KL contra la distribución de salida del modelo padre (auto-destilación, sin usar salidas de otros modelos) y 0,3 × entropía cruzada sobre la opción correcta. La fusión final es W = W(inicio) + 3 × (media de los cuatro deltas LoRA), de modo que cada delta se añade a 0,75, con acumulación en fp32 y redondeo estocástico a bf16 con semilla 92. Los ficheros config.json, tokenizer, chat template, decision_config.json y readout.safetensors son los del modelo de partida, sin modificar.
+
+Los datos de entrenamiento suman unas 63.500 preguntas de decisión en formato de cable de REAX, divididas en cuatro bolsas: el conjunto oficial generalista de REAX (decisionmodels/sn92-generalist-train-v1, CC-BY-4.0, 16.000 preguntas), el split de entrenamiento de NVIDIA When2Call (CC-BY-4.0, 8.998 filas) y una mezcla auditada de licencias de datasets públicos y generadores propios (38.474 filas). La model card documenta que 1.562 filas del conjunto oficial son traducciones hechas por modelos cerrados (Claude 1.133 y GPT-6 Luna 429), y que 718 filas adicionales tienen a GPT-6 Luna solo como verificador con respuesta fijada por programa.
 
 ## Capacidades
 
-- Generación y clasificación de texto: el pipeline declarado es text-classification, por lo que está orientado a tareas de etiquetado y decisión sobre texto.
-- Entrada multimodal imagen-texto: el tag image-text-to-text indica que acepta imágenes junto con texto como entrada.
-- Modelo de decisión: el tag decision-model sugiere uso en sistemas de toma de decisiones o clasificación de alto nivel.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Modo thinking, visión o audio: visión probable por el tag image-text-to-text; thinking y audio no disponibles.
+- Clasificación de decisiones de elección múltiple y de sí/no en el formato de cable de REAX, con salida sobre 255 códigos.
+- Decisión sobre invocación de herramientas (tool calling) en formato de preguntas de decisión, incluyendo selección de función y parámetros.
+- Razonamiento multi-paso implícito en la formulación de la pregunta, no como cadena de pensamiento explícita.
+- Procesamiento de texto e imagen como entrada (pipeline image-text-to-text según los tags del repositorio), aunque la model card no detalla el uso de visión.
+- Capacidades multilingües: no disponible (los idiomas no están declarados).
+- No se documenta un modo de pensamiento (thinking mode) explícito ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Clasificación de contenido multimodal: el modelo puede recibir pares imagen-texto y emitir una etiqueta o decisión, adecuado para moderación de contenido o categorización de publicaciones.
-- Sistemas de decisión automatizada: con el tag decision-model, puede integrarse en pipelines que requieran una salida de clasificación sobre entradas textuales o mixtas.
-- Etiquetado de datos a escala: su tamaño de 31B permite procesar grandes volúmenes de texto para anotación automática en proyectos de curación de datasets.
-- Análisis de documentos con imagen: al aceptar image-text-to-text, puede clasificar documentos escaneados o capturas junto con su texto asociado.
-- Filtrado y enrutamiento en atención al cliente: clasificación de tickets o mensajes para dirigirlos al departamento adecuado, aunque la longitud de contexto no está confirmada.
-- Investigación en modelos de decisión: útil como base para experimentos académicos sobre clasificación multimodal, dado que la licencia apache-2.0 permite uso y modificación.
+- Enrutamiento de consultas a herramientas en asistentes: el modelo puede decidir, dada una consulta y un catálogo de funciones, qué herramienta invocar y con qué parámetros, gracias a su entrenamiento sobre When2Call y datos de decisión de tool calling.
+- Evaluación automática de sistemas de decisión: sirve como modelo de referencia en pipelines de benchmark de la Decision Index de Hugging Face, comparando su distribución de 255 códigos con la de otros modelos de la familia karpo-decision-31B.
+- Clasificación de intenciones en atención al cliente: puede resolver preguntas de elección múltiple sobre la intención del usuario en conversaciones multi-turno, siempre que se formatee la entrada según el cable de REAX.
+- Moderación y triaje de contenido: como clasificador de sí/no, puede etiquetar casos límite en flujos de revisión, con la ventaja de que su readout congelado produce distribuciones estables y comparables entre versiones.
+- Investigación en aritmética de tareas y merging de modelos: el modelo es un caso reproducible de cómo combinar entradas de una competición mediante W = B + Σ(P_i − B) y refinar después con auto-destilación LoRA.
+- Selección de respuestas en sistemas de anotación: puede puntuar opciones candidatas generadas por otros modelos en un pipeline de anotación asistida, usando la distribución sobre las 255 opciones como señal de preferencia.
+- Estudios de contaminación de datos: la documentación detallada de solapamientos con ToolRet y BFCL lo convierte en un caso de análisis para investigar el impacto de la contaminación en benchmarks de decisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 31,3B parámetros en fp16 se requieren aproximadamente 62,6 GB de VRAM (coincide con el tamaño del repo); en cuantización de 8 bits, unos 31 GB; en 4 bits, unos 16 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: A100 80 GB o H100 80 GB para fp16 sin cuantizar; A100 40 GB o RTX 6000 Ada para 8 bits; para 4 bits podría caber en una RTX 4090 de 24 GB, aunque no está verificado.
-- ¿Cabe en consumer GPU? Posiblemente en RTX 4090 (24 GB) solo con cuantización agresiva (4 bits), no confirmado.
-- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados para este modelo.
+- VRAM estimada para inferencia en bf16: aproximadamente 62,5 GB solo para pesos (31.273 millones de parámetros × 2 bytes), más overhead de activaciones y KV cache; el repositorio completo ocupa 62,6 GB.
+- En cuantización de 8 bits: unos 31 GB de pesos, más overhead; en 4 bits: unos 16 GB de pesos, más overhead.
+- GPU recomendadas para bf16: A100 80 GB, H100 80 GB o múltiples GPUs con tensor parallelism; no cabe en una RTX 4090 de 24 GB en bf16.
+- En consumer GPU: posible en 4 bits en GPUs de 24 GB (RTX 4090, RTX 3090) con margen ajustado para el contexto y las activaciones; en 8 bits requiere GPUs de 40-48 GB o superiores.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles según los tags; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable con alternativas concretas, ya que no se conocen benchmarks, contexto ni arquitectura interna de este modelo. Se indica "no disponible".
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| voicort/sn92-generalist-r2-h | 31.273 M | no disponible | Apache-2.0 | Hugging Face, 29 descargas | Entrada ronda 2 con auto-destilación LoRA |
+| voicort/sn92-generalist-r2-g | no disponible | no disponible | Apache-2.0 | Hugging Face | Modelo padre, mezcla de cuatro entradas |
+| MachinePulseAI/karpo-decision-31B | ~31 B (familia) | no disponible | Apache-2.0 | Hugging Face | Modelo base de la familia, sobre Gemma 4 |
+| danyloooah/reax-g2-soup2 | no disponible | no disponible | Apache-2.0 | Hugging Face | Entrada pública ronda 2, fine-tune de karpo-decision-31B |
+| draven123/sn92-gen-r2-k6 | no disponible | no disponible | Apache-2.0 | Hugging Face | Entrada pública ronda 2, fine-tune de karpo-decision-31B |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de pruebas independientes.
-- Documentación insuficiente: no se especifican arquitectura, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar su idoneidad en producción.
-- Riesgo de alucinación: inherente a los modelos generativos de gran tamaño; no cuantificado por el autor.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero al ser un modelo derivado con tag gemma4 conviene verificar las condiciones de la licencia base de Gemma, que puede imponer restricciones adicionales.
-- Caveat para producción: la falta de benchmarks y de especificaciones técnicas hace recomendable una evaluación propia antes de desplegarlo.
+- Contaminación de datos documentada: 18 de las 63.472 filas de entrenamiento (todas de When2Call) contienen consultas de test de ToolRet literales; 7 filas adicionales contienen descripciones de herramientas de ToolRet y 558 contienen descripciones de funciones o parámetros de BFCL. Los resultados en ToolRet y BFCL pueden estar inflados.
+- La nota de linaje del autor (reax-lineage.json) contiene afirmaciones inexactas: niega el uso de ítems de test de la Decision Index y atribuye todo el texto a código o modelos abiertos, cuando 1.562 filas son traducciones de modelos cerrados y hay solapamiento con ToolRet.
+- Dos cifras de la nota de entrenamiento son erróneas según la propia model card: los tokens por ejecución (7,6 M declarados frente a ~11 M reales) y el porcentaje de texto escrito por modelos en la mezcla (menos del 1 % declarado frente a ~1,5 %).
+- El filtro de solapamiento previo al entrenamiento fue demasiado estrecho y no detecta paráfrasis ni cubre conjuntos de test privados o con acceso restringido.
+- Riesgo de alucinación en la formulación de decisiones: al ser un clasificador sobre 255 códigos, los errores se manifiestan como selección de opción incorrecta, no como texto libre; la calibración no está documentada.
+- Idiomas soportados no declarados; no se recomienda su uso en producción multilingüe sin evaluación previa.
+- Longitud de contexto no documentada, lo que limita la planificación de despliegues con entradas largas.
+- Aunque la licencia es Apache-2.0, los datasets de entrenamiento conservan sus propias licencias (CC-BY-4.0 y otras), lo que puede imponer obligaciones de atribución adicionales.
+- Modelo con 29 descargas y 0 likes: sin validación comunitaria ni resultados de benchmarks publicados; su uso en producción requiere evaluación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/voicort/sn92-generalist-r2-h
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/voicort/sn92-generalist-r2-h
+- Modelo padre: https://huggingface.co/voicort/sn92-generalist-r2-g
+- Modelo base de la familia: https://huggingface.co/MachinePulseAI/karpo-decision-31B
+- Dataset oficial de entrenamiento: https://huggingface.co/datasets/decisionmodels/sn92-generalist-train-v1
+- Entrada ronda 2 (uid 93): https://huggingface.co/danyloooah/reax-g2-soup2
+- Entrada ronda 2 (uid 221): https://huggingface.co/draven123/sn92-gen-r2-k6
+- Entrada ronda 2 (uid 203): https://huggingface.co/whynotBeTop/gemma4-31b-choice-ft
+- Entrada ronda 2 (uid 250): https://huggingface.co/popstar2026/popstar-r2-final

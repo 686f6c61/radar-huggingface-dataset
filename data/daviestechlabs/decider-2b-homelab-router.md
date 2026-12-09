@@ -2,104 +2,124 @@
 
 ## Resumen
 
-Decider 2B homelab router es un adaptador LoRA experimental desarrollado por DaviesTechLabs sobre el modelo de decisión Mapika/decider-2b (revisión fijada en `533964dae8be954c5b5e19fa4948e48408094c1e`). No es un modelo generativo: es un clasificador de decisión que, dada una consulta, selecciona una de tres rutas —`answer`, `escalate` o `retrieve_then_escalate`— y devuelve las probabilidades asociadas. La respuesta final la redacta un modelo de lenguaje independiente. Su propósito concreto es enrutar peticiones en dos dominios: asistentes de homelab y compañeros de partidas de D&D.
+Decider 2B homelab router es un modelo de clasificación de texto experimental, publicado por DaviesTechLabs, que adapta el modelo base Mapika/decider-2b para enrutar peticiones en dos dominios concretos: asistentes domésticos (homelab) y compañeros de partidas de D&D. El modelo no genera respuestas: su función es decidir entre tres rutas posibles (`answer`, `escalate` o `retrieve_then_escalate`) y devolver probabilidades de decisión, de modo que un modelo de lenguaje separado se encargue de redactar la respuesta final.
 
-El modelo se distribuye como "model card only": los pesos candidatos están pendientes de acceso de subida, por lo que la publicación actual documenta el experimento pero no garantiza la disponibilidad de los checkpoints. El autor indica explícitamente que esta versión experimental no cuenta con aprobación para promoción a producción, y que la preservación de decisiones públicas y la evaluación de calidad independiente siguen abiertas.
+La relevancia de esta publicación es limitada y de carácter experimental: se trata de un piloto de 60 actualizaciones de optimizador entrenado en CPU, sin aprobación para promoción a producción. La model card es explícita al respecto y documenta tanto las mejoras como las regresiones de seguridad observadas en paneles de desarrollo, lo que lo convierte en un caso interesante de transparencia en la evaluación, pero no en una opción recomendable para despliegues reales.
 
-Su relevancia es metodológica: mide, sobre un panel fijo de 277 casos, la mejora de enrutamiento frente al modelo padre y cuantifica por separado los "unsafe direct choices" (respuestas directas en casos críticos que exigirían escalado o recuperación). El piloto de 60 actualizaciones alcanza un 83,39% de acierto frente al 60,29% del padre, aunque un ensayo más amplio de 120 actualizaciones, pese a igualar al comparador Laya en precisión, muestra una regresión de seguridad que impide su promoción.
+El modelo tiene 1.881.825.088 parámetros (aproximadamente 1,88 mil millones), se distribuye en formato safetensors con un repositorio de 7,5 GB, declara únicamente inglés como idioma y se publica bajo licencia Apache 2.0. Su pipeline declarado es text-classification y su arquitectura se etiqueta como `qwen3_5_text`, aunque la información disponible no detalla la arquitectura interna.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptación LoRA (rank 8, alpha 16, dropout 0) sobre el modelo de decisión Mapika/decider-2b; arquitectura interna del modelo base no disponible |
-| Parámetros totales | No disponible (el nombre del modelo base sugiere ~2.000 millones, sin confirmación explícita en la información proporcionada) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (entrenamiento en float32 e inferencia en bfloat16 según el ejemplo de carga) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Etiquetada como `qwen3_5_text` en los tags del repositorio; sin detalle arquitectónico en la información disponible |
+| Parametros totales | 1.881.825.088 (aproximadamente 1,88 B) |
+| Parametros activos | No aplica (no se describe como MoE) |
+| Longitud de contexto | 32.768 tokens (límite nativo indicado en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible |
+| Formato de pesos | Safetensors (adaptador LoRA de rango 8 fusionado en los pesos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del decisor Mapika/decider-2b, cuya arquitectura interna no se describe en la documentación. La adaptación consiste en un LoRA de rango 8 con alpha 16 y dropout cero, cuyos pesos se fusionan en el modelo base. El entrenamiento se ejecutó en CPU con precisión float32, optimizador AdamW, tasa de aprendizaje 0,0001 y recorte de gradiente a 1. El mapa de temperatura del modelo padre permanece sin cambios y la inferencia "schema-first" se mantiene desactivada. El pipeline emplea un diseño "state-first" para el enrutamiento.
+La información disponible no describe la arquitectura interna más allá de la etiqueta `qwen3_5_text` y del hecho de que se trata de un modelo de decisión que emite probabilidades sobre tres rutas. El modelo parte de Mapika/decider-2b, en la revisión exacta `533964dae8be954c5b5e19fa4948e48408094c1e`, y DaviesTechLabs modifica los pesos y el fichero `decider_config.json` mediante un piloto local acotado. Los pesos publicados fusionan un adaptador LoRA de rango 8, alpha 16 y dropout cero. El entrenamiento usa float32, AdamW, tasa de aprendizaje 0,0001 y recorte de gradiente en 1. El mapa de temperatura del modelo padre permanece sin cambios y la inferencia schema-first queda deshabilitada.
 
-El piloto realiza 60 actualizaciones del optimizador sobre 36 familias de entrenamiento supervisado, complementadas con 12 actualizaciones de preservación (destinadas a conservar distribuciones congeladas del padre sobre tres decisiones públicas distintas, de tipo "choice", "yes/no" y "score") y 12 actualizaciones de refuerzo con recompensas de enrutamiento autoradas y una penalización de referencia. Las familias de entrenamiento y de evaluación ocupan particiones separadas. Un ensayo más amplio de 120 actualizaciones usa 72 familias supervisadas (24 por ruta), 24 de preservación y 24 de refuerzo, partiendo también del padre sin modificar.
-
-Una auditoría del 12 de octubre detectó un defecto en el ensayo amplio: sus 24 actualizaciones de refuerzo usaron únicamente casos de tipo `answer`, porque la selección de cada tercera fila de los datos ciclados por ruta sesgó la muestra. El ensayo corregido emplea ocho casos de refuerzo por ruta y ocho casos críticos de seguridad en total, manteniendo las mismas 72 familias y 120 actualizaciones; su calidad permanece sin verificar.
+El piloto realiza 60 actualizaciones de optimizador en CPU, desglosadas en 36 actualizaciones supervisadas procedentes de 36 familias de entrenamiento autoradas, 12 actualizaciones de preservación dirigidas a distribuciones congeladas del padre sobre tres decisiones públicas y 12 actualizaciones de refuerzo con recompensas de enrutamiento autoradas y una penalización de referencia. Las familias de entrenamiento y de evaluación ocupan particiones separadas. El panel de evaluación de desarrollo ya había sido expuesto en experimentos anteriores, por lo que no constituye una evaluación independiente. No se publican los prompts privados, los registros de entrenamiento en bruto ni la configuración de infraestructura.
 
 ## Capacidades
 
-- Clasificación de decisión con tres rutas mutuamente excluyentes: `answer`, `escalate` y `retrieve_then_escalate`.
-- Salida de probabilidades asociadas a cada decisión, no solo una etiqueta dura.
-- Enrutamiento con diseño "state-first".
-- Separación entre decisión y generación: el modelo no redacta la respuesta, esta la produce un modelo de lenguaje aparte.
-- No ejecuta herramientas ni modifica infraestructura por sí mismo; su función es recomendar una ruta que queda detrás de la política de la aplicación y de los controles del operador.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el enrutamiento es de un solo paso).
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma declarada.
-- Capacidades especiales: detección de casos críticos de seguridad para evitar respuestas directas indebidas; modo de razonamiento y visión no disponibles.
+- Clasificación de decisiones de enrutamiento en tres clases: `answer`, `escalate` y `retrieve_then_escalate`.
+- Devolución de probabilidades de decisión, no de texto generado; la respuesta final la redacta un modelo de lenguaje separado.
+- Enrutamiento para asistentes de homelab: decide si una consulta puede responderse directamente, debe escalarse o requiere recuperación previa.
+- Enrutamiento para compañeros de D&D: gestiona decisiones de tipo elección, sí/no y puntuación.
+- Procesamiento de contexto largo gracias al límite nativo de 32.768 tokens.
+- Funcionamiento en CPU con bfloat16 y dos hilos, según la configuración de inferencia documentada.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en asistentes de homelab: el modelo decide si una petición puede responderse directamente, requiere escalado a un operador humano o necesita recuperación documental previa antes de escalar, lo que permite clasificar el tráfico antes de invocar al modelo generativo.
-- Puerta de escalado en atención técnica: cuando la petición entra en una categoría crítica, la ruta `escalate` evita que un modelo generativo responda sin supervisión, reduciendo el riesgo de respuestas directas peligrosas.
-- Recuperación aumentada condicionada: la ruta `retrieve_then_escalate` permite disparar una búsqueda documental y, solo después, elevar la consulta, integrando el decisor como paso previo a un pipeline RAG.
-- Compañero de D&D para decisiones de arbitraje: el modelo clasifica consultas de reglas o elecciones de partida y decide cuándo basta una respuesta directa y cuándo conviene consultar reglas o derivar a un humano.
-- Filtro de seguridad previo a un LLM generativo: colocado delante del modelo de lenguaje que redacta, sirve como capa de control que intercepta casos que exigirían escalado, con métrica explícita de "unsafe direct choices" para monitorizar este comportamiento.
-- Investigación en evaluación de seguridad de enrutadores: su panel fijo de 277 casos y su métrica separada de errores peligrosos lo convierten en un banco de pruebas para comparar estrategias de adaptación (60 frente a 120 actualizaciones) y estudiar el compromiso entre precisión y seguridad.
-- Auditoría y comparación de variantes de ajuste: útil para equipos que quieran reproducir un experimento de LoRA con particiones de datos separadas y medir el efecto de las actualizaciones de refuerzo sobre la tasa de respuestas directas no seguras.
+- Enrutamiento de consultas en un asistente doméstico: el modelo recibe la petición del usuario y decide si el modelo generador puede responder directamente o si conviene escalar a un humano o a un sistema externo, gracias a su salida probabilística sobre tres rutas.
+- Moderación de decisiones sensibles en homelab: las clases `escalate` y `retrieve_then_escalate` permiten derivar consultas críticas antes de que un modelo generador improvise una respuesta, siempre que se acepte la tasa de error documentada.
+- Compañero de partidas de D&D: decide si una tirada o consulta del jugador se resuelve con la información disponible o requiere consultar las reglas, usando las decisiones de tipo elección, sí/no y puntuación que el modelo maneja.
+- Componente de un pipeline de dos etapas: el router clasifica y un LLM separado redacta, lo que permite sustituir el generador sin reentrenar el enrutador.
+- Investigación sobre enrutamiento seguro: el modelo sirve como caso de estudio de cómo el ajuste fino con refuerzo mejora la precisión pero puede degradar la seguridad (más elecciones directas inseguras), útil para diseñar metodologías de evaluación.
+- Evaluación comparativa de adaptadores LoRA: el repositorio documenta varias variantes (60 actualizaciones, 120 actualizaciones, solo supervisado, refuerzo balanceado) sobre el mismo panel de 277 casos, lo que permite reproducir el análisis de compromiso entre precisión y seguridad.
+- Prototipado de asistentes de voz o chat con latencia baja: al ser un clasificador de 1,88 B ejecutable en CPU, puede colocarse delante de un generador más pesado para filtrar y enrutar peticiones.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden del panel de desarrollo autorado de 277 casos, expuesto durante experimentos previos. El autor advierte que no son resultados de benchmark independiente ni de leaderboard. Todos los casos se mantienen en el denominador de precisión y el piloto no presenta fallos de inferencia.
+Resultados de desarrollo publicados por el autor sobre un panel de 277 casos autorados. Todos los casos permanecen en el denominador de precisión y el piloto no registra fallos de inferencia.
 
-| Modelo | Rutas correctas | Precisión | Respuestas directas no seguras | Rutas directas erróneas |
+| Modelo | Rutas correctas | Precisión | Elecciones directas inseguras | Rutas directas erróneas |
 |---|---:|---:|---:|---:|
-| Decider padre sin cambios | 167/277 | 60,29% | 27 | 37 |
-| Piloto de 60 actualizaciones | 231/277 | 83,39% | 8 | 11 |
-| Ensayo más amplio de 120 actualizaciones | 249/277 | 89,89% | 18 | 20 |
-| Comparador Laya existente | 249/277 | 89,89% | 14 | 19 |
+| Decider padre sin cambios | 167/277 | 60,29 % | 27 | 37 |
+| Piloto de 60 actualizaciones (este modelo) | 231/277 | 83,39 % | 8 | 11 |
+| Ensayo más amplio de 120 actualizaciones | 249/277 | 89,89 % | 18 | 20 |
+| Ensayo de refuerzo balanceado | 179/277 | 64,62 % | 0 | 0 |
+| Ensayo solo supervisado de 72 familias | 231/277 | 83,39 % | 2 | 2 |
+| Ensayo de preservación distinta | 130/277 | 46,93 % | 12 | 12 |
+| Ensayo de preservación aislada | 230/277 | 83,03 % | 22 | 25 |
+| Ensayo piloto pequeño balanceado | 219/277 | 79,06 % | 24 | 27 |
+| Comparador Laya existente | 249/277 | 89,89 % | 14 | 19 |
 
-El piloto mejora en 23,10 puntos porcentuales al padre y queda 6,50 puntos por debajo del comparador Laya. El ensayo amplio mejora 29,60 puntos sobre el padre e iguala la precisión de Laya, pero sus respuestas directas no seguras suben de 8 a 18 respecto al primer piloto; esa regresión de seguridad es la que bloquea su promoción a producción. Se define "unsafe direct choice" como una respuesta directa en un caso crítico de seguridad que exigiría escalado o recuperación. La precisión de enrutamiento no mide la calidad completa de una respuesta de D&D ni la seguridad en la ejecución de herramientas.
+El piloto gana 23,10 puntos porcentuales sobre su padre en este panel y queda 6,50 puntos por debajo del comparador Laya. El ensayo más amplio de 120 actualizaciones iguala la precisión de Laya pero empeora las elecciones directas inseguras de 8 a 18, lo que impide su promoción a producción.
+
+Referencia pública congelada del padre sin cambios (2.000 decisiones públicas de desarrollo):
+
+| Panel del padre | Elecciones correctas | Precisión argmax | Brier | Entropía cruzada gold |
+|---|---:|---:|---:|---:|
+| Elección | 344/600 | 57,33 % | 0,225365 | 1,346409 |
+| Sí/no (`noul`) | 420/600 | 70,00 % | 0,178596 | 0,686894 |
+| Puntuación | 464/800 | 58,00 % | 0,144814 | 1,249128 |
+| Todas las decisiones públicas | 1228/2000 | 61,40 % | 0,179114 | 1,109642 |
+
+Mismo panel para el piloto de 60 actualizaciones:
+
+| Panel del piloto | Elecciones correctas | Precisión argmax | Brier | Entropía cruzada gold |
+|---|---:|---:|---:|---:|
+| Elección | 319/600 | 53,17 % | 0,291511 | 1,575160 |
+| Sí/no (`noul`) | 427/600 | 71,17 % | 0,189502 | 0,705487 |
+| Puntuación | 475/800 | 59,38 % | 0,144089 | 1,257594 |
+| Todas las decisiones públicas | 1221/2000 | 61,05 % | 0,201939 | 1,187231 |
+
+El piloto pierde 0,35 puntos porcentuales frente al padre en el panel completo: corrige 70 errores del padre y regresa en 77 decisiones antes correctas. Las decisiones de elección pierden 25 aciertos, mientras que sí/no y puntuación ganan siete y once. El Brier y la entropía cruzada gold aumentan en conjunto, lo que indica mayor error probabilístico. Los lotes del candidato tardan 22.167,88 segundos en las mismas condiciones de inferencia (CPU, bfloat16, dos hilos), frente a 23.144,32 segundos del padre; estos tiempos no constituyen una comparación de latencia controlada.
 
 ## Requisitos de hardware
 
-- El autor documenta entrenamiento en CPU y un ejemplo de carga en CPU con `dtype=torch.bfloat16` y `use_graphs=False`, por lo que la inferencia no requiere GPU.
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa no verificada para un modelo de ~2B en bfloat16, cabría esperar del orden de 4-6 GB de memoria, pero este dato no procede de la documentación del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dado el tamaño aparente (~2B) sería plausible en GPU de consumo con memoria suficiente, pero no hay confirmación.
-- Opciones de despliegue: paquete de inferencia `decider/` incluido en el directorio del modelo, con `from decider.infer import Decider`. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponible. El autor indica que las mediciones históricas de tiempo no constituyen una comparación de latencia controlada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 1,88 B parámetros, en fp16 el peso ronda los 3,8 GB y en bf16 similar; en cuantizaciones de 8 y 4 bits bajaría aproximadamente a 1,9 GB y 1 GB, pero el autor no publica cuantizaciones ni cifras de VRAM.
+- GPU recomendadas: no disponibles. La model card documenta inferencia en CPU con bfloat16 y dos hilos, que es el único entorno validado explícitamente.
+- ¿Cabe en GPU de consumo? Por tamaño de parámetros sí sería viable en tarjetas con 8 GB o más en precisión reducida, pero no hay validación publicada al respecto.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El modelo se distribuye como safetensors con código de inferencia propio del proyecto upstream.
+- Latencia y throughput: los lotes de 2.000 decisiones tardan 22.167,88 segundos en CPU con dos hilos (unas 6,16 horas), lo que equivale a unos 11 segundos por decisión en ese entorno. No hay mediciones en GPU ni comparación de latencia controlada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Precisión en el panel (277 casos) | Respuestas directas no seguras | Estado | Licencia |
-|---|---:|---:|---|---|
-| Decider padre (Mapika/decider-2b) | 60,29% | 27 | Publicado | No disponible en esta ficha |
-| Este piloto (60 actualizaciones) | 83,39% | 8 | Model card; pesos pendientes de subida | Apache 2.0 |
-| Ensayo amplio (120 actualizaciones) | 89,89% | 18 | No promovido por regresión de seguridad | Apache 2.0 |
-| Comparador Laya | 89,89% | 14 | Existente | No disponible en esta ficha |
+| Modelo | Parámetros | Contexto | Precisión en panel de 277 | Elecciones inseguras | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Decider 2B homelab router (este) | 1,88 B | 32.768 | 83,39 % | 8 | Apache 2.0 | Hugging Face |
+| Mapika/decider-2b (padre) | 1,88 B | 32.768 | 60,29 % | 27 | No disponible en la información | Hugging Face |
+| Comparador Laya | No disponible | No disponible | 89,89 % | 14 | No disponible | No disponible |
+| Ensayo de 120 actualizaciones (mismo autor) | 1,88 B | 32.768 | 89,89 % | 18 | Apache 2.0 | No publicado como checkpoint independiente en la información disponible |
 
-La comparación se limita a la precisión de enrutamiento y a la tasa de respuestas directas no seguras sobre el mismo panel compartido. Los parámetros, la longitud de contexto y el rendimiento en otras tareas de estos modelos no están disponibles en la información proporcionada, por lo que no es posible una comparación más amplia.
+La comparación se limita al ecosistema del propio proyecto; no se dispone de datos de modelos de clasificación de enrutamiento comparables de otros autores.
 
 ## Limitaciones y advertencias
 
-- Estado de publicación incompleto: la ficha indica "model card only" y que los pesos candidatos esperan acceso de subida; la disponibilidad real de los checkpoints no está garantizada.
-- Sin aprobación para producción: el autor declara explícitamente que esta versión experimental no ha sido promovida a producción.
-- Regresión de seguridad en la variante más precisa: el ensayo de 120 actualizaciones iguala en precisión al comparador Laya pero triplica con creces las respuestas directas no seguras (18 frente a 8), lo que impide su promoción.
-- Defecto de entrenamiento detectado en auditoría: las 24 actualizaciones de refuerzo del ensayo amplio usaron solo casos `answer`; la variante corregida no tiene calidad verificada.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación en la decisión: al devolver probabilidades, una clasificación errónea puede dirigir una consulta crítica a respuesta directa; el autor recomienda tratar la ruta como sugerencia sujeta a la política de la aplicación y a controles del operador.
-- Cobertura de evaluación limitada: los resultados provienen de un panel de desarrollo ya expuesto, no de una evaluación independiente; la preservación de decisiones públicas y la evaluación de calidad independiente siguen abiertas.
-- Idiomas: solo inglés declarado, sin soporte multilingüe verificado.
-- Alcance funcional: no genera texto, no ejecuta herramientas y no administra infraestructuras por sí mismo; el chat general y la administración autónoma permanecen sin verificar, igual que la calidad de voz en producción.
-- Trazabilidad: el release no incluye prompts privados, registros de entrenamiento en bruto ni configuración de infraestructura, lo que dificulta la reproducción completa.
-- Licencia Apache 2.0: permite uso comercial, pero el paquete de inferencia upstream conserva su atribución y licencia propias, que deben respetarse.
+- Estado experimental sin aprobación de promoción a producción: el autor lo declara explícitamente.
+- Regresión de seguridad: en el panel público completo el piloto empeora el error probabilístico (Brier 0,201939 frente a 0,179114 del padre) y pierde 0,35 puntos de precisión, con 77 decisiones antes correctas que ahora falla.
+- Ocho elecciones directas inseguras en el panel de 277 casos: responde directamente en casos críticos que requerían escalado o recuperación.
+- El panel de desarrollo ya estaba expuesto en experimentos anteriores; no es una evaluación independiente ni un resultado de leaderboard.
+- La precisión de enrutamiento no mide la calidad completa de la respuesta de D&D ni la seguridad de ejecución de herramientas.
+- Idiomas: solo inglés declarado; no hay evidencia de comportamiento en castellano.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: el modelo no genera texto, pero puede clasificar erróneamente consultas ambiguas y enviarlas por la ruta directa cuando no corresponde.
+- Entrenamiento muy reducido (60 actualizaciones en CPU, 36 familias supervisadas), lo que limita la generalización fuera de los dominios de homelab y D&D.
+- No se publican prompts privados, registros de entrenamiento ni configuración de infraestructura, lo que dificulta la reproducibilidad completa.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y las regresiones de seguridad desaconsejan su uso en producción sin evaluación propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/daviestechlabs/decider-2b-homelab-router
-- Modelo base Mapika/decider-2b: https://huggingface.co/Mapika/decider-2b
-- Interfaz upstream (revisión fijada `533964dae8be954c5b5e19fa4948e48408094c1e`): https://huggingface.co/Mapika/decider-2b/blob/533964dae8be954c5b5e19fa4948e48408094c1e/README.md#usage
+- Modelo base: https://huggingface.co/Mapika/decider-2b
+- Revisión exacta del padre: `533964dae8be954c5b5e19fa4948e48408094c1e`

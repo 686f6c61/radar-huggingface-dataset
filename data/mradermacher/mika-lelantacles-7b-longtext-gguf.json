@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Mika-Lelantacles-7b-Longtext-GGUF",
+  "slug": "mradermacher-mika-lelantacles-7b-longtext-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Mika-Lelantacles-7b-Longtext-GGUF",
+  "created_at": "2024-12-22T12:00:24.000Z",
+  "updated_at": "2026-12-09T19:05:34.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:Nitral-Archive/Mika-Lelantacles-7b-Longtext",
+    "base_model:quantized:Nitral-Archive/Mika-Lelantacles-7b-Longtext",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929820800,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "Nitral-Archive/Mika-Lelantacles-7b-Longtext",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

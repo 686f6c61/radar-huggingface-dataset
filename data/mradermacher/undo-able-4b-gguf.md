@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Undo-able-4B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo base Undo-able-4B, publicado por el usuario aymous en Hugging Face. El repositorio lo mantiene mradermacher, un perfil conocido por generar y distribuir versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles. El modelo base tiene 4.000 millones de parametros segun indica el propio nombre del repositorio.
+Undo-able-4B es un modelo de lenguaje de 4.022 millones de parametros (4B) desarrollado por el usuario aymous y publicado originalmente en Hugging Face como `aymous/Undo-able-4B`. La version aqui descrita es una cuantizacion GGUF estatica realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo esta disenado especificamente para tareas de agentes, uso de herramientas (tool-use) y seguridad, y se enmarca en la competicion "White Circle Halo" (white-circle-halo-competition).
 
-La relevancia de esta publicacion es practica: facilita la ejecucion del modelo en hardware de consumo mediante cuantizaciones de 2 a 8 bits, ademas de una version sin cuantizar en F16. El repositorio incluye las variantes Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS y x-f16, lo que cubre un rango amplio de compromisos entre calidad y consumo de memoria.
+El modelo parte de un ajuste fino supervisado (SFT) sobre el dataset `aymous/Undo-able-sft` y un posterior entrenamiento con GRPO (Group Relative Policy Optimization) sobre el pool `aymous/undoable-grpo-pool-s4000`, una tecnica de RL que optimiza recompensas sin necesidad de un modelo critico separado. Esta orientado a mejorar la capacidad del modelo para reconocer cuando debe deshacer o revertir acciones, lo que lo hace relevante para entornos agenticos donde la correccion de errores y la seguridad operacional son criticas.
 
-No se dispone de informacion sobre la arquitectura, el entrenamiento, los idiomas ni la licencia del modelo base en los datos proporcionados. La model card del repositorio se limita a indicar que se trata de cuantizaciones estaticas del modelo de aymous y a listar las variantes generadas, sin documentacion adicional.
+Con 4B de parametros y licencia Apache 2.0, el modelo se posiciona como una opcion ligera y permisiva para despliegues en produccion donde se requiere un agente capaz de operar con herramientas y mantener comportamientos seguros. La cuantizacion GGUF facilita su integracion en pipelines locales y en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4B (segun el nombre del repositorio) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (decoder-only), no se detalla variante especifica |
+| Parametros totales | 4.022.468.096 (4B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors no se detalla en este repositorio |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); pesos originales en safetensors en el repo base |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base Undo-able-4B en los datos disponibles. El nombre sugiere un transformer de 4.000 millones de parametros, pero no se confirma ni el tipo de atencion, ni si emplea mezcla de expertos, ni la composicion del dataset de entrenamiento.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un transformer decoder-only de 4B parametros. El modelo base `aymous/Undo-able-4B` fue entrenado en dos fases: primero un ajuste fino supervisado (SFT) sobre el dataset `aymous/Undo-able-sft`, y despues un entrenamiento con GRPO sobre el pool `aymous/undoable-grpo-pool-s4000`. GRPO es una variante de optimizacion por politica proximal que estima la ventaja relativa dentro de un grupo de respuestas muestreadas, eliminando la necesidad de un modelo critico separado y reduciendo el coste computacional del RL.
 
-Lo unico documentado es el proceso de cuantizacion: la model card indica los metadatos del pipeline de conversion (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), lo que confirma que las cuantizaciones se generaron a partir de pesos en formato Hugging Face y se transformaron a GGUF. No consta si hubo RLHF, DPO ni ninguna fase de alineacion posterior al preentrenamiento.
+El enfasis del entrenamiento en tareas de "deshacer" (undo) y seguridad sugiere que el modelo fue optimizado para reconocer acciones erroneas y revertirlas, una capacidad poco comun en modelos de este tamano. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas adicionales como DPO o decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de 4B, aunque no confirmada por documentacion del autor.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
-
-La ausencia de model card detallada impide confirmar cualquiera de estas capacidades; deben validarse empiricamente antes de usarlas en produccion.
+- Generacion de texto conversacional en ingles.
+- Uso de herramientas (tool calling / function calling), segun los tags del modelo.
+- Capacidades agenticas y razonamiento multi-paso, orientadas a entornos donde el agente debe ejecutar y revertir acciones.
+- Comportamiento orientado a seguridad: el modelo esta entrenado para identificar y deshacer acciones potencialmente erroneas.
+- Entrenamiento con GRPO para alineacion con recompensas en tareas de agente.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se dispone de informacion sobre modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Prototipado local en equipos de desarrollo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de 4B en portatiles con 8-16 GB de RAM mediante llama.cpp u Ollama, lo que sirve para probar flujos de inferencia sin depender de la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes del mismo modelo, lo que permite medir la degradacion de calidad entre Q2_K y Q8_0 en una tarea concreta antes de fijar una version para produccion.
-- Despliegue en entornos con recursos limitados: la version Q2_K ocupa aproximadamente 1,5-2 GB, adecuada para dispositivos embebidos o contenedores con poca memoria, aceptando la perdida de calidad asociada.
-- Generacion de texto offline: al ser un modelo GGUF ejecutable sin conexion, encaja en aplicaciones de escritorio o herramientas internas que requieran privacidad de datos y no puedan enviar prompts a servicios externos.
-- Fine-tuning ligero sobre la version F16: la variante x-f16 sirve como punto de partida para ajuste fino con LoRA o para nuevas cuantizaciones con parametros propios.
-- Pruebas de integracion con llama.cpp, Ollama o LM Studio: util para validar pipelines de inferencia y medir throughput antes de comprometerse con un modelo mayor.
+- Agentes de automatizacion con capacidad de rollback: el modelo puede ejecutar acciones sobre sistemas externos y, gracias a su entrenamiento en "undo", revertir cambios cuando detecta un error, lo que lo hace adecuado para pipelines de automatizacion con necesidad de recuperacion ante fallos.
+- Integracion en asistentes de codigo con tool calling: puede invocar funciones y APIs en entornos de desarrollo, y su enfasis en seguridad reduce el riesgo de ejecutar comandos destructivos sin confirmacion.
+- Sistemas de atencion al cliente con escalado seguro: el modelo puede gestionar conversaciones multi-turno en ingles y reconocer cuando una respuesta o accion debe retractarse, mejorando la coherencia en interacciones largas.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_M (2,6 GB) y Q5_K_M (3,0 GB) permiten ejecutar el modelo en GPUs de consumo como RTX 3060 o RTX 4060, lo que facilita prototipado local de agentes.
+- Evaluacion de seguridad en agentes: util como modelo de referencia para investigar comportamientos de undo y recuperacion en entornos controlados, dado su entrenamiento especifico con GRPO en tareas de seguridad.
+- Pipelines de CI/CD con validacion automatica: puede integrarse como agente que ejecuta pasos de build y revierte cambios ante fallos, aprovechando su capacidad de tool calling y su orientacion a la correccion de errores.
+- Investigacion en RL aplicado a agentes: el modelo y sus datasets asociados (`Undo-able-sft`, `undoable-grpo-pool-s4000`, `Undo-able-eval`) sirven como base reproducible para estudiar GRPO en modelos de 4B.
 
 ## Benchmarks y rendimiento
 
@@ -54,31 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (aproximada, segun cuantizacion y formula habitual de ~bits por parametro mas overhead):
-  - Q2_K: en torno a 1,6-2 GB.
-  - Q4_K_M: en torno a 2,5-3 GB.
-  - Q8_0: en torno a 4,3-5 GB.
-  - x-f16: en torno a 8-9 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M (GTX 1650, RTX 3050, RTX 4060); para Q8_0 se recomienda 6-8 GB (RTX 3060, RTX 4060 Ti); para F16, 10-12 GB (RTX 3080, RTX 4070).
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas actuales con 6 GB o mas para cuantizaciones de 4-5 bits. En CPU funciona con llama.cpp usando RAM del sistema.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa generalizada, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~1,8 GB; Q4_K_M ~2,6 GB; Q5_K_M ~3,0 GB; Q8_0 ~4,4 GB; f16 ~8,2 GB.
+- GPU recomendadas: para Q4_K_M o Q5_K_M basta una RTX 3060 (12 GB) o RTX 4060 (8 GB); para f16 se recomienda una RTX 4090 (24 GB) o A100/H100 si se busca maximo throughput.
+- Cabe en GPU de consumo: si, en practicamente todas las GPUs modernas con 6 GB o mas usando cuantizaciones Q4 o Q5.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; para los pesos originales en safetensors, transformers con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el modelo base ni sobre alternativas comparables de 4B parametros con las que contrastar parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Undo-able-4B (este) | 4B | no disponible | Apache 2.0 | GGUF, safetensors | Enfocado en agentes, tool-use y undo |
+| Qwen2.5-3B-Instruct | 3B | 32K | Apache 2.0 | safetensors, GGUF | Modelo generalista con buen soporte de tool calling |
+| Llama-3.2-3B-Instruct | 3B | 128K | Llama 3.2 Community | safetensors, GGUF | Modelo generalista multilingue, licencia restrictiva |
+| Phi-3.5-mini-instruct | 3,8B | 128K | MIT | safetensors, GGUF | Modelo generalista con buen rendimiento en razonamiento |
+
+La comparativa se basa en caracteristicas publicas de modelos de tamano similar; no se dispone de datos de rendimiento comparativo para Undo-able-4B.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, datos de entrenamiento ni procesos de alineacion; no se puede evaluar el riesgo de sesgo sin pruebas propias.
-- Riesgo de alucinacion desconocido: al no haber benchmarks ni evaluaciones publicadas, no hay evidencia sobre la fiabilidad factual del modelo.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar el repositorio del modelo base (aymous/Undo-able-4B) antes de cualquier despliegue en produccion.
-- Idiomas no confirmados: no hay garantia de calidad en castellano ni en ningun otro idioma.
-- Las cuantizaciones de 2 y 3 bits (Q2_K, Q3_K_S) degradan notablemente la calidad en modelos pequenos; para produccion se recomienda Q4_K_M o superior.
-- El repositorio no incluye informacion sobre la longitud de contexto soportada; no debe asumirse una ventana amplia.
-- El nombre "Undo-able" no aporta informacion tecnica verificable sobre el proposito del modelo.
+- Sesgos conocidos: no se dispone de informacion sobre sesgos especificos; al ser un modelo entrenado principalmente en ingles, puede presentar sesgos culturales y linguisticos propios de ese dominio.
+- Riesgo de alucinacion: como todo modelo de 4B, presenta riesgo de generar contenido incorrecto, especialmente en tareas de razonamiento complejo o contextos largos.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte para ingles; la longitud de contexto no esta documentada, lo que impide garantizar su comportamiento en conversaciones largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, pero se recomienda verificar la procedencia de los datasets de entrenamiento para descartar obligaciones adicionales.
+- Caveat para produccion: el modelo esta orientado a tareas de agente y undo, pero no se han publicado evaluaciones independientes; se recomienda validacion exhaustiva antes de desplegarlo en entornos criticos.
+- La cuantizacion GGUF estatica puede degradar la calidad respecto a los pesos originales, especialmente en cuantizaciones Q2 y Q3.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Undo-able-4B-GGUF
 - Modelo base: https://huggingface.co/aymous/Undo-able-4B
+- Dataset SFT: https://huggingface.co/datasets/aymous/Undo-able-sft
+- Dataset GRPO: https://huggingface.co/datasets/aymous/undoable-grpo-pool-s4000
+- Dataset de evaluacion: https://huggingface.co/datasets/aymous/Undo-able-eval
+- Pagina de conveniencia de cuantizaciones: https://hf.tst.eu/model#Undo-able-4B-GGUF
+- FAQ de mradermacher: https://huggingface.co/mradermacher/model_requests

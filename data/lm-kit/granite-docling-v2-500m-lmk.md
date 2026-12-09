@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Granite Docling V2 500M es un modelo compacto de visión-lenguaje desarrollado por IBM, diseñado específicamente para transcripción de páginas y análisis de maquetación de documentos. La versión aquí descrita es una cuantización y empaquetado realizado por lm-kit, que distribuye el decodificador en formato Q4_K_M y el proyector de visión en F16, incluyendo el enrutador de densidad y ambas rutas de detalle visual del modelo original.
+Granite Docling V2 500M es un modelo compacto de visión-lenguaje desarrollado por IBM, especializado en transcripción de páginas y análisis de maquetación de documentos. El modelo original se distribuye bajo licencia Apache 2.0 y está diseñado para tareas de OCR estructurado, conversión a Markdown, extracción de tablas y fórmulas, y comprensión de layout de página. La versión aquí descrita es una cuantización publicada por lm-kit, orientada a su runtime propietario y a despliegues ligeros en entornos .NET.
 
-El modelo resuelve el problema del parseo estructurado de documentos (OCR enriquecido): no se limita a extraer texto, sino que reconstruye la estructura de la página en formato Markdown, tablas HTML, fórmulas LaTeX y texto posicionado, utilizando los prompts de tarea DocLang entrenados por IBM. Con aproximadamente 419,7 millones de parámetros reales, está pensado para despliegue en entornos con recursos limitados donde un VLM de mayor tamaño resultaría inviable.
+El modelo base cuenta con 419.676.160 parámetros (aproximadamente 420 millones), lo que lo sitúa en la gama ultraligera de modelos visión-lenguaje. Esta escala permite ejecución en hardware modesto, incluyendo GPUs de consumo, y lo hace adecuado para pipelines de digitalización documental de alto volumen donde el coste por página es un factor crítico.
 
-Su relevancia actual radica en la combinación de tamaño reducido, licencia Apache 2.0 permisiva y soporte de formatos de despliegue ligeros (GGUF y el contenedor propietario .lmk), lo que facilita su integración en pipelines de extracción documental, aplicaciones de escritorio y flujos de digitalización sin dependencia de infraestructura GPU de gran escala.
+La relevancia actual de esta ficha radica en que lm-kit ofrece una ruta de despliegue empaquetada (decoder Q4_K_M más proyector visual Q8_0) con prompts de tarea DocLang entrenados por IBM, lo que simplifica la integración en aplicaciones de extracción documental sin necesidad de orquestar manualmente el pipeline multimodal.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (decodificador transformer + proyector de visión), con enrutador de densidad y rutas de detalle visual |
-| Parámetros totales | 419.676.160 (dato real de safetensors del modelo base) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (decodificador), F16 (proyector de visión y decodificador alternativo) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Vision-lenguaje (transformer multimodal con proyector visual); detalles internos del backbone no disponibles |
+| Parametros totales | 419.676.160 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (decoder), Q8_0 (proyector visual), F16 (decoder standalone) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M y F16), archivo .lmk (contenedor LM-Kit) |
+| Formato de pesos | GGUF, LM-Kit archive (.lmk) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de visión-lenguaje compuesta por un codificador visual, un proyector multimodal y un decodificador de lenguaje. La model card de lm-kit menciona explícitamente la inclusión de un "enrutador de densidad" (density router) y "ambas rutas de detalle visual" (both vision detail paths), lo que sugiere un mecanismo de enrutamiento que selecciona el nivel de detalle visual procesado según la tarea o la región de la imagen. El decodificador se distribuye cuantizado en Q4_K_M, mientras que el proyector de visión se mantiene en F16 para preservar la calidad de la representación visual.
+El modelo es un vision-lenguaje compacto de IBM orientado a transcripción de documentos. La distribución de lm-kit separa el decodificador (cuantizado en Q4_K_M) del proyector visual (cuantizado en Q8_0), e incluye explícitamente el enrutador de densidad y ambas rutas de detalle visual del modelo original. Según la model card, el proyector en Q8_0 conservó mejor la separación de regiones de texto en la página de validación dispersa, motivo por el que se eligió esa precisión frente a alternativas más agresivas.
 
-El entrenamiento se orienta a tareas de transcripción de documentos mediante los prompts de tarea DocLang definidos por IBM, que permiten solicitar distintas salidas estructuradas (Markdown, tablas HTML, LaTeX, texto posicionado, maquetación). No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El modelo utiliza los prompts de tarea DocLang entrenados por IBM para producir salidas estructuradas (Markdown, texto plano, tablas HTML, fórmulas LaTeX, texto posicionado y layout de página). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Transcripción de páginas de documentos a Markdown, preservando estructura y jerarquía.
+- Transcripción de páginas de documento a Markdown estructurado.
 - Extracción de tablas en formato HTML.
-- Reconocimiento y conversión de fórmulas matemáticas a LaTeX.
-- Extracción de texto con posicionamiento (coordenadas o disposición espacial).
+- Reconocimiento de fórmulas matemáticas en LaTeX.
+- Extracción de texto plano y texto con posicionamiento.
 - Análisis de maquetación de página (layout).
-- Salida en texto plano además de los formatos estructurados.
-- Procesamiento de imagen y texto conjuntamente (pipeline image-text-to-text).
-- Soporte de los prompts de tarea DocLang entrenados por IBM para seleccionar el tipo de salida.
-- Integración con el runtime LM-Kit mediante la clase `VlmOcr` y la intención `VlmOcrIntent`.
-- No se documenta soporte de tool calling, agentes multi-paso ni modo de razonamiento extendido.
+- Procesamiento multimodal imagen-texto (pipeline image-text-to-text).
+- Soporte de conversación multi-turno (etiqueta conversational en el repo).
+- Generación de DocLang, accesible mediante `result.TextGeneration.Completion` en el runtime de lm-kit.
+- No se ha documentado soporte de tool calling ni de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Digitalización de facturas y albaranes: el modelo puede transcribir la página a Markdown o HTML y extraer tablas de líneas de detalle, lo que permite alimentar sistemas de contabilidad sin OCR genérico ni post-procesado manual.
-- Extracción de tablas financieras: gracias a la salida HTML de tablas, resulta adecuado para convertir balances y estados de resultados en estructuras parseables por pipelines de datos.
-- Conversión de artículos científicos a Markdown con LaTeX: la capacidad de generar fórmulas en LaTeX lo hace útil para repositorios de documentación técnica y bases de conocimiento científico.
-- Procesamiento por lotes en entornos con recursos limitados: con ~420 millones de parámetros y cuantización Q4_K_M, puede ejecutarse en CPU o GPU modesta dentro de flujos de digitalización masiva.
-- Integración en aplicaciones .NET de escritorio: el runtime LM-Kit y el contenedor .lmk permiten incorporar OCR estructurado directamente en aplicaciones C# sin infraestructura de servidor adicional.
-- Análisis de maquetación para accesibilidad: la salida de texto posicionado y layout facilita la reconstrucción del orden de lectura en documentos complejos.
-- Preprocesado para RAG documental: la transcripción estructurada a Markdown sirve como etapa previa de chunking y indexación en sistemas de recuperación aumentada.
+- Digitalización masiva de facturas y albaranes: el modelo transcribe cada página a Markdown o HTML estructurado, permitiendo extraer campos tabulares con un coste computacional bajo gracias a sus ~420 M de parámetros.
+- Conversión de documentación técnica a Markdown: útil para migrar manuales con fórmulas y tablas a wikis o repositorios, aprovechando la salida LaTeX y HTML nativa.
+- Extracción de tablas financieras: la capacidad de generar tablas HTML permite alimentar pipelines de análisis de datos a partir de informes en PDF escaneado.
+- Procesamiento de artículos científicos: la combinación de fórmulas LaTeX y texto posicionado facilita la reconstrucción de contenido académico preservando la estructura.
+- Automatización de archivo documental: el análisis de layout permite clasificar y segmentar páginas antes de aplicar OCR específico por región.
+- Integración en aplicaciones .NET: mediante el runtime de lm-kit y la API `VlmOcr`, se puede incorporar OCR estructurado en servicios C# sin dependencias de Python.
+- Preprocesado para RAG documental: la salida Markdown limpia sirve como entrada para indexación y recuperación aumentada en bases de conocimiento corporativas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 2,1 GB; la variante Q4_K_M del decodificador más el proyector F16 debería situarse en el rango de 1 a 3 GB de memoria en inferencia, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: no disponible. Por tamaño, es compatible con GPU de consumo de gama media y con ejecución en CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM, aunque el dato no está confirmado en la información disponible.
-- Opciones de despliegue: runtime LM-Kit (con soporte de Granite Docling V2), llama.cpp u otros runtimes compatibles con GGUF mediante el par decodificador Q4_K_M + proyector mmproj F16.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el decodificador Q4_K_M más el proyector Q8_0 ocupan del orden de 300-400 MB en pesos, por lo que la VRAM necesaria es inferior a 2 GB incluyendo overhead de activaciones y contexto.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son compatibles, aunque el modelo está claramente sobredimensionado para GPUs de datacenter.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: runtime de lm-kit (nativo, vía `LM.LoadFromModelID("granite-docling-v2:500m")`); los GGUF standalone (Q4_K_M y F16) y el proyector Q8_0 permiten su uso con llama.cpp y derivados.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|
-| Granite Docling V2 500M (lm-kit) | ~419,7 M | no disponible | Apache 2.0 | GGUF, .lmk | OCR y parseo de documentos |
-| ibm-granite/granite-docling-v2-500m | ~419,7 M | no disponible | Apache 2.0 | safetensors (original) | OCR y parseo de documentos |
-| Alternativas de OCR VLM de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Granite Docling V2 500M (lm-kit) | ~420 M | No disponible | Apache 2.0 | GGUF, LM-Kit |
+| Granite Docling V2 500M (IBM original) | ~420 M | No disponible | Apache 2.0 | Pesos originales en HF |
+| Otros VLM de OCR compactos | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos competidores que permitan una comparación cuantitativa fiable.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización de terceros (lm-kit): la calidad puede diferir de la del modelo original de IBM, especialmente en la decodificación Q4_K_M.
-- No se documentan los idiomas soportados; el rendimiento multilingüe es incierto y debe validarse empíricamente.
-- No se especifica la longitud de contexto, lo que limita la planificación de documentos de muchas páginas o imágenes de alta resolución.
-- Riesgo de alucinación inherente a los modelos generativos: la transcripción puede introducir texto o estructuras no presentes en la imagen, especialmente en documentos de baja calidad.
-- El contenedor .lmk requiere un runtime LM-Kit con soporte específico para Granite Docling V2; no es portable a otros entornos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de IBM y de los datos de entrenamiento subyacentes.
-- El modelo está especializado en documentos: no es adecuado como modelo de propósito general para conversación, código o razonamiento abierto.
-- No se documenta soporte de tool calling ni de flujos agénticos, por lo que no debe asumirse en producción.
+- El modelo está especializado en transcripción documental; no debe esperarse un rendimiento generalista en tareas de razonamiento abierto, código o matemáticas fuera del contexto de OCR.
+- Riesgo de alucinación en regiones de baja calidad, texto manuscrito o layouts atípicos; la model card menciona validación sobre una única página dispersa, lo que sugiere cobertura de pruebas limitada.
+- No se han publicado datos sobre sesgos, composición del dataset ni cobertura idiomática, lo que impide evaluar su comportamiento multilingüe.
+- La longitud de contexto no está documentada; páginas muy densas o de alta resolución podrían exceder la ventana efectiva del modelo.
+- La distribución de lm-kit está empaquetada para su runtime propietario; el uso fuera de él requiere manejar manualmente el decodificador GGUF y el proyector Q8_0.
+- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), conviene verificar los términos del runtime de lm-kit, que es un componente separado del modelo.
+- El tamaño del repositorio (2,7 GB) incluye múltiples variantes de pesos; el despliegue real solo necesita un subconjunto.
 
 ## Enlaces
 
-- [Modelo en Hugging Face (lm-kit)](https://huggingface.co/lm-kit/granite-docling-v2-500m-lmk)
-- [Modelo base en Hugging Face (IBM)](https://huggingface.co/ibm-granite/granite-docling-v2-500m)
+- Repositorio Hugging Face: https://huggingface.co/lm-kit/granite-docling-v2-500m-lmk
+- Modelo base en Hugging Face: https://huggingface.co/ibm-granite/granite-docling-v2-500m
+- Pesos standalone en el repo: `granite-docling-v2-500m-Q4_K_M.gguf`, `granite-docling-v2-500m-F16.gguf`, `granite-docling-v2-500m-mmproj-Q8_0.gguf`

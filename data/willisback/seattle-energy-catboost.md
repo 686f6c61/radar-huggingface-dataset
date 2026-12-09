@@ -2,115 +2,101 @@
 
 ## Resumen
 
-`WillisBack/seattle-energy-catboost` no es un modelo de lenguaje: es un par de regresores CatBoost (gradient boosting sobre árboles de decisión) entrenados para predecir, a partir de 17 características morfológicas de un edificio, su consumo de energía anual (kBtu/año) y sus emisiones de gases de efecto invernadero (t CO2e/año). Lo publica William Derue como entregable del proyecto P5 del itinerario AI Engineer de OpenClassrooms, con un cliente ficticio llamado Futurisys, sobre el dataset abierto de benchmarking energético de edificios no residenciales de la ciudad de Seattle.
+Seattle energy catboost es un artefacto de machine learning compuesto por dos regresores CatBoost entrenados para predecir el consumo de energia anual y las emisiones de gases de efecto invernadero de edificios no residenciales de la ciudad de Seattle a partir de 17 caracteristicas morfologicas del inmueble. Lo desarrolla William Derue como proyecto de formacion del itinerario AI Engineer de OpenClassrooms (etapa P5, "Despliegue un modelo de Machine Learning"), con un cliente ficticio denominado Futurisys.
 
-El problema que aborda es concreto: el ayuntamiento publica las mediciones reales con uno o dos años de retraso, de modo que no existe forma de anticipar el comportamiento de un edificio nuevo o recién reformado. El modelo cubre ese hueco con una estimación de orden de magnitud previa a la medición, y lo hace con una métrica de selección explícita, MedAPE (error absoluto porcentual mediano), en lugar de MAE o R², que quedan dominadas por unos pocos edificios extremadamente grandes.
+No es un modelo de lenguaje ni una red neuronal: es un par de modelos de gradient boosting sobre datos tabulares, con dos salidas numericas continuas (regresion multi-objetivo). Resuelve el problema de estimar el rendimiento energetico de un edificio antes de que la medicion oficial este disponible, ya que el inventario publico de Seattle se publica con uno o dos anos de retraso.
 
-La relevancia es la de un artefacto de referencia reproducible, no la de un modelo puntero: 1.668 filas de entrenamiento de 2016, dos salidas numéricas, licencia MIT y métricas publicadas sin adornos (MedAPE del 35,0 % en energía y del 43,7 % en emisiones sobre el split de test). El repositorio de Hugging Face contiene únicamente el modelo entrenado; el resto del sistema (API FastAPI, PostgreSQL, MLflow, Grafana, interfaz Gradio, CI/CD) vive en el repositorio de GitHub.
+La relevancia es acotada y de caracter didactico: el repositorio contiene unicamente los pesos entrenados, mientras que el resto del sistema (API FastAPI, PostgreSQL, MLflow, Grafana, interfaz Gradio, CI/CD) reside en un repositorio GitHub aparte. La metrica de seleccion del proyecto es MedAPE, robusta frente a la fuerte asimetria de las variables objetivo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting sobre árboles de decisión (CatBoost); dos regresores independientes, uno por objetivo |
-| Parámetros totales | no disponible (no se publica número de árboles, profundidad ni número de hojas) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (entrada tabular fija de 17 características) |
-| Tipos de cuantización | no disponible (no se documenta cuantización; el artefacto es el modelo nativo de CatBoost) |
-| Idiomas soportados | no aplica (no procesa lenguaje natural; las categorías están etiquetadas en inglés) |
+| Arquitectura | Gradient boosting de arboles de decision (CatBoost, dos regresores independientes) |
+| Parametros totales | no disponible (el numero de arboles y profundidad no se detalla en la model card) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo tabular; entrada fija de 17 features por fila) |
+| Tipos de cuantizacion | no disponible (CatBoost soporta exportacion a formato binario propio; no se documenta cuantizacion) |
+| Idiomas soportados | no disponible (no procesa texto libre; las features categoricas estan en ingles) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (librería `catboost`; el repositorio solo contiene el modelo entrenado) |
-| Tarea | regresión tabular multi-salida (2 objetivos) |
-| Características de entrada | 17 (3 categóricas de uso y localización, 11 numéricas, 2 flags binarios, más las superficies de segundo y tercer uso) |
-| Objetivos | consumo de energía (kBtu/año) y emisiones de GEI (t CO2e/año) |
-| Datos de entrenamiento | 1.668 filas del año 2016 (split 80/20); test de 310 edificios |
-| Tamaño del repositorio | 0,0 GB según Hugging Face (por debajo del umbral de redondeo de la plataforma; tamaño exacto no disponible) |
-| Descargas / likes | 0 / 0 |
-| Fecha de publicación | 18 de octubre de 2026, según Hugging Face |
+| Formato de pesos | formato nativo de CatBoost (libreria `catboost`); no se especifica si se incluye exportacion a ONNX u otros formatos |
 
 ## Arquitectura y entrenamiento
 
-CatBoost es un algoritmo de gradient boosting que construye árboles de decisión de forma secuencial, con soporte nativo de variables categóricas (codificación ordenada por target, sin one-hot encoding) y tratamiento nativo de valores `NaN`. En este caso se entrenan dos modelos separados, uno por objetivo, sobre las mismas 17 características; la transformación de las dos variables objetivo es `log1p(y)`, y la predicción se devuelve a unidades reales con `expm1` en inferencia. No se aplica ninguna otra transformación a las entradas: no hay logaritmos, ratios ni imputación. Las dos únicas operaciones de preprocesamiento son la normalización del nombre de barrio y la sustitución de `NumberofBuildings == 0` por 1; las seis categóricas ausentes se reemplazan por la cadena `"UNKNOWN"` y las numéricas se dejan como `NaN`.
+El modelo son dos regresores CatBoost entrenados de forma separada, uno para la energia anual (kBtu/ano) y otro para las emisiones (t CO2e/ano). CatBoost es una implementacion de gradient boosting sobre arboles de decision con soporte nativo para variables categoricas y valores faltantes, lo que aqui se aprovecha de forma explicita: las seis features categoricas con valor ausente se rellenan con la cadena "UNKNOWN" y las numericas se dejan como `NaN`.
 
-Los datos provienen del *Building Energy Benchmarking Data* de la ciudad de Seattle. El perímetro excluye el residencial (`Multifamily*`) y cualquier fila con una característica obligatoria ausente. Solo 2016 se usa para entrenamiento; las ediciones de 2017 a 2019 (238 edificios consultables) llegan en un esquema distinto (columnas renombradas, `EPAPropertyType`, tipos de edificio reagrupados) y se realinean al esquema de 2016 mediante una capa de armonización, empleándose como demostración con edificios nunca vistos. La model card no documenta búsqueda de hiperparámetros, número de iteraciones, ni técnicas de calibración o intervalos de incertidumbre.
+Los datos provienen del dataset abierto Building Energy Benchmarking Data del Ayuntamiento de Seattle. El conjunto de entrenamiento son 1.668 filas del ano 2016, con split 80/20; el conjunto de test son 310 edificios de 2016 no vistos. Los anos 2017 a 2019 (238 edificios consultables) se usan como demostracion de generalizacion temporal, tras una capa de armonizacion de esquema porque esos anos usan nombres de columna y agrupaciones de tipo de edificio distintos. Quedan excluidos los edificios residenciales (`Multifamily*`) y cualquier fila con una feature obligatoria ausente.
+
+El pretratamiento es minimo: no hay transformacion de features (ni logaritmos, ni ratios, ni imputacion), solo normalizacion del nombre de barrio y sustitucion de `NumberofBuildings == 0` por 1. Las dos variables objetivo si se entrenan sobre `log1p(y)` y la prediccion se revierte con `expm1` en inferencia. No se documenta uso de RLHF, DPO ni tecnicas de calibracion adicionales.
 
 ## Capacidades
 
-- Regresión tabular multi-salida: devuelve simultáneamente consumo energético y emisiones de GEI para una misma fila de 17 características.
-- Tratamiento nativo de variables categóricas de alta cardinalidad relativa (`PrimaryPropertyType`, `Neighborhood`, `LargestPropertyUseType`), sin necesidad de codificación previa.
-- Tolerancia nativa a valores ausentes en las variables numéricas.
-- Predicción en unidades físicas reales (kBtu/año y t CO2e/año) gracias a la inversión de `log1p` con `expm1`.
-- Selección de métrica robusta a valores extremos (MedAPE) para evaluar el ajuste en una distribución fuertemente asimétrica.
-- No soporta generación de texto, tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multimodales: ni visión, ni audio, ni modo *thinking*.
-- No tiene capacidades multilingües en el sentido habitual: las categorías de entrada están en inglés y el modelo no procesa lenguaje libre.
+- Regresion tabular multi-objetivo: predice simultaneamente consumo energetico anual y emisiones de GEI a partir de 17 features.
+- Manejo nativo de variables categoricas de alta cardinalidad (tipo de edificio, uso principal, barrio) sin codificacion one-hot manual.
+- Tolerancia nativa a valores faltantes en features numericas, sin imputacion previa.
+- Modelado de hasta tres usos de suelo por edificio (uso principal, segundo y tercero, con sus superficies).
+- Indicadores de presencia de gas natural y de vapor como features binarias.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: no es un modelo generativo.
+- No procesa imagenes, audio ni lenguaje natural libre.
 
 ## Casos de uso
 
-- **Priorización de auditorías energéticas en una cartera de edificios**: estimar consumo y emisiones de cientos de edificios no residenciales antes de que llegue la medición oficial y ordenar las auditorías por consumo esperado. El MedAPE del 35 % es suficiente para un cribado, aunque no para verificar una factura.
-- **Due diligence inmobiliaria**: incorporar una estimación de consumo y de exposición a costes de carbono en la valoración de un activo, alimentando el modelo con morfología, año de construcción y usos, sin esperar al histórico de consumos del vendedor.
-- **Línea base en fase de diseño de un edificio nuevo**: variar superficie construida, superficie de aparcamiento, número de plantas y mezcla de usos para obtener un orden de magnitud de la demanda energética esperada antes de disponer de simulaciones físicas detalladas.
-- **Cumplimiento y reporting normativo**: prerrellenar el campo de consumo estimado en los registros anuales de benchmarking de Seattle cuando falta la medición, señalando explícitamente que el valor es una estimación y no una lectura de contador.
-- **Detección de anomalías por comparación medida-predicha**: usar la diferencia entre el valor medido y el predicho como indicador de sobreconsumo o de error de contador; el modelo es lo bastante barato como para recalcular toda la cartera en cada actualización del dataset.
-- **Servicio interno de consulta para analistas**: el proyecto original ya despliega el modelo tras una API FastAPI con PostgreSQL, registro en MLflow (run `9c4a71a8c47e4f0fa4bbebf320e51ede`) y demo Gradio, de modo que el caso de uso "endpoint de estimación" está implementado y es reproducible.
-- **Enriquecimiento de bases de datos catastrales o de seguros**: añadir una columna de consumo y emisiones estimados a registros con morfología conocida, para segmentación de riesgo o de campañas comerciales.
-- **Material docente**: ejemplo completo y pequeño de regresión tabular multi-objetivo con variables asimétricas, tratamiento de categóricas y elección razonada de métrica, con código y demo públicos.
+- Estimacion previa a la certificacion energetica: dado un edificio no residencial de Seattle con sus 17 features, el modelo devuelve un orden de magnitud de consumo y emisiones antes de que el inventario oficial se publique, lo que permite priorizar auditorias.
+- Evaluacion de rehabilitaciones hipoteticas: simulando cambios en `YearBuilt`, superficies o usos, se puede comparar el impacto esperado en consumo y emisiones entre escenarios de reforma.
+- Filtrado y triaje de carteras inmobiliarias: aplicar el modelo a un listado de edificios para identificar los candidatos con mayor consumo estimado y dirigir ahi los recursos de inspeccion.
+- Analisis urbanistico por barrio: agregando predicciones por `Neighborhood` y `PrimaryPropertyType` se obtienen perfiles de intensidad energetica que apoyan decisiones de planificacion municipal.
+- Integracion en un servicio de API: el repositorio GitHub del proyecto incluye un servicio FastAPI con PostgreSQL, MLflow y Grafana, de modo que el modelo se puede desplegar como endpoint de prediccion con trazabilidad de experimentos y supervision.
+- Demostracion interactiva para formacion o validacion de stakeholders: la interfaz Gradio alojada en Hugging Face Spaces permite introducir las features de un edificio y ver la prediccion sin escribir codigo.
+- Deteccion de anomalias en facturacion: comparar la prediccion con la medicion real de un edificio y marcar desviaciones grandes como candidatas a revision.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el split de test del año de entrenamiento: 310 edificios de 2016 nunca vistos, en unidades reales.
+Evaluacion sobre el split de test de 2016 (310 edificios no vistos), en unidades reales:
 
 | Objetivo | Modelo | R² | MAE | MedAE | MedAPE |
 |---|---|---:|---:|---:|---:|
-| Energía (kBtu/año) | CatBoost (este modelo) | 0,236 | 5.171.124 | 857.047 | 35,0 % |
-| Energía (kBtu/año) | Kumo-Tabular (*zero-shot*) | 0,447 | 4.710.104 | 883.031 | 35,1 % |
-| Emisiones (t CO2e/año) | CatBoost (este modelo) | 0,106 | 146 | 19,0 | 43,7 % |
-| Emisiones (t CO2e/año) | Kumo-Tabular (*zero-shot*) | 0,207 | 137 | 24,2 | 48,3 % |
+| Energia (kBtu/ano) | CatBoost | 0,236 | 5.171.124 | 857.047 | 35,0 % |
+| Energia (kBtu/ano) | Kumo-Tabular (zero-shot) | 0,447 | 4.710.104 | 883.031 | 35,1 % |
+| Emisiones (t CO2e/ano) | CatBoost | 0,106 | 146 | 19,0 | 43,7 % |
+| Emisiones (t CO2e/ano) | Kumo-Tabular (zero-shot) | 0,207 | 137 | 24,2 | 48,3 % |
 
-El autor advierte explícitamente de que el R² bajo no debe leerse como un fallo del modelo: la varianza de las variables reales está dominada por unos pocos edificios extremos. La métrica de selección es MedAPE, y en ella el CatBoost queda ligeramente por delante de Kumo-Tabular en energía (35,0 % frente a 35,1 %) y claramente por delante en emisiones (43,7 % frente a 48,3 %), pese a perder en R² y en MAE en energía. No se han publicado otros benchmarks en la información disponible.
+El propio autor advierte de que el R² bajo no debe leerse como fallo del modelo: la varianza esta dominada por unos pocos edificios extremos, y la metrica de seleccion del proyecto es MedAPE. Con un MedAPE del 35 % en energia, el error tipico es de un factor aproximado de 1,5. En emisiones, el MedAPE es del 43,7 %. Frente a Kumo-Tabular en modo zero-shot, CatBoost obtiene peor R² y MAE en energia, pero mejor MedAPE en ambas salidas y mejor MAE en emisiones.
 
 ## Requisitos de hardware
 
-- Inferencia sobre CPU: es el escenario natural para un modelo de gradient boosting tabular de este tamaño; no se requiere GPU.
-- VRAM estimada: no aplica; no hay datos publicados de memoria necesaria, y el repositorio reporta 0,0 GB, lo que indica un artefacto por debajo del umbral de redondeo de Hugging Face.
-- GPU recomendadas: no aplica para inferencia. CatBoost admite entrenamiento en GPU, pero la model card no documenta si se usó ni con qué configuración.
-- GPU de consumo: no es necesaria; el modelo cabe y se ejecuta en un portátil convencional.
-- Opciones de despliegue: paquete `catboost` para Python, servicio FastAPI con PostgreSQL (arquitectura del proyecto original), registro y versionado en MLflow, interfaz Gradio para demo. vLLM, TGI, llama.cpp y Ollama no aplican porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles; no se publican medidas de latencia ni de peticiones por segundo.
+- Inferencia en CPU: CatBoost esta optimizado para CPU y este modelo, con 1.668 filas de entrenamiento y 17 features, es de tamano muy reducido; no requiere GPU.
+- VRAM estimada: no aplica en la practica; el modelo cabe holgadamente en memoria RAM convencional (el repositorio ocupa 0,0 GB segun Hugging Face).
+- GPU recomendadas: no aplica; no se documenta entrenamiento ni inferencia en GPU.
+- Cabe en cualquier portatil de consumo: no se requiere A100, H100 ni RTX 4090.
+- Opciones de despliegue: libreria `catboost` en Python, servicio FastAPI (segun el repositorio GitHub del proyecto), interfaz Gradio en Hugging Face Spaces. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos tabulares.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del modelo se espera latencia de milisegundos por fila en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | R² energía | MedAPE energía | R² emisiones | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|---|
-| CatBoost (este modelo) | Gradient boosting tabular, 2 regresores | no disponible | no aplica | 0,236 | 35,0 % | 0,106 | MIT | Hugging Face (0 descargas) |
-| Kumo-Tabular (*zero-shot*) | Modelo fundacional tabular | no disponible | no disponible | 0,447 | 35,1 % | 0,207 | no disponible | Citado en la model card, sin enlace ni artefacto referenciado |
-| LightGBM / XGBoost | Gradient boosting tabular | no disponible | no aplica | sin datos | sin datos | sin datos | no disponible | no evaluados en la información disponible |
+| Modelo | Tipo | Parametros | Contexto | R² energia | MedAPE energia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Seattle energy catboost | CatBoost multi-objetivo | no disponible | no aplica | 0,236 | 35,0 % | MIT | Hugging Face |
+| Kumo-Tabular | Modelo tabular (zero-shot) | no disponible | no aplica | 0,447 | 35,1 % | no disponible | citado en la model card |
+| LightGBM / XGBoost | Gradient boosting | no disponible | no aplica | no disponible | no disponible | MIT / Apache 2.0 | ampliamente disponible |
 
-La única comparación publicada es contra Kumo-Tabular en modo *zero-shot*, con la salvedad de que este último gana en R² y en MAE pero pierde en la métrica que el proyecto considera decisiva (MedAPE). No hay comparación con alternativas abiertas del mismo corte (LightGBM, XGBoost, Random Forest) ni con modelos lineales regularizados, que serían la línea base obligada en un problema de 1.668 filas y 17 características.
+La unica comparacion con datos publicados es frente a Kumo-Tabular en modo zero-shot. Frente a LightGBM o XGBoost no hay resultados en la informacion disponible, aunque son las alternativas naturales de la misma familia de algoritmos.
 
 ## Limitaciones y advertencias
 
-- Poder explicativo bajo: R² de 0,236 en energía y 0,106 en emisiones. El propio autor lo califica de modelo modesto; el MedAPE implica un error típico de un factor cercano a 1,5.
-- Solo sirve para dar un orden de magnitud. No debe emplearse para verificar facturas, liquidar cargos ni sustituir una medición.
-- Dominio restringido: edificios no residenciales de Seattle. El residencial (`Multifamily*`) está excluido por diseño, y el modelo no se ha validado fuera de esa ciudad ni de ese parque inmobiliario.
-- Cobertura temporal estrecha: entrenado solo con datos de 2016 (1.668 filas). Las ediciones 2017-2019 se usan únicamente como demostración y requieren una capa de armonización de esquema previa.
-- Las características son puramente morfológicas y de uso; no incluyen sistemas constructivos, climatización, gestión ni ocupación, lo que explica buena parte del error y limita la capacidad de simular reformas.
-- Riesgo de extrapolación: no se documenta el rango de superficies, alturas y años de construcción cubiertos, ni el comportamiento del modelo fuera de él.
-- Ausencia de intervalos de incertidumbre: se devuelve un punto, no un rango, pese a que el uso previsto es de cribado.
-- MAE y R² están dominados por unos pocos edificios muy grandes; cualquier evaluación con esas métricas dará una imagen engañosa del error típico.
-- No se documenta ningún análisis de sesgo por barrio, tipo de uso o antigüedad, ni de equidad entre distritos.
-- Licencia MIT: permite uso comercial y modificación, pero exige conservar el aviso de copyright y la licencia; no hay cláusula de patentes ni garantías.
-- Documentación únicamente en francés y sin versión en castellano ni en inglés, lo que añade fricción a su reutilización.
-- La model card publica credenciales de acceso a la demo (`johndoe` / `secret`); ese patrón no debe replicarse en un despliegue real.
-- El repositorio no contiene código de entrenamiento, configuración de hiperparámetros ni pipeline de datos, solo el artefacto entrenado: la reproducibilidad depende del repositorio de GitHub.
+- Rendimiento modesto: R² de 0,236 en energia y 0,106 en emisiones; el modelo da ordenes de magnitud, no valores aptos para verificar facturas.
+- Ambito geografico restringido a Seattle y a edificios no residenciales; no cubre `Multifamily*` ni otras ciudades sin reentrenamiento.
+- Entrenado solo con datos de 2016; los anos 2017 a 2019 se usan como demostracion y requieren armonizacion de esquema, lo que introduce riesgo de desviacion.
+- Fuerte sensibilidad a edificios extremos: la MAE esta dominada por unos pocos inmuebles muy grandes, de ahi la eleccion de MedAPE como metrica.
+- Riesgo de extrapolacion: al no haber transformado las features, valores fuera del rango de entrenamiento pueden producir predicciones poco fiables.
+- Dependencia de la calidad de las 17 features: campos ausentes en categoricas se sustituyen por "UNKNOWN", lo que puede degradar la prediccion sin aviso.
+- Licencia MIT, permisiva para uso comercial, pero el modelo es un proyecto de formacion con cliente ficticio; no hay validacion en produccion real documentada.
+- No es un modelo de lenguaje: no admite entradas en texto libre, no soporta agentes ni tool calling, y no debe presentarse como tal.
+- El repositorio contiene solo los pesos; el codigo de servicio, la base de datos y la supervision viven en el repositorio GitHub, por lo que el despliegue completo exige ese segundo repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WillisBack/seattle-energy-catboost
-- Repositorio de código del proyecto: https://github.com/WillIsback/OC-P5_Deployez_un_modele_de_Machine_Learning
+- Codigo fuente del proyecto: https://github.com/WillIsback/OC-AIE-P5-Deployez-un-modele-de-Machine-Learning
 - Demo Gradio: https://willisback-seattle-energy-demo.hf.space
-- Dataset de origen (Seattle, Building Energy Benchmarking Data): https://data.seattle.gov/b/65db-xm6k
 - Itinerario AI Engineer de OpenClassrooms: https://openclassrooms.com/fr/paths/1011-ai-engineer
-- Run de MLflow citado en la model card: identificador `9c4a71a8c47e4f0fa4bbebf320e51ede` (no se proporciona URL)
-- Paper técnico: no disponible en la información proporcionada.
+- Dataset de origen (Seattle): https://data.seattle.gov/b/65db-xm6k

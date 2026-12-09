@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "发现 - 知乎",
-      "url": "https://www.zhihu.com/explore",
-      "snippet": "知乎，中文互联网高质量的问答社区和创作者聚集的原创内容平台，于 2011 年 1 月正式上线，以「让人们更好的分享知识、经验和见 …"
-    },
-    {
-      "title": "randomuserads/testinglabsgen · Hugging Face",
-      "url": "https://huggingface.co/randomuserads/testinglabsgen",
-      "snippet": "testinglabsgen like0 License:unknown Model cardFilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "这个网址是potplayer官网吗？ - 知乎",
-      "url": "https://www.zhihu.com/question/509011663",
-      "snippet": "Feb 21, 2022 · ———————————————— 为了让更多人能搜到这个帖子，做点SEO。 PotPlayer是什么？PotPlayer怎么下 …"
-    },
-    {
-      "title": "randomuserads (user android) - Hugging Face",
-      "url": "https://huggingface.co/randomuserads",
-      "snippet": "User profile of user android on Hugging Face"
-    },
-    {
-      "title": "百度知道 - 全球领先中文互动问答平台",
-      "url": "https://zhidao.baidu.com/",
-      "snippet": "百度知道是全球领先的中文问答互动平台，每天为数亿网民答疑解惑。百度知道通过AI技术实现智能检索和智能推荐，让您的每个疑问 …"
-    }
-  ]
+  "sources": []
 }

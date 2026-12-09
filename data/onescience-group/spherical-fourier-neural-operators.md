@@ -2,79 +2,99 @@
 
 ## Resumen
 
-El paquete Spherical Fourier Neural Operator (SFNO) publicado por OneScience-Group es una adaptación independiente y ejecutable de la arquitectura de operadores neuronales esféricos propuesta en el artículo *Spherical Fourier Neural Operators: Learning Stable Dynamics on the Sphere* (Bonev et al., 2023). No se trata de un modelo preentrenado con pesos, sino de un paquete de verificación (*smoke package*) que integra la implementación oficial de NVIDIA `torch-harmonics` para realizar transformadas armónicas esféricas (SHT), entrenar un operador sobre campos esféricos sintéticos y ejecutar rollouts autorregresivos a corto plazo. Su propósito es facilitar la investigación en dinámica de sistemas en la esfera y servir como base para futuros experimentos con datos meteorológicos ERA5.
+Spherical Fourier Neural Operators (SFNO) es una implementación basada en PyTorch de los operadores neuronales de Fourier esféricos, publicada por el grupo OneScience-Group. El modelo aprende la evolución de sistemas dinámicos sobre la esfera mediante transformadas de armónicos esféricos (spherical harmonic transforms, SHT), y su aplicación principal es la predicción meteorológica global y la resolución de las ecuaciones de aguas poco profundas (shallow-water equations, SWE) en la esfera. Se apoya en la implementación lineal oficial de NVIDIA `torch-harmonics` (versión 0.8.0).
 
-El paquete está orientado a la comunidad de ciencia de la Tierra y aprendizaje automático, con soporte para entornos GPU y DCU (aceleradores chinos). Incluye scripts de entrenamiento, inferencia y análisis de resultados, aunque las métricas generadas (RMSE y ACC) no son comparables con las del artículo porque no incorporan ponderación esférica ni climatología de referencia. La arquitectura se basa en bloques de operadores espectrales con transformadas armónicas esféricas, pero el tamaño del modelo en esta distribución es reducido (2 bloques, dimensión de embedding 8) y opera sobre campos de baja resolución (17×32). No se proporcionan pesos entrenados ni resultados de benchmarks.
+Es importante subrayar que este paquete no reproduce los experimentos del artículo original, sino que constituye un "smoke package" a nivel de operador: permite verificar la SHT, el filtrado espectral y la SHT inversa, ejecutar un paso de actualización de parámetros, recuperar checkpoints y realizar un rollout autorregresivo a corto plazo sobre campos esféricos sintéticos. La configuración incluida es deliberadamente pequeña (2 bloques, dimensión de embedding 8, entrada `[B,2,17,32]`), pensada para validación rápida local, no para producción.
+
+El modelo es relevante para investigadores en ciencias de la Tierra y AI4S que quieran experimentar con operadores esféricos sin montar infraestructura pesada, y como punto de partida para conectar posteriormente con datos ERA5 de 26 o 73 canales. La licencia es "other" y los idiomas declarados son inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Operador neuronal esférico con transformadas armónicas esféricas (SHT) basado en `torch-harmonics` |
-| Parametros totales | no disponible (configuracion de humo: 2 bloques, embed dim 8) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de pronostico de campos, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (no se mencionan) |
-| Idiomas soportados | en, zh (documentacion y metadatos) |
-| Licencia | other (con terminos de terceros, ver `THIRD_PARTY.md`) |
-| Formato de pesos | PyTorch `.pth` (checkpoints de entrenamiento) |
+| Arquitectura | Spherical Fourier Neural Operator (SFNO) sobre `torch-harmonics`; transformadas de armónicos esféricos con filtrado espectral |
+| Parametros totales | no disponible (configuración smoke: 2 bloques, embed dim 8) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de operador, no de lenguaje); entrada smoke `[B,2,17,32]` |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (documentación y model card) |
+| Licencia | other (ver `THIRD_PARTY.md` para términos de terceros) |
+| Formato de pesos | `.pth` (PyTorch: `weight/model.pth`, `weight/training/latest.pth`, `weight/training/best.pth`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa un operador neuronal esférico que aprende la evolucion de sistemas dinamicos sobre la esfera mediante transformadas armonicas esfericas (SHT). La arquitectura sigue el esquema del articulo de Bonev et al.: cada bloque aplica una SHT, filtra los coeficientes espectrales y realiza la transformada inversa. En esta distribucion, la configuracion es minima (2 bloques, dimension de embedding 8) y opera sobre campos sinteticos suaves de forma `[B,2,17,32]`. No se incluyen datos reales de ERA5; el entrenamiento se realiza con campos aleatorios generados en memoria, formando pares consecutivos en el tiempo. El proceso incluye entrenamiento multi-epoca, validacion temporal, programacion de tasa de aprendizaje y parada temprana. No se aplican tecnicas como RLHF o DPO, ya que no es un modelo de lenguaje. La implementacion se apoya en `torch-harmonics` de NVIDIA y no reproduce los experimentos completos del paper (SWE/ERA5), que requieren datos reales, ponderacion esferica y un entrenamiento en dos etapas.
+SFNO es un operador neuronal que opera en el dominio espectral de la esfera: aplica transformadas de armónicos esféricos para proyectar los campos de entrada, realiza un filtrado espectral (aprendido) y vuelve al dominio espacial mediante la SHT inversa. Esta formulación garantiza estabilidad a largo plazo en dinámicas sobre la esfera, algo que los operadores de Fourier planos no logran por las discontinuidades en los polos. La implementación delega en `torch-harmonics` de NVIDIA la capa lineal SFNO.
+
+La configuración incluida en este paquete entrena con datos sintéticos generados en memoria: campos esféricos suaves de bajo orden, divididos en pares entrada/objetivo a partir de fotogramas temporales consecutivos (`T-1` pares). El entrenamiento realiza múltiples épocas sobre el Dataset de pares, con split de validación temporal, scheduler de learning rate y early stopping; admite reanudación desde checkpoint (`--resume`). No se descargan datos externos. El paquete se distribuye sin pesos entrenados ni artefactos de `result/`.
+
+El artículo original describe un entrenamiento de un solo paso seguido de un fine-tuning autorregresivo de dos pasos, con arquitecturas de 4×256 (SWE) y 8×384 (meteorología). Esta configuración smoke no reproduce ese régimen: el rollout se usa solo para análisis de inferencia y los checkpoints son de inicialización aleatoria.
 
 ## Capacidades
 
-- Verificacion de transformadas armonicas esfericas (SHT), filtrado espectral y SHT inversa.
-- Entrenamiento e inferencia con campos esfericos sinteticos generados en memoria.
-- Rollout autorregresivo a corto plazo para analisis de estabilidad.
-- Guardado y recuperacion de checkpoints (entrenamiento, mejor modelo, historial).
-- Generacion de metricas basicas (RMSE y ACC) y graficas comparativas.
-- Soporte para entornos GPU (CUDA) y DCU (aceleradores chinos) mediante paquetes `onescience[earth-gpu]` y `onescience[earth-dcu]`.
-- Interfaz preparada para futura integracion con datos ERA5 de 26 o 73 canales (requiere desarrollo adicional).
+- Aprendizaje y predicción de la evolución de sistemas dinámicos sobre la esfera.
+- Transformada de armónicos esféricos (SHT), filtrado espectral y SHT inversa verificables de forma aislada.
+- Un paso de actualización de parámetros y recuperación desde checkpoint.
+- Rollout autorregresivo a corto plazo sobre campos sintéticos.
+- Entrenamiento multi-época con validación temporal, scheduler y early stopping.
+- Interfaz prevista para datos ERA5 de 26 o 73 canales (no incluida en el paquete).
+- Soporte de ejecución en CPU (configuración pequeña) y GPU (recomendada para entrenamiento ERA5 completo); también entorno DCU.
+- No soporta tool calling, function calling, agentes ni capacidades de lenguaje natural: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigacion en operadores esfericos: el paquete permite validar la correcta implementacion de SHT y filtrado espectral, util para experimentos academicos sobre dinamica en la esfera.
-- Verificacion rapida de entornos de desarrollo: al generar datos sinteticos sin descargas externas, es adecuado para comprobar la instalacion de `torch-harmonics` y el flujo de entrenamiento/inferencia en una maquina nueva.
-- Prototipado de modelos de pronostico del tiempo: sirve como base para construir un modelo operativo con datos ERA5, aunque requiere anadir cargadores de datos, variables, divisiones formales y perdida ponderada por area.
-- Pruebas de concepto en hardware DCU: al incluir instrucciones para entornos DCU, permite evaluar la viabilidad de entrenar operadores esfericos en aceleradores no NVIDIA.
-- Educacion en aprendizaje automatico para ciencias de la Tierra: el codigo es legible y modular, ideal para ensenar conceptos de operadores neuronales y transformadas esfericas.
-- Evaluacion de estabilidad a corto plazo: el script de inferencia genera rollouts de unos pocos pasos, util para estudiar la divergencia de modelos no entrenados o con pesos aleatorios (aunque no representa resultados reales).
+- Investigación en operadores esféricos: verificar numéricamente la SHT, el filtrado espectral y la SHT inversa antes de construir un pipeline mayor, usando los scripts de entrenamiento e inferencia incluidos.
+- Validación rápida local: ejecutar `train.py -> inference.py -> result.py` con datos sintéticos en CPU para comprobar que el flujo completo funciona antes de invertir en datos reales.
+- Prototipado de predicción meteorológica global: servir como esqueleto para conectar posteriormente ERA5 de 26 o 73 canales con pares temporales de 6 horas y estadísticas de entrenamiento.
+- Predicción de ecuaciones de aguas poco profundas en la esfera: adaptar la arquitectura para experimentar con SWE, aunque requiere implementar carga de datos y pérdida ponderada por área.
+- Docencia y formación en AI4S: demostrar cómo se estructura un operador esférico con `torch-harmonics` sin necesidad de descargar datasets ni GPUs.
+- Benchmarking de infraestructura: medir tiempos de entrenamiento e inferencia en CPU, GPU y DCU con una configuración mínima y reproducible.
+- Base para investigación en estabilidad a largo plazo: punto de partida para reproducir el régimen de dos etapas del artículo (single-step + fine-tuning autorregresivo de dos pasos).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks comparables con el articulo original. El paquete incluye un script de analisis que calcula RMSE y ACC, pero el propio autor advierte que estas metricas no son fiables: el RMSE no incorpora pesos de integracion esferica y el ACC usa la media espacial de la muestra en lugar de una climatologia a largo plazo. Por tanto, no hay datos de rendimiento que puedan compararse con otros modelos de pronostico del tiempo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte explícitamente que las métricas generadas por `result.py` (RMSE sin pesos de integración esférica y ACC con la media espacial de la propia muestra en lugar de una climatología del conjunto de entrenamiento) no son comparables con las del artículo.
 
 ## Requisitos de hardware
 
-- CPU: puede ejecutar la configuracion pequena (campos 17×32, 2 bloques) sin problemas.
-- GPU: recomendada para entrenamiento completo con ERA5 (no incluido en este paquete).
-- VRAM estimada: no disponible (depende de la configuracion; la actual es minima).
-- GPUs compatibles: cualquier GPU NVIDIA con CUDA; tambien aceleradores DCU mediante el paquete `onescience[earth-dcu]`.
-- Opciones de despliegue: scripts Python directos con PyTorch; no se mencionan integraciones con vLLM, llama.cpp u Ollama (no aplica a este tipo de modelo).
+- VRAM estimada para inferencia: mínima en la configuración smoke (2 bloques, embed dim 8, entrada `[B,2,17,32]`); no disponible para configuraciones ERA5/SWE del artículo.
+- CPU: suficiente para la configuración pequeña actual.
+- GPU: recomendada para el entrenamiento completo con ERA5; modelos concretos no especificados.
+- Entorno DCU soportado mediante `onescience[earth-dcu]`.
+- Cabe en GPU de consumo para la configuración smoke; para 8×384 (meteorología) o 4×256 (SWE) no hay datos de VRAM publicados.
+- Despliegue: scripts propios (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) sobre PyTorch y `torch-harmonics==0.8.0`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa rigurosa con otros modelos de pronostico del tiempo (como FourCastNet, GraphCast o Pangu-Weather). Este paquete no incluye pesos preentrenados ni resultados de validacion, por lo que no es posible establecer una comparacion cuantitativa. Se limita a ser una implementacion de referencia para operadores esfericos.
+| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SFNO (este paquete) | Operador esférico (SHT) | no disponible (smoke: 2 bloques, dim 8) | `[B,2,17,32]` sintético | other | Hugging Face, 27 descargas |
+| FNO (Fourier Neural Operator) | Operador de Fourier plano | no disponible | rejilla plana | según implementación | múltiples repos |
+| FourCastNet | Transformer espectral | no disponible en la información | ERA5 | según publicación | NVIDIA |
+| GraphCast | GNN sobre malla icosaédrica | no disponible en la información | ERA5 | según publicación | DeepMind |
+
+La comparación cuantitativa con FourCastNet o GraphCast no está disponible en la información proporcionada; la ventaja conceptual de SFNO es la estabilidad en dinámicas esféricas gracias a la base de armónicos esféricos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo preentrenado: no incluye pesos entrenados ni reproduce los resultados del articulo original.
-- Configuracion reducida: el tamano del modelo (2 bloques, embed dim 8) es insuficiente para tareas reales de pronostico.
-- Metricas no comparables: RMSE y ACC generados no usan ponderacion esferica ni climatologia, por lo que no deben utilizarse para evaluar calidad.
-- Datos sinteticos: el entrenamiento se realiza con campos aleatorios suaves, sin unidades fisicas ni significado temporal real.
-- Requiere desarrollo adicional: para usar con ERA5 es necesario implementar cargadores de datos, variables, divisiones temporales y perdida ponderada por area.
-- Licencia "other": se remite a `THIRD_PARTY.md` para los terminos de terceros (incluido `torch-harmonics`); no se especifican restricciones de uso comercial.
-- Sin soporte de tool calling ni capacidades de lenguaje: es un modelo de pronostico de campos, no un LLM.
+- El paquete es un "smoke package" a nivel de operador: no reproduce los experimentos SWE/ERA5 del artículo.
+- Se distribuye sin pesos entrenados ni artefactos de `result/`; los checkpoints son de inicialización aleatoria.
+- Los rollouts aleatorios no representan la estabilidad a largo plazo reportada en el paper.
+- Las métricas RMSE/ACC generadas no son comparables con las del artículo (sin pesos esféricos, ACC con media de muestra en lugar de climatología).
+- El modo de producción SWE/ERA5 requiere implementar carga de datos, tablas de variables, splits formales, pérdida ponderada por área y el bucle de entrenamiento en dos etapas.
+- Licencia "other": es imprescindible revisar `THIRD_PARTY.md` y los términos de `torch-harmonics` antes de uso comercial.
+- Idiomas declarados en y zh; la documentación no está en castellano.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, tool calling ni agentes.
+- Sin benchmarks publicados en la información disponible; no se deben inferir cifras de rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/Spherical-Fourier-Neural-Operators
-- Paper: https://proceedings.mlr.press/v202/bonev23a.html
-- Implementacion oficial de NVIDIA: https://github.com/NVIDIA/torch-harmonics
-- Repositorio principal de OneScience (Gitee): https://gitee.com/onescience-ai/onescience
-- Repositorio principal de OneScience (GitHub): https://github.com/onescience-ai/OneScience
-- Repositorio de habilidades de OneScience (Gitee): https://gitee.com/onescience-ai/oneskills
-- Repositorio de habilidades de OneScience (GitHub): https://github.com/onescience-ai/oneskills
+- Paper (PMLR): https://proceedings.mlr.press/v202/bonev23a.html
+- Implementación oficial NVIDIA `torch-harmonics`: https://github.com/NVIDIA/torch-harmonics
+- Repositorio OneScience (GitHub): https://github.com/onescience-ai/OneScience
+- Repositorio OneScience (Gitee): https://gitee.com/onescience-ai/onescience
+- Repositorio Skills (GitHub): https://github.com/onescience-ai/oneskills
+- Repositorio Skills (Gitee): https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Dataset ERA5 referenciado: https://huggingface.co/datasets/OneScience/ERA5

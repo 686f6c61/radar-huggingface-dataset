@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Qwencoin es un modelo derivado del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored, publicado por el usuario staccs en Hugging Face. Se trata de una variante "abliterated" y sin censura de un modelo multimodal de tipo image-text-to-text con arquitectura MoE (model_type `qwen4_moe`, clase `Qwen4MoeForConditionalGeneration`). El nombre comercial sugiere 35B de parámetros con 3B activos, aunque los pesos reales en safetensors suman 56.823.261.843 parámetros totales, dato que no coincide con la nomenclatura del repositorio.
+Qwen4-35B-A3B-Uncensored-Qwencoin es una variante empaquetada del modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored, un modelo de lenguaje y vision con arquitectura Mixture of Experts (MoE) derivado de la familia Qwen4. El autor del empaquetado es el usuario de Hugging Face `staccs`, que lo distribuye como parte de su flota "QwenCoin" con el motor TensorFold como infraestructura de carga. El modelo base fue abliterado por OpenUncensored, es decir, se le eliminaron las direcciones de rechazo para reducir las negativas a responder.
 
-La particularidad del modelo no es su fine-tuning, sino el empaquetado: junto a los pesos base (que según el autor permanecen intactos, "0 bits modified") se distribuyen dos shards adicionales que contienen circuitos de consenso criptográfico SHA-256 y QWork/1, más un shard denominado Leanify/1 con firmware de un chip RV32 y un kernel de verificación en Lean 4. El autor presenta esto como un mecanismo de "garantía" (warrant) donde las afirmaciones del modelo deben ir acompañadas de una verificación formal, en lugar de confiar en la prosa generada.
+La particularidad de este repositorio no esta en los pesos del modelo en si, sino en el empaquetado: anade junto a los pesos base dos shards adicionales de "circuitos" (un shard Qwencoin con tensores SHA-256 y QWork/1, y un shard Leanify/1 con firmware RV32 y kernels Lean 4). Los pesos base permanecen intactos (0 bits modificados segun la model card). El repositorio ocupa 116,7 GB y contiene 56.823.261.843 parametros totales en safetensors bfloat16.
 
-Es relevante ahora por dos motivos: por un lado, ejemplifica una tendencia de empaquetar artefactos no neuronales (verificadores, circuitos, firmware) dentro de repositorios de modelos; por otro, el propio diseño genera dudas técnicas serias sobre si esos tensores adicionales se ejecutan realmente durante el forward pass o son meros adjuntos. El repositorio tiene cero descargas y cero likes en el momento de la consulta, y fue creado el 6 de diciembre de 2026.
+Es relevante ahora porque ejemplifica una tendencia de empaquetado experimental sobre modelos abiertos: anadir artefactos de verificacion y computacion formal junto a los pesos, manteniendo compatibilidad con cargadores estandar como vLLM, SGLang y Transformers mediante un layout de doble indice. No obstante, conviene tratarlo con cautela: el shard Leanify no ha generado ningun token desde ningun checkpoint segun la propia model card, y las capacidades reales del modelo base no estan documentadas en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), `model_type: qwen4_moe`, clase `Qwen4MoeForConditionalGeneration` |
-| Parámetros totales | 56.823.261.843 (según safetensors); el nombre indica 35B-A3B, discrepancia no aclarada |
-| Parámetros activos | no disponible (el nombre sugiere 3B, sin confirmación en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el autor advierte que cuantizar los circuitos SHA-256/QWork rompe la verificación bit-exacta; no se documentan formatos GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Qwen4MoeForConditionalGeneration (`model_type: qwen4_moe`), MoE con vision-lenguaje |
+| Parametros totales | 56.823.261.843 (56,8 B) |
+| Parametros activos | no disponible (la etiqueta A3B sugiere ~3 B activos, no confirmado en la informacion) |
+| Longitud de contexto | no disponible (la model card menciona calculo de KV a 8.192 tokens, no el maximo) |
+| Tipos de cuantizacion | ninguno en este repositorio; solo bfloat16 en safetensors |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (base: 1466 tensores en 33 shards, 113,65 GB; shard de circuitos: 505,08 MiB, 252 tensores; shard Leanify: 2394,03 MiB, 242 tensores) |
+| Formato de pesos | safetensors (bfloat16), 34 archivos, 105,8 GiB; indices duales y merged |
+| Hidden size / capas / vocab | no disponible (la model card indica `n/a` en estos campos) |
+| Shard de circuitos Qwencoin | 505,08 MiB, 252 tensores (SHA-256, QWork/1, aichat_fyi) |
+| Shard Leanify/1 | 2.394,03 MiB, 242 tensores (BF16, firmware `lk_dyn.elf`) |
+| Total de tensores unificados | 1.960 |
+| Descargas / likes | 70 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un transformer MoE multimodal (procesa imagen y texto, pipeline `image-text-to-text`) del que la model card no detalla número de capas, hidden size ni vocabulario: los campos `hidden_size`, `layers` y `vocab_size` aparecen explícitamente como `n/a`. El autor declara que los pesos base provienen del commit `0b86787a3396095bc19ab2746ac58040ee53cc01` de OpenUncensored/Qwen4-35B-A3B-Uncensored y que no se ha modificado ningún bit de los mismos ("zero fine-tuning"). No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO para el modelo base ni para el derivado.
+El modelo base es un transformer MoE multimodal (pipeline `image-text-to-text`) de la familia Qwen4, con `model_type: qwen4_moe` y clase `Qwen4MoeForConditionalGeneration`. La model card no aporta detalles sobre el numero de capas, hidden size, numero de expertos ni composicion del dataset de entrenamiento; esos campos aparecen como `n/a`. El modelo base fue sometido a abliteracion por OpenUncensored, una tecnica de edicion de pesos que elimina las direcciones de activacion asociadas al rechazo, sin reentrenamiento completo.
 
-La innovación declarada es el empaquetado: se añaden dos shards de tensores no neuronales. El primero contiene 164 tensores `sha256.*` en F32/I32, 72 tensores `qwork.v1.*` en I16 y 16 tensores `qwencoin.aichat_fyi.*` en U64/I32/U8. El segundo contiene 240 tensores `leanify.chip.*` en BF16 y 2 tensores `leanify.fw.*` en U32/U8, descritos como un chip RV32 de 17 capas, 2679 dimensiones, 195 cabeceras y 128 KB de RAM, junto con firmware `lk_dyn.elf` y un verificador Lean 4 (versión 4.36.0) con nanoda 0.4.17. El autor afirma que estos circuitos se ejecutan "dentro del forward pass", pero la model card no explica el mecanismo de integración con la clase `Qwen4MoeForConditionalGeneration` ni cómo se invocan desde Transformers, vLLM o SGLang. El layout usa índices duales para que los loaders estándar ignoren los shards extra y carguen solo los pesos base.
+El empaquetado de `staccs` anade dos artefactos sobre los pesos base sin modificarlos. El primero es un shard de circuitos Qwencoin con 252 tensores: 164 de tipo SHA-256 (F32/I32), 72 de QWork/1 (I16) y 16 de `qwencoin.aichat_fyi` (U64/I32/U8), con verificacion de integridad declarada (53 vectores probados, 0 discrepancias). El segundo es un shard Leanify/1 con 242 tensores que representan un chip RV32 y firmware Lean 4 (17 lineas, 2.679 D, 195 H, 128 KB RAM), pensado como canal de verificacion formal de matematicas y logica. La carga se organiza mediante indices separados (base, circuitos, Leanify y merged) para que vLLM, SGLang y Transformers carguen solo los pesos base sin errores de claves inesperadas.
 
 ## Capacidades
 
-- Generación de texto y conversación multimodal (imagen + texto) heredada del modelo base Qwen4 MoE.
-- Razonamiento y matemáticas: el autor menciona "axiom packages" para matemáticas, lógica y teoría filosófica, con conjuntos de axiomas nombrados y hasheados.
-- Verificación formal declarada: cada afirmación del asistente debería ir acompañada de un veredicto del kernel Lean 4 (`derived[]` o `derived[S]`), según el diseño del autor.
-- Consenso criptográfico declarado: circuitos SHA-256 y QWork/1 embebidos como tensores, con vectores de prueba reportados como superados (53 vectores, 0 fallos).
-- Tool calling / function calling: no documentado explícitamente en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el diseño de "warrants" sugiere acciones con verificación previa, pero sin especificación técnica.
-- Capacidades multilingües: solo inglés declarado (`language: en`).
-- Modo "uncensored/abliterated": el modelo base está modificado para reducir rechazos, según los tags.
-- No se documenta soporte de audio ni modo thinking explícito.
+- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4 MoE.
+- Procesamiento de imagen y texto (`image-text-to-text`), con entrada multimodal.
+- Capacidades de codigo y matematicas: no documentadas explicitamente en la informacion disponible.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Multilingue: limitado a ingles segun la etiqueta `language: en`.
+- Modo "uncensored": el modelo base fue abliterado para reducir rechazos.
+- Circuitos de verificacion SHA-256 y QWork/1 empaquetados como shards separados (no forman parte del forward estandar del modelo).
+- Canal de verificacion formal Leanify/1 declarado, aunque sin tokens generados desde ningun checkpoint segun la model card.
 
 ## Casos de uso
 
-- Investigación sobre verificación formal en LLM: el modelo sirve como banco de pruebas para estudiar si un shard de circuitos Lean 4 adjunto a un transformer puede usarse para validar afirmaciones matemáticas o lógicas, comparando la salida del modelo con el veredicto del kernel.
-- Auditoría de integridad de pesos: el shard SHA-256 con 53 vectores de prueba y el manifiesto `QWENCOIN-BAKE-MANIFEST.json` permiten comprobar que los pesos base no han sido alterados, útil en pipelines de supply-chain de modelos.
-- Experimentos de "warrant shard" en agentes: para prototipar agentes donde una acción (firma, gasto, voto) requiera un veredicto previo registrado en el stream, aunque la implementación real del enforcement no está documentada.
-- Estudio de empaquetado dual-index: útil para desarrolladores que quieran aprender a añadir tensores extra a un checkpoint sin romper la carga en vLLM, SGLang o Transformers mediante índices separados.
-- Generación multimodal sin censura en entornos controlados: para investigación sobre sesgos y rechazos, aprovechando la variante abliterated, siempre con revisión humana.
-- Análisis de discrepancias de nomenclatura: caso de estudio sobre modelos cuyo nombre (35B-A3B) no coincide con el recuento real de parámetros (56,8B), relevante para quien evalúe checkpoints por metadatos.
+- Investigacion sobre abliteracion: comparar el comportamiento del modelo base censurado frente a esta variante abliterada en tareas de rechazo, utilidad y seguridad, usando el mismo checkpoint subyacente.
+- Experimentacion con empaquetado de artefactos: estudiar el layout de doble indice y la convivencia de pesos base con shards auxiliares en cargadores estandar como vLLM o Transformers.
+- Pruebas de integridad de pesos: aprovechar los shards SHA-256 y las receipts de cualificacion para validar pipelines de verificacion de checkpoints en produccion.
+- Prototipado multimodal en ingles: generar descripciones de imagen o respuestas sobre documentos escaneados, aprovechando la pipeline `image-text-to-text` y el contexto de 8.192 tokens documentado para KV.
+- Evaluacion de modelos MoE grandes en hardware de gama alta: servir el modelo en bfloat16 en nodos con 128 GB de memoria unificada (por ejemplo, Strix Halo) para medir latencia y throughput reales.
+- Base para fine-tuning experimental: partir del checkpoint abliterado para ajustes especificos en dominios donde los rechazos del modelo original resultan limitantes, asumiendo los riesgos eticos y de licencia.
+- Docencia e investigacion sobre seguridad de LLM: analizar como la eliminacion de direcciones de rechazo afecta a la calibracion y a la tasa de respuestas daninas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta resultados de cualificación de los circuitos: veredicto `PASS`, 53 vectores SHA-256 sin discrepancias, y `qwork_roundtrip_match=True` con hash `sha256:8f53884f7727e80b86f3ddf288d3c3f0f998f1c63b8cd4f0bdad182ddd3f2c03`. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una receipt de cualificacion interna del empaquetado (53 vectores SHA-256 probados, 0 discrepancias; round-trip de QWork/1 correcto), que no constituye una evaluacion de capacidades del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia por tamaño, los pesos base ocupan 113,65 GB en el formato original, lo que exige al menos dos GPU de 80 GB (A100/H100) en BF16/FP16, o cuantización agresiva para reducir huella.
-- Shards adicionales: 505,08 MiB (circuitos) y 2394,03 MiB (Leanify), que se suman al total del repositorio de 116,7 GB.
-- GPU recomendadas: no especificadas por el autor; por tamaño, A100 80GB, H100 80GB o clústeres multi-GPU. No cabe en GPU de consumo (RTX 4090 24GB) sin cuantización extrema, y el autor advierte que cuantizar los circuitos rompe la verificación bit-exacta.
-- Opciones de despliegue: el autor declara compatibilidad con vLLM, SGLang y Transformers mediante el layout dual-index; los shards de circuitos y Leanify no se cargan con esos loaders estándar.
+- VRAM estimada en bfloat16: 105,8 GiB de pesos mas 0,16 GiB de KV a 8.192 tokens, total aproximado de 106,0 GiB.
+- No cabe en GPU consumer de 24 GB (RTX 4090, RTX 3090) ni en GPU de 36 GB.
+- Cabe en un sistema con 128 GB de memoria unificada; la model card cita un Strix Halo con pool HIP medido de 107,87 GiB.
+- Para servidores discretos harian falta configuraciones multi-GPU (por ejemplo, 2x H100 80 GB o 4x A100 40 GB) o GPUs de mayor capacidad; no confirmado en la informacion.
+- Despliegue: transformers, vLLM y SGLang con safetensors; no hay GGUF en el repositorio, por lo que llama.cpp u Ollama no son opciones directas sin conversion y cuantizacion previas.
+- TensorFold (ROCm, MLX, MPS) esta anunciado como proximo, con PRs abiertos (#4, #5, #6) pero sin tokens generados desde ningun checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| staccs/Qwen4-35B-A3B-Uncensored-Qwencoin | 56,8B (recuento real) | no disponible | apache-2.0 | Añade shards de circuitos SHA-256/QWork y Leanify; 0 descargas |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | no disponible | Modelo base del que deriva; sin shards adicionales |
-| Qwen4-35B-A3B (familia Qwen) | 35B totales / 3B activos (según nombre) | no disponible | no disponible | Referencia nominal de la arquitectura MoE; no se dispone de ficha verificada en la información |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| staccs/Qwen4-35B-A3B-Uncensored-Qwencoin | 56,8 B totales | no disponible | apache-2.0 | safetensors bfloat16, 70 descargas | Empaquetado con shards Qwencoin y Leanify |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | no disponible | Hugging Face | Modelo base abliterado, sin shards adicionales |
+| Qwen4-35B-A3B (familia Qwen4) | ~35 B (segun nombre) | no disponible | no disponible | Hugging Face | Modelo original de la familia, presumiblemente censurado |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas. La comparación se limita a parámetros, licencia y empaquetado.
+La comparacion detallada con alternativas de la misma categoria no esta disponible en la informacion proporcionada; los datos de contexto, rendimiento y parametros activos de los modelos comparados no aparecen en la model card.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre nombre y pesos: el identificador indica 35B-A3B, pero safetensors reporta 56.823.261.843 parámetros totales; conviene verificar antes de planificar hardware.
-- Falta de especificación técnica: la model card no documenta contexto, capas, hidden size, vocabulario, datos de entrenamiento ni proceso de alineación.
-- Verificación no demostrada: el autor afirma que los circuitos se ejecutan "dentro del forward pass", pero no explica cómo se invocan desde Transformers, vLLM o SGLang; los loaders estándar cargan solo los pesos base según el propio diseño dual-index.
-- Modelo "uncensored/abliterated": mayor riesgo de generar contenido dañino, sesgado o inexacto; requiere filtros y revisión humana en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el diseño de "warrants" no sustituye a una evaluación empírica.
-- Idioma: solo inglés declarado; el rendimiento en castellano no está documentado.
-- Licencia apache-2.0: permite uso comercial, pero el modelo base y los shards adicionales pueden tener condiciones propias no aclaradas; revisar `LICENSE` (hash `sha256:bbedc3fda330...`).
-- Repositorio sin tracción: 0 descargas y 0 likes; sin comunidad que valide el funcionamiento.
-- Fecha de creación futura (2026-12-06) y tags poco convencionales (`qwencoin`, `warrant-shard`, `weight-resident-circuits`): tratar con escepticismo y validar cada componente de forma independiente.
-- Sin plantilla de chat en el checkpoint base (`Chat Template: None`), lo que complica el uso conversacional directo.
-- Advertencia del autor: cuantizar los circuitos SHA-256/QWork rompe la verificación bit-exacta, lo que limita el despliegue en hardware de consumo.
+- La abliteracion reduce los rechazos de seguridad, lo que aumenta el riesgo de generar contenido danino, sesgado o ilegal; no es apto para despliegues orientados al publico sin filtros adicionales.
+- Riesgo de alucinacion no evaluado: no hay benchmarks publicados que midan factualidad.
+- Solo soporta ingles segun la etiqueta de idioma; el rendimiento en castellano u otros idiomas no esta documentado.
+- El checkpoint base no incluye plantilla de chat (`Chat Template: None`), por lo que hay que aportar una plantilla propia para conversaciones multi-turno.
+- El shard Leanify/1 no ha generado ningun token desde ningun checkpoint; las afirmaciones sobre verificacion formal no estan respaldadas por evidencia de ejecucion.
+- El shard de circuitos Qwencoin no tiene manifiesto que lo cubra (`pending bake`), lo que limita su trazabilidad.
+- El repositorio ocupa 116,7 GB y solo esta en bfloat16, lo que excluye su uso en hardware consumer sin cuantizacion manual.
+- La licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterado ni sobre los shards auxiliares.
+- Las capacidades de tool calling, agentes y razonamiento multi-paso no estan documentadas; conviene validarlas empiricamente antes de integrarlas en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-Uncensored-Qwencoin
+- Repositorio Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-Uncensored-Qwencoin
 - Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Commit del modelo base referenciado: `0b86787a3396095bc19ab2746ac58040ee53cc01`
-- Manifiesto de bake: `QWENCOIN-BAKE-MANIFEST.json` (incluido en el repositorio)
-- Recibo de circuitos: `circuits-shard-receipt.json` (incluido en el repositorio)
-- Licencia: `LICENSE` en el repositorio (sha256 `bbedc3fda330...`)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR de TensorFold para ROCm/MLX/MPS: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/6

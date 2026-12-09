@@ -2,70 +2,63 @@
 
 ## Resumen
 
-RepViT-M2.3 finetuneado sobre BDD100K Weather Classification es un clasificador de imagenes de escenas de conduccion que predice la condicion meteorologica a partir de una sola imagen de camara de coche. Lo desarrolla el usuario dronefreak como parte de BDD100K-Toolkit, una herramienta para preparar el dataset BDD100K, entrenar modelos sobre el y evaluarlos con las mismas metricas y los mismos splits. Parte del checkpoint preentrenado `timm/repvit_m2_3.dist_300e_in1k` (destilacion sobre ImageNet-1k, 300 epocas) y anade una cabeza de 7 clases.
+RepViT-M2.3 finetuneado para clasificación de condiciones meteorológicas en escenas de conducción sobre el dataset BDD100K. Lo desarrolla el usuario dronefreak como parte de BDD100K-Toolkit, un conjunto de herramientas para preparar BDD100K, entrenar modelos sobre él y evaluarlos con las mismas métricas y particiones. El modelo resuelve una tarea auxiliar de percepción: asignar a cada fotograma de una escena de conducción una de siete etiquetas meteorológicas (clear, partly cloudy, overcast, rainy, snowy, foggy, unknown) derivadas del campo `attributes.weather` de BDD100K.
 
-La tarea es no oficial y reproduce la del dataset de Kaggle del mismo nombre: clasificar cada imagen en una de siete categorias derivadas del campo `attributes.weather` de BDD100K (clear, partly cloudy, overcast, rainy, snowy, foggy y unknown). El modelo tiene 22,4 millones de parametros y el repositorio ocupa 0,1 GB, por lo que es un candidato claro para despliegue en el borde o en GPU de consumo. La licencia es Apache-2.0.
+Se trata de un clasificador de imágenes puro, no de un modelo generativo: parte del backbone RepViT-M2.3 preentrenado en ImageNet-1k (destilado, 300 épocas) y se afina sobre la tarea de clima. Con 22,57 millones de parámetros y un repositorio de 0,2 GB, es un modelo ligero pensado para integrarse en pipelines de vehículos autónomos o de análisis de vídeo a bordo, donde el coste computacional por fotograma es crítico.
 
-Es relevante ahora porque ofrece un punto de comparacion reproducible: el autor publica un model zoo con once arquitecturas evaluadas sobre el mismo split de test (10.000 imagenes) con las mismas metricas, lo que permite elegir un backbone ligero para preprocesado meteorologico en pipelines de conduccion autonoma sin tener que reentrenar. Su adopcion publica es todavia muy baja: 0 descargas y 1 like en el momento de redactar esta ficha.
+Su relevancia es práctica: la condición meteorológica condiciona decisiones de percepción y planificación (visibilidad reducida, adherencia, activación de sistemas de asistencia), y disponer de un clasificador pequeño, con licencia Apache-2.0 y resultados reproducibles sobre una partición fija de test, facilita la comparación entre arquitecturas dentro del ecosistema del toolkit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RepViT (CNN movil con bloques que combinan token mixer depthwise y channel mixer, inspirada en ViT) |
-| Parametros totales | 22,4 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificador de imagen unica, sin contexto secuencial) |
-| Resolucion de entrada | definida en el checkpoint por el campo `imgsz`; valor concreto no disponible en la informacion proporcionada |
-| Numero de clases | 7 (clear, partly cloudy, overcast, rainy, snowy, foggy, unknown) |
-| Tipos de cuantizacion | no disponible (no se publican variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de vision, no procesa texto) |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch `.pt` (dict con `model_name`, `state_dict`, `class_names`, `imgsz`, `mean` y `std`) |
-| Libreria | timm |
-| Modelo base | timm/repvit_m2_3.dist_300e_in1k |
-| Dataset de entrenamiento | dronefreak/BDD100K-Weather-Classification |
-| Tamano del repositorio | 0,1 GB |
+| Arquitectura | RepViT (vision transformer híbrido con bloques de atención y convoluciones reparametrizadas), variante M2.3 |
+| Parametros totales | 22.570.246 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificador de imágenes; tamaño de entrada según `pretrained_cfg`) |
+| Tipos de cuantizacion | no disponible en la información proporcionada (pesos en safetensors y checkpoint `best.pt`) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (más checkpoint original `best.pt` con pesos EMA) |
 
 ## Arquitectura y entrenamiento
 
-RepViT se presenta en el articulo arXiv:2307.09283 como una revision de las CNN moviles desde la perspectiva de los transformers de vision. La arquitectura mantiene el esquema por etapas de las CNN ligeras, pero reordena el bloque basico para separar un token mixer (convolucion depthwise) de un channel mixer (convolucion punto a punto y red feed-forward), lo que aproxima el patron de computo de un ViT manteniendo el coste de una CNN movil. La variante M2.3 es la mayor de la familia y concentra 22,4 millones de parametros. El checkpoint de partida se entreno con destilacion desde un profesor de mayor capacidad durante 300 epocas sobre ImageNet-1k.
+El modelo es un clasificador de imágenes basado en el backbone RepViT-M2.3, una arquitectura de visión que combina bloques tipo transformer con operaciones convolucionales reparametrizables, diseñada para ofrecer buena relación precisión/coste en dispositivos con recursos limitados. El punto de partida es el checkpoint `timm/repvit_m2_3.dist_300e_in1k`, preentrenado en ImageNet-1k con destilación durante 300 épocas. Sobre esa base se realiza un ajuste fino supervisado para la clasificación de siete clases meteorológicas.
 
-El finetune se realiza sobre BDD100K, un dataset de conduccion heterogeneo presentado en arXiv:1805.04687, usando el campo `attributes.weather` de cada imagen como etiqueta. No se especifican en la model card el numero de imagenes de entrenamiento, el regimen de aumento de datos, la tasa de aprendizaje, el numero de epocas de ajuste fino ni si se aplicaron tecnicas de reequilibrado de clases. Tampoco se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, que no aplican a un clasificador de imagen. La innovacion practica del repositorio esta en el entorno de evaluacion reproducible (BDD100K-Toolkit) mas que en el modelo en si.
+Los datos de entrenamiento provienen de BDD100K, concretamente de las etiquetas de atributos meteorológicos por imagen, organizadas en el dataset `dronefreak/BDD100K-Weather-Classification` y evaluadas sobre la partición de test de 10.000 imágenes. La model card no detalla el número de tokens (no aplica), la composición exacta del split de entrenamiento ni si se emplearon técnicas de aumento de datos, regularización o ajuste de hiperparámetros específicos. El checkpoint `best.pt` conserva pesos EMA y metadatos de entrenamiento. No se documentan innovaciones técnicas adicionales más allá del propio diseño de RepViT y del preentrenamiento destilado.
 
 ## Capacidades
 
-- Clasificacion de imagen unica en 7 categorias meteorologicas de escenas de conduccion: clear, partly cloudy, overcast, rainy, snowy, foggy y unknown.
-- Salida de probabilidades por clase mediante softmax, lo que permite umbralizar o combinar con heuristicas posteriores.
-- Inferencia de muy bajo coste: 22,4 millones de parametros, viable en CPU y en hardware de borde.
-- Extraccion de caracteristicas: al ser un modelo timm, la cabeza de clasificacion puede sustituirse o retirarse para usar el backbone en otras tareas de vision (deteccion, segmentacion, retrieval) previo reentrenamiento.
-- Integracion sencilla en PyTorch mediante `timm.create_model` y carga del `state_dict` desde el checkpoint.
-- No soporta tool calling, function calling ni uso como agente: es un clasificador visual, no un modelo generativo.
-- No tiene capacidades multilingues, de razonamiento, de codigo ni de matematicas.
-- No dispone de modo thinking, vision multimodal, audio ni generacion de texto.
+- Clasificación de imágenes en siete clases meteorológicas: clear, partly cloudy, overcast, rainy, snowy, foggy y unknown.
+- Salida de probabilidades por clase mediante softmax, apta para umbralización y para descartar predicciones de baja confianza.
+- Integración nativa con `timm` mediante `timm.create_model("hf-hub:dronefreak/bdd100k-weather-repvit_m2_3", pretrained=True)`, con `pretrained_cfg` que incluye tamaño de entrada, media/desviación y nombres de etiquetas.
+- Inferencia sobre imágenes RGB individuales; el uso sobre vídeo requiere muestreo de fotogramas por parte del pipeline externo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-step ni generación de texto.
+- No dispone de capacidades multilingües ni de procesamiento de audio.
+- No incluye modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Etiquetado automatico de clips de conduccion: procesar los fotogramas de un corpus de dashcam y anotar la condicion meteorologica de cada uno, reduciendo el coste de anotacion manual previo al entrenamiento de otros modelos.
-- Curado y filtrado de datasets: seleccionar subconjuntos equilibrados por clima (por ejemplo, aislar las imagenes lluviosas o nevadas) para construir splits de evaluacion especificos.
-- Modulo de preprocesado en pipelines de conduccion autonoma: activar o desactivar heuristicas de percepcion segun la condicion meteorologica detectada, dado el bajo coste computacional del modelo.
-- Monitorizacion de flotas con dashcam: clasificar en tiempo real o en diferido el clima atravesado por cada vehiculo y cruzarlo con incidencias, consumo o eventos de frenada.
-- Despliegue en el borde: su tamano permite ejecutarlo en camaras inteligentes o unidades telematicas con CPU o aceleradores de baja potencia, sin depender de conectividad.
-- Baseline de investigacion: punto de partida reproducible para comparar nuevas arquitecturas ligeras sobre el mismo split de test y con las mismas metricas que publica el autor.
-- Analisis de siniestralidad y seguros de automocion: asociar condiciones meteorologicas a siniestros a partir de grabaciones o imagenes aportadas en expedientes.
-- Control de calidad de datos de sensores: descartar o marcar imagenes cuya prediccion meteorologica es poco fiable (clase foggy o baja confianza) antes de entrenar sistemas criticos.
+- Etiquetado automático de condiciones meteorológicas en flotas de vehículos: procesar fotogramas de cámaras frontales para anotar automáticamente el clima y construir datasets de entrenamiento o auditorías de calidad, gracias al bajo coste por imagen de un modelo de 22,57 M de parámetros.
+- Enrutamiento en sistemas ADAS: usar la predicción de clima para activar o desactivar funciones de asistencia (por ejemplo, limitar la velocidad recomendada o priorizar sensores alternativos cuando la clase predicha es rainy o snowy).
+- Triaje de datos para percepción: filtrar grandes volúmenes de vídeo de conducción por condición meteorológica antes de entrenar detectores o segmentadores, de forma que se puedan construir subconjuntos balanceados por clima.
+- Monitorización de condiciones en tiempo real en vehículos conectados: clasificar fotogramas a bordo con un modelo ligero y enviar agregados meteorológicos a una plataforma central para mapas de riesgo o planificación de rutas.
+- Análisis retrospectivo de incidentes: clasificar secuencias de vídeo asociadas a eventos para determinar si la meteorología fue un factor contribuyente, apoyándose en la partición de test reproducible del toolkit.
+- Validación de pipelines de datos BDD100K: usar el modelo y las métricas del toolkit como referencia para comparar nuevas arquitecturas o configuraciones de entrenamiento sobre la misma partición de test.
+- Investigación en eficiencia computacional: servir como baseline ligero en estudios de destilación, cuantización o poda para clasificación de escenas de conducción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index, no verificados de forma independiente (campo `verified: false`). Evaluacion sobre el split `test` de 10.000 imagenes de BDD100K Weather Classification.
+Resultados declarados por el autor sobre la partición de test (10.000 imágenes) del dataset BDD100K Weather Classification. No verificados de forma independiente.
 
 | Metrica | Valor |
 |---|---|
 | Top-1 accuracy | 83,02 % |
 | Top-5 accuracy | 99,85 % |
 | Macro F1 | 65,46 % |
-| Balanced accuracy (macro recall) | 64,33 % |
+| Balanced accuracy | 64,33 % |
 | Macro precision | 67,02 % |
+| Macro recall | 64,33 % |
 
 Desglose por clase:
 
@@ -79,23 +72,9 @@ Desglose por clase:
 | snowy | 84,54 % | 77,50 % | 80,87 % | 769 |
 | unknown | 70,76 % | 78,22 % | 74,30 % | 1157 |
 
-El autor indica que el checkpoint no clasifica correctamente ninguna de las 13 imagenes de test de la clase foggy, por lo que esa clase debe considerarse no soportada.
+Comparativa del model zoo del autor sobre la misma partición de test, ordenada por top-1:
 
-## Requisitos de hardware
-
-- VRAM estimada para inferencia (calculada a partir de los 22,4 M de parametros, sin contar el overhead del framework): en torno a 90 MB en FP32, 45 MB en FP16 y 22 MB en INT8.
-- GPU recomendadas: cualquiera con al menos 1-2 GB de VRAM. Funciona sin problema en RTX 3060, RTX 4090, T4, L4, A100 o H100; el modelo esta muy por debajo de la capacidad de todas ellas.
-- GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo actual e incluso en iGPU y en aceleradores de borde tipo Jetson o Coral.
-- CPU: la inferencia en CPU es perfectamente viable dado el tamano del modelo; el cuello de botella sera el preprocesado de imagen, no la red.
-- Opciones de despliegue: PyTorch nativo, timm para construccion del modelo, exportacion a ONNX Runtime o TensorRT para produccion, y conversion a formatos moviles si se necesita ejecucion en dispositivo. No aplica llama.cpp, Ollama, vLLM ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dependeran del hardware, de la resolucion de entrada definida en `imgsz` y del tamano de lote.
-- Nota de despliegue: el checkpoint incluye los campos `mean` y `std` de normalizacion, por lo que el preprocesado debe tomarlos del propio fichero en lugar de asumir los valores por defecto de ImageNet.
-
-## Comparativa con modelos similares
-
-Comparativa publicada por el propio autor en el model zoo del repositorio, con todos los modelos evaluados sobre el mismo split `test`, ordenada por top-1 accuracy. El listado original aparece truncado en la informacion disponible.
-
-| Modelo | Top-1 | Macro F1 | Balanced accuracy | Macro precision |
+| Modelo | Top-1 | Macro F1 | Balanced acc | Macro precision |
 |---|---|---|---|---|
 | TinyViT-21M | 83,90 % | 68,65 % | 67,15 % | 74,81 % |
 | EfficientViT-B3 | 83,51 % | 68,17 % | 66,34 % | 81,75 % |
@@ -106,31 +85,47 @@ Comparativa publicada por el propio autor en el model zoo del repositorio, con t
 | RepViT-M2.3 (este modelo) | 83,02 % | 65,46 % | 64,33 % | 67,02 % |
 | ConvNeXt-Atto | 83,00 % | 67,44 % | 65,25 % | 81,38 % |
 | EfficientFormerV2-S2 | 82,90 % | 65,50 % | 64,68 % | 66,98 % |
-| EfficientViT-B0 | 82,79 % | 65,10 % | 63,62 % | 67,11 % |
+| EfficientViT-B0 | 82,79 % | 65,10 % | 63,00 % (dato truncado en la model card) | no disponible |
 
-Lectura de la tabla: RepViT-M2.3 se situa en la zona media-baja del grupo, con 0,88 puntos menos de top-1 que el mejor modelo y peor macro F1 que TinyViT-21M, EfficientViT-B3, RepViT-M1.5 y ConvNeXt-Atto. Destaca que varias alternativas con menos parametros, como EfficientViT-B3 o RepViT-M1.5, obtienen mejor precision macro (81,75 % y 81,56 % frente a 67,02 %), lo que sugiere que este checkpoint concreto esta menos equilibrado entre clases. Comparativa con modelos de lenguaje: no aplica, la tarea es de vision.
+## Requisitos de hardware
+
+- VRAM estimada para inferencia: por debajo de 1 GB en FP32 para un único lote de una imagen; el modelo tiene 22,57 M de parámetros (unos 90 MB en FP32 y unos 45 MB en FP16).
+- GPU recomendadas: cualquier GPU moderna, incluidas RTX 3060, RTX 4090, A100 o H100; el modelo no requiere aceleradores de gama alta.
+- Cabe holgadamente en GPU de consumo e incluso puede ejecutarse en CPU para lotes pequeños, dado su tamaño reducido.
+- Opciones de despliegue: `timm` con PyTorch es la vía documentada; también es viable exportar a ONNX o TorchScript para servir con TensorRT u ONNX Runtime. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor no publica mediciones de latencia ni de imágenes por segundo.
+
+## Comparativa con modelos similares
+
+Comparación con alternativas del mismo model zoo, todas evaluadas sobre la misma partición de test:
+
+| Modelo | Parametros | Contexto | Top-1 | Macro F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| RepViT-M2.3 (este modelo) | 22,57 M | no aplica | 83,02 % | 65,46 % | Apache-2.0 | Hugging Face (timm) |
+| RepViT-M1.5 | no disponible en la información | no aplica | 83,19 % | 67,78 % | no disponible en la información | model zoo del autor |
+| TinyViT-21M | no disponible en la información | no aplica | 83,90 % | 68,65 % | no disponible en la información | model zoo del autor |
+| EfficientViT-B3 | no disponible en la información | no aplica | 83,51 % | 68,17 % | no disponible en la información | model zoo del autor |
+| ConvNeXt-Atto | no disponible en la información | no aplica | 83,00 % | 67,44 % | no disponible en la información | model zoo del autor |
+
+En términos de top-1, este checkpoint queda ligeramente por debajo de TinyViT-21M, EfficientViT-B3 y RepViT-M1.5, y muy cerca de ConvNeXt-Atto. En macro F1, varias alternativas lo superan, lo que sugiere que el equilibrio entre clases es mejorable. La ventaja principal del modelo es su licencia Apache-2.0 explícita y su integración directa con `timm`.
 
 ## Limitaciones y advertencias
 
-- La clase foggy no se detecta en absoluto: 0 % de precision y recall sobre las 13 imagenes de test. Debe tratarse como clase no soportada en produccion.
-- Fuerte desequilibrio de clases en los datos: la clase clear concentra 5346 de las 10.000 imagenes de test. La top-1 accuracy de 83,02 % esta inflada por ese predominio, mientras que el macro F1 cae a 65,46 % y la balanced accuracy a 64,33 %.
-- Precision macro baja (67,02 %) en comparacion con alternativas del propio model zoo que superan el 80 %. Confusiones frecuentes entre overcast, partly cloudy y unknown.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de prediccion erronea con alta confianza, especialmente en condiciones visualmente ambiguas o con poca iluminacion.
-- Dominio muy restringido: entrenado exclusivamente sobre escenas de conduccion de BDD100K. No se espera un rendimiento fiable en imagenes aereas, interiores, satelitales ni de otros dominios.
-- Sesgos geograficos y demograficos heredados de BDD100K, centrado en localizaciones concretas (mayoritariamente Estados Unidos) y con condiciones meteorologicas propias de esas regiones.
-- Metricas autodeclaradas y marcadas como no verificadas (`verified: false`) en el model-index. No hay evaluacion independiente.
-- La model card no documenta epocas de finetune, hiperparametros, composicion exacta del split de entrenamiento ni estrategia de aumento de datos, lo que dificulta la reproducibilidad.
-- No hay variantes cuantizadas publicadas ni datos de latencia o throughput medidos.
-- Licencia del modelo Apache-2.0, que permite uso comercial. Sin embargo, BDD100K es un dataset con sus propias condiciones de uso, y la model card no aclara como afectan esas condiciones a los pesos derivados; conviene revisarlas antes de un despliegue comercial.
-- Adopcion practicamente nula (0 descargas, 1 like), por lo que no existe una comunidad que haya validado el checkpoint en produccion.
-- El listado del model zoo aparece truncado en la informacion disponible, de modo que la comparativa puede estar incompleta.
+- La clase foggy no se predice correctamente en ninguna de las 13 imágenes de test; debe considerarse no soportada en producción.
+- El macro F1 (65,46 %) es notablemente inferior al top-1 (83,02 %), lo que indica un rendimiento desequilibrado entre clases; las clases minoritarias (partly cloudy, overcast) tienen F1 en torno al 67 %.
+- Riesgo de sesgo hacia la clase clear, que concentra más de la mitad de las imágenes de test (5346 de 10.000) y obtiene un F1 de 91,77 %.
+- El modelo solo clasifica condiciones meteorológicas; no detecta objetos, no segmenta y no genera texto. No debe usarse como componente único de percepción en conducción autónoma.
+- No se documentan análisis de sesgo por geografía, hora del día, tipo de cámara o condiciones de iluminación; la generalización fuera de BDD100K no está validada.
+- Los resultados son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- Aunque la licencia es Apache-2.0, conviene revisar las condiciones de uso del dataset BDD100K original para aplicaciones comerciales.
+- No se documentan requisitos de cuantización ni formatos alternativos de pesos; solo safetensors y el checkpoint `best.pt`.
+- El modelo está pensado para imágenes RGB individuales; el comportamiento sobre vídeo depende del muestreo de fotogramas y no está evaluado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-weather-repvit_m2_3
 - Repositorio BDD100K-Toolkit: https://github.com/dronefreak/bdd100k-toolkit
-- Dataset de entrenamiento: https://huggingface.co/datasets/dronefreak/BDD100K-Weather-Classification
-- Modelo base en timm: https://huggingface.co/timm/repvit_m2_3.dist_300e_in1k
-- Paper de RepViT: https://arxiv.org/abs/2307.09283
-- Paper de BDD100K: https://arxiv.org/abs/1805.04687
-- Dataset original BDD100K: https://bdd-data.berkeley.edu/
+- Dataset BDD100K Weather Classification: https://huggingface.co/datasets/dronefreak/BDD100K-Weather-Classification
+- Modelo base RepViT-M2.3 en timm: https://huggingface.co/timm/repvit_m2_3.dist_300e_in1k
+- Paper de RepViT (arXiv:2307.09283): https://arxiv.org/abs/2307.09283
+- Paper de BDD100K (arXiv:1805.04687): https://arxiv.org/abs/1805.04687

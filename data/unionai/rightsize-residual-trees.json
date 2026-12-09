@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "unionai/rightsize-residual-trees",
+  "slug": "unionai-rightsize-residual-trees",
+  "author": "unionai",
+  "url": "https://huggingface.co/unionai/rightsize-residual-trees",
+  "created_at": "2026-12-09T20:18:44.000Z",
+  "updated_at": "2026-12-09T20:18:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "sklearn",
+  "languages": [],
+  "tags": [
+    "sklearn",
+    "kubernetes",
+    "resource-allocation",
+    "quantile-regression",
+    "skops",
+    "tabular",
+    "rightsize-bench",
+    "tabular-classification",
+    "dataset:unionai/rightsize-bench",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 148784215,
+  "storage_human": "149 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, g9-trees",
+      "value": 6.13
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, g9-trees",
+      "value": 6.9
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, g9-trees",
+      "value": 33.12
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, g9-trees",
+      "value": 32.15
+    }
+  ],
+  "sources": [
+    {
+      "title": "UNIONAI",
+      "url": "https://www.unionai.ai/",
+      "snippet": "UnionAI is a company focused on physical AI infrastructure. Guided by the vision of “becoming a global leader in physical AI …"
+    },
+    {
+      "title": "Union AI — Site officiel en France 2026",
+      "url": "https://unionai-fr.com/",
+      "snippet": "Plateforme numérique en France avec technologies AI pour l’analyse de données, outils liés au crypto et fonctions de traitement des …"
+    },
+    {
+      "title": "Union AI - Investissement intelligent avec l'IA en France",
+      "url": "https://unionai-fr.org/",
+      "snippet": "Plateforme Union AI Qu'est-ce qui rend Union AI unique ? C'est votre chance d'investir plus intelligemment en France. Notre …"
+    },
+    {
+      "title": "union ai | AI Trading Platform | Official Website",
+      "url": "https://unionai-software.com/",
+      "snippet": "union ai delivers AI-enhanced automation for institutional trading desks, delivering bot workflows, precise execution controls, and risk …"
+    }
+  ]
+}

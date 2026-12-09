@@ -2,84 +2,103 @@
 
 ## Resumen
 
-Sentovara/qwen2.5-7b-first-time-player es un modelo publicado en Hugging Face por el usuario Sentovara bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un ajuste fino (fine-tuning) del modelo base Qwen2.5-7B, desarrollado originalmente por Alibaba Cloud, aunque la model card no aporta ningun detalle tecnico sobre el proceso de entrenamiento, los datos utilizados ni el proposito concreto del ajuste. El sufijo "first-time-player" sugiere un entrenamiento orientado a un rol o comportamiento especifico, pero esta interpretacion no esta confirmada por la documentacion disponible.
+Qwen2.5-7B First Time Player es un ajuste fino de Qwen/Qwen2.5-7B-Instruct publicado por Sentovara dentro de su "Mission 006". El modelo ha sido entrenado mediante aprendizaje por refuerzo (double Q-learning) para jugar a diez pequenos juegos de texto que nunca habia visto, aprendiendo unicamente a partir de la pantalla, los botones disponibles y la variacion de la puntuacion. No se le proporcionaron reglas ni ejemplos supervisados.
 
-La relevancia de esta publicacion es limitada en el momento de redactar esta ficha: el repositorio no registra descargas ni interacciones, la model card se reduce a la declaracion de licencia y no se han publicado resultados de evaluacion, ejemplos de uso ni instrucciones de despliegue. Para cualquier evaluacion practica, conviene remitirse al modelo base Qwen2.5-7B, cuyas especificaciones y capacidades estan ampliamente documentadas por su autor original.
+Tecnicamente se trata de un LoRA de rango 16 aplicado sobre las proyecciones q, k, v y o del modelo base (unos 10 millones de parametros, aproximadamente el 0,1% del total), que posteriormente se fusiono en los pesos, de modo que el artefacto publicado es un unico modelo estandar de 7.615.616.512 parametros en formato safetensors. No incorpora adaptadores separados ni requiere cargas adicionales.
 
-Dado que la informacion proporcionada es minima, esta ficha recoge lo que puede afirmarse con certeza (licencia, identificacion del modelo base implicito) y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado.
+Su relevancia es experimental: demuestra que un LLM instruct de 7B puede adquirir habilidades de decision secuencial mediante RL ligero con un presupuesto de computo modesto (una sola NVIDIA A10G y unas 4,3 horas por ejecucion completa de los diez juegos), y sirve como banco de pruebas para estudiar aprendizaje continuo y olvido catastrofico. No esta pensado como chatbot ni como modelo de proposito general, sino como puntuador de botones en entornos de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer decoder-only por el modelo base Qwen2.5-7B, no confirmado por el autor) |
-| Parametros totales | no disponible (el identificador indica 7B, sin confirmacion en la model card) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2), ajustado con LoRA fusionado |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; el modelo base admite cuantizaciones habituales tipo GGUF/AWQ, pero no se documentan para este checkpoint) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card del repositorio. El nombre del modelo apunta a un fine-tuning sobre Qwen2.5-7B, un transformer decoder-only de 7 mil millones de parametros desarrollado por Alibaba Cloud, pero el autor no documenta ni la arquitectura efectiva del checkpoint publicado ni el procedimiento de ajuste.
+El modelo parte de Qwen2.5-7B-Instruct en bf16 y se modifica mediante un LoRA de rango 16 sobre las proyecciones q, k, v y o, con aproximadamente 10 millones de parametros entrenables. La regla de aprendizaje es double Q-learning: la salida del propio modelo para cada numero de boton (1, 2, 3...) se interpreta como el valor esperado de esa accion en el estado actual. El entrenamiento se realizo con 4.000 movimientos por juego, ejecutando 16 copias en paralelo sobre layouts nuevos en cada ronda, con una politica de exploracion que decae desde seleccion completamente aleatoria hasta 1 movimiento aleatorio de cada 20 hacia el movimiento 900.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, modos de razonamiento extendido, etc.). Toda esta informacion debe considerarse no disponible.
+Se empleo replay buffer con mezcla al 50% de movimientos del juego actual y de juegos anteriores para mitigar el olvido catastrofico. Los pesos publicados corresponden a una copia promediada (Polyak averaging) mantenida durante el entrenamiento, con cada actualizacion desplazando la copia un 1% hacia los pesos actuales. Hiperparametros: learning rate 1e-4, factor de descuento 0,95, batch de 32, sincronizacion de la red target cada 25 actualizaciones. Todo el ciclo de diez juegos se ejecuto en una unica NVIDIA A10G (AWS ml.g5.2xlarge).
 
 ## Capacidades
 
-- No se han documentado capacidades especificas del ajuste en la model card.
-- Por herencia del modelo base Qwen2.5-7B, es razonable esperar generacion de texto, razonamiento, codigo y matematicas, aunque el autor no lo confirma ni cuantifica.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Seleccion de acciones en juegos de texto: dado un estado descrito en lenguaje natural y una lista de botones, devuelve el indice del boton con mayor valor estimado.
+- Aprendizaje por refuerzo sobre la marcha: el modelo fue entrenado con Q-learning, no con supervision directa.
+- Razonamiento implicito sobre pantallas de texto: en juegos como Parcel, donde leer las palabras de la pantalla aporta informacion, el modelo alcanza puntuaciones de 87 a 106 frente a 37 del enfoque alternativo.
+- Retencion tras aprendizaje secuencial: conserva gran parte del rendimiento en juegos aprendidos antes (Parcel 107, Pressure 103, Ledger 89, Weave 40 tras completar los diez).
+- No soporta tool calling ni function calling de forma nativa para este uso.
+- No esta documentado soporte de agentes multi-paso ni modo thinking.
+- Capacidades multilingues: no evaluadas tras el ajuste.
+- Capacidad conversacional general: no evaluada tras el entrenamiento y podria haberse degradado.
 
 ## Casos de uso
 
-- Evaluacion comparativa de fine-tunings: el checkpoint puede utilizarse como punto de partida para reproducir o contrastar experimentos de ajuste sobre Qwen2.5-7B, siempre que se valide su comportamiento frente al modelo base.
-- Investigacion sobre comportamiento de rol o personaje: si el sufijo "first-time-player" implica un entrenamiento orientado a un rol concreto, el modelo podria emplearse en estudios de caracterizacion de respuestas, previa evaluacion manual de su calidad.
-- Prototipado rapido en entornos de investigacion: al estar bajo Apache 2.0, puede desplegarse en pipelines experimentales sin restricciones de licencia, aunque sin garantias documentadas de rendimiento.
-- Base para ajuste adicional: un equipo puede partir de este checkpoint para un segundo fine-tuning especifico, asumiendo el riesgo de que el ajuste original haya degradado capacidades del modelo base.
-- Pruebas de robustez y seguridad: util para analizar como un fine-tuning no documentado altera el comportamiento del modelo original en tareas de sesgo, alucinacion o rechazo.
-- Docencia y demostraciones sobre ciclo de vida de modelos: sirve como ejemplo de publicacion minima en Hugging Face y de la importancia de documentar checkpoints antes de usarlos en produccion.
+- Investigacion en aprendizaje por refuerzo con LLM: sirve como referencia reproducible para estudiar Q-learning sobre modelos de lenguaje, con hiperparametros y resultados documentados.
+- Estudio de olvido catastrofico: el modelo permite analizar como se degrada el rendimiento en tareas previas al aprender tareas nuevas de forma secuencial, con metricas por juego.
+- Benchmark de agentes en entornos de texto: util como baseline para comparar metodos de RL, replay buffers o tecnicas de consolidacion de pesos.
+- Prototipado de politicas de decision: el codigo de inferencia incluido (lectura de logits sobre los tokens de digito) permite integrar el modelo como funcion de politica en pipelines propios.
+- Evaluacion de eficiencia de LoRA: con solo ~10M parametros entrenables y una A10G, es un caso practico para medir el coste de adaptar un modelo de 7B a una tarea nueva.
+- Docencia y divulgacion: ejemplo didactico de como un LLM instruct puede reconvertirse en agente de decision secuencial sin reentrenamiento completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor: puntuacion media por ronda sobre 50 layouts de test no vistos, con 60 movimientos por ronda.
+
+| Juego | Modelo base (sin entrenar) | Este modelo |
+|---|---|---|
+| Cargo | 0,1 | 0,0 |
+| Shelter | −35,4 | −13,0 |
+| Crossing | −3,2 | −0,7 |
+| Weave | −7,2 | 46,2 |
+| Pulse | −54,5 | 50,4 |
+| Echo | 11,2 | 7,8 |
+| Pressure | −7,0 | 101,3 |
+| Parcel | −17,2 | 105,6 |
+| Ledger | 7,5 | 89,1 |
+| Tether | −21,2 | 4,2 |
+| Media | −12,7 | 39,1 |
+
+Comparativas internas del autor: media de 39,1 para este checkpoint (run "seed 1"), frente a 34,3 de media en cuatro ejecuciones del mismo metodo, 28,3 del enfoque "modelo congelado + pequeno aprendiz", 13,5 del aprendiz desde cero y −5,4 de pulsar botones al azar. Con presupuesto igualado de 2.000 movimientos, este metodo practicamente empata con el enfoque de modelo congelado (29,4 frente a 28,3 en tres semillas emparejadas). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion del autor. Como referencia orientativa del modelo base de 7B, en FP16 se requieren aproximadamente 14-16 GB de VRAM, y en cuantizacion de 4 bits en torno a 4-6 GB, pero estos valores no estan confirmados para este checkpoint concreto.
-- GPU recomendadas: no disponible. Para un modelo de 7B en FP16 son habituales A100 40 GB, H100 o RTX 4090 (24 GB); en cuantizacion, GPUs consumer de 8-12 GB.
-- Compatibilidad con GPU consumer: no confirmada por el autor; previsiblemente si en cuantizacion, si el checkpoint mantiene la estructura del modelo base.
-- Opciones de despliegue: no documentadas. Herramientas habituales para modelos de la familia Qwen2.5 incluyen vLLM, TGI, llama.cpp y Ollama, pero el autor no especifica formatos ni compatibilidad.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: en bf16, alrededor de 15,2 GB solo para pesos, mas overhead de activaciones y KV cache; en cuantizacion de 8 bits cabria en GPUs de 24 GB, y en 4 bits en GPUs de 16 GB (estimaciones no confirmadas por el autor para este checkpoint).
+- GPU recomendadas: NVIDIA A10G (usada en entrenamiento), A100 40/80 GB, H100 para mayor throughput; RTX 4090 (24 GB) suficiente en bf16 para inferencia con batch pequeno.
+- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 en bf16 con margen ajustado; en RTX 4080/4070 Ti Super (16 GB) requeriria cuantizacion.
+- Opciones de despliegue: transformers (metodo documentado por el autor), vLLM, TGI (tag text-generation-inference y endpoints_compatible), llama.cpp/Ollama si se generan pesos GGUF (no publicados).
+- Latencia y throughput: no disponibles. El autor reporta unas 4,3 horas por ejecucion de entrenamiento de diez juegos en una A10G, dato de entrenamiento, no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sentovara/qwen2.5-7b-first-time-player | no disponible (identificador: 7B) | no disponible | Apache 2.0 | Minima (solo licencia) | Hugging Face, 0 descargas |
-| Qwen2.5-7B (modelo base) | 7B | 128K tokens (segun documentacion de Alibaba) | Apache 2.0 | Completa | Ampliamente disponible |
-| Mistral-7B | 7B | 32K tokens | Apache 2.0 | Completa | Ampliamente disponible |
-| Llama 3.1 8B | 8B | 128K tokens | Licencia comunitaria Llama 3.1 | Completa | Ampliamente disponible |
+| Qwen2.5-7B First Time Player | 7,6B | no disponible | RL (double Q-learning) sobre juegos de texto | Apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | no disponible en la informacion proporcionada | Instruct generalista | Apache-2.0 | Hugging Face |
+| Aprendiz desde cero (mismo paper) | no disponible | no aplica | RL tabular/pequeno | no disponible | no disponible |
+| Modelo congelado + pequeno aprendiz | 7,6B + aprendiz | no aplica | RL con cabeza auxiliar | no disponible | no disponible |
 
-La comparativa se limita a datos publicos de los modelos alternativos; para este checkpoint concreto no hay informacion que permita comparar rendimiento.
+No se dispone de comparaciones con otros modelos publicos de la misma categoria (LLM ajustados por RL para juegos de texto) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conocen datos de entrenamiento, evaluacion ni limitaciones declaradas por el autor.
-- Riesgo elevado de comportamiento impredecible: un fine-tuning sin evaluacion publicada puede degradar capacidades del modelo base (razonamiento, codigo, multilingue) o introducir sesgos no documentados.
-- Riesgo de alucinacion: no cuantificado; debe asumirse el comportamiento tipico de un modelo de 7B, potencialmente agravado por el ajuste.
-- Limitaciones de contexto e idioma: no disponibles; no se puede confirmar la ventana de contexto efectiva tras el ajuste.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; la responsabilidad legal y tecnica recae en el usuario.
-- Cero adopcion verificable (0 descargas, 0 likes): no existen senales de validacion por parte de la comunidad.
-- No recomendado para produccion sin una evaluacion interna previa que cubra calidad, seguridad y sesgos.
+- Entrenado y evaluado solo en diez juegos de texto creados para esta mision; no es un jugador general y su transferencia a otros juegos no se ha probado.
+- Es un unico checkpoint de una unica ejecucion; las puntuaciones varian entre ejecuciones (medias de 31 a 39).
+- Algunos juegos siguen siendo dificiles: en Cargo obtiene aproximadamente 0, igual que todos los enfoques probados.
+- Con el mismo presupuesto de practica que enfoques anteriores no supera globalmente a estos; solo aventaja con mas entrenamiento.
+- La capacidad conversacional general no se evaluo tras el ajuste y puede haberse degradado.
+- Riesgo de alucinacion: el modelo esta disenado para puntuar botones, no para generar texto libre; el autor advierte que la generacion libre es menos fiable que la lectura de logits.
+- Sesgos: no documentados en la informacion proporcionada; al derivar de Qwen2.5-7B-Instruct hereda los sesgos del modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo no esta validado para produccion fuera del dominio de los juegos de la mision.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sentovara/qwen2.5-7b-first-time-player
-- Modelo base de referencia (Qwen2.5-7B, no enlazado por el autor): no disponible en la informacion proporcionada
-- Paper, blog, repositorio o demo del ajuste: no disponible
+- Modelo en Hugging Face: https://huggingface.co/Sentovara/qwen2.5-7b-first-time-player
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Sitio del autor: https://sentovara.com

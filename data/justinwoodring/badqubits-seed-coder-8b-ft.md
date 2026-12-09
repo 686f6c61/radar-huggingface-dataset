@@ -2,96 +2,98 @@
 
 ## Resumen
 
-`justinwoodring/badqubits-seed-coder-8b-ft` es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario Justin Woodring sobre el modelo base `unsloth/Seed-Coder-8B-Instruct-unsloth-bnb-4bit`, que a su vez es una versión cuantizada en 4 bits (bitsandbytes) del `Seed-Coder-8B-Instruct` de ByteDance Seed. No se trata, por tanto, de un modelo entrenado desde cero, sino de un delta de pesos (repo de 0,2 GB en safetensors) que debe cargarse junto con el modelo base para poder inferir.
+`justinwoodring/badqubits-seed-coder-8b-ft` es un adaptador LoRA de ajuste fino supervisado (SFT) publicado por el usuario justinwoodring sobre el modelo base `unsloth/Seed-Coder-8B-Instruct-unsloth-bnb-4bit`, una versión cuantizada en 4 bits del Seed-Coder-8B-Instruct de ByteDance. El repositorio contiene únicamente los pesos del adaptador PEFT (0,3 GB), no el modelo completo, por lo que para su uso es necesario cargar el modelo base y aplicar el adaptador encima.
 
-La relevancia del artefacto es limitada y de nicho: la model card es la plantilla por defecto de Hugging Face sin rellenar, no declara licencia, idiomas, dataset ni hiperparámetros, y el repositorio acumula cero descargas en el momento de la consulta. Su interés práctico depende enteramente de las capacidades del base, un LLM denso de 8,25B parámetros especializado en código, con 32K tokens de contexto y licencia MIT según fuentes públicas sobre la familia Seed-Coder.
+El modelo hereda la arquitectura y las capacidades del Seed-Coder-8B-Instruct original: un transformer decoder-only de 8 mil millones de parámetros orientado a generación de código, con soporte de instrucciones y conversación. El ajuste fino se realizó con la librería TRL y PEFT 0.22.0, empleando el esquema de entrenamiento SFT, aunque la model card no documenta el conjunto de datos, los hiperparámetros ni los objetivos concretos del ajuste.
 
-Esta ficha documenta lo que se puede verificar del adaptador y del modelo base, y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluación de calidad del fine-tune requeriría que el autor publicase datos de entrenamiento y resultados.
+La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de investigación de nicho (23 descargas, 0 likes en el momento de la consulta) cuya model card está prácticamente vacía, sin licencia, idiomas, benchmarks ni detalles de entrenamiento declarados. Resulta útil como ejemplo de adaptador comunitario sobre Seed-Coder, pero no debe considerarse un modelo listo para producción sin una evaluación propia y sin aclarar la licencia del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada del base Seed-Coder-8B-Instruct); adaptador LoRA sobre PEFT |
-| Parametros totales | 8,25B en el modelo base (según fuentes públicas); tamaño del adaptador no disponible (repo de 0,2 GB) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base (no confirmado explícitamente en la ficha del adaptador) |
-| Tipos de cuantizacion | Base entrenado sobre una versión bnb-4bit; el adaptador se distribuye en safetensors. Existen GGUF del base, no del adaptador |
-| Idiomas soportados | No disponible (el base está orientado a código, predominantemente en inglés) |
-| Licencia | No disponible para el adaptador; el modelo base Seed-Coder se publica bajo MIT según fuentes públicas |
-| Formato de pesos | safetensors (adaptador LoRA, librería PEFT) |
+| Arquitectura | Transformer decoder-only (heredada del modelo base Seed-Coder-8B-Instruct); el repositorio contiene un adaptador LoRA, no el modelo completo |
+| Parametros totales | 8 mil millones (modelo base); el adaptador LoRA ocupa 0,3 GB en el repositorio |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base) |
+| Tipos de cuantizacion | el modelo base referenciado esta cuantizado en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base en formato cuantizado de Hugging Face |
+| Libreria | peft (PEFT 0.22.0), transformers, trl |
+| Pipeline | text-generation |
+| Tipo de ajuste | LoRA + SFT |
+| Modelo base | unsloth/Seed-Coder-8B-Instruct-unsloth-bnb-4bit |
+| Descargas / likes | 23 / 0 |
+| Fecha de creacion | 2026-10-27 |
+| Ultima actualizacion | 2026-11-29 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre un transformer decoder-only denso de la familia Seed-Coder de ByteDance Seed. Según información pública de terceros, esa familia se entrenó con un pipeline "model-centric" en el que modelos de lenguaje curan y filtran el corpus de código en lugar de depender solo de heurísticas manuales; los checkpoints base e instruct manejan 32K de contexto, mientras que la variante de razonamiento entrenada con RL llega a 64K. El pipeline declarado en el repo es `text-generation` con etiquetas `lora`, `sft`, `transformers` y `trl`, lo que sitúa el ajuste como un SFT con TRL sobre un adaptador LoRA.
+El adaptador se aplica sobre Seed-Coder-8B-Instruct, un transformer decoder-only de 8 mil millones de parámetros desarrollado por ByteDance y especializado en tareas de código. La versión base utilizada aquí es la variante de Unsloth cuantizada en 4 bits (bnb-4bit), pensada para reducir el consumo de memoria durante el ajuste fino. El adaptador en sí es un LoRA de bajo rango entrenado con TRL mediante SFT, según indican las etiquetas del repositorio.
 
-No hay información publicada sobre el dataset de ajuste, el número de tokens, la composición de los datos, la presencia de RLHF/DPO ni los hiperparámetros (rango LoRA, alpha, learning rate, epochs). Sí se conoce un detalle técnico relevante: el base utilizado es la versión cuantizada en 4 bits de Unsloth, de modo que el adaptador se entrenó sobre pesos con error de cuantización; al fusionarlo con el base en bf16/fp16 puede aparecer una discrepancia entre el régimen de entrenamiento y el de inferencia. La versión de PEFT declarada es 0.21.2.
+No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens, la composición del dataset, la existencia de RLHF/DPO posterior, la precisión mixta empleada ni los hiperparámetros del ajuste. La model card mantiene los campos de plantilla sin rellenar ("More Information Needed") en todas las secciones de detalles, datos, procedimiento y evaluación. Tampoco se documenta ninguna innovación técnica adicional más allá de la herencia del modelo base.
 
 ## Capacidades
 
-Las capacidades listadas se infieren del modelo base y no han sido verificadas para este adaptador concreto:
+- Generación de texto y código: al heredar Seed-Coder-8B-Instruct, se espera competencia en generación y explicación de código en múltiples lenguajes, aunque no hay evaluación publicada del adaptador.
+- Conversación multi-turno: el modelo base es una variante Instruct, por lo que soporta formato conversacional.
+- Razonamiento y matemáticas: capacidades propias del modelo base, no verificadas tras el ajuste.
+- Tool calling / function calling: no disponible en la información proporcionada para el adaptador; depende de las capacidades del modelo base.
+- Agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas.
+- Capacidades especiales (modo thinking, visión, audio): no documentadas.
 
-- Generación de código en múltiples lenguajes y completion de funciones, herencia directa del base Seed-Coder-8B-Instruct.
-- Relleno en medio (fill-in-the-middle) en el modelo base, útil para autocompletado en editores; no confirmado tras el ajuste.
-- Seguimiento de instrucciones en formato conversacional (`conversational` en las etiquetas del repo).
-- Razonamiento multi-paso sobre código: explicación, refactorización y depuración.
-- Soporte de tool calling / function calling: no disponible (no declarado ni en el adaptador ni verificado en el base).
-- Capacidades de agente autónomo: no disponible.
-- Capacidades multilingües en lenguaje natural: no disponible.
-- Modo "thinking" explícito, visión o audio: no disponible.
+No se debe asumir ninguna capacidad concreta del adaptador sin evaluación propia, ya que la model card no aporta evidencia.
 
 ## Casos de uso
 
-- Autocompletado y generación de código en IDE: el adaptador puede integrarse en un servidor compatible con la API de OpenAI (vLLM, TGI o llama.cpp con el base convertido) para sugerir líneas y funciones completas, aprovechando los 32K de contexto del base para incluir el fichero abierto y los imports relevantes.
-- Refactorización asistida en pipelines internos: dado un diff o un fichero, generar una versión refactorizada y explicar los cambios; útil en revisiones automáticas previas al code review humano.
-- Generación de tests unitarios: a partir de una función y su firma, producir casos de prueba; encaja en un paso de CI que marque huecos de cobertura.
-- Explicación de código legado: resumir módulos extensos usando la ventana de 32K para procesar varios ficheros en una sola pasada y producir documentación técnica.
-- Migración entre lenguajes o frameworks: traducir fragmentos (por ejemplo, Python a TypeScript) con el contexto de las definiciones de tipos implicadas.
-- Asistente de depuración en soporte interno: conversación multi-turno donde el modelo recibe traza de error, fragmento de código y logs, y propone hipótesis de causa raíz.
-- Base para un fine-tune adicional de dominio: el adaptador puede servir como punto de partida para especializar aún más el modelo en un stack concreto, siempre que se valide primero su calidad frente al base sin ajustar.
+- Experimentación con adaptadores LoRA sobre Seed-Coder: el repositorio sirve como ejemplo reproducible de cómo aplicar un adaptador PEFT sobre la variante cuantizada de Unsloth, útil para investigadores que quieran replicar el flujo con TRL.
+- Evaluación comparativa de ajustes finos comunitarios: permite medir si el SFT mejora o degrada las capacidades del modelo base en tareas de código, siempre que se construya un conjunto de evaluación propio.
+- Prototipado interno de asistentes de código: se puede cargar el modelo base en 4 bits y aplicar el adaptador para pruebas locales de generación de código, sin garantías de calidad en producción.
+- Estudio de artefactos de bajo uso en Hugging Face: útil como caso de análisis sobre la trazabilidad y documentación de adaptadores comunitarios.
+- Base para nuevos ajustes incrementales: al ser un adaptador LoRA, puede combinarse o continuarse con otros adaptadores en pipelines de investigación.
+- Docencia y formación: sirve para ilustrar el ciclo completo de SFT con PEFT y TRL sobre un modelo de código de 8B.
+
+No se recomienda su uso en escenarios de producción reales (atención al cliente, CI/CD, agentes autónomos) sin una evaluación exhaustiva previa y sin aclarar la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del adaptador es la plantilla por defecto sin rellenar y no incluye evaluación alguna (ni MMLU, ni HumanEval, ni GSM8K, ni métricas de código como LiveCodeBench). Tampoco se han publicado mediciones de latencia o throughput para este adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador por sí solo no es inferible: requiere cargar el `Seed-Coder-8B-Instruct` completo (o su versión bnb-4bit) y aplicar el delta LoRA.
-- VRAM estimada para el base en bf16/fp16: aproximadamente 16,5 GB solo de pesos (8,25B parámetros), más caché KV; en la práctica 20-24 GB para contextos moderados. Estimación aritmética a partir del número de parámetros, no medida.
-- VRAM estimada en cuantización de 4 bits: alrededor de 5-6 GB de pesos, más caché KV; viable en GPUs de consumo con 8-12 GB según longitud de contexto.
-- GPUs recomendadas: A100 40/80 GB o H100 para serving concurrente en bf16; RTX 4090 (24 GB) para bf16 en una sola tarjeta con contexto limitado; RTX 3090/4080 o inferiores solo en 4-8 bits.
-- Despliegue: vLLM o TGI para producción en bf16; llama.cpp/Ollama con la versión GGUF del base (con el adaptador fusionado previamente); el adaptador puede fusionarse con `peft` y exportarse a safetensors o convertirse a GGUF.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas para este adaptador.
+- VRAM estimada para inferencia: el modelo base en 4 bits requiere aproximadamente 5-6 GB de VRAM solo para los pesos, más overhead de contexto y activaciones; en FP16 serían unos 16 GB.
+- GPU recomendadas: para el modelo base en 4 bits, una RTX 3090 o RTX 4090 (24 GB) es suficiente; para FP16, una A100 40 GB o H100.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 y potencialmente en GPUs de 12-16 GB con cuantizaciones más agresivas del modelo base.
+- Opciones de despliegue: transformers + PEFT para cargar el adaptador; llama.cpp/Ollama requerirían fusionar el adaptador con el modelo base y convertir a GGUF; vLLM y TGI son posibles tras fusionar los pesos.
+- Latencia y throughput: no disponibles; dependen del hardware y del backend elegido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| badqubits-seed-coder-8b-ft (este) | 8,25B (base) + LoRA | 32K (heredado del base) | No disponible (base MIT) | Adaptador en HF, 0 descargas | Sin model card ni evaluación |
-| Seed-Coder-8B-Instruct (ByteDance Seed) | 8,25B | 32K | MIT | Pesos completos en HF | Modelo base de referencia, con pipeline de datos curado por LLM |
-| Qwen2.5-Coder-7B-Instruct | 7B | 32K nativo (128K con YaRN) | Apache 2.0 | Pesos completos y GGUF | Alternativa consolidada para código, amplia cuantización |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | Pesos completos y GGUF | Uso general, no especializado en código |
+| badqubits-seed-coder-8b-ft (este) | 8B (adaptador LoRA) | no disponible | no disponible | Hugging Face, 23 descargas | Adaptador comunitario sin documentacion |
+| Seed-Coder-8B-Instruct (ByteDance) | 8B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Modelo base original, con model card oficial |
+| unsloth/Seed-Coder-8B-Instruct-unsloth-bnb-4bit | 8B (4 bits) | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Variante cuantizada usada como base del adaptador |
 
-Los datos de los modelos comparados provienen de información pública de sus respectivas fichas; el rendimiento relativo en benchmarks de código no se incluye porque no hay resultados publicados para este adaptador.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no se documenta dataset, hiperparámetros, autoría real del ajuste, ni uso previsto. Es un artefacto sin trazabilidad.
-- Licencia del adaptador no declarada. Aunque el base Seed-Coder sea MIT según fuentes públicas, la ausencia de licencia explícita en este repo impide asumir términos para uso comercial sin consultar al autor.
-- Entrenado sobre un base cuantizado en 4 bits: la fusión con pesos bf16 puede degradar la calidad respecto a un ajuste equivalente sobre precisión completa.
-- Riesgo de alucinación de APIs, funciones y librerías inexistentes, inherente a los modelos de código de esta escala; requiere validación con compilación y tests.
-- Sin evaluación: no hay evidencia de que el ajuste mejore al base; podría incluso degradarlo. Cualquier uso en producción debería ir precedido de una comparación A/B contra `Seed-Coder-8B-Instruct` sin ajustar.
-- Contexto efectivo limitado a 32K en el base; el adaptador no amplía la ventana.
-- Idiomas no declarados: el soporte de lenguaje natural distinto del inglés es incierto.
-- Cero descargas y un solo "like": sin comunidad ni reports de terceros que permitan detectar problemas.
-- Sesgos: no documentados. Al entrenarse sobre corpus de código, puede reproducir sesgos de estilo, licencias de código fuente y patrones de documentación del corpus original.
+- Model card vacía: todos los campos de detalles, datos, evaluación y uso están sin rellenar, lo que impide conocer el propósito real del ajuste.
+- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; además, la licencia del modelo base (Seed-Coder de ByteDance) condiciona cualquier uso derivado.
+- Idiomas no declarados: no hay garantía de soporte multilingüe más allá de lo que ofrezca el modelo base.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; sin evaluación del adaptador, el riesgo es desconocido.
+- Sesgos: no documentados; se heredan los del modelo base y los del dataset de ajuste, que no se especifica.
+- Sin benchmarks: no hay evidencia de que el ajuste mejore al modelo base; podría degradarlo.
+- Artefacto de bajo uso: 23 descargas y 0 likes sugieren escasa validación por la comunidad.
+- Dependencia del modelo base cuantizado: el adaptador está entrenado sobre una versión bnb-4bit, lo que puede introducir diferencias respecto al modelo original en FP16.
+- No apto para producción sin evaluación y sin aclaración legal de la licencia.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/justinwoodring/badqubits-seed-coder-8b-ft
-- Perfil del autor: https://huggingface.co/justinwoodring/models
-- Otro modelo del mismo autor (referencia de estilo de publicación): https://huggingface.co/justinwoodring/badqubits-llama31-8b-ft
-- Modelo base utilizado en el entrenamiento: https://huggingface.co/unsloth/Seed-Coder-8B-Instruct-unsloth-bnb-4bit
-- Ficha técnica del base Seed-Coder-8B-Instruct: https://www.fitmyllm.com/model/seed-coder-8b-instruct
-- Entrada de la familia Seed-Coder en LLM Database: https://llmdb.com/models/seed-coder
-- GGUF del modelo base: https://local-ai-zone.github.io/models/seed-coder-8b-instruct.html
+- Repositorio Hugging Face: https://huggingface.co/justinwoodring/badqubits-seed-coder-8b-ft
+- Modelo base (Unsloth, 4 bits): https://huggingface.co/unsloth/Seed-Coder-8B-Instruct-unsloth-bnb-4bit
+- Referencia citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact#compute

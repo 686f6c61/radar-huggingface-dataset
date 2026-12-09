@@ -2,93 +2,92 @@
 
 ## Resumen
 
-ComputerUse-Qwen3.5-9B-Uncensored-i1-GGUF es un conjunto de cuantizaciones GGUF, generadas por mradermacher, del modelo base master-is-six/ComputerUse-Qwen3.5-9B-Uncensored. El modelo subyacente es un derivado afinado de la familia Qwen3.5, orientado a tareas de computer use y GUI grounding (identificar y manipular elementos de interfaz grafica a partir de capturas de pantalla), con un proceso de "abliteration" o "uncensoring" que elimina las capas de rechazo del modelo original. Segun los tags de la model card, incorpora innovaciones como nsp-moe, geocoord-loss y spectral-heretic, aunque no se detalla su funcionamiento.
+ComputerUse-Qwen3.5-9B-Uncensored-i1-GGUF es la versión cuantizada en formato GGUF del modelo ComputerUse-Qwen3.5-9B-Uncensored, publicado por el usuario master-is-six y cuantizado por mradermacher. Se trata de un modelo multimodal de aproximadamente 8.950 millones de parámetros (8,95 B) orientado específicamente a tareas de computer use y GUI grounding, es decir, la capacidad de interpretar capturas de pantalla y generar acciones sobre interfaces gráficas. Deriva de la familia Qwen3.5, según indican los tags del repositorio.
 
-El modelo cuenta con 8.953.803.264 parametros totales (aproximadamente 9B), lo que lo situa en la gama media dentro de los modelos de vision-lenguaje para agentes de escritorio. Esta publicado bajo licencia Apache 2.0, admite conversacion multi-turno y declara soporte para ingles y chino. Es relevante para quienes necesitan desplegar agentes de automatizacion de interfaz grafica en hardware modesto mediante llama.cpp u Ollama, con cuantizaciones que van desde 3,8 GB hasta 5,8 GB.
+El modelo incorpora varias técnicas de modificación sobre la base: abliteration y "spectral-heretic" para eliminar los rechazos del modelo original (de ahí la etiqueta "uncensored"), y se asocia a los tags nsp-moe y geocoord-loss, que sugieren innovaciones en el entrenamiento para coordinación espacial en pantalla. El repositorio i1-GGUF contiene únicamente pesos cuantizados con imatrix, con un rango de cuantizaciones que va desde IQ1_S (3,0 GB) hasta Q6_K, lo que lo hace desplegable en hardware de consumo.
 
-El repositorio que nos ocupa contiene unicamente pesos GGUF cuantizados con imatrix (metodo i1), no los pesos originales en safetensors. Para la version de vision se indica que los ficheros mmproj, si existen, estan en el repositorio estatico de cuantizaciones del mismo autor.
+Es relevante porque combina un tamaño moderado (9 B) con capacidades multimodales y de agente GUI, y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial e integración en pipelines de automatización de escritorio. El repositorio acumula más de 6.500 descargas, lo que indica un interés práctico en la comunidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3.5 (según tags: nsp-moe, geocoord-loss, spectral-heretic); detalles no disponibles |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (base Qwen3.5); tags nsp-moe y geocoord-loss |
+| Parámetros totales | 8.953.803.264 (8,95 B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ2_M, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_M, i1-Q3_K_M, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M (y variantes adicionales listadas en la model card: Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ1_S, IQ1_M, IQ3_XS, IQ3_S, Q4_0, Q4_1, Q5_K_S, Q5_K_M, Q6_K) |
+| Tipos de cuantización | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado con imatrix); pesos originales no incluidos en este repo |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix); safetensors en el modelo base |
+| Tamaño del repositorio | 112,0 GB |
+| Modelo base | master-is-six/ComputerUse-Qwen3.5-9B-Uncensored |
+| Librería | transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de los tags de la model card, que indican que el modelo base pertenece a la familia Qwen3.5 y que incorpora componentes etiquetados como nsp-moe, geocoord-loss y spectral-heretic. No se especifica si se trata de un transformer denso o de mezcla de expertos, ni el numero de parametros activos. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La información disponible no detalla la arquitectura interna más allá de su pertenencia a la familia Qwen3.5 y su naturaleza multimodal (visión-lenguaje). Los tags del repositorio incluyen nsp-moe, que podría indicar una variante de mezcla de expertos, y geocoord-loss, que apunta a una función de pérdida especializada en la predicción de coordenadas espaciales sobre pantalla, coherente con las tareas de GUI grounding (screenspot-v2). También se mencionan los tags cli-anything y computer-use, que sugieren entrenamiento específico para interacción con terminales y entornos de escritorio.
 
-El proceso de "abliteration" o "uncensoring" aplicado al modelo base elimina los mecanismos de rechazo, lo que implica que el modelo no filtrara contenido sensible por defecto. El repositorio actual es una cuantizacion del modelo base: mradermacher ha generado cuantizaciones ponderadas con fichero imatrix, un metodo que mejora la calidad de las cuantizaciones de baja precision respecto a las cuantizaciones estaticas. No se aportan detalles sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El modelo base fue sometido a un proceso de "abliteration" y "spectral-heretic" para eliminar comportamientos de rechazo, dando lugar a la variante Uncensored. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. La cuantización i1-GGUF fue realizada por mradermacher usando ficheros imatrix para preservar la calidad en cuantizaciones bajas.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag conversational).
-- Computer use: interpretacion de capturas de pantalla y generacion de acciones sobre interfaces graficas.
-- GUI grounding: localizacion de elementos de interfaz, con soporte declarado para el benchmark Screenspot-v2.
-- Automatizacion de linea de comandos (tag cli-anything).
-- Capacidades de vision (el autor indica que es un modelo de vision; los ficheros mmproj estarian en el repositorio estatico).
-- Soporte multilingue limitado a ingles y chino.
-- Modelo "uncensored"/"abliterated": no aplica rechazo por defecto ante peticiones sensibles.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: implicitas en el caso de uso de computer use, sin detalles tecnicos.
+- Generación de texto y razonamiento general, heredados de la base Qwen3.5.
+- Comprensión de imágenes y capturas de pantalla (modelo multimodal con visión).
+- GUI grounding: localización de elementos de interfaz y predicción de coordenadas en pantalla (tag screenspot-v2, geocoord-loss).
+- Computer use: generación de acciones sobre entornos de escritorio y aplicaciones.
+- Interacción con línea de comandos (tag cli-anything).
+- Soporte multilingüe limitado a inglés y chino.
+- Comportamiento "uncensored": menor probabilidad de rechazo ante peticiones que el modelo base rechazaría.
+- Soporte de tool calling y agentes: no confirmado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Automatizacion de tareas de escritorio: el modelo puede analizar capturas de pantalla y generar acciones de raton y teclado para operar aplicaciones, adecuado por su entrenamiento especifico en computer use y GUI grounding.
-- Testing de interfaces graficas: uso del modelo para recorrer flujos de UI y detectar elementos rotos o mal etiquetados, aprovechando su capacidad de grounding sobre Screenspot-v2.
-- Asistentes de soporte tecnico guiado: el modelo puede describir pasos sobre una interfaz a partir de una captura, util en entornos de ayuda remota con contexto visual.
-- Automatizacion de pipelines CLI: gracias al tag cli-anything, puede emplearse para generar y encadenar comandos de terminal en tareas de administracion de sistemas.
-- Despliegue en hardware de consumo: las cuantizaciones i1-Q4_K_M (5,8 GB) permiten ejecutar el modelo en GPUs consumer con 8 GB de VRAM mediante llama.cpp u Ollama, lo que facilita prototipos locales de agentes visuales.
-- Investigacion sobre alineacion y seguridad: al ser un modelo abliterated, sirve para estudiar el comportamiento de modelos sin capas de rechazo en entornos controlados.
-- Procesamiento de documentacion tecnica en ingles y chino: util para equipos bilingues que necesiten resumir o transformar textos tecnicos en ambos idiomas.
+- Automatización de escritorio (RPA con IA): el modelo puede interpretar capturas de pantalla y generar clics o entradas de teclado sobre coordenadas concretas, sustituyendo scripts frágiles por un agente visual.
+- Testing de interfaces gráficas: dado que predice coordenadas de elementos (GUI grounding), puede usarse para validar que los componentes de una UI están donde deben y son accionables.
+- Agentes de navegación web: combinado con un navegador headless, puede localizar botones y campos de formulario en capturas para completar tareas multi-paso.
+- Asistentes de soporte técnico guiado: el modelo puede describir y ejecutar pasos en la pantalla del usuario, útil en herramientas de soporte remoto.
+- Automatización de terminales y CLI: gracias al tag cli-anything, puede emplearse para generar y ejecutar comandos en entornos de línea de comandos a partir de instrucciones en lenguaje natural.
+- Despliegue en hardware de consumo: con cuantizaciones de 4-6 GB (Q4_K_M, Q5_K_S), puede ejecutarse en portátiles con GPU modesta para prototipado de agentes de computer use sin infraestructura cloud.
+- Investigación en seguridad y robustez: al ser una variante uncensored, sirve para estudiar comportamientos del modelo sin filtros en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): aproximadamente 3,8 GB (i1-IQ2_M), 4,1 GB (i1-IQ3_XXS), 4,8 GB (i1-Q3_K_M), 5,5 GB (i1-Q4_K_S), 5,8 GB (i1-Q4_K_M).
-- Para el modelo de vision se requiere ademas el fichero mmproj correspondiente, disponible segun el autor en el repositorio estatico; su tamano no se especifica.
-- GPU consumer: cabe en tarjetas con 8 GB de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 3070) usando cuantizaciones Q4; en 6 GB (RTX 2060, GTX 1660 Ti) solo con cuantizaciones Q2/IQ2 y contexto reducido.
-- GPU profesionales: A100, H100 y RTX 4090 pueden ejecutar el modelo en cuantizaciones altas (Q5_K_M, Q6_K) con contexto amplio.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia, sin mas detalle.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (según cuantización): IQ1_S ~3,0 GB; IQ2_M ~3,8 GB; IQ3_M ~4,6 GB; IQ4_XS ~5,4 GB; Q4_K_M ~5,8 GB; Q5_K_S ~6,4 GB; Q6_K no disponible en el fragmento, pero superior a 6,4 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantizaciones medias y altas; A100/H100 solo necesarias para el modelo sin cuantizar o para servir muchas peticiones concurrentes.
+- Cabe en GPU de consumo: sí, desde cuantizaciones IQ1/IQ2 en GPUs de 4-6 GB hasta Q5/Q6 en GPUs de 8-12 GB. Los ficheros mmproj (para la parte de visión) están en el repositorio estático, no en el i1.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa (requerirían el modelo base en safetensors).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| ComputerUse-Qwen3.5-9B-Uncensored (este) | ~9B | no disponible | Apache 2.0 | Computer use, GUI grounding, sin censura |
-| Qwen2.5-VL-7B (referencia de la familia Qwen) | ~7B | no disponible en esta ficha | Apache 2.0 | Vision-lenguaje general |
-| Otros modelos de GUI grounding de la familia Qwen | no disponible | no disponible | no disponible | Grounding de interfaz |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ComputerUse-Qwen3.5-9B-Uncensored (i1-GGUF) | 8,95 B | no disponible | Texto + visión (GUI) | Apache 2.0 | GGUF en HF |
+| Qwen3.5-9B base (referencia) | ~9 B | no disponible | Texto | Apache 2.0 | HF |
+| Alternativas de computer use (p. ej. modelos GUI especializados) | no disponible | no disponible | Visión + GUI | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada. La comparativa se limita a parametros y licencia.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a parámetros, licencia y formato de distribución.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/"abliterated": no aplica filtros de rechazo, por lo que puede generar contenido sensible, ofensivo o inapropiado; no es apto para produccion orientada al publico sin capas adicionales de moderacion.
-- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad; en tareas de grounding visual puede seleccionar coordenadas o elementos inexistentes.
-- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado.
-- Longitud de contexto no documentada, lo que dificulta planificar conversaciones o capturas de pantalla de gran resolucion.
-- El repositorio contiene solo cuantizaciones GGUF; no incluye pesos en safetensors ni el fichero mmproj de vision, que esta en otro repositorio.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Aunque la licencia es Apache 2.0, la condicion de modelo derivado de Qwen3.5 puede estar sujeta a las condiciones de la licencia original de Qwen, no verificadas en esta ficha.
-- Fecha de creacion del repositorio (2026-12-06) y ausencia de descargas y likes: modelo muy reciente y sin validacion de la comunidad.
+- Idiomas limitados a inglés y chino; el castellano no está declarado como soportado, por lo que el rendimiento en español puede degradarse.
+- Al ser una variante "uncensored"/abliterated, puede generar contenido que el modelo original rechazaría; requiere moderación externa en producción.
+- Riesgo de alucinación inherente a los modelos de 9 B, especialmente en tareas de razonamiento complejo o coordenadas ambiguas.
+- No se han publicado benchmarks que permitan validar su calidad frente a alternativas; la evaluación debe hacerse por cuenta propia.
+- La longitud de contexto no está documentada, lo que dificulta planificar tareas con historiales largos de pantalla.
+- La parte de visión requiere ficheros mmproj del repositorio estático; el i1-GGUF no los incluye.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y de los datasets de entrenamiento antes de uso comercial.
+- El repositorio tiene 112 GB por la multitud de cuantizaciones; descargar solo la variante necesaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/ComputerUse-Qwen3.5-9B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/master-is-six/ComputerUse-Qwen3.5-9B-Uncensored
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/ComputerUse-Qwen3.5-9B-Uncensored-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#ComputerUse-Qwen3.5-9B-Uncensored-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/ComputerUse-Qwen3.5-9B-Uncensored-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#ComputerUse-Qwen3.5-9B-Uncensored-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

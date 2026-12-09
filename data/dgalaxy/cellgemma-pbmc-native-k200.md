@@ -2,102 +2,104 @@
 
 ## Resumen
 
-CellGemma-PBMC-Native-K200 es un adaptador LoRA (entrenado con QLoRA en 4 bits) sobre el modelo base `google/cellgemma-e4b` de Google DeepMind, orientado a la prediccion de respuestas transcripcionales a perturbaciones farmacologicas en celulas mononucleares de sangre periferica (PBMC). Lo publica el usuario Dgalaxy como un piloto exploratorio y, de forma explicita, como resultado negativo: el adaptador mejora el rendimiento zero-shot del modelo base, pero no supera a una linea base trivial de frecuencias por tipo celular.
+CellGemma-PBMC-Native-K200 es un adaptador LoRA (entrenado con QLoRA en 4 bits) sobre el modelo base google/cellgemma-e4b de Google DeepMind, especializado en la predicción de respuestas transcripcionales a perturbaciones farmacológicas en células mononucleares de sangre periférica (PBMC). Lo desarrolla el usuario Dgalaxy (repositorio de código de Dhinakarg) como un piloto exploratorio sobre el conjunto de datos Open Problems Single-Cell Perturbations. El adaptador se publica como un resultado negativo: no supera a una línea base trivial de frecuencia por tipo celular.
 
-El adaptador se entrena sobre el dataset Open Problems Single-Cell Perturbations (PBMC), con 146 compuestos y 6 tipos celulares, usando un split con farmacos retenidos. La innovacion metodologica no esta en la arquitectura (el modelo base no se modifica) sino en el formato nativo de prompt/target con listas de genes recortadas a K=200 y en la evaluacion rigurosa con bootstrapping pareado frente a baselines.
+El modelo aborda el problema de predecir, dado un compuesto químico y un tipo celular, qué genes se expresan de forma diferencial. Para ello reformula la tarea como generación de texto: el prompt incluye listas de genes de contexto y el modelo debe generar la lista de genes diana en formato nativo de CellGemma. El adaptador se entrenó sobre 125 fármacos (525 filas) y se evaluó en 21 fármacos retenidos (89 filas), con una ventana de contexto recortada a 200 genes (K=200) para ajustarse a GPUs T4 de 16 GB.
 
-Su relevancia es doble: por un lado, demuestra que el ajuste fino de un modelo biologico especializado puede recuperar el condicionamiento por tipo celular; por otro, evidencia que con n=20 y cuantizacion 4-bit no se observa generalizacion especifica al farmaco. Es un caso de estudio util sobre como disenar y reportar evaluaciones honestas en IA para biologia.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de uso concreto de CellGemma en genómica de células individuales; por otro, es un ejemplo metodológicamente riguroso de resultado negativo con intervalos de confianza a nivel de fila y de fármaco, lo que resulta útil para investigadores que planeen fine-tuning de modelos biológicos y necesiten calibrar expectativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base `google/cellgemma-e4b`) |
-| Parametros totales | no disponible (adaptador LoRA con r=16, alpha=32; el modelo base no se detalla) |
+| Arquitectura | LoRA (QLoRA 4-bit NF4) sobre transformer google/cellgemma-e4b |
+| Parametros totales | no disponible (adaptador LoRA: r=16, alpha=32; repo de 0.3 GB) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (prompt nativo recortado a K=200 genes) |
-| Tipos de cuantizacion | 4-bit NF4 (QLoRA) para entrenamiento; el adaptador se distribuye en safetensors |
-| Idiomas soportados | no disponible (dominio biologico; entrada/salida basada en listas de genes) |
+| Longitud de contexto | no disponible (contexto de prompt recortado a K=200 genes en el entrenamiento) |
+| Tipos de cuantizacion | 4-bit NF4 (QLoRA); compute en bfloat16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA con rango 16 y alpha 32 aplicado sobre el modelo base `google/cellgemma-e4b`, que no se modifica ni se redistribuye. El entrenamiento se realizo con QLoRA en 4 bits NF4, learning rate 2e-4, schedule coseno, 165 pasos (aproximadamente 2.5 epocas) y unas 6.3 horas de tiempo de pared incluyendo evaluaciones, sobre una configuracion de 2x T4 (16 GB) de Kaggle.
+El adaptador se aplica sobre google/cellgemma-e4b, un modelo de la familia Gemma adaptado por Google DeepMind a datos biológicos de célula única. El entrenamiento utiliza QLoRA en 4 bits NF4 con rango r=16, alpha=32, learning rate 2e-4 y schedule coseno, durante 165 pasos (aproximadamente 2.5 épocas) y unas 6.3 horas de tiempo de pared en 2× T4 (16 GB), incluyendo evaluaciones. Los pesos del adaptador se entrenaron con compute en bfloat16; el autor documenta que un intento previo en float16 produjo logits NaN y pesos lora_B a cero, sin investigar la causa.
 
-Los datos provienen de Open Problems Single-Cell Perturbations (PBMC): 146 compuestos, 6 tipos celulares, una dosis por farmaco. El split retiene farmacos (seed=42, 15% de validacion): 125 farmacos de entrenamiento (525 filas) y 21 de validacion (89 filas). Los targets se construyen como pseudobulk de counts crudos por (tipo celular, farmaco) mas controles DMSO, normalizados por tamano de libreria (1e4) y transformados con log1p sobre 13.690 genes que mapean a tokens unicos del modelo base. Los targets nativos son los 100 genes con mayor valor absoluto de la senal residual firmada, con un `mean_shift` calculado solo sobre farmacos de entrenamiento. Respecto a la model card original, se recortaron las listas de contexto (`Source:` y `Mean Global prediction:`) de 1.000 a 200 genes para ajustarse al hardware.
+Los datos provienen del dataset Open Problems Single-Cell Perturbations (PBMC): 146 compuestos en 6 tipos celulares, una dosis única por fármaco. Se usó un split drug-held-out con seed=42 y 15% de validación: 125 fármacos de entrenamiento (525 filas) y 21 de validación (89 filas). Los targets se construyeron como pseudobulk de counts crudos por (cell_type, drug) más controles DMSO, normalizados por tamaño de librería (1e4) y transformados con log1p sobre 13,690 genes que mapean a tokens únicos en CellGemma. La diana nativa son los 100 genes con mayor |expr − max(0, control + mean_shift)|, con mean_shift calculado solo sobre fármacos de entrenamiento. Respecto a la model card del modelo base, se recortaron las listas de contexto (Source y Mean Global prediction) de 1,000 a 200 genes para ajustarse a la memoria de las T4.
 
 ## Capacidades
 
-- Prediccion de perfiles de expresion genica diferencial ante perturbaciones farmacologicas en PBMC.
-- Generacion de listas de genes ordenadas por magnitud de cambio (top-100) con signo (up/down).
-- Condicionamiento por tipo celular: el adaptador recupera informacion de contexto celular (lo demuestra la mejora frente a zero-shot).
-- Procesamiento de prompts en formato nativo con listas de genes como tokens (hasta K=200 en esta version).
-- Evaluacion comparativa frente a baselines estadisticos (frecuencia por tipo celular, 1-NN Tanimoto).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni thinking mode.
+- Generación de listas de genes diana en formato nativo de CellGemma a partir de un prompt con contexto génico y tipo celular.
+- Predicción de expresión génica diferencial inducida por fármacos en PBMC (tarea de perturbación single-cell).
+- Condicionamiento por tipo celular: el adaptador recupera señal dependiente del tipo celular, según el análisis del autor.
+- Generación de texto en formato estructurado (listas de genes con signo).
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingües: no disponibles.
+- No se documentan modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-- Investigacion en farmacogenomica: usar el adaptador para generar hipotesis sobre que genes se sobreexpresan o reprimen ante un farmaco candidato en PBMC, siempre como senal exploratoria y no como sustituto de validacion experimental.
-- Reproduccion de resultados negativos: el repositorio sirve como plantilla metodologica para evaluar adaptadores biologicos con bootstrapping pareado y baselines triviales, evitando conclusiones infladas.
-- Benchmarking de modelos de celula unica: comparar el rendimiento de CellGemma frente a metodos clasicos (frecuencia por tipo celular, similitud quimica Tanimoto) en tareas de prediccion de respuesta.
-- Docencia y formacion: caso practico de QLoRA en 4 bits sobre hardware consumer (2x T4) con un dataset biologico real y evaluacion estadistica rigurosa.
-- Desarrollo de pipelines de evaluacion: reutilizar el codigo del repositorio GitHub para montar evaluaciones con intervalos de confianza bootstrap en tareas de recuperacion de genes.
-- Analisis de sensibilidad a la construccion de targets: el estudio post-hoc con z-scores moderados (s0 en p50/p75/p90) permite estudiar como la normalizacion de varianza cambia el regimen del benchmark.
+- Investigación en perturbaciones single-cell: usar el adaptador como punto de partida para experimentos de fine-tuning sobre CellGemma con datasets propios, aprovechando la receta QLoRA y el formato nativo documentados.
+- Reproducción de resultados negativos: servir como referencia metodológica para comparar contra líneas base triviales (frecuencia por tipo celular, 1-NN con Tanimoto) antes de invertir en fine-tuning.
+- Priorización de genes candidatos: generar listas top-100 de genes diferenciales para un fármaco y tipo celular, siempre como señal exploratoria y no como evidencia clínica.
+- Docencia y formación: ejemplo didáctico de pipeline completo (construcción de pseudobulk, normalización, definición de targets, QLoRA en 4 bits, evaluación con intervalos de confianza).
+- Desarrollo de infraestructura: validar pipelines de entrenamiento en GPUs de consumo o T4 con cuantización 4-bit y contexto recortado.
+- Análisis de sensibilidad de hiperparámetros: el repositorio documenta ablaciones (prompt v1/v2, K=200, 2.5 épocas) que sirven para estudiar el efecto del formato de prompt y del recorte de contexto.
+- Evaluación de modelos biológicos: usar el marco de comparación (overlap top-100, sign agreement, bootstrap a nivel de fármaco) para auditar otros adaptadores de CellGemma.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre el split de validacion con farmacos retenidos (n=20 filas disjuntas y n=89 filas totales de validacion). Metrica principal: solapamiento top-100 de genes.
-
 | Setup | Target | Split / n | Top-100 overlap | Sign agreement |
 |---|---|---|---|---|
-| Native zero-shot (4-bit) | Residual crudo por counts | No emparejado (n=9) | 3.7% | no disponible |
-| Native QLoRA (K=200, 2.5 ep) | Residual crudo por counts | Val disjunta (n=20) | 30.0% | 60.1% |
-| Frecuencia por tipo celular | Residual crudo por counts | Val disjunta (n=20) | 35.7% | 59.8% |
-| Frecuencia por tipo celular | Residual crudo por counts | Val completa (n=89) | 32.9% | 61.9% |
-| Tanimoto 1-NN (Morgan r=2) | Residual crudo por counts | Val disjunta (n=20) | 23.1% | 54.8% |
-| Frecuencia por tipo celular | Residual centrado por tipo celular | Val completa (n=89) | 34.5% | 64.5% |
-| v1 custom prompt (QLoRA) | de_train (signed -log10 p) | Split aleatorio (n=5-10) | 1.3% | no disponible |
-| v2 custom prompt (QLoRA) | de_train (signed -log10 p) | Farmaco retenido (n=20) | 6.35% | no disponible |
+| Frecuencia por tipo celular | de_train | Drug-held-out (n=20) | 8.95% | — |
+| Prompt custom v1 (QLoRA) | de_train | Random (n=5–10) | 1.3% | — |
+| Prompt custom v2 (QLoRA) | de_train | Drug-held-out (n=20) | 6.35% | — |
+| Native zero-shot (4-bit) | Residual crudo | Unmatched (n=9) | 3.7% | — |
+| Native QLoRA (K=200, 2.5 ep) | Residual crudo | Disjoint val (n=20, 7 fármacos) | 30.0% | 60.1% |
+| Frecuencia por tipo celular | Residual crudo | Disjoint val (n=20, 7 fármacos) | 35.7% | 59.8% |
+| Frecuencia por tipo celular | Residual crudo | All val (n=89) | 32.9% | 61.9% |
+| Tanimoto 1-NN (Morgan r=2) | Residual crudo | Disjoint val (n=20, 7 fármacos) | 23.1% | 54.8% |
+| Frecuencia por tipo celular | Residual centrado por tipo celular | All val (n=89) | 34.5% | 64.5% |
 
-Diferencia pareada adaptador menos baseline de frecuencia: -5.60% (IC 95% bootstrap de 10.000 remuestreos: [-10.15%, -0.75%], n=20); el adaptador gana en 5 de 20 filas.
+El adaptador (30.0%) no supera a la línea base de frecuencia por tipo celular (35.7%) en las mismas 20 filas: diferencia pareada a nivel de fila de −5.60% (IC 95% [−10.15%, −0.75%]), con el adaptador ganando en 5 de 20 filas. El autor advierte que las 20 filas provienen de solo 7 fármacos, por lo que un bootstrap a nivel de fármaco da [−12.32%, −0.90%] y un intervalo t a nivel de fármaco da [−14.59%, +1.23%], que incluye cero. El mejor checkpoint fue el paso final (eval_loss = 3.627).
 
 ## Requisitos de hardware
 
-- Entrenamiento realizado en 2x T4 (16 GB) de Kaggle con QLoRA 4-bit NF4, lo que confirma viabilidad en GPU consumer de gama media.
-- Inferencia del adaptador: requiere cargar el modelo base `google/cellgemma-e4b`; la VRAM depende del modelo base y de la cuantizacion elegida (no disponible el detalle exacto).
-- GPU recomendadas para inferencia: T4, RTX 3090, RTX 4090, A100 o H100 segun el formato del modelo base; el adaptador en si ocupa aproximadamente 1 GB de repositorio.
-- Cabe en GPU consumer (T4 16 GB confirmado para entrenamiento 4-bit; inferencia 4-bit presumiblemente tambien, aunque no se detalla).
-- Opciones de despliegue: PEFT sobre transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Entrenamiento realizado en 2× NVIDIA T4 (16 GB) con QLoRA 4-bit NF4 y compute en bfloat16.
+- Inferencia: al ser un adaptador LoRA sobre un modelo base de la familia Gemma E4B, requiere cargar el modelo base completo además del adaptador; la VRAM estimada no está disponible en la información proporcionada.
+- GPU recomendadas: no disponible de forma explícita; el autor solo documenta T4 para entrenamiento.
+- Cabe en GPU de consumo con cuantización 4-bit, según la propia configuración de entrenamiento (T4 de 16 GB), aunque el requisito exacto de inferencia no se detalla.
+- Opciones de despliegue: PEFT (librería declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Base | Parametros | Contexto | Rendimiento en la tarea | Licencia |
 |---|---|---|---|---|---|
-| Dgalaxy/cellgemma-pbmc-native-k200 | Adaptador LoRA sobre CellGemma-E4B | no disponible (K=200 genes) | Prediccion de respuesta a farmacos en PBMC | Apache 2.0 | Hugging Face + GitHub |
-| google/cellgemma-e4b | no disponible | no disponible | Modelo biologico base (single-cell) | Apache 2.0 | Hugging Face |
-| Baseline frecuencia por tipo celular | 0 (estadistico) | n/a | Prediccion por frecuencia historica | n/a | Implementacion propia |
-| Tanimoto 1-NN (Morgan r=2) | 0 (quimica) | n/a | Similitud molecular | n/a | Implementacion propia |
+| Dgalaxy/cellgemma-pbmc-native-k200 | google/cellgemma-e4b | adaptador LoRA | K=200 genes (recortado) | 30.0% top-100 (vs 35.7% baseline) | Apache 2.0 |
+| google/cellgemma-e4b (zero-shot) | — | no disponible | no disponible | 3.7% top-100 (n=9, indicativo) | Apache 2.0 |
+| Línea base frecuencia por tipo celular | — | — | — | 35.7% top-100 (n=20) | — |
+| Tanimoto 1-NN (Morgan r=2) | — | — | — | 23.1% top-100 (n=20) | — |
 
-No se dispone de otros adaptadores publicos comparables en la informacion proporcionada.
+No se dispone de comparación con otros adaptadores LoRA públicos sobre CellGemma en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resultado negativo: el adaptador no supera a la linea base de frecuencia por tipo celular (diferencia -5.60%, IC 95% [-10.15%, -0.75%]).
-- Tamano de evaluacion muy reducido (n=20 filas disjuntas), lo que limita la potencia estadistica y la generalizacion de las conclusiones.
-- Entrenado con cuantizacion 4-bit y contexto recortado (K=200 frente a 1.000 de la model card original), lo que puede degradar el rendimiento respecto a bf16 nativo.
-- La construccion de targets es una reconstruccion independiente del formato de la model card y puede diferir de la definicion interna de DEG.
-- No apto para diagnostico clinico, atencion al paciente ni decisiones medicas (advertencia explicita del autor).
-- Riesgo de alucinacion en la generacion de listas de genes; el sign agreement del 60.1% indica errores frecuentes en la direccion del cambio.
-- El estudio post-hoc con z-scores moderados se selecciono tras ver el resultado no moderado, lo que introduce sesgo de seleccion; los autores lo advierten.
-- Sin datos de sesgos demograficos ni de comportamiento multilingue (dominio biologico, no conversacional).
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el dominio de aplicacion requieren validacion adicional antes de cualquier uso en produccion.
+- Resultado negativo: el adaptador no supera a una línea base trivial de frecuencia por tipo celular; el intervalo a nivel de fármaco incluye cero.
+- Muestra muy pequeña: 20 filas de validación provenientes de solo 7 fármacos, lo que limita la potencia estadística.
+- Entrenado con contexto recortado (K=200 en lugar de 1,000) y cuantización 4-bit, lo que puede degradar el rendimiento respecto al modelo base en bf16.
+- La construcción de targets es una reconstrucción independiente y puede diferir de la definición interna de DEG de la model card original.
+- Se observaron NaN en logits con float16 en T4; usar bfloat16 para evitar el fallo.
+- No apto para diagnóstico clínico, atención al paciente ni decisiones médicas, según el propio autor.
+- Riesgo de alucinación en la generación de listas de genes; el zero-shot mostró fallos de formato y alucinaciones.
+- Idiomas soportados no documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y su atribución a Google DeepMind deben respetarse.
+- El benchmark es exploratorio y no constituye un veredicto general sobre google/cellgemma-e4b.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dgalaxy/cellgemma-pbmc-native-k200
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Repositorio de codigo y reproducibilidad: https://github.com/Dhinakarg/cellgemma-pbmc-native-k200
-- Dataset Open Problems Single-Cell Perturbations (PBMC): no disponible en la informacion proporcionada
-- Paper o blog del adaptador: no disponible en la informacion proporcionada
+- Repositorio de código y reproducibilidad: https://github.com/Dhinakarg/cellgemma-pbmc-native-k200
+- Dataset Open Problems Single-Cell Perturbations (PBMC): no disponible en la información proporcionada.

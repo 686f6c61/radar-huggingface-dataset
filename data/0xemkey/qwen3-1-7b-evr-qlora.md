@@ -2,53 +2,54 @@
 
 ## Resumen
 
-Qwen3-1.7B-EVR es un adaptador PEFT LoRA (entrenado con QLoRA de 4 bits) sobre el modelo base Qwen/Qwen3-1.7B, desarrollado por el usuario 0xemkey. No se distribuyen pesos completos: el repositorio contiene unicamente los pesos del adaptador (0,1 GB), por lo que para su uso es imprescindible descargar el modelo base Qwen3-1.7B. El objetivo del adaptador es la generacion de codigo orientado a robotica (pipeline "robotics" en Hugging Face), bajo un paradigma que el autor denomina Execution-Verified Robotics (EVR-Code v1).
+Qwen3-1.7B-EVR es un adaptador PEFT LoRA (entrenado con QLoRA de 4 bits) sobre el modelo base Qwen/Qwen3-1.7B, publicado por el desarrollador independiente Mehmet Kara (0xemkey). No es un modelo completo: se distribuye únicamente el adaptador (0,1 GB en el repositorio), y el usuario debe descargar por separado los pesos del modelo base. Está orientado a generación de código para robótica ("Execution-Verified Robotics", EVR-Code v1) y se publica con una vocación explícitamente transparente, incluyendo tanto las mejoras como las regresiones observadas.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de ajuste fino supervisado (SFT) sobre un modelo compacto de 1.700 millones de parametros con un presupuesto de hardware muy reducido (una sola GPU Tesla T4 de 16 GB, unos 26 minutos de entrenamiento). Por otro, el autor publica de forma transparente resultados negativos: el adaptador mejora la diversidad de muestreo (Pass@10 +8,34 pp) pero degrada la precision determinista (Pass@1 greedy -4,17 pp) y el rendimiento en HumanEval (-8,5 pp). Es, por tanto, un artefacto de investigacion util para estudiar el comportamiento dependiente de capacidad del SFT en modelos pequenos, mas que un modelo listo para produccion.
+El interés del artefacto es metodológico más que de rendimiento absoluto: documenta el comportamiento dependiente de capacidad del fine-tuning supervisado (SFT) en modelos compactos. Con 1,7 mil millones de parámetros, el ajuste mejora la diversidad en muestreo (Pass@10 sube 8,34 puntos porcentuales en el benchmark propio ART v1) pero degrada la precisión determinista de un solo disparo (Pass@1 greedy cae 4,17 pp y HumanEval cae 8,5 pp). Es, por tanto, un caso de estudio útil para investigadores que evalúan si el SFT merece la pena en modelos pequeños para tareas de código.
 
-El modelo hereda la arquitectura y la ventana de contexto del Qwen3-1.7B original, si bien el entrenamiento del adaptador se realizo con una longitud maxima de secuencia de 1536 tokens. La licencia es Apache 2.0, igual que la del modelo base.
+El adaptador se entrenó en una única GPU Tesla T4 de 16 GB con un pico de VRAM de 5.677 MB y un tiempo de pared de 1.583,8 segundos (unos 26 minutos), lo que lo convierte en un ejemplo reproducible de ajuste de bajo coste. La licencia es restrictiva (todos los derechos reservados, solo investigación no comercial), lo que limita seriamente su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3-1.7B); QLoRA 4-bit NF4 en entrenamiento |
-| Parametros totales | No disponible para el adaptador (r=16, alpha=32 sobre 7 proyecciones lineales); el modelo base tiene 1.700 millones |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3-1.7B); QLoRA de 4 bits NF4 en entrenamiento |
+| Parametros totales | 1,7 mil millones (modelo base Qwen3-1.7B); el adaptador LoRA es una fracción (r=16, alpha=32) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1536 tokens en entrenamiento (max_len); contexto nativo del base Qwen3-1.7B no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Entrenamiento en 4-bit NF4; el adaptador se aplica sobre el base en float16 (ejemplo de la model card); cuantizaciones GGUF del adaptador no disponibles |
+| Longitud de contexto | 1.536 tokens en entrenamiento (max_len=1536); contexto nativo del modelo base no especificado en la informacion disponible |
+| Tipos de cuantizacion | Entrenamiento en 4 bits NF4; el adaptador se publica en safetensors (precision del adaptador no detallada) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3-1.7B |
+| Licencia | All rights reserved, solo investigación no comercial (el modelo base Qwen3-1.7B es Apache 2.0) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante QLoRA de 4 bits en formato NF4 con rango r=16, alpha=32 y dropout de 0,05, aplicado a las 7 proyecciones lineales del transformer base. La perdida se enmascara para calcularse unicamente sobre los tokens del asistente (assistant-only masked loss). El entrenamiento se ejecuto durante 2 epocas con max_len=1536, con una evolucion de val_loss de 1,7113 a 0,3870. Todo el proceso cupo en una unica NVIDIA Tesla T4 de 16 GB, con un pico de VRAM de 5.677 MB y un tiempo total de 1.583,8 segundos (aproximadamente 26 minutos).
+El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only de 1,7 mil millones de parámetros. El ajuste se realizó con QLoRA de 4 bits en formato NF4, con rango r=16, alpha=32, dropout de 0,05 y adaptadores en las siete proyecciones lineales. Se usó pérdida enmascarada solo sobre el turno del asistente (assistant-only masked loss), con una longitud máxima de 1.536 tokens y 2 épocas de entrenamiento. La pérdida de validación descendió de 1,7113 a 0,3870, lo que indica un ajuste fuerte al dominio de entrenamiento (código de robótica), aunque no se detalla la composición ni el tamaño del dataset, que permanece privado.
 
-No se detalla en la informacion disponible el volumen ni la composicion exacta del dataset de entrenamiento, mas alla de su orientacion a codigo de robotica y al paradigma "execution-verified" (presumiblemente generacion de codigo validado mediante ejecucion). Tampoco se documenta el uso de RLHF o DPO; el procedimiento descrito es SFT con QLoRA. La innovacion principal del artefacto no es arquitectonica sino metodologica: la publicacion conjunta de metricas positivas y negativas (ganancia en Pass@10 frente a regresion en Pass@1 y HumanEval) para caracterizar el efecto del SFT en modelos de baja capacidad.
+El entrenamiento se ejecutó en una sola NVIDIA Tesla T4 de 16 GB con un pico de VRAM de 5.677 MB y 1.583,8 segundos de tiempo de pared. No se mencionan innovaciones arquitectónicas adicionales (decodificación especulativa, atención lineal, etc.); la contribución es el pipeline de ajuste y el protocolo de evaluación ("Protocol B — Unified Phase 3, seed=42") sobre el benchmark propio ART v1, que mide la generación de código ejecutable para control robótico.
 
 ## Capacidades
 
-- Generacion de codigo orientado a robotica (control de robot, tareas del benchmark ART v1).
-- Generacion de codigo general, heredada del modelo base Qwen3-1.7B, con regresion medida en HumanEval.
-- Razonamiento y generacion de texto del modelo base (Qwen3-1.7B), no reevaluados de forma especifica en la model card.
-- No se documenta soporte explicito de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte explicito de agentes o razonamiento multi-paso en la informacion disponible.
-- Capacidades multilingues: no disponibles (los idiomas no estan declarados).
-- Modo thinking: no documentado para este adaptador (depende del comportamiento del base Qwen3-1.7B, no verificado aqui).
+- Generación de código para robótica: el adaptador está especializado en producir código ejecutable orientado a tareas de control (benchmark ART v1).
+- Generación de código general: conserva parte de la capacidad del modelo base, aunque con regresión medida en HumanEval (65,2% a 56,7% Pass@1).
+- Razonamiento y matemáticas: heredados del modelo base Qwen3-1.7B; no se han evaluado de forma específica en este adaptador.
+- Muestreo diverso: el principal beneficio documentado es el aumento de Pass@10 (diversidad de soluciones correctas al muestrear varias veces).
+- Soporte de tool calling / function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
+- Capacidades multilingües: no documentadas; los idiomas soportados figuran como no disponibles.
+- Capacidades especiales (visión, audio, modo thinking): no documentadas para este adaptador.
 
 ## Casos de uso
 
-- Investigacion sobre SFT en modelos compactos: el adaptador sirve como caso reproducible para estudiar como el ajuste fino supervisado con QLoRA afecta a la precision determinista frente a la diversidad de muestreo en modelos de 1,7B, gracias a las metricas Pass@1, Pass@5 y Pass@10 publicadas.
-- Generacion de codigo de robotica con muestreo multiple: en escenarios donde se pueden generar varias candidatas y validarlas por ejecucion, el incremento de Pass@10 (+8,34 pp) permite cubrir mas casos del benchmark ART v1 que el modelo base.
-- Prototipado de bajo coste en GPU consumer o T4: el adaptador se entrena y ejecuta en una T4 de 16 GB (pico de 5.677 MB en entrenamiento), lo que lo hace adecuado para experimentacion academica con recursos limitados.
-- Benchmarking de tecnicas QLoRA: util como referencia para comparar configuraciones de rango, alpha y dropout en tareas de codigo verificado por ejecucion.
-- Evaluacion de regresiones en dominios especificos: permite medir el coste en HumanEval (-8,5 pp) de especializar un modelo pequeno en robotica, informando decisiones de despliegue.
-- Base para iteraciones posteriores: al ser un adaptador PEFT ligero (0,1 GB), se puede combinar o sustituir rapidamente en pipelines de experimentacion sin recargar pesos completos.
+- Investigación sobre SFT en modelos compactos: el adaptador sirve como caso controlado para estudiar el intercambio entre precisión determinista (Pass@1) y diversidad en muestreo (Pass@10) al ajustar modelos de 1,7B, gracias a que el autor publica las regresiones junto a las mejoras.
+- Generación de código robótico con muestreo múltiple: en pipelines que pueden permitirse generar 10 candidatos y validarlos por ejecución, el Pass@10 de 29,17% frente al 20,83% del base lo hace útil para exploración de soluciones de control.
+- Reproducción de experimentos de bajo coste: el entrenamiento cabe en una T4 de 16 GB en unos 26 minutos, lo que permite replicar el pipeline en hardware de consumo para docencia o validación metodológica.
+- Evaluación de protocolos de benchmark: útil para investigadores que quieran contrastar el protocolo ART v1 y el harness de evaluación publicado en el repositorio GitHub del autor.
+- Estudio de licencias y redistribución de adaptadores: caso práctico de artefacto PEFT con licencia restrictiva sobre base Apache 2.0, útil para analizar implicaciones legales en investigación.
+- Prototipado académico no comercial: experimentos de laboratorio que necesiten un modelo pequeño de código para robótica sin requisitos de producción ni despliegue comercial.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por el autor (Protocolo B, seed=42):
+Resultados verificados del autor (Protocol B — Unified Phase 3, seed=42):
 
 | Metrica | Qwen3-1.7B base | Qwen3-1.7B-EVR | Delta |
 |---|---:|---:|---:|
@@ -63,36 +64,41 @@ Resultados verificados por el autor (Protocolo B, seed=42):
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador es minimo (0,1 GB); el modelo base Qwen3-1.7B en float16 requiere aproximadamente 3,4 GB de pesos, mas overhead de activaciones y KV cache. En cuantizacion de 4 bits el base baja a alrededor de 1 GB de pesos.
-- GPU recomendadas: NVIDIA Tesla T4 (16 GB) es suficiente y fue la usada en entrenamiento; tambien valen RTX 3060/4060 (8-12 GB) o superiores para inferencia.
-- Cabe en GPU consumer: si; el base de 1,7B en float16 o 4 bits cabe en GPUs con 6-8 GB o mas.
-- Opciones de despliegue: transformers + peft (flujo documentado en la model card); vLLM, llama.cpp, Ollama o TGI requeririan fusionar el adaptador con el base o convertir a GGUF, lo que no esta documentado en la informacion disponible.
-- Latencia y throughput: latencia media de 11,43 s por generacion en T4 segun el autor (frente a 13,85 s del base); no se publica throughput en tokens por segundo.
+- VRAM para inferencia: el modelo base de 1,7B en fp16 ocupa aproximadamente 3,4 GB de pesos; con el adaptador LoRA el sobrecoste es mínimo (decenas de MB). En cuantización de 4 bits cabría en torno a 1-1,5 GB, aunque la cuantización del adaptador no está documentada.
+- VRAM para entrenamiento: pico medido de 5.677 MB en una T4 de 16 GB con QLoRA de 4 bits y max_len=1536.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para inferencia en fp16; una T4, RTX 3060 (12 GB) o RTX 4090 son suficientes. Para entrenamiento, T4 de 16 GB ya validada.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060 Ti, RTX 4090 y similares.
+- Opciones de despliegue: transformers + peft (flujo documentado por el autor); vLLM, llama.cpp, Ollama y TGI no están documentados para este adaptador, aunque podrían requerir fusión previa del adaptador con el modelo base.
+- Latencia y throughput: latencia media de 11,43 s por generación en T4 según el benchmark del autor (frente a 13,85 s del base). Throughput no documentado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | HumanEval Pass@1 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Qwen3-1.7B-EVR (este) | 1,7B (adaptador LoRA) | 1536 en entrenamiento | 56,7% | Apache 2.0 | Hugging Face (adaptador) |
-| Qwen3-1.7B (base) | 1,7B | No disponible | 65,2% | Apache 2.0 | Hugging Face |
-| Alternativas de ~1,7B para codigo | No disponible | No disponible | No disponible | No disponible | No disponible |
+|---|---|---|---|---|---|
+| Qwen3-1.7B-EVR (este) | 1,7B + LoRA | 1.536 (entrenamiento) | 56,7% | Todos los derechos reservados, no comercial | Adaptador PEFT en HF |
+| Qwen3-1.7B (base) | 1,7B | No disponible | 65,2% | Apache 2.0 | Pesos completos en HF |
+| Alternativas de ~1,5-2B para código | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de datos de otros adaptadores o modelos comparables de la misma categoria para completar la comparativa.
+La comparación más directa y con datos verificados es con el propio modelo base, que supera al adaptador en HumanEval y Pass@1 greedy. No se dispone de datos de otros adaptadores comparables de robótica en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Regresion en precision determinista: el Pass@1 greedy cae 4,17 pp y HumanEval 8,5 pp respecto al base; no es recomendable para generacion de codigo de un solo tiro en produccion.
-- Requiere el modelo base: el repositorio no redistribuye los pesos de Qwen3-1.7B; hay que descargarlo por separado.
-- Contexto de entrenamiento limitado a 1536 tokens; secuencias mas largas no estan validadas.
-- Idiomas soportados no declarados; el comportamiento multilingue no esta verificado.
-- No se documentan evaluaciones de sesgo, toxicidad ni robustez.
-- Riesgo de alucinacion inherente al modelo base de 1,7B, no mitigado de forma especifica.
-- Orientado a investigacion: cero descargas y cero likes en el momento de la ficha; sin validacion externa de los resultados.
-- Uso comercial permitido por licencia Apache 2.0, pero sin garantias de rendimiento en dominios distintos a los evaluados (ART v1, HumanEval).
+- Regresión en precisión determinista: HumanEval cae 8,5 pp y Pass@1 greedy cae 4,17 pp; no es adecuado para generación de un solo disparo en producción.
+- Beneficio limitado a muestreo: la mejora solo aparece en Pass@10, lo que exige generar y validar múltiples candidatos, con el coste computacional asociado.
+- Licencia restrictiva: todos los derechos reservados, solo investigación no comercial; prohibido el uso comercial, el despliegue de pago y la redistribución sin licencia escrita del autor. Esto entra en conflicto práctico con la licencia Apache 2.0 del modelo base.
+- Dataset privado: no se publica la composición ni el tamaño de los datos de entrenamiento, lo que dificulta auditar sesgos o cobertura.
+- Riesgo de alucinación: no evaluado específicamente; se hereda el del modelo base Qwen3-1.7B.
+- Contexto corto de entrenamiento: max_len=1536 limita las tareas que requieren contexto largo; el contexto nativo del base no se detalla.
+- Idiomas no documentados: no hay información sobre cobertura multilingüe del adaptador.
+- Artefacto incompleto por diseño: requiere descargar el modelo base por separado; no es autónomo.
+- Madurez baja: 37 descargas y 0 likes en el momento de la consulta; sin validación independiente de terceros.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/0xemkey/qwen3-1.7b-evr-qlora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Paper, blog o repositorio del benchmark ART v1: no disponible en la informacion proporcionada
-- Demo o espacio asociado: no disponible en la informacion proporcionada
+- Demostración en vivo: https://0xemkey.github.io/robotics-llm-tuning-and-harness/
+- Repositorio GitHub: https://github.com/0xemkey/robotics-llm-tuning-and-harness
+- Perfil GitHub del autor: https://github.com/0xemkey
+- Perfil Hugging Face del autor: https://huggingface.co/0xemkey
+- Perfil X del autor: https://x.com/0xemkey

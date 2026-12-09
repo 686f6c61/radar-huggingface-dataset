@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hallgatók | PTE TTK",
-      "url": "https://www.ttk.pte.hu/hallgatok",
-      "snippet": "Sep 3, 2026 · Bezár Hallgatók Hallgatók PTE Tanáravató ünnepség - 2025. július 2. Információk a felvett hallgatók részére …"
-    },
-    {
-      "title": "PTE TTK / Karunkról",
-      "url": "https://www.ttk.pte.hu/karunkrol",
-      "snippet": "PTE Természettudományi Kar Karunkról A Természettudományi Kar küldetésnyilatkozata A Dél-Dunántúli Régió szellemi bázisaként …"
-    },
-    {
-      "title": "PTE TTK / Hallgatók / Tanulmányi Tájékoztató / Órarendek",
-      "url": "https://www.ttk.pte.hu/hallgatok/tanulmanyi-tajekoztato/orarendek",
-      "snippet": "Sep 14, 2026 · órarendek Órarendek 2026/2027. őszi félév - nappali tagozat A nappali tagozatos képzések órarendjei, kurzusok …"
-    },
-    {
-      "title": "PTE Természettudományi Kar | Pécs - Facebook",
-      "url": "https://www.facebook.com/ptettk/",
-      "snippet": "A PTE Természettudományi Karának két kutatási projektje is támogatást nyert, amelyek tudományos eredmények gyakorlati …"
-    },
-    {
-      "title": "PTE TTK / Felvételizők",
-      "url": "https://www.ttk.pte.hu/felvetelizok",
-      "snippet": "Jul 31, 2026 · Felvételizők Szeretettel köszöntünk minden kedves érdeklődőt, leendő hallgatóinkat a PTE TTK felvételizőknek szóló …"
-    }
-  ]
+  "sources": []
 }

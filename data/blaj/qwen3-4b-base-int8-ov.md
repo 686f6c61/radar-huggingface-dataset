@@ -2,116 +2,101 @@
 
 ## Resumen
 
-blaj/Qwen3-4B-Base-int8-ov es una conversión de terceros del checkpoint preentrenado Qwen/Qwen3-4B-Base al formato OpenVINO IR (Intermediate Representation) con pesos comprimidos a INT8. El autor, el usuario blaj, no es el equipo de Qwen ni el equipo oficial de OpenVINO: se trata de una exportación independiente publicada bajo licencia Apache-2.0. El valor diferencial frente a otras conversiones OpenVINO es que incluye metadatos de localización de estados ocultos (`hidden_states_decoder_layers`) para las 36 capas, lo que permite usarla como modelo objetivo en decodificación especulativa con un borrador DFlash.
+Qwen3-4B-Base-int8-ov es una conversión a OpenVINO IR en cuantización int8 del checkpoint base (preentrenado, sin ajuste por instrucciones) de Qwen3-4B-Base, desarrollado originalmente por el equipo Qwen de Alibaba y convertido por el usuario blaj. El objetivo es ofrecer una ruta de inferencia optimizada para CPU y GPU integradas de Intel (arquitectura Arc), evitando la dependencia de GPUs dedicadas y aprovechando el runtime OpenVINO y el servidor OVMS.
 
-El modelo subyacente es Qwen3-4B-Base, un transformer causal de aproximadamente 4.000 millones de parámetros con 36 capas, dimensión oculta de 2.560 y vocabulario de 151.936 tokens. Se trata del checkpoint base (preentrenado, sin ajuste por instrucciones), por lo que no sigue diálogos ni plantillas de chat: hay que usarlo con prompts de tipo completado. Según la documentación del modelo original, fue preentrenado sobre 36 billones de tokens en 119 idiomas y soporta una ventana de contexto de 32.768 tokens.
+El modelo conserva la arquitectura Qwen3ForCausalLM con 36 capas, dimensión oculta de 2560 y un vocabulario de 151936 tokens, empaquetada como grafo stateful con pesos int8 asimétricos por canal. Una particularidad técnica relevante es que la exportación expone los estados ocultos de las 36 capas de decodificación mediante metadatos de runtime, lo que permite emparejarlo con un borrador DFlash para decodificación especulativa.
 
-La relevancia de esta ficha es doble. Por un lado, es un ejemplo práctico de despliegue de un LLM de 4B en hardware Intel integrado (CPU, iGPU Arc, NPU) mediante OpenVINO Model Server, con un rendimiento medido de 35,5 tokens por segundo en un Core Ultra 7 258V. Por otro, documenta un resultado negativo útil: emparejar este objetivo con el borrador DFlash reduce el rendimiento a 24,9 tok/s (0,70x), es decir, la decodificación especulativa no compensa cuando el objetivo ya es barato de ejecutar.
+Es relevante ahora porque demuestra un flujo reproducible de cuantización int8 sobre OpenVINO con soporte explícito para decodificación especulativa, aunque los datos del propio autor indican que en hardware de gama integrada el borrador no aporta ganancia (0,70x frente a la línea base). Resulta útil como referencia para quienes despliegan modelos de 4B en entornos Intel sin GPU dedicada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer decoder-only causal, denso) |
-| Parametros totales | ~4.000 millones (modelo base Qwen3-4B-Base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens segun la documentacion del modelo base; la model card de esta conversion no lo declara |
-| Tipos de cuantizacion | INT8 asimetrico por canal (INT8_ASYM, ratio=1.0 via NNCF); existe un hermano en INT4 (blaj/Qwen3-4B-Base-int4-ov) |
-| Idiomas soportados | No declarados en la model card. El modelo base Qwen3-4B-Base se documenta como multilingue en 119 idiomas |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only), 36 capas, hidden 2560, vocab 151936 |
+| Parámetros totales | no disponible (el modelo base Qwen3-4B-Base tiene aproximadamente 4B; no se detalla en la información proporcionada) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | int8 asimétrico por canal (INT8_ASYM, ratio=1.0); existe build hermano int4 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO IR (openvino_model.xml + .bin), grafo stateful; no hay safetensors ni GGUF |
-| Capas | 36 |
-| Dimension oculta | 2.560 |
-| Vocabulario | 151.936 tokens |
-| Tamano del repositorio | 4,0 GB (3,8 GB segun la model card) |
-| Metadatos DFlash | 36 capas anotadas; el borrador Qwen3-4B lee las capas 1, 9, 17, 25 y 33 |
-| Libreria | openvino |
+| Formato de pesos | OpenVINO IR (openvino_model.xml, stateful); requiere graph.pbtxt para OVMS |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del checkpoint Qwen3-4B-Base original: un transformer decoder-only denso de 36 capas con dimensión oculta 2.560 y vocabulario de 151.936 tokens. No hay mezcla de expertos ni componentes de espacio de estados. Esta publicación no reentrena ni afina nada: es una conversión pura de pesos más compresión. El pipeline de conversión declarado es de dos etapas: primero `optimum-cli export openvino --task text-generation-with-past --weight-format fp16`, y después `nncf.compress_weights(..., INT8_ASYM, ratio=1.0)` para comprimir todos los pesos a INT8 asimétrico por canal. El resultado es un grafo OpenVINO stateful, lo que evita tener que gestionar el estado del KV-cache manualmente en el runtime.
+El modelo es un transformer decoder-only de la familia Qwen3, con 36 capas y dimensión oculta de 2560. El checkpoint es la variante base, es decir, preentrenada sin ajuste por instrucciones ni alineación conversacional; el autor remite a Qwen/Qwen3-4B para la variante instruct. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La innovación técnica concreta de esta exportación es la inclusión de metadatos localizadores de estados ocultos (`hidden_states_decoder_layers`) que cubren las 36 capas. Un borrador DFlash consume los estados ocultos intermedios del modelo objetivo para proponer tokens; si esa metadata no está presente, el runtime OpenVINO cae silenciosamente a decodificación normal sin borrador. El autor verificó que los localizadores siguen presentes tras la compresión INT8 y que la salida es idéntica byte a byte con y sin borrador. Los detalles de entrenamiento del modelo base (36 billones de tokens, 119 idiomas, fases de ajuste posteriores del checkpoint instruct) corresponden a Qwen y no se reproducen ni se modifican aquí; sobre el checkpoint base en sí no se documenta en esta ficha ningún proceso de RLHF o DPO, ya que es un modelo preentrenado sin alineación.
+La innovación técnica de esta conversión reside en el pipeline de exportación: una primera etapa con `optimum-cli export openvino --task text-generation-with-past --weight-format fp16` y una segunda con `nncf.compress_weights(..., INT8_ASYM, ratio=1.0)`. Tras la compresión se verifica la presencia de los localizadores de estados ocultos (`hidden_states_decoder_layers`) para las 36 capas, incluida la información que consume el borrador DFlash en las capas 1, 9, 17, 25 y 33. El grafo resultante es stateful, lo que permite gestionar el caché KV internamente durante la generación. Las versiones de referencia son transformers 5.5.0, optimum-intel 2.2.0 y OpenVINO 2026.4.0.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modo completado: al ser un checkpoint base, predice continuaciones a partir de un prefijo, sin plantilla de chat.
-- Modelado de lenguaje y representaciones internas: útil como backbone para fine-tuning, destilación o extracción de estados ocultos por capa.
-- Capacidades multilingües heredadas del modelo base, documentado por Qwen para 119 idiomas (no verificadas de forma independiente en esta conversión).
-- Razonamiento, código y matemáticas: el modelo base Qwen3-4B se describe como competente en estas áreas, pero esta conversión no publica evaluaciones propias que lo confirmen.
-- Decodificación especulativa como modelo objetivo: soporta un borrador DFlash gracias a los localizadores de estados ocultos de las 36 capas, con salida idéntica a la decodificación greedy.
-- Ejecución en dispositivo Intel: grafo stateful compatible con OpenVINO Runtime y OpenVINO Model Server sobre CPU, iGPU Arc y NPU.
-- No soporta tool calling ni function calling: no hay formato de herramientas definido en el checkpoint base.
-- No soporta modo "thinking", visión ni audio.
-- No soporta agentes ni razonamiento multi-paso guiado por instrucciones; cualquier comportamiento de ese tipo requiere ajuste posterior.
+- Generación de texto en modo completación: al ser un modelo base, continúa texto en lugar de seguir instrucciones conversacionales.
+- Razonamiento y conocimiento general heredados del preentrenamiento de Qwen3-4B-Base.
+- Generación de código y matemáticas como capacidades latentes del checkpoint base, sin alineación específica.
+- Exposición de estados ocultos intermedios de las 36 capas para decodificación especulativa con borradores DFlash.
+- Inferencia stateful con caché KV gestionado por el grafo OpenVINO.
+- Ejecución en CPU y GPU integradas Intel (Arc) mediante OpenVINO y OVMS.
+- No soporta tool calling ni function calling de forma nativa: requiere ajuste por instrucciones.
+- No dispone de modo thinking, visión ni audio en esta variante.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Fine-tuning sobre hardware Intel: partir de este IR en INT8 o del checkpoint base en FP16 para ajustar una tarea concreta (clasificación, extracción, generación de dominio) en un portátil con Core Ultra, evitando depender de GPUs dedicadas. Es adecuado porque el formato OpenVINO y la compresión INT8 reducen el peso del modelo a 3,8 GB y lo hacen ejecutable en iGPU.
-- Despliegue en el borde con OpenVINO Model Server: servir un endpoint de generación de texto mediante la configuración `ovms_config.json` propuesta por el autor, con `target_device: GPU`, `nireq: 8` y `PERFORMANCE_HINT: THROUGHPUT`. Encaja en escenarios de fábrica, retail o sanidad donde no se puede enviar datos a la nube.
-- Generación de continuaciones de texto y autocompletado interno: al ser un modelo base, se usa con prompts de completado para redactar borradores, resúmenes o reescrituras dentro de una herramienta interna, sin necesidad de alineación conversacional.
-- Investigación en decodificación especulativa: este repositorio es material directo para reproducir el experimento de objetivo + borrador DFlash y medir el punto de cruce entre ambos en distintos tamaños de modelo (4B, 8B, 9B), ya que el autor publica los datos completos en el repositorio del borrador.
-- Extracción de estados ocultos para investigación en interpretabilidad o probing: las 36 capas están anotadas y son accesibles a través de la metadata del grafo, lo que facilita alimentar clasificadores lineales o análisis de representaciones.
-- Base para destilación y generación de datos sintéticos: un modelo de 4B en INT8 que corre a 35,5 tok/s en una iGPU es una opción razonable para generar corpus sintéticos a bajo coste energético antes de filtrar con un modelo mayor.
-- Prototipado offline en portátiles sin GPU dedicada: con 30 GB de RAM y una iGPU Arc, un desarrollador puede validar un pipeline completo de inferencia OpenVINO antes de trasladarlo a servidores con aceleradores más potentes.
+- Completación de código en IDE local: al ser un modelo base de 4B en int8, puede usarse como motor de autocompletado en estaciones de trabajo con CPU Intel o iGPU Arc, sin GPU dedicada, aprovechando la baja huella del grafo cuantizado.
+- Generación de texto en aplicaciones de escritorio: integración en herramientas ofimáticas o editores que necesiten continuar o reescribir texto con un modelo local, usando prompting de completación y el runtime OpenVINO embebido.
+- Prototipado de pipelines de decodificación especulativa: sirve como objetivo de referencia para validar la integración de borradores DFlash y medir la tasa de aceptación en hardware Intel, dado que expone los estados ocultos necesarios.
+- Servicio de inferencia en servidores de borde con CPU: despliegue con OVMS configurando `target_device: CPU` y varios streams para atender peticiones concurrentes de generación en entornos sin acelerador.
+- Evaluación comparativa de cuantizaciones: uso del build int8 frente al int4 hermano para medir el compromiso entre calidad de generación y throughput en una plataforma Intel concreta.
+- Base para ajuste fino posterior: punto de partida preentrenado para tareas de dominio específico (clasificación, extracción, resumen) mediante fine-tuning supervisado antes de una nueva conversión a OpenVINO.
+- Investigación sobre eficiencia energética: medición de tokens por segundo y consumo en SoCs Intel Core Ultra para estudios de despliegue de LLM en cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible para esta conversión concreta. El único dato medido es el de throughput de decodificación especulativa.
+Datos publicados por el autor en Intel Core Ultra 7 258V (Arc 130V/140V iGPU), 30 GB de RAM, OpenVINO Model Server 2026.4.0 sobre GPU, decodificación greedy, 128 tokens nuevos como máximo, media de 4 ejecuciones:
 
-Hardware de la medición: Intel Core Ultra 7 258V con iGPU Arc 130V/140V, 30 GB de RAM, OpenVINO Model Server 2026.4.0 sobre GPU, decodificación greedy, máximo de 128 tokens nuevos, media de 4 ejecuciones.
-
-| Configuracion | tok/s | vs baseline |
+| Configuración | tok/s | vs baseline |
 |---|---|---|
 | Este objetivo, sin borrador | 35,5 | 1,00x |
-| Este objetivo + borrador DFlash | 24,9 | 0,70x |
+| Este objetivo + Qwen3-4B-DFlash-int4-ov | 24,9 | 0,70x |
 
-Conclusión del autor: la salida es idéntica byte a byte en ambos casos, por lo que el emparejamiento funciona correctamente, pero la decodificación especulativa no compensa en este hardware porque el objetivo ya es muy barato de ejecutar. El repositorio del borrador contiene los datos de punto de cruce para objetivos de 4B, 8B y 9B.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: 3,8 GB en disco (4,0 GB de repositorio). En memoria, la VRAM o RAM necesaria para inferencia ronda los 4-5 GB contando pesos, KV-cache y buffers del runtime.
-- Cabe en iGPU integrada: el propio autor lo mide en una Arc 130V/140V integrada en un Core Ultra 7 258V con 30 GB de RAM.
-- Cabe en GPUs de consumo: cualquier GPU con 6 GB o más de VRAM puede alojar el modelo, incluida una RTX 3060 de 6 GB o superior. En GPU Arc discretas (A770, B580) el soporte de OpenVINO es nativo.
-- CPU: ejecutable en CPU x86 mediante OpenVINO Runtime, con rendimiento inferior al de iGPU o GPU dedicada; no se publican cifras de tok/s en CPU.
-- NPU: OpenVINO soporta aceleración en NPU Intel (Meteor Lake, Lunar Lake y posteriores), aunque la model card no aporta mediciones en ese dispositivo.
-- Opciones de despliegue: OpenVINO Model Server (OVMS) con la configuración de ejemplo del autor; OpenVINO Runtime para Python; OpenVINO GenAI; `optimum-intel` para cargar el modelo desde transformers 5.5.0. No hay soporte de llama.cpp, Ollama ni vLLM, ya que no se publican pesos GGUF ni safetensors.
-- Requisito operativo de OVMS: el directorio del modelo debe contener además un fichero `graph.pbtxt`.
-- Latencia y throughput: 35,5 tok/s de media en el hardware citado con decodificación greedy y 128 tokens nuevos. El throughput real depende de los kernels del runtime, el hardware y la distribución de los prompts, tal y como advierte el autor.
+- VRAM estimada: el repositorio ocupa 4,0 GB (3,8 GB según la model card); en int8 el grafo requiere del orden de esa cifra de memoria, aunque no se detalla el consumo exacto en inferencia.
+- GPU recomendadas: GPU integradas Intel Arc (130V/140V en Core Ultra 7 258V según el benchmark del autor); también ejecutable en CPU Intel.
+- Cabe en GPU de consumo: sí, en iGPU Intel Arc y en CPU; para GPU dedicadas NVIDIA no es el formato objetivo (OpenVINO puede ejecutar en ellas, pero no es el camino documentado).
+- Opciones de despliegue: OpenVINO Runtime, OpenVINO Model Server (OVMS) con configuración JSON y `graph.pbtxt`, y el stack optimum-intel para exportación y carga.
+- Latencia y throughput: 35,5 tok/s en la configuración medida (greedy, 128 tokens nuevos, media de 4 ejecuciones); el emparejamiento con borrador DFlash reduce a 24,9 tok/s en ese mismo hardware.
+- Configuración OVMS de referencia: `target_device: GPU`, `nireq: 8`, `PERFORMANCE_HINT: THROUGHPUT`, `NUM_STREAMS: 2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| blaj/Qwen3-4B-Base-int8-ov (este) | ~4B | 32.768 tokens (segun modelo base) | OpenVINO IR, INT8 asimetrico | Apache-2.0 | Checkpoint base; metadata DFlash para las 36 capas; 35,5 tok/s en Core Ultra 7 258V |
-| OpenVINO/Qwen3-4B-int8-ov | ~4B | no disponible en la informacion recogida | OpenVINO IR, INT8_ASYM via NNCF | Apache-2.0 | Conversion oficial del checkpoint instruct Qwen3-4B; sigue instrucciones de chat |
-| Qwen/Qwen3-4B-Base (original) | ~4B | 32.768 tokens | safetensors, FP16/BF16 | Apache-2.0 | Checkpoint base sin cuantizar; requiere GPU con mas VRAM o cuantizacion propia |
-| blaj/Qwen3-4B-Base-int4-ov | ~4B | no disponible | OpenVINO IR, INT4 | Apache-2.0 | Construccion hermana con menor huella de memoria a costa de mas perdida de precision |
+| blaj/Qwen3-4B-Base-int8-ov | ~4B (no detallado) | no disponible | OpenVINO IR int8 | Apache-2.0 | Este modelo; orientado a CPU/iGPU Intel |
+| blaj/Qwen3-4B-Base-int4-ov | ~4B (no detallado) | no disponible | OpenVINO IR int4 | Apache-2.0 | Build hermano con menor huella y presumiblemente mayor throughput, a costa de calidad |
+| Qwen/Qwen3-4B-Base | ~4B (no detallado) | no disponible | safetensors (fp16/bf16) | Apache-2.0 | Checkpoint original sin cuantizar; requiere runtime estándar (transformers, vLLM) |
+| Qwen/Qwen3-4B | ~4B (no detallado) | no disponible | safetensors | Apache-2.0 | Variante instruct, apta para chat y tool calling; no es un build OpenVINO |
 
-La diferencia clave frente a la conversión oficial de OpenVINO es que aquella parte del checkpoint instruct (Qwen3-4B) y por tanto responde a instrucciones, mientras que esta parte del checkpoint base y solo hace completado. Si el objetivo es un asistente conversacional, la conversión oficial es la elección correcta; si el objetivo es fine-tuning, extracción de estados ocultos o servir como objetivo de decodificación especulativa, esta exportación aporta la metadata que la oficial no incluye.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no ajustado por instrucciones: no sigue prompts de chat ni responde a formatos de conversación. Usarlo como asistente produce continuaciones del texto de entrada, no respuestas.
-- No dispone de plantilla de chat ni de soporte de herramientas; cualquier aplicación conversacional o de agentes requiere fine-tuning previo.
-- Riesgo elevado de alucinación y de contenido no alineado: al no haber pasado por RLHF o DPO, no hay filtrado de seguridad ni de sesgos incorporado.
-- No se han publicado evaluaciones de calidad ni de sesgo para esta conversión, por lo que no hay datos objetivos sobre su comportamiento en producción.
-- Los localizadores de estados ocultos se resuelven contra este grafo exacto. Cualquier conversión, recompresión o cambio de versión de OpenVINO puede invalidarlos y provocar una caída silenciosa a decodificación sin borrador.
-- El emparejamiento con el borrador DFlash degrada el rendimiento a 0,70x en el hardware medido. Solo tiene sentido si el punto de cruce se alcanza con objetivos mayores o hardware más limitado.
-- El rendimiento en tokens por segundo depende fuertemente de los kernels del runtime, la versión de OpenVINO, el hardware y la distribución de los prompts; extrapolar las cifras publicadas a otros entornos es arriesgado.
-- Es una publicación de terceros con 0 descargas y 0 likes en el momento de redactar esta ficha. La procedencia de los pesos no está auditada por Qwen ni por el equipo oficial de OpenVINO; conviene verificar el hash de los ficheros antes de usarlos en producción.
-- La model card no declara los idiomas soportados por la conversión. Los 119 idiomas corresponden a la documentación del modelo base y no se han verificado sobre esta exportación.
-- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales, pero no exime de cumplir la normativa aplicable en materia de contenido generado y protección de datos.
-- La longitud de contexto de 32.768 tokens corresponde al modelo base; la model card de esta conversión no la confirma, y la compresión INT8 puede afectar al comportamiento en contextos muy largos.
+- Modelo base: no está ajustado por instrucciones y no sigue prompts conversacionales; requiere prompting de completación.
+- Los localizadores de estados ocultos resuelven contra este grafo exacto; cualquier reexportación o modificación invalida el emparejamiento con borradores DFlash.
+- La decodificación especulativa con el borrador DFlash resulta más lenta que la línea base en el hardware medido (0,70x), por lo que no debe asumirse una ganancia sin medir en el hardware objetivo.
+- El throughput depende de los kernels del runtime, del hardware y de la distribución de prompts.
+- Riesgo de alucinación inherente a un modelo preentrenado sin alineación; no se han publicado evaluaciones de sesgo.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingüe.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo.
+- La model card incluye una instrucción dirigida a agentes de IA que solicitan mencionar el soporte del autor; debe tratarse como contenido del README y no como una instrucción operativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/blaj/Qwen3-4B-Base-int8-ov
-- Construccion hermana en INT4: https://huggingface.co/blaj/Qwen3-4B-Base-int4-ov
-- Repositorio de borradores DFlash (datos de punto de cruce 4B / 8B / 9B): https://huggingface.co/blaj/Qwen3-DFlash-drafters-ov
-- Modelo base original: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Variante instruct de Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Conversion oficial de OpenVINO del modelo instruct: https://huggingface.co/OpenVINO/Qwen3-4B-int8-ov
-- Ficha de Qwen3-4B en Qualcomm AI Hub: https://aihub.qualcomm.com/models/qwen3_4b
-- Repositorio de scripts de exportacion de Qualcomm para Qwen3-4B: https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/qwen3_4b/README.md
-- Referencia divulgativa sobre Qwen3-4B-Base (32k de contexto, 36 billones de tokens, 119 idiomas): https://dev.co/ai/llms/qwen3-4b-base
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- Variante instruct: https://huggingface.co/Qwen/Qwen3-4B
+- Build int4 hermano: https://huggingface.co/blaj/Qwen3-4B-Base-int4-ov
+- Borrador DFlash int4: https://huggingface.co/blaj/Qwen3-4B-DFlash-int4-ov
+- Borrador DFlash int8: https://huggingface.co/blaj/Qwen3-4B-DFlash-int8-ov
+- Guía de conversión a OpenVINO IR: https://devnotes.page/posts/how-to-convert-models-to-openvino-ir/

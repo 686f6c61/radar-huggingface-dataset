@@ -2,69 +2,87 @@
 
 ## Resumen
 
-TinyCLIP-ViT-H-Distill es un modelo de destilación de conocimiento que reemplaza al text encoder de OpenCLIP ViT-H/14 utilizado en Stable Diffusion 2.1. Desarrollado por el usuario masterofaudio2077, consiste en una torre de texto TinyCLIP-39M (9 capas, hidden size 512) acoplada a un adaptador MLP (Dense 2048 → ReLU → Dropout → Dense 1024) que proyecta las representaciones del estudiante al espacio de cross-attention del UNet de SD2.1 (1024 dimensiones). El entrenamiento sigue el método *step-following* de DistillT5 (arXiv:2503.19897): el profesor (text encoder ViT-H/14 congelado) condiciona un UNet congelado, y el estudiante se entrena para que sus embeddings produzcan la misma predicción de ruido en ese UNet, sin necesidad de imágenes reales. El modelo se distribuye bajo licencia MIT, con pesos en formato Keras (.h5) y soporte para carga en PyTorch puro vía transformers.
+TinyCLIP ViT-H/14 Distilled Text Encoder es un codificador de texto compacto publicado por el usuario masterofaudio2077 en Hugging Face. Consiste en una torre de texto TinyCLIP de 39 millones de parámetros más un adaptador MLP, destilada a partir del codificador de texto OpenCLIP ViT-H/14 que utiliza Stable Diffusion 2.1. Su propósito es sustituir ese codificador de 354 millones de parámetros por una alternativa mucho más ligera que produzca embeddings de condicionamiento compatibles con la entrada de cross-attention del UNet de SD2.1, sin necesidad de reentrenar el modelo de difusión.
+
+La relevancia del modelo reside en su enfoque de destilación: en lugar de igualar directamente los embeddings del profesor, se entrena al estudiante para que, alimentando el UNet congelado de SD2.1, reproduzca las mismas predicciones de ruido que produciría el profesor. Este método, basado en el artículo DistillT5 (Wang et al., 2025, arXiv:2503.19897), evita la necesidad de imágenes durante el entrenamiento y reduce el coste computacional de la inferencia de texto en pipelines de generación de imágenes.
+
+El modelo se distribuye en formato Keras 3 sobre JAX (pesos en `model_weights.h5`), con una variante de uso directo en `diffusers` mediante la carga del backbone desde el checkpoint base `wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M`. Está pensado como componente de extracción de características y condicionamiento, no como modelo generativo autónomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TinyCLIP text tower (9 capas, hidden 512, 8 cabezas, intermediate 2048, activación GELU) + MLP adapter (Dense 2048 → ReLU → Dropout 0.1 → Dense 1024) |
-| Parametros totales | 39M (text tower) + parámetros del adapter MLP (no especificados) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 77 tokens (típico de CLIP) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (probablemente inglés por los datasets, pero no se especifica) |
+| Arquitectura | Transformer (torre de texto CLIP) + adaptador MLP (Dense 2048 → ReLU → Dropout 0.1 → Dense 1024) |
+| Parametros totales | 39M en la torre de texto TinyCLIP; el adaptador añade una capa densa de 2048 y otra de 1024 sobre 512 dimensiones ocultas |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 77 tokens (longitud estándar de CLIP, inferida del uso con SD2.1) |
+| Tipos de cuantizacion | no disponible (pesos en HDF5 de Keras; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | inglés (etiqueta `language: en`) |
 | Licencia | MIT |
-| Formato de pesos | Keras .h5 (model_weights.h5); también cargable en PyTorch vía transformers |
+| Formato de pesos | `model_weights.h5` (Keras/HDF5); backbone cargable vía `transformers`/`diffusers` desde el checkpoint base |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina una torre de texto TinyCLIP-39M (configuración idéntica a la del checkpoint `wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M` de Hugging Face) con un adaptador MLP de dos capas densas. La destilación sigue el método *step-following* de DistillT5: se usa un UNet de SD2.1 congelado como función de pérdida, comparando las predicciones de ruido generadas con los embeddings del profesor (OpenCLIP ViT-H/14) y las del estudiante. La pérdida principal es MSE sobre las predicciones de ruido, complementada con una pérdida auxiliar de distancia coseno por token (solo tokens reales hasta EOT) cuyo peso se anula linealmente en los primeros 50k pasos. El entrenamiento se realizó con prompts únicamente (sin imágenes) de DiffusionDB (45%), LAION-6.5-aesthetics (35%) e ImageNet con captions JoyCaption (20%), usando el optimizador Lion (lr 1e-5, weight decay 1e-3), batch 16, 20 pasos de inferencia por trayectoria, guidance scale muestreada en [2.0, 5.0] y precisión mixta bf16. El hardware fue TPU v5e con JAX.
+La arquitectura del estudiante es una torre de texto TinyCLIP con `hidden_size=512`, 9 capas Transformer, 8 cabezas de atención e `intermediate_size=2048`, tomada del checkpoint `wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M`. Sobre la salida de 512 dimensiones se aplica un adaptador MLP que proyecta a 2048, aplica ReLU y dropout, y reduce a 1024 dimensiones, que es la dimensión de cross-attention del UNet de SD2.1. El profesor es el codificador de texto OpenCLIP ViT-H/14 congelado de SD2.1-base.
+
+El entrenamiento sigue destilación de conocimiento basada en pasos (step-following), según DistillT5. La pérdida principal es el error cuadrático medio entre las predicciones de ruido del UNet congelado cuando se condiciona con embeddings del profesor frente a los del estudiante, sobre trayectorias de denoising cacheadas del profesor. Como término auxiliar se usa una distancia coseno enmascarada por token entre embeddings de contexto, con un peso `emb_lambda` que decae linealmente de 0,2 a 0,0 en los primeros 50.000 pasos. Los datos de entrenamiento son solo prompts, sin imágenes, mezclados en proporción 45/35/20 entre DiffusionDB, LAION-6.5-aesthetics e ImageNet con captions JoyCaption. Se usó el optimizador Lion con learning rate 1e-5, weight decay 1e-3, batch size 16, 20 pasos de inferencia por trayectoria, guidance scale muestreado entre 2,0 y 5,0, precisión mixta bfloat16 y hardware TPU v5e con JAX.
 
 ## Capacidades
 
-- Generación de embeddings de texto de 1024 dimensiones por token (hasta 77 tokens), compatibles con el UNet de SD2.1 para cross-attention.
-- Reemplazo directo del text encoder de OpenCLIP ViT-H/14 en pipelines de Stable Diffusion 2.1, con una fracción del tamaño original.
-- Extracción de características de texto para tareas de text-to-image.
-- Soporte de carga en Keras 3 (keras_hub) y en PyTorch puro (vía `transformers.CLIPTextModel`).
-- No incluye capacidades de tool calling, agentes, visión, audio ni razonamiento multi-step; es exclusivamente un extractor de características de texto.
+- Extracción de embeddings de texto para condicionamiento de modelos de difusión (feature-extraction).
+- Generación de contexto de 77 tokens × 1024 dimensiones compatible con la cross-attention del UNet de SD2.1.
+- Sustitución directa del codificador de texto de Stable Diffusion 2.1-base en pipelines `diffusers`.
+- Procesamiento de prompts largos y composicionales, con énfasis en atributos y composición (DiffusionDB fue el corpus dominante).
+- Uso en pipelines de text-to-image como componente de condicionamiento, no como generador autónomo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Generación de imágenes con Stable Diffusion 2.1 en entornos con recursos limitados: al ser un text encoder mucho más pequeño, reduce la huella de memoria y acelera la inferencia en GPUs consumer.
-- Despliegue de pipelines de text-to-image en dispositivos edge o servidores con VRAM restringida, donde el text encoder original de ViT-H/14 resulta demasiado pesado.
-- Fine-tuning de modelos de difusión con un text encoder ligero, manteniendo la compatibilidad con el UNet de SD2.1 congelado.
-- Investigación en destilación de conocimiento para modelos multimodales, como banco de pruebas para técnicas *step-following* sin necesidad de pares imagen-texto.
-- Integración en aplicaciones de generación de imágenes en tiempo real (por ejemplo, editores de fotos, herramientas de diseño) donde la latencia es crítica.
-- Sustitución del text encoder en proyectos que ya usan SD2.1 y buscan reducir el coste de cómputo sin reentrenar el UNet.
+- Sustitución del text encoder en Stable Diffusion 2.1: se asigna este modelo a `pipe.text_encoder` en un `StableDiffusionPipeline` construido sobre SD2.1-base, reduciendo el coste de codificación de prompts de 354M a 39M de parámetros sin reentrenar el UNet.
+- Inferencia de text-to-image en hardware limitado: al reducir el peso del codificador de texto, se libera VRAM que puede destinarse al UNet o a mayores resoluciones, útil en GPUs de consumo.
+- Servicios de generación de imágenes con alto throughput: un text encoder más pequeño reduce la latencia por prompt en despliegues con muchas peticiones concurrentes.
+- Prototipado e investigación en destilación: el repositorio documenta el método completo (pérdida, configuración, datos) y sirve como referencia reproducible para experimentos de destilación step-following.
+- Integración en pipelines Keras 3 / JAX: equipos que ya trabajan con Keras Hub y JAX pueden cargar el modelo y el adaptador sin salir del ecosistema.
+- Evaluación comparativa de calidad de condicionamiento: permite medir la degradación de calidad al sustituir el codificador original por uno destilado, con muestras comparativas incluidas en la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, etc.) ni comparaciones numéricas con el profesor u otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de ~39M parámetros más un adaptador MLP pequeño, la VRAM necesaria para inferencia es muy reducida (estimación inferior a 1 GB en precisión fp32; no se proporcionan datos exactos).
-- Cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) y también en entornos CPU con baja latencia.
-- Opciones de despliegue: Keras 3 (JAX/TensorFlow), PyTorch con `transformers`, o exportación a ONNX/TFLite (no documentado explícitamente).
-- No se especifican latencias ni throughput; al ser un modelo pequeño, se espera un rendimiento alto en comparación con el text encoder original.
+- VRAM estimada para inferencia: el repositorio ocupa 0,2 GB; la torre de texto de 39M en bf16 requiere del orden de 80 MB de pesos, y el adaptador añade una cantidad marginal. El grueso de VRAM en un pipeline SD2.1 lo consume el UNet.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB para el pipeline completo de SD2.1; el codificador en sí cabe en GPUs integradas o de gama baja.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, así como en Apple Silicon.
+- Opciones de despliegue: Keras 3 sobre JAX (entrenamiento e inferencia), `transformers` + `diffusers` con PyTorch (uso como text encoder), y `huggingface_hub` para descarga de pesos. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de generación de texto.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría (text encoders destilados para SD). El modelo se posiciona como un reemplazo ligero del text encoder de OpenCLIP ViT-H/14, pero no se proporcionan métricas de rendimiento relativo ni listas de competidores.
+| Modelo | Parametros (text encoder) | Contexto | Funcion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TinyCLIP ViT-H/14 Distill (este) | 39M + adaptador | 77 tokens | Condicionamiento SD2.1 | MIT | Hugging Face |
+| OpenCLIP ViT-H/14 (profesor, SD2.1) | ~354M | 77 tokens | Condicionamiento SD2.1 | MIT (OpenCLIP) | Hugging Face |
+| TinyCLIP-ViT-61M-32-Text-29M (base) | 29M (texto) | 77 tokens | Embeddings CLIP genéricos | no disponible | Hugging Face |
+
+La comparación con el profesor es la más directa: el estudiante reduce el tamaño del codificador en aproximadamente un orden de magnitud a cambio de una fidelidad de condicionamiento que la model card describe cualitativamente mediante muestras, sin métricas numéricas publicadas. Frente al checkpoint base de TinyCLIP, este modelo añade el adaptador y el entrenamiento de destilación específico para SD2.1.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo destilado, puede presentar pérdida de calidad en la generación de imágenes respecto al profesor, especialmente en prompts complejos o composicionales (aunque el entrenamiento se enfocó en esa región).
-- La longitud de contexto está limitada a 77 tokens, igual que el CLIP original; prompts más largos se truncan.
-- No se han documentado sesgos específicos, pero al entrenarse con datos de DiffusionDB, LAION e ImageNet, puede heredar sesgos presentes en esos conjuntos.
-- El modelo solo procesa texto; no incluye capacidades de visión ni de audio.
-- La licencia MIT permite uso comercial sin restricciones, pero el uso del UNet de SD2.1 (componente congelado) está sujeto a la licencia de Stability AI (CreativeML Open RAIL-M), que debe verificarse para aplicaciones comerciales.
-- Para uso en producción, se recomienda validar la calidad de las imágenes generadas frente al text encoder original, ya que no hay benchmarks publicados.
+- No se han publicado métricas cuantitativas de calidad (FID, CLIP score ni similitud de embeddings); la evaluación se limita a muestras visuales en la model card.
+- El modelo está especializado en inglés; los prompts en otros idiomas pueden degradar el condicionamiento.
+- La ventana de contexto está limitada a 77 tokens, lo que trunca prompts largos.
+- Al ser un codificador destilado, puede introducir degradaciones en prompts composicionales o con atributos poco frecuentes respecto al profesor original.
+- No es un modelo generativo: no produce texto ni imágenes por sí mismo, solo embeddings de condicionamiento.
+- El adaptador debe cargarse junto con el backbone correcto (`wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M`); usar otro preset rompe la compatibilidad dimensional.
+- La licencia MIT permite uso comercial, pero el modelo base y los datos de entrenamiento (DiffusionDB, LAION, ImageNet) tienen sus propias condiciones que conviene revisar.
+- El repositorio tiene un número muy bajo de descargas (27) y ningún like, por lo que la validación por parte de la comunidad es escasa.
+- Riesgo de alucinación no aplicable en el sentido habitual, pero sí de condicionamiento incorrecto cuando el prompt se aleja de la distribución de entrenamiento.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/masterofaudio2077/tinyclip-vit-h-distill)
-- [Paper de DistillT5 (arXiv:2503.19897)](https://arxiv.org/abs/2503.19897)
-- [Checkpoint original de TinyCLIP (wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M)](https://huggingface.co/wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M)
-- [OpenCLIP (proyecto del profesor)](https://github.com/mlfoundations/open_clip)
+- Modelo en Hugging Face: https://huggingface.co/masterofaudio2077/tinyclip-vit-h-distill
+- Modelo base: https://huggingface.co/wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M
+- Paper de referencia (DistillT5): https://arxiv.org/abs/2503.19897
+- Dataset DiffusionDB: https://huggingface.co/datasets/poloclub/diffusiondb

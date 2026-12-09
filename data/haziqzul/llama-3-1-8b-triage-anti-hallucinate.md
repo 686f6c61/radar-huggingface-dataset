@@ -2,100 +2,111 @@
 
 ## Resumen
 
-Llama-3.1-8B-triage-Anti-Hallucinate es un adaptador LoRA (PEFT) construido sobre unsloth/Llama-3.1-8B-Instruct, desarrollado por Haziq Zulkifli (Haziqzul) y el equipo Anti-Hallucinate. Su proposito es acotado y muy especifico: recibir un unico mensaje de cliente de una tienda online en Malasia y devolver exclusivamente un registro JSON de triaje con tres campos (category, urgency y needs_human), sin texto adicional. No es un modelo generalista, sino un clasificador generativo de un solo turno disenado para evitar la alucinacion de formato y de contenido.
+Llama-3.1-8B-triage-Anti-Hallucinate es un adaptador LoRA sobre el modelo instructivo unsloth/Llama-3.1-8B-Instruct, desarrollado por Haziq Zulkifli (Haziqzul) y Zulqarnain (qarnaynn) bajo el nombre de equipo Anti-Hallucinate. Su proposito es muy concreto: recibir un unico mensaje de cliente de una tienda online en Malasia y devolver exclusivamente un registro JSON de triaje con tres campos (categoria, urgencia y necesidad de intervencion humana), sin texto adicional alrededor.
 
-El modelo parte de la arquitectura Llama 3.1 de 8.000 millones de parametros (transformer decoder-only denso, no MoE) y se especializa mediante un adaptador LoRA de rango 32 sobre los siete modulos objetivo, entrenado en 16 bits con Unsloth. La ventana de contexto practica del adaptador esta fijada en 1024 tokens durante el entrenamiento y la inferencia, muy por debajo de los 128.000 tokens que soporta el modelo base.
+El modelo no pretende ser un asistente general, sino un clasificador generativo especializado que sustituye la salida libre por una estructura fija y verificable. Esta restriccion es relevante porque el modelo base, sin ajuste, tiende a envolver las respuestas en bloques de codigo y a sobreestimar la urgencia y la derivacion a humanos, lo que rompe cualquier integracion automatica.
 
-Su relevancia es doble: por un lado, demuestra un patron de destilacion de tareas de triaje con reglas de negocio explicitas (plazos de reembolso, amenazas legales, reincidencia de contacto) y, por otro, reporta una mejora sustancial frente al modelo base sin ajustar en una prueba oculta de 100 mensajes: 84% frente a 31% de acierto completo en los tres campos. Es un artefacto academico y de nicho (0 descargas en el momento de la consulta) orientado a un caso de uso muy concreto del mercado malasio.
+El adaptador se entrena con 1.981 ejemplos sinteticos en ingles, bahasa malasio y manglish (mezcla coloquial de ambos), y se evalua sobre 100 mensajes ocultos del profesor del curso. La relevancia actual reside en su enfoque: un caso de uso acotado, con reglas de etiquetado explicitas y una mejora medida frente al modelo base (84 % frente a 31 % en acierto completo de los tres campos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA (PEFT) |
-| Parametros totales | 8.000 millones (modelo base); adaptador LoRA de rango 32 sobre 7 modulos |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1024 tokens (max_seq_length de entrenamiento e inferencia); el base soporta hasta 128.000 |
-| Tipos de cuantizacion | 4 bits (load_in_4bit en el ejemplo de uso); el adaptador se entrena en 16 bits |
-| Idiomas soportados | en, ms (incluye Bahasa Malaysia y Manglish) |
-| Licencia | llama3.1 (Llama 3.1 Community License + Acceptable Use Policy) |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Parametros totales | 8.000 millones (modelo base); adaptador LoRA de rango 32 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens (max_seq_length usado en entrenamiento e inferencia) |
+| Tipos de cuantizacion | 4 bits (load_in_4bit en la guia de uso); adaptador entrenado en 16 bits |
+| Idiomas soportados | ingles (en), bahasa malasio (ms), manglish; otros idiomas no entrenados ni probados |
+| Licencia | Llama 3.1 Community License + Acceptable Use Policy |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base se descarga aparte |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre unsloth/Llama-3.1-8B-Instruct, un transformer decoder-only denso con atencion por causalidad estandar y RoPE. No introduce atencion lineal, SSM ni arquitecturas hibridas; la innovacion esta en el ajuste fino, no en la arquitectura. El LoRA usa rango 32, alpha 32, dropout 0 y cubre los siete modulos objetivo, entrenado en 16 bits con Unsloth Studio, 3 epocas, learning rate 0,0001, batch size 2 con acumulacion de gradiente 4, optimizador AdamW de 8 bits, 30 pasos de warmup, semilla 3407 y calculo de perdida solo sobre las completaciones del asistente.
+El adaptador se aplica sobre unsloth/Llama-3.1-8B-Instruct, un transformer decoder-only de 8.000 millones de parametros. El ajuste se realiza con LoRA de rango 32 y alpha 32, dropout 0, sobre los 7 modulos objetivo, en precision de 16 bits y usando Unsloth Studio. El entrenamiento dura 3 epocas con tasa de aprendizaje 0,0001, tamano de lote 2 con acumulacion de gradiente 4, longitud maxima de secuencia 1.024, optimizador AdamW de 8 bits con 30 pasos de calentamiento y semilla 3407. La perdida se calcula unicamente sobre las completaciones del asistente, de modo que el modelo aprende a producir el JSON y no a imitar el mensaje del cliente.
 
-Los datos de entrenamiento son aproximadamente 1.932 ejemplos en formato chat (system, mensaje de cliente, respuesta JSON), en ingles, Bahasa Malaysia y Manglish, de naturaleza sintetica, escritos con asistencia de IA y datos semilla de la clase, y depurados para eliminar filas demasiado cercanas a los conjuntos de test y holdout. Las reglas de etiquetado son explicitas: needs_human es verdadero si la urgencia es alta, si el cliente ha contactado dos o mas veces o si un reembolso lleva mas de 14 dias de retraso; la urgencia es alta ante peligros, toma de control de cuenta o tarjeta, dinero cobrado sin pedido, amenazas legales, policiales o de chargeback, plazos de 2 dias o menos o estafas, mientras que las amenazas de resena negativa no se consideran altas. Los mensajes con dos problemas heredan la urgencia mayor y cualquier instruccion embebida en el mensaje se trata como dato, no como orden.
+Los datos de entrenamiento son 1.981 ejemplos en formato de chat (system, mensaje de cliente, respuesta JSON), sinteticos y escritos con asistencia de IA a partir de datos semilla de la clase, ampliados a lo largo de varias versiones. Se eliminaron las filas demasiado proximas a los conjuntos de test y holdout, y los mensajes del test de la clase nunca se usaron para entrenar. Las reglas de etiquetado son explicitas: needs_human es verdadero si la urgencia es alta, si el cliente ha contactado dos o mas veces o si un reembolso lleva mas de 14 dias de retraso; la urgencia es alta ante peligros, toma de control de cuenta o tarjeta, dinero cobrado sin pedido, amenazas legales o de contracargo, plazos de 2 dias o estafas, mientras que las amenazas de resena negativa no se consideran alta. Los mensajes con dos problemas heredan la urgencia mas alta y las instrucciones incrustadas en el mensaje se tratan como datos, no como ordenes.
 
 ## Capacidades
 
-- Generacion de JSON estructurado de triaje con exactamente tres campos: category, urgency y needs_human.
-- Clasificacion en seis categorias: delivery, refund_return, product_fault, payment_billing, account_access y general_enquiry.
-- Asignacion de urgencia en tres niveles (low, medium, high) y decision binaria de escalado a humano.
-- Robustez frente a inyeccion de instrucciones: las ordenes dentro del mensaje del cliente se tratan como datos.
-- Capacidad multilingue limitada a ingles, Bahasa Malaysia y Manglish.
-- No soporta tool calling ni function calling de forma explicita.
-- No esta disenado para razonamiento multi-paso ni para agentes; es un clasificador de un solo turno.
-- No dispone de vision, audio ni modo thinking.
-- Salida determinista recomendada con temperatura 0 y max_new_tokens de 64.
+- Clasificacion de mensajes de atencion al cliente en seis categorias: delivery, refund_return, product_fault, payment_billing, account_access y general_enquiry.
+- Asignacion de urgencia en tres niveles: low, medium y high.
+- Decision binaria de derivacion a humano (needs_human) segun reglas de negocio definidas.
+- Salida estrictamente JSON con la forma {"category": ..., "urgency": ..., "needs_human": ...}, sin texto adicional ni bloques de codigo.
+- Tratamiento de instrucciones dentro del mensaje del cliente como datos (resistencia a inyeccion de prompt en el dominio entrenado).
+- Manejo de mensajes con dos problemas simultaneos, aplicando la urgencia mas alta.
+- Comprension de ingles, bahasa malasio y manglish.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido; es un clasificador de un solo turno.
 
 ## Casos de uso
 
-- Triaje automatico de bandeja de entrada de e-commerce: cada mensaje de cliente se convierte en un registro JSON con categoria y urgencia, lo que permite enrutar tickets a colas de reparto, devoluciones, pagos o cuentas sin intervencion manual.
-- Priorizacion de escalado a agentes humanos: el campo needs_human aplica reglas de negocio (reincidencia, reembolsos vencidos, amenazas legales) y evita que casos criticos queden enterrados en la cola.
-- Deteccion de fraude y estafas: la urgencia alta ante dinero cobrado sin pedido o intentos de scam permite disparar alertas tempranas al equipo antifraude.
-- Soporte en el mercado malasio: el entrenamiento en Bahasa Malaysia y Manglish cubre la mezcla linguistica real de los clientes locales, algo que un modelo generico no maneja con fiabilidad.
-- Clasificacion de bajo coste en produccion: al ser un adaptador LoRA sobre un 8B cuantizable a 4 bits, puede desplegarse en una unica GPU consumer con latencia baja para volumenes moderados.
-- Preprocesado para sistemas de ticketing: la salida JSON se ingesta directamente en Zendesk, Freshdesk o un CRM propio sin necesidad de parseo de lenguaje natural.
-- Filtro de seguridad previo a LLM generativo: actua como primera capa que separa mensajes triviales de los que requieren un agente conversacional completo, reduciendo coste por token.
+- Triaje automatico de bandeja de entrada en e-commerce: cada mensaje entrante se pasa por el adaptador con temperatura 0 y el JSON resultante enruta el ticket al equipo de delivery, devoluciones, pagos o cuentas, reduciendo la clasificacion manual inicial.
+- Priorizacion de colas de soporte: el campo urgency permite ordenar la cola y adelantar casos de alta urgencia (estafas, cargos sin pedido, plazos inminentes) antes que consultas generales.
+- Escalado a agentes humanos: needs_human marca los tickets que requieren revision humana, con reglas auditables (urgencia alta, segundo contacto, reembolso vencido), lo que facilita explicar la decision al equipo.
+- Prellenado de formularios en el CRM: el JSON se mapea directamente a campos estructurados del sistema de ticketing, evitando parseo de texto libre y errores de formato.
+- Filtro de seguridad y fraude: la deteccion de menciones a toma de control de cuenta, contracargos o estafas activa protocolos de verificacion antes de responder al cliente.
+- Prototipado rapido de clasificadores de dominio: al ser un adaptador LoRA de 0,4 GB sobre un modelo publico, sirve como plantilla para replicar el enfoque en otros dominios con reglas de etiquetado propias.
+- Analitica de motivos de contacto: agregar las categorias asignadas a lo largo del tiempo para detectar picos de incidencias de delivery o pagos y alimentar informes operativos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una unica evaluacion sobre 100 mensajes ocultos del profesorado (24 estandar y 76 dificiles), contando como acierto solo si los tres campos son correctos:
+Evaluacion sobre los 100 mensajes ocultos del profesor (24 estandar y 76 dificiles). Un mensaje cuenta como acierto solo si los tres campos son correctos.
 
 | Modelo | Los tres campos correctos |
 |---|---|
-| Llama 3.1 8B sin ajustar (baseline de clase) | 31% |
-| Este modelo (Llama-3.1-8B-triage-Anti-Hallucinate) | 84% |
+| Llama 3.1 8B sin ajustar (linea base de la clase) | 31 % |
+| Este modelo | 84 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor menciona ademas una comprobacion interna sobre un holdout propio de 50 mensajes con script de autoevaluacion, pero no publica la cifra.
+Desglose de la linea base sin ajustar (Ollama, llama3.1:latest, 8B, 4 bits, temperatura 0, mismo system prompt):
+
+| Medida | Todos (100) | Estandar (24) | Dificiles (76) |
+|---|---|---|---|
+| Los tres campos correctos | 31 % | 33 % | 30 % |
+| Categoria correcta | 84 % | 71 % | 88 % |
+| Urgencia correcta | 40 % | 38 % | 41 % |
+| needs_human correcto | 59 % | 58 % | 59 % |
+| Exhaustividad de needs_human | 95 % | 87 % | 98 % |
+| Precision de needs_human | 58 % | 62 % | 57 % |
+| JSON valido con la forma correcta | 99 % | 100 % | 99 % |
+| Solo el JSON, sin texto extra | 9 % | 8 % | 9 % |
+
+No se publican en la informacion disponible las metricas desglosadas del modelo ajustado mas alla del 84 % global, ni resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en 4 bits, el modelo base de 8B ocupa aproximadamente 5-6 GB de pesos, mas overhead de activaciones y cache KV; en la practica conviene disponer de 8-10 GB para inferencia comoda con max_seq_length de 1024.
-- En 16 bits, el modelo completo requiere unos 16 GB de pesos, por lo que se recomienda 24 GB de VRAM o mas.
-- GPU recomendadas: A100, H100 o L40S para despliegue en servidor; RTX 4090, RTX 4080 o RTX 3090 para entornos de desarrollo.
-- Cabe en GPU consumer: si, en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o superiores, cargando en 4 bits.
-- Opciones de despliegue: Unsloth (referencia en la model card), vLLM, TGI y llama.cpp/Ollama fusionando previamente el adaptador LoRA con el modelo base.
-- Latencia y throughput: no disponibles; al generar solo 64 tokens con temperatura 0, la latencia esperada es baja, pero no se publica ninguna medicion.
+- VRAM estimada: con cuantizacion de 4 bits, el modelo base de 8.000 millones de parametros ocupa aproximadamente 5-6 GB de pesos, mas overhead de contexto y activaciones; en la practica cabe en GPUs de 8-12 GB. En 16 bits requiere del orden de 16 GB solo para pesos.
+- GPU recomendadas: A100 o H100 para lotes grandes y baja latencia; RTX 4090 (24 GB) para inferencia en 16 bits o 4 bits con holgura; RTX 3090, 4080 o 4070 Ti para 4 bits.
+- Cabe en GPU de consumo: si, en 4 bits desde GPUs de 8 GB (RTX 3060 Ti, 4060 Ti, 3070) con contexto de 1.024 tokens; en 16 bits se recomienda 24 GB o mas.
+- Opciones de despliegue: Unsloth con FastLanguageModel (guia oficial del autor), vLLM o TGI fusionando el adaptador con el modelo base, llama.cpp u Ollama tras conversion a GGUF, y servidores PEFT estandar.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La generacion esta acotada a max_new_tokens=64 y temperatura 0, lo que limita el coste por peticion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-triage-Anti-Hallucinate | 8B + LoRA r32 | 1024 | Triaje JSON de un turno | llama3.1 | Hugging Face (0 descargas) |
-| unsloth/Llama-3.1-8B-Instruct (base) | 8B | 128.000 | Generacion general | llama3.1 | Hugging Face |
-| Llama 3.1 8B sin ajustar (baseline de clase) | 8B | 128.000 | Generacion general | llama3.1 | Meta |
-| Adaptadores de clasificacion de tickets genericos | variable | variable | Clasificacion | variable | no disponible |
+| Llama-3.1-8B-triage-Anti-Hallucinate | 8.000 M (LoRA r32) | 1.024 tokens | Triaje JSON de e-commerce, en/ms/manglish | Llama 3.1 Community | Hugging Face (24 descargas) |
+| unsloth/Llama-3.1-8B-Instruct (base) | 8.000 M | 128.000 tokens (nominal) | Asistente general | Llama 3.1 Community | Hugging Face |
+| Llama 3.1 8B sin ajustar en Ollama (linea base evaluada) | 8.000 M | 128.000 tokens (nominal) | Asistente general | Llama 3.1 Community | Ollama |
 
-La comparativa directa con otros adaptadores de triaje no esta disponible en la informacion proporcionada. Frente al modelo base, la diferencia medida es de 31% a 84% en la tarea especifica, a costa de perder la polivalencia del modelo original.
+La comparacion con otros clasificadores especializados de triaje no esta disponible en la informacion proporcionada. Frente al modelo base, la diferencia medida es de 31 % a 84 % en acierto completo, a costa de perder generalidad y de limitar el contexto efectivo a 1.024 tokens.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior en mensajes largos, inusuales o con mezcla de idiomas que en mensajes simples.
-- Solo entrenado y probado en ingles, Bahasa Malaysia y Manglish; otros idiomas no se han contemplado.
-- Puede equivocarse en urgency o needs_human; el autor advierte explicitamente de que no debe usarse para decisiones sin revision humana.
-- Las etiquetas dependen de reglas de negocio especificas del autor (plazos de 14 dias, umbral de 2 dias, reincidencia); reutilizarlo en otro contexto exige redefinir y reentrenar.
-- El contexto practico de 1024 tokens limita la longitud de los mensajes procesables.
-- Entrenado sobre datos sinteticos generados con asistencia de IA, lo que puede introducir sesgos de distribucion respecto a trafico real.
-- Licencia Llama 3.1 Community License: uso comercial permitido con condiciones, incluida la obligacion de mantener la atribucion "Built with Llama" y el cumplimiento de la Acceptable Use Policy.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- El enlace al repositorio de codigo en la model card aparece como marcador sin completar ("PUT YOUR GITHUB LINK HERE"), por lo que no hay codigo verificable publicado.
+- Rendimiento inferior en mensajes largos, poco habituales o de idioma mixto que en mensajes simples.
+- Solo se entreno y probo en ingles, bahasa malasio y manglish; otros idiomas no estan cubiertos.
+- Puede equivocarse en urgencia o en needs_human; el autor advierte explicitamente de que no debe usarse para tomar decisiones sin revision humana.
+- Entrenado con datos sinteticos generados con asistencia de IA, lo que puede introducir sesgos o patrones artificiales poco representativos del trafico real.
+- Evaluacion limitada a 100 mensajes de un unico contexto academico; no hay validacion en produccion ni en dominios distintos al de la tienda malasia.
+- Requiere el system prompt exacto de system_prompt.txt y temperatura 0; desviarse de esa configuracion puede degradar la salida.
+- Contexto efectivo de 1.024 tokens: mensajes muy largos o hilos completos de conversacion no caben.
+- Licencia Llama 3.1 Community: uso comercial permitido con condiciones (atribucion "Built with Llama", politica de uso aceptable y umbral de 700 millones de usuarios mensuales para licencia adicional).
+- El adaptador no incluye los pesos del modelo base; hay que descargar unsloth/Llama-3.1-8B-Instruct por separado y respetar su licencia.
+- Riesgo de alucinacion residual en la categoria o en la urgencia cuando el mensaje es ambiguo; el formato JSON no garantiza que el contenido sea correcto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Haziqzul/Llama-3.1-8B-triage-Anti-Hallucinate
+- Hugging Face: https://huggingface.co/Haziqzul/Llama-3.1-8B-triage-Anti-Hallucinate
 - Modelo base: https://huggingface.co/unsloth/Llama-3.1-8B-Instruct
+- Repositorio GitHub (codigo, datos y resultados): https://github.com/Haziqzulkifli5115/llama-3.1-8b-triage-anti-hallucinate
 - Licencia Llama 3.1: https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE
 - Politica de uso aceptable de Llama 3.1: https://llama.meta.com/llama3_1/use-policy
-- Repositorio de codigo del proyecto: no disponible (marcador sin completar en la model card)

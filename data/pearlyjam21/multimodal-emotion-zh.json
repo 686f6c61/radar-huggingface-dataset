@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Trainline : Search, Compare & Buy Cheap Train Tickets",
-      "url": "https://www.thetrainline.com/?msockid=306829543eb164042eba3eb53f2665e9",
-      "snippet": "Join millions of travelers who love Trainline: Europe’s leading train and bus travel app Easily compare prices and book your …"
-    },
-    {
-      "title": "Réservez votre Billet de Train | Horaires et Prix - Trainline",
-      "url": "https://www.thetrainline.com/fr?msockid=306829543eb164042eba3eb53f2665e9",
-      "snippet": "Recherchez les horaires, prix et réservez vos billets de train et de bus en France et en Europe. Trainline est un distributeur officiel de …"
-    },
-    {
-      "title": "Search, compare & buy cheap European train & bus tickets | Trainline",
-      "url": "https://www.trainline.eu/booking/details",
-      "snippet": "Trainline is Europe's leading independent train ticket retailer. Book domestic & cross-border train tickets in 35 European countries. …"
-    },
-    {
-      "title": "Réservez votre Billet de Train | Horaires et Prix - Trainline",
-      "url": "https://www.trainline.fr/booking/details",
-      "snippet": "Recherchez les horaires, prix et réservez vos billets de train et de bus en France et en Europe. Trainline est un distributeur officiel de …"
-    },
-    {
-      "title": "Search, compare & book trains, buses, flights & ferries - Omio",
-      "url": "https://www.omio.com/",
-      "snippet": "1 day ago · Compare and book train, bus, flight, ferry across Europe, the US, Japan, and beyond. One search, 2,000+ travel …"
-    }
-  ]
+  "sources": []
 }

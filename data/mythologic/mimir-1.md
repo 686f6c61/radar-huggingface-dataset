@@ -2,111 +2,102 @@
 
 ## Resumen
 
-MIMIR-1 es un modelo de decisión no generativo desarrollado por Mythologic. A diferencia de un LLM convencional, no produce texto libre: recibe un contexto, una pregunta y un conjunto de opciones, y devuelve una respuesta tipada acompañada de probabilidades calibradas, las partes del contexto en las que se ha basado y una señal certificada que indica cuándo debe actuar y cuándo escalar. Al no generar lenguaje, elimina el paso de parseo de la salida y reduce la superficie de alucinación a la selección entre opciones predefinidas.
+MIMIR-1 es un modelo de decisión no generativo desarrollado por Mythologic, diseñado para actuar como capa de decisión bajo agentes de IA. A diferencia de los LLM convencionales, no produce texto libre: recibe un contexto, una pregunta y un conjunto de opciones, y devuelve una respuesta tipada acompañada de probabilidades calibradas, las partes del contexto en las que se ha basado y una señal certificada de cuándo actuar y cuándo escalar. Está construido sobre el encoder inglés ModernBERT-Large-Instruct de Answer.AI, al que se añade una cabeza de decisión, sumando 419 millones de parámetros.
 
-El modelo parte de un encoder ModernBERT-Large-Instruct y añade una cabeza de decisión con 419 millones de parámetros totales. La cabeza refina una lectura por iteración a lo largo de cuatro iteraciones, con una salida temprana certificada en la profundidad 2. Es un modelo exclusivamente en inglés, publicado bajo licencia comunitaria de Mythologic, y está pensado como capa de decisión por debajo de agentes: enrutado de peticiones, control de llamadas a herramientas y verificación de afirmaciones.
+El modelo resuelve un problema concreto de los pipelines agénticos: la necesidad de decisiones estructuradas y auditables (enrutar tickets, autorizar llamadas a herramientas, verificar afirmaciones) sin el coste de parsear texto generado ni el riesgo de alucinación asociado a la generación libre. Su rasgo diferencial es el mecanismo de abstención certificada: cada llamada termina en `DECIDED`, `ABSTAINED` o `DEFERRED`, con umbrales selectivos que incluyen garantías de muestra finita.
 
-Su relevancia actual radica en el enfoque de tres resultados (DECIDED, ABSTAINED y DEFERRED) y en el uso de conjuntos de predicción conformes, que permiten integrar el modelo en pipelines de producción donde una decisión no respaldada por la evidencia debe rechazarse en lugar de adivinarse. El repositorio distribuye los pesos en tres rutas de carga: grafos ONNX con política certificada a través del paquete `mimirai`, los mismos pesos en `transformers` bajo el subdirectorio correspondiente, y servidores HTTP y MCP.
+Es relevante ahora porque buena parte de la infraestructura de agentes adolece de capas de decisión frágiles basadas en prompts y expresiones regulares. MIMIR-1 propone sustituirlas por un clasificador pequeño, determinista y con certificado de riesgo, distribuido vía el paquete `mimir-decisions` en PyPI y con pesos en safetensors y ONNX. Su alcance es exclusivamente inglés y su licencia es propia, gratuita para particulares y organizaciones por debajo de un millón de dólares de facturación anual.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (ModernBERT-Large-Instruct) con cabeza de decisión y refinamiento iterativo (4 iteraciones, salida temprana certificada en profundidad 2) |
+| Arquitectura | Encoder transformer (ModernBERT-Large-Instruct) con cabeza de decisión |
 | Parametros totales | 419 millones |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base ModernBERT-Large admite hasta 8.192 tokens según su propia ficha, pero la model card de MIMIR-1 no lo especifica) |
-| Tipos de cuantizacion | No disponible. El repositorio incluye grafos ONNX y el tag `base_model:quantized:answerdotai/ModernBERT-Large-Instruct` apunta a variantes cuantizadas, pero la model card no detalla los formatos |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | `mythologic-community-license` (identificador `other`, fichero `LICENSE` en el repositorio) |
-| Formato de pesos | ONNX (grafo principal + política certificada) y safetensors (subdirectorio `transformers`) |
-| Tamano del repositorio | 4,2 GB |
-| Pipeline declarado | `text-classification` |
-| Libreria | `mimirai` (paquete Python; import `mimir`), compatible con `transformers` |
-| Modelo base | `answerdotai/ModernBERT-Large-Instruct` |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIMIR Model License (gratuita bajo umbral de ingresos de 1.000.000 USD anuales; evaluación gratuita para todos); SDK Apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-MIMIR-1 es un encoder transformer de tipo ModernBERT-Large-Instruct al que se le añade una cabeza de decisión específica. En lugar de generar una secuencia de tokens, la cabeza produce una lectura tipada sobre el contexto y las opciones disponibles, y repite ese proceso de refinamiento hasta cuatro iteraciones, con una salida temprana certificada a profundidad 2. Esa salida temprana es lo que permite emitir un certificado de decisión: un umbral certificado contra el que se comprueba cada llamada antes de devolver un resultado. El modelo incorpora además una puerta de distancia (`distance gate`) para detectar entradas fuera de distribución.
+MIMIR-1 parte de `answerdotai/ModernBERT-Large-Instruct`, un encoder transformer de 419 millones de parámetros, y le añade una cabeza de decisión que mapea la representación del contexto y la pregunta sobre las opciones candidatas a una distribución de probabilidad calibrada. El modelo no genera tokens: la salida es siempre una estructura tipada (identificador de opción, booleano, etiqueta de verificación, ranking o valor acotado), lo que elimina la necesidad de parseo y el riesgo de alucinación textual.
 
-El modelo no genera texto, por lo que no hay nada que parsear ni margen para alucinar contenido libre. La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se utilizaron técnicas de RLHF o DPO; esa información no está disponible. La calibración se apoya en conjuntos de predicción conformes, que acompañan a los resultados de elección, sí/no y verificación junto con una probabilidad de abstención. El modelo se distribuye con tres rutas de carga: el contrato `mimirai` en la raíz del repositorio (grafos ONNX más política certificada), los mismos pesos como `transformers` estándar en un subdirectorio, y la posibilidad de servirlos por HTTP (`mimir serve`) o por MCP (`mimir mcp`).
+El componente técnico más destacable es el sistema de umbrales selectivos certificados. La model card indica que los umbrales se acompañan de garantías de muestra finita, de modo que el modelo puede declarar si una respuesta es segura para actuar con un nivel de riesgo dado. Cuando la confianza no alcanza el umbral certificado, la entrada queda fuera de la distribución de calibración o no existe umbral certificado para ese tipo de decisión y nivel de riesgo, el modelo devuelve `DEFERRED` con un motivo explícito. No se han publicado detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Decisión no generativa: devuelve una respuesta tipada (identificador de opción, booleano, número o nivel) en lugar de texto libre.
-- Métodos de decisión `choose` (elegir una opción o ninguna), multi-choice (todas las que apliquen), `yes_no`, `verify` (supported / contradicted / not_enough_information), `rank`, `rate` y `estimate` (número con intervalo).
-- Tres estados de salida: DECIDED, ABSTAINED (ninguna opción está respaldada) y DEFERRED (el certificado no cubre la llamada al nivel de riesgo configurado; motivos `below_threshold`, `out_of_distribution` o `no_certified_threshold`).
-- Salida estructurada con `status`, `confidence`, `relevant_context` (fragmentos del contexto ordenados por relevancia), `certificate`, `deferral` y `latency_ms`.
-- Probabilidad de abstención y conjunto de predicción conforme en los métodos de elección, sí/no y verificación.
-- Contexto de entrada flexible: cadena, lista de pasajes, tablas con números y fechas tipados, o estado JSON.
-- Procesamiento por lotes mediante `decide_many` y variantes asíncronas de todos los métodos.
-- Capacidad de actuar como herramienta de agente (`agent-tool`), con despliegue como servidor HTTP o servidor MCP.
-- No dispone de capacidades de generación de texto, código, matemáticas simbólicas, visión ni audio. Es monolingüe en inglés.
+- Clasificación de texto con salida estructurada: selección de una opción entre varias (`choose`), selección múltiple de todas las opciones aplicables, respuesta sí/no (`yes_no`), verificación de afirmaciones contra evidencia (`verify`, con resultados `supported`, `contradicted` o `not_enough_information`), ranking de candidatos y valoración en escala ordenada (`rate`).
+- Probabilidades calibradas por opción, expuestas en `result.probabilities`.
+- Atribución de contexto: devuelve las partes del contexto en las que se ha basado la decisión.
+- Abstención certificada con tres estados (`DECIDED`, `ABSTAINED`, `DEFERRED`) y motivos de diferimiento explícitos (`below_threshold`, `out_of_distribution`, `no_certified_threshold`).
+- Uso como herramienta para agentes: enrutamiento de peticiones, control de llamadas a herramientas y verificación de afirmaciones.
+- Capacidades multilingües: no disponibles; el modelo es exclusivamente inglés.
+- No soporta generación de texto, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutado de peticiones en atención al cliente: el modelo clasifica la intención de un mensaje entrante en categorías como facturación o seguridad. Con un 88,3 % de exactitud en Banking77 y 86,6 % en MASSIVE English, es adecuado para derivar tickets al equipo correcto sin coste de generación.
-- Guardarraíles frente a inyección de prompt: con un 95,7 % de exactitud en la tarea de prompt-injections, puede colocarse delante de un LLM o de un agente para clasificar la entrada como legítima o maliciosa antes de que se ejecute cualquier herramienta.
-- Verificación de afirmaciones contra evidencia: el método `verify` devuelve supported, contradicted o not_enough_information, lo que permite auditar afirmaciones de un modelo generativo contra documentación recuperada y marcar como no verificables las que no estén respaldadas.
-- Control de llamadas a herramientas en agentes: la capa de decisión puede decidir si una llamada concreta está justificada por el estado de la conversación antes de ejecutarla, usando el estado DECIDED, ABSTAINED o DEFERRED para bloquear o escalar.
-- Verificación documental y KYC: el modelo acepta tablas con números y fechas tipados y estados JSON, por lo que puede cotejar los datos declarados por un usuario con los de un documento y devolver un resultado estructurado con las partes del contexto utilizadas.
-- Triaje y clasificación de tickets a escala: AG News con 92,1 % y BoolQ con 84,0 % indican un rendimiento sólido en clasificación de texto corto y preguntas booleanas, útil para etiquetado automático en pipelines de soporte o moderación.
-- Puntuación y priorización: los métodos `rank` y `rate` permiten ordenar candidatos o asignar niveles de una escala definida por el usuario, aprovechable en scoring de leads, priorización de incidencias o evaluación de riesgo.
-- Estimación numérica con intervalo: el método `estimate` devuelve un número dentro de un rango, adecuado para extraer magnitudes de documentos cuando se requiere un intervalo de confianza en lugar de un valor puntual.
-- Servicio de decisiones compartido: con `mimir serve` y `mimir mcp`, varias aplicaciones pueden consultar la misma capa de decisión por HTTP o MCP sin cargar los pesos en cada proceso.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket, la pregunta "¿qué equipo debe gestionarlo?" y las opciones de equipos con sus descripciones, y devuelve el equipo asignado con probabilidad calibrada. Los casos con `DEFERRED` se derivan a revisión humana.
+- Control de llamadas a herramientas en agentes: antes de ejecutar una acción sensible como un reembolso, el agente consulta a MIMIR-1 si la petición cumple la política; el certificado indica si la decisión es segura al nivel de riesgo configurado.
+- Verificación de afirmaciones en pipelines RAG: dado un conjunto de pasajes de evidencia y una afirmación, el modelo devuelve `supported`, `contradicted` o `not_enough_information`, lo que permite bloquear respuestas no respaldadas antes de mostrarlas al usuario.
+- Detección de inyección de prompts: con una exactitud declarada de 0,957 en el conjunto de prompt-injections, puede actuar como guardrail previo a la invocación de un LLM mayor, descartando entradas maliciosas.
+- Clasificación de intenciones en asistentes conversacionales: los resultados de 0,883 en Banking77 y 0,866 en MASSIVE English lo sitúan como clasificador de intención para dominios de banca y asistentes de voz.
+- Categorización de noticias y contenidos: con 0,921 de exactitud en AG News, resulta adecuado para etiquetado automático de artículos en flujos editoriales o de moderación.
+- Preguntas de comprensión booleana: 0,84 en BoolQ permite usarlo para responder preguntas de sí/no sobre documentos, con abstención cuando la evidencia no basta.
+- Ranking de proveedores o candidatos: dada una lista de candidatos y un requisito, devuelve el orden de mejor a peor, útil en procesos de selección o comparación de ofertas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en la `model-index` de la model card. Todos los valores están marcados como no verificados (`verified: false`).
+Resultados declarados por el autor en el model-index de la model card (exactitud de coincidencia exacta, no verificados de forma independiente):
 
-| Tarea | Dataset (split) | Metrica | Valor |
+| Tarea | Conjunto de datos | Metrica | Valor |
 |---|---|---|---|
-| Intención bancaria | Banking77 (test) | Exact-match accuracy | 0,883 |
-| Intención MASSIVE inglés | MASSIVE English (test) | Exact-match accuracy | 0,866 |
-| Decisiones tipadas | typed-decisions (test) | Exact-match accuracy | 0,725 |
-| Inyecciones de prompt | prompt-injections (test) | Exact-match accuracy | 0,957 |
-| Inferencia de lenguaje natural | XNLI English (test) | Exact-match accuracy | 0,828 |
-| Preguntas booleanas | BoolQ (test) | Exact-match accuracy | 0,840 |
-| Clasificación de noticias | AG News (test) | Exact-match accuracy | 0,921 |
+| Banking77 intent | Banking77 test | Exact-match accuracy | 0,883 |
+| MASSIVE English intent | MASSIVE English test | Exact-match accuracy | 0,866 |
+| Typed decisions | typed-decisions test | Exact-match accuracy | 0,725 |
+| Prompt injections | prompt-injections test | Exact-match accuracy | 0,957 |
+| XNLI English | XNLI English test | Exact-match accuracy | 0,828 |
+| BoolQ | BoolQ test | Exact-match accuracy | 0,84 |
+| AG News | AG News test | Exact-match accuracy | 0,921 |
 
-La model card afirma además que, frente a Laya y GLiNER2.5-Decide ejecutados por el propio autor sobre registros idénticos, MIMIR-1 lidera en seis de diez tareas, con las siguientes ventajas: +54,7 puntos en Banking77, +42,3 en MASSIVE English, +36,3 en decisiones tipadas y +27,6 en inyecciones de prompt. No se proporcionan los valores absolutos de los modelos comparados, por lo que solo están disponibles las diferencias declaradas.
+No se han publicado resultados de latencia ni de throughput en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,7 GB en FP32 y 0,84 GB en FP16/BF16 para los 419 millones de parámetros. La cuantización a INT8 reduciría el peso a unos 0,42 GB. Son estimaciones derivadas del recuento de parámetros; la model card no publica cifras oficiales.
-- El repositorio completo ocupa 4,2 GB porque incluye las distintas rutas de carga (ONNX y safetensors), pero solo se descarga lo que se carga efectivamente.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en FP16. No se requieren aceleradores de centro de datos; una RTX 3060, RTX 4090 o similar es más que suficiente, y el modelo cabe holgadamente en GPU de consumo.
-- Motor de CPU: el paquete `mimirai[local]` proporciona un motor de CPU, por lo que el modelo puede ejecutarse sin GPU. `mimirai[local-gpu]` habilita el motor CUDA.
-- Opciones de despliegue: paquete `mimirai` (recomendado, gestiona chunking, lecturas tipadas, evidencia, puerta de distancia y certificado en una sola llamada), `transformers` estándar desde el subdirectorio correspondiente, servidor HTTP mediante `mimir serve` y servidor MCP mediante `mimir mcp`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Requisitos de software: Python 3.11 o superior.
-- Latencia y throughput: no disponibles. El resultado de cada llamada incluye un campo `latency_ms`, pero la model card no publica valores de referencia.
+- VRAM estimada: no disponible de forma explícita; con 419 millones de parámetros en precisión completa (fp32) los pesos ocupan aproximadamente 1,7 GB, y alrededor de 0,85 GB en fp16. El repositorio ocupa 4,2 GB, lo que incluye los pesos en safetensors y ONNX.
+- GPU recomendadas: no especificadas por el autor; por tamaño, el modelo cabe holgadamente en cualquier GPU de consumo moderna (RTX 3060 en adelante) y en GPUs de datacenter como A100 o H100 sin necesidad de paralelismo.
+- Cabe en GPU de consumo: sí, con amplio margen, incluso en modelos con 8 GB de VRAM.
+- Opciones de despliegue: el paquete oficial `mimir-decisions` ofrece motores de CPU (`mimir-decisions[local]`) y CUDA (`mimir-decisions[local-gpu]`), además de un cliente HTTP para despliegue remoto. Los pesos en ONNX permiten inferencia con ONNX Runtime. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MIMIR-1 (Mythologic) | 419 M | No disponible | Referencia: lidera en 6 de 10 tareas según el autor | mythologic-community-license | Hugging Face, paquete `mimirai`, ONNX, transformers |
-| Laya | No disponible | No disponible | Por detrás de MIMIR-1 en las tareas con diferencia declarada | No disponible | No disponible |
-| GLiNER2.5-Decide | No disponible | No disponible | Por detrás de MIMIR-1 en las tareas con diferencia declarada | No disponible | No disponible |
+| MIMIR-1 | 419 M | No disponible | Clasificador de decisión con abstención certificada | MIMIR Model License (gratuita bajo umbral de ingresos) | Hugging Face, PyPI |
+| ModernBERT-Large-Instruct (base) | 395 M | No disponible en la información | Encoder generativo-instructivo | Apache-2.0 | Hugging Face |
+| LLM generativos con salida estructurada | Miles de millones | Amplio | Generación de texto con JSON forzado | Variables | Hugging Face, APIs |
 
-La model card solo menciona Laya y GLiNER2.5-Decide como comparadores y únicamente aporta las diferencias de puntos en cuatro tareas, sin valores absolutos ni detalles de arquitectura, tamaño, contexto o licencia de esos modelos. No se dispone de información suficiente para una comparativa más detallada con alternativas de la misma categoría.
+La comparación con LLM generativos es pertinente porque es la alternativa habitual para decisiones estructuradas: MIMIR-1 ofrece menor huella, salida determinista y certificado de abstención, a cambio de no poder generar texto ni razonar de forma abierta. No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe en inglés: no soporta castellano ni otros idiomas, por lo que no es adecuado para pipelines multilingües sin un paso de traducción previo.
-- No genera texto: no puede redactar respuestas, resúmenes, código ni razonamiento en lenguaje natural. Solo decide entre opciones predefinidas o devuelve valores tipados.
-- Sesgos: no se documentan análisis de sesgo en la información disponible. Al estar entrenado sobre datasets en inglés (Banking77, MASSIVE, XNLI, BoolQ, AG News, entre otros), es previsible que herede los sesgos de dominio y registro de esas fuentes.
-- Riesgo de alucinación: el diseño no generativo elimina la alucinación de texto libre, pero no la decisión incorrecta. El modelo puede elegir una opción errónea con alta confianza; el mecanismo de abstención y los conjuntos de predicción conformes mitigan este riesgo, no lo anulan.
-- Cobertura del certificado: las salidas DEFERRED con motivo `no_certified_threshold` indican que no existe un umbral certificado para esa entrada, lo que puede ocurrir con frecuencia en dominios alejados de los datos de calibración.
-- Datos no verificados: los siete resultados de benchmark están marcados como `verified: false`, es decir, son declaraciones del autor y no han sido reproducidos de forma independiente.
-- Restricciones de licencia: el modelo usa la `mythologic-community-license`, una licencia personalizada distinta de las licencias abiertas habituales. Es imprescindible revisar el fichero `LICENSE` del repositorio antes de un uso comercial; la información proporcionada no detalla los términos.
-- Longitud de contexto no especificada: la model card no declara la ventana máxima soportada, lo que dificulta dimensionar despliegues con documentos largos.
-- Madurez: el repositorio registra 0 descargas y 0 likes, y el paquete `mimirai` se presenta como recién lanzado. La adopción en producción es todavía incipiente.
-- Dependencia de un runtime propio: el uso recomendado pasa por el paquete `mimirai`, lo que introduce una dependencia adicional frente a cargar el modelo con `transformers`.
+- El modelo solo procesa inglés; cualquier registro en otro idioma queda fuera de su alcance declarado.
+- No genera texto: no puede emplearse para resúmenes, redacción ni diálogo libre.
+- Los umbrales certificados dependen de la distribución de calibración; entradas fuera de esa distribución se marcan como `out_of_distribution`, pero la cobertura real en producción puede diferir de la declarada si los datos cambian.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`).
+- `ABSTAINED` no debe interpretarse como un voto negativo contra una opción: indica que ninguna de las opciones listadas está respaldada, y debe enrutarse a revisión humana.
+- No debe usarse como único revisor de una decisión cuyas opciones sean incorrectas; el modelo evalúa opciones, no su validez.
+- La licencia MIMIR Model License es gratuita para particulares y organizaciones con ingresos brutos anuales inferiores a 1.000.000 USD, incluido uso comercial; por encima de ese umbral se requiere licencia adicional. La evaluación es gratuita para todos. El SDK se distribuye bajo Apache-2.0.
+- No se han publicado datos sobre sesgos, composición del dataset de entrenamiento ni tasas de error por subgrupo, lo que dificulta una evaluación de equidad previa a producción.
+- Requiere Python 3.11 o superior.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mythologic/MIMIR-1
+- Paquete en PyPI: https://pypi.org/project/mimir-decisions/
+- Código y documentación: https://github.com/abderahmane-ai/mimir
+- Licencia: https://huggingface.co/Mythologic/MIMIR-1/blob/main/LICENSE
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-Large-Instruct
-- Licencia: fichero `LICENSE` dentro del repositorio de Hugging Face (https://huggingface.co/Mythologic/MIMIR-1/blob/main/LICENSE)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

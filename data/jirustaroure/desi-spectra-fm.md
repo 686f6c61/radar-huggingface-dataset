@@ -2,88 +2,104 @@
 
 ## Resumen
 
-DESI Spectra Foundation Model (26M) es un modelo de aprendizaje autosupervisado desarrollado por jirustaroure, diseñado específicamente para el análisis de espectros astronómicos del instrumento DESI (Dark Energy Spectroscopic Instrument). Se trata de un transformer encoder-only de aproximadamente 26 millones de parámetros, entrenado con masked-token prediction sobre espectros de DESI EDR/SV3 procedentes del dataset Multimodal Universe. Su objetivo principal es aprender representaciones ricas de espectros que permitan estimar el corrimiento al rojo (redshift) de forma conjunta con la reconstrucción del espectro enmascarado, superando las limitaciones de la versión anterior (AION-1) en el manejo del redshift.
+DESI Spectra FM es un transformer encoder-only de aproximadamente 26 millones de parámetros, desarrollado por el usuario independiente jirustaroure, diseñado para estimar el corrimiento al rojo (redshift) fotométrico y espectroscópico a partir de espectros ópticos de galaxias y cuásares del cartílago DESI (Dark Energy Spectroscopic Instrument). El modelo se entrena con predicción de tokens enmascarados sobre los datos EDR/SV3 distribuidos a través del proyecto Multimodal Universe, e incorpora de forma conjunta una cabeza supervisada de regresión/clasificación de redshift, de modo que el aprendizaje supervisado forma parte de la representación desde el inicio y no como una etapa posterior.
 
-El modelo es relevante porque aborda un problema clave en astrofísica: la estimación precisa del redshift a partir de datos espectroscópicos, una tarea tradicionalmente resuelta con pipelines complejos y costosos. Al ser un modelo fundacional, puede adaptarse a diferentes instrumentos y longitudes de onda, ya que interpola las entradas a una rejilla logarítmica interna de 3600–9800 Å. La versión actual (v2.1) es un fine-tune del encoder v1 con una cabeza de clasificación sobre 100 bins de log(1+z), que mejora significativamente la precisión y reduce los outliers catastróficos. Aunque se trata de un proyecto de curso y no está pensado para producción científica, demuestra el potencial de los modelos fundacionales en astronomía.
+La versión actual del checkpoint, v2.1, no es un modelo entrenado desde cero, sino un ajuste fino del encoder v1 con una nueva cabeza de clasificación sobre 100 bins de log(1+z), pesos de clase estimados a partir de 80.000 etiquetas reales y una ponderación 1:1 entre la pérdida de reconstrucción y la de clasificación. Sobre un conjunto histórico de 2.000 objetos con etiqueta válida, el modelo reduce los valores atípicos catastróficos del 22,6 % al 14,95 % y la dispersión NMAD de 0,083 a 0,030 en comparación con la versión v1.
+
+El interés del modelo reside en su enfoque multitarea y en su tamaño reducido, que lo hace viable en hardware modesto, así como en la documentación explícita de sus limitaciones metodológicas. No obstante, sus propias métricas proceden de una validación histórica no independiente, por lo que cualquier uso científico requiere validación externa antes de extraer conclusiones.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (8 capas, d_model=512, 8 cabezas) |
-| Parametros totales | ~26 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada de espectro de 7081 píxeles en rejilla log-λ) |
-| Tipos de cuantizacion | No disponible (solo pesos en PyTorch) |
-| Idiomas soportados | No disponible (modelo para datos espectroscópicos, no texto) |
+| Arquitectura | Transformer encoder-only (8 capas, d_model=512, 8 cabezas) con predicción de tokens enmascarados y cabeza de clasificación de redshift |
+| Parámetros totales | ~26 millones |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 7.081 píxeles espectrales (rango 3.600–9.800 Å); no disponible como longitud de contexto de tokens |
+| Tipos de cuantización | no disponible (pesos en PyTorch, sin versiones GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | no disponible (modelo de dominio científico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint PyTorch (state_dict) en `checkpoint_last.pt`, con `config.json` |
+| Formato de pesos | PyTorch (`checkpoint_last.pt`, state_dict) y `config.json`; no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-only con 8 capas, dimensión de modelo 512 y 8 cabezas de atención, totalizando ~26M de parámetros. Se entrena con masked-token prediction sobre espectros DESI EDR/SV3: se enmascaran tokens (píxeles) del espectro y el modelo debe reconstruirlos. La innovación principal es que el token de redshift se enmascara siempre y una cabeza de predicción se entrena conjuntamente con la reconstrucción, de modo que el redshift entra en el espacio de representación desde el principio. Esto corrige el diseño de AION-1, donde el redshift se manejaba de forma separada.
+El modelo es un transformer encoder-only de 8 capas con dimensión de modelo 512 y 8 cabezas de atención, entrenado con predicción de tokens enmascarados sobre espectros DESI EDR/SV3 procedentes del dataset Multimodal Universe. La innovación principal es que el token de redshift se enmascara siempre y una cabeza de predicción se entrena de forma conjunta con la reconstrucción espectral, de manera que la señal supervisada de redshift condiciona la representación latente desde las primeras etapas del entrenamiento.
 
-El checkpoint actual (v2.1) es un fine-tune del encoder v1, no un modelo entrenado desde cero. Añade una cabeza de clasificación sobre 100 bins de log(1+z) con cross-entropy normalizada por log(n_bins), pesos de clase sqrt-inverse estimados a partir de las 80k etiquetas reales de entrenamiento, y una ponderación 1:1 con la pérdida de reconstrucción. El split de entrenamiento/validación es sin fugas: se usan 80.000 espectros para entrenar y 2.000 para validación held-out. El entrenamiento se realizó en un portátil con Apple MPS, lo que limita la escala pero demuestra la eficiencia del diseño.
+La versión v2.1 es un ajuste fino del encoder v1 con una nueva cabeza de clasificación sobre 100 bins de log(1+z). La función de pérdida combina entropía cruzada normalizada por log(n_bins), con pesos de clase calculados mediante la inversa de la raíz cuadrada de las frecuencias estimadas a partir de 80.000 etiquetas de entrenamiento, y una ponderación 1:1 con la pérdida de reconstrucción. La predicción oficial de redshift es `z_pred_map`, el argmax de la posterior, mientras que `z_pred` (expm1 de la esperanza de log(1+z)) se mantiene por compatibilidad hacia atrás. El checkpoint incluye además un índice FAISS de 15.000 espectros de entrenamiento y ficheros de métricas por paso.
 
 ## Capacidades
 
-- Estimación de redshift a partir de espectros: predicción oficial mediante `z_pred_map` (posterior argmax) y alternativa `z_pred` (posterior expectation) por compatibilidad.
-- Reconstrucción de espectros enmascarados: el modelo puede reconstruir partes del espectro que se ocultan, útil para completar datos incompletos.
-- Generación de embeddings semánticos: a través de `embed_spectrum()` se obtienen representaciones vectoriales que alimentan un índice FAISS (cosine) de 15.000 espectros de entrenamiento.
-- Búsqueda de espectros similares: la herramienta `find_similar_spectra` permite localizar espectros análogos en el catálogo mediante similitud coseno de embeddings.
-- Interoperabilidad entre instrumentos: acepta espectros de cualquier instrumento, interpolando las entradas a la rejilla log-λ interna (3600–9800 Å, 7081 píxeles) y usando embedding posicional sinusoidal de log(λ) físico, no del índice de token.
-- Salida de confianza: proporciona `z_confidence`, una medida de concentración de la posterior en [0,1], para filtrar predicciones poco fiables.
+- Estimación de redshift a partir de espectros ópticos, con salida puntual (`z_pred_map`) y una medida de concentración de la posterior (`z_confidence`).
+- Reconstrucción espectral sobre la rejilla de longitud de onda de entrada, útil para evaluar la coherencia del modelo con la señal observada.
+- Remuestreo de otras rejillas de longitud de onda en angstroms al rango 3.600–9.800 Å (7.081 píxeles).
+- Clasificación implícita en 100 bins de log(1+z) con z_max configurado en 6 (centro del último bin ≈ 5,93).
+- Recuperación por similitud coseno sobre un índice FAISS de 15.000 espectros de entrenamiento.
+- No dispone de soporte documentado de tool calling, function calling, razonamiento multi-paso, capacidades multimodales ni generación de texto libre.
 
 ## Casos de uso
 
-- Estimación rápida de redshift en surveys astronómicos: el modelo puede procesar espectros de forma autónoma para obtener una primera estimación de z, útil en pipelines de clasificación previa o para priorizar observaciones de seguimiento. Su baja latencia (26M de parámetros) permite ejecutarlo en CPU o GPU modesta.
-- Análisis de espectros de baja relación señal-ruido: aunque tiene limitaciones en este régimen, la métrica de confianza (`z_confidence`) permite filtrar automáticamente las predicciones poco fiables, evitando errores en catálogos.
-- Búsqueda de espectros análogos en grandes catálogos: con el índice FAISS incluido, se pueden identificar espectros similares a uno de interés, facilitando estudios de poblaciones de objetos astronómicos (galaxias, cuásares, etc.).
-- Reconstrucción de regiones espectrales con datos faltantes: la capacidad de reconstrucción del modelo puede aplicarse para rellenar huecos en espectros observados, por ejemplo, por fallos en el detector o absorción atmosférica.
-- Educación y divulgación en astrofísica: al ser un proyecto de código abierto con demo interactiva, permite a estudiantes y aficionados experimentar con análisis espectral real sin necesidad de infraestructura compleja.
-- Prototipado de herramientas de análisis espectral: los embeddings generados pueden usarse como características de entrada para otros modelos de clasificación (tipos de galaxias, actividad nuclear, etc.) o para visualización en espacios de baja dimensión (t-SNE, UMAP).
+- Estimación de redshift en pipelines de catálogo: el modelo recibe un espectro y devuelve `z_pred_map` junto con `z_confidence`, lo que permite filtrar objetos de baja concentración posterior antes de incorporarlos a un catálogo científico.
+- Triaje de observaciones con cobertura parcial: al aceptar rejillas de longitud de onda remuestreadas, puede aplicarse a espectros con cobertura incompleta dentro del rango 3.600–9.800 Å, aunque el propio autor advierte que no se ha establecido la precisión fuera de DESI.
+- Control de calidad de reducciones espectroscópicas: la reconstrucción en la rejilla de entrada permite comparar la señal reconstruida con la observada y detectar espectros anómalos o mal calibrados.
+- Búsqueda de objetos similares: el índice FAISS incluido permite recuperar espectros de entrenamiento próximos en el espacio latente para inspección manual o para construir conjuntos de validación por similitud.
+- Prototipado en astrofísica con recursos limitados: con 26 millones de parámetros y un checkpoint de ~0,1 GB, el modelo puede ejecutarse en una GPU de consumo para experimentos exploratorios antes de invertir en modelos mayores.
+- Docencia y reproducción metodológica: la documentación de decisiones, hashes y métricas por paso facilita reproducir el flujo completo de ajuste fino y evaluar el efecto de la cabeza de clasificación frente a la regresión escalar.
+- Filtro previo en estudios de estructura a gran escala: la reducción de atípicos catastróficos en el rango z ∈ [1,5, 2,5) (del 82,7 % al 23,5 %) lo hace útil como primera pasada, siempre con validación independiente posterior.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de validación sobre el split held-out de 2.000 espectros (los que siguen a los 80.000 de entrenamiento, nunca vistos). Se comparan la versión v1 (50k, head de regresión) y la v2.1 (fine-tune con clasificación en 100 bins), usando `z_pred_map` para v2.1:
+Los resultados proceden de una validación histórica sobre 2.000 objetos DESI EDR/SV3 con etiqueta válida, excluidos del ajuste fino de v2.1 pero con evidencia de exposición previa durante el entrenamiento de v1. No constituyen un test independiente.
 
-| Metrica | v1 (50k, regresión) | v2.1 (fine-tune, clasificación 100 bins) |
+| Métrica | v1 (50k, cabeza de regresión) | v2.1 (fine-tune, clasificación de 100 bins) |
 |---|---|---|
-| Outliers catastróficos η₀.₁₅ | 22.6 % | 14.95 % |
-| σ_NMAD | 0.083 | 0.030 |
-| MAE_norm ⟨\|Δz\|/(1+z)⟩ | 0.107 | 0.096 |
-| η₀.₁₅ en z ∈ [1.5, 2.5) | 82.7 % | 23.5 % |
-| Techo de predicción (max z_pred) | 2.00 | 3.52 |
-| RMSE de reconstrucción (masked, espacio arcsinh) | 0.819 | 0.817 |
+| Atípicos catastróficos η₀.₁₅ | 22,6 % | 14,95 % |
+| σ_NMAD | 0,083 | 0,030 |
+| MAE normalizado ⟨\|Δz\|/(1+z)⟩ | 0,107 | 0,096 |
+| η₀.₁₅ en z ∈ [1,5, 2,5) | 82,7 % | 23,5 % |
+| Predicción máxima observada (z_max configurado = 6) | 2,00 | 3,52 |
+| RMSE de reconstrucción (enmascarada, espacio arcsinh) | 0,819 | 0,817 |
 
-No se han publicado comparaciones con otros modelos de estimación de redshift en la información disponible.
+En el lote 3 se midieron 240/2.000 atípicos (12,00 %) con espectros completos y contrato de entrada v2, un diagnóstico histórico sobre una población no independiente. El umbral de confianza ≥ 0,5 conserva 1.175/2.000 objetos con 9 atípicos (cobertura del 58,75 %, error del 0,77 %, AUROC 0,9038) sobre el mismo conjunto no independiente. En reconstrucción, sobre 50 ejemplos almacenados, el transformer obtuvo 0,81849 frente a 0,81688 de una media móvil de 301 píxeles en la banda visible, sin que ello permita afirmar equivalencia ni superioridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un modelo de 26M de parámetros, la huella de memoria es muy baja. En FP32, los pesos ocupan ~104 MB; en FP16, ~52 MB. Cabe en cualquier GPU moderna (incluso integradas) y en CPU.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente. Una RTX 3060, RTX 4090 o incluso una Apple Silicon con MPS pueden ejecutarlo sin problemas.
-- Compatibilidad con GPU de consumo: sí, totalmente. También funciona en CPU, aunque la latencia será mayor.
-- Opciones de despliegue: al ser un modelo PyTorch estándar, puede servirse con FastAPI (la API REST ya está publicada), o integrarse en pipelines con Hugging Face Inference Endpoints. No es adecuado para vLLM o llama.cpp, ya que es un encoder, no un decoder generativo.
-- Latencia y throughput estimados: no se proporcionan datos oficiales. Dado el tamaño, en una GPU moderna la inferencia sobre un espectro debería completarse en milisegundos; en CPU, en decenas de milisegundos.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa para los ~26 millones de parámetros, más el espacio de activaciones para espectros de 7.081 píxeles; cabe holgadamente en cualquier GPU con 4 GB o más.
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4090) es suficiente; A100 o H100 no aportan ventaja relevante por el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en todas las GPU con al menos 4 GB de VRAM; también es viable en CPU para inferencia puntual.
+- Opciones de despliegue: el paquete `desi-fm` se instala desde el tag v0.3.0 del repositorio de GitHub (no está en PyPI) y utiliza `huggingface_hub` para descargar el checkpoint. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo de texto.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo se inspira en AION-1, pero no se ofrecen datos de comparación con otros sistemas de estimación de redshift (por ejemplo, pipelines clásicos como Redrock o modelos basados en redes neuronales como regresión directa). Por tanto, la comparativa no está disponible.
+| Modelo | Parámetros | Contexto / entrada | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DESI Spectra FM v2.1 | ~26 M | 7.081 píxeles (3.600–9.800 Å) | η₀.₁₅ 14,95 %; σ_NMAD 0,030 (validación no independiente) | MIT | Hugging Face + GitHub + demo en Spaces |
+| CNN de referencia del autor (lote 4B) | no disponible | espectros completos | 9,29 % de atípicos en un lote distinto, no comparable con v2.1 | no disponible | no disponible |
+| Baseline estratificado de 150 casos | no disponible | espectros completos | 11 errores (7,33 %) | no disponible | no disponible |
+
+No se dispone de información sobre otros modelos comparables de estimación de redshift en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo para producción científica: el autor lo califica explícitamente como un proyecto de curso, y el pipeline DESI oficial es aproximadamente tres órdenes de magnitud más preciso en la estimación de z.
-- Outliers catastróficos persistentes: alrededor del 15% de los espectros held-out siguen produciendo errores grandes, dominados por espectros de baja relación señal-ruido y degeneraciones en la identificación de líneas espectrales.
-- Predicciones no restringidas para z > 3.5: hay pocos ejemplos de entrenamiento en ese rango, por lo que las estimaciones en ese régimen no son fiables.
-- Sesgos en el entrenamiento: el modelo se entrenó con 80.000 espectros de DESI EDR/SV3, que pueden no representar toda la diversidad de objetos astronómicos (por ejemplo, cuásares de alto redshift o galaxias extremas).
-- Dependencia de la rejilla de longitudes de onda: aunque acepta espectros de cualquier instrumento, la interpolación a la rejilla interna puede perder información si el rango espectral original es muy diferente.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías de precisión ni soporte. El usuario debe validar las predicciones con herramientas estándar antes de cualquier uso científico.
-- Riesgo de alucinación: al ser un modelo de reconstrucción, puede generar patrones espectrales plausibles pero incorrectos en regiones enmascaradas, especialmente en espectros con baja señal.
+- La validación es histórica y no independiente: los 2.000 objetos se excluyeron del ajuste fino de v2.1, pero hay evidencia de exposición previa durante el entrenamiento de v1, y además sirvieron para la selección de checkpoint.
+- Los múltiples cambios introducidos entre v1 y v2.1 impiden atribuir la mejora únicamente a la cabeza de clasificación.
+- El uso científico requiere validación independiente antes de publicar resultados.
+- El máximo observado de z ≈ 3,52 no es el techo configurado (z_max = 6, centro del último bin ≈ 5,93); el comportamiento por encima de 3,52 no está caracterizado.
+- `z_confidence` es una concentración de la posterior (1 − H(p)/log(100)), no una probabilidad calibrada; el umbral de 0,5 no constituye una política de servicio validada.
+- El 12 % de atípicos del lote 3 es un diagnóstico histórico sobre una población no independiente y no debe compararse con el 9,29 % del CNN en un lote distinto.
+- La reconstrucción tiene un RMSE de ~0,82 y no se ha demostrado superioridad frente a una media móvil simple; no se sostiene ninguna afirmación de denoising físico.
+- El remuestreo a la rejilla 3.600–9.800 Å no garantiza precisión fuera de DESI ni con cobertura parcial.
+- Licencia MIT: permite uso comercial, pero sin garantías; el autor no ofrece ningún respaldo científico.
+- No hay información sobre sesgos poblacionales, composición detallada del dataset ni distribución de clases más allá de los pesos estimados.
+- El repositorio tiene 30 descargas y ningún "like", por lo que la comunidad de validación es prácticamente inexistente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jirustaroure/desi-spectra-fm
-- Demo interactiva (HF Space): https://huggingface.co/spaces/jirustaroure/desi-spectra-fm-demo
-- API REST (FastAPI + Swagger): https://jirustaroure-desi-fm-api.hf.space/api/docs
-- Repositorio GitHub (código, tests, CI y notebook de evaluación): https://github.com/Julian0444/desi-spectra-fm
-- Herramienta spectra-copilot (búsqueda semántica con FAISS): https://github.com/Julian0444/spectra-copilot#semantic-search-embeddings--faiss
+- Demo en Spaces: https://huggingface.co/spaces/jirustaroure/desi-spectra-fm-demo
+- Repositorio GitHub (tag v0.3.0): https://github.com/Julian0444/desi-spectra-fm/tree/v0.3.0
+- Documentación de evaluación: https://github.com/Julian0444/desi-spectra-fm/blob/v0.3.0/docs/EVALUATION.md
+- Evidencia histórica: https://github.com/Julian0444/desi-spectra-fm/blob/v0.3.0/docs/HISTORICAL_EVIDENCE.md
+- Resultados del lote 3: https://github.com/Julian0444/desi-spectra-fm/blob/v0.3.0/docs/BATCH_3_RESULTS.md
+- Notebook de evaluación: https://github.com/Julian0444/desi-spectra-fm/blob/main/notebooks/evaluation.ipynb
+- Dataset Multimodal Universe: https://github.com/MultimodalUniverse/MultimodalUniverse

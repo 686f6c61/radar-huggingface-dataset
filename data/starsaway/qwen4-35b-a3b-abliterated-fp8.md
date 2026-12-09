@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-FP8 es un checkpoint derivado de Qwen4-35B-A3B, el modelo multimodal MoE desarrollado por el equipo Qwen de Alibaba. Esta versión, publicada por el usuario starsaway, aplica una técnica de "abliteration" (eliminación de la dirección de rechazo mediante proyección ortogonal de rango 2) sobre los pesos del modelo base y los empaqueta en formato FP8 nativo de Hugging Face con cuantización por bloques de 128×128. El resultado es un modelo sin los mecanismos de alineación y rechazo del original, orientado a investigación en interpretabilidad mecanicista, red-teaming local y flujos creativos sin censura.
+Qwen4-35B-A3B-abliterated-FP8 es una variante "abliterated" (sin comportamiento de rechazo) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario starsaway. El checkpoint parte de los pesos oficiales en BF16 y FP8 del modelo base y aplica una proyección ortogonal de rango 2 sobre el subespacio de rechazo en las capas L8–L33, fusionada directamente en los pesos de escritura del residual stream. El resultado es un modelo que conserva la arquitectura original pero elimina los guardarraíles de alineación, orientado a investigación de interpretabilidad, red-teaming y flujos creativos sin censura.
 
-El modelo conserva la arquitectura completa del original: un transformer híbrido con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, atención lineal Gated DeltaNet, atención dispersa QSA, Hyper-Connections, torre de visión de 27 bloques ViT, embedding PLE de n-gramas de 20,5B y cabeza MTP para decodificación especulativa. La ventana de contexto alcanza los 262.144 tokens. El checkpoint es isomorfo en formas y dtypes con Qwen4-35B-A3B-FP8, por lo que funciona directamente en SGLang y vLLM, incluyendo decodificación especulativa DFlash2 con block_size=8.
+La arquitectura es un transformer MoE híbrido con atención lineal Gated DeltaNet (GDN), indexadores de atención dispersa QSA, Hyper-Connections, una torre de visión de 27 bloques ViT y una cabeza MTP para decodificación especulativa. El repositorio declara 56.823.261.843 parámetros totales en safetensors (el nombre comercial "35B-A3B" sugiere 35B totales y 3B activos por token, aunque el dato de parámetros activos no se detalla en la información disponible). El contexto nativo es de 262.144 tokens según los comandos de despliegue.
 
-La relevancia de esta ficha radica en que documenta un caso de modificación de pesos con auditoría matemática explícita (autovalores verificados en 6.708 matrices escritoras) y en que plantea consideraciones de seguridad importantes: al eliminar los guardarraíles de alineación, el modelo puede generar contenido sensible o dañino, y su despliegue en servicios públicos exige moderación externa.
+La relevancia de este checkpoint es de ingeniería: hasta ahora la abliteración de Qwen4-35B-A3B solo existía en GGUF y Strata, formatos incompatibles con motores de serving de alto rendimiento como SGLang y vLLM. Esta versión ofrece pesos safetensors nativos con FP8 block-scaled 128×128, auditoría de autovalores sobre 6.708 matrices modificadas y compatibilidad total con decodificación especulativa DFlash2 y MTP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con atención lineal Gated DeltaNet, atención dispersa QSA, Hyper-Connections y torre de visión ViT |
-| Parametros totales | 35B (aproximado, según nomenclatura del modelo) |
-| Parametros activos | 3B (aproximado, según nomenclatura del modelo) |
+| Arquitectura | Transformer MoE híbrido con Gated DeltaNet (atención lineal), atención dispersa QSA, Hyper-Connections, torre de visión ViT (27 bloques) y cabeza MTP |
+| Parametros totales | 56.823.261.843 (según safetensors) |
+| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | FP8 (F8_E4M3) con escalas por bloques de 128×128 en expertos enrutados; BF16 en embeddings, lm_head, atención, shared expert, routers, indexadores QSA, Hyper-Connections y normas; FP8 estándar en embedding PLE |
+| Tipos de cuantizacion | FP8 (F8_E4M3) block-scaled 128×128 en expertos MoE enrutados; BF16 en embeddings, lm_head, atención, shared expert, routers, QSA, Hyper-Connections y normas; PLE n-gram embedding en FP8 estándar |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos enrutados por capa más un shared expert, distribuidos en 40 capas (L0–L39) más una cabeza MTP. Incorpora atención lineal Gated DeltaNet en las capas que el autor denomina GDN, atención dispersa QSA con indexadores dedicados, Hyper-Connections y una torre de visión de 27 bloques ViT con merger para entradas de imagen y vídeo. El embedding PLE de n-gramas (10M × 2048) se sitúa en la capa 2 y se mantiene idéntico al checkpoint oficial FP8.
+El modelo hereda la arquitectura de Qwen4-35B-A3B: un transformer MoE con 40 capas (L0–L39), 256 expertos enrutados por capa más un shared expert, atención lineal Gated DeltaNet en las capas que la usan, indexadores de atención dispersa QSA y Hyper-Connections. Incorpora una torre de visión de 27 bloques ViT con merger para entradas de imagen y vídeo, un embedding PLE n-gram de 10M × 2048 en la capa 2, y una cabeza MTP de una capa para decodificación especulativa. Los pesos de expertos MoE enrutados se cuantizan a FP8 F8_E4M3 con escalas F32 en bloques de 128×128.
 
-El proceso de abliteración aplicado por starsaway consiste en una proyección ortogonal de rango 2 sobre el subespacio residual, con dos modos (off y high) y coeficientes α_off = 1,75 y α_high = 1,50, apuntando a autovalores objetivo de [-0,75, -0,50]. La fusión se realiza en FP32 sobre 26 capas (L8–L33) y afecta a 6.708 matrices escritoras: 52 escritoras densas en BF16 (linear_attn.out_proj, self_attn.o_proj, mlp.shared_expert.down_proj) y 6.656 matrices down_proj de expertos enrutados en FP8. El autor reporta una auditoría de autovalores con desviación máxima de proyección FP8 de 7,03 × 10⁻⁴ y una permutación inversa exacta de cabezas GDN ((2, 16, 128) → (16, 2, 128)) para corregir la transposición que llama.cpp aplica respecto al layout de Hugging Face. Los expertos MoE enrutados se cuantizaron desde BF16 mediante GPTQ con calibración Hessiana y KLD, con una reducción del -5,53 % en divergencia KL de vocabulario completo y del -11,94 % en KL de código frente a round-to-nearest FP8 sobre la base no abliterada.
+El proceso de abliteración aplica una proyección ortogonal de rango 2 sobre el subespacio de rechazo en las capas L8–L33, con dos modos (no-thinking con alpha_off = 1.75 y thinking con alpha_high = 1.50), apuntando a autovalores objetivo de [-0.75, -0.50]. Se modifican 6.708 matrices escritoras: 52 densas en BF16 (linear_attn.out_proj, self_attn.o_proj, mlp.shared_expert.down_proj) y 6.656 matrices down_proj de expertos enrutados (26 capas × 256 expertos). La fusión se hace en FP32 antes de recuantizar, con auditoría de autovalores que reporta desviaciones máximas de 7,03 × 10⁻⁴. Los expertos MoE provienen de una cuantización GPTQ con calibración Hessian, que según el autor reduce la divergencia KL de vocabulario completo un 5,53 % y la de código un 11,94 % frente a round-to-nearest FP8. No se detallan datos de entrenamiento originales (número de tokens, composición del dataset, RLHF/DPO) en la información disponible.
 
 ## Capacidades
 
-- Generación de texto multimodal: acepta entradas de imagen y vídeo además de texto (pipeline image-text-to-text).
-- Razonamiento y matemáticas: hereda las capacidades del Qwen4-35B-A3B base, aunque no se detallan evaluaciones específicas en la información disponible.
-- Generación de código: el autor reporta métricas de divergencia KL específicas de código en la calibración GPTQ, lo que indica soporte para cargas de trabajo de programación.
-- Tool calling y function calling: no se documenta explícitamente en la model card; no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente; no disponible.
-- Capacidades multilingües: no disponibles (los idiomas no se listan).
-- Decodificación especulativa: compatible con DFlash2 (block_size=8) y con la cabeza MTP integrada (algoritmo NEXTN en SGLang).
-- Modo "uncensored": el comportamiento de rechazo se ha eliminado mediante abliteración, por lo que el modelo no aplica guardarraíles de alineación.
-- Contexto largo: ventana de 262.144 tokens soportada en SGLang y vLLM.
+- Generación de texto multimodal: acepta entradas de imagen, vídeo y texto (pipeline image-text-to-text).
+- Razonamiento y matemáticas: hereda las capacidades del Qwen4-35B-A3B base, incluyendo modo thinking (etiquetas think) según la receta de abliteración dual-mode.
+- Generación de código: el autor reporta métricas de divergencia KL específicas para código en la calibración GPTQ.
+- Tool calling / function calling: no confirmado explícitamente en la información disponible, aunque es esperable en la familia Qwen4.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente.
+- Capacidades multilingües: no disponible.
+- Decodificación especulativa: compatible con DFlash2 (block_size=8) y MTP integrado (NEXTN).
+- Sin guardarraíles de rechazo: el comportamiento de negativa ha sido eliminado mediante abliteración.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: el checkpoint permite estudiar la dirección de rechazo y su representación en el espacio residual, ya que el autor documenta los autovalores y las matrices modificadas, lo que facilita análisis reproducibles de subspaces de seguridad.
-- Red-teaming local y auditorías de alineación: al carecer de guardarraíles, sirve para generar prompts adversarios y evaluar la robustez de clasificadores de moderación externos en pipelines de seguridad.
-- Flujos creativos sin censura: escritura de ficción, guiones o contenido narrativo donde el modelo base rechazaría ciertas temáticas, con la advertencia de que el despliegue público requiere moderación externa.
-- Servicio de inferencia de alto rendimiento: con SGLang o vLLM, usando tensor parallelism de 2 GPUs y decodificación especulativa DFlash2 o MTP, adecuado para entornos que ya operan Qwen4-35B-A3B-FP8 y quieren sustituir el checkpoint sin cambiar la infraestructura.
-- Procesamiento de documentos largos con imagen: gracias a los 262.144 tokens de contexto y a la torre de visión intacta, puede emplearse en análisis de informes escaneados, tablas e infografías en un solo pase.
-- Evaluación comparativa de técnicas de abliteración: permite contrastar la variante rank-2 dual-mode de SC117 frente a otras aproximaciones (por ejemplo, LoRA de rango 1) midiendo deriva de autovalores y calidad downstream.
-- Investigación sobre cuantización FP8 en MoE: el checkpoint sirve como referencia para estudiar el impacto de GPTQ con calibración KLD en expertos enrutados frente a round-to-nearest, con métricas de KL reportadas por el autor.
+- Investigación de interpretabilidad mecanicista: el checkpoint permite estudiar cómo se representa la dirección de rechazo en el espacio residual, comparando las capas L8–L33 abliteradas con el modelo base original.
+- Red-teaming y evaluación de seguridad: sirve como modelo "suelto" para probar la robustez de clasificadores de moderación externos y pipelines de filtrado en producción.
+- Serving de alto rendimiento con SGLang o vLLM: el formato safetensors FP8 nativo permite desplegar en motores GPU con tensor parallelism (tp-size 2) sin conversiones intermedias.
+- Generación creativa sin restricciones: escritura de ficción, guiones o contenido adulto legítimo donde los rechazos del modelo alineado resultan limitantes, con moderación externa obligatoria.
+- Procesamiento multimodal a gran escala: la torre de visión intacta y el contexto de 262.144 tokens permiten analizar documentos extensos con imágenes en pipelines batch.
+- Aceleración con decodificación especulativa: integración con DFlash2 o MTP para reducir latencia en inferencia interactiva sobre GPU, útil en prototipado de agentes.
+- Base para experimentos de alineación: comparar métricas de seguridad y calidad entre el modelo abliterado y el oficial para cuantificar el coste de eliminar la alineación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas internas del proceso de cuantización y abliteración: reducción del -5,53 % en KL de vocabulario completo y del -11,94 % en KL de código frente a round-to-nearest FP8, autovalores en [-0,7502, -0,7498] y [-0,5002, -0,4998] para escritoras densas BF16, y en [-0,7497, -0,7493] y [-0,4998, -0,4995] para expertos FP8, con deriva máxima de proyección de 7,03 × 10⁻⁴.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas internas de la cuantización: reducción de divergencia KL del 5,53 % (vocabulario completo) y del 11,94 % (código) frente a round-to-nearest FP8, y desviación máxima de autovalores de 7,03 × 10⁻⁴ tras la fusión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 19,2 GB en FP8, por lo que la inferencia requiere al menos ~20 GB de VRAM para pesos, más overhead de activaciones y caché KV. Con contexto de 262.144 tokens la caché KV crece de forma significativa y exige GPUs de mayor capacidad o tensor parallelism.
-- GPU recomendadas: el autor proporciona comandos con --tp-size 2 y --tensor-parallel-size 2, lo que sugiere un mínimo de 2 GPUs. Configuraciones típicas: 2× A100 40 GB, 2× H100 80 GB o 2× L40S. Para contexto máximo se recomienda H100 80 GB o A100 80 GB.
-- ¿Cabe en GPU consumer? Con 19,2 GB de pesos FP8, una RTX 4090 (24 GB) podría cargar los pesos, pero el contexto máximo y las activaciones del MoE dificultan su uso práctico; sería viable con contexto reducido y cuantización adicional, aunque no está documentado por el autor.
-- Opciones de despliegue: SGLang (recomendado, con DFlash2 o MTP/NEXTN), vLLM, y presumiblemente llama.cpp/GGUF no aplica a este checkpoint FP8 nativo (el autor indica que la variante GGUF existe por separado en SC117).
-- Latencia y throughput estimados: no disponibles. El uso de decodificación especulativa DFlash2 (block_size=8) y MTP (NEXTN con 3 pasos, topk 1, 4 draft tokens) está orientado a mejorar el throughput, pero no se publican cifras.
+- VRAM estimada: el repo ocupa 60,2 GB en safetensors; en FP8 se requiere aproximadamente 60 GB de VRAM para pesos, más overhead de KV cache y activaciones. Con contexto de 262.144 tokens la KV cache puede añadir decenas de GB.
+- GPU recomendadas: 2× A100 80 GB o 2× H100 80 GB para tensor parallelism (tp-size 2) con contexto completo; 4× RTX 4090 24 GB (96 GB agregados) podría ser insuficiente para contexto máximo pero viable con contexto reducido.
+- Consumer GPU: no cabe en una sola GPU de consumo (24 GB); requiere al menos 3–4 GPU consumer para los pesos FP8, con limitaciones severas de contexto.
+- Opciones de despliegue: SGLang (recomendado, con DFlash2 o MTP), vLLM, transformers. No se menciona soporte GGUF ni llama.cpp para este checkpoint.
+- Latencia y throughput: no disponibles; la decodificación especulativa DFlash2 (block_size=8) y MTP (3 pasos, 4 draft tokens) están diseñadas para reducir latencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| starsaway/Qwen4-35B-A3B-abliterated-FP8 | 35B totales / 3B activos | 262.144 | Apache-2.0 | safetensors FP8 | Sin alineación, auditoría de autovalores, compatible DFlash2/MTP |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | 262.144 | Apache-2.0 | safetensors BF16 | Modelo base con alineación intacta |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B totales / 3B activos | 262.144 | Apache-2.0 | safetensors FP8 | Cuantización oficial FP8, con alineación |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos | 262.144 (según base) | Apache-2.0 | GGUF | Variante abliterada para llama.cpp, sin FP8 nativo |
+| starsaway/Qwen4-35B-A3B-abliterated-FP8 | 56,8B totales | 262.144 | safetensors FP8 | Apache-2.0 | Abliterado, multimodal, SGLang/vLLM |
+| Qwen/Qwen4-35B-A3B | no disponible | 262.144 (según comandos) | safetensors BF16 | Apache-2.0 | Modelo base alineado |
+| Qwen/Qwen4-35B-A3B-FP8 | no disponible | 262.144 (según comandos) | safetensors FP8 | Apache-2.0 | Base FP8 oficial, con alineación |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | no disponible | no disponible | GGUF | Apache-2.0 | Abliterado para llama.cpp |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | safetensors | no disponible | Draft model para decodificación especulativa |
 
 ## Limitaciones y advertencias
 
-- Eliminación de guardarraíles: la abliteración suprime el comportamiento de rechazo, por lo que el modelo puede generar contenido sensible, dañino o ilegal según la jurisdicción. El autor lo restringe a investigación, red-teaming y flujos creativos legales.
-- Despliegue público: requiere moderación externa obligatoria; no debe exponerse como servicio sin filtros adicionales.
-- Riesgo de alucinación: inherente al modelo base; no se han publicado evaluaciones específicas de fidelidad factual en esta variante.
-- Sesgos: no documentados en la información disponible; se heredan los del modelo base, pero la abliteración puede alterar la distribución de respuestas en temas sensibles.
-- Idiomas: no se especifican los idiomas soportados; no disponible.
-- Licencia: Apache-2.0 permite uso comercial, pero la ausencia de alineación traslada al operador la responsabilidad legal y ética del contenido generado.
-- Contexto: aunque se anuncian 262.144 tokens, el rendimiento real en contextos muy largos no está evaluado en la model card.
-- Compatibilidad: el checkpoint está pensado para SGLang y vLLM; no se garantiza su funcionamiento en otros motores sin validación previa.
+- Ausencia total de guardarraíles: la abliteración elimina el comportamiento de rechazo, por lo que el modelo puede generar contenido sensible o dañino. El despliegue en servicios públicos exige moderación externa obligatoria.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual para este checkpoint; la cuantización FP8 y la abliteración pueden degradar la calidad respecto al BF16 original.
+- Sesgos: no se documentan evaluaciones de sesgo; el modelo base Qwen4 puede heredar sesgos de sus datos de entrenamiento, y la abliteración puede amplificar respuestas estereotipadas al eliminar la cautela.
+- Idiomas: no se especifica la cobertura lingüística; el modelo base es presumiblemente multilingüe, pero no hay confirmación.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor advierte que el uso en producción requiere moderación externa y cumplimiento legal; la responsabilidad recae en el desplegador.
+- Compatibilidad: requiere trust_remote_code y versiones recientes de SGLang o vLLM; no hay soporte GGUF documentado para este checkpoint.
+- Integridad de la abliteración: aunque se auditan autovalores, no se publican evaluaciones empíricas de que la eliminación del rechazo sea completa ni de que no degrade capacidades en tareas benignas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/starsaway/Qwen4-35B-A3B-abliterated-FP8
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base BF16: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Modelo base FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 - Adaptador de abliteración (GGUF): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
-- Modelo de decodificación especulativa DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Draft model DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

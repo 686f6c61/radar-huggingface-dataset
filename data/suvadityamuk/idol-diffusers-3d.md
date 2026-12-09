@@ -2,51 +2,54 @@
 
 ## Resumen
 
-IDOL es un modelo de reconstruccion de objetos 3D a partir de una unica imagen (image-to-3D) desarrollado por Speridlabs. Esta ficha concreta corresponde a `suvadityamuk/idol-diffusers-3d`, una conversion del modelo original `speridlabs/idol` al formato del paquete `diffusers-3d`, que empaqueta cada red en carpetas de componentes estandar de Diffusers y Transformers, sin necesidad de codigo remoto (`trust_remote_code`).
+IDOL for diffusers-3d es un port del modelo IDOL de Speri Labs al ecosistema diffusers-3d, publicado por el desarrollador suvadityamuk. IDOL es un pipeline de imagen a 3D que reconstruye un objeto tridimensional a partir de una unica imagen RGB(A), representando la geometria como gaussian splats (262144 gaussianas por objeto) y prediciendo ademas la camara de la vista de entrada (yaw, pitch, radio y FOV). Este repositorio no contiene los pesos originales de IDOL: es una conversion de los mismos a carpetas de componentes estandar de Diffusers y Transformers que la libreria diffusers-3d carga sin necesidad de codigo remoto.
 
-El modelo genera representaciones 3D en forma de Gaussian splats: dado un recorte RGBA de un objeto, produce un conjunto de gaussianas 3D (por defecto 262.144) junto con metadatos de camara (yaw, pitch, radio y FOV de la vista de entrada). La arquitectura sigue el diseno de TripoSplat de VAST-AI-Research, con un transformer de difusion con flow matching y un decoder de gaussianas, condicionado por un encoder de imagen DINOv3 y un VAE de FLUX.2.
+El modelo resuelve el problema de generar activos 3D a partir de fotografia o renders de un solo punto de vista, un caso de uso relevante para pipelines de contenido 3D, e-commerce y prototipado. La arquitectura subyacente mantiene el diseno de TripoSplat de VAST-AI-Research: un transformer de difusion con FlowMatchEulerDiscreteScheduler, un VAE de imagen (el de FLUX.2) y un encoder DINOv3, con un decoder especifico de gaussianas.
 
-Es relevante para quien quiera integrar reconstruccion 3D en pipelines de Python sin depender de implementaciones ad hoc: la conversion permite usar `AutoPipelineForImageTo3D` de forma declarativa. Conviene tener en cuenta que el repositorio tiene cero descargas y cero likes, y que depende de dos pesos de terceros con acceso restringido (DINOv3 y el VAE de FLUX.2) que no se redistribuyen.
+La relevancia de esta ficha es doble: por un lado, el modelo es pequeno en parametros (unos 370 millones en el repositorio) y cabe en GPU de consumo; por otro, la licencia efectiva es mixta, ya que los pesos IDOL son Apache-2.0 pero dos de los componentes necesarios (DINOv3 y el VAE de FLUX.2) no se redistribuyen y tienen licencias propias, una de ellas no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (flow matching) con decoder de Gaussian splats, basada en TripoSplat; encoder de imagen DINOv3 ViT y VAE de FLUX.2 |
-| Parametros totales | 370.526.101 (safetensors del repositorio, sin contar componentes externos) |
+| Arquitectura | Transformer de difusion (familia TripoSplat) con decoder de gaussian splats, VAE de imagen y encoder DINOv3 |
+| Parametros totales | 370.526.101 (safetensors del repositorio) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo image-to-3D, no generativo de texto) |
-| Tipos de cuantizacion | no disponible; el pipeline carga en la precision original de cada componente, con opcion de `dtype=torch.float32` en CPU |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | Apache-2.0 (pesos y codigo IDOL, Copyright Speridlabs); componentes externos bajo sus propias licencias |
-| Formato de pesos | safetensors (componentes Diffusers/Transformers); salida en `.ply` (Gaussian splats) |
+| Longitud de contexto | no disponible (no aplica: pipeline imagen a 3D) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo multimodal imagen a 3D, sin interfaz de texto) |
+| Licencia | Apache-2.0 para los pesos IDOL; DINOv3 bajo DINOv3 License y VAE de FLUX.2 bajo licencia no comercial de FLUX |
+| Formato de pesos | safetensors, estructura de componentes Diffusers (decoder, image_encoder, scheduler, transformer, vae) |
+| Pipeline | image-to-3d (diffusers:IdolImageTo3DPipeline) |
+| Resolucion de salida | 262144 gaussianas por objeto |
+| Pasos de muestreo por defecto | 50, shift 3.0, guidance_scale 4.0 |
+| Tamano del repositorio | 2.6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene la arquitectura de TripoSplat (MIT). El pipeline encadena cinco componentes: un `image_encoder` basado en `DINOv3ViTModel` que extrae caracteristicas de la imagen de entrada; un `vae` (`TripoSplatImageVAE`) para la codificacion latente de la imagen; un `transformer` de difusion (`TripoSplatTransformerModel`) que opera con `FlowMatchEulerDiscreteScheduler`; y un `decoder` (`TripoSplatGaussianDecoder`) que produce las gaussianas 3D. La generacion se realiza por muestreo con flow matching (50 pasos por defecto, shift 3.0, `guidance_scale=4.0`, equivalente al `cfg_strength=3.0` del codigo original).
+El pipeline sigue el diseno de TripoSplat: un transformer de difusion que opera sobre un scheduler FlowMatchEulerDiscreteScheduler, condicionado por caracteristicas de imagen extraidas con DINOv3 ViT-H/16+ y codificadas por el VAE de FLUX.2. La salida se decodifica mediante TripoSplatGaussianDecoder en un conjunto de 262144 gaussianas con metadatos de camara. El repositorio incluye las carpetas decoder, scheduler y transformer; el image_encoder y el vae no se redistribuyen y se cargan desde facebook/dinov3-vith16plus-pretrain-lvd1689m y black-forest-labs/FLUX.2-dev respectivamente, en revisiones fijadas.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o el proceso de alineacion (RLHF/DPO) en la informacion proporcionada. La conversion se realizo con la herramienta `diffusers-3d-convert-idol` sobre `diffusers-3d 0.1.0.dev0`, y el paquete incluye tests de paridad contra el codigo original fijado a revisiones concretas. Un detalle operativo relevante: si la imagen de entrada no trae canal alfa util, el pipeline aplica segmentacion de fondo con BiRefNet (`ZhengPeng7/BiRefNet`, MIT), que puede desactivarse con `pipeline.disable_background_removal()`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La model card indica unicamente que la conversion se realizo con diffusers-3d-convert-idol desde diffusers-3d 0.1.0.dev0 y que el paquete incluye tests de paridad contra el codigo upstream fijado. El recorte de entrada es de 1.2x el objeto en modo synthetic (renders) y 1.7x en modo real (fotografias); si la imagen no tiene canal alfa utilizable, se aplica segmentacion con BiRefNet (ZhengPeng7/BiRefNet, MIT).
 
 ## Capacidades
 
-- Reconstruccion 3D de objetos a partir de una unica imagen RGB o RGBA, con salida en Gaussian splats.
-- Prediccion de la camara de la vista de entrada (yaw, pitch, radio y FOV), accesible en `splat.metadata["camera"]`.
-- Dos modos de encuadre: `mode="synthetic"` (renderes, recorte 1.2x) y `mode="real"` (fotografias, recorte 1.7x).
-- Eliminacion automatica de fondo con BiRefNet cuando la entrada no tiene alfa util.
-- Exportacion de la salida a formato `.ply` para su uso en visores y motores de render de Gaussian splats.
-- Ejecucion en CPU o GPU en PyTorch puro; el renderizado de splats requiere el backend opcional `gsplat`.
-- Control de reproducibilidad mediante semilla en `torch.Generator`.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, vision general ni audio: es un modelo especializado de una sola tarea.
+- Reconstruccion 3D a partir de una sola imagen RGB o RGBA, con salida en formato gaussian splat (.ply).
+- Prediccion de la camara de la vista de entrada: yaw, pitch, radio y FOV, accesibles en splat.metadata["camera"].
+- Dos modos de recorte adaptados al tipo de entrada: synthetic para renders y real para fotografias.
+- Eliminacion automatica de fondo con BiRefNet cuando la imagen no lleva alfa (desactivable con pipeline.disable_background_removal()).
+- Ejecucion en CPU o GPU con PyTorch estandar; backend opcional gsplat para renderizado de gaussianas.
+- Carga sin codigo remoto: todos los componentes son clases estandar de Diffusers y Transformers.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un modelo puramente imagen a 3D.
 
 ## Casos de uso
 
-- Digitalizacion de productos para e-commerce: a partir de una foto de catalogo con fondo recortado, generar un splat 3D navegable para visores web, usando `mode="real"` para ajustar el encuadre a fotografias reales.
-- Prototipado rapido en videojuegos: convertir concept art o capturas de un objeto en una representacion 3D inicial que sirva de referencia de volumen y silueta antes del modelado definitivo.
-- Creacion de assets para realidad aumentada: generar splats de objetos pequenos (muebles, electrodomesticos) para previsualizacion en apps AR que soporten Gaussian splatting.
-- Catalogacion y archivo patrimonial: reconstruir piezas fisicas a partir de fotografias existentes cuando no se dispone de escaneo multivida, guardando el `.ply` junto con los metadatos de camara para reproducir la vista original.
-- Generacion de datasets 3D sinteticos: producir variaciones de objetos 3D para entrenar otros modelos de vision (deteccion, segmentacion, estimacion de pose) con `mode="synthetic"` y semillas controladas.
-- Integracion en herramientas de modelado: usar el splat como capa de referencia en Blender u otro editor, exportando el `.ply` y ajustando la camara con los metadatos predichos.
-- Investigacion en reconstruction: servir de baseline reproducible en PyTorch puro para comparar variantes de muestreo (pasos, shift, guidance) sin depender de codigo remoto.
+- Digitalizacion de producto en e-commerce: a partir de una fotografia de catalogo con fondo eliminado, el pipeline genera un splat 3D navegable para visores web, adecuado porque el modo real aplica un recorte de 1.7x pensado para fotos.
+- Prototipado rapido de assets para videojuegos: convertir un render conceptual en un splat 3D inicial para blockout de escenas, usando el modo synthetic con recorte de 1.2x.
+- Escaneo 3D asistido desde movil: capturar una foto con canal alfa y obtener geometria aproximada y camara estimada, util para previsualizacion en apps de AR.
+- Generacion de contenido para impresion 3D: obtener una malla volumetrica de referencia antes de un proceso de retopologia y reparacion en herramientas CAD.
+- Investigacion en reconstruccion 3D: el port permite integrar IDOL en pipelines de experimentacion basados en Diffusers sin depender del SDK propietario, con tests de paridad incluidos.
+- Despliegue en Apple Silicon: las variantes idol-metal e idol-mlx permiten ejecutar el pipeline en portatiles Mac, util para demos locales sin GPU NVIDIA.
+- Aumento de datasets 3D: generar pares imagen-splat sinteticos para entrenar otros modelos de vision 3D.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +57,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 2,6 GB y los pesos suman 370,5 M de parametros; a esto hay que anadir el encoder DINOv3 ViT-H/16+ y el VAE de FLUX.2, que se descargan aparte y son la parte mas pesada del pipeline.
-- GPU recomendadas: no disponibles en la documentacion. Por el perfil del modelo (difusion con 50 pasos y 262.144 gaussianas), se espera que requiera GPU con memoria holgada, pero no hay cifras publicadas.
-- GPU de consumo: no confirmado. La documentacion solo indica que todos los componentes corren en CPU o GPU en PyTorch puro y que en CPU conviene pasar `dtype=torch.float32`.
-- Despliegue: paquete `diffusers-3d` (instalacion desde GitHub), con `AutoPipelineForImageTo3D.from_pretrained(...)`. El renderizado de splats necesita el backend opcional `gsplat`; la malla con texturas PBR para TRELLIS.2 necesita CuMesh. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Con 370 millones de parametros en el repositorio y componentes auxiliares (DINOv3 ViT-H/16+ y VAE de FLUX.2), se requiere espacio adicional para los encoders cargados desde sus repositorios; no se especifica la huella exacta.
+- GPU recomendadas: no disponible en la model card. El pipeline funciona en CPU o GPU con PyTorch; el renderizado de gaussianas requiere el backend opcional gsplat.
+- GPU de consumo: el tamano de pesos (2.6 GB de repositorio) sugiere que puede caber en GPU de consumo, pero no hay confirmacion oficial de VRAM minima.
+- Opciones de despliegue: diffusers-3d (PyTorch), kernels CUDA (idol-cuda), PyTorch MPS + Metal (idol-metal) e MLX (idol-mlx) para Apple Silicon.
+- Latencia y throughput: no disponibles. Los valores por defecto son 50 pasos de muestreo con shift 3.0 y guidance_scale 4.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Salida | Licencia | Notas |
+| Modelo | Parametros | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IDOL (esta conversion) | 370,5 M (repo) | 1 imagen | Gaussian splats + camara | Apache-2.0 (pesos IDOL) | Depende de DINOv3 y VAE de FLUX.2 con acceso restringido |
-| TripoSplat (VAST-AI-Research) | no disponible | 1 imagen | Gaussian splats | MIT | Arquitectura original en la que se basa IDOL |
-| TRELLIS.2 | no disponible | 1 imagen | Malla con texturas PBR | no disponible | Mencionado en la documentacion del paquete; requiere CuMesh para el render de malla |
+| IDOL (este port) | 370,5 M en repo | 1 imagen RGB(A) | Gaussian splats | Apache-2.0 (pesos IDOL); encoders con licencias aparte | Hugging Face, GitHub |
+| IDOL original (Speri Labs) | no disponible | 1 imagen RGB(A) | Gaussian splats | Apache-2.0 | Hugging Face, Space, SDK |
+| TripoSplat (VAST-AI-Research) | no disponible | 1 imagen | Gaussian splats | MIT | no disponible en la informacion |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La comparativa con modelos de la misma categoria distintos de la familia IDOL/TripoSplat no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de pesos con acceso restringido: DINOv3 (DINOv3 License) y el VAE de FLUX.2 (licencia no comercial de FLUX) no se redistribuyen. Es necesario aceptar ambas licencias y ejecutar `hf auth login`; sin acceso, la carga falla.
-- La licencia no comercial del VAE de FLUX.2 condiciona el uso comercial del pipeline completo, aunque los pesos de IDOL sean Apache-2.0. Hay que revisar la compatibilidad antes de produccion.
-- Modelo de una sola tarea: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier flujo multi-paso debe orquestarse externamente.
-- Riesgo de alucinacion geometrica: como modelo generativo, puede producir geometria plausible pero incorrecta en caras ocultas o zonas no visibles en la imagen de entrada.
-- Dependencia del recorte: la calidad depende del canal alfa o de la segmentacion con BiRefNet; fondos complejos o transparencias parciales pueden degradar el resultado.
-- Sin datos de sesgo, evaluacion o benchmarks publicados; el repositorio tiene cero descargas y cero likes, por lo que no hay validacion comunitaria.
-- Requiere instalar el paquete desde GitHub (`diffusers-3d`), no desde PyPI, y el renderizado necesita dependencias opcionales adicionales (`gsplat`, CuMesh).
-- No afiliado ni respaldado por Speridlabs, VAST, Meta ni Black Forest Labs.
+- La licencia efectiva no es solo Apache-2.0: el VAE de FLUX.2 se carga bajo licencia no comercial, lo que puede impedir uso comercial del pipeline completo sin licencia adicional de Black Forest Labs.
+- DINOv3 se carga bajo la DINOv3 License, con sus propias restricciones de uso.
+- Es necesario aceptar ambas licencias y autenticarse con hf auth login; sin acceso, la carga falla con error.
+- El modelo no redistribuye image_encoder ni vae: el repositorio no es autocontenido y depende de pesos externos en revisiones fijadas.
+- Riesgo de alucinacion geometrica: al reconstruir desde una sola vista, las partes oclusas se infieren y pueden no corresponder al objeto real.
+- No hay informacion sobre sesgos del dataset de entrenamiento ni sobre su composicion.
+- No soporta texto, contexto largo, tool calling ni agentes; no debe evaluarse como modelo de lenguaje.
+- El renderizado de gaussianas requiere el backend opcional gsplat; la malla con textura PBR de TRELLIS.2 requiere CuMesh.
+- El autor declara no estar afiliado ni respaldado por Speridlabs, VAST, Meta ni Black Forest Labs.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/suvadityamuk/idol-diffusers-3d
-- Modelo base: https://huggingface.co/speridlabs/idol
-- Paquete diffusers-3d: https://github.com/suvadityamuk/diffusers-3d
+- Modelo base IDOL: https://huggingface.co/speridlabs/idol
+- Space oficial de IDOL: https://huggingface.co/spaces/speridlabs/idol
+- SDK oficial: https://github.com/speridlabs/idol-sdk
+- Repositorio diffusers-3d: https://github.com/suvadityamuk/diffusers-3d
+- Kernels CUDA: https://huggingface.co/kernels/suvadityamuk/idol-cuda
+- Demo CUDA: https://huggingface.co/spaces/suvadityamuk/idol-cuda-demo
+- Repositorio idol-cuda: https://github.com/suvadityamuk/idol-cuda
+- Kernels Metal: https://huggingface.co/kernels/suvadityamuk/idol-metal
+- Repositorio idol-metal: https://github.com/suvadityamuk/idol-metal
+- Kernels MLX: https://huggingface.co/kernels/suvadityamuk/idol-mlx
+- Repositorio idol-mlx: https://github.com/suvadityamuk/idol-mlx
+- Coleccion Idol everywhere: https://huggingface.co/collections/hugging-3d/idol-everywhere-6b0e6aa686dd80488c009e5d
 - Encoder DINOv3: https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m
 - VAE de FLUX.2: https://huggingface.co/black-forest-labs/FLUX.2-dev
-- Segmentacion de fondo BiRefNet: https://huggingface.co/ZhengPeng7/BiRefNet
+- Segmentador BiRefNet: https://huggingface.co/ZhengPeng7/BiRefNet

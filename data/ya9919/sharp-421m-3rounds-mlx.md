@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Sharp-421m-3rounds-mlx es un checkpoint de decision financiera de 421 millones de parametros, publicado por el usuario ya9919, que adapta el encoder Laya de convaiinnovations (basado en ModernBERT-large) a tareas de eleccion multiple sobre datos de encuestas de hogares. El modelo no genera texto libre: puntua un conjunto completo de alternativas candidatas para un estado de hogar y una pregunta dados, devolviendo la opcion mas probable. Forma parte del marco S²-MAS (society-scale multi-agent simulation), un entorno de simulacion multiagente a escala poblacional para estudiar como decisiones heterogeneas de hogares agregadas producen resultados macroeconomicos.
+Sharp-421m-3rounds-mlx (denominación interna FinL-mlx, tres rondas) es un modelo de decisión financiera de 421 millones de parámetros desarrollado por el usuario ya9919 en el marco del proyecto S²-MAS, un entorno de simulación multiagente a escala social orientado a estudiar cómo las decisiones heterogéneas de los hogares se agregan en resultados poblacionales. El modelo parte del encoder Laya de ConvaiInnovations (aproximadamente 421M de parámetros, familia ModernBERT-large) y se adapta mediante fine-tuning supervisado en dos etapas y RLCD nativo a datos de encuestas financieras reales, con una cabeza de puntuación de alternativas que evalúa menús completos de opciones para un estado de hogar y una pregunta dados.
 
-Este repositorio concreto empaqueta el checkpoint de tres rondas de FinL en formato MLX FP16, pensado para ejecucion en hardware Apple Silicon. El entrenamiento se realizo en dos etapas de SFT seguidas de RLCD nativo sobre un conjunto de 1.721.623 observaciones por idioma. La relevancia actual radica en su uso como politica de decision reutilizable dentro de simulaciones socioeconomicas a gran escala, no como modelo de proposito general.
+Este repositorio concreto empaqueta el checkpoint de tres rondas en formato MLX FP16, pensado para ejecución en hardware Apple Silicon, y se acompaña de una versión nativa en BF16. No es un modelo generativo de texto libre: es una política de decisión reutilizable que puntúa alternativas discretas, lo que permite aplicar la misma interfaz a distintas tareas de elección financiera (uso de tarjetas de crédito, cuentas de depósito, cuentas de valores, depósitos a plazo, etc.).
 
-La licencia es una licencia de investigacion controlada (s2-mas-controlled-research-v1.2) que restringe el uso comercial, y el modelo solo declara soporte para ingles. El repo ocupa 0,8 GB y no registra descargas ni interacciones en el momento de la consulta.
+Su relevancia es acotada pero específica: sirve como componente de decisión dentro de simulaciones económicas a gran escala y como referencia para investigadores que necesiten replicar políticas de elección de hogares sobre datos sintéticos. La licencia Controlled Model Research License v1.2 restringe explícitamente el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-large adaptado, con cabeza de puntuacion de opciones) |
+| Arquitectura | Transformer encoder (ModernBERT-large, base Laya) con cabeza de puntuación de opciones |
 | Parametros totales | 421.293.830 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (formato MLX); otras cuantizaciones no disponibles |
-| Idiomas soportados | en (ingles) |
-| Licencia | s2-mas-controlled-research-v1.2 (licencia de investigacion controlada, con derechos upstream Apache-2.0 retenidos) |
-| Formato de pesos | safetensors en formato Laya-MLX FP16 |
+| Tipos de cuantizacion | FP16 (MLX); el checkpoint nativo se distribuye en BF16 |
+| Idiomas soportados | inglés (en); el checkpoint bilingüe asociado cubre también chino |
+| Licencia | s2-mas-controlled-research-v1.2 (Controlled Model Research License v1.2), con derechos upstream Apache-2.0 retenidos |
+| Formato de pesos | safetensors, formato Laya-MLX FP16 |
+| Libreria | laya |
+| Tamano del repo | 0,8 GB |
+| Modelo base | convaiinnovations/laya |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Laya, un encoder de aproximadamente 421M de parametros construido sobre ModernBERT-large, al que se anade una cabeza de puntuacion de opciones. En lugar de decodificar texto, el modelo recibe un estado de hogar y una pregunta con un menu de alternativas candidatas, y asigna una puntuacion a cada opcion completa para seleccionar la mas probable. Esta interfaz de politica permite reutilizar el mismo modelo para distintas tareas de decision sin cambiar la arquitectura.
+La arquitectura subyacente es un encoder ModernBERT-large de aproximadamente 421M de parámetros, adaptado por ConvaiInnovations como Laya, al que se añade una cabeza de scoring que asigna puntuaciones a cada alternativa de un menú de opciones condicionado por el estado del hogar y la pregunta. El modelo no genera texto: produce una distribución de preferencia sobre las clases candidatas de cada pregunta, lo que encaja con tareas de elección múltiple y encuestas.
 
-El entrenamiento se realizo sobre datos reales de encuestas en dos etapas de SFT seguidas de RLCD nativo (reinforcement learning from contrastive decisions). El conjunto de entrenamiento contiene 1.721.623 observaciones por idioma. Este repositorio es el runtime MLX FP16 del checkpoint de tres rondas; el release nativo equivalente es fin-laya-3-rounds. No se especifican en la informacion disponible el numero total de tokens de entrenamiento ni la composicion detallada del dataset.
+El entrenamiento se realizó en dos etapas de SFT seguidas de RLCD nativo sobre datos de encuestas reales, con una partición de entrenamiento de 1.721.623 observaciones por idioma. Este repositorio es únicamente el runtime MLX FP16 del checkpoint de tres rondas; no incluye el proceso de entrenamiento ni los registros de evaluación. La innovación destacable es la interfaz de política reutilizable: la misma función de scoring sirve para cualquier tarea de elección financiera, lo que simplifica su integración en simulaciones multiagente.
 
 ## Capacidades
 
-- Puntuacion y seleccion de alternativas en preguntas de eleccion multiple sobre finanzas de hogares (uso de tarjetas de credito, cuentas de deposito, cuentas de valores, depositos a plazo).
-- Modelado de decisiones condicionado a un estado de hogar explicito, lo que permite simular agentes sinteticos heterogeneos.
-- Interfaz de politica reutilizable: la misma cabeza de puntuacion sirve para distintas preguntas y menus de opciones.
-- Inferencia en ingles unicamente.
-- No soporta generacion de texto libre, tool calling, function calling, agentes multi-paso, vision ni audio segun la informacion disponible.
-- Ejecucion en hardware Apple Silicon mediante el runtime MLX.
+- Puntuación de alternativas discretas para preguntas de elección financiera de hogares (sí/no y menús de opciones).
+- Clasificación binaria y multiclase sobre estados de hogar sintéticos o reales.
+- Interfaz de política reutilizable apta para integrarse en motores de simulación multiagente.
+- Soporte de inferencia en Apple Silicon mediante MLX (FP16).
+- Capacidad monolingüe en inglés (el checkpoint bilingüe asociado cubre chino).
+- No soporta generación de texto libre, tool calling, function calling, agentes autónomos, visión ni audio.
+- No dispone de modo de razonamiento extendido ni de etiquetas think.
 
 ## Casos de uso
 
-- Simulacion socioeconomica a escala poblacional: integrado en S²-MAS para evaluar como decisiones individuales de hogares agregadas producen resultados de consumo, efectivo y pagos a lo largo del tiempo; el manuscrito evalua 12 millones de agentes sinteticos y 24 millones de elecciones.
-- Investigacion academica sobre comportamiento financiero: el modelo permite generar respuestas sinteticas a encuestas de hogares y compararlas con datos reales, facilitando experimentos contrafactuales sin coste de recogida de datos.
-- Generacion de datos sinteticos de acompanamiento: el proyecto publico incluye scripts de generacion de datos sinteticos independientes que pueden usar este modelo como politica de decision.
-- Analisis de sensibilidad de politicas publicas: cambiando el estado de los hogares en la simulacion se puede estudiar el efecto de condiciones economicas sobre la adopcion de productos financieros.
-- Evaluacion de modelos de decision: sirve como referencia (baseline) para comparar otras politicas de decision financiera dentro del mismo marco de puntuacion de opciones.
-- Prototipado en estaciones de trabajo Apple: al estar en MLX FP16, permite iterar localmente en Mac con Apple Silicon sin depender de GPUs NVIDIA para pruebas de integracion.
+- Simulación de decisiones de hogares a escala: el modelo puntúa alternativas financieras para millones de personas sintéticas dentro del marco S²-MAS, permitiendo estudiar cómo decisiones individuales se agregan en consumo, efectivo y rutas de pago a lo largo del tiempo.
+- Investigación económica replicable: sirve para reproducir experimentos de elección financiera sobre la partición de test compartida, con una precisión documentada del 74,53% en preguntas financieras en inglés.
+- Generación de datos sintéticos etiquetados: al puntuar menús de opciones, puede usarse para anotar o filtrar hogares sintéticos en pipelines de generación de datos companion, reduciendo la dependencia de encuestas reales.
+- Evaluación de políticas públicas: permite simular la respuesta de hogares heterogéneos ante cambios en productos financieros (tarjetas, depósitos, cuentas de valores) antes de un despliegue real.
+- Prototipado en estaciones de trabajo Apple Silicon: el formato MLX FP16 facilita la experimentación local sin GPU dedicada, útil para investigadores que iteran sobre escenarios.
+- Componente de decisión en entornos multiagente: su interfaz de scoring puede integrarse como módulo de política dentro de motores de simulación que requieran una función determinista y ligera de elección.
 
 ## Benchmarks y rendimiento
 
-| Test | Idioma de entrada | Backend / precision | Denominador QA | Versiones de pregunta | Accuracy | F1 macro por pregunta |
+| Test | Idioma de entrada | Backend / precision | Denominador QA | Versiones de pregunta | Accuracy | Question-macro F1 |
 |---|---|---|---:|---:|---:|---:|
-| Preguntas financieras compartidas | Ingles | MLX FP16 | 240.458 | 119 | 74,53% | 38,01% |
+| Preguntas financieras compartidas | Inglés | MLX FP16 | 240.458 | 119 | 74,53% | 38,01% |
 
-La accuracy pondera por igual cada registro de QA. El F1 macro por pregunta promedia el F1 sobre todas las clases candidatas dentro de cada version de pregunta y luego pondera por igual cada version. Los resultados nativos en BF16 y los del test ampliado se encuentran en la model card del release nativo y en los metodos M4/M6 del manuscrito.
+La accuracy pondera por igual cada registro de QA; el question-macro F1 promedia el F1 sobre las clases candidatas de cada versión de pregunta y luego pondera por igual las versiones. No se han publicado en la información disponible resultados comparativos con otros modelos de decisión financiera.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,85 GB en FP16 (421M parametros x 2 bytes), mas overhead de activaciones y tokenizer.
-- GPU recomendadas: el formato es MLX FP16, orientado a Apple Silicon (serie M). Para el checkpoint nativo equivalente se citan pruebas en una NVIDIA A100 PCIe 40GB en FP16, aunque esa medicion corresponde al checkpoint bilingue y no a este repositorio.
-- Cabe en GPU de consumo: si, en cualquier GPU con al menos 2 GB de memoria libre en su version nativa; en Apple Silicon cabe en cualquier Mac con chip M1 o superior.
-- Opciones de despliegue: runtime MLX (libreria laya) con el script predict_example.py incluido; vLLM, llama.cpp, Ollama y TGI no estan documentados para este formato en la informacion disponible.
-- Latencia y throughput: no disponibles para este checkpoint; el manuscrito reporta tiempos de una sola peticion para el checkpoint bilingue en A100, no para este.
+- VRAM estimada para inferencia: el checkpoint FP16 ocupa aproximadamente 0,8 GB, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: no requiere GPU dedicada; el formato MLX está pensado para Apple Silicon (M1/M2/M3/M4). En CUDA puede usarse el checkpoint nativo BF16.
+- Cabe en GPU consumer: sí, en cualquier RTX 3060 o superior, y en iGPU Apple con memoria unificada suficiente.
+- Opciones de despliegue: runtime MLX (formato Laya-MLX FP16); el checkpoint nativo BF16 admite despliegue estándar con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card remite a la checkpoint FinL-bilingual en una NVIDIA A100 PCIe 40GB en FP16 para los datos de timing del manuscrito, pero no se proporcionan cifras concretas de latencia o throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sharp-421m-3rounds-mlx (este) | 421M | no disponible | Puntuacion de opciones financieras | Investigacion controlada v1.2 | Hugging Face |
-| fin-laya-3-rounds | 421M | no disponible | Puntuacion de opciones financieras | Investigacion controlada v1.2 | Hugging Face |
-| fin-laya-multilingual-mlx | no disponible | no disponible | Puntuacion de opciones financieras bilingue | Investigacion controlada v1.2 | Hugging Face |
-| convaiinnovations/laya (base) | ~421M | no disponible | Encoder base | Apache-2.0 (upstream) | Hugging Face |
+| sharp-421m-3rounds-mlx | 421M | no disponible | Scoring de elección financiera | Controlled Model Research License v1.2 | Hugging Face |
+| YN-421m-3rounds (nativo) | 421M | no disponible | Scoring de elección financiera | Controlled Model Research License v1.2 | Hugging Face |
+| YN-421m-mlx (seis rondas) | 421M | no disponible | Scoring de elección financiera | Controlled Model Research License v1.2 | Hugging Face |
+| FinL-bilingual | 322M | no disponible | Scoring bilingüe (en/zh) | no disponible | Hugging Face |
 
-No se dispone de modelos comparables de proposito general con los que contrastar rendimiento, ya que la tarea es especifica de decision financiera y los benchmarks publicados no son directamente transferibles.
+No se dispone de comparativas con modelos de decisión financiera de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia de investigacion controlada: el uso comercial esta restringido por la licencia s2-mas-controlled-research-v1.2; es necesario revisar el texto completo antes de cualquier despliegue en produccion.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- No es un modelo generativo: no puede usarse para chat, redaccion, codigo ni tareas de proposito general.
-- Riesgo de alucinacion estructural: al puntuar opciones sobre estados de hogar sinteticos, las predicciones no reflejan necesariamente hogares reales fuera de la distribucion de entrenamiento.
-- Sesgos potenciales derivados de los datos de encuesta originales (posiblemente de un unico pais o region, dado el uso de cuentas en renminbi en los ejemplos), no documentados en la informacion disponible.
-- Los registros de entrenamiento y evaluacion no se distribuyen con el modelo, lo que limita la reproducibilidad.
-- El motor GENESE/MAS permanece privado, por lo que la integracion completa en el marco S²-MAS no es posible solo con este repositorio.
-- Sin descargas ni validacion comunitaria en el momento de la consulta; tratar como artefacto de investigacion no auditado.
+- El modelo no genera texto: solo puntúa alternativas discretas, por lo que no sirve para tareas generativas.
+- La licencia Controlled Model Research License v1.2 restringe el uso comercial; es necesario revisar el texto completo antes de cualquier despliegue productivo.
+- El modelo está entrenado principalmente en inglés; el rendimiento en otros idiomas no está documentado.
+- Al ser un modelo de decisión sobre datos de encuestas, puede heredar sesgos de la población representada en el conjunto de entrenamiento.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de puntuaciones erróneas en estados de hogar fuera de la distribución de entrenamiento.
+- La longitud de contexto no está documentada, lo que limita el diseño de entradas largas.
+- Los registros de entrenamiento y evaluación no se distribuyen con el modelo, lo que dificulta la auditoría completa.
+- El motor GENESE/MAS del proyecto permanece privado, lo que limita la reproducibilidad de la simulación completa.
+- El modelo tiene solo 23 descargas y 0 likes en Hugging Face, señal de adopción muy baja y escasa validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ya9919/sharp-421m-3rounds-mlx
-- Release nativo equivalente: https://huggingface.co/ya9919/fin-laya-3-rounds
-- Runtime MLX de seis rondas: https://huggingface.co/ya9919/FinL-mlx
-- Checkpoint bilingue MLX: https://huggingface.co/ya9919/fin-laya-multilingual-mlx
-- Licencia: https://huggingface.co/ya9919/fin-laya-mlx-3-rounds/blob/main/LICENSE
+- Checkpoint nativo BF16: https://huggingface.co/ya9919/YN-421m-3rounds
+- Runtime MLX de seis rondas: https://huggingface.co/ya9919/YN-421m-mlx
+- Checkpoint bilingüe: https://huggingface.co/ya9919/YN-322m-mlx
+- Modelo base Laya: https://huggingface.co/convaiinnovations/laya
+- Repositorio del proyecto S²-MAS: https://github.com/KataDavidXD/s2-mas
 - Manuscrito S²-MAS: https://github.com/KataDavidXD/s2-mas/blob/main/paper/S2_MAS_Paper.pdf
-- Proyecto S²-MAS: https://github.com/KataDavidXD/s2-mas
-- Modelo base: https://huggingface.co/convaiinnovations/laya
+- Licencia: https://huggingface.co/ya9919/YN-421m-3rounds-mlx/blob/main/LICENSE

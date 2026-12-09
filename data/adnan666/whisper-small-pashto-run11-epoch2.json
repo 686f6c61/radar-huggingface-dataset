@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ZDF Streaming-Portal: Filme, Serien und Dokus online anschauen",
-      "url": "https://www.zdf.de/",
-      "snippet": "1 day ago · Alle Videos und Livestreams im ZDF anschauen - ständig verfügbar und interaktiv! Entdecken Sie Filme, Serien, …"
-    },
-    {
-      "title": "Von A-Z: Alle Videos zum Streamen - ZDFmediathek",
-      "url": "https://www.zdf.de/sendungen-a-z",
-      "snippet": "Hier findest du alle Nachrichten, Sport und Magazine, Shows, Dokus, Filme & ZDF-Serien von A bis Z online!"
-    },
-    {
-      "title": "Live & TV - ZDF",
-      "url": "https://www.zdf.de/live-tv",
-      "snippet": "Alle ZDF-Livestreams kostenlos und jederzeit online genießen. Das komplette TV-Programm von ZDF, ZDFinfo, ZDFneo, arte, KiKA, …"
-    },
-    {
-      "title": "Bares für Rares - ZDFmediathek",
-      "url": "https://www.zdf.de/bares-fuer-rares-880",
-      "snippet": "Ob alter Krimskrams oder edle Rarität: In Horst Lichters Trödel-Show kann jeder seltene Fundstücke schätzen lassen - und mit Glück …"
-    },
-    {
-      "title": "Die Rosenheim-Cops: Krimi in Spielfilmlänge - ZDFmediathek",
-      "url": "https://www.zdf.de/serien/die-rosenheim-cops-104",
-      "snippet": "Die Rosenheim-Cops ermitteln in Mordfällen in und rund um Rosenheim - und jeder Kopf im Kommisariat trägt auf ganz eigene, …"
-    }
-  ]
+  "sources": []
 }

@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Object Detections Model es un conjunto de pesos YOLO entrenados de forma personalizada por el usuario Murtazakhanpro (Murtazakhanpro/object-detections-model) para deteccion de objetos y seguimiento multiobjeto en escenas de trafico de Pakistan. El repositorio esta publicado en Hugging Face bajo la libreria Ultralytics y la licencia MIT, y su pipeline declarado es object-detection. No es un modelo generativo ni de lenguaje: es un detector visual puro, por lo que conceptos como ventana de contexto, tokens o idiomas no aplican.
+Object-detections-model es un modelo de detección de objetos publicado en Hugging Face por el usuario Murtazakhanpro bajo licencia MIT. Se distribuye como un repositorio de 0,1 GB con la librería Ultralytics y está orientado a la detección y el seguimiento multiobjeto en escenarios de tráfico pakistaní, con clases específicas como rickshaws, motos, autobuses, coches y peatones. El pipeline declarado es object-detection y el uso previsto es una aplicación Gradio de demostración.
 
-El repositorio incluye dos checkpoints: Pakistani_Trafic_V2.pt (53,2 MB, checkpoint principal) y Pakistan_Traffic_Model.pt (5,4 MB, checkpoint ligero). El modelo se distribuye exclusivamente en formato PyTorch (.pt) listo para cargarse con la clase YOLO de Ultralytics, y el ejemplo de la model card muestra deteccion y tracking sobre video con model.track(source=..., persist=True). El tamano total del repositorio es de aproximadamente 0,1 GB.
+El modelo no es un modelo de lenguaje ni un transformer generativo: es un detector de objetos basado en la familia YOLO de Ultralytics, probablemente una variante de YOLOv8 o YOLO11, aunque la model card no especifica la variante exacta ni el número de parámetros. El repositorio incluye una aplicación que integra ByteTrack y BoT-SORT para el seguimiento entre fotogramas, conteo por categoría, exportación de vídeo en 720p y 1080p mediante OpenCV con códec mp4v, superposición de telemetría HUD y generación de informes CSV por sesión.
 
-Su relevancia es acotada y muy especifica: los detectores genericos suelen fallar en dominios de trafico no occidentales (tipologias de vehiculos, matriculas, densidad y comportamiento de trafico distintas), de modo que un ajuste fino sobre datos propios de Pakistan puede mejorar el recall en ese escenario concreto. Sin embargo, la ficha del autor no publica numero de parametros, variante exacta de YOLO, clases del dataset, metrica mAP cuantificada ni resultados de evaluacion, y el repositorio no registra descargas ni likes en el momento de la consulta, por lo que debe considerarse un artefacto experimental sin validacion publica independiente.
+Su relevancia es acotada: se trata de un modelo de nicho, con 26 descargas y sin likes, pensado para demostrar detección de tráfico en un contexto geográfico concreto. No hay información publicada sobre el dataset de entrenamiento, las métricas de precisión ni la arquitectura exacta, por lo que debe evaluarse con cautela antes de cualquier uso en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLO (familia Ultralytics); variante concreta no especificada |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (deteccion de objetos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; tarea de vision) |
+| Arquitectura | YOLO (Ultralytics); variante exacta no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (la aplicación usa interfaz en inglés) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) compatible con Ultralytics |
-| Tarea (pipeline) | object-detection |
-| Checkpoints incluidos | Pakistani_Trafic_V2.pt (53,2 MB) y Pakistan_Traffic_Model.pt (5,4 MB) |
-| Tamano del repositorio | ~0,1 GB |
-| Clases detectadas | no disponible |
-| Resolucion de entrada | no disponible |
-| Dataset de entrenamiento | custom (sin detalle de composicion ni numero de imagenes) |
-| Metricas declaradas | mAP (sin valor publicado) |
+| Formato de pesos | no disponible (repositorio de 0,1 GB con librería Ultralytics; probablemente .pt) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica unicamente que se trata de modelos YOLO entrenados de forma personalizada con Ultralytics, con dos artefactos de pesos en formato .pt. No se especifica si corresponden a YOLOv5, YOLOv8, YOLO11 u otra variante, ni la escala (nano, small, medium, etc.). La diferencia de tamano entre ambos checkpoints (53,2 MB frente a 5,4 MB) sugiere que el segundo es una variante mas ligera, presumiblemente destinada a inferencia en tiempo real o en hardware limitado, pero esta interpretacion no esta confirmada por el autor.
+La información disponible indica que el modelo se construyó con Ultralytics YOLO, un detector de objetos de una sola etapa basado en una red convolucional con cuello de agregación de características y cabecera de predicción densa. No se especifica si se trata de YOLOv8, YOLO11 u otra variante, ni el tamaño del modelo (n, s, m, l, x). Tampoco se detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de aumento de datos o ajuste fino desde pesos preentrenados en COCO.
 
-No hay datos publicados sobre el numero de imagenes de entrenamiento, la composicion del dataset (horarios, ciudades, condiciones de iluminacion, tipos de vehiculos), el numero de epocas, el regimen de aumento de datos ni si se partio de pesos preentrenados en COCO u otro corpus y se aplico fine-tuning. Tampoco se documenta el uso de tecnicas adicionales como decodificacion especulativa, atencion lineal o modulos de tracking propietarios; el tracking que aparece en el ejemplo se apoya en model.track de Ultralytics, que por defecto emplea trackers tipo ByteTrack o BoT-SORT segun configuracion. La metrica mAP aparece listada en el frontmatter de la model card, pero sin ningun valor numerico asociado.
+El componente de seguimiento no forma parte del modelo en sí, sino de la aplicación: utiliza ByteTrack y BoT-SORT para asignar identificadores únicos a los vehículos a lo largo de los fotogramas. La model card no menciona innovaciones técnicas adicionales, ni resultados de validación, ni curvas de entrenamiento.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes y video mediante la API de Ultralytics (model.predict / model.track).
-- Seguimiento multiobjeto con persistencia de identificadores entre fotogramas (model.track con persist=True), orientado a conteo y trazado de vehiculos.
-- Deteccion especifica de trafico en el dominio de Pakistan, segun la descripcion del autor, aunque sin clases ni ejemplos documentados.
-- Ejecucion por lotes y sobre fuentes de video, al heredar la interfaz estandar de Ultralytics.
-- Exportacion a otros formatos (ONNX, TensorRT, OpenVINO) es tecnicamente posible a traves de la libreria Ultralytics, pero no esta documentada ni verificada para estos pesos concretos.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente, vision-lenguaje, audio ni modo de pensamiento. Es exclusivamente un detector visual.
-- Capacidades multilingues: no aplica.
+- Detección de objetos en imágenes y vídeo con clases orientadas al tráfico pakistaní: rickshaws, motos, autobuses, coches y peatones.
+- Seguimiento multiobjeto (MOT) mediante ByteTrack y BoT-SORT, con identificadores persistentes entre fotogramas.
+- Conteo dinámico de vehículos por categoría en tiempo real.
+- Procesamiento de vídeo con escalado de resolución a 720p, 1080p o resolución original y exportación en MP4 con códec mp4v.
+- Superposición de telemetría HUD sobre los fotogramas: conteos en vivo, métricas por categoría y FPS.
+- Soporte de webcam para streaming y procesamiento en tiempo real.
+- Generación automática de informes CSV con registros fotograma a fotograma y resúmenes de sesión.
+- Interfaz web Gradio (sdk_version 6.28.0) para ejecución local en el puerto 7860.
+- No se documentan capacidades de tool calling, agentes, razonamiento multietapa ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Monitorizacion de trafico urbano: el checkpoint principal puede procesarse sobre flujos de camaras fijas para contar vehiculos por carril y por franja horaria, aprovechando el tracking con identificadores persistentes para evitar doble conteo.
-- Analisis de aforo en intersecciones: uso de model.track sobre video grabado para obtener curvas de ocupacion y deteccion de congestiones, util en estudios de movilidad municipal.
-- Despliegue en dispositivos de borde: el checkpoint ligero de 5,4 MB es el candidato natural para ejecutarse en Jetson Nano, Raspberry Pi con acelerador o mini-PC industrial en postes de camara, donde el consumo y la memoria son limitados.
-- Control de accesos y carriles Bus-VAO: deteccion de presencia y tipo de vehiculo en un carril restringido, siempre que las clases del modelo cubran las categorias necesarias (no confirmado en la documentacion).
-- Generacion de datasets anotados: uso del modelo como preanotador sobre nuevo metraje de trafico para acelerar el etiquetado humano y reentrenar iterativamente el detector.
-- Investigacion academica sobre vision aplicada a trafico no occidental: como baseline reproducible para comparar tecnicas de fine-tuning en dominios con distribuciones de vehiculos distintas a las de COCO.
-- Integracion en pipelines de analitica de video: el modelo puede encadenarse aguas abajo con modulos de lectura de matricula (OCR de matricula) o de clasificacion de tipo de vehiculo, aunque esas funciones no las aporta el propio modelo.
-- Alertas de incidentes: deteccion de vehiculos detenidos en zonas prohibidas o en carriles rapidos, combinando las cajas del detector con reglas geometricas por zona.
+- Análisis de congestión urbana: procesar grabaciones de cámaras de tráfico para contar vehículos por categoría y estimar la densidad de tráfico en franjas horarias concretas, aprovechando el conteo dinámico y los informes CSV.
+- Auditoría de flujo vehicular: generar registros fotograma a fotograma con identificadores de seguimiento para reconstruir trayectorias y detectar patrones de circulación en intersecciones.
+- Monitorización en tiempo real con webcam: desplegar la aplicación Gradio en un equipo local conectado a una cámara para visualizar detecciones y conteos en vivo con superposición HUD.
+- Generación de material audiovisual anotado: exportar vídeos procesados en 720p o 1080p con cajas y telemetría para informes, presentaciones o revisión manual.
+- Prototipado de sistemas de alerta: usar los conteos por categoría como señal para activar avisos cuando se superen umbrales de vehículos o peatones en una zona.
+- Investigación en visión por computador aplicada al transporte: servir como base para experimentos de seguimiento multiobjeto en entornos con clases poco representadas en datasets estándar como COCO.
+- Demostración educativa: ilustrar un pipeline completo de detección, seguimiento y exportación con Ultralytics y Gradio en un entorno local reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara la metrica mAP en el frontmatter, pero no incluye ningun valor, grafica de curva precision-recall, matriz de confusion, ni comparacion con otros detectores. Tampoco se aportan cifras de mAP@50, mAP@50-95, precision, recall, FPS ni latencia. Sin estos datos no es posible validar cuantitativamente el rendimiento del modelo ni compararlo con alternativas.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como mAP, precisión, recall ni comparaciones con otros detectores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa y no confirmada, detectores YOLO de escala pequena suelen operar con menos de 2-4 GB de VRAM a resoluciones de 640 px; los tamanos de checkpoint de 53,2 MB y 5,4 MB son compatibles con ese orden de magnitud.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU con soporte CUDA (RTX 3060 o superior, T4, L4, A10, A100, H100) puede ejecutar la inferencia a traves de PyTorch y Ultralytics; para el checkpoint ligero, CPU moderna puede ser suficiente.
-- GPU de consumo: previsiblemente si, dado el reducido tamano de los pesos, aunque no hay cifras publicadas de latencia ni consumo por modelo concreto.
-- Opciones de despliegue: Ultralytics (Python CLI y API), y exportacion a ONNX, TensorRT, OpenVINO u otros backends mediante las utilidades de la libreria (no verificada para estos pesos). No se documenta soporte especifico para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de deteccion.
+- VRAM estimada para inferencia: no disponible; depende de la variante YOLO concreta, que no se especifica. Un detector YOLO de tamaño pequeño o mediano suele requerir entre 1 y 4 GB de VRAM en FP16, pero este dato no está confirmado para este modelo.
+- GPU recomendadas: no disponible. Cualquier GPU compatible con PyTorch y Ultralytics debería poder ejecutar el modelo; una RTX 3060 o superior es un punto de partida razonable para vídeo en tiempo real, aunque no hay confirmación del autor.
+- Compatibilidad con GPU de consumo: probable, dado el tamaño del repositorio (0,1 GB) y la naturaleza de los detectores YOLO, pero no confirmada.
+- Opciones de despliegue: la aplicación se ejecuta con `pip install -r requirements.txt` y `python app.py`, sirviendo una interfaz Gradio en `http://127.0.0.1:7860`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks publicados para este modelo, por lo que la comparacion cuantitativa no es posible. A continuacion se contrastan caracteristicas verificables frente a alternativas de la misma categoria.
-
-| Modelo | Tarea | Licencia | Pesos | Datos de rendimiento | Disponibilidad |
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Murtazakhanpro/object-detections-model | Deteccion de objetos y tracking en trafico pakistani | MIT | .pt (Ultralytics), 53,2 MB y 5,4 MB | mAP declarada sin valor | Hugging Face |
-| Ultralytics YOLO (checkpoints oficiales, p. ej. YOLOv8/YOLO11) | Deteccion de objetos generica | AGPL-3.0 o licencia comercial de Ultralytics | .pt, .onnx, .engine, etc. | Metricas COCO publicadas | GitHub y Hugging Face |
-| Detectores preentrenados en COCO de otros frameworks (por ejemplo, Faster R-CNN, RetinaNet de torchvision) | Deteccion de objetos generica | BSD-3-Clause (torchvision) | .pth | Metricas COCO publicadas | PyTorch Hub y GitHub |
+| Object-detections-model (Murtazakhanpro) | YOLO Ultralytics (variante no especificada) | no disponible | no aplica | MIT | Hugging Face, 26 descargas |
+| YOLOv8 (Ultralytics) | CNN de una etapa | 3,2 M–68,2 M según variante | no aplica | AGPL-3.0 | GitHub, documentación oficial |
+| YOLO11 (Ultralytics) | CNN de una etapa | 2,6 M–56,9 M según variante | no aplica | AGPL-3.0 | GitHub, documentación oficial |
+| Faster R-CNN (torchvision) | Detector de dos etapas | ~41 M (ResNet-50 FPN) | no aplica | BSD-3-Clause | PyTorch, torchvision |
 
-Nota: la licencia AGPL-3.0 de los pesos oficiales de Ultralytics es un factor relevante frente a la licencia MIT de este repositorio, aunque la licencia MIT del autor no exime de posibles obligaciones derivadas de la libreria subyacente utilizada.
+La comparación es aproximada: no se dispone de datos de rendimiento de este modelo para contrastar mAP ni velocidad con las alternativas. La ventaja diferencial declarada es el ajuste a clases de tráfico pakistaní y la integración de seguimiento y exportación en una aplicación Gradio.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validacion publicada: no hay mAP, curvas, matriz de confusion ni conjunto de test descrito. No se recomienda su uso en produccion sin una evaluacion propia.
-- Sesgo de dominio: el modelo esta ajustado a trafico de Pakistan; su rendimiento en otras geografias, condiciones meteorologicas o tipologias de vehiculos es desconocido.
-- Sesgo de datos no documentado: se desconoce la distribucion del dataset (urbano/rural, dia/noche, densidad, clase social del parque automovilistico), lo que impide auditar sesgos sistematicos de deteccion.
-- Riesgo de falsos positivos y falsos negativos: sin metricas publicadas no es posible acotar la tasa de error ni el comportamiento en clases poco representadas.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de detecciones espurias y de identidades de tracking inconsistentes en oclusiones o cambios de carril.
-- Clases y formato de salida no especificados: no se documenta el listado de clases, el orden de los indices ni el formato exacto de las anotaciones, lo que complica la integracion directa en un pipeline.
-- Licencia MIT declarada por el autor, pero la libreria Ultralytics distribuye sus componentes bajo AGPL-3.0 o licencia comercial; conviene revisar las condiciones aplicables antes de un uso comercial o de redistribucion.
-- Fecha de creacion y actualizacion registradas como 2026-09-26, posteriores a la fecha habitual de consulta; tratar las marcas temporales con cautela.
-- Sin mantenimiento ni comunidad: 0 descargas y 0 likes en el momento de la consulta, sin issues ni historial de versiones.
-- Terminologia: la documentacion esta en ingles y el modelo no procesa lenguaje, por lo que no hay soporte multilingue que evaluar.
+- No hay información sobre el dataset de entrenamiento, por lo que se desconoce la diversidad de condiciones (iluminación, clima, ángulos de cámara) cubiertas.
+- Ausencia total de métricas de validación: no se puede estimar la precisión real del detector ni compararlo objetivamente con alternativas.
+- Riesgo de falsos positivos y falsos negativos en clases poco frecuentes o en escenas distintas a las del entrenamiento; sin datos de validación no es cuantificable.
+- La variante exacta de YOLO y el número de parámetros no se especifican, lo que dificulta planificar requisitos de cómputo.
+- El modelo está orientado a un contexto geográfico concreto (Pakistán); su generalización a otros entornos no está documentada.
+- La licencia MIT del repositorio debe verificarse frente a la licencia de Ultralytics (AGPL-3.0 en sus versiones recientes), ya que el uso de la librería puede imponer obligaciones adicionales en despliegues comerciales.
+- La aplicación depende de Gradio 6.28.0 y de OpenCV con códec mp4v; la compatibilidad con otras versiones no está garantizada.
+- No se documentan sesgos específicos, pero cualquier detector entrenado con datos locales puede reflejar desequilibrios en la representación de clases.
+- El repositorio tiene 26 descargas y ningún like, lo que sugiere una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Murtazakhanpro/object-detections-model
-- Repositorio de la libreria Ultralytics (utilizada para cargar y ejecutar los pesos): https://github.com/ultralytics/ultralytics
-- Documentacion de Ultralytics (referencia de la API model.track): https://docs.ultralytics.com
-
-No se han encontrado en la informacion proporcionada papers, blogs tecnicos, demos, Spaces ni repositorios adicionales asociados a este modelo.
+- Ultralytics (librería y documentación): https://github.com/ultralytics/ultralytics
+- Gradio: https://www.gradio.app/
+- ByteTrack (paper): https://arxiv.org/abs/2110.06864
+- BoT-SORT (paper): https://arxiv.org/abs/2206.14651

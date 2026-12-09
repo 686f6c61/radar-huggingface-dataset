@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Kirike-Listen v0.2 (browser edition) es un modelo de reconocimiento automatico del habla (ASR) desarrollado por IjawConnect para las lenguas ijaw orientales, concretamente okrika, kalabari e ibani. Se distribuye como un modelo wav2vec2 con cabecera CTC exportado a ONNX y cuantizado a 8 bits, pensado para ejecutarse integramente en el navegador mediante transformers.js y onnxruntime-web, de modo que el audio se procesa en el dispositivo del usuario y nunca se sube a un servidor.
+Kirike-Listen v0.2 es un modelo de reconocimiento automático del habla (ASR) desarrollado por IjawConnect para las lenguas ijaw orientales, en concreto okrika, kalabari e ibani. Se distribuye empaquetado para ejecutarse íntegramente dentro del navegador mediante transformers.js y ONNX Runtime Web, de modo que el modelo se descarga una sola vez y las grabaciones se transcriben en el propio dispositivo del usuario sin enviarse a ningún servidor. Es la opción gratuita y offline de la página Listen del sitio de IjawConnect.
 
-El modelo parte del encoder wav2vec 2.0 de Meta Omnilingual ASR de 300 millones de parametros (`ylacombe/omniASR_W2V_300M_SSL`, Apache 2.0) y se ha afinado sobre la porcion kalabari del Omnilingual ASR Corpus. La salida se escribe con la ortografia okrika (punto inferior en ị ẹ ọ ụ ḅ ḍ) pero sin tonos. Es relevante por su enfoque de privacidad y despliegue en el borde para lenguas con muy pocos recursos, aunque sus propios autores advierten de que la calidad es todavia experimental.
+Técnicamente es un wav2vec 2.0 de 300 millones de parámetros con cabecera CTC, derivado del codificador Omnilingual ASR de Meta (`ylacombe/omniASR_W2V_300M_SSL`) y ajustado sobre el subconjunto kalabari del Omnilingual ASR Corpus. La edición pública se exporta a ONNX (opset 17) con pesos cuantizados a 8 bits por canal, lo que reduce el artefacto a unos 340 MB y duplica la velocidad de inferencia respecto al modelo completo sin pérdida de precisión en el conjunto de evaluación del autor.
 
-El repositorio ocupa 0,4 GB y el fichero ONNX cuantizado ronda los 340 MB. La licencia es Apache 2.0 y la libreria declarada es transformers.js.
+Su relevancia es doble: por un lado, cubre lenguas de bajos recursos con muy poca representación en ASR comercial; por otro, demuestra un patrón de despliegue en el navegador con privacidad por diseño. Conviene subrayar que se trata de una versión temprana con límites explícitos: se entrenó con unas 11 horas de habla kalabari y no con okrika, y su tasa de error de caracteres ronda 0,46 en kalabari retenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 con cabecera CTC (encoder transformer convolucional + self-attention) |
-| Parametros totales | 300M (modelo base); fichero ONNX cuantizado de ~340 MB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (audio de entrada a 16 kHz mono; clips de prueba cortados a 30 s) |
-| Tipos de cuantizacion | int8 por canal en los pesos matriciales (`model_quantized.onnx`) |
-| Idiomas soportados | ijn (kalabari), okr (okrika); menciona tambien ibani en la descripcion |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), con runtime WASM de onnxruntime-web 1.31.1 |
+| Arquitectura | wav2vec 2.0 con cabecera CTC (transformer convolucional + atención, fine-tuning supervisado) |
+| Parametros totales | 300 M (modelo base); artefacto ONNX cuantizado de aproximadamente 340 MB |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; entrada de audio a 16 kHz mono, clips de evaluación cortados a 30 s |
+| Tipos de cuantizacion | 8 bits por canal sobre pesos matriciales (ONNX); no se documentan otras variantes |
+| Idiomas soportados | ijn (kalabari), okr (okrika); ibani mencionado como objetivo pero sin datos de entrenamiento declarados |
+| Licencia | Apache 2.0 (versión 0.2); versiones posteriores y otros modelos de IjawConnect son propietarios |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`), opset 17; configuración y vocabulario en JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un wav2vec 2.0 de Meta (variante Omnilingual ASR de 300M) con una cabeza de clasificacion CTC de 33 simbolos. La entrada son muestras de audio a 16 kHz mono normalizadas a media cero y varianza unitaria en el tensor `input_values` de forma `[1, samples]`; la salida son `logits` de forma `[1, frames, 33]`. La decodificacion es greedy: se toma la mejor letra por frame, se colapsan repeticiones, se descartan los ids 29-32 (`[UNK]`, `[PAD]` como blank CTC, `<s>`, `</s>`) y se convierte `|` en espacio.
+El modelo parte del codificador wav2vec 2.0 de 300 M de Omnilingual ASR de Meta, preentrenado de forma autosupervisada, al que se añade una cabeza CTC y se ajusta de forma supervisada. La entrada es audio mono a 16 kHz normalizado a media cero y varianza unitaria en el tensor `input_values` con forma `[1, samples]`; la salida son logits `[1, frames, 33]` que se decodifican de forma voraz: mejor letra por frame, fusión de repeticiones y eliminación de los ids 29 a 32 (`[UNK]`, `[PAD]` como blank CTC, `<s>` y `</s>`), convirtiendo `|` en espacio.
 
-El ajuste fino se realizo sobre la parte kalabari (`ijn_Latn`) del Omnilingual ASR Corpus de Meta (CC BY 4.0), con las transcripciones reescritas a ortografia okrika (linea inferior convertida a punto inferior, tonos eliminados). Se entrenaron 12 epocas en una unica GPU T4, sobre aproximadamente 11 horas de audio kalabari. No se menciona RLHF ni DPO. La edicion publica se exporto a ONNX (opset 17) y se cuantizo a 8 bits por canal; segun el autor, en 60 clips de test kalabari retenidos el CER es identico al del modelo completo (0,686 frente a 0,686, clips cortados a 30 s) y la inferencia es aproximadamente el doble de rapida. El modelo maestro se conserva en privado por IjawConnect.
+El ajuste se realizó sobre la porción kalabari (`ijn_Latn`) del Omnilingual ASR Corpus de Meta (CC BY 4.0), con las transcripciones reescritas a la ortografía okrika (punto inferior en lugar de línea inferior y tonos eliminados). Se entrenaron 12 épocas en una única GPU T4. La edición pública se exportó a ONNX y se cuantizó a 8 bits por canal; según el autor, sobre 60 clips kalabari retenidos la tasa de error de caracteres es idéntica a la del modelo completo (0,686 frente a 0,686 con clips cortados a 30 s) y la inferencia es aproximadamente el doble de rápida. No se documentan fases de RLHF ni DPO, ni innovaciones como decodificación especulativa.
 
 ## Capacidades
 
-- Transcripcion de voz a texto para kalabari y, por extension de ortografia, okrika (sin entrenamiento especifico en okrika).
-- Salida en ortografia okrika con vocales y consonantes de punto inferior (ị ẹ ọ ụ ḅ ḍ), sin tonos ni puntuacion.
-- Ejecucion local en navegador mediante transformers.js y onnxruntime-web (WASM SIMD multihilo con JSEP).
-- Procesamiento en el dispositivo: el audio no se sube a ningun servidor.
-- Decodificacion CTC greedy integrada en el pipeline de ASR.
-- No soporta tool calling, function calling, agentes, vision, audio de salida ni modo thinking.
+- Transcripción de voz a texto en kalabari y, por extensión ortográfica, salida en convención okrika con punto inferior (ị ẹ ọ ụ ḅ ḍ).
+- Decodificación CTC voraz integrada en el propio artefacto ONNX, sin necesidad de servidor.
+- Ejecución en navegador mediante transformers.js y onnxruntime-web 1.31.1 (motor WASM SIMD multihilo con JSEP incluido en el repositorio).
+- Funcionamiento offline tras la primera descarga del modelo.
+- Procesamiento local de las grabaciones: el audio no se sube a ningún servidor.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio más allá de la transcripción.
+- No genera puntuación ni marcas de tono; no realiza diarización ni traducción.
 
 ## Casos de uso
 
-- Transcripcion privada en el navegador: la pagina Listen de ijawconnect.com descarga el modelo una vez y transcribe grabaciones en el propio dispositivo, lo que permite dictar o documentar audio sin conexion a un servicio externo y sin exponer datos personales.
-- Documentacion de lengua en campo: investigadores y hablantes pueden grabar entrevistas en kalabari y obtener una transcripcion fonetica aproximada que despues un hablante revisa, reduciendo el trabajo manual de transcripcion en lenguas con pocos recursos.
-- Aplicaciones educativas de alfabetizacion: el modelo puede servir de apoyo para practicar la ortografia okrika con punto inferior, mostrando al estudiante una transcripcion de referencia que el docente valida.
-- Prototipado web sin infraestructura: al ejecutarse como ONNX en WASM, se puede integrar en una pagina estatica o PWA sin desplegar GPUs ni servicios de inferencia, lo que abarata la experimentacion.
-- Archivado y busqueda de audio comunitario: transcripciones aproximadas que permiten indexar grabaciones y localizar fragmentos por palabras clave, siempre con revision humana posterior.
-- Investigacion comparativa de ASR de bajos recursos: sirve como punto de partida (fine-tuning de un wav2vec2 de 300M) para otros idiomas ijaw o variantes, ya que el pipeline de exportacion ONNX y cuantizacion esta documentado.
+- Transcripción privada en el navegador: un hablante de kalabari graba desde su móvil en la página Listen de IjawConnect y obtiene una transcripción aproximada sin que el audio salga del dispositivo, gracias al artefacto ONNX de 340 MB y a la ejecución WASM.
+- Documentación lingüística de campo: investigadores que recogen muestras de kalabari pueden obtener borradores automáticos para revisión posterior por hablantes nativos, asumiendo un CER cercano a 0,46 que exige corrección manual.
+- Preservación de lenguas de bajos recursos: el modelo sirve como base para ampliar cobertura a okrika e ibani, ya que su licencia Apache 2.0 permite reutilizar y ajustar los pesos públicamente.
+- Aplicaciones educativas offline: herramientas de aprendizaje de ortografía okrika que convierten audio en texto con punto inferior, útiles en entornos con conectividad limitada.
+- Integración en webs y PWA: al estar empaquetado para transformers.js, puede incorporarse en una aplicación web progresiva que cachee el modelo y funcione sin red.
+- Prototipado de ASR para lenguas ijaw: desarrolladores que necesiten una línea base CTC en ONNX pueden usarlo como referencia y comparar con el modelo base de 300 M sin cuantizar.
+- Evaluación comparativa de cuantización: útil para medir el impacto de la cuantización a 8 bits por canal en tareas ASR de bajos recursos, dado que el autor reporta paridad de CER frente al modelo completo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
+| Metrica | Resultado | Condiciones |
 |---|---|---|
-| CER (test kalabari retenido) | ~0,46 | Segun la model card; clips de test retenidos |
-| WER (test kalabari retenido) | ~0,82 | Segun la model card |
-| CER modelo cuantizado vs. completo | 0,686 vs. 0,686 | 60 clips de test kalabari, cortados a 30 s |
-| Velocidad relativa | ~2x mas rapido | Modelo cuantizado frente al completo |
+| CER (modelo cuantizado) | 0,686 | 60 clips kalabari retenidos, cortados a 30 s |
+| CER (modelo completo) | 0,686 | mismos 60 clips |
+| CER (estimacion global del autor) | aproximadamente 0,46 | habla kalabari retenida, sin detallar conjunto |
+| WER (estimacion global del autor) | aproximadamente 0,82 | habla kalabari retenida, sin detallar conjunto |
+| Velocidad relativa | aproximadamente 2x | cuantizado frente a modelo completo |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; los datos anteriores son especificos de ASR en kalabari.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con otros sistemas ASR para lenguas ijaw.
 
 ## Requisitos de hardware
 
-- Inferencia en navegador: no requiere VRAM dedicada; usa WebAssembly (WASM SIMD multihilo con JSEP) sobre CPU del dispositivo.
-- Tamano en disco/red: descarga unica de ~340 MB para el modelo ONNX cuantizado, mas el runtime WASM de onnxruntime-web 1.31.1.
-- GPU: no se requiere GPU; el autor entreno en una unica T4 pero la edicion publica esta pensada para ejecucion en cliente.
-- Cabe en cualquier dispositivo consumer con navegador moderno compatible con WASM SIMD; no se especifican requisitos minimos de RAM.
-- Opciones de despliegue: transformers.js en navegador; el fichero ONNX podria cargarse con onnxruntime en otros entornos, aunque no se documenta.
-- Latencia y throughput: no disponibles de forma numerica; solo se indica que la version cuantizada es aproximadamente el doble de rapida que la completa.
+- VRAM estimada para inferencia: no aplica en el despliegue principal, que corre en CPU mediante WASM; el artefacto ONNX ocupa aproximadamente 340 MB y requiere memoria del orden de varios cientos de MB en el navegador.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en una única T4. Para inferencia en servidor con el modelo sin cuantizar sería razonable una GPU con al menos 4-8 GB, aunque el autor no lo documenta.
+- Cabe en GPU de consumo: sí, en el sentido de que el modelo cuantizado está pensado para ejecutarse en el dispositivo del usuario; no se detallan requisitos de VRAM para variantes GPU.
+- Opciones de despliegue: transformers.js con onnxruntime-web (incluido en `runtime/ort-wasm-simd-threaded.jsep.wasm`); el formato ONNX es compatible con otros runtimes ONNX, aunque no se documentan recetas para vLLM, llama.cpp, Ollama o TGI (no aplicables a un ASR CTC de este tipo).
+- Latencia y throughput: no disponibles; solo se indica que la versión cuantizada es aproximadamente el doble de rápida que la completa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kirike-Listen v0.2 | 300M | ijn, okr | ONNX int8 | Apache 2.0 | Especializado en ijaw oriental, ejecucion en navegador |
-| ylacombe/omniASR_W2V_300M_SSL (base) | 300M | multilingue (Omnilingual) | safetensors | Apache 2.0 | Modelo base sin ajuste a kalabari/okrika |
-| Wav2Vec2 base de Hugging Face (p. ej. wav2vec2-base-960h) | ~95M | ingles | safetensors/ONNX | Apache 2.0 | Referencia general de ASR, no cubre lenguas ijaw |
+| Kirike-Listen v0.2 | 300 M | audio 16 kHz, clips de evaluación a 30 s | CER 0,46-0,686 en kalabari | Apache 2.0 (v0.2) | Hugging Face, ONNX para navegador |
+| ylacombe/omniASR_W2V_300M_SSL (base) | 300 M | audio 16 kHz | no disponible en la informacion | Apache 2.0 | Hugging Face |
+| Versiones posteriores de Kirike-Listen e IjawConnect | no disponible | no disponible | no disponible | Propietaria (Dedwen Holdings Ltd) | Solo en servidores de IjawConnect |
 
-No se dispone de datos de benchmarks comparativos con estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con unas 11 horas de audio kalabari; no se ha entrenado en okrika, por lo que la cobertura de esta lengua es indirecta.
-- Calidad baja: aproximadamente una letra de cada dos incorrecta en test kalabari (CER ~0,46, WER ~0,82); la salida debe revisarla un hablante.
-- No genera tonos ni puntuacion; las palabras cortas suelen fusionarse o separarse incorrectamente.
-- No debe tratarse como transcripcion okrika verificada, sino como transcripcion fonetica aproximada.
-- Riesgo de alucinacion y errores sistematicos en vocabulario fuera del dominio de entrenamiento.
-- Sesgos derivados del corpus de origen (Omnilingual ASR Corpus) y de la reescritura ortografica automatica de transcripciones.
-- Licencia Apache 2.0 permite uso comercial, pero el corpus de entrenamiento es CC BY 4.0 y requiere atribucion a Meta; el runtime WASM es MIT y requiere conservar su NOTICE.
-- El modelo maestro no es publico; solo se distribuye esta edicion de navegador.
+- Entrenado con unas 11 horas de habla kalabari; no se ha entrenado con okrika, pese a que la salida se presenta en ortografía okrika.
+- Precisión limitada: aproximadamente una letra de cada dos errónea en kalabari retenido (CER ≈ 0,46, WER ≈ 0,82); la salida debe revisarla un hablante.
+- No genera tonos ni puntuación; las palabras cortas suelen fusionarse o dividirse incorrectamente.
+- Riesgo de alucinación y de transcripciones plausibles pero incorrectas, especialmente en audio ruidoso o con hablantes no representados.
+- Sesgos derivados del corpus de entrenamiento (Omnilingual ASR Corpus) y de la reescritura ortográfica manual; no se documentan evaluaciones de sesgo.
+- Licencia: la versión 0.2 es Apache 2.0, pero las versiones posteriores y el resto de modelos de IjawConnect son propietarios y solo se ejecutan en sus servidores; para uso comercial de esas versiones hay que contactar con IjawConnect.
+- La copia maestra la mantiene IjawConnect de forma privada; esta edición pública es la versión para navegador.
+- No apta para producción como transcriptor verificado sin revisión humana; su uso previsto es asistivo y de bajo riesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/craigfubara/kirike-listen-web
 - Modelo base: https://huggingface.co/ylacombe/omniASR_W2V_300M_SSL
 - Dataset de entrenamiento: https://huggingface.co/datasets/facebook/omnilingual-asr-corpus
-- Demo en produccion: https://ijawconnect.com/language/listen
-- onnxruntime-web (runtime MIT): no disponible como enlace en la informacion proporcionada
-- Paper de Omnilingual ASR: no disponible en la informacion proporcionada
+- Página Listen de IjawConnect: https://ijawconnect.com/language/listen
+- Sitio de IjawConnect: https://ijawconnect.com
+- Motor onnxruntime-web 1.31.1 (MIT), incluido en `runtime/` del repositorio del modelo

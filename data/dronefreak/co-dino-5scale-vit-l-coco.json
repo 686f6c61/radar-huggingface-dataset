@@ -62,31 +62,5 @@
       "value": 65.9
     }
   ],
-  "sources": [
-    {
-      "title": "Guide de voyage officiel de Lucerne | Luzern.com",
-      "url": "https://www.luzern.com/fr/",
-      "snippet": "Lucerne est située au centre de la Suisse. Cette ville pittoresque, nichée entre lac et montagnes, a beaucoup à offrir sur le plan …"
-    },
-    {
-      "title": "Lucerne — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Lucerne",
-      "snippet": "Lucerne est le centre social et culturel de la Suisse centrale. Le carnaval de Lucerne et le festival de Lucerne sont des événements …"
-    },
-    {
-      "title": "Les incontournables à Lucerne | Suisse Tourisme",
-      "url": "https://www.myswitzerland.com/fr-ch/decouvrir/villes-culture/histoires-de-villes/les-incontournables-a-lucerne/",
-      "snippet": "Au cœur de la Suisse, Lucerne est une ville aux nombreuses attractions qui saura vous plaire. Qu’il s’agisse de visite touristique, de …"
-    },
-    {
-      "title": "The Official Lucerne & Lake Lucerne Region Guide | Luzern.com",
-      "url": "https://www.luzern.com/en/",
-      "snippet": "Lucerne is located in the centre of Switzerland. The picturesque city, nestled between lake and mountains, has a lot to offer …"
-    },
-    {
-      "title": "Lucerne - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Lucerne",
-      "snippet": "Lucerne is the capital of the canton of Lucerne and part of the district of the same name. With a population of approximately 82,000 …"
-    }
-  ]
+  "sources": []
 }

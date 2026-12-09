@@ -2,80 +2,100 @@
 
 ## Resumen
 
-FengWu-W2S (FengWu Weather-to-Subseasonal) es un modelo de aprendizaje profundo para pronóstico meteorológico global de subestacional, desarrollado por OneScience-Group. Extiende el modelo FengWu y está diseñado para realizar predicciones autoregresivas de hasta 42 días con un paso de tiempo de seis horas, acoplando ramas atmosféricas, oceánicas y terrestres, además de incorporar perturbaciones de diversidad para mejorar la habilidad de pronóstico en rangos extendidos.
+FengWu-W2S (FengWu Weather-to-Subseasonal) es un modelo de aprendizaje profundo para predicción meteorológica global que extiende el horizonte temporal desde el corto plazo hasta la escala subestacional (hasta 42 días). Lo desarrolla el grupo OneScience, que publica esta implementación como reproducción independiente del método descrito en el artículo arXiv 2411.10191; el repositorio no representa el código ni los pesos oficiales de los autores originales del paper. El modelo se enmarca en la familia FengWu, un linaje de modelos de predicción del tiempo basados en redes neuronales entrenados con reanálisis ERA5.
 
-El modelo se basa en la metodología descrita en el artículo "FengWu-W2S: A deep learning model for seamless weather-to-subseasonal forecast of global atmosphere" (arXiv:2411.10191). Este repositorio en Hugging Face contiene una implementación compacta de las interfaces acopladas para reproducir el flujo de trabajo, aunque se indica explícitamente que es una reproducción independiente del método del paper y no representa el código, pesos ni resultados oficiales de los autores.
+La propuesta técnica central es un modelo acoplado atmósfera-océano-tierra con 78 canales de entrada y salida, que opera con un paso temporal de seis horas y realiza predicciones autorregresivas de hasta 42 días. Para mejorar la habilidad en el rango extendido incorpora perturbaciones de diversidad, una técnica habitual en predicciones de conjunto (ensemble) que busca capturar incertidumbre en horizontes largos. El repositorio incluye una implementación compacta de las interfaces de acoplamiento, orientada a la verificación reproducible del flujo de trabajo más que a la predicción operativa.
 
-La relevancia actual radica en la necesidad de mejorar los pronósticos meteorológicos a escalas de tiempo subestacionales (más allá de los 10-15 días), donde los modelos numéricos tradicionales pierden precisión. Este modelo propone un enfoque de acoplamiento atmósfera-océano-tierra con aprendizaje profundo, ofreciendo una implementación reproducible para investigación y validación. No se especifican en la información disponible el tamaño de parámetros, la arquitectura interna detallada ni los resultados de benchmarks.
+Es relevante ahora porque la predicción subestacional (entre 2 semanas y 2 meses) es un nicho históricamente difícil para los modelos numéricos tradicionales y donde los enfoques de aprendizaje profundo están empezando a mostrar ventajas. El modelo se distribuye con licencia Apache 2.0 y está integrado en el ecosistema OneScience, con soporte para GPU y aceleradores DCU. Cabe señalar que los pesos entrenados aún no están disponibles en el momento de redactar esta ficha.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de deep learning con ramas acopladas atmósfera-océano-tierra) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se especifica si es MoE) |
-| Longitud de contexto | No aplica (modelo de pronóstico meteorológico, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en (aunque los datos son numéricos, la documentación está en inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (se menciona un directorio `weight/` que se subirá próximamente) |
+| Arquitectura | Red neuronal profunda acoplada atmósfera-océano-tierra (detalles internos de capas no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; horizonte de predicción autorregresiva de hasta 42 días con paso de 6 horas |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentación y model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | checkpoints PyTorch (`.pth`); pesos aún no publicados |
+| Canales de entrada/salida | 78 (variables atmosféricas, oceánicas y terrestres) |
+| Resolución de rejilla | 721 x 1440 (configuración por defecto) |
+| Framework | PyTorch (DistributedDataParallel) |
+| Datos de entrenamiento | ERA5 (dataset OneScience/ERA5) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna (por ejemplo, si es un transformer, una red convolucional o un modelo híbrido). Se sabe que el modelo utiliza un paso de tiempo de seis horas y realiza pronósticos autoregresivos de hasta 42 días. Incorpora ramas acopladas para atmósfera, océano y tierra, y emplea perturbaciones de diversidad para mejorar la habilidad de pronóstico en rangos extendidos. El entrenamiento se realiza con datos ERA5, que incluyen 78 canales de variables atmosféricas, oceánicas y terrestres con espaciado temporal de seis horas. No se mencionan técnicas como RLHF o DPO (no aplican a este tipo de modelo).
+La arquitectura es una red neuronal profunda que acopla tres ramas especializadas: atmósfera, océano y tierra. Cada paso de inferencia consume y produce 78 canales de variables globales en una rejilla de 721 x 1440 puntos, con espaciado temporal de seis horas. El acoplamiento entre ramas se define mediante índices de grupo configurados en `conf/config.yaml`, que asignan cada canal a su rama correspondiente. La predicción es autorregresiva: la salida de un paso alimenta el siguiente, permitiendo extender el horizonte hasta 42 días.
 
-El repositorio incluye scripts para entrenamiento, fine-tuning, inferencia y evaluación. El entrenamiento soporta multi-GPU mediante `torchrun` con PyTorch DistributedDataParallel. Se proporciona un script para generar datos sintéticos de prueba (`fake_data.py`) que permiten validar el flujo de trabajo en grids pequeños, aunque se advierte que estos datos no representan la calidad de ERA5 ni los resultados del paper.
+El entrenamiento utiliza el reanálisis ERA5 distribuido por la comunidad OneScience, que debe contener los 78 canales completos con espaciado de seis horas. El modelo incorpora perturbaciones de diversidad para generar miembros de conjunto y mejorar la habilidad en el rango extendido. El repositorio ofrece scripts para entrenamiento en una GPU (`scripts/train.py`), entrenamiento distribuido con `torchrun`, ajuste fino (`--finetune`) y evaluación con métricas de RMSE por canal, RMSE normalizado y ACC de anomalías. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables habitualmente en modelos meteorológicos).
 
 ## Capacidades
 
-- Pronóstico meteorológico global de subestacional: genera predicciones de variables atmosféricas, oceánicas y terrestres con resolución temporal de 6 horas, hasta 42 días.
-- Acoplamiento atmósfera-océano-tierra: integra variables de los tres dominios en un único modelo, lo que permite capturar interacciones relevantes para pronósticos extendidos.
-- Perturbaciones de diversidad: permite muestreo estocástico (`--stochastic`) para generar múltiples escenarios de pronóstico.
-- Entrenamiento y fine-tuning: scripts incluidos para entrenar desde cero o reanudar desde un checkpoint con tasa de aprendizaje reducida.
-- Evaluación de habilidad: cálculo de RMSE, RMSE normalizado y anomalía de correlación de anomalías (ACC) por canal, así como generación de figuras de comparación y evolución de pérdida.
-- Reproducibilidad: implementación compacta de las interfaces acopladas para verificación de flujo de trabajo.
+- Predicción meteorológica global autorregresiva con paso de seis horas y horizonte de hasta 42 días.
+- Predicción subestacional (subseasonal) que cubre el continuo desde el corto plazo hasta varias semanas.
+- Modelado acoplado de atmósfera, océano y tierra mediante 78 canales de variables.
+- Generación de conjuntos (ensembles) mediante perturbaciones de diversidad, activable con el flag `--stochastic`.
+- Entrenamiento y ajuste fino sobre datos ERA5 con soporte multi-GPU mediante PyTorch DDP.
+- Evaluación integrada: RMSE por canal, RMSE normalizado y ACC de anomalías, con generación de figuras comparativas.
+- Ejecución en entornos GPU y aceleradores DCU (requiere DTK 25.04.2 o superior).
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los modelos de lenguaje; es un modelo numérico de predicción.
 
 ## Casos de uso
 
-- Investigación en pronóstico subestacional: el modelo permite experimentar con acoplamiento atmósfera-océano-tierra y perturbaciones de diversidad para estudiar su impacto en la habilidad de pronóstico a 42 días. Los scripts de evaluación generan métricas por canal y figuras de comparación, facilitando el análisis.
-- Validación local de flujo de trabajo: con datos sintéticos de pequeño grid (por ejemplo, `--height 32 --width 64`), se puede verificar rápidamente que el entrenamiento, la inferencia y la visualización funcionan antes de lanzar experimentos completos.
-- Entrenamiento distribuido multi-GPU: mediante `torchrun` se puede escalar el entrenamiento a múltiples GPUs, adecuado para entornos de investigación con clústeres.
-- Fine-tuning del modelo base: permite adaptar el modelo a conjuntos de datos específicos o regiones de interés, reanudando desde el checkpoint guardado con una tasa de aprendizaje menor.
-- Generación de pronósticos operativos (experimental): aunque no es un sistema oficial, el script de inferencia puede producir pronósticos agrupados por año de inicialización, útiles para pruebas de concepto en servicios meteorológicos.
-- Evaluación comparativa de métricas: el script `result.py` calcula RMSE, RMSE normalizado y ACC, lo que permite comparar el rendimiento del modelo con otros enfoques en términos objetivos.
+- Investigación en predicción subestacional: el modelo permite entrenar un sistema acoplado de 78 canales con datos ERA5 cada seis horas, sirviendo de base para estudiar la predictibilidad en el rango de 2 a 6 semanas, donde los modelos numéricos tradicionales pierden habilidad rápidamente.
+- Validación local rápida del flujo de trabajo: con datos sintéticos HDF5 de rejilla pequeña (por ejemplo, 32 x 64 y 12 pasos temporales) se puede verificar el entrenamiento, el ajuste fino, la inferencia y la visualización sin necesidad de descargar el dataset completo ni de disponer de hardware de gran escala.
+- Experimentos de predicción por conjuntos: activando `--stochastic` se generan miembros perturbados que permiten estudiar la dispersión del ensemble y la calibración de la incertidumbre en horizontes extendidos.
+- Ajuste fino sobre dominios o periodos específicos: el script de entrenamiento con `--finetune` y una tasa de aprendizaje reducida permite adaptar un checkpoint base a un subconjunto de datos o a una región concreta.
+- Evaluación comparativa de habilidades: el script `scripts/result.py` calcula RMSE y ACC de anomalías por canal, lo que facilita comparar el rendimiento del modelo con referencias numéricas o con otras variantes de FengWu en un mismo conjunto de inicializaciones.
+- Docencia y formación en IA para ciencias de la Tierra: el paquete autocontenido, con datos sintéticos y scripts de extremo a extremo, sirve para ilustrar el ciclo completo de un modelo AI4S (entrenamiento, inferencia, evaluación y visualización) en un entorno controlado.
+- Despliegue en clústeres con aceleradores DCU: la instalación mediante `pip install onescience[earth-dcu]` permite ejecutar el flujo en infraestructura nacional o académica basada en DCU, no solo en GPU convencionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como MMLU, HumanEval o GSM8K (no aplicables a un modelo de pronóstico meteorológico) ni tampoco resultados de validación del modelo (por ejemplo, RMSE o ACC en ERA5). El repositorio menciona que los pesos se subirán pronto, por lo que aún no es posible evaluar el rendimiento real.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los pesos entrenados aún no se han subido y que los datos sintéticos no representan la calidad de predicción del artículo. El paper asociado (arXiv 2411.10191) contiene los resultados originales, pero no se reproducen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU (unidad de cómputo profundo, típicamente de fabricantes chinos como Hygon). La CPU puede usarse para importar el modelo y verificar la conectividad a pequeña escala, pero el entrenamiento e inferencia completos serán lentos.
-- No se especifican requisitos de VRAM ni modelos concretos de GPU. Dado que el modelo trabaja con grids de 721x1440 (resolución completa de ERA5), se espera que el entrenamiento requiera GPUs de alta memoria (por ejemplo, A100 o H100), pero no hay datos confirmados.
-- Para usuarios de DCU, se requiere instalar DTK (versión 25.04.2 o superior).
-- Opciones de despliegue: el repositorio proporciona scripts de entrenamiento e inferencia con PyTorch. No se mencionan herramientas como vLLM, llama.cpp u Ollama (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible. La rejilla por defecto de 721 x 1440 con 78 canales implica tensores de gran tamaño por paso; se recomienda GPU con memoria amplia, aunque no se especifica una cifra.
+- GPU recomendadas: no se detallan modelos concretos. La documentación indica que se recomienda GPU o DCU y que la CPU solo sirve para verificación de importación y conectividad.
+- Cabe en GPU de consumo: no confirmado. Dado el tamaño de la rejilla completa, es probable que requiera GPUs de centro de datos, pero no hay dato oficial.
+- Aceleradores DCU: soportados, con DTK 25.04.2 o superior.
+- Opciones de despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`), con soporte de `torchrun` para multi-GPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
 - Latencia y throughput: no disponibles.
+- Entorno: Python 3.11, paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`, instalable desde el mirror de OneScience.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se mencionan alternativas como Pangu-Weather, GraphCast, FourCastNet u otros modelos de pronóstico meteorológico con IA. Por tanto, no es posible realizar una comparativa objetiva.
+| Modelo | Tipo | Horizonte | Acoplamiento | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|---|
+| FengWu-W2S | Predicción meteorológica profunda | Hasta 42 días (paso 6 h) | Atmósfera, océano, tierra (78 canales) | Apache 2.0 | Anunciados, aún no publicados |
+| FengWu (original) | Predicción meteorológica profunda | Corto-medio plazo | Atmósfera | No disponible en esta información | No disponible en esta información |
+| Modelos numéricos (p. ej., IFS) | Asimilación y física | Medio plazo | Atmósfera (y océano en acoplados) | Propietaria / operativa | No aplica |
+
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones detalladas de los modelos comparables que permitan una comparación cuantitativa rigurosa. La comparativa se limita a aspectos estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- Es una reproducción independiente del método del paper, no el código oficial ni los pesos originales de los autores. Esto puede implicar diferencias en el rendimiento o en la implementación.
-- Los pesos del modelo aún no están disponibles (se indica que se subirán próximamente). Hasta entonces, no se puede utilizar el modelo preentrenado para pronósticos reales.
-- Los datos sintéticos generados con `fake_data.py` son solo para validación del flujo de trabajo y no representan la reanálisis ERA5 ni la calidad del pronóstico del paper.
-- No se especifican sesgos conocidos ni riesgos de alucinación (al ser un modelo de datos numéricos, estos conceptos no aplican de la misma manera que en modelos de lenguaje).
-- El modelo requiere datos de entrada con los 78 canales especificados en `conf/config.yaml`; usar datos incompletos puede provocar errores.
-- Licencia Apache-2.0 permite uso comercial, pero al ser una reproducción independiente, es recomendable revisar las condiciones del paper original y posibles patentes.
-- La documentación está solo en inglés.
+- Los pesos entrenados no están disponibles todavía; el repositorio anuncia que se subirán "en un futuro próximo". Sin pesos, no es posible reproducir las predicciones del paper.
+- El repositorio es una reproducción independiente del método y no representa el código, los pesos ni los resultados oficiales de los autores originales. La calidad de la implementación no está avalada por el paper.
+- Los datos sintéticos generados con `scripts/fake_data.py` sirven únicamente para validar el flujo de trabajo y no representan el reanálisis ERA5 ni la calidad de predicción real.
+- La configuración por defecto exige los 78 canales completos con espaciado de seis horas; un dataset incompleto o con otro espaciado provocará fallos o resultados inválidos.
+- El modelo está entrenado y documentado en inglés; no se declaran capacidades multilingües.
+- Riesgo de alucinación en sentido estricto no aplica, pero sí existe riesgo de predicciones con error creciente en horizontes largos, inherente a la predicción autorregresiva; la habilidad subestacional es limitada por la predictibilidad física del sistema.
+- No se detallan sesgos del dataset ERA5 ni posibles sesgos regionales del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero al no haber pesos publicados ni validación externa, no se recomienda su uso en producción sin una evaluación propia.
+- El soporte de DCU requiere instalar DTK previamente; la instalación desde el mirror de OneScience puede requerir configuración de red específica.
+- No se especifican requisitos de memoria ni latencia, lo que dificulta la planificación de despliegues.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/FengWu-W2S
+- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/FengWu-W2S
 - Paper: https://arxiv.org/abs/2411.10191
-- Repositorio principal OneScience (GitHub): https://github.com/onescience-ai/OneScience
-- Repositorio de habilidades OneScience (GitHub): https://github.com/onescience-ai/oneskills
-- Repositorio principal OneScience (Gitee): https://gitee.com/onescience-ai/onescience
-- Repositorio de habilidades OneScience (Gitee): https://gitee.com/onescience-ai/oneskills
+- Dataset ERA5 de OneScience: https://huggingface.co/datasets/OneScience-Group/ERA5
+- Repositorio principal en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio principal en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

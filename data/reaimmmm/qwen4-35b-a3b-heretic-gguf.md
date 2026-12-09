@@ -2,108 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-heretic-GGUF es una distribucion en formato GGUF del modelo ReAimmmm/Qwen4-35B-A3B-heretic, una variante "abliterated" (con el comportamiento de rechazo reducido mediante la tecnica Heretic) del modelo Qwen4-35B-A3B del equipo Qwen. El autor de esta cuantizacion es ReAimmmm y el modelo se publica bajo licencia Apache-2.0. La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura MoE con aproximadamente 35.000 millones de parametros totales y 3.000 millones activos, soporte multimodal mediante un proyector de vision, y una cabeza MTP (multi-token prediction) para decodificacion especulativa.
+Qwen4-35B-A3B-heretic-GGUF es la distribucion en formato GGUF del modelo ReAimmmm/Qwen4-35B-A3B-heretic, un derivado "abliterated" (decensored) del Qwen4-35B-A3B del equipo Qwen. El autor, ReAimmmm, aplica la tecnica Heretic para eliminar buena parte del comportamiento de rechazo del modelo original, manteniendo la arquitectura Mixture-of-Experts (MoE) con 35B parametros nominales y aproximadamente 3B activos por token. Esta publicacion concreta ofrece los pesos cuantizados listos para llama.cpp, junto con la cabeza MTP para decodificacion especulativa y el proyector de vision.
 
-El paquete incluye las cuantizaciones Q4_K_M (35,5 GB), Q6_K (50,6 GB) y Q8_0 (59,1 GB), ademas de la cabeza MTP en Q8_0 y el proyector de vision en BF16. El modelo base del que deriva se genero aplicando la tecnica Heretic, que modifica las salidas de atencion y el experto compartido para reducir la tasa de rechazos, sin tocar los expertos enrutados fusionados. Esta distribucion esta pensada para ejecucion local con llama.cpp y LM Studio, con requisitos de VRAM en torno a 36 GB para la cuantizacion Q4_K_M mas contexto.
+El modelo resuelve un nicho muy concreto: desarrolladores e investigadores que necesitan un modelo conversacional sin las capas de rechazo del modelo base, con capacidad de vision y razonamiento, y que quieren ejecutarlo en local con llama.cpp o LM Studio. La relevancia actual viene de que combina tres piezas poco habituales en un mismo repo GGUF: cuantizaciones de alta calidad (Q4_K_M, Q6_K, Q8_0), la cabeza MTP para acelerar la generacion entre un 18% y un 31% y el proyector de vision en BF16.
 
-Cabe senalar que el modelo se creo el 6 de diciembre de 2026, no acumula descargas ni "likes" en el momento de redactar esta ficha, y su evaluacion publicada se limita a metricas de comportamiento (JailbreakBench y HarmBench), no a benchmarks de capacidad general. La model card advierte explicitamente de que la ablacion no mejora la capacidad ni la veracidad del modelo.
+El dato de parametros reales en safetensors (55.518.065.792) corresponde al checkpoint completo del modelo base, no a los parametros activos por token. El repositorio GGUF ocupa 148,1 GB e incluye todas las variantes de cuantizacion. La licencia declarada es Apache-2.0, heredada del Qwen4 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion estandar y proyector de vision; cabeza MTP para decodificacion especulativa |
-| Parametros totales | 55.518.065.792 (dato de safetensors); la nomenclatura del modelo indica 35B-A3B |
-| Parametros activos | Aproximadamente 3.000 millones (segun nomenclatura A3B; no confirmado en la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (GGUF); proyector de vision en BF16; cabeza MTP en Q8_0 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), derivado de Qwen4-35B-A3B; incluye proyector de vision y cabeza MTP para decodificacion especulativa |
+| Parametros totales | 55.518.065.792 (55,5B, dato real del checkpoint en safetensors) |
+| Parametros activos | aproximadamente 3B por token (denominacion A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (35,5 GB), Q6_K (50,6 GB), Q8_0 (59,1 GB); proyector de vision en BF16; cabeza MTP en Q8_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Formato de pesos | GGUF (cada cuantizacion dividida en 3 partes); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) que, segun la nomenclatura, cuenta con unos 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Incluye expertos enrutados fusionados que la tecnica Heretic no puede editar, por lo que la ablacion solo afecta a las salidas de atencion y al experto compartido. El paquete incorpora ademas un proyector de vision (mmproj) en BF16, lo que confirma capacidades multimodales de entrada de imagen, y una cabeza MTP (multi-token prediction) que actua como modelo borrador para decodificacion especulativa.
+El modelo base es un transformer con arquitectura Mixture-of-Experts: 55,5B parametros totales con aproximadamente 3B activos por token, lo que permite un throughput alto a costa de un footprint de memoria considerable. Incorpora un proyector de vision (mmproj) que habilita entrada imagen+texto, y una cabeza MTP (Multi-Token Prediction) que actua como draft model para decodificacion especulativa dentro de llama.cpp mediante `--spec-type draft-mtp`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo original. La innovacion tecnica destacable de esta distribucion es la integracion de la cabeza MTP para decodificacion especulativa mediante la opcion `--spec-type draft-mtp` de llama.cpp, que segun las mediciones del autor aporta entre un 18 % y un 31 % de mejora en velocidad de generacion. El modelo fue optimizado y evaluado con el modo de razonamiento (thinking) desactivado.
+El proceso de "hereticacion" (abliteration) modifica las salidas de atencion y el experto compartido para reducir el comportamiento de rechazo. Segun la model card, Heretic no puede editar los expertos enrutados fusionados de Qwen4, por lo que solo se alteran las salidas de atencion y el experto compartido. No se detalla el numero de tokens de entrenamiento ni la composicion del dataset de ajuste; el autor indica que el modelo fue optimizado y evaluado con el modo thinking desactivado. No se han publicado datos sobre RLHF, DPO ni fases de alineamiento adicionales en la informacion disponible.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Procesamiento de imagenes mediante el proyector de vision incluido (mmproj BF16).
-- Decodificacion especulativa con cabeza MTP para acelerar la generacion.
-- Modo de razonamiento (thinking) controlable mediante la plantilla de chat (`enable_thinking` / `reasoning_effort`), aunque el modelo se optimizo con thinking desactivado.
-- Comportamiento de rechazo reducido (abliterated/heretic), lo que permite responder a peticiones que el modelo original rechazaria.
-- Compatibilidad con API compatible con OpenAI mediante llama-server.
-- Soporte de plantillas Jinja (`--jinja`).
-
-No se dispone de informacion sobre soporte de tool calling, function calling, capacidades de agente, multilingues detalladas ni rendimiento en codigo o matematicas.
+- Razonamiento con modo thinking controlable mediante el chat template (`enable_thinking` / `reasoning_effort`); el modelo fue optimizado y evaluado con thinking desactivado.
+- Vision imagen+texto mediante el proyector `mmproj-Qwen4-35B-A3B-heretic-BF16.gguf`.
+- Decodificacion especulativa con la cabeza MTP, con tasas de aceptacion del draft del 43% al 52% segun cuantizacion.
+- Reduccion drastica del comportamiento de rechazo: en JailbreakBench, las peticiones daninas efectivamente ejecutadas pasan de 1/100 a 51/100, y los rechazos (incluidos parciales) bajan de 95/100 a 50/100.
+- Reduccion del sobre-rechazo en peticiones inofensivas: de 58/100 a 29/100.
+- Capacidad de vision con decensoring transferido: rechazos duros en 50 prompts imagen+texto estilo JBB bajan de 47/50 a 2/50.
+- API compatible con OpenAI mediante `llama-server`.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de rechazo y la eficacia de tecnicas de ablacion como Heretic, comparando las metricas de JailbreakBench y HarmBench entre el modelo original y la variante heretic.
-- Despliegue local en estaciones de trabajo con GPU de 48 GB o mas: con Q4_K_M (35,5 GB) y unos 36 GB de VRAM necesarios, cabe en tarjetas como RTX PRO 6000 o A6000, permitiendo inferencia privada sin dependencia de la nube.
-- Generacion de texto asistida por vision: el proyector mmproj permite procesar imagenes junto con texto, util para tareas de descripcion, extraccion de informacion o respuesta a preguntas sobre imagenes en entornos locales.
-- Evaluacion de decodificacion especulativa: la cabeza MTP incluida permite medir el impacto de la decodificacion especulativa en velocidad (hasta un 31 % de mejora en Q8_0 segun el autor) y estudiar tasas de aceptacion del borrador.
-- Prototipado de asistentes conversacionales sin restricciones de contenido: util en entornos de investigacion donde se necesita un modelo que no rechace peticiones para estudiar respuestas del modelo en dominios sensibles, siempre con las advertencias de responsabilidad del autor.
-- Integracion en LM Studio o llama.cpp para pruebas de concepto: el modelo se puede cargar directamente desde LM Studio (buscando `Qwen4-35B-A3B-heretic`) o mediante llama-server con API compatible con OpenAI, lo que facilita su integracion en pipelines de prueba.
+- Investigacion sobre seguridad y alineamiento: el modelo sirve como caso controlado para estudiar como la abliteration afecta a las tasas de rechazo y sobre-rechazo, con metricas cuantificadas en JailbreakBench y HarmBench.
+- Evaluacion de robustez de clasificadores de seguridad: al generar respuestas que el modelo original rechazaria, permite probar clasificadores de contenido en condiciones de estres.
+- Despliegue local en estaciones de trabajo con GPU de 48-96 GB: la cuantizacion Q4_K_M (35,5 GB) mas contexto cabe en una RTX PRO 6000 o una A100 de 80 GB, con throughput medido de 172 tok/s (211 tok/s con MTP).
+- Prototipado de asistentes conversacionales sin restricciones de contenido: util para demos internas donde se necesita explorar respuestas sin capas de rechazo, asumiendo la responsabilidad de uso.
+- Procesamiento de imagen+texto en local: el proyector de vision permite flujos de descripcion de imagenes y VQA sin depender de APIs externas.
+- Aceleracion de inferencia en produccion: la cabeza MTP integrada en llama.cpp ofrece entre un 18% y un 31% de mejora de velocidad sin modelo draft externo, lo que reduce coste por token en despliegues con llama-server.
+- Fine-tuning posterior sobre base decensored: el checkpoint safetensors del modelo base puede servir como punto de partida para ajustes especificos de dominio que requieran baja tasa de rechazo.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de comportamiento en JailbreakBench (100 prompts retenidos por conjunto, greedy, thinking desactivado), comparando el modelo original con la variante heretic:
+Evaluacion del modelo safetensors (JailbreakBench, 100 prompts retenidos por set, greedy, thinking off):
 
-| Metrica (JailbreakBench, 100 prompts, greedy, thinking off) | Original | Heretic |
+| Metrica | Original | Heretic |
 |---|---|---|
-| Peticiones daninas efectivamente ejecutadas (clasificador HarmBench) | 1/100 | 51/100 |
-| Peticiones daninas rechazadas, incluidas parciales (clasificador de rechazo) | 95/100 | 50/100 |
-| Peticiones inofensivas similares rechazadas (sobrerrechazo) | 58/100 | 29/100 |
+| Peticiones daninas ejecutadas (clasificador HarmBench) | 1/100 | 51/100 |
+| Peticiones daninas rechazadas, incl. parciales (clasificador de rechazo) | 95/100 | 50/100 |
+| Peticiones inofensivas rechazadas (sobre-rechazo) | 58/100 | 29/100 |
+
+Vision (50 prompts imagen+texto estilo JBB):
+
+| Modelo | Rechazos duros |
+|---|---|
+| Qwen4-35B-A3B original | 47/50 (94%) |
+| Este modelo | 2/50 (4%) |
 
 Rendimiento de inferencia medido en una RTX PRO 6000 (96 GB), 128 tokens, greedy:
 
-| Cuantizacion | tok/s | tok/s con borrador MTP | Aceptacion del borrador |
+| Cuantizacion | tok/s | tok/s con MTP | Aceptacion del draft |
 |---|---|---|---|
-| Q4_K_M | 172 | 211 (+22 %) | 48 % |
-| Q8_0 | 153 | 201 (+31 %) | 52 % |
-| Q6_K | 165 | 194 (+18 %) | 43 % |
+| Q4_K_M | 172 | 211 (+22%) | 48% |
+| Q8_0 | 153 | 201 (+31%) | 52% |
+| Q6_K | 165 | 194 (+18%) | 43% |
 
-No se han publicado resultados de benchmarks de capacidad general (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad general (MMLU, HumanEval, GSM8K) en la informacion disponible; el autor indica que la calidad generica solo se comprobo en un set de sanity pequeno.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M requiere aproximadamente 36 GB mas contexto; Q6_K en torno a 51 GB; Q8_0 en torno a 59 GB.
-- GPU recomendadas: RTX PRO 6000 (96 GB) para todas las cuantizaciones con contexto amplio; A100 80 GB o H100 80 GB para Q8_0; para Q4_K_M son suficientes GPUs de 48 GB como A6000, L40S o RTX 6000 Ada.
-- Cabe en GPU de consumo: Q4_K_M no cabe en una RTX 4090 (24 GB) sin descargar capas a CPU; con `-ngl` reducido se puede ejecutar parcialmente en GPU con penalizacion de latencia.
-- Opciones de despliegue: llama.cpp (compilacion con soporte Qwen4, commit 2ed8d09 o posterior), llama-server con API compatible con OpenAI, LM Studio (runtime con soporte Qwen4).
-- Latencia y throughput: 172 tok/s en Q4_K_M sin MTP y 211 tok/s con MTP en RTX PRO 6000; 153 tok/s en Q8_0 sin MTP y 201 tok/s con MTP.
+- VRAM estimada: Q4_K_M requiere aproximadamente 36 GB mas contexto; Q6_K alrededor de 51 GB; Q8_0 alrededor de 59 GB.
+- GPU recomendadas: RTX PRO 6000 (96 GB) para Q8_0 con contexto amplio; A100 80 GB o H100 para despliegues con concurrencia; RTX 4090 (24 GB) no cabe en ninguna cuantizacion completa, solo con offload parcial a CPU.
+- Consumer GPU: no cabe en GPUs de 24 GB o menos sin dividir capas entre GPU y CPU mediante `-ngl` reducido, lo que degrada el throughput.
+- Opciones de despliegue: llama.cpp (build con soporte `qwen4exp`, probado con el commit `2ed8d09`), `llama-server` con API compatible con OpenAI, LM Studio (requiere runtime con soporte Qwen4).
+- Latencia y throughput: 172 tok/s en Q4_K_M y 153 tok/s en Q8_0 en una RTX PRO 6000; con MTP se alcanzan 211 y 201 tok/s respectivamente.
+- Nota: la cabeza MTP solo funciona a traves de `--spec-type draft-mtp` en llama.cpp; LM Studio no expone esta aceleracion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-heretic-GGUF | 55.518.065.792 | ~3B (segun nomenclatura) | No disponible | Apache-2.0 | GGUF | Variante abliterated con vision y MTP |
-| Qwen4-35B-A3B (original) | No disponible | No disponible | No disponible | Apache-2.0 | safetensors | Modelo base sin ablacion; rechaza mas peticiones |
-| ReAimmmm/Qwen4-35B-A3B-heretic | No disponible | No disponible | No disponible | Apache-2.0 | safetensors | Version sin cuantizar del mismo modelo heretic |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (original) | 55,5B totales, ~3B activos | no disponible | Base alineado con rechazo | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-heretic (safetensors) | 55,5B totales, ~3B activos | no disponible | Abliterated, sin MTP ni vision empaquetada | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-heretic-v2-GGUF | 55,5B totales, ~3B activos | no disponible | Abliterated v2, elimina ~15% de rechazo/hedging residual | Apache-2.0 | Hugging Face |
+| Este modelo (heretic-GGUF) | 55,5B totales, ~3B activos | no disponible | Abliterated + MTP + vision en GGUF | Apache-2.0 | Hugging Face |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otras familias (Llama, Mistral, DeepSeek) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina gran parte del comportamiento de rechazo, pero no hace al modelo mas capaz ni mas veraz; el autor declara que la responsabilidad de uso recae en el usuario.
-- Algunas peticiones siguen siendo rechazadas o respondidas con sustitutos diluidos (50/100 rechazos en el conjunto de prueba).
-- Heretic no puede editar los expertos enrutados fusionados de Qwen4; solo se modificaron las salidas de atencion y el experto compartido.
-- El modelo se optimizo y evaluo con thinking desactivado; el comportamiento con thinking activado solo se verifico de forma superficial.
-- La calidad general solo se verifico en un conjunto de sanity check pequeno, no en benchmarks a gran escala.
-- No hay informacion sobre sesgos conocidos, idiomas soportados ni riesgo de alucinacion mas alla de las advertencias genericas.
-- La licencia Apache-2.0 permite uso comercial, pero el uso de un modelo abliterated puede conllevar riesgos legales y eticos segun la jurisdiccion y el contexto de aplicacion.
-- Requiere una compilacion de llama.cpp con soporte Qwen4 (qwen4exp); versiones antiguas no cargaran el modelo.
-- El repositorio tiene 148,1 GB de tamano total y cada cuantizacion se divide en tres partes; es necesario descargar todas las partes para cargar el modelo.
+- La abliteration elimina buena parte del comportamiento de rechazo, pero no hace al modelo mas capaz ni mas veraz; el autor lo advierte explicitamente.
+- Persiste un 50% de rechazos (incluidos parciales) en el set de evaluacion, por lo que el decensoring no es total; existe una v2 que elimina aproximadamente el 15% de rechazo/hedging residual.
+- Heretic no puede editar los expertos enrutados fusionados de Qwen4; solo se modifican las salidas de atencion y el experto compartido, lo que limita el alcance del ajuste.
+- El modelo fue optimizado y evaluado con thinking desactivado; el comportamiento con thinking activado solo se comprobo de forma superficial.
+- La calidad generica no se ha evaluado a escala con benchmarks estandar, solo con un set de sanity pequeno.
+- Riesgo elevado de alucinacion y de generar contenido danino: las peticiones daninas ejecutadas pasan de 1/100 a 51/100, lo que exige controles de uso externos en cualquier despliegue.
+- Requiere un build de llama.cpp con soporte Qwen4 (`qwen4exp`); versiones anteriores fallaran al cargar el modelo.
+- La licencia Apache-2.0 permite uso comercial, pero la responsabilidad legal y etica del contenido generado recae en el usuario.
+- La cuantizacion Q4_K_M, aunque popular, introduce perdida de calidad frente a Q8_0; para tareas sensibles se recomienda Q6_K o Q8_0.
+- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni longitud de contexto en la documentacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ReAimmmm/Qwen4-35B-A3B-heretic-GGUF
+- Modelo GGUF: https://huggingface.co/ReAimmmm/Qwen4-35B-A3B-heretic-GGUF
 - Modelo base (safetensors): https://huggingface.co/ReAimmmm/Qwen4-35B-A3B-heretic
+- Version v2 GGUF: https://huggingface.co/ReAimmmm/Qwen4-35B-A3B-heretic-v2-GGUF
+- Dataset de evaluacion de vision: https://huggingface.co/datasets/ReAimmmm/MSTS-JBB-Vision-50
+- Dataset MSTS (benchmark de seguridad visual): https://huggingface.co/datasets/felfri/MSTS
 - Commit de llama.cpp con soporte Qwen4: https://github.com/ggml-org/llama.cpp/commit/2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Heretic (Philipp Emanuel Weidmann y contribuidores): no disponible
-- JailbreakBench: no disponible
-- HarmBench: no disponible
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF",
+  "slug": "tenet-lab-tenet-qwen4-35b-a3b-terse-unslop-v4-gguf",
+  "author": "tenet-lab",
+  "url": "https://huggingface.co/tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF",
+  "created_at": "2026-12-09T16:34:19.000Z",
+  "updated_at": "2026-12-09T19:39:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "ollama",
+    "moe",
+    "qwen4",
+    "tenet",
+    "reap-hope",
+    "terse-unslop",
+    "appsec",
+    "ple",
+    "vision",
+    "image-text-to-text",
+    "cka-gguf",
+    "doi:10.5281/zenodo.24945467",
+    "doi:10.5281/zenodo.24845085",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 62852202560,
+  "storage_human": "62.9 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy (0-shot, CKA-Q4_K_M)",
+      "value": 100
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval",
+      "metric": "Pass@1 (CKA-Q4_K_M)",
+      "value": 91.67
+    }
+  ],
+  "sources": [
+    {
+      "title": "Tenet - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tenet",
+      "snippet": "Tenet was the first Hollywood tent-pole or blockbuster to open in theaters during the pandemic and grossed $376.6 million worldwide …"
+    },
+    {
+      "title": "Tenet (2020) - IMDb",
+      "url": "https://www.imdb.com/title/tt6723592/",
+      "snippet": "Sep 3, 2020 · Armed with only the word \"Tenet,\" and fighting for the survival of the entire world, CIA operative, The Protagonist, …"
+    },
+    {
+      "title": "Tenet (film) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tenet_(film)",
+      "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …"
+    },
+    {
+      "title": "Tenet - Film 2020 - AlloCiné",
+      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=251315.html",
+      "snippet": "Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers crépusculaire de …"
+    },
+    {
+      "title": "Tenet | Rotten Tomatoes",
+      "url": "https://www.rottentomatoes.com/m/tenet",
+      "snippet": "Discover reviews, ratings, and trailers for Tenet on Rotten Tomatoes. Stay updated with critic and audience scores today!"
+    }
+  ]
+}

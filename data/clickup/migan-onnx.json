@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "clickup/migan-onnx",
+  "slug": "clickup-migan-onnx",
+  "author": "clickup",
+  "url": "https://huggingface.co/clickup/migan-onnx",
+  "created_at": "2026-12-09T13:24:42.000Z",
+  "updated_at": "2026-12-09T13:24:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "migan",
+    "inpainting",
+    "image-to-image",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28079181,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ClickUp™ | Maximize productivity • Software, AI, and humans converge",
+      "url": "https://clickup.com/",
+      "snippet": "One Workspace built to think and work ClickUp connects your work, knowledge, and conversations to AI that can find answers, take …"
+    },
+    {
+      "title": "ClickUp™ | L’appli de tout votre travail",
+      "url": "https://clickup.com/fr-FR",
+      "snippet": "Les organisations ont économisé 92 400 heures avec ClickUp, réduisant le travail manuel et regagnant en productivité à grande …"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://clickup.app.link/v4vtkbtqHib",
+      "snippet": "Built for teams of all sizes and industries, ClickUp is a powerful productivity platform that helps teams manage tasks, workflows, …"
+    },
+    {
+      "title": "ClickUp - Télécharger et installer sur Windows | Microsoft Store",
+      "url": "https://apps.microsoft.com/detail/xpfmmjnl4wbkmp?hl=fr-FR&gl=FR",
+      "snippet": "ClickUp is the world’s first Converged AI Workspace, bringing together all work apps, data, and workflows. ClickUp eliminates all …"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://msteams.clickup.com/production/",
+      "snippet": "For more info or for help integrating Microsoft Teams with your ClickUp Account click here . If you don't already have an account, …"
+    }
+  ]
+}

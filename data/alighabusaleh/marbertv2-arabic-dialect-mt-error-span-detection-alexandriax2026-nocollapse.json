@@ -59,6 +59,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "MT Error-Span Detection and Classification",
+      "dataset": "AlexandriaX-2026 Subtask 3 (official test)",
+      "metric": "Overall (span F1 + category F1) / 2",
+      "value": 42
+    }
+  ],
   "sources": []
 }

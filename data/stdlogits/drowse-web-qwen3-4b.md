@@ -2,85 +2,92 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-qwen3-4b` es un espejo de integridad (artifact mirror) de un bundle para navegador basado en Qwen3-4B, empaquetado para ejecutarse en WebGPU mediante el runtime MLC. No se trata de un checkpoint estandar de Transformers, sino de un conjunto de artefactos de runtime web: pesos del modelo, ficheros de tokenizer, runtime WebAssembly y metadatos de procedencia. El autor del repositorio es el usuario `stdlogits`, mientras que el artefacto original procede de `puppyum/polythetic-web-qwen3-4b` en la revision `87ef453995eacc71c475dd319193760bafcedded`.
+drowse-web-qwen3-4b es una conversión del modelo Qwen3-4B de Alibaba Qwen preparada específicamente para ejecutarse en el navegador mediante WebGPU dentro de la plataforma drowse.ai. No es un checkpoint estándar de Transformers, sino un conjunto de artefactos compilados con MLC LLM que incluyen los pesos cuantizados, el tokenizador, una biblioteca de modelo en WebAssembly con los ganchos de instrumentación de drowse incorporados y un paquete de geometría de conceptos. El objetivo es la interpretabilidad en tiempo de generación: la aplicación lee y dirige el modelo mientras produce texto.
 
-El modelo subyacente es Qwen3-4B, un transformer denso de 4.000 millones de parametros de la familia Qwen3, orientado a generacion de texto y conversacion. El interes de este repositorio no reside en el modelo en si, sino en el formato de distribucion: permite ejecutar inferencia local en el navegador del usuario sin servidor, lo que resulta relevante para aplicaciones web con requisitos de privacidad o para demos sin coste de GPU en backend.
+El modelo subyacente, Qwen3-4B, es un transformer denso de 4 mil millones de parámetros con capacidad de razonamiento y etiquetas think. La conversión mantiene dos longitudes de contexto (2048 y 4096 tokens) y emplea cuantización de 4 bits en los pesos con cómputo en float32. El repositorio ocupa 4,0 GB e incluye los packs de instrumentos (lentes R, lentes S y unidades) en un repositorio separado.
 
-Es importante subrayar que el propio autor advierte de que este espejo no es una certificacion de compatibilidad con el runtime drowse actual y no esta incluido en su catalogo de instalacion firmado. La disponibilidad publica de los ficheros no habilita por si sola el boton de descarga de la aplicacion. El repositorio ocupa 3,9 GB y conserva la identidad antigua `saklas-web-runtime-v1`.
+Su relevancia es acotada pero específica: demuestra un flujo completo de despliegue de un LLM de 4B en el cliente, sin servidor, con ganchos de interpretabilidad compilados en el runtime. Está pensado para la plataforma drowse.ai y no como modelo de propósito general para pipelines de producción convencionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-4B), empaquetado para runtime web MLC/WebGPU |
-| Parametros totales | 4.000 millones (modelo base Qwen3-4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (artefactos de runtime web; el bundle MLC suele emplear cuantizaciones propias, sin detalle publicado) |
+| Arquitectura | Transformer denso (Qwen3), compilado con MLC LLM para WebGPU |
+| Parámetros totales | 4 mil millones (modelo base Qwen3-4B) |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2048 y 4096 tokens |
+| Tipos de cuantización | q4f32_1: pesos de 4 bits, cómputo en float32 |
 | Idiomas soportados | no disponible |
-| Licencia | other / mixed-artifact-licenses (licencias por componente en LICENSES.md) |
-| Formato de pesos | Artefactos de runtime web (pesos + tokenizer + WebAssembly), no safetensors ni GGUF estandar |
+| Licencia | other (mixed-artifact-licenses, ver LICENSES.md) |
+| Formato de pesos | artefactos MLC LLM para navegador (WebAssembly + WebGPU), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-4B, un transformer denso de 4.000 millones de parametros. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, fases de RLHF o DPO) no se documentan en la informacion proporcionada y corresponden a la model card original de Qwen3, no a este repositorio.
+La arquitectura es la del Qwen3-4B original: un transformer denso con atención completa, sin mezcla de expertos. Sobre esa base, el repositorio aplica una cadena de compilación de MLC LLM (con un commit base fijado) y superposiciones del compilador propias de drowse, que producen una biblioteca de modelo en WebAssembly con el ABI de ganchos `block-sites-v5` y el perfil `standard-v4`. El runtime es `drowse-web-runtime-v2`. La cuantización `q4f32_1` reduce los pesos a 4 bits manteniendo el cómputo en float32, lo que prioriza la fidelidad numérica de las activaciones frente al ahorro máximo de memoria.
 
-La innovacion tecnica de este repositorio es el empaquetado: los pesos se distribuyen junto a un runtime WebAssembly y ficheros de tokenizer para su ejecucion en navegador mediante WebGPU a traves de MLC. El bundle conserva la identidad `saklas-web-runtime-v1`, lo que indica que fue generado con una version anterior del toolchain. El repositorio incluye un fichero `UPLOAD-PROVENANCE.json` con hashes exactos y la revision de origen, y no modifica el contenido original de los artefactos: solo anade documentacion y avisos de licencia.
+No se proporcionan datos sobre el entrenamiento del modelo base en la información disponible: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO. Tampoco se documentan innovaciones de decodificación propias. La innovación del artefacto es de despliegue e instrumentación: los ganchos de lectura y dirección del modelo están compilados dentro de la biblioteca, y el repositorio incluye un paquete de geometría central con estadísticas neutras y variedades de conceptos por defecto para cada contexto. La reproducibilidad se documenta mediante `drowse-build.json` (ficheros fuente, commit de MLC LLM y hashes de las superposiciones) y `hosted-artifacts.json` / `hosted-pack-artifacts.json` (digests SHA-256 de cada fichero).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen3-4B.
-- Ejecucion de inferencia en el navegador del cliente mediante WebGPU, sin backend GPU dedicado.
-- Distribucion como bundle autocontenido: pesos, tokenizer y runtime WebAssembly en un mismo repositorio.
-- Verificacion de integridad mediante hashes y revision de origen en `UPLOAD-PROVENANCE.json`.
-- Soporte de tool calling, agentes, modo thinking, vision o audio: no disponible en la informacion proporcionada para este bundle.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional multi-turno, heredada de Qwen3-4B.
+- Razonamiento con etiquetas think, según el modelo base.
+- Lectura y dirección de activaciones internas durante la generación mediante los ganchos de drowse (lentes R, lentes S y unidades).
+- Ejecución local en el navegador con WebGPU, sin servidor de inferencia.
+- Verificación de integridad de los artefactos mediante SHA-256 y catálogo firmado.
+- Soporte de dos ventanas de contexto seleccionables: 2048 y 4096 tokens.
+- Tool calling, function calling y capacidades de agente: no documentadas en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Demos web sin coste de backend: el bundle permite servir un chat con Qwen3-4B ejecutandose en la GPU del visitante via WebGPU, eliminando el coste de inferencia en servidor para prototipos y paginas de presentacion.
-- Aplicaciones con requisitos de privacidad: al ejecutarse en el navegador, los datos del usuario no abandonan el dispositivo, lo que encaja en escenarios de procesamiento de texto sensible donde no se desea enviar contenido a una API externa.
-- Verificacion de procedencia de artefactos: el repositorio sirve como referencia auditable para comprobar hashes y revision de origen de un bundle concreto, util en pipelines de supply chain de modelos.
-- Espejo de respaldo (mirroring): util para conservar una copia integra de un bundle que podria desaparecer del repositorio original, manteniendo trazabilidad de la revision exacta.
-- Investigacion sobre inferencia en navegador: permite estudiar el rendimiento y las limitaciones de WebGPU con un modelo de 4.000 millones de parametros en hardware de cliente.
-- Integracion en aplicaciones web experimentales: desarrolladores que construyan sobre el runtime drowse pueden usar estos artefactos como referencia, siempre que dispongan de un runtime compatible y un catalogo firmado.
+- Interpretabilidad interactiva en el navegador: la plataforma drowse.ai usa los ganchos compilados para inspeccionar y dirigir las activaciones del modelo mientras genera, lo que permite estudiar cómo se forman los conceptos en un LLM de 4B sin infraestructura de servidor.
+- Demostraciones de LLM en el cliente: al ejecutarse con WebGPU, el modelo puede integrarse en una web educativa o de investigación donde el usuario conversa con el modelo sin enviar datos a un backend.
+- Experimentos de dirección de conceptos: el paquete de geometría central con variedades de conceptos por defecto permite probar intervenciones sobre representaciones internas y comparar resultados entre las ventanas de 2048 y 4096 tokens.
+- Prototipado de interfaces conversacionales privadas: útil cuando el requisito es que el texto del usuario no salga del dispositivo, aunque limitado a contextos de 2-4 mil tokens.
+- Reproducción de artefactos de compilación: los ficheros de build y los digests permiten a un equipo verificar que una copia local coincide exactamente con la revisión publicada, lo que sirve para auditorías de cadena de suministro de modelos.
+- Formación y docencia sobre cuantización y runtimes: el par de contextos y la configuración q4f32_1 ofrecen un caso concreto para explicar el equilibrio entre memoria, precisión y latencia en inferencia en navegador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al ejecutarse en navegador, depende de la memoria de la GPU del cliente y del backend WebGPU; el repositorio ocupa 3,9 GB en disco.
-- GPU recomendadas: no disponible. La ejecucion requiere un navegador con soporte WebGPU y una GPU compatible con dicho backend.
-- Compatibilidad con GPU de consumo: no disponible; depende del soporte WebGPU del navegador y del driver, no de un requisito de VRAM publicado.
-- Opciones de despliegue: runtime drowse con WebGPU y runtime WebAssembly incluido en el bundle. No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un checkpoint estandar.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita; el modelo se ejecuta en el navegador sobre WebGPU, por lo que consume memoria de la GPU del cliente. El repositorio completo ocupa 4,0 GB, pero el peso en memoria durante la inferencia depende de la ventana de contexto seleccionada y del runtime.
+- GPU recomendadas: cualquier GPU con soporte WebGPU estable en el navegador; no se especifican modelos concretos en la información disponible.
+- ¿Cabe en GPU de consumo? El diseño apunta a ello, dado que está pensado para ejecutarse en el dispositivo del usuario, pero no se documentan requisitos mínimos verificados.
+- Opciones de despliegue: exclusivamente a través de drowse.ai y su runtime `drowse-web-runtime-v2`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un checkpoint de Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Ejecucion en navegador |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| stdlogits/drowse-web-qwen3-4b | 4.000 M | no disponible | Artefactos de runtime web | mixed-artifact-licenses | Si, via WebGPU/MLC |
-| Qwen3-4B (checkpoint original) | 4.000 M | no disponible | safetensors | no disponible en esta ficha | No |
-| Otros bundles MLC para navegador | no disponible | no disponible | Artefactos de runtime web | variable | Si |
+| drowse-web-qwen3-4b | 4B | 2048 / 4096 | artefactos MLC LLM para WebGPU | other (mixed-artifact-licenses) | navegador vía drowse.ai |
+| Qwen/Qwen3-4B | 4B | no disponible en esta ficha | safetensors | según Qwen3-4B | servidor, vLLM, llama.cpp, etc. |
+| Otros modelos de 4B para navegador (p. ej. conversiones WebLLM de MLC) | variable | variable | artefactos MLC LLM | variable | navegador |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
+La comparación directa con alternativas de la misma categoría (modelos de 4B ejecutables en navegador) no está disponible con datos numéricos en la información proporcionada. La diferencia principal frente al Qwen3-4B original es el formato de artefacto y la inclusión de ganchos de interpretabilidad, no el rendimiento del modelo base.
 
 ## Limitaciones y advertencias
 
-- El autor indica explicitamente que este espejo no es una certificacion de compatibilidad con el runtime drowse actual y no esta incluido en el catalogo de instalacion firmado.
-- La disponibilidad publica de los ficheros no habilita por si sola la instalacion en la aplicacion: se requiere un runtime compatible y un catalogo firmado.
-- No es un checkpoint estandar de Transformers; no puede cargarse con `transformers`, vLLM, llama.cpp, Ollama ni TGI.
-- La licencia es mixta por componente (`mixed-artifact-licenses`); es obligatorio revisar `LICENSES.md` antes de cualquier uso, incluido el comercial.
-- El bundle conserva la identidad antigua `saklas-web-runtime-v1`, lo que puede implicar incompatibilidades con versiones actuales del runtime.
-- No se documentan idiomas soportados, contexto maximo ni sesgos conocidos en la informacion proporcionada.
-- Riesgo de alucinacion: inherente al modelo base Qwen3-4B; no se aportan evaluaciones especificas en este repositorio.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia de uso en produccion.
+- No es un checkpoint de Transformers: no puede cargarse con `transformers`, vLLM, llama.cpp ni Ollama. Solo funciona con el runtime de drowse.
+- La ventana de contexto máxima es de 4096 tokens, insuficiente para tareas de documento largo o conversaciones extensas.
+- La cuantización de 4 bits puede degradar la calidad respecto al modelo base en tareas de razonamiento y código; no se han publicado evaluaciones que cuantifiquen esa pérdida.
+- Sesgos conocidos: no documentados en la información disponible; se heredan los del modelo base Qwen3-4B.
+- Riesgo de alucinación: no evaluado en esta conversión; debe asumirse el del modelo base.
+- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingüe.
+- Licencia mixta por componente: la licencia es `other` con nombre `mixed-artifact-licenses`; es obligatorio revisar LICENSES.md antes de cualquier uso, incluido el comercial, porque los términos pueden variar entre los pesos, el runtime y los packs de instrumentos.
+- Dependencia de la plataforma: la instalación se realiza a través de drowse.ai con catálogo firmado; no se documenta un procedimiento de uso autónomo fuera de esa plataforma.
+- Fecha de creación y actualización poco habituales (2026); conviene verificar la revisión concreta antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen3-4b
-- Artefacto de origen: https://huggingface.co/puppyum/polythetic-web-qwen3-4b/tree/87ef453995eacc71c475dd319193760bafcedded
-- Fichero de procedencia: https://huggingface.co/stdlogits/drowse-web-qwen3-4b/blob/main/UPLOAD-PROVENANCE.json
-- Licencias por componente: https://huggingface.co/logitsml/drowse-web-qwen3-4b/blob/main/LICENSES.md
+- Modelo en Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen3-4b
+- Packs de instrumentos (lentes R, lentes S, unidades): https://huggingface.co/stdlogits/drowse-web-qwen3-4b-instruments
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B/tree/1cfa9a7208912126459214e8b04321603b3df60c
+- Licencias: https://huggingface.co/stdlogits/drowse-web-qwen3-4b/blob/main/LICENSES.md
+- Repositorio de drowse: https://github.com/stdlogits/drowse
+- Repositorio de drowse.ai (receta de compilación del runtime): https://github.com/stdlogits/drowse.ai
+- Plataforma drowse.ai: https://drowse.ai

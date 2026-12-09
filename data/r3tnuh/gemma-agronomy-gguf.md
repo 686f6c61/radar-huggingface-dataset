@@ -2,70 +2,88 @@
 
 ## Resumen
 
-El modelo `r3tnuh/gemma-agronomy-gguf` es un adaptación en formato GGUF publicada por el usuario r3tnuh, cuyo nombre sugiere una especialización en el dominio de la agronomía, probablemente derivada de la familia Gemma de Google DeepMind. Sin embargo, la información pública disponible es extremadamente limitada: no se proporciona una model card descriptiva, ni detalles sobre el proceso de entrenamiento, los datos utilizados o las capacidades específicas. El repositorio contiene aproximadamente 0,7 GB de pesos cuantizados, con un total de 999.885.952 parámetros (alrededor de 1B), lo que lo sitúa en la gama de modelos pequeños adecuados para despliegue en entornos con recursos limitados. La licencia MIT permite uso comercial sin restricciones significativas, pero la ausencia de documentación técnica impide una evaluación rigurosa de su rendimiento y aplicabilidad.
+`r3tnuh/gemma-agronomy-gguf` es una distribucion en formato GGUF de un modelo de la familia Gemma, publicada por el usuario r3tnuh y orientada a tareas de agronomia. El repositorio contiene pesos cuantizados listos para inferencia local con motores compatibles con GGUF, lo que permite ejecutar el modelo en hardware de consumo sin necesidad de GPU de datacenter.
+
+El dato objetivo mas relevante es el recuento de parametros en safetensors: 1.777.088.000, es decir, aproximadamente 1,78 mil millones de parametros. Esto lo situa en la gama de modelos pequenos, adecuados para despliegue en portatiles y equipos de gama media, con un tamano de repositorio de 2,7 GB que sugiere cuantizaciones de 4 a 8 bits.
+
+La model card publicada es practicamente vacia: solo declara la licencia MIT. No hay informacion sobre el dataset de ajuste, el proceso de entrenamiento, los idiomas soportados ni evaluaciones. Por tanto, esta ficha se limita a lo verificable y marca explicitamente como no disponible todo lo que el autor no documenta. Su interes actual es acotado: sirve como ejemplo de fine-tuning de dominio (agronomia) sobre una base Gemma pequena, distribuido en GGUF para uso offline en entornos con conectividad limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere base Gemma, sin confirmar) |
-| Parametros totales | 999.885.952 (~1B) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (familia Gemma, presumiblemente transformer decoder-only; no confirmado por el autor) |
+| Parametros totales | 1.777.088.000 (aprox. 1,78 B, dato de safetensors) |
+| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF, cuantizacion desconocida) |
+| Tipos de cuantizacion | no disponible (el repo es GGUF; las variantes concretas no se detallan) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens utilizados, la composición del dataset o si se aplicaron técnicas como RLHF o DPO. El nombre del repositorio sugiere una posible relación con los modelos Gemma de Google DeepMind, que emplean arquitecturas transformer decoder-only, pero no hay evidencia que confirme esta hipótesis. Tampoco se conocen innovaciones técnicas específicas aplicadas en este modelo.
+No hay informacion publicada sobre la arquitectura interna mas alla de la pertenencia a la familia Gemma, lo que implica por convencion un transformer decoder-only con atencion multi-cabeza y normalizacion RMSNorm, aunque el autor no lo confirma. Tampoco se documenta el numero de capas, la dimension oculta, el numero de cabezas ni la ventana de contexto efectiva.
+
+Respecto al entrenamiento, la model card no incluye ningun detalle: ni volumen de tokens, ni composicion del dataset agronomico, ni si hubo ajuste supervisado, RLHF o DPO. Se desconoce si el ajuste se hizo sobre Gemma 2B, Gemma 3 1B u otra variante, y no se indica la receta de cuantizacion aplicada (Q4_K_M, Q5_K_M, Q8_0 u otras). Cualquier afirmacion sobre innovaciones tecnicas seria especulativa y no se sostiene con la informacion disponible.
 
 ## Capacidades
 
-No se han documentado capacidades concretas. Basándose únicamente en el nombre, se podría inferir un enfoque en tareas relacionadas con la agronomía (como asesoramiento agrícola, análisis de cultivos o gestión de recursos), pero esto es especulativo. No hay información verificable sobre generación de texto, razonamiento, código, matemáticas, visión, tool calling, soporte para agentes o capacidades multilingües.
+- Generacion de texto conversacional: el tag `conversational` del repositorio indica que el modelo esta preparado para dialogos de tipo chat, presumiblemente con una plantilla de turnos heredada de Gemma.
+- Especializacion de dominio: el nombre del repositorio sugiere ajuste sobre contenido agronomico, aunque no se documenta el alcance ni la calidad de esa especializacion.
+- Inferencia local: al estar en GGUF, es compatible con motores de inferencia en CPU y GPU de consumo.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-Dada la falta de documentación, no es posible enumerar casos de uso reales y verificados. Los siguientes son hipotéticos y deben tomarse con cautela:
-
-- Asistencia en consultas agronómicas: si el modelo ha sido afinado con datos agrícolas, podría responder preguntas sobre plagas, fertilización o rotación de cultivos, aunque no hay evidencia de ello.
-- Generación de informes técnicos: podría redactar resúmenes de informes de campo o recomendaciones de manejo, pero sin datos de entrenamiento conocidos no se puede confirmar.
-- Integración en chatbots de extensión rural: su tamaño compacto permitiría ejecutarlo en dispositivos de bajo consumo, pero la calidad de las respuestas es incierta.
-- Clasificación de textos agrícolas: si se entrenó para ello, podría categorizar documentos, pero no hay indicios.
-- Traducción de terminología agrícola: no hay soporte multilingüe documentado.
-- Educación agrícola: podría servir como material de referencia, pero sin benchmarks no se puede evaluar su precisión.
-
-En resumen, cualquier caso de uso real requiere una validación previa del modelo, que no es posible con la información disponible.
+- Consulta agronomica offline en campo: el modelo puede desplegarse en un portatil o mini-PC sin conexion y responder preguntas sobre cultivos, plagas o fertilizacion, aprovechando su tamano reducido (1,78 B) y su formato GGUF para funcionar en entornos rurales con conectividad limitada.
+- Asistente de chat integrado en una aplicacion agricola: con el tag `conversational`, puede servir como backend de un chatbot de soporte para tecnicos agricolas, siempre que se valide la calidad de las respuestas antes de produccion.
+- Prototipado rapido de fine-tunings de dominio: sirve como referencia para equipos que quieran evaluar el rendimiento de una base Gemma pequena ajustada a un nicho vertical antes de invertir en un modelo mayor.
+- Generacion de borradores de documentacion tecnica: puede redactar fichas de producto, resumenes de practicas de cultivo o notas de campo, con revision humana obligatoria por el riesgo de alucinacion.
+- Despliegue en hardware modesto para demos: al caber en GPU de consumo y en CPU, es util para demostraciones en ferias, talleres o entornos educativos sin infraestructura cloud.
+- Base para evaluacion comparativa de cuantizaciones: permite medir la perdida de calidad entre distintos niveles de cuantizacion GGUF sobre una tarea de dominio concreta, como paso previo a elegir el formato de despliegue definitivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos sobre MMLU, HumanEval, GSM8K u otras métricas estándar. Tampoco se han comparado sus capacidades con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo de ~1B en formato GGUF, la huella de memoria depende de la cuantización. Con cuantización Q4_K_M, el archivo ocuparía aproximadamente 0,7 GB, por lo que podría ejecutarse en GPUs con 4 GB de VRAM o incluso en CPU con suficiente RAM.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM (por ejemplo, NVIDIA GTX 1650, RTX 3050, o superiores) podría manejar la inferencia. También es viable en Apple Silicon con Metal.
-- Compatibilidad con GPU de consumo: sí, es adecuado para hardware de gama baja y media.
-- Opciones de despliegue: al ser GGUF, es compatible con llama.cpp, Ollama, LM Studio y servidores como llama-cpp-python. También podría usarse con vLLM si se convierte a otro formato, aunque no es lo habitual.
-- Latencia y throughput: no se dispone de mediciones. En una GPU moderna, se esperaría una generación de decenas de tokens por segundo, pero es una estimación genérica.
+- VRAM estimada: con 1,78 B de parametros, una cuantizacion de 4 bits ocupa en torno a 1,0-1,2 GB de pesos; a 8 bits, unos 1,9-2,1 GB. Hay que sumar el overhead de la ventana de contexto (KV cache), que depende de la longitud de contexto no documentada.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente para cuantizaciones de 4-8 bits; una RTX 3060 de 12 GB o superior permite contexto amplio y mayor throughput.
+- GPU de consumo: si, cabe en practicamente todas las GPU de consumo modernas (GTX 1660 6 GB, RTX 3050 8 GB, RTX 4060 8 GB, RTX 4090 24 GB).
+- CPU: viable en inferencia por CPU con llama.cpp, con rendimiento aceptable en procesadores de 8 nucleos o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con la API de OpenAI (el tag `endpoints_compatible` sugiere esta ultima via). vLLM y TGI no soportan GGUF de forma nativa generalizada, por lo que no son la opcion preferente.
+- Latencia y throughput: no disponible; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El nombre sugiere una posible relación con Gemma 2B de Google, pero no hay confirmación. Otros modelos de ~1B como TinyLlama o Qwen1.5-1.8B podrían ser alternativas, pero sin datos de rendimiento de este modelo, cualquier comparación sería especulativa. Por tanto, se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| r3tnuh/gemma-agronomy-gguf | 1,78 B | no disponible | MIT | GGUF | Fine-tuning de dominio sin documentar |
+| Gemma 2 2B (Google) | 2,6 B | 8.192 tokens | Gemma Terms of Use | safetensors, GGUF | Base oficial, ampliamente evaluada |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Alternativa pequena con contexto largo y benchmarks publicados |
+| Llama 3.2 1B Instruct | 1,24 B | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Contexto muy amplio y ecosistema maduro |
+
+La comparacion es aproximada: no se dispone de evaluaciones del modelo de r3tnuh, por lo que no puede afirmarse que iguale o supere a las alternativas en ninguna tarea. La ventaja principal frente a las bases oficiales es la licencia MIT, mas permisiva que las licencias de Gemma y Llama, y la especializacion declarada en agronomia; la desventaja es la ausencia total de documentacion y de garantias de calidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card, ni descripción de datos de entrenamiento, ni ejemplos de uso. Esto impide evaluar su idoneidad para cualquier tarea.
-- Riesgo de alucinación: al no conocerse el proceso de entrenamiento, no se puede garantizar la veracidad de las respuestas, especialmente en un dominio especializado como la agronomía.
-- Sesgos potenciales: si el modelo se entrenó con datos limitados o sesgados, podría reflejar esos sesgos en sus salidas.
-- Limitaciones de contexto e idioma: desconocidas; probablemente solo soporte inglés u otros idiomas según el dataset original, pero no hay confirmación.
-- Licencia MIT: permite uso comercial y modificación, pero no hay garantías de calidad ni soporte.
-- Fecha de creación inusual: el repositorio indica una fecha de creación en agosto de 2026, lo que podría ser un error o un dato futuro; no afecta al análisis técnico pero conviene tenerlo en cuenta.
+- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, evaluaciones ni limitaciones declaradas por el autor, lo que impide auditar sesgos o calidad.
+- Riesgo de alucinacion elevado en dominio especializado: un modelo de 1,78 B ajustado sin documentacion puede generar recomendaciones agronomicas incorrectas (dosis de fertilizantes, tratamientos fitosanitarios) con apariencia de verosimilitud; no debe usarse como fuente de decision sin validacion por un experto.
+- Sesgos desconocidos: al no documentarse el dataset, no puede evaluarse el sesgo geografico, cultural o linguistico.
+- Idiomas no declarados: se desconoce si el ajuste conserva el multilingusimo de la base Gemma o si se ha degradado hacia un unico idioma.
+- Contexto desconocido: no se especifica la ventana de contexto, lo que complica el dimensionamiento de memoria y el diseno de aplicaciones multi-turno largas.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad; conviene verificar que la base Gemma subyacente no imponga restricciones adicionales heredadas.
+- Repositorio con muy poca traccion (387 descargas, 0 likes) y sin mantenimiento documentado: no hay historial de issues ni versionado claro.
+- Fechas de creacion y actualizacion inusuales (2026): conviene verificar la procedencia del repositorio antes de integrarlo en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/r3tnuh/gemma-agronomy-gguf
-- Modelos Gemma de Google (referencia general): https://huggingface.co/google/gemma-7b-GGUF y https://huggingface.co/google/gemma-2b-GGUF
-- Repositorio oficial de Gemma en GitHub: https://github.com/google-deepmind/gemma
-- Página de Gemma en Google DeepMind: https://deepmind.google/models/gemma/
+- Repositorio en Hugging Face: https://huggingface.co/r3tnuh/gemma-agronomy-gguf
+- Modelo base Gemma (Google): no disponible en la informacion proporcionada
+- Paper o blog de entrenamiento: no disponible
+- Repositorio de codigo o demo: no disponible

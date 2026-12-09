@@ -2,78 +2,106 @@
 
 ## Resumen
 
-PrismCode-27B-v2-GGUF es la version cuantizada en formato GGUF del modelo PrismCode-27B-v2, publicado por el usuario mradermacher a partir de los pesos originales de flintglass. Se trata de una conversion estatica de pesos orientada a inferencia local con llama.cpp y derivados (Ollama, LM Studio, entre otros), no de un modelo entrenado desde cero por el autor del repositorio GGUF.
+PrismCode-27B-v2-GGUF es la distribucion en formato GGUF del modelo PrismCode-27B-v2, desarrollado originalmente por flintglass y cuantizado por mradermacher. Se trata de un modelo de lenguaje especializado en generacion de codigo, afinado mediante tecnicas de aprendizaje por refuerzo con verificacion (RLVR) y optimizacion de politica proximal relativa al grupo (GRPO), partiendo de una base Qwen3. El modelo cuenta con 27.320.697.856 parametros totales, lo que lo situa en la categoria de modelos densos de aproximadamente 27B.
 
-El repositorio incluye un conjunto de cuantizaciones que abarca desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS. El nombre comercial sugiere 27B parametros, pero el dato real de safetensors del repositorio indica 460.730.096 parametros totales, una discrepancia notable que conviene verificar antes de cualquier uso en produccion. El tamano del repo es de 1,6 GB.
+La relevancia de esta publicacion radica en que pone a disposicion de la comunidad un conjunto completo de cuantizaciones estaticas (desde Q2_K hasta Q8_0, pasando por IQ4_XS), lo que permite ejecutar un modelo de codigo de gran tamano en hardware de consumo. El repositorio incluye ademas ficheros mmproj (multi-modal supplement), lo que sugiere capacidades de vision integradas en el modelo base.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente la disponibilidad, el formato y las opciones de cuantizacion de un modelo de codigo publicado en Hugging Face, aunque la informacion tecnica disponible sobre arquitectura, entrenamiento y benchmarks es muy limitada.
+El modelo esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial, y esta disenado principalmente para tareas de programacion en Python, con enfasis en la resolucion de problemas verificables mediante tests (EvalPlus). La ficha se centra en la version cuantizada, aunque la mayoria de caracteristicas tecnicas provienen del modelo base flintglass/PrismCode-27B-v2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 460.730.096 (segun safetensors); el nombre indica 27B |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso (base Qwen3), no disponible el detalle exacto de capas y dimensiones |
+| Parametros totales | 27.320.697.856 (27,3B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo original PrismCode-27B-v2 en la documentacion proporcionada. La model card del repositorio GGUF unicamente documenta metadatos del proceso de conversion (quantize_version 2, output_tensor_quantised 1, convert_type hf) y la lista de cuantizaciones generadas, sin detallar si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida.
+El modelo base es un transformer denso derivado de la familia Qwen3, con 27,3 mil millones de parametros. El proceso de entrenamiento combina un ajuste supervisado inicial con una fase de aprendizaje por refuerzo con verificacion (RLVR) y GRPO, una variante de optimizacion de politica que emplea recompensas verificables (tipicamente la ejecucion de tests unitarios sobre el codigo generado). El dataset de entrenamiento declarado es flintglass/PrismCode-Hard-Corpus, orientado a problemas de codigo de dificultad elevada, y la evaluacion se apoya en EvalPlus.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Todo ello debe considerarse no disponible.
+La cuantizacion la realiza mradermacher mediante herramientas estandar de conversion a GGUF (convert_type: hf), con cuantizaciones estaticas y una version alternativa con imatrix (i1) disponible en un repositorio separado. No se dispone de informacion detallada sobre el numero total de tokens de entrenamiento, la composicion exacta del corpus ni la existencia de fases de DPO o RLHF adicionales mas alla de RLVR/GRPO.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada en la informacion disponible.
-- Generacion de codigo: el nombre del modelo (PrismCode) sugiere especializacion en codigo, pero no hay confirmacion documental.
-- Razonamiento y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de codigo, con especial enfasis en Python y en la resolucion de problemas de programacion verificables.
+- Razonamiento multi-paso orientado a tareas de codigo, entrenado mediante RLVR sobre problemas dificiles.
+- Capacidades multimodales: la presencia de ficheros mmproj indica soporte de entrada de imagenes en el modelo base.
+- Conversacional: el modelo esta etiquetado como conversational, con soporte de dialogos multi-turno.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue mediante APIs compatibles con OpenAI.
+- Idiomas: ingles como unico idioma declarado.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: al distribuirse en GGUF con cuantizaciones desde Q2_K hasta Q8_0, puede cargarse con llama.cpp u Ollama en equipos sin GPU dedicada, aunque el rendimiento real depende del tamano efectivo del modelo.
-- Prototipado de asistentes de codigo: si el modelo confirma su especializacion en codigo, podria integrarse en editores o CLIs para autocompletado y generacion de fragmentos, previa validacion de calidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio permite probar distintas precisiones (Q2_K, Q4_K_M, Q8_0) para medir la perdida de calidad frente al modelo original en tareas de generacion.
-- Despliegue en entornos con memoria limitada: las variantes Q2_K y Q3_K_S reducen el espacio en disco y RAM, utiles para pruebas en portatiles o contenedores pequenos.
-- Integracion en pipelines de CI/CD para revision de codigo: solo si se valida previamente la calidad y la licencia permite uso comercial.
-- Experimentacion academica: como base para estudiar el efecto de la cuantizacion en modelos orientados a codigo, comparando salidas entre cuantizaciones.
+- Asistente de programacion en IDE: el modelo puede completar y generar funciones Python dentro de editores como VS Code o Neovim mediante integraciones basadas en llama.cpp u Ollama, aprovechando su entrenamiento en problemas de codigo verificables.
+- Generacion de tests unitarios: dado que el modelo fue afinado con RLVR sobre problemas verificables con tests, es adecuado para generar casos de prueba a partir de especificaciones o de codigo existente.
+- Revision de codigo automatizada en CI/CD: puede integrarse en pipelines para detectar errores logicos o proponer correcciones en pull requests, ejecutandose en un servidor con GPU.
+- Reparacion de bugs (bug fixing): su entrenamiento sobre problemas de dificultad alta lo hace util para tareas de localizacion y correccion de errores en bases de codigo.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S y Q4_K_M (16-17 GB) permiten ejecutar el modelo en GPUs de gama alta para consumidores, habilitando asistentes de codigo locales sin dependencia de la nube.
+- Educacion y tutoria de programacion: puede explicar soluciones y guiar a estudiantes en la resolucion de ejercicios, con la ventaja de ejecucion local y privacidad.
+- Procesamiento de capturas de pantalla o diagramas de codigo: gracias a los ficheros mmproj, puede recibir imagenes como entrada para tareas como transcribir codigo desde capturas o interpretar diagramas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El modelo base referencia EvalPlus como marco de evaluacion, pero no se proporcionan cifras concretas en la model card ni en los metadatos del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; depende del tamano real del modelo. Con 460 millones de parametros, una cuantizacion Q4_K_M ocuparia del orden de 0,3 GB, mientras que si el modelo real es de 27B, Q4_K_M rondaria los 16-17 GB.
-- GPU recomendadas: no disponible; para un modelo de 27B en Q4_K_M se requeriria al menos una RTX 4090 (24 GB) o A100/H100 para precisiones mayores.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones bajas si el modelo es pequeno; incierta si el modelo real es de 27B.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion (tamano de fichero, requiere margen adicional para contexto y KV cache):
+  - Q2_K: ~11,4 GB
+  - Q3_K_S: ~12,4 GB
+  - Q3_K_M: ~13,8 GB
+  - Q3_K_L: ~15,1 GB
+  - IQ4_XS: ~15,8 GB
+  - Q4_K_S: ~16,0 GB
+  - Q4_K_M: ~17,1 GB
+  - Q5_K_S: ~19,1 GB
+  - Q5_K_M: ~19,8 GB
+  - Q6_K: ~22,6 GB
+  - Q8_0: ~29,2 GB
+  - mmproj-Q8_0: ~0,7 GB; mmproj-f16: ~1,0 GB (solo para entrada multimodal)
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB o H100 para Q6_K y Q8_0 con contexto amplio; GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) para Q3_K_M o IQ4_XS.
+- Cabe en GPU de consumo: si, en cuantizaciones Q4_K_M y Q5_K_M en GPUs de 24 GB; Q3_K_M en GPUs de 16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con endpoints (el tag endpoints_compatible sugiere compatibilidad con APIs tipo OpenAI). Para el modelo base en safetensors, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota: los ficheros GGUF de gran tamano pueden estar divididos en varias partes; consultar las instrucciones de union de ficheros multi-parte.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| PrismCode-27B-v2-GGUF | 27,3B | no disponible | Apache 2.0 | GGUF | Especializado en codigo, RLVR/GRPO, multimodal |
+| Qwen3 (base) | segun variante | no disponible | Apache 2.0 (variantes) | safetensors, GGUF | Modelo base del que deriva; capacidades generales |
+| Modelos de codigo ~30B de la competencia | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Discrepancia critica entre el nombre (27B) y el recuento real de parametros en safetensors (460.730.096); debe verificarse antes de cualquier uso.
-- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribucion.
-- Idiomas no documentados: riesgo de comportamiento deficiente fuera del idioma de entrenamiento.
-- Sin benchmarks publicados: no hay evidencia objetiva de calidad en codigo, razonamiento o matematicas.
-- Riesgo de alucinacion: inherente a los modelos generativos, agravado por la falta de documentacion sobre entrenamiento y alineamiento.
-- Las cuantizaciones bajas (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso practico.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
-- Fecha de creacion futura (2026-12-06) en los metadatos: posible inconsistencia que conviene contrastar con el repositorio original.
+- Idioma: el modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Especializacion: al estar afinado para codigo (especialmente Python), su rendimiento en tareas generales de lenguaje puede ser inferior al de un modelo de proposito general del mismo tamano.
+- Alucinacion: como todo modelo generativo, puede producir codigo plausible pero incorrecto; la verificacion mediante tests es recomendable en produccion.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible; el corpus de entrenamiento (problemas de codigo) puede introducir sesgos hacia ciertos estilos de programacion.
+- Contexto: se desconoce la longitud de contexto soportada, lo que limita la planificacion para tareas con documentos largos.
+- Cuantizacion: las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del corpus de entrenamiento por si existieran restricciones adicionales no reflejadas.
+- Multimodalidad: los ficheros mmproj requieren un runtime que soporte entrada de imagenes en GGUF (por ejemplo, llama.cpp con soporte multimodal); su funcionamiento no esta documentado en detalle.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/PrismCode-27B-v2-GGUF
-- Modelo original: https://huggingface.co/flintglass/PrismCode-27B-v2
+- Modelo base: https://huggingface.co/flintglass/PrismCode-27B-v2
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/PrismCode-27B-v2-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PrismCode-27B-v2-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismCode-Hard-Corpus
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

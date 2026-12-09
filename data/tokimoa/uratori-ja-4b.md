@@ -2,126 +2,98 @@
 
 ## Resumen
 
-uratori-ja-4b es un modelo japones de decision disenado para devolver distribuciones de probabilidad en lugar de texto generado. Desarrollado por el usuario tokimoa, se construye sobre la parte de modelo de lenguaje de Qwen/Qwen3.5-4B (42,1 millones de parametros activos en total 4.211.695.617) y ha sido ajustado mediante LoRA sobre todas las capas lineales con rank 32, integrado en los pesos finales. Su proposito es resolver tareas de verificacion de hechos, grounding contra evidencia aportada, comparacion de dos documentos y juicios dentro de pipelines RAG, devolviendo en un unico forward la respuesta sin generar ni un solo token.
+uratori-ja-4b es un modelo de decisión especializado en japonés desarrollado por tokimoa. A diferencia de un modelo generativo convencional, no produce texto: recibe un estado textual (por ejemplo, un documento fuente y una afirmación) junto con una o varias preguntas tipadas y devuelve, en un único forward pass, una distribución de probabilidad sobre las respuestas permitidas. Soporta tres tipos de pregunta: noul (sí/no), choice (elección entre 2 y 8 opciones etiquetadas) y score (escala ordinal de 2 a 10 niveles).
 
-El modelo cubre tres tipos de pregunta: `noul` (si/no con probabilidad calibrada), `choice` (seleccion multiple entre 2 y 8 candidatos) y `score` (evaluacion ordinal de 2 a 10 niveles con valor esperado). Esta pensado como filtro previo para enrutar casos hacia un LLM mayor o hacia revision humana, no como decisor autonomo. La ventana de entrada esta limitada a 1.280 tokens y, si se supera, el modelo lanza un `ValueError` en lugar de truncar.
+El modelo se construye sobre el decodificador de texto de Qwen/Qwen3.5-4B, al que se le elimina la torre de visión, se le fusiona un adaptador LoRA de rango 32 en todas las capas lineales y se le añade una cabeza de scoring de 2 capas que se lee en un token `<opt>` insertado tras cada opción. Está entrenado para tres tareas concretas: verificar si una afirmación o respuesta está respaldada por la evidencia aportada (grounding), comparar dos documentos (contradicciones, ediciones que cambian el significado, afirmaciones añadidas) y juzgar resultados de recuperación y respuestas en un pipeline RAG (relevancia, suficiencia, fidelidad).
 
-Es relevante ahora porque ataca un problema concreto de los sistemas RAG en japones: la necesidad de juzgar relevancia, suficiencia y fidelidad de las respuestas de forma barata y calibrada. Frente a la alternativa propietaria TypeSafe Jev 1.13.0, obtiene 0,867 de accuracy en el conjunto test, un valor inferior pero con licencia Apache 2.0 y pesos abiertos. Forma parte de una serie con versiones de 310M (ejecutable en CPU) y 2B.
+Su relevancia actual radica en que ofrece una alternativa determinista y de baja latencia (un solo forward pass, sin generación autorregresiva) para las etapas de verificación y enrutamiento en sistemas RAG, donde un LLM generativo resulta caro y lento. El formato de petición y respuesta sigue la API `/v1/systemone` de TypeSafe, de modo que las mismas definiciones de pregunta pueden enviarse a cualquiera de los dos. La versión es la v1.1 y la licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (parte de lenguaje de Qwen3.5-4B) con cabeza de clasificacion personalizada |
-| Parametros totales | 4.211.695.617 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1.280 tokens de entrada (sin truncado; error si se supera) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | japones (ja) |
+| Arquitectura | Decodificador de texto de Qwen3.5-4B (sin torre de visión) con adaptador LoRA (rango 32, todas las capas lineales) fusionado, más cabeza de scoring de 2 capas sobre un token `<opt>` |
+| Parámetros totales | 4.211.695.617 (4,21B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens máximos de entrada (estado, pregunta y opciones juntos); entradas más largas lanzan error en lugar de truncarse |
+| Tipos de cuantización | bfloat16 (8,4 GB); versiones MLX cuantizadas para Apple silicon (según la model card) |
+| Idiomas soportados | Japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, requiere trust_remote_code) |
+| Formato de pesos | safetensors; código del modelo incluido en el repositorio (requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y conserva su componente de modelo de lenguaje, al que anade una cabeza de decision que produce distribuciones de probabilidad sobre criterios definidos en tiempo de inferencia. En lugar de generar texto autoregresivamente, realiza un unico forward pass que devuelve, segun el tipo de pregunta, la probabilidad de "si" (`noul`), un vector de probabilidades sobre candidatos (`choice`) o un valor esperado junto con probabilidades y confianza (`score`). Las preguntas incluidas en una misma llamada se evaluan de forma independiente entre si.
+El modelo parte del decodificador de texto de Qwen3.5-4B, al que se le retira la torre de visión. Sobre esa base se entrena un adaptador LoRA de rango 32 aplicado a todas las capas lineales, que posteriormente se fusiona en los pesos. La pieza diferencial es la cabeza de scoring de 2 capas, que se lee en un token `<opt>` añadido después de cada opción, lo que permite obtener directamente una distribución de probabilidad sobre las respuestas candidatas sin generar texto. El resultado es un clasificador de decisión con 4,21B de parámetros en bfloat16.
 
-El ajuste se realizo con LoRA sobre todas las capas lineales con rank 32, posteriormente integrado en los pesos. Los datos de entrenamiento combinan aproximadamente 20.000 ejemplos derivados de JNLI (del benchmark JGLUE, licencia CC BY-SA 4.0) reformateados al esquema de decision, junto con unos 50.000 ejemplos sinteticos generados principalmente con DeepSeek V4.1 Flash. La model card indica que los documentos del conjunto de evaluacion no se usaron en el entrenamiento. No se detalla el uso de RLHF o DPO en la informacion disponible.
+El entrenamiento se orienta a tres tareas: grounding (verificar si una afirmación se sostiene sobre la evidencia), comparación de documentos (contradicciones, cambios de significado, afirmaciones añadidas) y evaluación de pipelines RAG (relevancia, suficiencia y fidelidad). La calibración se realiza mediante temperature scaling por tipo de pregunta y número de opciones, ajustada sobre el split `calibration` del dataset tokimoa/uratori-ja-eval y aplicada por defecto. El modelo se entrenó mayoritariamente con criterios explícitos para las preguntas noul, por lo que se recomienda redactarlos. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Decision binaria si/no (`noul`) con probabilidad calibrada por temperatura, desactivable con `calibrate=False`.
-- Seleccion multiple (`choice`) entre 2 y 8 candidatos, devolviendo opcion, probabilidades y confianza.
-- Evaluacion ordinal (`score`) de 2 a 10 niveles, con valor esperado, distribucion y confianza.
-- Verificacion de grounding: comprobar si una afirmacion queda soportada, contradicha o resulta indeterminable respecto a una evidencia dada.
-- Comparacion entre dos documentos o entradas.
-- Juicios para RAG: relevancia de resultados de busqueda, suficiencia de la evidencia y fidelidad de una respuesta.
-- Referencia a fragmentos nombrados del estado de entrada mediante claves (`` `clave` ``) desde el enunciado de la pregunta.
-- Procesamiento por lotes de varias preguntas independientes en una sola llamada.
-- No es un modelo generativo: no produce texto, no hace tool calling y no soporta agentes multi-paso por si mismo.
-- No admite vision ni audio; es exclusivamente texto en japones.
+- Clasificación de decisión en un único forward pass, sin generación de texto autorregresiva.
+- Preguntas noul (sí/no) con probabilidad de "sí" y criterios opcionales para `true`/`false`.
+- Preguntas choice con entre 2 y 8 opciones etiquetadas; devuelve la opción elegida, las probabilidades y una medida de confianza.
+- Preguntas score con escala ordinal de 2 a 10 niveles; devuelve el nivel esperado, las probabilidades, la leyenda y la confianza.
+- Grounding: verificación de si una afirmación o respuesta está respaldada por la evidencia suministrada.
+- Comparación de documentos: detección de contradicciones, ediciones que cambian el significado y afirmaciones añadidas.
+- Evaluación de RAG: relevancia de pasajes recuperados, suficiencia para responder y fidelidad de la respuesta.
+- Soporte de múltiples preguntas en una misma llamada, que comparten el estado y se juzgan de forma independiente.
+- Calibración de probabilidades mediante temperature scaling por tipo de pregunta y número de opciones.
+- Servidor HTTP compatible con `/v1/systemone` incluido en el repositorio de código.
+- No soporta tool calling, agentes, visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Verificacion de fidelidad en RAG: dado el contexto recuperado y la respuesta candidata de un LLM, uratori-ja-4b devuelve la probabilidad de que la respuesta este soportada por el contexto, permitiendo descartar alucinaciones antes de mostrarla al usuario.
-- Filtrado de relevancia en recuperacion: puntuar cada documento recuperado frente a la consulta para reordenar o descartar resultados poco pertinentes antes de pasarlos a un modelo mayor.
-- Deteccion de contradicciones documentales: comparar dos versiones de un mismo texto (por ejemplo, dos clausulas de un contrato o dos politicas internas) y detectar incompatibilidades mediante preguntas de tipo `noul` o `choice`.
-- Triage en atencion al cliente: clasificar consultas y decidir si la respuesta propuesta por el sistema satisface la peticion, enrutando los casos de baja confianza a agentes humanos.
-- Moderacion y cumplimiento normativo: comprobar si un texto cumple requisitos declarados (por ejemplo, si una descripcion cumple las condiciones de una politica) usando el tipo de pregunta "requisitos del texto".
-- Automatizacion de QA interno: validar que respuestas de un asistente corporativo se apoyan solo en la documentacion oficial, con la posibilidad de aceptar solo el 30-50% de mayor confianza para elevar la precision hasta 0,97-0,98.
-- Etiquetado asistido a escala: generar etiquetas de si/no, categoria u ordinal sobre grandes volumenes de texto japones a unos 100 ms por elemento en una RTX 5090 con batch 8.
-- Construccion de senales de calibracion: usar las probabilidades y la confianza como entrada para umbrales de aceptacion o para un segundo modelo mas costoso en cascada.
+- Verificación de respuestas en RAG: dado un conjunto de pasajes recuperados y la respuesta generada por un LLM, el modelo evalúa con preguntas choice o noul si la respuesta está respaldada por la evidencia, y permite enrutar los casos de baja confianza a un modelo mayor o a revisión humana.
+- Detección de contradicciones entre versiones de documentos: comparando dos textos como estado, el modelo señala si existen partes incompatibles o ediciones que cambian el significado, útil en control de versiones documentales y cumplimiento normativo.
+- Filtrado de resultados de recuperación: con preguntas de tipo score, se puntúa la relevancia de cada pasaje recuperado respecto a la consulta, permitiendo descartar pasajes irrelevantes antes de pasarlos al generador.
+- Evaluación de suficiencia de contexto: antes de invocar un LLM generativo, el modelo comprueba si los pasajes recuperados bastan para responder la pregunta, evitando generaciones sin fundamento.
+- Enrutamiento de confianza en pipelines de atención al cliente: el modelo clasifica si una respuesta candidata es correcta o contradictoria y, según la probabilidad calibrada, decide si responder automáticamente o escalar a un agente humano.
+- Auditoría de fidelidad en producción: integrado como paso de control en un pipeline de generación aumentada, verifica de forma determinista y de baja latencia (un forward pass) que las respuestas emitidas no contradicen las fuentes internas.
+- Clasificación ordinal de calidad de textos japoneses: con preguntas score de 2 a 10 niveles, se puede puntuar la calidad, toxicidad o adecuación de un texto según criterios explícitos, sin necesidad de un LLM generativo.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto tokimoa/uratori-ja-eval (el modelo card indica intervalos de confianza del 95% por bootstrap a nivel de familia):
-
-| Conjunto | N | Accuracy | Macro F1 | ECE |
-|---|---|---|---|---|
-| test | 802 | 0.867 (0.847-0.886) | 0.859 | 0.040 |
-| challenge | 300 | 0.863 (0.825-0.900) | 0.855 | 0.053 |
-
-Comparacion de accuracy con alternativas sobre el mismo conjunto:
-
-| Modelo | test | challenge |
-|---|---|---|
-| Jev 1.13.0 (TypeSafe, medida el 2026-10-05) | 0.903 | 0.900 |
-| uratori-ja-4b | 0.867 | 0.863 |
-| uratori-ja-2b | 0.766 | 0.800 |
-| uratori-ja-310m | 0.704 | 0.697 |
-| Linea base mas frecuente por tipo y numero de candidatos | 0.446 | 0.430 |
-
-Desglose por tipo de pregunta en test (accuracy): noul 0.887, choice 0.840, score 0.884.
-
-Desglose por uso en test (accuracy): verificacion de grounding 0.867, comparacion de entradas 0.891, juicios RAG 0.843, requisitos del texto 0.845.
-
-Rendimiento con aceptacion por umbral de confianza (accuracy segun fraccion aceptada):
-
-| Fraccion aceptada | 30% | 50% | 70% | 100% |
-|---|---|---|---|---|
-| test | 0.975 | 0.973 | 0.948 | 0.867 |
-| challenge | 1.000 | 0.973 | 0.967 | 0.863 |
-
-Latencia medida: aproximadamente 100 ms por elemento en RTX 5090 con batch 8.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica un rendimiento de aproximadamente 100 ms por pregunta en una RTX 5090 con batch de 8.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 12 GB en bfloat16 con la implementacion de referencia.
-- GPU recomendadas: cualquier GPU con 12 GB o mas de memoria; la model card cita RTX 5090 para las mediciones, aunque el modelo deberia caber en RTX 4080, RTX 4090, RTX 5090, A100, H100 y similares.
-- Cabe en GPU de consumo: si, en modelos con 12 GB o mas (por ejemplo RTX 4080/4090/5090 y equivalentes de portatil con suficiente VRAM).
-- La version ligera de la misma serie, uratori-ja-310m, funciona en CPU; no se indica lo mismo para la version 4b.
-- Opciones de despliegue: transformers con `trust_remote_code=True` e instalacion de `torch` y `transformers>=5.18`. El repositorio incluye un servidor HTTP en github.com/tokimoa/uratori. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia: ~100 ms por elemento en RTX 5090 con batch 8. No se publica throughput agregado ni consumo de memoria por lote.
+- VRAM estimada para inferencia: aproximadamente 12 GB de memoria de GPU según la model card; los pesos en bfloat16 ocupan 8,4 GB.
+- GPU recomendadas: RTX 5090 (referencia de latencia de la model card); cualquier GPU con al menos 12 GB de VRAM.
+- Cabe en GPU de consumo: sí, en modelos con 12 GB o más (por ejemplo, RTX 4090, RTX 5090, RTX 4080 de 16 GB).
+- Opciones de despliegue: transformers (>=5.18) con `trust_remote_code=True`; servidor HTTP propio compatible con `/v1/systemone` mediante `python -m uratori.serve.app --model tokimoa/uratori-ja-4b --device cuda`; versiones cuantizadas MLX para Apple silicon con runner propio.
+- Latencia y throughput: aproximadamente 100 ms por pregunta en RTX 5090 con batch de 8.
+- Alternativas de menor tamaño de la misma familia: uratori-ja-310m (CPU) y uratori-ja-2b (GPU pequeña); uratori-ja-9b es más preciso y requiere una GPU mayor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy test / challenge | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| uratori-ja-4b | 4,21B | 1.280 tokens | 0.867 / 0.863 | Apache 2.0 | Pesos abiertos en Hugging Face |
-| uratori-ja-2b | no disponible | no disponible | 0.766 / 0.800 | Apache 2.0 (presumible, no confirmado) | Pesos abiertos en Hugging Face |
-| uratori-ja-310m | no disponible | no disponible | 0.704 / 0.697 | Apache 2.0 (presumible, no confirmado) | Pesos abiertos en Hugging Face, ejecutable en CPU |
-| Jev 1.13.0 (TypeSafe) | no disponible | no disponible | 0.903 / 0.900 | Propietaria (API) | Servicio, no hay pesos abiertos conocidos |
+| uratori-ja-4b | 4,21B | 4.096 tokens | Modelo de decisión (clasificación) | Apache 2.0 | Hugging Face |
+| uratori-ja-2b | No disponible | No disponible | Modelo de decisión (clasificación) | No disponible | Hugging Face |
+| uratori-ja-9b | No disponible | No disponible | Modelo de decisión (clasificación) | No disponible | Hugging Face |
+| uratori-ja-310m | No disponible | No disponible | Modelo de decisión (clasificación, CPU) | No disponible | Hugging Face |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria (clasificacion y decision en japones para grounding y RAG) dentro de la documentacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento entre estas variantes. La model card solo indica que la variante de 9B es más precisa y la de 310M funciona en CPU.
 
 ## Limitaciones y advertencias
 
-- El modelo solo juzga a partir de los textos de entrada: no verifica hechos contra su propio conocimiento, por lo que no sirve como comprobador de verdad absoluto.
-- No es preciso como decisor autonomo. La model card recomienda usarlo como etapa previa que derive los casos de baja confianza a un LLM mayor o a revision humana.
-- Es exclusivamente japones y no soporta imagenes ni audio.
-- La ventana de entrada de 1.280 tokens es corta; entradas mas largas provocan un `ValueError` sin truncado automatico.
-- Licencia Apache 2.0, compatible con uso comercial, pero conviene revisar los terminos del modelo base Qwen3.5-4B y de JNLI (CC BY-SA 4.0) si se redistribuyen datos derivados.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de usarlo en produccion.
-- El repo ocupa 8,5 GB y esta en bfloat16, sin versiones cuantizadas publicadas, lo que limita el despliegue en entornos con poca memoria.
-- Riesgo de sesgos heredados de los datos sinteticos generados por LLM y de JNLI; no se documenta una evaluacion de sesgos.
-- Los valores de la comparativa estan medidos por el propio autor; no hay validacion independiente publicada en la informacion disponible.
+- Solo soporta japonés; no está entrenado para otros idiomas, imágenes ni entradas de más de 4.096 tokens.
+- No genera ni reescribe texto: es exclusivamente un modelo de decisión.
+- No verifica afirmaciones contra conocimiento del mundo; solo compara la afirmación con el texto suministrado.
+- No debe usarse para decisiones totalmente automatizadas con consecuencias legales, financieras o de seguridad; la probabilidad debe emplearse como señal con supervisión humana.
+- La medida `confidence` refleja cuán puntiaguda es la distribución, no la probabilidad de acertar.
+- Las probabilidades se calibran por defecto con temperature scaling; con `calibrate=False` se obtiene el softmax sin calibrar.
+- Se recomienda redactar criterios explícitos en las preguntas noul, ya que el modelo se entrenó mayoritariamente con ellos.
+- El modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de calibración deficiente fuera de la distribución de entrenamiento.
+- Es una implementación independiente inspirada en Jev de TypeSafe y no está afiliada a TypeSafe.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tokimoa/uratori-ja-4b
+- Hugging Face: https://huggingface.co/tokimoa/uratori-ja-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Version ligera 2b: https://huggingface.co/tokimoa/uratori-ja-2b
-- Version ligera 310m: https://huggingface.co/tokimoa/uratori-ja-310m
-- Conjunto de evaluacion: https://huggingface.co/datasets/tokimoa/uratori-ja-eval
-- Codigo (entrenamiento, evaluacion, servidor HTTP): https://github.com/tokimoa/uratori
-- JNLI (JGLUE): https://github.com/yahoojapan/JGLUE
-- TypeSafe Jev (referencia comparativa): no disponible
+- Variante 310M: https://huggingface.co/tokimoa/uratori-ja-310m
+- Variante 2B: https://huggingface.co/tokimoa/uratori-ja-2b
+- Variante 9B: https://huggingface.co/tokimoa/uratori-ja-9b
+- Dataset de evaluación: tokimoa/uratori-ja-eval (referenciado en la model card)
+- Repositorio de código (entrenamiento, evaluación y servidor `/v1/systemone`): https://github.com/tokimoa/uratori

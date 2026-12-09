@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "rorticus/nb-wav2vec2-300m-bokmaal-int8-onnx",
+  "slug": "rorticus-nb-wav2vec2-300m-bokmaal-int8-onnx",
+  "author": "rorticus",
+  "url": "https://huggingface.co/rorticus/nb-wav2vec2-300m-bokmaal-int8-onnx",
+  "created_at": "2026-12-09T19:57:40.000Z",
+  "updated_at": "2026-12-09T19:58:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "nb",
+    "no"
+  ],
+  "tags": [
+    "onnx",
+    "wav2vec2",
+    "forced-alignment",
+    "automatic-speech-recognition",
+    "nb",
+    "no",
+    "base_model:NbAiLab/nb-wav2vec2-300m-bokmaal-v2",
+    "base_model:quantized:NbAiLab/nb-wav2vec2-300m-bokmaal-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 317294372,
+  "storage_human": "317 MB",
+  "context_length": null,
+  "base_model": "NbAiLab/nb-wav2vec2-300m-bokmaal-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

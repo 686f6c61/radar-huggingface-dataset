@@ -2,95 +2,85 @@
 
 ## Resumen
 
-dicksondickson/granite-4.2-3b-oQ5e-bf16-MLX es una cuantizacion del modelo base ibm-granite/granite-4.2-3b, publicada por el usuario dicksondickson en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos orientada a ejecucion local en hardware de Apple: el repositorio usa la libreria mlx y el formato de pesos safetensors, con un esquema de cuantizacion mixta de 5 bits (etiquetado como oQ5e) en el que los tensores considerados criticos se mantienen en bf16.
+dicksondickson/granite-4.2-3b-oQ5e-bf16-MLX es una cuantizacion en formato MLX del modelo base ibm-granite/granite-4.2-3b de IBM, publicada por el usuario dicksondickson. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos pensada para ejecutarse de forma nativa en Apple Silicon mediante la libreria MLX y la herramienta oMLX. El checkpoint emplea cuantizacion oQe de 5 bits con matriz de importancia (imatrix), dejando las tensores criticos en bf16.
 
-El checkpoint se ha generado con la herramienta oMLX 0.7.0 con imatrix habilitada, un modo de cuantizacion que usa estadisticas de activacion para decidir que pesos pueden comprimirse con menos perdida de calidad. Segun el autor, los tensores que permanecen en bf16 estan pensados para chips Apple M3 y posteriores, lo que restringe el publico objetivo a equipos Mac con silicio de generacion reciente.
+El modelo base pertenece a la familia Granite 4.x de IBM, una saga de modelos abiertos orientados a tareas empresariales, generacion de codigo, razonamiento y uso como agentes con soporte de tool calling. Con aproximadamente 3.660 millones de parametros, se situa en la gama media-baja, lo que permite desplegarlo en hardware de consumo y en equipos Apple con memoria unificada moderada.
 
-El modelo tiene 3.659.737.600 parametros (aproximadamente 3,66 mil millones) y el repositorio ocupa 2,6 GB, un tamano coherente con una representacion de 5 bits mixta con algunos tensores en bf16. La licencia declarada es MIT. Se trata de un artefacto de nicho, con 0 descargas y 1 "like" en el momento de la consulta, cuya relevancia practica depende de la disponibilidad y madurez del runtime oMLX, ya que la model card indica explicitamente que debe ejecutarse con esa herramienta.
+La relevancia de esta publicacion concreta es practica: ofrece una ruta lista para usar en Mac con chip M3 o posterior, con pesos de 5 bits y capas selectivas en bf16, lo que reduce el uso de memoria frente al modelo original sin renunciar a la precision en las partes sensibles. La licencia MIT del repositorio facilita su integracion en proyectos comerciales, aunque conviene verificar los terminos del modelo base de IBM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (model card no especifica la arquitectura del modelo base) |
-| Parametros totales | 3.659.737.600 (3,66 B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion mixta de 5 bits (oQ5e) con tensores importantes en bf16; formato MLX |
+| Arquitectura | Transformer decoder-only (heredada del modelo base Granite 4.2 3B); pesos en formato MLX |
+| Parametros totales | 3.659.737.600 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | oQe de 5 bits con imatrix; tensores importantes en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX, libreria `mlx`) |
-
-Datos adicionales verificables: tamano del repositorio 2,6 GB; herramienta de cuantizacion oMLX 0.7.0 con imatrix; fecha de creacion 2026-10-08; modelo base ibm-granite/granite-4.2-3b; 0 descargas y 1 like.
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base ibm-granite/granite-4.2-3b en el material proporcionado: la model card de esta cuantizacion no detalla si se trata de un transformer denso, de una arquitectura hibrida o de un modelo con mezcla de expertos, ni indica la longitud de contexto soportada, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de ajuste por RLHF o DPO.
+El checkpoint es una cuantizacion del modelo ibm-granite/granite-4.2-3b, por lo que su arquitectura subyacente corresponde a la del modelo base de IBM: un transformer decoder-only de aproximadamente 3.660 millones de parametros. La informacion disponible no detalla la composicion del dataset de entrenamiento original, el numero de tokens, ni si hubo fases de RLHF o DPO; estos datos deberian consultarse en la model card del modelo base.
 
-Lo unico documentado en esta ficha es el proceso de posentrenamiento aplicado por el cuantizador: conversion de los pesos del modelo base mediante oMLX 0.7.0 con imatrix habilitada, dejando determinados tensores en bf16 y comprimiendo el resto a 5 bits. Esta estrategia busca preservar la precision en las capas mas sensibles sin disparar el tamano en disco, que queda en 2,6 GB. No se documenta ninguna innovacion arquitectonica propia de esta publicacion, ni tampoco metricas de degradacion respecto al modelo original.
+La innovacion tecnica de esta publicacion reside en el proceso de cuantizacion. Se ha utilizado oMLX 0.7.1.dev1 con matriz de importancia (imatrix) activada, una tecnica que pondera la importancia de cada tensor para preservar mejor la calidad durante la reduccion de precision. Los tensores considerados criticos se mantienen en bf16, formato soportado de forma nativa por los chips Apple M3 y posteriores, mientras que el resto se comprime a 5 bits. El resultado es un repositorio de 5,2 GB que se ejecuta mediante MLX y la herramienta oMLX.
 
 ## Capacidades
 
-- Al ser una cuantizacion del modelo IBM Granite 4.2 3B, sus capacidades funcionales son, en principio, las del modelo base; sin embargo, no se han publicado en la informacion disponible pruebas de capacidades especificas para este checkpoint.
-- Generacion de texto: no verificada en la documentacion proporcionada para esta cuantizacion concreta.
-- Razonamiento, codigo y matematicas: no disponible (no hay evaluaciones publicadas en la ficha).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas aparece como no disponible).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- La unica capacidad explicitamente garantizada por el autor es la de ejecutarse como modelo MLX bajo la herramienta oMLX en chips Apple M3 o posteriores.
+- Generacion de texto y razonamiento general, heredados del modelo base Granite 4.2 3B.
+- Generacion y comprension de codigo, orientada a tareas de programacion y asistencia tecnica.
+- Soporte de tool calling y function calling, segun las capacidades del modelo base.
+- Uso como agente en flujos multi-paso, sujeto a la ventana de contexto del modelo original.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Ejecucion nativa en Apple Silicon mediante MLX y oMLX.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el repositorio esta empaquetado en formato MLX y sus tensores criticos en bf16 estan pensados para chips M3 y posteriores, por lo que el escenario natural es ejecutar un modelo de 3,66 B en un portatil o sobremesa de Apple sin depender de GPU dedicada ni de servicios en la nube.
-- Prototipado offline en entornos sin conectividad: al ocupar solo 2,6 GB en disco y no requerir tarjeta grafica, permite llevar un asistente de texto en un equipo portatil para pruebas en campo, entornos aislados o demos sin red.
-- Evaluacion comparativa de esquemas de cuantizacion: al usar imatrix y cuantizacion mixta con tensores en bf16, resulta util como punto de referencia experimental frente a cuantizaciones uniformes del mismo modelo base, midiendo perplejidad y calidad de generacion.
-- Desarrollo de aplicaciones sobre el runtime oMLX: sirve como checkpoint de prueba para quien integre la libreria jundot/omlx en un producto, ya que es un artefacto generado especificamente con ese flujo de trabajo.
-- Tareas de generacion de texto asistida en local con requisitos de privacidad: al ejecutarse integramente en el dispositivo, los datos no salen del equipo, lo que encaja en escenarios con datos sensibles donde no se admite enviar texto a una API externa.
-- Distribucion de demos con licencia permisiva: la licencia MIT declarada en este repositorio facilita incorporar el checkpoint a prototipos y pruebas internas sin las restricciones de licencias mas limitantes, siempre que se respeten las obligaciones del modelo base.
-
-Advertencia: no se ha verificado ninguna de estas capacidades con benchmarks publicados para este checkpoint concreto, por lo que los casos de uso anteriores son escenarios de aplicacion plausibles segun el formato de distribucion, no resultados medidos.
+- Asistente de codigo en local para desarrolladores con Mac: el modelo puede autocompletar funciones, explicar fragmentos y generar pruebas unitarias ejecutandose integramente en el equipo mediante oMLX, sin enviar codigo a servicios externos.
+- Prototipado de agentes con tool calling: al heredar el soporte de llamadas a funciones del modelo base, sirve para construir agentes que consulten APIs o bases de datos en entornos de desarrollo sobre Apple Silicon.
+- Automatizacion de tareas de oficina en local: redaccion de correos, resumenes de documentos y reescritura de textos con un modelo de 3B que cabe en memoria unificada de un Mac moderno.
+- Chatbot de soporte interno para pequenos equipos: despliegue en una estacion de trabajo Mac para responder preguntas frecuentes sobre documentacion interna, con coste cero de infraestructura cloud.
+- Educacion y experimentacion: laboratorio para estudiar el efecto de la cuantizacion oQe de 5 bits frente al modelo original, comparando calidad y uso de memoria en el mismo hardware.
+- Evaluacion de pipelines MLX: banco de pruebas para medir latencia y throughput de modelos Granite en MLX antes de decidir un despliegue mayor en produccion.
+- Generacion de texto offline en entornos con requisitos de privacidad: al ejecutarse localmente, permite procesar datos sensibles sin salida a Internet.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card de este repositorio no incluye ninguna tabla de MMLU, HumanEval, GSM8K ni de perplejidad, ni tampoco comparaciones con el modelo base sin cuantizar.
-
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon con soporte MLX. La model card indica que los tensores dejados en bf16 estan pensados para chips Apple M3 y posteriores, por lo que en generaciones anteriores (M1, M2) el funcionamiento no esta garantizado.
-- Memoria unificada: el peso del modelo ocupa 2,6 GB en disco; en ejecucion hay que sumar cache KV y activaciones. Se puede estimar un minimo practico de 8 GB de memoria unificada y un valor comodo de 16 GB, aunque no se documentan cifras oficiales.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica, ya que el formato MLX esta disenado para el ecosistema de Apple y no para CUDA.
-- Cabe en hardware de consumo: si, en equipos Mac con chip M3 o posterior y memoria unificada suficiente. No cabe ni esta soportado en GPU de consumo tipo RTX 4090 mediante este repositorio.
-- Opciones de despliegue: la model card indica ejecutar el modelo con oMLX (https://github.com/jundot/omlx). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato de cuantizacion mixta especifico.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria unificada estimada: el repositorio ocupa 5,2 GB en disco; en ejecucion se requiere memoria suficiente para los pesos de 5 bits mas los tensores bf16 y el contexto, por lo que se recomienda un minimo de 8 GB de memoria unificada y 16 GB para trabajar con contextos amplios.
+- GPU recomendadas: chips Apple M3 o posteriores (requisito del autor por el uso de bf16); M3 Pro, M3 Max, M4 y superiores ofrecen mayor ancho de banda y mejor throughput.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon; no esta pensado para GPUs NVIDIA al estar en formato MLX.
+- Opciones de despliegue: oMLX (herramienta indicada por el autor) y el ecosistema MLX de Apple; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / cuantizacion | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| dicksondickson/granite-4.2-3b-oQ5e-bf16-MLX | 3,66 B | MLX, safetensors, 5 bits mixto con bf16 en tensores criticos | no disponible | MIT | Hugging Face, 0 descargas, 1 like |
-| ibm-granite/granite-4.2-3b (modelo base) | 3,66 B (segun el campo base_model del repo) | no disponible | no disponible | no disponible | Hugging Face |
-| Otras cuantizaciones de Granite 4.2 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| dicksondickson/granite-4.2-3b-oQ5e-bf16-MLX | 3,66 B | no disponible | MLX safetensors, 5 bits oQe | MIT | Cuantizacion para Apple Silicon |
+| ibm-granite/granite-4.2-3b | 3,66 B | no disponible | safetensors (bf16/fp16) | consultar model card de IBM | Modelo base original, mayor precision y tamano |
+| Otras cuantizaciones GGUF del mismo base | 3,66 B | no disponible | GGUF (Q4, Q5, Q8) | segun autor | Compatibles con llama.cpp y Ollama, no con MLX |
 
-No se dispone de datos de rendimiento, contexto ni licencia del modelo base en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato y licencia declarada en este repositorio. No se han aportado datos de modelos alternativos de la misma categoria.
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un runtime minoritario: la model card exige el uso de oMLX; no hay evidencia de compatibilidad con otros motores de inferencia MLX como mlx-lm, lo que reduce las opciones de despliegue.
-- Restriccion de hardware: los tensores en bf16 estan declarados para Apple M3 y posteriores; en M1 y M2 el comportamiento no esta garantizado.
-- Cuantizacion con posible perdida de calidad: se trata de una conversion a 5 bits con algunos tensores en bf16; no se publican mediciones de perplejidad ni de degradacion frente al modelo base.
-- Ausencia total de evaluaciones: 0 descargas y 1 like, sin benchmarks ni informes de calidad, lo que implica un riesgo alto de comportamiento no verificado en produccion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible. Cualquier uso en produccion deberia acompanarse de validacion propia, dado el tamano de 3,66 B del modelo subyacente.
-- Idiomas y longitud de contexto: no disponibles, por lo que no se puede garantizar el comportamiento en castellano ni en conversaciones largas.
-- Licencia: el repositorio declara MIT, pero conviene verificar la licencia del modelo base ibm-granite/granite-4.2-3b y las obligaciones de atribucion que imponga antes de un uso comercial.
-- Trazabilidad: el autor es un usuario individual y no hay garantia de mantenimiento, actualizaciones ni soporte del repositorio.
-- Fechas de publicacion inusuales (creacion y actualizacion el 2026-10-08 con 18 segundos de diferencia), lo que sugiere una publicacion automatica sin curacion posterior.
+- Es una cuantizacion de 5 bits: puede presentar una ligera perdida de calidad frente al modelo base en tareas sensibles a la precision, como matematicas o generacion de codigo complejo.
+- Requiere chips Apple M3 o posteriores por el uso de tensores en bf16; en chips anteriores puede no funcionar correctamente.
+- Solo es utilizable en el ecosistema MLX; no es compatible con llama.cpp, vLLM ni GPUs NVIDIA sin conversion adicional.
+- Riesgo de alucinacion inherente a los modelos de 3B, especialmente en dominios especializados.
+- No se documentan sesgos conocidos ni limitaciones de idioma en la informacion disponible; deben consultarse en la model card del modelo base de IBM.
+- La licencia MIT del repositorio no sustituye necesariamente los terminos del modelo base; conviene revisar las condiciones de ibm-granite/granite-4.2-3b para uso comercial.
+- Repositorio con muy pocas descargas (21) y un unico like en el momento de la consulta, lo que limita la validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dicksondickson/granite-4.2-3b-oQ5e-bf16-MLX
+- Hugging Face: https://huggingface.co/dicksondickson/granite-4.2-3b-oQ5e-bf16-MLX
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-3b
-- Repositorio de oMLX: https://github.com/jundot/omlx
-
-No se han encontrado en la busqueda web otros enlaces relevantes (papers, blogs o demos) relacionados con este modelo.
+- Repositorio oMLX: https://github.com/jundot/omlx

@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube Help",
-      "url": "https://support.google.com/youtube/?hl=en",
-      "snippet": "Official YouTube Help Center where you can find tips and tutorials on using YouTube and other answers to frequently asked questions."
-    },
-    {
-      "title": "Crear una cuenta de Google para Gmail",
-      "url": "https://support.google.com/mail/answer/56256?hl=es",
-      "snippet": "Importante: Antes de crear una cuenta de Google, cierra sesión en tu cuenta actual. Consulta cómo cerrar sesión en Gmail. En tu …"
-    },
-    {
-      "title": "Gmail Help",
-      "url": "https://support.google.com/mail/?hl=en",
-      "snippet": "Official Gmail Help Center where you can find tips and tutorials on using Gmail and other answers to frequently asked questions."
-    },
-    {
-      "title": "Google Help",
-      "url": "https://support.google.com/?hl=en",
-      "snippet": "If you're having trouble accessing a Google product, there's a chance we're currently experiencing a temporary problem. You can …"
-    },
-    {
-      "title": "Se connecter à Gmail - Ordinateur - Aide Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=fr&co=GENIE.Platform%3DDesktop",
-      "snippet": "Se connecter à Gmail Conseil : Si vous vous connectez à un ordinateur public, pensez à vous déconnecter avant de quitter …"
-    }
-  ]
+  "sources": []
 }

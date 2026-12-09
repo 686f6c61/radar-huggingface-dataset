@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "rob-x-ai/kai-decider-30b-glimmer-MLX-4bit",
+  "slug": "rob-x-ai-kai-decider-30b-glimmer-mlx-4bit",
+  "author": "rob-x-ai",
+  "url": "https://huggingface.co/rob-x-ai/kai-decider-30b-glimmer-MLX-4bit",
+  "created_at": "2026-12-09T11:12:24.000Z",
+  "updated_at": "2026-12-09T16:20:32.000Z",
+  "license": "muse-spark-open",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "muse_glimmer",
+    "decision-model",
+    "systemone",
+    "text-classification",
+    "en",
+    "base_model:kroonen-ai/kai-decider-30b-glimmer",
+    "base_model:quantized:kroonen-ai/kai-decider-30b-glimmer",
+    "license:other",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27854780928,
+  "parameters_human": "27.85B",
+  "storage_bytes": 15698634683,
+  "storage_human": "15.7 GB",
+  "context_length": null,
+  "base_model": "kroonen-ai/kai-decider-30b-glimmer",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

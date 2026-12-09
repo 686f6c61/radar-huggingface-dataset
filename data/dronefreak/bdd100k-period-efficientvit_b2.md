@@ -2,64 +2,54 @@
 
 ## Resumen
 
-EfficientViT-B2 finetuned on BDD100K Period es un clasificador de imágenes especializado en determinar la franja horaria (momento del día) de una escena de conducción. Lo publica el usuario dronefreak dentro del proyecto BDD100K-Toolkit, un conjunto de utilidades para preparar el dataset BDD100K, entrenar modelos sobre él y evaluarlos con las mismas métricas y particiones. La tarea es no oficial y consta de cuatro clases: daytime, night, dawn or dusk y unknown, derivadas del campo attributes.timeofday de BDD100K.
+EfficientViT-B2 finetuneado sobre BDD100K Period es un clasificador de imágenes especializado en determinar el momento del día (daytime, night, dawn or dusk, unknown) a partir de escenas de conducción del dataset BDD100K. Lo desarrolla el usuario dronefreak como parte del proyecto BDD100K-Toolkit, una herramienta que cubre la preparación del dataset, el entrenamiento y la evaluación con métricas consistentes sobre splits idénticos. El modelo parte del checkpoint EfficientViT-B2 preentrenado en ImageNet-1k de la librería timm y se ajusta fino para una tarea de cuatro clases derivada del campo `attributes.timeofday` de BDD100K.
 
-El modelo parte de timm/efficientvit_b2.r224_in1k, un backbone EfficientViT-B2 preentrenado en ImageNet-1k, y se ajusta sobre el dataset dronefreak/BDD100K-Period-Classification. Con 21,8 millones de parámetros y pesos de aproximadamente 0,1 GB en el repositorio, es un modelo compacto pensado para ejecutarse como etapa de preprocesado o etiquetado automático en pipelines de visión para conducción autónoma, no como modelo generativo.
+La relevancia práctica está en su tamaño: 21,8 millones de parámetros y un repositorio de 0,2 GB, lo que lo hace viable para inferencia en tiempo real en hardware modesto, incluidos dispositivos embebidos o GPUs de consumo. La tarea de clasificación del momento del día es un componente habitual en pipelines de conducción autónoma, donde sirve para conmutar entre modos de percepción, ajustar parámetros de exposición o activar subsistemas específicos para condiciones nocturnas.
 
-Su relevancia práctica está en que resuelve una clasificación contextual barata (iluminación de la escena) que condiciona el rendimiento de detectores y segmentadores: conocer la franja horaria permite enrutar los fotogramas a modelos o umbrales específicos, equilibrar datasets y auditar la robustez de un sistema de percepción por condiciones de iluminación. Declara un 93,92 % de top-1 accuracy y un 82,53 % de macro F1 en la partición de test de 10 000 imágenes.
+El modelo se publica bajo licencia Apache 2.0 y se integra directamente con timm mediante `timm.create_model("hf-hub:dronefreak/bdd100k-period-efficientvit_b2", pretrained=True)`. El autor declara métricas de 93,92 % de top-1 accuracy y 82,53 % de macro F1 sobre el split de test de 10.000 imágenes, aunque estas cifras no están verificadas de forma independiente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | EfficientViT (vision transformer con cascaded group attention), variante B2 |
-| Parametros totales | 21,8 M (segun la model card del autor) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; entrada de imagen con resolucion definida en el checkpoint (el modelo base es la variante r224) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (clasificacion de imagenes) |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch (best.pt, cargado con torch.load; contiene state_dict, model_name, class_names, imgsz, mean y std) |
-| Tarea | clasificacion de imagenes, 4 clases (daytime, night, dawn or dusk, unknown) |
-| Libreria | timm (PyTorch) |
-| Modelo base | timm/efficientvit_b2.r224_in1k (finetune) |
-| Tamano del repositorio | 0,1 GB |
+| Arquitectura | EfficientViT-B2 (vision transformer híbrido con atención eficiente) |
+| Parámetros totales | 21.806.500 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224x224 px) |
+| Tipos de cuantización | no disponible (pesos safetensors en precisión original; cuantización no documentada) |
+| Idiomas soportados | no aplica (clasificación de imágenes, sin componente textual) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo principal) y `best.pt` (checkpoint PyTorch con pesos EMA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es EfficientViT-B2, descrita en el paper EfficientViT: Memory Efficient Vision Transformer with Cascaded Group Attention (arXiv:2205.14756). EfficientViT es una familia de vision transformers orientada a eficiencia computacional que sustituye la atencion softmax clasica por un mecanismo de atencion lineal con cascaded group attention, de modo que el coste crece de forma mas favorable con la resolucion y el modelo resulta adecuado para inferencia en tiempo real. La variante B2 se usa aqui como extractor de caracteristicas con una cabeza de clasificacion de cuatro salidas.
+EfficientViT es una familia de vision transformers diseñada para eficiencia computacional, con atención lineal por bloques y una estructura que reduce el coste cuadrático de la atención estándar. La variante B2 parte del checkpoint `timm/efficientvit_b2.r224_in1k`, preentrenado en ImageNet-1k con resolución de 224x224 píxeles, y se ajusta fino sobre el dataset BDD100K-Period-Classification.
 
-El ajuste se realiza sobre el dataset dronefreak/BDD100K-Period-Classification, derivado de BDD100K (arXiv:1805.04687) y de un dataset homonimo publicado en Kaggle; las etiquetas provienen del atributo timeofday por imagen. La evaluacion se hace sobre la particion test de 10 000 imagenes. El autor no detalla en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion exacta del split de entrenamiento, el numero de epocas, la politica de aumento de datos ni el uso de tecnicas como RLHF o DPO, que en cualquier caso no aplican a una tarea de clasificacion supervisada.
-
-El checkpoint distribuido incluye los metadatos necesarios para reconstruir el pipeline de inferencia (nombre del modelo en timm, lista de clases, tamano de imagen, media y desviacion tipica para la normalizacion), lo que facilita reproducir el preprocesado exacto empleado en el entrenamiento.
+El dataset de ajuste se deriva de BDD100K, un corpus de imágenes de conducción capturadas en condiciones reales. La tarea consiste en clasificar cada imagen en una de cuatro categorías (daytime, night, dawn or dusk, unknown) a partir del atributo `attributes.timeofday`. El split de test contiene 10.000 imágenes con una distribución muy desbalanceada: 5.258 de día, 3.929 de noche, 778 de amanecer/atardecer y solo 35 marcadas como unknown. El autor no documenta en la información disponible el número de épocas, la estrategia de aumento de datos, la función de pérdida ni si se aplicaron técnicas de reequilibrado de clases, aunque el uso de pesos EMA en el checkpoint sugiere un entrenamiento con media móvil exponencial.
 
 ## Capacidades
 
-- Clasificacion de escenas de conduccion en cuatro franjas horarias: daytime, night, dawn or dusk y unknown.
-- Inferencia sobre imagenes RGB individuales mediante timm y PyTorch, con preprocesado de redimensionado y normalizacion especificado en el propio checkpoint.
-- Clasificacion por lotes (batch inference) apta para procesar grandes volumenes de fotogramas de dashcam o de datasets de conduccion.
-- Extraccion del vector de probabilidades por clase, lo que permite aplicar umbrales de confianza o estrategias de rechazo en produccion.
-- Uso como etapa de preprocesado en pipelines de vision: etiquetado automatico de atributos de iluminacion antes de deteccion, segmentacion o seguimiento.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision multimodal con lenguaje, tool calling, function calling, soporte de agentes, modo de pensamiento ni capacidades de audio.
-- No tiene capacidades multilingues porque no procesa lenguaje natural.
-- No procesa video de forma nativa: la temporalidad debe gestionarse a nivel de pipeline clasificando fotograma a fotograma.
+- Clasificación de imágenes de escenas de conducción en cuatro clases de momento del día: daytime, night, dawn or dusk y unknown.
+- Inferencia directa mediante timm con una única llamada a `create_model` y preprocesado estándar (resize a 224x224, normalización con media y desviación típica de ImageNet).
+- Exposición de `label_names` y de la configuración de preprocesado a través de `pretrained_cfg`, lo que facilita la integración sin definir manualmente el mapeo de etiquetas.
+- Compatible con el ecosistema PyTorch y con exportación a otros formatos mediante herramientas estándar (no documentada explícitamente).
+- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto ni capacidades multilingües: es un clasificador de imágenes puro.
 
 ## Casos de uso
 
-- Enrutado de fotogramas en un sistema ADAS o de conduccion autonoma: clasificar cada fotograma como dia, noche o crepusculo y activar umbrales, modelos o tecnicas de realce nocturno especificos para cada condicion, aprovechando que el clasificador solo consume 21,8 M de parametros y puede ejecutarse antes del detector principal.
-- Etiquetado automatico de datasets propios de conduccion: anotar el atributo de franja horaria en colecciones de imagenes de dashcam para construir atributos auxiliares sin anotacion manual, reutilizando el esquema de cuatro clases del dataset BDD100K Period.
-- Curacion y equilibrado de datasets de entrenamiento: medir la distribucion de franjas horarias de un corpus y seleccionar muestras para reducir el desbalance entre dia y noche antes de entrenar un detector o segmentador.
-- Auditoria de robustez de modelos de percepcion: segmentar el conjunto de validacion por franja horaria predicha y calcular metricas desagregadas (por ejemplo, mAP de dia frente a noche) para detectar caidas de rendimiento asociadas a la iluminacion.
-- Analitica operativa de flotas: procesar imagenes subidas desde vehiculos para informes de actividad por turnos y condiciones de luz, con el modelo ejecutandose en CPU o en una GPU de gama baja.
-- Control de calidad en la ingesta de datos: filtrar o marcar imagenes nocturnas y crepusculares en un pipeline de datos para asegurar cobertura de condiciones dificiles antes de publicar un dataset interno.
-- Preetiquetado en plataformas de anotacion humana: predecir la clase de franja horaria para que los anotadores solo revisen casos de baja confianza, reduciendo el coste de anotacion de atributos de contexto.
-- Despliegue en hardware embebido: al ser un modelo de 21,8 M de parametros, es candidato a exportacion a ONNX o TensorRT para ejecucion en dispositivos tipo NVIDIA Jetson o en CPU, siempre que la latencia medida en el hardware objetivo resulte aceptable (no hay cifras publicadas).
+- Conmutación de modos de percepción en conducción autónoma: el clasificador determina si la escena es nocturna o diurna y el sistema puede activar detectores especializados para baja luminosidad, ajustar umbrales de confianza o priorizar faros y señales reflectantes.
+- Preprocesado de datasets de visión: al etiquetar automáticamente grandes volúmenes de imágenes de dashcam por momento del día, se pueden construir subconjuntos estratificados para entrenar o evaluar otros modelos con cobertura equilibrada de condiciones.
+- Control de exposición en cámaras de vigilancia o tráfico: el modelo permite ajustar parámetros de captura (ISO, tiempo de exposición) en función de la clase predicha, con latencia baja gracias a sus 21,8 M de parámetros.
+- Filtrado y curación de datos para robótica móvil: en la ingesta de datos de flotas, el clasificador descarta o etiqueta imágenes según la condición lumínica, lo que simplifica la selección de muestras para anotación manual.
+- Análisis de flotas y logística: agregación de la distribución horaria de las imágenes capturadas por vehículos para informes operativos o para detectar turnos con mayor proporción de conducción nocturna.
+- Componente de un pipeline de seguridad en ADAS: la señal de momento del día puede alimentar lógicas de advertencia o de degradación controlada cuando la confianza del clasificador cae por debajo de un umbral en condiciones ambiguas (por ejemplo, amanecer o atardecer).
+- Demos y prototipos educativos: por su tamaño reducido y su licencia permisiva, sirve para ilustrar el flujo completo de finetuning y despliegue de un clasificador con timm en un curso o taller.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, campo verified: false), sobre la particion test de BDD100K Period con 10 000 imagenes:
+Resultados declarados por el autor sobre el split de test (10.000 imágenes). No verificados de forma independiente.
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Top-1 accuracy | 93,92 % |
 | Macro F1 | 82,53 % |
@@ -67,69 +57,71 @@ Resultados declarados por el autor en la model card (no verificados, campo verif
 | Macro precision | 87,49 % |
 | Macro recall | 78,88 % |
 
-Desglose por clase en la misma particion de test:
+Rendimiento por clase:
 
-| Clase | Precision | Recall | F1 | Imagenes de test |
+| Clase | Precision | Recall | F1 | Imágenes de test |
 |---|---|---|---|---|
 | dawn or dusk | 69,84 % | 54,76 % | 61,38 % | 778 |
-| daytime | 93,71 % | 96,27 % | 94,97 % | 5258 |
-| night | 97,96 % | 98,78 % | 98,37 % | 3929 |
-| unknown | 88,46 % | 65,71 % | 75,41 % | 35 (pocas) |
+| daytime | 93,71 % | 96,27 % | 94,97 % | 5.258 |
+| night | 97,96 % | 98,78 % | 98,37 % | 3.929 |
+| unknown | 88,46 % | 65,71 % | 75,41 % | 35 |
 
-La diferencia entre la top-1 accuracy (93,92 %) y el macro F1 (82,53 %) refleja el fuerte desbalance de clases: las clases mayoritarias daytime y night concentran el acierto, mientras que dawn or dusk obtiene el F1 mas bajo (61,38 %).
+Comparativa del model zoo del autor sobre el mismo split de test:
+
+| Modelo | Top-1 | Macro F1 | Balanced acc | Macro precision |
+|---|---|---|---|---|
+| TinyViT-21M | 94,01 % | 83,19 % | 79,63 % | 87,95 % |
+| EfficientViT-L1 | 93,98 % | 82,68 % | 78,45 % | 88,75 % |
+| ConvNeXt-Atto | 93,95 % | 80,75 % | 76,82 % | 86,39 % |
+| **EfficientViT-B2** | **93,92 %** | **82,53 %** | **78,88 %** | **87,49 %** |
+| RepViT-M2.3 | 93,89 % | 82,35 % | 78,49 % | 87,72 % |
+| YOLO11n | 93,79 % | 80,13 % | 75,19 % | 88,20 % |
+| EfficientViT-B1 | 93,77 % | 82,63 % | 78,93 % | 88,38 % |
+| EfficientViT-B3 | 93,77 % | 81,04 % | 76,29 % | 88,43 % |
+| YOLO11s | 93,73 % | 81,22 % | 77,49 % | 86,42 % |
+| EfficientViT-B0 | 93,71 % | 80,98 % | 77,14 % | 86,44 % |
+| YOLO26n | 93,61 % | 80,41 % | 77,72 % | 83,88 % |
+| MobileNetV4-Conv-Small | 93,57 % | 80,22 % | 76,22 % | 86,06 % |
+| YOLOv8n | 93,56 % | 80,85 % | 76,26 % | 87,87 % |
+| MobileNetV4-Conv-Large | 93,46 % | 80,21 % | 74,88 % | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: a partir de los 21,8 M de parametros, los pesos ocupan aproximadamente 87 MB en fp32 y 44 MB en fp16; con activaciones para lotes moderados a la resolucion de entrada del modelo (variante r224) el consumo se mantiene por debajo de 1 GB en la mayoria de configuraciones. Son estimaciones aritmeticas, no medidas publicadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090 o T4 resulta mas que sobrada y permite lotes grandes y alto throughput. No requiere A100 ni H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna e incluso en GPUs integradas; tambien es viable en CPU para lotes pequenos.
-- Opciones de despliegue: PyTorch con timm (via oficial descrita en la model card), exportacion a ONNX, TorchScript o TensorRT para produccion, y ejecucion en CPU con PyTorch. No se distribuyen pesos en formato GGUF ni hay soporte declarado para llama.cpp, Ollama, vLLM o TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponible; el autor no publica mediciones de latencia ni de imagenes por segundo en ningun hardware.
+- VRAM estimada para inferencia: por debajo de 1 GB en FP32 (21,8 M de parámetros equivalen a unos 87 MB de pesos, más activaciones y buffers); en FP16 o bfloat16, alrededor de 45-50 MB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM. Funciona en NVIDIA T4, RTX 3060, RTX 4090, A100 y H100 sin problemas; también en GPUs integradas y en CPU.
+- Cabe en cualquier GPU de consumo actual e incluso en dispositivos embebidos tipo Jetson Nano o Raspberry Pi con aceleración adecuada, dado el reducido número de parámetros.
+- Opciones de despliegue: timm + PyTorch como vía principal; exportación a ONNX, TorchScript o TensorRT no documentada pero viable por ser un modelo estándar de timm. No se proporcionan artefactos precompilados para llama.cpp, Ollama, vLLM ni TGI, que no aplican a un clasificador de imágenes.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-El propio autor publica un model zoo con todos los modelos entrenados y evaluados sobre la misma particion test de 10 000 imagenes mediante BDD100K-Toolkit, lo que hace directamente comparables los resultados:
-
-| Modelo | Top-1 accuracy | Macro F1 | Balanced accuracy | Macro precision | Parametros | Licencia |
+| Modelo | Parámetros | Tarea | Top-1 (test BDD100K Period) | Macro F1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| TinyViT-21M | 94,01 % | 83,19 % | 79,63 % | 87,95 % | no disponible | no disponible |
-| EfficientViT-L1 | 93,98 % | 82,68 % | 78,45 % | 88,75 % | no disponible | no disponible |
-| ConvNeXt-Atto | 93,95 % | 80,75 % | 76,82 % | 86,39 % | no disponible | no disponible |
-| EfficientViT-B2 (este modelo) | 93,92 % | 82,53 % | 78,88 % | 87,49 % | 21,8 M | apache-2.0 |
-| RepViT-M2.3 | 93,89 % | 82,35 % | 78,49 % | 87,72 % | no disponible | no disponible |
-| YOLO11n | 93,79 % | 80,13 % | 75,19 % | 88,20 % | no disponible | no disponible |
-| EfficientViT-B1 | 93,77 % | 82,63 % | 78,93 % | 88,38 % | no disponible | no disponible |
-| EfficientViT-B3 | 93,77 % | 81,04 % | 76,29 % | 88,43 % | no disponible | no disponible |
-| YOLO11s | 93,73 % | 81,22 % | 77,49 % | 86,42 % | no disponible | no disponible |
-| EfficientViT-B0 | 93,71 % | 80,98 % | 77,14 % | 86,44 % | no disponible | no disponible |
-| YOLO26n | 93,61 % | 80,41 % | 77,72 % | 83,88 % | no disponible | no disponible |
-| MobileNetV4-Conv-Small | 93,57 % | 80,22 % | 76,22 % | 86,06 % | no disponible | no disponible |
-| YOLOv8n | 93,56 % | 80,85 % | 76,26 % | 87,87 % | no disponible | no disponible |
-| MobileNetV4-Conv-Large | 93,46 % | 80,21 % | 74,88 % | 89,57 % | no disponible | no disponible |
-| YOLOv8s | 93,46 % | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| EfficientViT-B2 (este) | 21,8 M | Clasificación momento del día | 93,92 % | 82,53 % | Apache 2.0 | Hugging Face, timm |
+| TinyViT-21M | ~21 M | Clasificación momento del día | 94,01 % | 83,19 % | no disponible en la información | Model zoo del autor |
+| EfficientViT-L1 | no disponible | Clasificación momento del día | 93,98 % | 82,68 % | no disponible en la información | Model zoo del autor |
+| ConvNeXt-Atto | no disponible | Clasificación momento del día | 93,95 % | 80,75 % | no disponible en la información | Model zoo del autor |
 
-Las diferencias entre los primeros puestos son de decimas de punto porcentual, dentro del rango en el que la eleccion deberia decidirse por coste de inferencia y facilidad de despliegue mas que por precision. TinyViT-21M y EfficientViT-L1 superan ligeramente a este modelo en top-1 y macro F1; EfficientViT-B2 ofrece un equilibrio intermedio dentro de la propia familia B0/B1/B2/B3.
+Las diferencias de top-1 entre los cuatro primeros modelos del model zoo son inferiores a 0,1 puntos porcentuales, dentro del margen de variación esperable. TinyViT-21M lidera ligeramente en top-1 y macro F1, mientras que EfficientViT-B2 destaca en balanced accuracy frente a ConvNeXt-Atto. La elección entre ellos dependerá más de la latencia, el soporte de despliegue y la licencia que de la precisión bruta.
 
 ## Limitaciones y advertencias
 
-- Clase crepuscular debil: dawn or dusk obtiene 54,76 % de recall y 61,38 % de F1, de modo que aproximadamente la mitad de los fotogramas de amanecer o atardecer se clasifican mal, probablemente hacia daytime o night.
-- Clase unknown poco fiable: solo hay 35 imagenes de test de esta clase, por lo que su 75,41 % de F1 y su 65,71 % de recall tienen un intervalo de confianza muy amplio y no deberian tomarse como una estimacion estable.
-- Desbalance de clases severo en el conjunto de test: 5258 imagenes de daytime frente a 778 de dawn or dusk; la top-1 accuracy global esta dominada por las clases mayoritarias.
-- Metricas autodeclaradas y no verificadas: el model-index marca las cuatro metricas con verified: false y provienen del propio autor.
-- Tarea no oficial: la clasificacion de franja horaria no forma parte del benchmark oficial de BDD100K; se define a partir del campo attributes.timeofday y sigue un dataset de Kaggle con el mismo nombre, por lo que no hay un estandar externo de comparacion.
-- Dominio restringido: entrenado con escenas de conduccion de BDD100K (imagenes de dashcam, mayoritariamente de Estados Unidos). El rendimiento fuera de ese dominio, con otras camaras, paises, climas o condiciones de exposicion, no esta documentado.
-- Sin contexto temporal: clasifica fotogramas individuales, sin informacion de la secuencia, lo que puede producir predicciones inconsistentes entre fotogramas consecutivos de un mismo video.
-- Sin datos de calibracion: no se publica informacion sobre la calibracion de las probabilidades, por lo que no conviene usar umbrales de confianza estrictos en produccion sin validarlos previamente.
-- Restricciones de licencia: los pesos se publican bajo Apache-2.0, lo que permite uso comercial, pero el dataset BDD100K y el dataset derivado tienen sus propias condiciones de uso que conviene revisar antes de un despliegue comercial; no se detallan en la informacion proporcionada.
-- Riesgo de alucinacion: no aplica en el sentido habitual de un modelo generativo, pero si existe riesgo de predicciones erroneas con alta confianza en imagenes ambiguas (transiciones de luz, tuneles, iluminacion artificial nocturna, camaras mal expuestas).
-- Sin cifras de latencia, throughput ni consumo energetico publicadas, lo que impide dimensionar el despliegue sin medirlo previamente.
+- El rendimiento en la clase `dawn or dusk` es notablemente inferior (F1 de 61,38 %, recall de 54,76 %), lo que indica confusión frecuente con daytime o night en condiciones de iluminación ambigua.
+- La clase `unknown` tiene solo 35 imágenes de test, por lo que sus métricas (F1 de 75,41 %) tienen alta varianza y no son fiables.
+- El dataset está fuertemente desbalanceado hacia daytime y night; el modelo puede estar sesgado hacia esas dos clases y degradarse en escenas crepusculares.
+- Riesgo de sobreajuste al dominio BDD100K: son imágenes de dashcam en entornos urbanos y de carretera; el rendimiento puede caer en otros dominios (cámaras fijas, interiores, condiciones meteorológicas extremas no representadas).
+- Las métricas son declaradas por el autor y no están verificadas de forma independiente (`verified: false` en el model-index).
+- No se documentan sesgos geográficos, demográficos ni de otro tipo; el dataset BDD100K tiene una distribución geográfica concreta que puede no representar otras regiones.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se publica como parte de un toolkit y no como producto.
+- No es un modelo generativo: no produce texto, no razona y no soporta instrucciones; cualquier expectativa de uso como LLM es incorrecta.
+- La fecha de creación del repositorio (2026-10-05) y la de actualización (2026-11-21) son posteriores a la fecha actual de referencia habitual; conviene verificar la vigencia del checkpoint antes de integrarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-period-efficientvit_b2
+- Repositorio BDD100K-Toolkit: https://github.com/dronefreak/bdd100k-toolkit
 - Dataset de la tarea: https://huggingface.co/datasets/dronefreak/BDD100K-Period-Classification
-- Repositorio BDD100K-Toolkit (codigo de entrenamiento y evaluacion): https://github.com/dronefreak/bdd100k-toolkit
-- Modelo base en Hugging Face: https://huggingface.co/timm/efficientvit_b2.r224_in1k
-- Paper de EfficientViT (cascaded group attention): https://arxiv.org/abs/2205.14756
-- Paper del dataset BDD100K: https://arxiv.org/abs/1805.04687
-- Recursos multimedia de la model card (banner de demo): https://huggingface.co/dronefreak/bdd100k-period-efficientvit_b2/resolve/main/assets/demo_banner.mp4
+- Modelo base en timm: https://huggingface.co/timm/efficientvit_b2.r224_in1k
+- Paper de EfficientViT (arXiv:2205.14756): https://arxiv.org/abs/2205.14756
+- Paper de BDD100K (arXiv:1805.04687): https://arxiv.org/abs/1805.04687
+- Checkpoint de entrenamiento (`best.pt`): https://huggingface.co/dronefreak/bdd100k-period-efficientvit_b2/resolve/main/best.pt

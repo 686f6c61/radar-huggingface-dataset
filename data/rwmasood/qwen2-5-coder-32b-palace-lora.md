@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Qwen2.5-Coder-32B-Palace-LoRA es un adaptador QLoRA desarrollado por rwmasood que especializa el modelo base Qwen/Qwen2.5-Coder-32B-Instruct en la generación y reparación de archivos de configuración JSON de Palace, un solver de código abierto de elementos finitos para electromagnetismo computacional. El problema que resuelve es concreto: los modelos de código generales manejan mal el formato de configuración de Palace porque es un dominio muy específico y sus restricciones son estrictas — un nombre de campo, tipo o unidad incorrecto altera silenciosamente la física simulada. El adaptador enseña al modelo el vocabulario exacto del esquema JSON de Palace y sus modismos, de modo que las configuraciones generadas validan contra el esquema y son aceptadas por el solver.
+Qwen2.5-Coder-32B-Palace-LoRA es un adaptador LoRA (entrenado con QLoRA) que especializa el modelo base Qwen/Qwen2.5-Coder-32B-Instruct en la generacion y reparacion de ficheros de configuracion JSON para Palace, un solver de elementos finitos de codigo abierto para electromagnetismo computacional desarrollado por AWS Labs. El adaptador lo publica el usuario rwmasood (autoria del paper: Wasif Masood y Shoaib Noor) y esta pensado para un nicho muy concreto: que el modelo produzca configuraciones que validen contra el esquema JSON de Palace y que el solver acepte.
 
-El adaptador se entrenó contra artefactos de Palace v0.14.0 y cubre tareas de autoría (escribir una configuración desde una descripción en lenguaje natural de un problema electrostático, magnetostático o electromagnético) y de reparación (corregir configuraciones rotas: violaciones de esquema, tipos erróneos, enums inválidos, referencias a mallas colgantes o secciones obligatorias ausentes). Está publicado bajo licencia Apache 2.0 y se distribuye como un adaptador PEFT que se carga sobre el modelo base de 32 mil millones de parámetros. El repositorio tiene un tamaño de 0.0 GB, coherente con un adaptador LoRA de pequeño tamaño.
+El problema que resuelve es la fragilidad del formato: un nombre de campo incorrecto, un tipo mal puesto o una unidad mal escalada cambia silenciosamente la fisica del problema, incluso cuando el JSON es sintacticamente valido. Los modelos de codigo generalistas fallan en este tipo de esquemas cientificos poco comunes, de modo que el adaptador ensena el vocabulario exacto y los idiomas del esquema de Palace (v0.14.0).
 
-La relevancia actual radica en que los flujos de trabajo de simulación electromagnética con Palace exigen configuraciones JSON muy precisas, y los modelos de lenguaje generales no son fiables en este dominio. Este adaptador ofrece una vía práctica para que ingenieros e investigadores generen y depuren estas configuraciones con asistencia de IA, reduciendo errores de formato y acelerando el ciclo de diseño. El adaptador se sirve fácilmente con vLLM mediante `--enable-lora` y también se puede cargar con Transformers y PEFT.
+Tecnicamente es un adaptador PEFT de rango 64 sobre un transformer denso de 32B parametros, con licencia Apache 2.0 y un unico idioma declarado (ingles). Su relevancia actual radica en el enfoque de "reparacion de configuracion cientifica con verificacion ejecutable", presentado en el workshop VeriCodeGen de NeurIPS 2026, y en que demuestra como un adaptador pequeno puede especializar un modelo grande en un dominio tecnico estrecho sin reentrenar los pesos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen/Qwen2.5-Coder-32B-Instruct (Transformer decoder) |
-| Parametros totales | No disponible (el adaptador es un LoRA de rank 64; el modelo base tiene 32B) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (heredado del modelo base, no especificado en la documentacion del adaptador) |
-| Tipos de cuantizacion | No disponible (el adaptador se entreno con base 4-bit NF4; en inferencia se puede cargar en bf16 o cuantizado) |
-| Idiomas soportados | Ingles |
-| Licencia | Apache 2.0 (ademas, hay que cumplir la licencia del modelo base Qwen2.5-Coder-32B-Instruct) |
-| Formato de pesos | No disponible (adaptador PEFT, probablemente safetensors o binarios de PyTorch, no especificado) |
+| Arquitectura | Transformer decoder-only denso (modelo base Qwen2.5-Coder-32B-Instruct) con adaptador LoRA sobre proyecciones lineales |
+| Parametros totales | 32B en el modelo base; el adaptador LoRA no declara numero de parametros (repo de 2,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el entrenamiento uso secuencias de 8192 tokens) |
+| Tipos de cuantizacion | Base entrenada en 4-bit NF4 (QLoRA); el adaptador se sirve en bf16 sobre el base. Otras cuantizaciones del base: no disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 (sujeta tambien a la licencia del modelo base Qwen2.5-Coder-32B-Instruct) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rank 64 con alpha 128 y dropout 0.05, aplicado a todas las proyecciones lineales del modelo base (`q,k,v,o,gate,up,down`). El entrenamiento se realizó con QLoRA, es decir, el modelo base se mantuvo en 4-bit NF4 durante el entrenamiento, y solo se actualizaron los parámetros del adaptador. El conjunto de datos consta de 3.296 pares instrucción/respuesta (199 retenidos para validación), derivados del esquema JSON de Palace v0.14.0, su documentación y los ejemplos de configuración incluidos en el repositorio. Los datos se transformaron en tareas de autoría de configuraciones y de reparación dirigida, usando la plantilla de chat ChatML y calculando la pérdida solo sobre las respuestas.
+El adaptador se aplica sobre Qwen2.5-Coder-32B-Instruct, un transformer decoder-only denso de 32B parametros. El entrenamiento emplea QLoRA con el modelo base cuantizado en 4-bit NF4, rango LoRA 64, alpha 128 y dropout 0.05, aplicado a todas las proyecciones lineales (q, k, v, o, gate, up, down). El dataset consta de 3.296 pares instruccion/respuesta (199 reservados para validacion) derivados del esquema JSON de Palace, su documentacion y las configuraciones de ejemplo incluidas, renderizados como tareas de autoria de configuracion y de reparacion dirigida. Se uso plantilla ChatML con perdida solo sobre las respuestas.
 
-El entrenamiento se ejecutó durante 3 épocas con una longitud de secuencia de 8192 tokens, un tamaño de lote efectivo de 16 (micro-batch de 4 con acumulación de gradientes de 4), una tasa de aprendizaje de 1e-4 con programación coseno, warmup del 3 %, optimizador paged AdamW-8bit, precisión bf16 y semilla 17. Las librerías utilizadas fueron PEFT 0.19.1, Axolotl 0.17.0 y Transformers. No se menciona el uso de RLHF ni DPO; el entrenamiento es supervisado de forma clásica. La innovación técnica principal no está en la arquitectura del adaptador, sino en la curaduría de los datos de entrenamiento, que capturan el vocabulario y las restricciones exactas del esquema de Palace, algo que los modelos de propósito general no manejan bien.
+El schedule fue de 3 epocas, longitud de secuencia 8192, tamano de batch efectivo 16 (micro-batch 4 x acumulacion de gradiente 4), learning rate 1e-4 con decaimiento coseno, warmup 0.03, AdamW-8bit paginado, bf16 y semilla 17. Las herramientas fueron PEFT 0.19.1, Axolotl 0.17.0 y Transformers. El adaptador se entrena contra artefactos de Palace v0.14.0. No se documentan innovaciones arquitectonicas propias mas alla del ajuste fino; el interes tecnico esta en el pipeline de datos derivado de esquema y en la verificacion ejecutable de las salidas.
 
 ## Capacidades
 
-- Generación de archivos de configuración JSON de Palace a partir de descripciones en lenguaje natural de problemas de electromagnetismo (electrostática, magnetostática, electromagnetismo forzado).
-- Reparación de configuraciones existentes que presentan violaciones de esquema, tipos incorrectos, enums inválidos, referencias a mallas colgantes o secciones obligatorias ausentes.
-- Soporte de chat y generación de texto a través del modelo base Qwen2.5-Coder-32B-Instruct, que incluye capacidades de razonamiento y código.
-- Integración con vLLM mediante `--enable-lora` y `--lora-modules`, permitiendo servir el adaptador con el nombre `palace`.
-- Carga y uso sencillo con Transformers y PEFT, con el adaptador aplicado sobre el modelo base en bf16 o con cuantización.
-- Capacidad multilingüe limitada al inglés, según la documentación del adaptador.
+- Generacion de configuraciones JSON de Palace a partir de una descripcion en lenguaje natural del problema (electrostatico, magnetostatico o electromagnetico forzado).
+- Reparacion de configuraciones rotas: violaciones de esquema, tipos incorrectos, enums invalidos, referencias a mallas inexistentes y secciones obligatorias ausentes.
+- Generacion de codigo y texto conversacional heredada del modelo base Qwen2.5-Coder-32B-Instruct (fuera del dominio Palace, sin garantias especificas del adaptador).
+- Soporte de plantilla de chat ChatML con roles system/user/assistant.
+- Salida estructurada en JSON orientada a ser ejecutada por el solver, no a consumo como prosa.
+- Capacidades de tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada para este adaptador.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Autoría de configuraciones para simulaciones electrostáticas: un ingeniero describe en lenguaje natural un problema de condensador de placas paralelas con malla, terminales y dominio; el modelo genera un JSON válido listo para ejecutar con Palace.
-- Reparación de configuraciones heredadas o generadas por otros medios: dado un JSON roto, el modelo identifica y corrige errores de esquema, tipos, enums y referencias, ahorrando tiempo de depuración manual.
-- Integración en pipelines de simulación automatizados: el adaptador se sirve con vLLM y se invoca mediante API para generar configuraciones bajo demanda, por ejemplo en un flujo de optimización de diseño electromagnético.
-- Asistencia a investigadores en la preparación de casos de validación: el modelo puede crear configuraciones de prueba para problemas estándar (capacitancia, inductancia, dispersión) a partir de parámetros descriptivos.
-- Verificación previa a ejecución: el modelo puede revisar una configuración existente y señalar posibles errores antes de lanzar el solver, reduciendo iteraciones fallidas.
-- Formación y documentación: el adaptador puede usarse para generar ejemplos comentados de configuraciones de Palace, ayudando a nuevos usuarios a comprender la estructura del esquema.
+- Autoria de configuraciones electrostaticas: un ingeniero describe un condensador de placas paralelas con atributos de malla concretos y el adaptador genera el JSON con las secciones y unidades correctas, listo para validar contra el esquema.
+- Reparacion automatizada en CI: dado un config que falla la validacion de esquema o `palace --dry-run`, el adaptador propone una version corregida que se puede verificar en el pipeline antes de lanzar el solver.
+- Migracion de configuraciones entre estudios: al reutilizar ejemplos existentes de Palace, el adaptador puede reescribir secciones para un nuevo problema manteniendo el vocabulario exacto del esquema v0.14.0.
+- Asistencia a investigadores en electromagnetismo computacional: reduce el tiempo de iteracion sobre errores de tipo, enums invalidos y referencias de malla colgantes que de otro modo requieren leer el esquema a mano.
+- Generacion de plantillas base para nuevos dominios fisicos: a partir de una descripcion breve se obtiene un esqueleto de configuracion que el usuario ajusta y valida numericamente.
+- Servicio interno de soporte a simulaciones: desplegado con vLLM como modulo LoRA (`palace`) junto al modelo base, permite atender peticiones de generacion y reparacion de configs desde una herramienta interna.
+- Documentacion tecnica asistida: el adaptador puede producir ejemplos de configuracion coherentes con el esquema para incluir en guias internas, siempre que se validen antes de su publicacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El adaptador no incluye métricas de evaluación sobre tareas de generación o reparación de configuraciones Palace, ni comparaciones con otros modelos. Se recomienda validar el rendimiento de forma empírica en el dominio específico, dado que el modelo base Qwen2.5-Coder-32B-Instruct ha demostrado buen rendimiento en tareas de código generales, pero el adaptador es un ajuste especializado sin cifras públicas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo base Qwen2.5-Coder-32B-Instruct tiene 32 mil millones de parámetros; para inferencia en bf16 se requieren aproximadamente 64 GB de VRAM (por ejemplo, una A100 de 80 GB o dos GPUs de 32 GB).
-- Con cuantización 4-bit (por ejemplo, mediante bitsandbytes) se puede reducir el requisito a unos 20-24 GB de VRAM, lo que permite ejecutarlo en una RTX 4090 de 24 GB o en una A100 de 40 GB.
-- El adaptador LoRA añade una sobrecarga mínima de memoria (rank 64 sobre todas las proyecciones lineales), despreciable frente al modelo base.
-- Opciones de despliegue: Transformers con PEFT (carga directa), vLLM con soporte LoRA (`--enable-lora`), y posiblemente Ollama o llama.cpp si se convierte el adaptador a GGUF (no documentado).
-- No se proporcionan datos de latencia ni throughput. Para una RTX 4090 con cuantización 4-bit, se espera una generación de decenas de tokens por segundo, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: el modelo base de 32B en bf16 requiere aproximadamente 64 GB de VRAM solo para pesos; en cuantizacion de 4 bits se reduce a unos 18-20 GB, aunque la informacion proporcionada no detalla cuantizaciones del base ni cifras oficiales.
+- GPU recomendadas: A100 80 GB o H100 para bf16 sin cuantizar; A100 40 GB o L40S para configuraciones cuantizadas; RTX 4090 (24 GB) solo viable con cuantizacion agresiva del base.
+- Cabe en GPU de consumo: posible en RTX 4090/3090 con cuantizacion de 4 bits, con margen ajustado para contexto largo; no cabe en GPU de 16 GB o menos.
+- Opciones de despliegue: vLLM con `--enable-lora --lora-modules palace=<adaptador> --max-lora-rank 64`; Transformers + PEFT con `PeftModel.from_pretrained`; el resto de stacks (llama.cpp, Ollama, TGI) no estan documentados para este adaptador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre adaptadores LoRA específicos para Palace u otros solvers de elementos finitos. La comparativa más directa es con el modelo base Qwen2.5-Coder-32B-Instruct sin el adaptador, que maneja código general pero no conoce el esquema de Palace. Otros modelos de código como DeepSeek-Coder-V2 o CodeLlama podrían usarse como alternativa, pero no hay datos comparativos publicados para esta tarea concreta. A continuación se muestra una comparación cualitativa basada en características conocidas:
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-32B-Palace-LoRA | 32B base + adaptador LoRA | No disponible | Configuracion JSON de Palace (v0.14.0) | Apache 2.0 | Hugging Face (20 descargas) |
+| Qwen2.5-Coder-32B-Instruct | 32B | No disponible en la informacion proporcionada | Codigo generalista | Apache 2.0 | Hugging Face |
+| Modelos de codigo generalistas de ~30B | ~30B | Variable | Codigo generalista, sin esquema Palace | Variable | Multiples |
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia |
-|---|---|---|---|---|
-| Qwen2.5-Coder-32B-Instruct (base) | 32B | No disponible (128k segun documentacion publica, no confirmado en la info) | Codigo general, instrucciones | Apache 2.0 |
-| Qwen2.5-Coder-32B-Palace-LoRA (adaptador) | 32B + LoRA | Heredado del base | Configuraciones Palace (electromagnetismo) | Apache 2.0 |
-| DeepSeek-Coder-V2-Instruct | 236B (MoE) | No disponible | Codigo general | DeepSeek License (no comercial) |
-
-Nota: los datos de contexto y licencia de DeepSeek-Coder-V2 no están en la información proporcionada; se incluyen como referencia general, pero no se debe considerar una comparativa rigurosa sin datos verificados.
+La comparativa cuantitativa de rendimiento no esta disponible: la model card no publica metricas frente al modelo base ni frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado específicamente contra Palace v0.14.0; otras versiones del solver pueden tener esquemas diferentes y las configuraciones generadas podrían no ser válidas.
-- Las configuraciones generadas pueden ser válidas según el esquema y ejecutarse correctamente, pero ser físicamente incorrectas (por ejemplo, una unidad de longitud `L0` mal escalada produce un sistema físico distinto). Siempre hay que verificar los resultados numéricos contra referencias o soluciones analíticas.
-- El modelo solo soporta inglés; no se documenta capacidad multilingüe.
-- No se han publicado evaluaciones de sesgos ni de alucinación específicas para el adaptador; como todo modelo de lenguaje, puede generar configuraciones plausibles pero incorrectas.
-- La licencia Apache 2.0 del adaptador no exime de cumplir la licencia del modelo base Qwen2.5-Coder-32B-Instruct, que también es Apache 2.0 pero debe verificarse.
-- El adaptador está pensado para generar JSON que se pasará al solver, no para producir prosa explicativa; su uso fuera de ese ámbito puede dar resultados inconsistentes.
-- Para producción, se recomienda validar siempre con `palace --dry-run` y contrastar los resultados físicos.
+- Las configuraciones generadas deben validarse siempre contra el esquema JSON de Palace y ejecutarse con `palace --dry-run` antes de confiar en ellas.
+- Un config puede pasar la validacion de esquema y el dry-run y aun asi ser fisicamente incorrecto; por ejemplo, una unidad de longitud `L0` mal escalada produce un sistema fisico distinto que se ejecuta sin errores. Conviene contrastar la salida numerica con una referencia o solucion analitica.
+- El adaptador esta entrenado contra Palace v0.14.0; otras versiones pueden tener un esquema distinto y degradar la calidad de las salidas.
+- Riesgo de alucinacion en nombres de campo, enums o referencias de malla fuera del vocabulario visto en entrenamiento.
+- Idioma limitado al ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Dataset de entrenamiento pequeno (3.296 pares), lo que limita la cobertura de casos poco frecuentes del esquema.
+- Uso comercial permitido por Apache 2.0, pero sujeto tambien a la licencia del modelo base Qwen2.5-Coder-32B-Instruct, que debe cumplirse.
+- No se declaran sesgos especificos; al ser un adaptador de dominio tecnico, el riesgo principal es de correccion tecnica mas que de sesgo social.
+- El identificador del adaptador en los ejemplos de la model card (`empirischtech/...`) difiere del ID del repositorio publicado (`rwmasood/...`); conviene verificar la ruta correcta antes de desplegar.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/rwmasood/Qwen2.5-Coder-32B-Palace-LoRA
-- Modelo base Qwen2.5-Coder-32B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-32B
+- Modelo en Hugging Face: https://huggingface.co/rwmasood/Qwen2.5-Coder-32B-Palace-LoRA
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct
+- Dataset: https://huggingface.co/datasets/empirischtech/Palace-Config-Repair
+- Paper (NeurIPS 2026 Workshop on AI for Verifiable Coding): https://neurips.cc/virtual/2026/loc/atlanta/171447
 - Repositorio de Palace (AWS Labs): https://github.com/awslabs/palace
-- Colección Qwen2.5-Coder en Hugging Face: https://huggingface.co/collections/Qwen/qwen25-coder
-- Informe técnico de Qwen2.5-Coder (arXiv): https://arxiv.org/abs/2409.12186

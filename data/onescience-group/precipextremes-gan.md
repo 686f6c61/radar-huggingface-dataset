@@ -2,106 +2,95 @@
 
 ## Resumen
 
-PrecipExtremes-GAN es una red generativa adversarial (GAN) con generador residual diseñada para el downscaling de precipitación: transforma campos atmosféricos de baja resolución (predictores en rejilla de 1,5 grados) en campos diarios de precipitación de alta resolución (aproximadamente 12 km). El método lo propone un consorcio liderado por el National Institute of Water and Atmospheric Research (NIWA) de Nueva Zelanda, junto con la University of New South Wales (UNSW) y otras instituciones colaboradoras. El objetivo es evaluar la capacidad de extrapolación de un modelo generativo entrenado con clima histórico cuando se le aplica a cambios en precipitaciones extremas en climas más cálidos.
+PrecipExtremes-GAN es un modelo generativo de reducción de escala (downscaling) espacial diseñado para transformar campos atmosféricos de baja resolución en mapas de precipitación diaria de alta resolución, con especial énfasis en la representación de eventos extremos. Lo desarrollan equipos del National Institute of Water and Atmospheric Research (NIWA) de Nueva Zelanda, la University of New South Wales y otras instituciones colaboradoras, y el repositorio de Hugging Face es una reproducción de ingeniería independiente mantenida por OneScience-Group.
 
-El repositorio publicado bajo el identificador `OneScience-Group/PrecipExtremes-GAN` no es una distribución oficial del artículo, sino una reproducción de ingeniería independiente de sus especificaciones públicas. Incluye código en PyTorch para datos sintéticos, entrenamiento (mono-GPU y multi-GPU con `torchrun`), inferencia y evaluación, pero no incluye pesos preentrenados: la model card indica explícitamente que el artículo no publica pesos cargables directamente y que el repositorio no incluye ficheros bajo `weight/`.
+El modelo aborda un problema central en climatología: los modelos climáticos globales (GCM) producen precipitación a escalas demasiado gruesas para evaluar riesgos locales de inundación o diseño de infraestructuras, y los métodos deterministas tienden a suavizar los extremos. PrecipExtremes-GAN emplea una arquitectura de red generativa adversaria residual que combina una U-Net determinista con un generador residual entrenado con pérdidas MSE, adversaria y de intensidad, lo que permite preservar la estadística de la cola alta de precipitación.
 
-Es relevante para el ámbito de la IA aplicada a ciencias de la Tierra porque aborda un problema concreto y crítico: estimar cómo cambian los extremos de precipitación (percentil 99,5) en escenarios de emisiones altas (SSP3-7.0) a escala regional, usando cuatro simulaciones históricas y futuras independientes forzadas por modelos climáticos globales (GCM), además de simulaciones CCAM forzadas por ACCESS-CM2 para el entrenamiento.
+Es relevante ahora porque la extrapolación de extremos a climas más cálidos es un problema abierto: el paper asociado evalúa si un GAN entrenado con datos históricos puede extrapolar correctamente cambios en el percentil 99,5 de precipitación bajo escenarios SSP3-7.0. El repositorio proporciona código de entrenamiento, inferencia y evaluación, aunque no incluye pesos oficiales entrenados.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GAN residual; generador convolucional para downscaling espacial, con etapa previa de U-Net determinista |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no aplica (modelo de downscaling espacial, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (metadatos y documentación); el modelo procesa variables físicas, no texto |
+| Arquitectura | GAN residual con U-Net determinista como base y generador residual |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre rejillas espaciales) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (documentación y metadatos) |
 | Licencia | apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`); checkpoint de entrenamiento en `result/checkpoints/precip_extremes_gan.pt`. No se distribuyen pesos preentrenados |
-| Framework | PyTorch |
-| Variables de entrada | ocho predictores atmosféricos: U, V, T y Q a 500 y 850 hPa, en rejilla de 1,5 grados |
-| Variable de salida | precipitación diaria a ~12 km |
-| Rejilla de la reproducción de ingeniería | 24×24 → 96×96 (documentada explícitamente; el artículo no reporta las dimensiones finales de los tensores) |
-| Dominio geográfico | Nueva Zelanda |
-| Salidas de inferencia | predicción determinista, miembro residual de la GAN y media del ensemble (`result/output/predictions.npz`) |
-| Métricas de evaluación | MAE diario, error en el percentil 99,5 y error de la señal climática futuro-frente-a-histórico |
+| Formato de pesos | no disponible (el repositorio no incluye pesos; checkpoints en `.pt` generados por entrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-El método combina dos etapas. Primero se ajusta una U-Net determinista que aprende la correspondencia entre los ocho campos atmosféricos de entrada y la precipitación de alta resolución. Después se entrena un generador residual que corrige la salida determinista y añade variabilidad realista; la función de pérdida combina tres términos: error cuadrático medio (MSE), pérdida adversaria (discriminador) y una pérdida orientada a intensidad, pensada para no suavizar los extremos. La inferencia puede producir la salida determinista, la salida del generador residual y la media de un ensemble, lo que permite comparar un enfoque determinista con uno generativo y cuantificar la dispersión entre miembros.
+La arquitectura es una GAN residual: primero se ajusta una U-Net determinista que aprende el mapeo principal de campos atmosféricos a precipitación, y después se entrena un generador residual que añade estructura fina sobre la predicción determinista. El entrenamiento combina tres términos de pérdida: error cuadrático medio (MSE) para fidelidad global, una pérdida adversaria para realismo estadístico y una pérdida de intensidad orientada a los extremos. La inferencia produce tres salidas: la predicción determinista de la U-Net, miembros individuales del generador residual y la media del ensemble.
 
-En cuanto a los datos, el artículo entrena con simulaciones CCAM forzadas por ACCESS-CM2 y evalúa sobre cuatro simulaciones independientes forzadas por GCM, tanto históricas como de escenario SSP3-7.0. El repositorio de ingeniería, en cambio, genera datos sintéticos mediante `scripts/fake_data.py` sobre una rejilla `24×24 → 96×96` y advierte de que esos datos solo validan la ingeniería y no representan las distribuciones, la escala ni el rendimiento del artículo. La configuración por defecto reduce el número de muestras, el ancho de las capas, el tamaño del ensemble y las épocas. El entrenamiento distribuido se lanza con `torchrun` (por ejemplo, `--nproc_per_node=8`).
+Los datos del paper son simulaciones CCAM forzadas por ACCESS-CM2, con ocho predictores atmosféricos a 1,5 grados (campos U, V, T y Q a 500 y 850 hPa) para predecir precipitación diaria CCAM a ~12 km. La evaluación usa cuatro simulaciones históricas y SSP3-7.0 forzadas por GCM independientes. El repositorio de Hugging Face, sin embargo, no reproduce esas dimensiones: usa una rejilla de ingeniería `24×24 → 96×96` con datos sintéticos que validan únicamente el flujo de código, no el rendimiento del paper. No se especifica el número de tokens ni el volumen del dataset de entrenamiento original.
 
 ## Capacidades
 
-- Downscaling de precipitación diaria: genera campos de alta resolución a partir de ocho predictores atmosféricos en rejilla gruesa.
-- Modelado de extremos: la pérdida de intensidad y la evaluación específica buscan reproducir eventos de precipitación extrema, con foco en el percentil 99,5.
-- Extrapolación climática: permite comparar el comportamiento del modelo entrenado en clima histórico frente a escenarios futuros (SSP3-7.0).
-- Inferencia en ensemble: produce salidas deterministas, de miembro residual y de media de ensemble, útiles para estimar incertidumbre.
-- Entrenamiento distribuido multi-GPU mediante `torchrun`.
-- Evaluación integrada: cálculo de MAE diario, error de percentil extremo y error de señal climática, con salida de métricas en JSON y figura comparativa PNG.
-- Soporte de ejecución en entornos ModelScope/OneCode para validación de datos estructurados, entrenamiento, inferencia y visualización.
-- Soporte de aceleradores GPU y DCU (requiere DTK 25.04.2 o posterior en el caso de DCU).
-- No dispone de tool calling ni function calling, no soporta agentes ni razonamiento multi-paso y no tiene capacidades de visión, audio ni diálogo multilingüe: no es un modelo de lenguaje.
+- Reducción de escala de precipitación diaria: genera campos de alta resolución a partir de ocho predictores atmosféricos de baja resolución.
+- Modelización de extremos: la pérdida de intensidad y el componente adversario están diseñados para preservar el percentil 99,5 de precipitación.
+- Extrapolación climática: permite comparar cambios en extremos entre entrenamiento histórico y futuro (escenario SSP3-7.0).
+- Inferencia por ensemble: genera múltiples miembros residuales y su media, lo que permite estimar incertidumbre.
+- Evaluación integrada: calcula MAE diario, error en el percentil 99,5 y error de señal climática futuro frente a histórico.
+- Entrenamiento distribuido: soporte de `torchrun` para multi-GPU y multi-nodo.
+- Ejecución en GPU, DCU (DTK 25.04.2 o superior) y CPU para validación de conectividad.
+- No soporta tool calling, agentes, visión genérica ni generación de texto: es un modelo específico de ciencia de la Tierra.
 
 ## Casos de uso
 
-- Downscaling diario de precipitación para estudios regionales: se introducen los ocho predictores (U, V, T, Q a 500 y 850 hPa) y el modelo devuelve un campo diario a ~12 km, adecuado para alimentar análisis hidrológicos sobre Nueva Zelanda.
-- Análisis de precipitación extrema en escenarios de calentamiento: la evaluación específica del percentil 99,5 permite cuantificar cómo se desplazan los extremos entre simulaciones históricas y SSP3-7.0, un insumo directo para informes de adaptación climática.
-- Validación de infraestructura y obra civil: los campos de precipitación extrema a escala local sirven para dimensionar drenaje, embalses y planes de gestión de inundaciones, comparando el comportamiento histórico con el proyectado.
-- Generación de ensembles para propagación de incertidumbre: la salida de miembro residual y media de ensemble permite alimentar modelos hidrológicos con múltiples realizaciones en lugar de una única serie determinista.
-- Reproducción de experimentos y docencia: el repositorio incluye datos sintéticos, entrenamiento, inferencia y evaluación, de modo que sirve como banco de pruebas para comparar U-Net determinista frente a GAN residual sin depender de datos climáticos restringidos.
-- Validación de pipelines de entrenamiento distribuido: el flujo con `torchrun` y ocho procesos por nodo resulta útil para verificar infraestructura de computación científica antes de lanzar entrenamientos a mayor escala.
-- Integración en plataformas AI4S: la ejecución en entornos ModelScope u OneCode permite desplegar el flujo completo (datos, entrenamiento, métricas y visualización) en plataformas de computación científica gestionadas con aceleradores GPU o DCU.
-- Evaluación metodológica de downscaling generativo: al no requerir pesos oficiales, el código permite estudiar el efecto de las pérdidas MSE, adversaria e de intensidad sobre la reproducción de extremos.
+- Evaluación de riesgo de inundación local: el modelo genera precipitación diaria a ~12 km (en la configuración del paper) para alimentar modelos hidrológicos que estiman caudales extremos en cuencas neozelandesas.
+- Análisis de cambio climático en extremos: comparando entrenamiento histórico frente a SSP3-7.0, se puede evaluar si la estadística de cola alta se extrapola de forma fiable a climas más cálidos.
+- Validación de infraestructuras: ingenieros pueden usar los campos de precipitación de alta resolución para dimensionar drenajes y obras con períodos de retorno basados en el percentil 99,5.
+- Reproducción de investigación: el repositorio permite validar la U-Net determinista, el GAN residual y la inferencia por ensemble en entornos ModelScope u OneCode.
+- Desarrollo de pipelines AI4S: sirve como plantilla para entrenamiento distribuido con `torchrun` y evaluación de métricas de extremos en ciencia de la Tierra.
+- Docencia y experimentación metodológica: con datos sintéticos `24×24 → 96×96` se puede estudiar el efecto de las pérdidas adversaria y de intensidad sin depender de datos climáticos reales.
+- Benchmarking de métodos de downscaling: comparación de enfoques deterministas frente a generativos en la preservación de extremos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MAE, error en el percentil 99,5 ni error de señal climática obtenidas con datos reales; el repositorio genera datos sintéticos que, según sus propios términos, no representan las distribuciones ni el rendimiento del artículo. El artículo asociado puede contener tablas de resultados, pero no forman parte de la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio indica explícitamente que los datos sintéticos solo validan el flujo de ingeniería y no representan las distribuciones, escalas ni el rendimiento del paper. El paper asociado (DOI 10.1029/2024GL112492) contiene las métricas originales, pero no se reproducen en la model card.
 
 ## Requisitos de hardware
 
-- Se recomienda GPU o DCU; la CPU solo se contempla para validación de conectividad con la configuración de muestra pequeña.
-- No se publican cifras de VRAM. La configuración de ingeniería documentada (`24×24 → 96×96`, con reducción de muestras, ancho, tamaño de ensemble y épocas) es pequeña, por lo que es plausible que quepa en GPU de consumo, pero se trata de una inferencia a partir de la configuración, no de un dato confirmado por el autor.
-- Usuarios de DCU deben instalar DTK con antelación; se recomienda DTK 25.04.2 o posterior, o la versión recomendada por OneScience para el clúster en uso.
-- Entorno GPU: `onescience[earth-gpu]` sobre Python 3.11, con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`.
-- Entorno DCU: `onescience[earth-dcu]` sobre Python 3.11.
-- Entrenamiento distribuido: `torchrun --nproc_per_node=8 --nnodes=1` como configuración de referencia.
-- Opciones de despliegue: ejecución directa con PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) o a través de ModelScope/OneCode. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; depende del tamaño de la rejilla y de la profundidad de la U-Net, no especificados.
+- GPU recomendadas: no disponible; la model card solo indica que se recomienda GPU o DCU.
+- GPU de consumo: no confirmado; el repositorio menciona configuración por defecto reducida (menos muestras, anchura, ensemble y épocas) que podría ejecutarse en hardware modesto, pero no se dan cifras.
+- DCU: requiere DTK 25.04.2 o superior, o la versión recomendada por OneScience para el clúster.
+- CPU: válida para validación de conectividad con la configuración de muestra pequeña por defecto.
+- Despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la información proporcionada. La única referencia interna es la comparación que el propio repositorio permite establecer entre la U-Net determinista y el generador residual con ensemble, cuyas métricas se calculan con `scripts/result.py`. Cualquier comparación con otros métodos de downscaling (corrección de sesgo por cuantiles, redes convolucionales de superresolución o GANs climáticas previas) requeriría datos que no se incluyen en la model card.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolución de entrada/salida | Licencia | Pesos disponibles | Contexto |
 |---|---|---|---|---|---|
-| PrecipExtremes-GAN (esta ficha) | no disponible | no aplica | no disponible | apache-2.0 | Código en Hugging Face; sin pesos preentrenados |
-| U-Net determinista (línea base incluida en el repositorio) | no disponible | no aplica | no disponible | apache-2.0 | Incluido en el mismo repositorio |
-| Otras GANs de downscaling climático | no disponible | no aplica | no disponible | no disponible | no disponible |
+| PrecipExtremes-GAN | GAN residual + U-Net | 1,5° → ~12 km (paper); 24×24 → 96×96 (repo) | apache-2.0 (repo) | No incluidos | No aplica |
+| U-Net determinista | CNN determinista | Similar | No disponible | No disponible | No aplica |
+| Métodos de downscaling estadístico clásico | Regresión / análogos | Variable | Variable | No aplica | No aplica |
+
+La información disponible no permite una comparación cuantitativa con alternativas concretas; los datos del paper no se reproducen en la model card.
 
 ## Limitaciones y advertencias
 
-- El repositorio no distribuye pesos entrenados. Cualquier uso en producción exige entrenar desde cero o disponer de pesos obtenidos por otra vía.
-- Los datos incluidos son sintéticos (`scripts/fake_data.py`) y, según la propia model card, no representan las distribuciones, la escala ni el rendimiento del artículo. Las métricas obtenidas con ellos no son extrapolables a resultados científicos.
-- La rejilla de ingeniería `24×24 → 96×96` es una decisión de implementación del repositorio, no la configuración del artículo; las dimensiones reales de los tensores del trabajo original no se reportan.
-- Dominio geográfico limitado a Nueva Zelanda y a la resolución de ~12 km. No hay evidencia de transferibilidad a otras regiones o resoluciones.
-- Idiomas soportados: solo `en` en los metadatos. No hay soporte multilingüe ni de texto en general.
-- Riesgo de campos físicamente implausibles: como modelo generativo, puede producir patrones de precipitación inconsistentes con la física atmosférica, especialmente fuera del rango de entrenamiento.
-- No se han publicado resultados de benchmarks en la información disponible, por lo que no es posible validar la calidad de las salidas sin reproducir el experimento completo.
-- La licencia `apache-2.0` se aplica a este repositorio de reproducción. El uso de los pesos oficiales, los datos y el código de los proyectos de origen queda sujeto a las licencias y términos de dichos proyectos, que deben verificarse por separado.
-- Posible confusión de procedencia: el repositorio se presenta explícitamente como una reproducción independiente, no como la implementación oficial de NIWA, UNSW ni las instituciones colaboradoras.
-- Los metadatos indican una fecha de creación y actualización de 2026-09-11, posterior a la fecha habitual de consulta; conviene verificar la vigencia del repositorio antes de utilizarlo.
-- No dispone de tool calling, agentes, visión ni audio; no debe evaluarse con los criterios propios de un modelo de lenguaje.
+- El repositorio no incluye pesos oficiales entrenados; `weight/` está vacío y el paper no proporciona pesos cargables directamente.
+- Los datos sintéticos del repositorio no representan las distribuciones reales de CCAM ni de los GCM; cualquier métrica obtenida con ellos es solo de ingeniería.
+- Las dimensiones reales de los tensores del paper no se reportan; la rejilla `24×24 → 96×96` es una decisión de ingeniería documentada, no la del estudio original.
+- El ámbito geográfico del paper es Nueva Zelanda; la extrapolación a otras regiones no está validada.
+- El modelo está orientado a precipitación diaria; no modela otras variables climáticas ni resolución subdiaria.
+- Riesgo de alucinación en el sentido de generar estructuras de precipitación plausibles pero no observadas, inherente a los modelos generativos adversarios.
+- Sesgos potenciales derivados de los datos de entrenamiento (ACCESS-CM2/CCAM) y de la selección de predictores; no documentados en la model card.
+- Licencia apache-2.0 para el código del repositorio, pero el uso de pesos y datos oficiales queda sujeto a las licencias de sus proyectos respectivos.
+- Solo documentación en inglés; no hay soporte multilingüe declarado más allá de los metadatos.
+- No apto para producción climática sin validación previa contra observaciones y sin pesos entrenados verificados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/PrecipExtremes-GAN
-- Artículo: "On the Extrapolation of Generative Adversarial Networks for downscaling precipitation extremes in warmer climates": https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2024GL112492
-- OneCode (entorno de programación AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
-- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Hugging Face: https://huggingface.co/OneScience-Group/PrecipExtremes-GAN
+- Paper (AGU): https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2024GL112492
 - OneScience en GitHub: https://github.com/onescience-ai/OneScience
 - OneSkills en GitHub: https://github.com/onescience-ai/oneskills
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
+- OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

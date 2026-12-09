@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "boyatoid/Qwen-0.6b-spamOrHam",
+  "slug": "boyatoid-qwen-0-6b-spamorham",
+  "author": "boyatoid",
+  "url": "https://huggingface.co/boyatoid/Qwen-0.6b-spamOrHam",
+  "created_at": "2026-12-05T03:13:58.000Z",
+  "updated_at": "2026-12-09T18:18:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "text-classification",
+    "spam-detection",
+    "sms",
+    "ai-security",
+    "en",
+    "dataset:ucirvine/sms_spam",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:adapter:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 51853379,
+  "storage_human": "52 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "SMS spam detection",
+      "dataset": "SMS Spam Collection (cleaned, de-duplicated; held-out test split)",
+      "metric": "Spam F1 (threshold tuned on validation)",
+      "value": 0.9787
+    },
+    {
+      "task": "SMS spam detection",
+      "dataset": "SMS Spam Collection (cleaned, de-duplicated; held-out test split)",
+      "metric": "ROC-AUC",
+      "value": 0.9987
+    }
+  ],
+  "sources": []
+}

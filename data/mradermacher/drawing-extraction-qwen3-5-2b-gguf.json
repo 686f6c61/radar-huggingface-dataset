@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/drawing-extraction-qwen3.5-2b-GGUF",
+  "slug": "mradermacher-drawing-extraction-qwen3-5-2b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/drawing-extraction-qwen3.5-2b-GGUF",
+  "created_at": "2026-12-09T14:08:49.000Z",
+  "updated_at": "2026-12-09T14:25:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "technical-drawings",
+    "information-extraction",
+    "lora-merged",
+    "en",
+    "base_model:Pawora/drawing-extraction-qwen3.5-2b",
+    "base_model:quantized:Pawora/drawing-extraction-qwen3.5-2b",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1942653248,
+  "parameters_human": "1.94B",
+  "storage_bytes": 19733017344,
+  "storage_human": "19.7 GB",
+  "context_length": 262144,
+  "base_model": "Pawora/drawing-extraction-qwen3.5-2b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

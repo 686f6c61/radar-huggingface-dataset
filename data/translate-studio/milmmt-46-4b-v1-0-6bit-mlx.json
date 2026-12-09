@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "translate-studio/MiLMMT-46-4B-v1.0-4bit-MLX · Hugging Face",
-      "url": "https://huggingface.co/translate-studio/MiLMMT-46-4B-v1.0-4bit-MLX",
-      "snippet": "Reference-Free Post-Training of Open Large Language Models for Multilingual Machine Translation"
-    },
-    {
-      "title": "mlx-community/MiLMMT-46-4B-v0.1-6bit · Hugging Face",
-      "url": "https://huggingface.co/mlx-community/MiLMMT-46-4B-v0.1-6bit",
-      "snippet": "Scaling Model and Data for Multilingual Machine Translation with Open Large Language Models"
-    },
-    {
-      "title": "GitHub - 47thtechcorner/RayCodes_Xiaomi_Translation: Xiaomi 4B AI Model ...",
-      "url": "https://github.com/47thtechcorner/RayCodes_Xiaomi_Translation",
-      "snippet": "A lightweight, local translation pipeline powered by Xiaomi&#x27;s MiLMMT 4-billion parameter model. It enables private, two-way customer ticket translation across 46 global languages without sending sensitive customer data to cloud APIs."
-    },
-    {
-      "title": "GitHub - xiaomi-research/gemmax: Gemma-based Multilingual Machine ...",
-      "url": "https://github.com/xiaomi-research/gemmax",
-      "snippet": "📰 Updates Aug. 11 2026: The MiLMMT-v1. paper Reference-Free Post-Training of Open Large Language Models for Multilingual Machine Translation is available on ArXiv! Feb. 12 2026: The MiLMMT-v0.1 paper Scaling Model and Data for Multilingual Machine Translation with Open Large Language Models is available on ArXiv!"
-    },
-    {
-      "title": "Gemini — Google DeepMind",
-      "url": "https://deepmind.google/models/gemini/",
-      "snippet": "For a model in this tier, that is an excellent result on multi-step agentic work.\" Nick Hollon, Software Engineer, LangChain \"Gemini 3.7 Flash achieves on-par performance with mid-sized models such as GPT-5.6-Terra on our benchmarks, but at around half the cost, making it a strong contender in that category.\" Kyrill Hux, Co-Founder, Nunu.ai"
-    }
-  ]
+  "sources": []
 }

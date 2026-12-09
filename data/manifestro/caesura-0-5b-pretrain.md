@@ -2,94 +2,105 @@
 
 ## Resumen
 
-Caesura 0.5B — pretrain (v2) es un checkpoint de preentrenamiento de un modelo de lenguaje de habla desarrollado por Manifestro. Opera exclusivamente sobre código acústico de Mimi (los primeros 8 codebooks, a 12,5 Hz y 24 kHz) y su tarea consiste en continuar habla conversacional en inglés a partir de un prompt de audio. No es un sistema de texto a voz (TTS) en esta etapa: la condicionalidad por texto, el prompt de voz y el audio de contexto llegarán en la fase 2 del proyecto.
+Caesura 0.5B — pretrain (v2) es un checkpoint de preentrenamiento puramente acustico desarrollado por Manifestro, un laboratorio de investigacion en modelos de voz. Se trata de un modelo de lenguaje de habla (speech language model) que opera sobre los codigos discretos del codec Mimi (primeros 8 codebooks, 12,5 Hz, 24 kHz) en lugar de sobre tokens de texto. Su funcion es continuar habla conversacional en ingles a partir de un prompt de audio, sin condicionamiento textual.
 
-El modelo tiene 515.491.584 parámetros y emplea una arquitectura de transformer con bucle (looped transformer) en el eje temporal, complementada con un modelo de profundidad sobre los codebooks. Se entrenó durante una época sobre aproximadamente 94.600 horas de pódcasts conversacionales en inglés convertidos a códigos Mimi, lo que supone unos 4.300 millones de tramas.
+El modelo emplea una arquitectura de transformer con bucle temporal (looped transformer): un preludio de 2 capas, un nucleo de 4 capas repetido 4 veces y una coda de 2 capas, con dimension 2048, 16 cabezas de atencion, GQA de grupo 4, SwiGLU de 5632, RoPE y QK-norm. Dispone de 515.491.584 parametros y se complementa con un modelo de profundidad de 6 capas y dimension 1024 que predice los codebooks 1 a 7 con un retardo acustico de 1.
 
-Su relevancia radica en que documenta de forma transparente una receta de preentrenamiento de un modelo de habla puramente acústico, con métricas de entropía cruzada por codebook y evaluación sobre audio en directo no visto (YODAS v3). Es un artefacto de investigación, no un producto listo para producción, y su licencia Apache 2.0 facilita la experimentación.
+Es relevante porque propone una receta de preentrenamiento conversacional previa al alineamiento texto-voz: la hipotesis del paper es que aprender a hablar antes de aprender a leer mejora el posterior ajuste fino hacia TTS. Este checkpoint es la base del modelo text-to-speech manifestro/caesura-0.6B, y se distribuye como material de investigacion reproducible con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucle temporal (prelude 2 + core 4 × 4 loops + coda 2) y modelo de profundidad de 6 capas × 1024 para los codebooks 1–7 |
+| Arquitectura | Transformer con bucle temporal (looped transformer): preludio 2 + nucleo 4 capas × 4 bucles + coda 2; d 2048, 16 cabezas, GQA 4, SwiGLU 5632, RoPE, QK-norm |
 | Parametros totales | 515.491.584 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con ventanas de 2048 tramas por lote; retardo acústico de 1) |
-| Tipos de cuantizacion | no disponible (checkpoint en precisión de entrenamiento, bf16) |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | no disponible (entrenado con ventanas de 2048 frames de codigos Mimi) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` (`pretrain_step014000.pt` con `model`, `cfg`, `step`, `eval`); no hay safetensors ni GGUF |
-
-Detalles adicionales de la arquitectura temporal: dimensión d 2048, 16 cabezas con GQA de 4 grupos, SwiGLU de 5632, RoPE y QK-norm. La entrada y la salida son tensores de códigos Mimi con forma `[B, P, 8]` en `int64`.
+| Formato de pesos | PyTorch (`pretrain_step014000.pt`, state_dict con cfg y metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo separa dos ejes. En el eje temporal usa un transformer con bucle: dos bloques de preludio, un núcleo de cuatro bloques que se aplica cuatro veces (16 pasadas efectivas) y dos bloques de coda, con atención de 16 cabezas y 4 grupos GQA, normalización QK, RoPE y SwiGLU. En el eje de profundidad, un modelo de 6 capas de dimensión 1024 predice los codebooks 1 a 7 a partir del codebook 0, con un retardo acústico de 1. La tokenización procede del códec Mimi de Kyutai, limitado a los 8 primeros codebooks a 12,5 Hz.
+El modelo es un transformer autorregresivo sobre codigos Mimi organizado en dos niveles. El modelo temporal procesa la secuencia de codigos con una estructura en bucle: 2 capas de preludio, un nucleo de 4 capas aplicado 4 veces y 2 capas de coda, con dimension 2048, 16 cabezas, atencion GQA de grupo 4, FFN SwiGLU de 5632, RoPE y QK-norm. El modelo de profundidad, de 6 capas y dimension 1024, predice los codebooks 1 a 7 a partir del codebook 0 con un retardo acustico de 1, lo que permite generar los 8 codebooks por frame de forma jerarquica.
 
-El entrenamiento usó aproximadamente 94.600 horas de audio de pódcasts conversacionales en inglés convertidas a códigos Mimi (una época, 4,3 mil millones de tramas), con cerca de 1.000 horas de emisiones reservadas para evaluación. Se optimizó con AdamW (betas 0,9 y 0,95, weight decay 0,1), tasa de aprendizaje 3e-4, 1000 pasos de calentamiento, decaimiento lineal WSD sobre el último 15 % hasta el 10 %, lotes de 128 × 2048 tramas, bf16 y z-loss de 1e-4, todo en una única RTX PRO 6000. El checkpoint publicado corresponde al paso 14.000 de 14.317 (`best.pt`).
+El entrenamiento se realizo sobre aproximadamente 94.600 horas de audio conversacional en ingles (podcasts) convertidas a codigos Mimi, equivalentes a 4.300 millones de frames y una sola epoca; se reservaron unas 1.000 horas de feeds para evaluacion. La receta `pt-v1` uso AdamW (0,9, 0,95), weight decay 0,1, learning rate 3e-4, warmup de 1000 pasos, scheduler WSD con decaimiento lineal en el ultimo 15 % hasta el 10 %, batch de 128 × 2048 frames, precision bf16 y z-loss de 1e-4, todo sobre una unica GPU RTX PRO 6000. El checkpoint publicado corresponde al paso 14.000 de 14.317 (`best.pt`).
 
 ## Capacidades
 
-- Continuación de habla conversacional en inglés a partir de un prompt de audio codificado en Mimi.
-- Generación autorregresiva de códigos Mimi con muestreo por temperatura (`PT.generate(prompt, n=125, temp=0.8)`).
-- Modelado jerárquico de codebooks: predice el codebook 0 en el eje temporal y los codebooks 1–7 con el modelo de profundidad.
-- Trabajo con audio a 24 kHz y tramas de 12,5 Hz, lo que permite generar fragmentos de audio de forma eficiente.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No soporta visión, texto ni audio de entrada más allá del prompt acústico.
-- No es un sistema TTS: no acepta texto como condición en esta etapa.
+- Continuacion de habla conversacional en ingles a partir de un prompt de audio codificado en Mimi, generando hasta `n` frames nuevos de 8 codebooks.
+- Modelado acustico autorregresivo con prediccion jerarquica de los codebooks 1 a 7 mediante el modelo de profundidad.
+- Generacion con control de temperatura (por ejemplo, `temp=0.8`) y longitud de generacion configurable.
+- Capacidad de generalizacion a habla en vivo no vista en entrenamiento (evaluada sobre YODAS v3).
+- No soporta condicionamiento textual: no es un modelo TTS en este checkpoint.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Investigación en modelos de habla acústicos: sirve como punto de partida reproducible para estudiar preentrenamiento sobre códigos Mimi con una receta y métricas publicadas.
-- Experimentos de continuación de diálogo: dado un fragmento de conversación en inglés, el modelo genera la continuación acústica, útil para analizar coherencia prosódica y de turnos.
-- Base para el desarrollo de un sistema TTS en dos etapas: la fase 2 del proyecto añadirá condicionalidad por texto y prompt de voz, por lo que este checkpoint es el sustrato acústico de esa arquitectura.
-- Evaluación de códecs neuronales: permite medir entropía cruzada por codebook sobre audio reservado y comparar el comportamiento de Mimi frente a otros códecs.
-- Generación de datos sintéticos de habla para aumento de corpus: con las salvaguardas de consentimiento oportunas, puede producir audio conversacional para entrenar otros componentes.
-- Estudio de arquitecturas con bucle: el diseño prelude/core/coda con 4 repeticiones del núcleo es un caso práctico para investigar el equilibrio entre profundidad efectiva y coste computacional.
+- Investigacion en preentrenamiento de modelos de habla: sirve como punto de partida reproducible para estudiar el efecto de preentrenar sobre habla conversacional antes de alinear texto y voz.
+- Base para ajuste fino hacia TTS: es el checkpoint del que se deriva manifestro/caesura-0.6B, por lo que resulta adecuado para replicar o modificar la etapa 2 de condicionamiento textual.
+- Modelado y analisis de dialogos de podcast: permite continuar turnos de habla y estudiar la estructura conversacional en el espacio de codigos Mimi.
+- Evaluacion de codecs neuronales: al operar sobre los 8 primeros codebooks de Mimi, sirve para medir la fidelidad de reconstruccion y la calidad de los codigos en tareas de continuacion.
+- Experimentos de arquitectura con bucles: la estructura preludio-nucleo-coda con bucles repetidos permite estudiar el intercambio entre profundidad efectiva y coste computacional.
+- Generacion de datos sinteticos de habla para aumento de datos: puede producir continuaciones acusticas que, tras el ajuste fino correspondiente, alimenten pipelines de datos de voz.
+- Reproduccion de resultados academicos: el paper asociado y los ficheros de configuracion y evaluacion permiten verificar las cifras de entropia cruzada publicadas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de entropía cruzada sobre emisiones reservadas (menor es mejor) y precisión del codebook 0:
+Resultados de evaluacion sobre feeds reservados (entropia cruzada del codebook 0, menor es mejor):
 
-| Metrica | Paso 1000 | Paso 5000 | Paso 8000 | Paso 10000 | Paso 14000 |
+| Paso | 1000 | 5000 | 8000 | 10000 | 14000 |
 |---|---|---|---|---|---|
 | `ce_book0` | 3,569 | 3,182 | 3,106 | 3,068 | 2,976 |
 
-En el paso 14.000: `acc_book0` 0,324, `ce_acoustic` 4,130 y brecha de memorización (reservado − visto) de −0,007. Sobre 8 ventanas de 20 s de habla en directo de YODAS v3 nunca vistas en entrenamiento, `ce_book0` es 2,861. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Metricas adicionales en el paso 14.000:
+
+| Metrica | Valor |
+|---|---|
+| `acc_book0` | 0,324 |
+| `ce_acoustic` | 4,130 |
+| Brecha de memorizacion (held − seen) | −0,007 |
+| `ce_book0` en YODAS v3 (8 ventanas de 20 s, habla en vivo no vista) | 2,861 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no es de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 2,1 GB en el repositorio; con 515 M de parámetros, en bf16 ocupa aproximadamente 1 GB de pesos, más estados de atención y búferes, por lo que cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4–6 GB de VRAM para inferencia en bf16; el entrenamiento se realizó en una RTX PRO 6000.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores.
-- Opciones de despliegue: al ser un checkpoint PyTorch con código propio (`pt_model.py`), la inferencia se hace cargando el estado con `torch.load` y ejecutando `PT.generate`; no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el checkpoint pesa aproximadamente 2,1 GB en el repositorio; con 515 millones de parametros en bf16 el modelo ocupa en torno a 1 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo con 8 GB o mas.
+- GPU recomendadas: cualquier GPU con soporte bf16; el entrenamiento se realizo en una RTX PRO 6000. Para inferencia son suficientes RTX 3060, RTX 4060, RTX 4090 o superiores.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas de VRAM.
+- Opciones de despliegue: el autor solo proporciona codigo PyTorch (`pt_model.py` con las clases `PT`, `Cfg` y `PT.generate`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Caesura 0.5B pretrain (v2) | 515 M | no disponible | Audio (Mimi) | Apache 2.0 | Hugging Face (manifestro) |
-| Moshi (Kyutai) | 7 B | no disponible | Audio + texto | CC-BY 4.0 | Hugging Face (kyutai) |
-| MusicGen (Meta) | 300 M – 3,3 B | no disponible | Audio musical | CC-BY-NC 4.0 | Hugging Face (facebook) |
+| Caesura 0.5B pretrain | 515 M | no disponible (ventanas de 2048 frames) | Audio (Mimi) a audio | Apache 2.0 | Hugging Face |
+| manifestro/caesura-0.6B | no disponible | no disponible | Texto a voz | Apache 2.0 | Hugging Face |
+| Mimi (kyutai/mimi) | no disponible | no disponible | Codec neural de audio | no disponible en la informacion | Hugging Face |
 
-La comparación con Moshi es la más directa por compartir el códec Mimi y el enfoque de modelo de habla, aunque Moshi es mucho mayor y ya incluye condicionalidad textual. MusicGen pertenece a otro dominio (música) y su licencia no permite uso comercial. No se dispone de benchmarks comunes que permitan una comparación cuantitativa rigurosa.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de investigación en fase de preentrenamiento: no acepta texto ni prompt de voz, por lo que no puede usarse como TTS.
-- Solo cubre inglés; no hay soporte multilingüe declarado.
-- Riesgo de alucinación acústica: al ser generativo sobre códigos, puede producir habla incoherente o artefactos, especialmente fuera de la distribución de pódcasts conversacionales.
-- La evaluación se limita a entropía cruzada y precisión de codebook; no hay métricas perceptuales (MOS) ni de inteligibilidad publicadas.
-- La model card exige usar únicamente voces para las que se tenga consentimiento; es una restricción ética explícita del autor.
-- Licencia Apache 2.0 permite uso comercial del código y los pesos, pero la procedencia de los datos de entrenamiento (pódcasts) puede plantear dudas legales que el usuario debe evaluar.
-- No hay soporte de tooling estándar (vLLM, llama.cpp), lo que complica el despliegue en producción.
-- El contexto máximo efectivo no está documentado; el entrenamiento usó ventanas de 2048 tramas, lo que limita la longitud de las continuaciones fiables.
+- Es un checkpoint de investigacion en fase de preentrenamiento: no acepta texto como entrada y no debe presentarse como modelo TTS.
+- Solo soporta ingles; no se documenta cobertura multilingue.
+- Riesgo de alucinacion acustica: al ser un modelo autorregresivo sobre codigos, puede generar continuaciones plausibles pero no fieles al hablante o al contenido.
+- El modelo se entreno sobre podcasts en ingles, por lo que puede reflejar sesgos de registro, acento y tematica de esa fuente.
+- La model card exige usar unicamente voces para las que se tenga consentimiento explicito.
+- No se documentan metodos de cuantizacion ni formatos GGUF, lo que limita el despliegue en herramientas de inferencia habituales.
+- No hay garantias de calidad para produccion: el propio autor lo etiqueta como research checkpoint.
+- La fecha del paper y del modelo (2026) debe verificarse antes de citarlo en trabajos formales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/manifestro/caesura-0.5B-pretrain
-- Perfil del autor: https://huggingface.co/manifestro
-- Códec Mimi de Kyutai: https://huggingface.co/kyutai/mimi
-- Dataset YODAS (evaluación con habla en directo): no disponible enlace directo en la información proporcionada
+- Hugging Face: https://huggingface.co/manifestro/caesura-0.5B-pretrain
+- Paper: https://arxiv.org/abs/2612.05410
+- Demo: https://manifestro.io/models/caesura
+- Modelo TTS derivado: https://huggingface.co/manifestro/caesura-0.6B
+- GitHub: https://github.com/Manifestro/caesura
+- Web del autor: https://manifestro.io
+- Codec Mimi: https://huggingface.co/kyutai/mimi

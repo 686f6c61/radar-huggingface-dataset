@@ -48,31 +48,5 @@
       "value": 0.3591
     }
   ],
-  "sources": [
-    {
-      "title": "ZDF Mediathek funktioniert nicht bei Samsung Fernseher",
-      "url": "https://forum.digitalfernsehen.de/threads/zdf-mediathek-funktioniert-nicht-bei-samsung-fernseher.312082/",
-      "snippet": "Oct 12, 2012 · AW: ZDF Mediathek funktioniert nicht bei Samsung Fernseher Machen kannst Du da derzeit nichts ausser auf ein …"
-    },
-    {
-      "title": "Panasonic Apps wie ARD , ZDF, SAT 1.ect laufen nicht",
-      "url": "https://forum.digitalfernsehen.de/threads/panasonic-apps-wie-ard-zdf-sat-1-ect-laufen-nicht.423337/",
-      "snippet": "Jan 28, 2021 · Hallo und guten Morgen, hoffe ich bin hier richtig. Ich habe einen Panasonic 65FWZ804 und diesen per Lan mit dem …"
-    },
-    {
-      "title": "Digitalisierung von VHS-Kassetten mit USB-Grabber",
-      "url": "https://www.vlc-forum.de/thread/3427-digitalisierung-von-vhs-kassetten-mit-usb-grabber/",
-      "snippet": "Jul 12, 2018 · Hallo, ich möchte meine VHS-Kassetten mit einem USB2.0 Video Grabber digitalisieren, habe auch alle Geräte …"
-    },
-    {
-      "title": "Beiträge von Hermann57 - VLC Player Forum",
-      "url": "https://www.vlc-forum.de/user-post-list/31-hermann57/",
-      "snippet": "Mar 7, 2010 · Beiträge von Hermann57 Beim Aufzeichnen von der ZDF-Mediathek sind die ersten Bilder jedesmal farblich verfälscht …"
-    },
-    {
-      "title": "ZDF Mediathek ruckelt - DIGITAL FERNSEHEN Forum",
-      "url": "https://forum.digitalfernsehen.de/threads/zdf-mediathek-ruckelt.251055/",
-      "snippet": "Jun 9, 2010 · AW: ZDF Mediathek ruckelt Was für eine Flash-Version hast du denn? Die letzten RC der neuen Flashversion laufen …"
-    }
-  ]
+  "sources": []
 }

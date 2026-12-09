@@ -2,88 +2,90 @@
 
 ## Resumen
 
-zia-ai-assistant-e4b es un modelo conversacional especializado en urdu y roman-urdu, desarrollado originalmente por Ziaullah102 y cuantizado a formato GGUF por mradermacher. Se trata de un ajuste fino del modelo base Gemma (etiquetado como "gemma4" en los tags del repositorio) orientado a tareas de asistente y chat en idioma urdu, con soporte secundario de ingles. El modelo original tiene 478 millones de parametros, lo que lo situa en la categoria de modelos pequenos, aptos para despliegue en hardware modesto.
+zia-ai-assistant-e4b es un modelo de lenguaje conversacional afinado para urdu y roman-urdu, desarrollado originalmente por Ziaullah102 y distribuido en formato GGUF por mradermacher. El modelo parte de la familia Gemma (etiquetado como "gemma4" en la model card) y cuenta con 7.518.069.290 parametros totales segun los pesos en safetensors del modelo base, lo que lo situa en la categoria de modelos de aproximadamente 7-8 mil millones de parametros. Su proposito es ofrecer asistencia conversacional de calidad en urdu, un idioma con cobertura limitada en los grandes modelos multilingues, incluyendo su variante romanizada (urdu escrito con alfabeto latino), muy comun en comunicacion digital informal.
 
-La relevancia de esta ficha radica en que cubre un nicho poco atendido: la comunidad de habla urdu, que rara vez dispone de asistentes conversacionales ajustados especificamente para su idioma y para la variante romanizada (urdu escrito con caracteres latinos). El repositorio aqui descrito contiene unicamente los archivos de cuantizacion estatica en GGUF generados por mradermacher a partir del modelo original, no el modelo en precision completa.
+El repositorio que nos ocupa no contiene el modelo original, sino un conjunto de cuantizaciones estaticas en formato GGUF generadas por mradermacher, que abarcan desde Q2_K (4,5 GB) hasta f16 (15,1 GB), ademas de suplementos multimodales mmproj. Esto lo hace desplegable en hardware de consumo mediante llama.cpp y herramientas derivadas como Ollama o LM Studio, algo relevante para desarrolladores que quieran integrar asistencia en urdu sin depender de infraestructura cloud.
 
-Es importante senalar que la model card del repositorio de cuantizacion es generica y no aporta detalles sobre datos de entrenamiento, arquitectura interna ni resultados de evaluacion. La informacion disponible se limita a los metadatos del repositorio y a la lista de cuantizaciones proporcionadas.
+La relevancia actual del modelo radica en su especializacion linguistica: frente a modelos generalistas que rinden de forma irregular en urdu, este ajuste esta orientado explicitamente a ese idioma y a su transliteracion latina, con licencia Apache 2.0 que permite uso comercial. La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es, sin embargo, muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer basada en Gemma (tag "gemma4"), detalles no disponibles |
-| Parametros totales | 478.088.384 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (familia Gemma, etiquetada como "gemma4" en la model card); detalles internos no disponibles |
+| Parametros totales | 7.518.069.290 |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; ademas mmproj en Q8_0 y f16 |
-| Idiomas soportados | urdu (ur), ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); safetensors en el modelo base |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 (suplementos multimodales) |
+| Idiomas soportados | Urdu (ur) y ingles (en); la model card menciona tambien roman-urdu |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ziaullah102/zia-ai-assistant-e4b se presenta como un ajuste fino de la familia Gemma, segun el tag "gemma4" del repositorio. Con 478 millones de parametros, se corresponde con la variante mas pequena de dicha familia. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o mecanismos de atencion alternativa.
+No se dispone de informacion detallada sobre la arquitectura interna mas alla de la etiqueta "gemma4" y la referencia a la familia Gemma, lo que sugiere un transformer decoder-only con las innovaciones tipicas de esa familia (atencion con RoPE, normalizacion RMSNorm, activaciones GeGLU), aunque estos detalles no se confirman en la informacion proporcionada. El numero de parametros (aproximadamente 7.500 millones) es coherente con un modelo de escala 7B-8B.
 
-El trabajo de mradermacher consiste exclusivamente en la conversion y cuantizacion del modelo original a GGUF, sin reentrenamiento. Segun la model card, las cuantizaciones son estaticas y no se han generado variantes con imatrix (weighted) en el momento de la publicacion. Se incluyen archivos mmproj (multi-modal supplement) en Q8_0 y f16, lo que sugiere que el modelo base podria tener capacidad de procesamiento multimodal, aunque no se detalla su naturaleza ni su alcance.
+Tampoco se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La presencia de ficheros mmproj en el repositorio sugiere que el modelo base podria tener capacidades multimodales (vision), pero no se especifica su naturaleza ni el entrenamiento asociado. El ajuste parece orientado a conversacion (chat) en urdu y roman-urdu, segun las etiquetas de la model card.
 
 ## Capacidades
 
-- Generacion de texto conversacional en urdu y roman-urdu, con soporte secundario de ingles.
-- Orientacion a tareas de asistente y chat multi-turno.
-- Posible capacidad multimodal por la presencia de archivos mmproj, si bien no se documenta que tipo de modalidad (vision u otra) cubre.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues limitadas a urdu e ingles.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generacion de texto conversacional en urdu, roman-urdu e ingles.
+- Asistencia tipo chat multi-turno, segun la etiqueta "chat" y "conversational".
+- Posible soporte multimodal (vision) inferido de la presencia de ficheros mmproj, aunque no confirmado en la documentacion.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades especiales (modo thinking, audio): no disponible en la informacion.
 
 ## Casos de uso
 
-- Asistente conversacional en urdu para atencion al usuario: el modelo puede mantener dialogos multi-turno en urdu, adecuado para organizaciones que atienden a comunidades de habla urdu y necesitan un modelo ligero desplegable en local.
-- Procesamiento de roman-urdu en redes sociales: permite interpretar y responder a mensajes escritos en urdu con caracteres latinos, una variante muy comun en plataformas digitales y poco cubierta por otros modelos.
-- Traduccion asistida urdu-ingles en entornos con recursos limitados: su tamano reducido permite ejecutarlo en portatiles o servidores modestos para tareas de traduccion informal.
-- Chatbot educativo para estudiantes de habla urdu: puede desplegarse en entornos escolares con hardware basico para asistencia en deberes o practica de conversacion.
-- Prototipado rapido de aplicaciones NLP en urdu: al ser un GGUF de menos de 500 millones de parametros, sirve para validar pipelines de inferencia local antes de escalar a modelos mayores.
-- Despliegue en dispositivos de borde o entornos sin GPU dedicada: las cuantizaciones Q4_K_M o Q2_K permiten ejecucion en CPU con requisitos de memoria muy bajos, util para integraciones en sistemas embebidos o aplicaciones de escritorio.
+- Atencion al cliente en urdu: el modelo puede gestionar conversaciones de soporte en urdu y roman-urdu, cubriendo un nicho linguistico poco atendido por modelos generalistas y con licencia Apache 2.0 apta para uso comercial.
+- Asistentes para comunidades de diaspora: integracion en aplicaciones de mensajeria para usuarios que escriben urdu en alfabeto latino (roman-urdu), un registro muy frecuente en redes sociales y chats.
+- Traduccion y normalizacion urdu-roman-urdu-ingles: uso como componente de pipelines de traduccion o transliteracion en entornos con recursos limitados.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (5,4 GB) y Q5_K_M (5,9 GB) permiten ejecutar el modelo en GPUs de gama media o incluso en CPU mediante llama.cpp, util para prototipos y demos locales.
+- Educacion y tutoria en urdu: generacion de explicaciones y material didactico en urdu para plataformas educativas locales.
+- Procesamiento de documentos y formularios en urdu: extraccion y resumen de texto en urdu en flujos de digitalizacion administrativa, siempre con supervision humana por el riesgo de alucinacion.
+- Investigacion en NLP de bajo recurso: base para experimentos de ajuste fino o evaluacion en urdu y roman-urdu gracias a su licencia permisiva y a la disponibilidad de multiples cuantizaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantizacion no incluye metricas de MMLU, HumanEval, GSM8K ni de evaluacion en urdu, y el repositorio del modelo base no aporta datos en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion Q4_K_M, aproximadamente 0,3-0,5 GB; con Q8_0, en torno a 0,6-0,8 GB; con f16, alrededor de 1 GB. Los calculos se basan en los 478 millones de parametros y el tamano del repo (1,6 GB para el conjunto de cuantizaciones).
-- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 3060, RTX 4060 o superior ofrece margen amplio. Tambien funciona en GPUs integradas y en CPU.
-- Cabe en cualquier GPU consumer actual, incluso en modelos con 4 GB de VRAM o menos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para los archivos mmproj se requiere un runtime que soporte multimodalidad (por ejemplo, llama.cpp con soporte de proyeccion multimodal).
-- Latencia y throughput estimados: no disponibles; por el tamano del modelo, se espera una latencia muy baja en GPU y aceptable en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~4,5 GB; Q4_K_M ~5,4 GB; Q5_K_M ~5,9 GB; Q6_K ~6,3 GB; Q8_0 ~8,1 GB; f16 ~15,1 GB.
+- Con overhead de KV cache y contexto, se recomienda anadir 1-3 GB adicionales segun la longitud de contexto configurada.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4-Q8; RTX 4090 24 GB para f16 con contexto amplio; A100/H100 solo necesarias para despliegues concurrentes a gran escala.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU con 8 GB o mas para Q4_K_M; en CPU mediante llama.cpp con Q4_K_S o Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo API.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| zia-ai-assistant-e4b (este) | 478 M | no disponible | ur, en | apache-2.0 | GGUF en HF |
-| Gemma 2B | 2,6 B | 8K (segun version) | multilingue | Gemma license | safetensors, GGUF |
-| Qwen2.5-0.5B | 494 M | 32K | multilingue (incluye urdu parcial) | apache-2.0 | safetensors, GGUF |
-| TinyLlama-1.1B | 1,1 B | 2K | principalmente ingles | apache-2.0 | safetensors, GGUF |
+| zia-ai-assistant-e4b (este) | ~7.500 M | no disponible | ur, en, roman-urdu | Apache 2.0 | GGUF, safetensors |
+| Gemma 2 9B (referencia de familia) | ~9.000 M | no disponible | multilingue | Gemma License | safetensors, GGUF |
+| Qwen2.5 7B | ~7.600 M | no disponible | multilingue | Apache 2.0 | safetensors, GGUF |
 
-La comparativa es aproximada: no se dispone de datos de rendimiento del modelo en benchmarks, por lo que la comparacion se limita a parametros, contexto, idiomas y licencia. Frente a Qwen2.5-0.5B, de tamano similar, la ventaja de zia-ai-assistant-e4b es su ajuste especifico para urdu y roman-urdu; su desventaja es la ausencia de documentacion sobre contexto y evaluacion.
+La comparativa con modelos de la misma familia o tamano es aproximada: no hay datos publicados de rendimiento para este modelo que permitan una comparacion cuantitativa. Su ventaja diferencial es la especializacion en urdu y roman-urdu con licencia Apache 2.0; su desventaja, la ausencia de benchmarks y de documentacion tecnica detallada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un ajuste fino sobre Gemma con datos de urdu, puede heredar sesgos del modelo base y del dataset de ajuste, no evaluados publicamente.
-- Riesgo de alucinacion: alto en modelos de este tamano, especialmente en tareas de conocimiento factual; no hay evaluaciones que lo cuantifiquen.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; el soporte se limita a urdu e ingles, con posible degradacion fuera de estos idiomas.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Gemma, que puede imponer condiciones adicionales segun la version.
-- Caveat para produccion: el repositorio solo contiene cuantizaciones estaticas (sin imatrix), lo que puede suponer una perdida de calidad mayor en las cuantizaciones bajas (Q2_K, Q3_K_S) frente a variantes ponderadas. Ademas, la ausencia de benchmarks y de documentacion sobre el entrenamiento hace recomendable una evaluacion propia antes de desplegarlo en produccion.
-- Los archivos mmproj indican posible multimodalidad, pero no se especifica que modalidad ni como usarla; verificar antes de asumir capacidades de vision.
+- No se han publicado evaluaciones de sesgo; al estar afinado sobre datos de urdu, puede reflejar sesgos culturales y linguisticos de ese corpus.
+- Riesgo de alucinacion inherente a modelos de escala 7B-8B, agravado por la falta de benchmarks que permitan calibrar su fiabilidad.
+- Longitud de contexto no documentada; no se debe asumir una ventana amplia en produccion sin verificacion empirica.
+- Cobertura limitada a urdu e ingles; el rendimiento en castellano u otros idiomas no esta evaluado y probablemente sea deficiente.
+- La licencia Apache 2.0 del repositorio de cuantizacion es permisiva, pero conviene verificar la licencia del modelo base original antes de uso comercial, ya que la model card solo declara Apache 2.0 para el conjunto.
+- El repositorio es una cuantizacion de terceros (mradermacher); la calidad final depende del modelo base Ziaullah102/zia-ai-assistant-e4b y de la fidelidad de la conversion.
+- La etiqueta "gemma4" no se corresponde con ninguna version publica conocida de Gemma en la informacion disponible; tratar con cautela cualquier suposicion sobre la arquitectura subyacente.
+- Los suplementos mmproj sugieren vision, pero no hay documentacion que confirme su funcionamiento ni su calidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/zia-ai-assistant-e4b-GGUF
 - Modelo base: https://huggingface.co/Ziaullah102/zia-ai-assistant-e4b
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#zia-ai-assistant-e4b-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/zia-ai-assistant-e4b-i1-GGUF
+- Pagina de resumen del modelo en mradermacher: https://hf.tst.eu/model#zia-ai-assistant-e4b-GGUF
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

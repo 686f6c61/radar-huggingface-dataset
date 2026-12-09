@@ -2,112 +2,104 @@
 
 ## Resumen
 
-`thomaseibner/whisper-large-v3-turbo-us-atc-v2` es un adaptador LoRA de 13 MB que ajusta el modelo `openai/whisper-large-v3-turbo` de OpenAI para el reconocimiento de voz en radiotelefonia de control de trafico aereo (ATC) estadounidense. No se trata de un modelo completo: los pesos base de Whisper turbo (~1,6 GB en fp16) se descargan por separado desde Hugging Face y el adaptador se aplica encima mediante la libreria PEFT. El autor es `thomaseibner` y la licencia declarada es MIT.
+El modelo `thomaseibner/whisper-large-v3-turbo-us-atc-v2` es un adaptador LoRA de 13 MB que ajusta el modelo base `openai/whisper-large-v3-turbo` de OpenAI para el reconocimiento de voz en comunicaciones radiofónicas de control de tráfico aéreo de Estados Unidos. Lo desarrolla thomaseibner y se publica bajo licencia MIT. No se trata de un modelo completo: los pesos originales del turbo (~1,6 GB) se descargan de Hugging Face y el adaptador se aplica encima mediante PEFT.
 
-El problema que resuelve es concreto y esta cuantificado: el Whisper turbo original obtiene un 56,2 % de word error rate (WER) sobre audio de radio aeronautico, un registro acustico muy degradado (AM de 8 kHz, banda estrecha, ruido, solapamientos y fraseologia muy densa en identificadores). Con el adaptador, el WER baja al 32,3 % y el recall de identificadores (digitos de callsign, nombres de aerolineas, lado de pista) sube del 52,8 % al 82,8 % sobre 156 clips retenidos. Es relevante porque los tokens criticos para asociar una transmision a una aeronave no son los que domina el WER en clips cortos, de modo que una mejora de recall como esta tiene impacto directo en aplicaciones de seguimiento y seguridad.
+El problema que resuelve es concreto: el Whisper original obtiene un error de palabra (WER) del 56 % en audio ATC real, lo que lo hace inutilizable en producción. Con este adaptador, el WER baja al 32 % y la recuperación de identificadores (matrículas, nombres de aerolíneas, lados de pista) sube del 53 % al 83 %. Es relevante para cualquier sistema de transcripción de tráfico aéreo, análisis de incidentes o asistencia a controladores.
 
-Arquitecturalmente hereda todo del modelo base: encoder-decoder transformer con ventanas de 30 segundos y entrenamiento multitarea sobre audio de 16 kHz. El adaptador solo modifica un subconjunto de pesos del decodificador y del encoder mediante LoRA, con un coste de almacenamiento de dos ordenes de magnitud inferior al del modelo base.
+La arquitectura subyacente es el transformer encoder-decoder de Whisper large-v3-turbo, con 809 millones de parámetros totales y una ventana de contexto de audio de 30 segundos. El adaptador añade un conjunto reducido de parámetros entrenables sobre las capas de atención, manteniendo el resto congelado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer (heredada de `openai/whisper-large-v3-turbo`); el adaptador es un LoRA aplicado sobre esa base |
-| Parametros totales | No disponible para el adaptador (fichero de 13 MB; estimacion aproximada de 6,5 M de parametros si esta en fp16). El modelo base `whisper-large-v3-turbo` es de ~809 M de parametros segun la documentacion publica de OpenAI, dato no incluido en la model card del adaptador |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Ventanas de audio de 30 s (Whisper procesa el audio en bloques de 30 segundos). Se recomienda dividir las grabaciones largas en transmisiones individuales |
-| Tipos de cuantizacion | fp32 y fp16 soportados para inferencia (fp16 es el usado en produccion por el autor). int8 desaconsejado explicitamente. bf16 en inferencia: no probado; bf16 en entrenamiento genero bucles de repeticion |
-| Idiomas soportados | Ingles (`en`) unicamente; se debe forzar `language="en"` |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) con adaptador LoRA |
+| Parametros totales | 809 M (modelo base) + ~13 MB de adaptador |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 30 segundos de audio por ventana |
+| Tipos de cuantizacion | fp16 para inferencia; int8 desaconsejado por el autor |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base se descarga en los formatos habituales de Hugging Face, ~1,6 GB |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA estandar de PEFT sobre `openai/whisper-large-v3-turbo`, un modelo encoder-decoder de tipo transformer para reconocimiento automatico de habla. De la model card se deduce que el ajuste se hizo sobre pares (audio de radio, transcripcion humana) con un pipeline de audio fijo: audio AM de airband a 8 kHz remuestreado a 16 kHz mono, filtro paso-banda de orden 6 entre 300 y 3400 Hz y normalizacion de sonoridad EBU R128 a -16 LUFS. Esta cadena se aplica por defecto en el script de inferencia incluido (`--no-radio-filter` la desactiva).
+El adaptador se aplica sobre `openai/whisper-large-v3-turbo`, un modelo de reconocimiento automático del habla con arquitectura transformer encoder-decoder. El encoder procesa ventanas de 30 segundos de audio convertidas a espectrogramas Mel, y el decoder genera la transcripción de forma autorregresiva. El turbo reduce el número de capas del decoder respecto a large-v3, lo que baja el coste de inferencia manteniendo calidad cercana.
 
-No se especifican en la informacion disponible el numero de tokens de audio de entrenamiento, la composicion exacta del dataset, el numero de horas ni si hubo etapas de RLHF o DPO. Si se documenta que el conjunto de evaluacion (156 clips, de dias completamente retenidos fuera del entrenamiento) sobremuestrea deliberadamente los casos dificiles, y que el entrenamiento se hizo sin `initial_prompt`: el autor probo prompts de fraseologia ATC y un prompt con la lista de callsigns del area, y ambos empeoraron los resultados (el prompt estatico costo 16,7 puntos de WER sobre Whisper original; el prompt con callsigns subio los bucles de repeticion del 1,7 % al 13,3 % de los clips sin recuperar ninguno de esos identificadores). Tambien se indica que durante el entrenamiento los pesos en bf16 provocaron bucles de repeticion.
+El entrenamiento del adaptador LoRA se realizó sobre clips de radio ATC de EE. UU. con sus transcripciones humanas. El autor no detalla el número de tokens ni la composición exacta del dataset, pero sí describe la cadena de audio empleada: audio AM de banda aérea a 8 kHz remuestreado a 16 kHz mono, filtro paso banda de 6.º orden entre 300 y 3400 Hz, y normalización de sonoridad EBU R128 a −16 LUFS. La evaluación se hizo sobre 156 clips de días completamente excluidos del entrenamiento, con tres subconjuntos (control, difícil y fallo) para medir el comportamiento en casos problemáticos.
+
+Una innovación práctica es el tratamiento explícito de los bucles de repetición: el autor documenta una regla de detección (8 o más palabras y bien una secuencia de 5 palabras idénticas o menos del 40 % de palabras únicas) que su pipeline de producción usa para descartar salidas degeneradas. También recomienda no usar `initial_prompt` ni `prompt_ids`, ya que en sus pruebas empeoraron los resultados.
 
 ## Capacidades
 
-- Transcripcion de audio de radiotelefonia ATC estadounidense, con un WER del 32,3 % en el conjunto de evaluacion retenido (frente al 56,2 % del modelo base).
-- Reconocimiento de identificadores criticos: grupos de digitos de callsign, nombres de aerolineas, lado de pista (left/right/center) y categoria de estela (heavy/super), con un recall del 82,8 % frente al 52,8 % del base.
-- Normalizacion de la salida orientada a la jerga aeronautica: `30L` se transcribe como `30 left`, `FL380` como `flight level 380` y los codigos ICAO de aerolinea se expanden a nombres hablados.
-- Formato numerico en digitos agrupados tal como se pronuncian (por ejemplo, `Delta 2261`, `flight level 380`, `12 right`).
-- Deteccion de bucles de repeticion integrada en el script de inferencia (regla: 8 palabras o mas y, o bien una racha de 5 palabras identicas, o bien menos del 40 % de palabras unicas), para descartar salidas degeneradas en silencios o estatica.
-- Inferencia sobre una unica transmision de radio por fichero, segmentada en el squelch o mediante un detector de actividad de voz.
-- Ejecucion en CUDA, Apple MPS o CPU, seleccion automatica de dispositivo con posibilidad de forzarlo.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio generativo ni modo de razonamiento. No es multilingue: solo ingles.
+- Transcripción de voz a texto especializada en fraseología ATC estadounidense: llamadas, niveles de vuelo, rumbos, pistas y categorías de estela.
+- Reconocimiento de identificadores: dígitos de matrícula, nombres de aerolíneas, lados de pista (left/right/center) y categorías heavy/super.
+- Normalización numérica: los números salen en dígitos agrupados como se pronunciaron (`Delta 2261`, `flight level 380`, `12 right`).
+- Aplicación como adaptador PEFT estándar: una línea adicional sobre código Whisper convencional.
+- Ejecución en CUDA, Apple MPS o CPU.
+- No soporta tool calling, agentes ni razonamiento multi-paso; es un modelo puramente ASR.
+- Capacidad multilingüe limitada al inglés; el autor recomienda forzar `language="en"`.
 
 ## Casos de uso
 
-- Transcripcion en tiempo real de frecuencias ATC: el adaptador reduce el WER en un 42 % relativo sobre el modelo base, lo que permite alimentar pantallas de subtitulado para controladores o sistemas de monitorizacion pasiva con menos correcciones manuales.
-- Extraccion de callsigns para correlacion con datos de vigilancia: con un recall de identificadores del 82,8 %, resulta viable emparejar automaticamente una transmision con una aeronave concreta en un radar o en un feed ADS-B, tarea que con el 52,8 % del modelo base quedaba fuera de rango operativo.
-- Analisis post-vuelo y reconstruccion de trafico: transcribir la grabacion completa de una frecuencia dividiendola en transmisiones y reconstruir la secuencia de instrucciones e lecturas de vuelta para auditoria interna.
-- Investigacion de incidentes y seguridad operacional: generar transcripciones con alta fidelidad en identificadores (niveles de vuelo, lados de pista, categorias de estela) para alimentar informes de suceso, donde un error en un digito cambia por completo la interpretacion.
-- Etiquetado de corpus ATC para entrenar otros sistemas: usar el adaptador como anotador automatico con revision humana, aprovechando su mejor comportamiento en los clips que el pipeline anterior marcaba como baja confianza o fallidos (WER del 92,9 % al 39,3 % en el subconjunto "fail").
-- Entrenamiento y certificacion de controladores: reproducir ejercicios de simulador con transcripcion automatica de las comunicaciones para evaluar el uso de fraseologia estandar y la precision en la lectura de instrucciones.
-- Control de calidad de pipelines ASR existentes: comparar la salida del adaptador con la de un sistema en produccion sobre los clips de baja confianza para detectar degradaciones sistematicas.
-- Monitorizacion de cumplimiento de lectura de vuelta (readback): detectar automaticamente discrepancias entre la instruccion emitida y la lectura del piloto en los elementos que el modelo reconoce mejor (digitos, niveles, pistas).
+- Transcripción de comunicaciones ATC en tiempo real: el adaptador reduce el WER al 32 % en audio real de banda aérea, lo que permite generar transcripciones utilizables para supervisión y registro. Se alimenta un clip por transmisión, cortado por squelch o VAD.
+- Análisis post-incidente: convertir grabaciones de torre y aproximación en texto buscable para investigaciones de seguridad, con recuperación de identificadores del 83 % que permite cruzar transmisiones con aeronaves concretas.
+- Asistencia a controladores: mostrar la transcripción de la última transmisión para confirmar instrucciones (nivel de vuelo, pista asignada) sin que el controlador tenga que rebobinar el audio.
+- Monitorización de calidad de fraseología: detectar desviaciones de la fraseología estándar comparando la transcripción con plantillas esperadas, usando la normalización numérica del modelo.
+- Integración en pipelines de datos de aviación: procesar archivos históricos de audio con `transcribe.py` o con el código Python de ejemplo, aplicando el filtro de radio por defecto para homogeneizar la cadena de audio.
+- Despliegue en estaciones de trabajo sin GPU dedicada: al ser un adaptador de 13 MB sobre un modelo de 809 M, cabe en CPU o en GPUs de consumo, lo que permite transcripción local en entornos con requisitos de privacidad.
+- Pre-filtrado de audio para otros runtimes: el autor documenta el comando `ffmpeg` exacto para aplicar la cadena de filtrado antes de pasar el audio a otro motor ASR.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 156 clips de dias retenidos por completo fuera del entrenamiento, evaluados contra transcripciones humanas:
+Resultados sobre 156 clips de días excluidos del entrenamiento, comparados con Whisper large-v3-turbo original:
 
-| Sistema | Word error rate | Recall de identificadores |
+| Metrica | Whisper turbo original | Con adaptador |
 |---|---|---|
-| `whisper-large-v3-turbo` original | 56,2 % | 52,8 % |
-| Con este adaptador | 32,3 % | 82,8 % |
+| Word error rate (WER) | 56,2 % | 32,3 % |
+| Recuperación de identificadores | 52,8 % | 82,8 % |
 
-Desglose por subconjunto del conjunto de evaluacion:
+Desglose por subconjunto de evaluación:
 
-| Subconjunto | Clips | Contenido | WER base | WER con adaptador |
+| Subconjunto | Clips | Contenido | WER original | WER adaptador |
 |---|---|---|---|---|
-| control | 63 | Clips que el pipeline anterior manejaba bien | 41,9 % | 24,6 % |
-| hard | 68 | Transcripcion previa de baja confianza o sin callsign extraible | 60,8 % | 38,0 % |
-| fail | 25 | El pipeline anterior devolvia 10 caracteres o menos | 92,9 % | 39,3 % |
+| Control | 63 | clips que el pipeline previo manejaba bien | 41,9 % | 24,6 % |
+| Difícil | 68 | transcripción previa de baja confianza o sin matrícula extraíble | 60,8 % | 38,0 % |
+| Fallo | 25 | el pipeline previo devolvía 10 caracteres o menos | 92,9 % | 39,3 % |
 
-Definiciones usadas por el autor: el WER es distancia de edicion a nivel de palabra tras normalizar ambos lados (minusculas, puntuacion eliminada salvo puntos decimales, `30L` -> `30 left`, `FL380` -> `flight level 380`, codigos ICAO de aerolinea -> nombres hablados). El recall de identificadores es la proporcion de identificadores de la referencia que aparecen en la transcripcion, contados como bolsa (sin importar el orden): grupos de digitos, nombres de aerolineas, lado de pista y categoria de estela. No se han publicado en la informacion disponible resultados de benchmarks estandar tipo MMLU, HumanEval o GSM8K (no aplicables a un modelo ASR), ni comparaciones con otros sistemas ASR sobre este mismo conjunto.
+La métrica de WER se calcula tras normalizar ambos lados: minúsculas, puntuación eliminada (puntos decimales conservados), `30L` → `30 left`, `FL380` → `flight level 380`, y códigos de aerolínea ICAO convertidos a nombres hablados. La recuperación de identificadores cuenta como bolsa (sin orden) los grupos de dígitos, nombres de aerolíneas, lado de pista y categoría de estela presentes en la transcripción.
 
 ## Requisitos de hardware
 
-- Tamano del adaptador: 13 MB. Tamano de los pesos base: ~1,6 GB (Whisper large-v3-turbo).
-- VRAM estimada para inferencia: aproximadamente 4 GB en fp16 contando pesos, features de entrada y cache del decodificador (estimacion a partir del tamano del modelo base en fp16; el autor no publica cifras de VRAM). En fp32 la huella se duplica.
-- Cabe holgadamente en GPU de consumo: cualquier tarjeta con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.). El autor usa fp16 en produccion.
-- GPU de datacenter (A100, H100, L40S) no son necesarias para una sola instancia; solo tendrian sentido para servir muchas transmisiones en paralelo.
-- Tambien funciona en CPU y en Apple MPS, con la penalizacion de latencia correspondiente.
-- Opciones de despliegue: `transformers` + `peft` con `PeftModel.from_pretrained(...).merge_and_unload()` es la via documentada, con un script de inferencia incluido en el repositorio (`transcribe.py`, requiere Python 3.10+ y `ffmpeg` en el PATH). El autor menciona `faster-whisper` solo para desaconsejar la cuantizacion int8.
-- Un detalle de implementacion importante: fusionar el adaptador en fp32 y convertir despues a fp16; fusionar en media precision redondea dos veces cada peso adaptado.
-- Parametros de generacion usados por el autor: `max_new_tokens=96`, `repetition_penalty=1.1`, `language="en"`, `task="transcribe"`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el modelo base en fp16 ocupa aproximadamente 1,6 GB; con el adaptador fusionado, la inferencia cabe en menos de 2 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor ejecuta en producción con fp16. Funciona en A100, H100, RTX 4090 y GPUs de consumo como RTX 3060 o superiores.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 2 GB o más. También en Apple MPS y CPU.
+- Opciones de despliegue: `transformers` + `peft` (documentado por el autor), `transcribe.py` incluido en el repo. El autor desaconseja int8, lo que limita el uso de `faster-whisper` con cuantización.
+- Latencia y throughput: no disponibles en la información proporcionada. El autor indica que fp16 es suficiente para producción y que se debe mantener cada clip corto (una transmisión por archivo) en lugar de usar decodificación de formato largo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | WER en ATC (156 clips) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `thomaseibner/whisper-large-v3-turbo-us-atc-v2` | Adaptador LoRA sobre Whisper large-v3-turbo | Adaptador de 13 MB sobre base de ~809 M | Ventanas de 30 s | 32,3 % (recall de identificadores 82,8 %) | MIT | Hugging Face, libreria PEFT |
-| `openai/whisper-large-v3-turbo` (base) | Encoder-decoder transformer ASR | ~809 M (dato de la documentacion publica del modelo base) | Ventanas de 30 s | 56,2 % (recall 52,8 %) | MIT | Hugging Face |
-| Otros modelos ASR genericos (por ejemplo, la familia Whisper large-v3 o variantes destiladas) | ASR generico | No disponible | Ventanas de 30 s | No disponible: no se han publicado evaluaciones sobre este conjunto de ATC | No disponible | No disponible |
+| Modelo | Parametros | Contexto | WER en ATC | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| whisper-large-v3-turbo-us-atc-v2 (este) | 809 M + LoRA 13 MB | 30 s audio | 32,3 % | MIT | Hugging Face |
+| openai/whisper-large-v3-turbo | 809 M | 30 s audio | 56,2 % | MIT | Hugging Face |
+| openai/whisper-large-v3 | 1,55 B | 30 s audio | no disponible | MIT | Hugging Face |
 
-La comparacion directa solo esta documentada frente al modelo base. No hay datos en la informacion proporcionada sobre el comportamiento de otras alternativas ASR en audio de airband.
+La comparación con whisper-large-v3 no incluye WER en ATC porque el autor no lo reporta. El modelo base sin adaptador es la referencia directa y la única alternativa cuantificada en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El WER absoluto sigue siendo alto: 32,3 % incluso tras el ajuste, y 38,0 % en el subconjunto de clips dificiles. No es un sistema apto para transcripcion automatica sin supervision en contextos criticos de seguridad.
-- En el subconjunto "fail" el WER con adaptador es del 39,3 %, mejor que el 92,9 % del base, pero el subconjunto de evaluacion esta sesgado hacia casos dificiles, por lo que no debe interpretarse como representativo de una frecuencia ATC cualquiera.
-- Sesgos concretos: no hay informacion proporcionada sobre sesgos por acento, sexo del hablante, condicion de senal o aerolinea. El modelo solo se ha evaluado con fraseologia ATC estadounidense y audio de airband AM.
-- Riesgo de bucles de repeticion: en silencio o estatica el modelo puede generar secuencias degeneradas (`Point Point Point...`). El repositorio incluye una heuristica de descarte (8 palabras o mas y racha de 5 palabras identicas o menos del 40 % de palabras unicas) que debe aplicarse en produccion.
-- La cuantizacion int8 esta explicitamente desaconsejada; bf16 solo se ha probado en entrenamiento, donde provoco bucles de repeticion, y no esta probado en inferencia.
-- Los prompts empeoran los resultados de forma medible: un prompt estatico de fraseologia ATC costo 16,7 puntos de WER sobre Whisper original, y un prompt con callsigns disparo los bucles de repeticion del 1,7 % al 13,3 % de los clips sin recuperar ninguno de esos identificadores. No se debe usar `initial_prompt` ni `prompt_ids`.
-- La entrada debe ser una unica transmision por fichero, recortada en el squelch o por deteccion de actividad de voz. Para grabaciones largas hay que dividir en lugar de confiar en decodificacion de formato largo (Whisper procesa bloques de 30 s).
-- La cadena de audio importa: el modelo se entreno con remuestreo a 16 kHz mono, filtro paso-banda de 300-3400 Hz de orden 6 y normalizacion a -16 LUFS. El propio autor senala que el filtro importa mas cuanto menos se parezca el audio de entrada al suyo, aunque su pipeline de produccion alimenta clips sin filtrar y obtiene resultados aceptables.
-- Solo ingles: no hay soporte multilingue.
-- La licencia es MIT, sin restricciones declaradas para uso comercial, pero conviene verificar las condiciones del modelo base `openai/whisper-large-v3-turbo` del que depende.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano declarado es de 0,0 GB: es un artefacto sin validacion externa ni adopcion por parte de la comunidad.
-- No se documentan datos de entrenamiento (horas, origen, consentimiento, composicion), lo que dificulta auditar sesgos o reproducibilidad.
+- El adaptador está entrenado exclusivamente para ATC de Estados Unidos y en inglés; su uso en otras regiones, acentos o idiomas no está validado.
+- WER del 32 % sigue siendo alto para muchas aplicaciones: uno de cada tres palabras falla en promedio, con peor comportamiento en el subconjunto difícil (38 %) y en el de fallo (39,3 %).
+- El modelo puede entrar en bucles de repetición con silencio o estática (`Point Point Point…`); el autor recomienda descartar salidas con 8 o más palabras y una secuencia de 5 idénticas o menos del 40 % de palabras únicas.
+- No se debe usar `initial_prompt` ni `prompt_ids`: en las pruebas del autor, un prompt estático de fraseología ATC costó 16,7 puntos de WER, y un prompt con matrículas elevó los bucles de repetición del 1,7 % al 13,3 %.
+- La cuantización int8 está desaconsejada explícitamente; los pesos en bf16 no se han probado en inferencia (en entrenamiento produjeron bucles).
+- El modelo espera un clip por transmisión, cortado por squelch o VAD; la decodificación de formato largo no es fiable.
+- La cadena de audio importa: sin el filtro de radio, el rendimiento puede degradarse si el audio difiere del de entrenamiento.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos al evaluado.
+- Riesgo de alucinación en audio ruidoso o con habla solapada; no hay evaluación publicada de sesgos demográficos o de acento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thomaseibner/whisper-large-v3-turbo-us-atc-v2
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Documentacion de PEFT/LoRA: https://huggingface.co/docs/peft
-- La busqueda web realizada no devolvio ningun resultado relevante: todos los enlaces recuperados corresponden a sitios de streaming no relacionados con el modelo (solarmoviie.com, solarmovies.mov, solarmovie.net.pk, solarmovie.pl, privacysavvy.com). No se han encontrado articulos, papers, repositorios ni demos adicionales en la informacion disponible.
+- Documentación de PEFT: https://huggingface.co/docs/peft

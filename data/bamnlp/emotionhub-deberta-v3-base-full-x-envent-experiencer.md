@@ -2,101 +2,97 @@
 
 ## Resumen
 
-El modelo `emotionhub-deberta-v3-base-full-x-envent-experiencer` es un clasificador de emociones multietiqueta en ingles desarrollado por BamNLP (Universidad de Bamberg) dentro del proyecto emotionanalysis.de. Se construye a partir de un fine-tuning del checkpoint `microsoft/deberta-v3-base` sobre el corpus x-enVENT, un conjunto de descripciones de eventos anotadas con emociones y valoraciones desde la perspectiva del experimentador.
+El modelo `emotionhub-deberta-v3-base-full-x-envent-experiencer` es un clasificador de emociones multietiqueta en inglés desarrollado por BamNLP (Universidad de Bamberg), dentro del proyecto emotionanalysis.de. Se trata de un ajuste fino de `microsoft/deberta-v3-base` (184 millones de parámetros) sobre el corpus x-enVENT en su variante "experiencer", que contiene descripciones de eventos con anotaciones de emoción y valoración desde la perspectiva de quien experimenta el evento.
 
-El modelo resuelve el problema de la deteccion de emociones en texto con granularidad fina: en lugar de asignar una unica clase, devuelve una probabilidad independiente por cada una de las 13 etiquetas del corpus (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none, anticipation, hope, other, pride), con umbrales calibrados por etiqueta. Esto lo hace util para analisis de opinion, mineria de emociones y sistemas que necesitan senal emocional estructurada en lugar de una simple polaridad.
+El modelo resuelve un problema concreto de la psicología computacional y el análisis de texto: dado un enunciado breve en inglés, devuelve una probabilidad independiente para cada una de 13 etiquetas emocionales (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none, anticipation, hope, other, pride), aplicando umbrales ajustados por etiqueta. Es relevante para investigadores que necesitan detección fina de emociones más allá de las seis básicas, incluyendo estados como esperanza, orgullo o culpa.
 
-Con 184 millones de parametros, un contexto de 512 tokens (limitacion propia de DeBERTa-v3) y pesos en float16, es un modelo compacto y desplegable en infraestructura modesta. Su relevancia actual radica en la escasez de clasificadores emocionales abiertos con etiquetas ricas y umbrales publicados, aunque su validacion macro-F1 de 0,469 y sus 7 descargas indican que es un artefacto de investigacion mas que un modelo listo para produccion.
+Es un modelo compacto (0,4 GB en fp16), orientado a clasificación de secuencias con `transformers`, y su uso previsto es la inferencia por lotes o como componente en pipelines de análisis emocional. La validación macro-F1 reportada es de 0,469, lo que sitúa su rendimiento en un rango moderado, coherente con la dificultad del corpus.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder DeBERTa-v3 (deberta-v2 en transformers), con disentangled attention y attention de posiciones relativas |
+| Arquitectura | DeBERTa-v3 (transformer encoder con atención disentangled y embedding de posición relativa) |
 | Parametros totales | 184.432.141 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (limite arquitectonico de DeBERTa-v3); el ejemplo de uso trunca a 256 |
-| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 256 tokens |
+| Tipos de cuantizacion | pesos publicados en float16; no se documentan cuantizaciones GGUF/INT8 |
+| Idiomas soportados | en (inglés) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors, float16 |
-| Pipeline | text-classification (multi-label) |
-| Etiquetas | anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none, anticipation, hope, other, pride |
+| Formato de pesos | safetensors |
+| Tarea | clasificación de texto multietiqueta (13 emociones) |
 | Modelo base | microsoft/deberta-v3-base |
-| Tamano del repo | 0.4 GB |
+| Umbrales por etiqueta | anger 0.40, disgust 0.50, fear 0.55, joy 0.50, sadness 0.45, surprise 0.15, shame_guilt 0.30, trust 0.50, none 0.25, anticipation 0.50, hope 0.40, other 0.50, pride 0.50 |
+| Macro-F1 (validación) | 0,469 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un DeBERTa-v3-base adaptado como clasificador de secuencias. DeBERTa-v3 combina attention disentangled con representaciones de posiciones relativas y sustituye el enmascaramiento de tokens clasico por un mecanismo de replaced token detection, lo que mejora la eficiencia del preentrenamiento. Sobre la cabeza de clasificacion se aplica una activacion sigmoide, una por etiqueta, para obtener probabilidades independientes en lugar de una distribucion softmax.
+La arquitectura es un transformer encoder DeBERTa-v3 en configuración base, con 184 millones de parámetros y las innovaciones propias de DeBERTa-v3: atención disentangled (dos vectores por token, contenido y posición) y embedding de posición relativa, además de una cabeza de clasificación multietiqueta con activación sigmoide sobre los logits (una probabilidad independiente por emoción, no softmax).
 
-El fine-tuning se realizo sobre el corpus x-enVENT (Troiano, Oberlander, Wegge y Klinger, LREC 2022), un conjunto de descripciones de eventos con anotaciones de emociones y valoraciones especificas del experimentador. La model card indica un entrenamiento con semilla 13 y pesos guardados en float16. No se detalla en la informacion disponible el numero de ejemplos de entrenamiento, la composicion exacta del dataset, ni si se aplico RLHF o DPO (no procede en un clasificador de este tipo). La innovacion practica principal es la publicacion de umbrales calibrados por etiqueta en `card.json` (anger 0.40, disgust 0.50, fear 0.55, joy 0.50, sadness 0.45, surprise 0.15, shame_guilt 0.30, trust 0.50, none 0.25, anticipation 0.50, hope 0.40, other 0.50, pride 0.50), lo que permite reproducir el comportamiento de decision del autor.
+El ajuste fino se realizó sobre el corpus x-enVENT (Troiano, Oberländer, Wegge, Klinger, 2022, LREC), en la variante "experiencer", con semilla 13. El corpus contiene descripciones de eventos con anotaciones específicas del experimentador de la emoción y valoraciones. Las etiquetas entrenadas combinan las compartidas del proyecto emotionanalysis.de con las propias del corpus (hope, pride, other, none). No se documentan en la información disponible detalles sobre número de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF/DPO. Los pesos se publican en float16 y el modelo incluye un `card.json` con las etiquetas y los umbrales ajustados.
 
 ## Capacidades
 
-- Clasificacion de emociones multietiqueta en ingles: devuelve una probabilidad sigmoide por cada una de las 13 etiquetas del corpus.
-- Deteccion de emociones especificas del experimentador (perspectiva del sujeto que experimenta el evento), no solo del observador.
-- Umbrales calibrados por etiqueta publicados en `card.json`, con regla de respaldo: si ninguna etiqueta supera su umbral, se devuelve la mas probable.
-- Manejo de la clase `none` para textos sin carga emocional clara.
-- Distincion entre emociones basicas (joy, sadness, fear, anger, disgust, surprise) y sociales o cognitivas (trust, shame_guilt, pride, hope, anticipation, other).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo agente.
-- No tiene capacidades de vision, audio ni generacion de texto.
-- Capacidad multilingue limitada al ingles.
+- Clasificación de texto multietiqueta en inglés con 13 emociones: anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none, anticipation, hope, other, pride.
+- Salida de una probabilidad independiente por etiqueta mediante sigmoide, permitiendo que varias emociones se activen simultáneamente.
+- Aplicación de umbrales ajustados por etiqueta para la decisión final, con fallback a la etiqueta más probable si ninguna supera su umbral.
+- Análisis de enunciados breves y descripciones de eventos con perspectiva del experimentador.
+- Integrable en `transformers` (`AutoModelForSequenceClassification` + `AutoTokenizer`) y compatible con text-embeddings-inference y endpoints.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Analisis de resenas de producto: clasificar resenas de comercio electronico en las 13 etiquetas para detectar no solo satisfaccion (joy, trust) sino tambien frustracion (anger), decepcion (sadness) o desconfianza, alimentando dashboards de voz del cliente.
-- Monitorizacion de redes sociales: procesar menciones de marca en ingles y agregar la distribucion emocional por periodo para detectar picos de anger o disgust tras un incidente.
-- Investigacion en psicologia y linguistica: anotar corpus de descripciones de eventos con emociones del experimentador, replicando el esquema x-enVENT sin anotacion manual.
-- Moderacion de comunidades: senalar contenido con alta probabilidad de shame_guilt, disgust o anger para revision humana prioritaria, usando los umbrales calibrados para reducir falsos positivos.
-- Analisis de encuestas abiertas: clasificar respuestas de texto libre en ingles y agrupar por perfil emocional (por ejemplo, hope y anticipation frente a fear y sadness) para segmentar poblaciones.
-- Enriquecimiento de datasets para entrenamiento: generar etiquetas emocionales debiles sobre grandes volumenes de texto en ingles para preentrenar o aumentar modelos mayores.
-- Sistemas de atencion al cliente: detectar emociones negativas en tickets en ingles y enrutar automaticamente a agentes especializados, con la ventaja de ser un modelo de 184 M de parametros desplegable en CPU.
+- Análisis de opiniones y reseñas: clasificar comentarios de usuarios en inglés para detectar emociones como frustración, satisfacción o culpa, útil en paneles de experiencia de cliente donde interesa ir más allá del sentimiento positivo/negativo.
+- Investigación en psicología computacional: etiquetar corpus de descripciones de eventos con emociones específicas del experimentador (esperanza, orgullo, culpa), replicando el esquema de anotación de x-enVENT.
+- Moderación de contenido sensible: detectar señales de shame_guilt, fear o sadness en textos de soporte o foros para derivar a revisión humana, usando la naturaleza multietiqueta para no perder matices.
+- Enriquecimiento de datasets: generar etiquetas emocionales auxiliares en pipelines de anotación previa a revisión manual, aprovechando que el modelo es pequeño (0,4 GB) y se puede ejecutar en CPU o GPU modesta.
+- Análisis de conversaciones de atención al cliente: procesar transcripciones en inglés por turnos para medir la evolución emocional y priorizar casos con alta carga de disgust o anger.
+- Investigación en narrativa y eventos: analizar textos donde el narrador es el experimentador de la emoción, por ejemplo diarios o testimonios, para estudiar patrones de valoración emocional.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Validation macro-F1 | 0.469 |
+| Macro-F1 (validación, x-enVENT experiencer) | 0,469 |
+| MMLU | no disponible |
+| HumanEval | no disponible |
+| GSM8K | no disponible |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento reportado es el macro-F1 de validacion de 0,469, que debe interpretarse con cautela dado el desbalance entre 13 etiquetas y la dificultad intrinseca de la tarea.
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 0,4 GB de pesos, mas activaciones; en la practica cabe en menos de 1 GB.
-- VRAM estimada en float32: aproximadamente 0,75 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en T4, L4, RTX 3060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU para lotes pequenos.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference (tag `text-embeddings-inference`), endpoints compatibles, exportacion a ONNX o cuantizacion dinamica para CPU.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano y arquitectura se espera un throughput alto en GPU (cientos de textos por segundo en lotes), pero no hay cifras publicadas.
+- VRAM estimada: en float16, aproximadamente 0,4 GB de pesos más overhead de activaciones; con batch pequeño cabe en menos de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también funciona en CPU para inferencia por lotes pequeños.
+- Cabe en GPU consumer: sí, en todas las GPU con al menos 2 GB de VRAM; incluso en CPU es viable.
+- Opciones de despliegue: `transformers` (PyTorch), text-embeddings-inference, endpoints de Hugging Face; no se documentan pesos GGUF para llama.cpp/Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera alta velocidad en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-full-x-envent-experiencer | 184 M | 512 | Clasificacion emocional multietiqueta (13 etiquetas) | CC BY 4.0 | Hugging Face |
-| j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 | Clasificacion emocional multietiqueta (7 etiquetas) | MIT | Hugging Face |
-| bhadresh-savani/bert-base-uncased-emotion | ~110 M | 512 | Clasificacion emocional multietiqueta (6 etiquetas) | Apache 2.0 | Hugging Face |
-| SamLowe/roberta-base-go_emotions | ~125 M | 512 | Clasificacion emocional multietiqueta (28 etiquetas GoEmotions) | MIT | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-full-x-envent-experiencer | 184 M | no disponible (ejemplo a 256 tokens) | Multietiqueta, 13 emociones, en | CC BY 4.0 | Hugging Face |
+| bamnlp (otras variantes emotionhub) | ~184 M | no disponible | Multietiqueta, esquemas de etiquetas variables | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184 M | 512 tokens (modelo base) | Clasificación general / NLU | MIT | Hugging Face |
 
-Las comparaciones de rendimiento entre estos modelos no estan disponibles en la informacion proporcionada. El modelo de BamNLP se distingue por el esquema x-enVENT (emociones del experimentador) y por publicar umbrales calibrados, mientras que los alternativos priorizan esquemas mas extendidos (GoEmotions, Ekman) y licencias mas permisivas.
+No se dispone en la información proporcionada de comparativas con otros clasificadores de emociones (por ejemplo, modelos basados en RoBERTa o GoEmotions) con métricas equiparables.
 
 ## Limitaciones y advertencias
 
-- Macro-F1 de validacion de 0,469: rendimiento moderado, insuficiente para decisiones automatizadas de alto impacto sin revision humana.
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre un corpus academico en ingles, puede reflejar sesgos de dominio y de anotadores.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de falsos positivos y negativos en la clasificacion, especialmente en textos ambiguos o ironicos.
-- Limitacion de idioma: solo ingles; su uso en castellano u otros idiomas no esta validado.
-- Limitacion de contexto: 512 tokens maximos; textos largos deben truncarse, lo que puede perder la senal emocional.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; es necesario citar los papers del corpus x-enVENT y del modelo base.
-- Modelo de investigacion con 7 descargas y 0 likes: sin validacion externa ni mantenimiento conocido; no se recomienda como dependencia critica de produccion sin evaluacion propia.
-- El umbral de `surprise` (0.15) es muy bajo en comparacion con el resto, lo que puede inflar predicciones de esa etiqueta; conviene recalibrar sobre el dominio objetivo.
-- No incluye tokenizador especifico distinto del de DeBERTa-v3; requiere `AutoTokenizer` con el repositorio correcto.
+- Rendimiento moderado: macro-F1 de 0,469 en validación indica que la detección de emociones individuales es imperfecta, especialmente en etiquetas poco frecuentes.
+- Sesgos del corpus: entrenado solo con x-enVENT (variante experiencer), por lo que puede generalizar mal a otros dominios, registros o géneros textuales.
+- Solo inglés: no soporta otros idiomas.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos en la clasificación; los umbrales ajustados son específicos del corpus y pueden no transferirse bien.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución; es necesario citar los papers del corpus de entrenamiento (x-enVENT, LREC 2022) y respetar la atribución.
+- Contexto limitado: el ejemplo de uso trunca a 256 tokens; textos más largos pueden perder información relevante.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso; su uso debe limitarse a clasificación.
+- Para producción, conviene validar los umbrales en el dominio objetivo y monitorizar la calibración de probabilidades.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-x-envent-experiencer
+- Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-x-envent-experiencer
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Proyecto emotionanalysis.de: https://www.emotionanalysis.de/
-- Paper del corpus x-enVENT: Troiano, Oberlander, Wegge, Klinger (2022), "x-enVENT: A Corpus of Event Descriptions with Experiencer-specific Emotion and Appraisal Annotations", LREC. No se dispone de URL directa en la informacion proporcionada.
-- Repositorio de BamNLP en Hugging Face: https://huggingface.co/bamnlp
+- Proyecto emotionanalysis.de (Universidad de Bamberg): https://www.emotionanalysis.de/
+- Dataset x-enVENT (formato unificado): https://www.emotionanalysis.de/datasets/#x-envent@experiencer
+- Paper x-enVENT: Troiano, Oberländer, Wegge, Klinger (2022), LREC: https://aclanthology.org/2022.lrec-1.146/

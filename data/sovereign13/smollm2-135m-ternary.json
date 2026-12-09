@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Sovereign13/SmolLM2-135M-Ternary",
+  "slug": "sovereign13-smollm2-135m-ternary",
+  "author": "Sovereign13",
+  "url": "https://huggingface.co/Sovereign13/SmolLM2-135M-Ternary",
+  "created_at": "2026-12-09T14:58:40.000Z",
+  "updated_at": "2026-12-09T14:59:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "llama",
+    "ternary",
+    "quantization",
+    "safetensors",
+    "text-generation",
+    "en",
+    "base_model:HuggingFaceTB/SmolLM2-135M",
+    "base_model:quantized:HuggingFaceTB/SmolLM2-135M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 80449054,
+  "storage_human": "80 MB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolLM2-135M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

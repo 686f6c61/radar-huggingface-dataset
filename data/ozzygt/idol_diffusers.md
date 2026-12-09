@@ -2,51 +2,57 @@
 
 ## Resumen
 
-Idol Diffusers es una conversión al ecosistema Diffusers del modelo `speridlabs/idol`, un sistema de generación de *Gaussian splats* 3D a partir de una única imagen. El repositorio, publicado por OzzyGT, no contiene código de inferencia propio: únicamente aloja los pesos y configuraciones del denoiser, el decodificador de octree, el decodificador gaussiano y sus dos codificadores de imagen (DINOv3 y el VAE de FLUX.2). La ejecución se realiza a través de los bloques modulares `OzzyGT/idol_custom_blocks`, que sí incluyen el código del pipeline.
+Idol Diffusers es una conversión al ecosistema Diffusers del modelo speridlabs/idol, un sistema de generación de 3D Gaussian splats a partir de una única imagen. Lo publica el usuario OzzyGT en Hugging Face y su función es transformar una imagen preparada (1024x1024, objeto recortado con margen y compuesto sobre fondo negro) en un conjunto de gaussianas 3D activadas (posiciones, colores, escalas, rotaciones y opacidades) junto con la cámara de entrada predicha. El repositorio contiene únicamente pesos y configuraciones: el denoiser, el decodificador de octree, el decodificador de gaussianas y sus dos codificadores de imagen (DINOv3 y el VAE de FLUX.2).
 
-El modelo resuelve la tarea de *image-to-3D*: dada una imagen RGB de 1024x1024 con el objeto recortado y compuesto sobre fondo negro, produce un conjunto de gaussianas 3D activadas (posiciones, colores, escalas, rotaciones y opacidades) junto con la cámara de entrada estimada. Esto permite renderizar el objeto desde nuevos puntos de vista y exportarlo a formato estándar `.ply` de 3DGS para visores convencionales.
+El modelo se apoya en tres componentes base: speridlabs/idol como modelo principal, facebook/dinov3-vith16plus-pretrain-lvd1689m como codificador de imagen y black-forest-labs/FLUX.2-klein-4B para el VAE. El total de parámetros en safetensors es de 370.550.677, con un repositorio de 4,5 GB. La relevancia actual radica en que permite generar representaciones 3D Gaussian splatting con un pipeline estándar de Diffusers (`ModularPipeline`), lo que facilita integrarlo en flujos de trabajo existentes sin depender de código propietario.
 
-Es relevante porque combina un codificador de imagen de última generación (DINOv3 ViT-H/16+) con un VAE de FLUX.2 y un pipeline de difusión modular, lo que facilita su integración en flujos de trabajo basados en Diffusers. El repositorio es muy reciente (noviembre de 2026), con cero descargas y cero likes en el momento de redactar esta ficha, y su licencia es compuesta (`idol-with-third-party-components`), lo que exige revisar el fichero NOTICE antes de cualquier uso comercial.
+La licencia es compuesta (`idol-with-third-party-components`): los pesos de Idol son Apache-2.0, el codificador DINOv3 tiene su propia licencia y el VAE de FLUX.2 es Apache-2.0 sin modificar. El modelo solo declara soporte para inglés y está pensado para investigación y experimentación con reconstrucción 3D monocular.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusion modular para image-to-3D (denoiser + decodificador de octree + decodificador gaussiano), con codificadores DINOv3 ViT-H/16+ y VAE de FLUX.2 |
-| Parametros totales | 370.550.677 (segun safetensors del repo) |
+| Arquitectura | Pipeline modular de difusion para image-to-3D: denoiser, decodificador de octree, decodificador de gaussianas, codificador DINOv3 y VAE de FLUX.2 |
+| Parametros totales | 370.550.677 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de imagen a 3D) |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; el ejemplo usa `torch.bfloat16`) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | bfloat16 (pesos del codificador DINOv3 almacenados en bfloat16); otras cuantizaciones no disponibles |
 | Idiomas soportados | en |
-| Licencia | idol-with-third-party-components (pesos Idol Apache-2.0; DINOv3 License; VAE FLUX.2 Apache-2.0) |
-| Formato de pesos | safetensors (via diffusers / ModularPipeline) |
+| Licencia | idol-with-third-party-components (Idol: Apache-2.0; DINOv3: licencia DINOv3; FLUX.2 VAE: Apache-2.0) |
+| Formato de pesos | safetensors, diffusers |
+| Tamano del repo | 4,5 GB |
+| Pipeline | image-to-3d |
+| Libreria | diffusers (>= 0.42.1), transformers (5.14.1), accelerate (>= 1.14) |
+| Salida | Gaussianas 3D activadas (posiciones, colores, escalas, rotaciones, opacidades) y camara de entrada predicha |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de difusión aplicado a la generación de *Gaussian splats*. El pipeline encadena un denoiser que opera sobre latentes, un decodificador de octree que estructura la representación espacial y un decodificador gaussiano que produce los parámetros finales de cada gaussiana (posición, color, escala, rotación y opacidad). La imagen de entrada se codifica con DINOv3 ViT-H/16+ (variante `facebook/dinov3-vith16plus-pretrain-lvd1689m`, almacenada en bfloat16) y con el VAE de FLUX.2 (`black-forest-labs/FLUX.2-klein-4B`, sin modificar). El ejemplo de la model card genera 262.144 gaussianas en 50 pasos de muestreo con semilla 42.
+El modelo es un pipeline modular de difusión para generación de 3D Gaussian splats a partir de una sola imagen. La arquitectura combina un denoiser de difusión, un decodificador de octree que estructura el espacio 3D de forma jerárquica, un decodificador de gaussianas que produce los parámetros finales de cada splat y dos codificadores de imagen: DINOv3 (ViT-H/16+) para extraer características visuales y el VAE de FLUX.2 para la codificación latente. El pipeline se ejecuta mediante `ModularPipeline` de Diffusers con los bloques personalizados de `OzzyGT/idol_custom_blocks`, que incluyen el código del modelo y cargan los pesos desde este repositorio.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card remite a la ficha original de `speridlabs/idol` para esos detalles. La innovación técnica destacable es la conversión a *Modular Diffusers* (`diffusers==0.42.1`), que permite cargar el pipeline con `ModularPipeline.from_pretrained` y `trust_remote_code=True`, y la separación limpia entre pesos (este repo) y código (repo de bloques). El modelo base declarado incluye `speridlabs/idol`, `facebook/dinov3-vith16plus-pretrain-lvd1689m` y `black-forest-labs/FLUX.2-klein-4B`.
+No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens o imágenes utilizadas, ni sobre si hubo fases de RLHF o DPO (no aplicables en un modelo de generación 3D). La model card remite a la model card original de speridlabs/idol y al repositorio Idol SDK para los detalles de entrenamiento. La innovación técnica destacable es la integración de un pipeline de difusión modular con decodificación jerárquica por octree para producir directamente gaussianas 3D renderizables, y la exposición del resultado como tensores de gaussianas más la cámara predicha en lugar de un archivo cerrado.
 
 ## Capacidades
 
-- Generación de *Gaussian splats* 3D a partir de una única imagen RGB de 1024x1024.
-- Predicción de la cámara de entrada junto con las gaussianas (`camera_latents`).
-- Salida de gaussianas activadas: posiciones, colores, escalas, rotaciones y opacidades.
-- Exportación a formato estándar 3DGS `.ply` mediante la receta de diffusers-recipes.
-- Renderizado en visores de Gaussian splatting convencionales (el vídeo de ejemplo muestra un turntable).
-- Integración con el ecosistema Diffusers mediante `ModularPipeline` y bloques modulares.
-- Soporte de `trust_remote_code=True` para cargar el código de los bloques.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni thinking mode.
+- Generación de 3D Gaussian splats a partir de una única imagen de entrada (image-to-3D).
+- Predicción de la cámara de entrada junto con las gaussianas.
+- Salida de gaussianas activadas con posiciones, colores, escalas, rotaciones y opacidades.
+- Conversión a archivo `.ply` estándar de 3DGS mediante la receta de diffusers-recipes, compatible con visores de Gaussian splatting.
+- Uso de DINOv3 como codificador de imagen para extraer características visuales robustas.
+- Uso del VAE de FLUX.2 para codificación latente de la imagen de entrada.
+- Ejecución en bfloat16 sobre GPU CUDA mediante `ModularPipeline`.
+- Soporte de semilla manual para reproducibilidad (por ejemplo, seed 42).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo generativo de imagen a 3D, no un modelo de lenguaje.
+- Capacidades multilingües: no aplica; solo declara inglés.
 
 ## Casos de uso
 
-- **Reconstrucción 3D de productos para e-commerce**: a partir de una foto de catálogo recortada sobre fondo negro se genera un splat 3D que permite al cliente rotar el producto en un visor web, sin necesidad de escaneo multi-vista.
-- **Prototipado rápido de assets para videojuegos**: conversión de concept art o ilustraciones a representaciones 3D gaussianas para previsualizar volumetría antes de modelar la malla definitiva.
-- **Generación de contenido para realidad aumentada**: creación de splats 3D de objetos físicos a partir de una sola foto para superponerlos en escenas AR mediante visores 3DGS.
-- **Catalogación y digitalización de patrimonio**: captura de piezas museísticas con una única imagen preparada y exportación a `.ply` para archivo y visualización interactiva.
-- **Pipelines de investigación en visión 3D**: uso del pipeline modular dentro de Diffusers para experimentar con variantes del denoiser o del decodificador gaussiano sin reescribir la infraestructura.
-- **Generación de datasets sintéticos 3D**: producción automatizada de splats a partir de imágenes 2D etiquetadas para entrenar otros modelos de reconstrucción o de *novel view synthesis*.
-- **Previsualización en herramientas de diseño**: integración del pipeline en un editor que permita al diseñador ver su ilustración en 3D con un solo clic, usando la salida de gaussianas y la cámara estimada.
+- Reconstrucción 3D monocular para prototipado: a partir de una foto de un objeto recortado sobre fondo negro se obtiene un conjunto de gaussianas renderizable en un visor 3DGS, útil para validar ideas de producto antes de modelar en CAD.
+- Generación de assets para videojuegos y realidad aumentada: el pipeline produce gaussianas que pueden exportarse a `.ply` y cargarse en motores o visores compatibles con Gaussian splatting, acelerando la creación de props 3D.
+- Captura de objetos para catálogos de e-commerce: con una sola imagen preparada (1024x1024, objeto recortado con margen) se genera una representación 3D navegable que puede mostrarse en fichas de producto.
+- Investigación en visión 3D: el modelo expone gaussianas y cámara predicha como tensores, lo que permite analizar la calidad de la reconstrucción, comparar decodificadores de octree y estudiar la calibración de cámara en pipelines de difusión.
+- Integración en flujos de Diffusers existentes: al usar `ModularPipeline`, se puede encadenar con otros bloques de Diffusers para experimentar con preprocesado, postprocesado o renderizado dentro del mismo ecosistema.
+- Docencia y demostraciones de Gaussian splatting: el ejemplo reproducible con seed 42 y 50 pasos (262.144 gaussianas) sirve para ilustrar el funcionamiento de la difusión aplicada a 3D en cursos y talleres.
+- Generación de contenido para animación turntable: el resultado se puede renderizar en una vuelta de 360 grados, como muestra el vídeo de la model card, para presentaciones o material promocional.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +60,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el ejemplo oficial usa `pipe.to("cuda")` con `dtype=torch.bfloat16`. El tamaño del repo es de 4,5 GB, lo que da una cota inferior orientativa para cargar los pesos en bfloat16.
-- GPU recomendadas: no especificadas por el autor. Por el uso de bfloat16 y DINOv3 ViT-H/16+, se requiere una GPU con soporte de bfloat16 (Ampere o posterior).
-- ¿Cabe en GPU de consumo? No confirmado por el autor; el tamaño de pesos (4,5 GB) sugiere que podría caber en GPUs de consumo con suficiente VRAM, pero no hay dato oficial.
-- Opciones de despliegue: `diffusers==0.42.1` con `ModularPipeline`, `transformers==5.14.1`, `accelerate>=1.14`, `safetensors>=0.8`, `numpy` y `pillow`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia y throughput: no disponibles. El ejemplo de referencia usa 50 pasos de muestreo y 262.144 gaussianas, pero no se indica el tiempo de ejecución.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 4,5 GB y el pipeline se ejecuta en bfloat16, por lo que se requiere una GPU con memoria suficiente para cargar todos los componentes (denoiser, decodificadores, DINOv3 y VAE de FLUX.2). Como referencia orientativa, se recomienda un mínimo de 16 GB de VRAM, aunque el dato exacto no está publicado.
+- GPU recomendadas: no disponible. Por el tamaño y el uso de bfloat16, se espera que funcione en GPUs de gama alta tipo A100, H100 o RTX 4090, pero el autor no especifica modelos concretos.
+- ¿Cabe en GPU de consumo? No confirmado. El tamaño del repo (4,5 GB) sugiere que podría caber en GPUs de consumo con 16 GB o más, pero no hay confirmación oficial.
+- Opciones de despliegue: Diffusers con `ModularPipeline` y los bloques `OzzyGT/idol_custom_blocks` (con `trust_remote_code=True`); exportación a `.ply` mediante la receta de diffusers-recipes. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible. La model card indica 50 pasos y 262.144 gaussianas para el ejemplo, pero no publica tiempos de ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OzzyGT/idol_diffusers | 370,5 M | no aplica | image-to-3D (Gaussian splatting) | idol-with-third-party-components | Hugging Face, diffusers |
-| speridlabs/idol | no disponible | no aplica | image-to-3D (Gaussian splatting) | Apache-2.0 (pesos) | Hugging Face |
-| FLUX.2-klein-4B (VAE reutilizado) | no disponible | no aplica | generacion de imagen | Apache-2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada. La comparativa se limita a los modelos referenciados en la propia model card.
+No disponible. La información proporcionada no incluye datos de benchmarks ni comparativas con otros modelos de image-to-3D o de generación de Gaussian splats, por lo que no es posible establecer una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Requiere una imagen de entrada preparada: 1024x1024, objeto recortado con margen y compuesto sobre fondo negro. La calidad del resultado depende de este preprocesado.
-- El pipeline devuelve gaussianas activadas y la cámara estimada, no un fichero `.ply`; la exportación requiere la receta externa de diffusers-recipes.
-- Uso de `trust_remote_code=True`: ejecuta código Python descargado del Hub (repo de bloques). Solo debe usarse con repositorios de confianza y revisando el código.
-- Licencia compuesta (`idol-with-third-party-components`): los pesos Idol son Apache-2.0, pero el codificador DINOv3 tiene su propia licencia (DINOv3 License) y el VAE de FLUX.2 es Apache-2.0. Es obligatorio revisar el fichero NOTICE antes de uso comercial.
-- Idioma declarado: únicamente inglés (`en`); no se documentan capacidades multilingües.
-- Riesgo de alucinación geométrica: como modelo generativo, puede producir splats con geometría plausible pero incorrecta respecto al objeto real.
-- Sesgos: no documentados por el autor; al entrenarse sobre un dataset no especificado, puede heredar sesgos de las imágenes de entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha: no hay validación comunitaria ni casos de producción reportados.
-- No se documentan limitaciones de contexto ni de idioma más allá de las indicadas, al no ser un modelo de lenguaje.
+- Requiere una imagen preparada específicamente: 1024x1024, objeto recortado con margen y compuesto sobre fondo negro. Imágenes sin este preprocesado pueden degradar la calidad del resultado.
+- El pipeline devuelve tensores de gaussianas y cámara, no un archivo listo para usar; para obtener un `.ply` hay que aplicar la receta externa de diffusers-recipes.
+- Uso de `trust_remote_code=True`: ejecuta código Python descargado del Hub (los bloques de `OzzyGT/idol_custom_blocks`). Solo debe usarse con repositorios de confianza y revisando el código antes.
+- Licencia compuesta: los pesos de Idol son Apache-2.0, pero el codificador DINOv3 tiene su propia licencia y el VAE de FLUX.2 es Apache-2.0. Es necesario revisar el archivo NOTICE antes de un uso comercial.
+- Solo declara soporte para inglés en los metadatos; no hay información sobre sesgos lingüísticos o culturales.
+- Riesgo de alucinación geométrica: como modelo generativo, puede producir geometrías plausibles pero incorrectas en objetos con oclusiones, superficies reflectantes o estructuras finas.
+- Sin datos publicados de benchmarks, latencia ni VRAM mínima, lo que dificulta evaluar su idoneidad en producción.
+- El modelo está pensado para investigación y experimentación; no se documentan garantías de robustez en entornos de producción.
+- Dependencia de versiones concretas de librerías (diffusers 0.42.1, transformers 5.14.1, accelerate >= 1.14), lo que puede complicar la integración en stacks existentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OzzyGT/idol_diffusers
+- Modelo en Hugging Face: https://huggingface.co/OzzyGT/idol_diffusers
 - Modelo original: https://huggingface.co/speridlabs/idol
-- Bloques modulares: https://huggingface.co/OzzyGT/idol_custom_blocks
-- SDK de Idol: https://github.com/speridlabs/idol-sdk
-- Receta diffusers-recipes: https://github.com/asomoza/diffusers-recipes/blob/main/models/idol/scripts/base_example.py
+- Repositorio Idol SDK: https://github.com/speridlabs/idol-sdk
+- Bloques personalizados de Diffusers: https://huggingface.co/OzzyGT/idol_custom_blocks
+- Receta para exportar a `.ply`: https://github.com/asomoza/diffusers-recipes/blob/main/models/idol/scripts/base_example.py
 - Codificador DINOv3: https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m
-- VAE FLUX.2: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Fichero NOTICE: https://huggingface.co/OzzyGT/idol_diffusers/blob/main/NOTICE
-- Ejemplos (imagen de entrada y vídeo): https://huggingface.co/datasets/OzzyGT/diffusers-examples
+- VAE de FLUX.2: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Licencia: https://huggingface.co/OzzyGT/idol_diffusers/blob/main/LICENSE
+- Aviso de licencias de terceros: https://huggingface.co/OzzyGT/idol_diffusers/blob/main/NOTICE
+- Licencia DINOv3: https://huggingface.co/OzzyGT/idol_diffusers/blob/main/LICENSE_DINOv3

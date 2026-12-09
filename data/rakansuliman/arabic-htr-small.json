@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "rakansuliman/arabic-htr-small",
+  "slug": "rakansuliman-arabic-htr-small",
+  "author": "rakansuliman",
+  "url": "https://huggingface.co/rakansuliman/arabic-htr-small",
+  "created_at": "2026-12-09T19:59:37.000Z",
+  "updated_at": "2026-12-09T20:02:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "handwritten-text-recognition",
+    "ocr",
+    "ctc",
+    "arabic-manuscripts",
+    "ar",
+    "dataset:TheSeniorTeam/Arabic_Manuscript_Collection_Dataset",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20342025,
+  "parameters_human": "20.3M",
+  "storage_bytes": 81380124,
+  "storage_human": "81 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

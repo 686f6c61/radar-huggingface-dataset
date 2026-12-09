@@ -48,31 +48,5 @@
   "renamed_to": "ya9919/YN-4b-lora-50k",
   "renamed_at": "2026-11-23T13:31:23.870Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "BandLab - Make Music Online",
-      "url": "https://www.bandlab.com/",
-      "snippet": "The cloud platform where musicians and fans create music, collaborate, and engage with each other across the globe"
-    },
-    {
-      "title": "BandLab for Education | FREE Award-Winning Education Platform",
-      "url": "https://edu.bandlab.com/",
-      "snippet": "Our award-winning platform empowers schools, institutions, teachers and students with essential workflow, classroom and …"
-    },
-    {
-      "title": "BandLab chat: Better, faster communication with friends and bandmates",
-      "url": "https://blog.bandlab.com/bandlab-chat-better-faster-communication-with-friends-and-bandmates/",
-      "snippet": "Nov 16, 2015 · So now, with BandLab chat, users can communicate—on BandLab itself—with anyone. You can discuss anything; …"
-    },
-    {
-      "title": "BandLab | Log in",
-      "url": "https://www.bandlab.com/login",
-      "snippet": "We use cookies and other tracking technologies to improve your browsing experience on our website for the following purposes: …"
-    },
-    {
-      "title": "How to make electronic dance music in minutes - BandLab Blog",
-      "url": "https://blog.bandlab.com/how-to-make-electronic-dance-music-in-minutes/",
-      "snippet": "Aug 22, 2018 · Learn How to Recreate that Alan Walker drop on BandLab The Looper If you have little or zero knowledge of how …"
-    }
-  ]
+  "sources": []
 }

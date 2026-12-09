@@ -59,31 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "hkust-aaron/EdgeRock-4B-FP8 · Hugging Face",
-      "url": "https://huggingface.co/hkust-aaron/EdgeRock-4B-FP8",
-      "snippet": "hkust-aaron / EdgeRock-4B-FP8 Like 0 Text Generation Transformers Safetensors edgerock quantized fp8 custom_code conversational arxiv:2610.10118 License:edgerock-model-license-1. Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "GitHub - rockmatrix-ai/EdgeRock: EdgeRock: Strong Reasoning at Constant ...",
-      "url": "https://github.com/rockmatrix-ai/EdgeRock/tree/main",
-      "snippet": "EdgeRock brings strong reasoning to a fixed history budget. EdgeRock-4B, our first open-source release, supports text and image reasoning. Its constant-size history leaves more GPU memory available for sustained reasoning and concurrent serving. More model sizes are in preparation."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=edgerock",
-      "snippet": "Models 4 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: edgerock Clear all"
-    },
-    {
-      "title": "EdgeRock-4B — Models | Rock Matrix",
-      "url": "https://rockmatrix.ai/models/",
-      "snippet": "Explore EdgeRock-4B: an open text-and-vision World-State model. Review reported capabilities, fixed history architecture and deployment downloads."
-    },
-    {
-      "title": "HKUST Generative AI API Service - Supported AI Models",
-      "url": "https://itso.hkust.edu.hk/services/general-it-services/generative-ai-tools/hkust-genai-api-service/supported-models",
-      "snippet": "HKUST Generative AI API Service - Supported AI Models Below is a list of the Generative AI models currently accessible through our API service. Please note that models are deployed and retired on a regular basis."
-    }
-  ]
+  "sources": []
 }

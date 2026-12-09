@@ -2,88 +2,113 @@
 
 ## Resumen
 
-MedGate-9B es un adaptador LoRA publicado en Hugging Face por el usuario salihfurkaan sobre el modelo base `unsloth/Qwen3.5-9B`. Se distribuye como un repositorio PEFT de aproximadamente 0,4 GB, lo que corresponde al peso de los adaptadores y no al del modelo completo. El nombre sugiere un ajuste orientado al dominio medico ("MedGate"), pero la model card no documenta el corpus de entrenamiento, el objetivo del ajuste ni los datos utilizados.
+MedGate-9B es un adaptador PEFT (QLoRA) sobre el modelo base `unsloth/Qwen3.5-9B`, desarrollado por el autor salihfurkaan, orientado a la toma de decisiones clínicas y a la abstención selectiva. Su propuesta no es la generación de texto libre, sino actuar como una "puerta de decisión" de tipo System 1: en un único pase forward y sin generar tokens de salida, evalúa hipótesis diagnósticas, verifica afirmaciones biomédicas y determina si la evidencia disponible es suficiente o si el caso debe escalarse a revisión humana.
 
-La relevancia de esta ficha es limitada y fundamentalmente practica: se trata de un adaptador sin descargas ni interacciones en el momento de la consulta, con una model card generada a partir de la plantilla por defecto de Hugging Face y sin secciones completadas. No hay informacion publicada sobre licencia, idiomas, evaluacion ni procedimiento de entrenamiento. Cualquier uso en produccion exige auditoria previa por parte del equipo que lo adopte.
+El modelo se construye sobre la arquitectura `FastDecisionModel` de Unsloth, con primitivas de decisión (`choice`, `noul`, `score`) y una cabeza de decisión calibrada por temperatura. Se entrena con QLoRA de rango 16 sobre una mezcla de viñetas clínicas con abstención, verificación de afirmaciones de abstracts biomédicos (SciFact) y preguntas de exámenes médicos (MedMCQA), con una estricta separación out-of-distribution respecto a PubMedQA y MedQA-USMLE.
 
-Tecnicamente hereda del modelo base Qwen3.5-9B la arquitectura, la longitud de contexto y las capacidades multilingues, pero estos datos no se confirman en la informacion disponible y deben verificarse contra la ficha del modelo base antes de cualquier despliegue.
+Su relevancia actual radica en el enfoque de calibración y abstención: en lugar de maximizar la cobertura, prioriza señalar la incertidumbre. Declara un ECE de 0,0216 en su corpus in-domain y de 0,0918 en PubMedQA zero-shot, además de una mejora de +1,89 puntos en MedQA-USMLE al escalar de la variante 4B a la 9B. Es un modelo en inglés, con licencia Apache 2.0 y muy pocas descargas (25 en el momento de la consulta), lo que lo sitúa como un artefacto de investigación más que como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre `unsloth/Qwen3.5-9B`; la arquitectura efectiva es la del modelo base) |
-| Parametros totales | no disponible (el adaptador ocupa ~0,4 GB; el modelo base se denomina "9B") |
-| Parametros activos | no aplica (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA); requiere cargar el modelo base por separado |
+| Arquitectura | Transformer decoder-only (Qwen3.5-9B) con adaptador PEFT QLoRA y cabeza de decisión estilo `FastDecisionModel` (no autoregresiva, System 1) |
+| Parametros totales | 9B en el modelo base; el adaptador LoRA se distribuye como pesos PEFT (repo de 0,9 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso fija `max_seq_length=2048`) |
+| Tipos de cuantizacion | El adaptador se publica en safetensors; el ejemplo de la model card carga en 4 bits (`load_in_4bit=True`). No se enumeran otros formatos |
+| Idiomas soportados | ingles (`en` en los metadatos de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); no se publican GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un adaptador PEFT de tipo LoRA, entrenado presumiblemente con Unsloth (la etiqueta `unsloth` y el prefijo del modelo base lo indican) sobre `unsloth/Qwen3.5-9B`. El repositorio incluye la version de PEFT 0.21.2 como referencia de framework. No se especifica el rango del adaptador, los modulos objetivo, el alpha, el dropout ni la precision de entrenamiento.
+El modelo parte de `unsloth/Qwen3.5-9B`, un transformer decoder-only, y le superpone un adaptador QLoRA con `r=16` y `lora_alpha=16` entrenado en dos épocas de convergencia progresiva. La innovación principal no está en el backbone sino en la formulación de la tarea: en lugar de decodificar texto, el modelo puntúa directamente un conjunto cerrado de decisiones mediante primitivas `choice`, `noul` y `score`, de modo que la inferencia produce cero tokens de salida (`total_output_tokens = 0`). El layout de entrada es "contexto primero, pregunta al final" (abstract o viñeta clínica seguida de la pregunta), de forma que la atención causal procesa toda la evidencia antes de puntuar los tokens de decisión finales. La cabeza de decisión se calibra por temperatura.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre ninguna innovacion tecnica adicional. La unica referencia bibliografica de la model card es el articulo de Lacoste et al. (2019) sobre el calculo de emisiones, incluido en la plantilla por defecto y no relacionado con el entrenamiento del modelo. Tampoco se documentan los hiperparametros ni el hardware utilizado.
+El entrenamiento combina tres fuentes: el corpus propio `salihfurkaan/meddecision-clinical-case-corpus` (selección diagnóstica, urgencia de triaje, suficiencia de evidencia y gating de revisión humana), `allenai/scifact` (verificación de afirmaciones con etiquetas SUPPORT, CONTRADICT, NOINFO sobre abstracts reales) y `openlifescienceai/medmcqa` (recall biomédico multi-especialidad en 21 asignaturas). El autor declara deduplicación MD5 de todas las preguntas de entrenamiento contra los conjuntos de test, y que no se usaron filas de PubMedQA ni de MedQA-USMLE en entrenamiento, validación ni calibración de temperatura. No se especifica el número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3.5-9B (no verificada en la informacion disponible).
-- Razonamiento y codigo: no confirmado para este adaptador; depende del modelo base.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Orientacion declarada al dominio medico por el nombre del modelo: no documentada ni verificable con la informacion proporcionada.
+- Clasificación y selección de decisiones clínicas tipadas (diagnóstico, urgencia de triaje) sobre viñetas.
+- Abstención selectiva: emite una señal de suficiencia de evidencia (`evidence_sufficient`) y de escalado a revisión humana (`needs_human_review`).
+- Verificación de afirmaciones biomédicas con tres estados (SUPPORT, CONTRADICT, NOINFO) sobre abstracts científicos.
+- Respuesta a preguntas de opción múltiple de tipo examen médico (MedQA-USMLE de 4 opciones, MedMCQA).
+- Puntuación calibrada de confianza por decisión, apta para umbrales operativos.
+- Inferencia de un solo pase sin generación de tokens, lo que reduce latencia frente a esquemas autoregresivos.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Capacidad multilingüe no documentada; los metadatos solo declaran inglés.
 
 ## Casos de uso
 
-- Experimentacion en dominio medico con modelos de 9B: el adaptador puede cargarse sobre Qwen3.5-9B para comparar respuestas con y sin ajuste en tareas de preguntas y respuestas clinicas, siempre que se valide primero la calidad del ajuste con un conjunto de evaluacion propio.
-- Prototipado de asistentes de triaje o documentacion clinica: util como punto de partida en entornos de investigacion, nunca como sustituto de criterio medico ni en produccion sin validacion clinica y auditoria de sesgos.
-- Investigacion sobre ajuste fino con LoRA: el repositorio sirve como ejemplo de adaptador entrenado con Unsloth y PEFT, util para reproducir pipelines de entrenamiento y medir el impacto del adaptador frente al modelo base.
-- Despliegue en infraestructura propia con vLLM o TGI: al requerir el modelo base completo, el consumo de VRAM lo determina Qwen3.5-9B, no el adaptador; el adaptador anade una sobrecarga minima en memoria.
-- Evaluacion comparativa de adaptadores de dominio: permite contrastar el comportamiento de un ajuste LoRA frente a otros adaptadores sobre el mismo modelo base en tareas de comprension lectora biomedica.
-- Filtrado y clasificacion de texto clinico en pipelines internos: solo tras validar la tasa de falsos positivos y negativos con datos representativos, dado que no hay benchmarks publicados.
+- Triaje de urgencias asistido: el modelo puntúa la urgencia de una viñeta clínica y activa `needs_human_review` en los casos límite, de modo que el personal solo revisa la fracción incierta en lugar de todas las entradas.
+- Segunda lectura de hipótesis diagnósticas: dado un caso con varias hipótesis candidatas, el modelo las puntúa en un solo pase y devuelve la más probable junto con una confianza calibrada que puede umbralizarse.
+- Verificación de afirmaciones en revisión de literatura: integrado en un pipeline que extrae afirmaciones de manuscritos y las contrasta contra abstracts, devolviendo SUPPORT, CONTRADICT o NOINFO para priorizar la revisión manual.
+- Filtrado previo en sistemas de question answering clínico: actúa como gatekeeper que descarta o deriva consultas con evidencia insuficiente antes de invocar un modelo generativo grande (System 2), ahorrando coste y reduciendo respuestas no fundamentadas.
+- Evaluación de calidad de respuestas de otros modelos: la cabeza de decisión y su calibración permiten puntuar si una respuesta candidata está respaldada por el contexto, útil en pipelines de validación automática.
+- Soporte a la formación médica: generación de ítems de práctica y comprobación de respuestas de opción múltiple con señal de confianza, útil para detectar preguntas ambiguas en bancos de examen.
+- Enrutado de casos en seguros o telemedicina: clasificación de casos entrantes por especialidad y urgencia, con abstención explícita cuando la información es incompleta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente).
+
+| Benchmark | Regimen | MedGate-4B | MedGate-9B |
+|---|---|---|---|
+| meddecision-clinical-case-corpus (n=984) | In-domain test | 93,89 % (ECE 0,0098) | 93,46 % (exact match de registro 89,02 %; ECE 0,0216) |
+| MedQA-USMLE 4 opciones (n=1.273) | Zero-shot OOD | 69,91 % | 71,80 % (+1,89) |
+| PubMedQA test oficial (n=500) | Zero-shot OOD | 75,20 % (Macro-F1 55,29 %) | 72,80 % (Macro-F1 57,93 %; ECE 0,0918) |
+
+Desglose por clase en PubMedQA zero-shot (n=500):
+
+| Clase | Precision | Recall | F1 | Soporte |
+|---|---|---|---|---|
+| yes | 0,765 | 0,873 | 0,816 | 276 |
+| no | 0,851 | 0,675 | 0,752 | 169 |
+| maybe | 0,176 | 0,164 | 0,170 | 55 |
+| Macro avg | 0,597 | 0,570 | 0,579 | 500 |
+| Weighted avg / accuracy | 0,729 | 0,728 | 0,723 | 500 |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: determinada por el modelo base Qwen3.5-9B, no por el adaptador. En fp16, un modelo de 9B requiere aproximadamente 18 GB de VRAM solo para pesos; en cuantizacion de 8 bits, en torno a 9-10 GB; en 4 bits, alrededor de 5-6 GB. Estas cifras son estimaciones genericas para un modelo denso de 9B y no estan confirmadas para este modelo base concreto.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 con contexto largo; RTX 4090 (24 GB) para fp16 en contextos moderados; RTX 3090 o RTX 4080 para cuantizacion de 8 bits.
-- Cabe en GPU de consumo: si, con cuantizacion de 4 u 8 bits en tarjetas de 8-24 GB, siempre que el modelo base lo soporte.
-- Opciones de despliegue: vLLM, TGI y transformers con PEFT para cargar el adaptador; llama.cpp y Ollama solo si existe una conversion GGUF del modelo base y del adaptador fusionado, lo cual no se documenta.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador LoRA ocupa 0,9 GB en safetensors, pero la inferencia requiere cargar el modelo base Qwen3.5-9B completo.
+- En 4 bits (configuración del ejemplo de la model card), el peso del base ronda los 5-6 GB, por lo que cabe en GPUs de consumo con 8-12 GB de VRAM, como RTX 3060 de 12 GB, RTX 4070 o RTX 4060 Ti de 16 GB.
+- En 8 bits se necesitan aproximadamente 10-11 GB; en bf16, alrededor de 18 GB, lo que exige RTX 4090 (24 GB), L40S, A100 o H100.
+- El ejemplo de la model card fija `max_seq_length=2048`; no se documenta el contexto máximo real soportado.
+- Despliegue: la model card usa la API `FastDecisionModel` de Unsloth. No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, y al ser un adaptador PEFT con cabeza de decisión no es directamente compatible con servidores de texto estándar.
+- Latencia y throughput: no disponibles. Al no generar tokens de salida, la latencia por petición equivale a un único pase forward, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedGate-9B (este) | no disponible (~9B base) | no disponible | no disponible | Adaptador LoRA en HF, 0 descargas | Model card sin completar |
-| Qwen3.5-9B (base) | ~9B | no disponible en esta ficha | no disponible en esta ficha | Modelo base en HF | Referencia obligatoria para cualquier uso |
-| Alternativas medicas de 9B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables para comparar |
+| MedGate-9B | 9B (adaptador PEFT) | no disponible | MedQA-USMLE 71,80 % zero-shot; PubMedQA 72,80 % | Apache 2.0 | Hugging Face (25 descargas) |
+| MedGate-4B (mismo autor) | 4B (adaptador PEFT) | no disponible | MedQA-USMLE 69,91 %; PubMedQA 75,20 %; ECE in-domain 0,0098 | no disponible en la informacion proporcionada | Hugging Face |
+| Modelos de QA biomédica generativos de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas de la misma categoria.
+La comparativa con alternativas de terceros no está disponible en la informacion proporcionada; la única referencia directa es la variante 4B del mismo autor, que obtiene mejor accuracy en PubMedQA pero peor calibración y peor generalización en MedQA-USMLE.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, evaluacion, sesgos ni uso previsto.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o verificar la licencia del modelo base Qwen3.5-9B antes de cualquier despliegue.
-- Riesgo de alucinacion: inherente a los modelos generativos y especialmente critico en dominio medico, donde una respuesta incorrecta puede causar dano; no hay evaluacion publicada que acote este riesgo.
-- Sin benchmarks ni validacion clinica: no existen metricas que respalden la calidad del ajuste ni su seguridad.
-- Idiomas no declarados: no se puede garantizar un rendimiento adecuado en castellano.
-- Repositorio sin descargas ni interacciones: no hay evidencia de uso comunitario ni de replicacion independiente.
-- El adaptador requiere el modelo base completo para funcionar: el tamano de 0,4 GB no refleja los requisitos reales de despliegue.
-- Uso en produccion: desaconsejado sin una auditoria previa del dataset de entrenamiento, evaluacion en el dominio objetivo y revision por parte de profesionales sanitarios.
+- Modelo de investigación con 25 descargas y 0 likes: no hay validación independiente de los resultados declarados; todas las métricas están marcadas como no verificadas.
+- Calibración degradada fuera de dominio: el ECE sube de 0,0216 in-domain a 0,0918 en PubMedQA, de modo que los umbrales de confianza deben recalibrarse por despliegue.
+- Clase minoritaria débil: `maybe` en PubMedQA obtiene F1 0,170, insuficiente para decisiones automatizadas sobre casos inconclusos.
+- Solo inglés; no se documenta soporte multilingüe, lo que limita su uso en entornos clínicos en castellano.
+- Riesgo de alucinación estructural: al puntuar decisiones sobre un conjunto cerrado, un contexto mal formateado o fuera de distribución puede producir una elección con alta confianza aparente; el orden contexto-primero, pregunta-al final es obligatorio.
+- No es un dispositivo médico ni sustituye el juicio clínico; cualquier uso en entorno sanitario requiere validación regulatoria y supervisión humana.
+- Licencia Apache 2.0 permite uso comercial, pero no se especifican términos adicionales sobre datos clínicos ni responsabilidad.
+- Dependencia de la API propietaria `FastDecisionModel` de Unsloth: no hay rutas de despliegue estándar documentadas (vLLM, TGI, llama.cpp), lo que complica la integración en producción.
+- No se documentan sesgos demográficos ni evaluación de subgrupos; la composición del corpus de entrenamiento no está detallada más allá de las tres fuentes citadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/salihfurkaan/MedGate-9B
+- Variante 4B: https://huggingface.co/salihfurkaan/MedGate-4B
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-9B
-- PEFT: https://github.com/huggingface/peft
-- Unsloth: https://github.com/unslothai/unsloth
-- Articulo citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact
+- Dataset de casos clínicos: https://huggingface.co/datasets/salihfurkaan/meddecision-clinical-case-corpus
+- SciFact: https://huggingface.co/datasets/allenai/scifact
+- MedMCQA: https://huggingface.co/datasets/openlifescienceai/medmcqa
+- PubMedQA: https://huggingface.co/datasets/qiaojin/PubMedQA
+- MedQA-USMLE 4 opciones: https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options
+- Unsloth: https://huggingface.co/unsloth

@@ -2,92 +2,88 @@
 
 ## Resumen
 
-AtoMinima2 es un artefacto de juguete publicado por el usuario arthurblg1802 en Hugging Face. Se presenta explícitamente como un modelo de lenguaje a nivel de carácter con tan solo 2 parámetros, descrito por su propio autor como "toy artifact, not a usable model" (artefacto de juguete, no un modelo utilizable). No resuelve ningún problema práctico de generación de lenguaje: su interés es exclusivamente didáctico o de coleccionismo dentro del ecosistema de modelos.
+AtoMinima2 es un artefacto experimental publicado por el usuario arthurblg1802 en Hugging Face. Se presenta explicitamente como un "modelo de lenguaje a nivel de caracter de 1 parametro" y como un "artefacto de juguete, no un modelo usable". No es un modelo de lenguaje en el sentido convencional: no genera texto coherente ni resuelve tareas reales.
 
-Técnicamente es un bigrama de caracteres: los logits del siguiente carácter se calculan como `w[x_t] · wᵀ`, donde `w` es una única matriz de 2×1 que actúa simultáneamente como embedding y como cabeza de salida (pesos atados). El vocabulario consta de 2 símbolos: espacio (id 1) y `<unk>` (id 0), que absorbe cualquier otro carácter. Los pesos concretos son `[-1.5894, 0.7842]`.
+Tecnicamente, el modelo implementa un bigrama de caracteres sobre un vocabulario de dos simbolos (espacio y `<unk>`, que absorbe cualquier otro caracter). Toda la "red" consiste en un unico escalar `w = 0.25`, que define una matriz de logits 2x2 de la forma `w · [[1, -1], [-1, 1]]`. El modelo solo puede expresar una preferencia por repetir la misma clase de simbolo o por alternarla, con una confianza fija.
 
-El entrenamiento consistió en un único paso de Adam (lr 0.5) sobre un bloque de 2 caracteres del dataset `HuggingFaceFW/fineweb` (muestra `sample-10BT`), con pérdida de entropía cruzada de siguiente carácter. En total vio 2 tokens. No dispone de pipeline declarado en Hugging Face, no tiene descargas ni likes, y su relevancia actual es nula fuera del ámbito de la curiosidad técnica o la docencia sobre qué es realmente un modelo de lenguaje.
+Su relevancia es exclusivamente pedagogica o de trazabilidad: sirve como ejemplo minimo de un modelo entrenado con un paso de Adam y evaluado con lm-eval, y como caso extremo para probar pipelines de evaluacion o herramientas de carga de safetensors. No debe considerarse una base para ninguna aplicacion practica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Bigrama de caracteres con pesos atados (embedding = cabeza de salida), matriz 2×1 |
-| Parámetros totales | 2 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el entrenamiento usó un bloque de 2 caracteres) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (vocabulario de 2 símbolos: espacio y `<unk>`) |
+| Arquitectura | Bigrama de caracteres con logits factorizados (matriz 2x2 escalada por un unico escalar) |
+| Parametros totales | 1 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el modelo no tiene mecanismo de contexto; opera sobre pares de simbolos) |
+| Tipos de cuantizacion | no disponible (un unico escalar en safetensors; la cuantizacion no aplica) |
+| Idiomas soportados | no disponible (vocabulario de 2 simbolos: espacio y `<unk>`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`), más `vocab.json`, `config.json` y `model.py` |
+| Formato de pesos | safetensors (`model.safetensors`), mas `vocab.json`, `config.json` y `model.py` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no es un transformer ni un modelo neuronal profundo: es un bigrama de caracteres implementado como una multiplicación de una matriz 2×1 consigo misma transpuesta. La matriz `w` (forma 2×1) se usa a la vez como tabla de embeddings y como proyección de salida, de modo que los logits del siguiente carácter son `w @ w.T`, una matriz de 2×2 que se normaliza con log-softmax. El vocabulario mapea `<unk>` a 0 y el espacio a 1, por lo que cualquier carácter distinto del espacio se colapsa en `<unk>`.
+La arquitectura no es un transformer ni un modelo neuronal convencional. Se trata de un bigrama de caracteres con un vocabulario de dos simbolos: el espacio se mapea al indice 1 y cualquier otro caracter al indice 0 (`<unk>`). Los logits se calculan como `logits(t, v) = w · s[t] · s[v]`, con `s = [1, -1]`, lo que equivale a la matriz `w · [[1, -1], [-1, 1]]`. El unico parametro aprendido es el escalar `w`, que en el checkpoint publicado vale 0.25.
 
-El entrenamiento fue mínimo: un solo paso de Adam con tasa de aprendizaje 0.5 sobre un bloque de 2 caracteres extraído de `HuggingFaceFW/fineweb` (`sample-10BT`), optimizando entropía cruzada de predicción del siguiente carácter. El modelo vio un total de 2 tokens. No hubo RLHF, DPO, ni ninguna fase de alineación. No hay innovaciones técnicas destacables (ni decodificación especulativa, ni atención lineal, ni mezcla de expertos); el interés del artefacto es precisamente su minimalismo extremo.
+El entrenamiento consistio en un unico paso de Adam con tasa de aprendizaje 0.5 y perdida de entropia cruzada sobre un solo token con sigo mismo como objetivo. El total de datos vistos es un token. No hay RLHF, DPO, ni ninguna otra etapa de alineamiento. No existe innovacion tecnica destacable: el interes del artefacto es precisamente su minimalidad.
 
 ## Capacidades
 
-- Generación de texto: no viable. Con un vocabulario de 2 símbolos y 2 parámetros, la "generación" se reduce a alternar entre espacio y `<unk>` según una matriz de logits constante.
-- Razonamiento, código, matemáticas: no disponible / inexistente.
-- Soporte de tool calling o function calling: no disponible.
+- Generacion de texto: no disponible; el modelo solo produce distribuciones sobre dos simbolos y no genera secuencias coherentes.
+- Razonamiento, codigo y matematicas: no disponible.
+- Vision y audio: no disponible.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el vocabulario no distingue idiomas ni caracteres.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Uso didáctico: sirve para ilustrar el cálculo de log-verosimilitud de una secuencia con un bigrama y para demostrar el flujo de carga de safetensors en PyTorch puro.
+- Capacidades multilingues: no disponible; el vocabulario cubre unicamente espacio y `<unk>`.
+- Capacidad especial: calculo de log-verosimilitudes sobre pares de simbolos, util como ejemplo minimo de inferencia con safetensors y PyTorch.
 
 ## Casos de uso
 
-- Docencia introductoria sobre modelos de lenguaje: el modelo permite mostrar en pocas líneas de código qué es un bigrama, cómo se calculan logits y log-probabilidades, y por qué un vocabulario de 2 símbolos es insuficiente para lenguaje real.
-- Prueba de infraestructura de carga de safetensors: útil como caso mínimo para verificar que un pipeline de carga de pesos, tokenizador y cálculo de log-verosimilitud funciona de extremo a extremo sin coste computacional.
-- Test de integración en frameworks de evaluación: al ser un modelo de 2 parámetros, sirve para validar que un arnés de evaluación (por ejemplo, lm-eval) ejecuta tareas y produce números, aunque estos sean de azar.
-- Ejemplo de licencia y empaquetado de modelos: ilustra la estructura mínima de un repositorio de modelo (`model.safetensors`, `vocab.json`, `config.json`, `model.py`) con licencia MIT.
-- Demostración de pesos atados: permite explicar visualmente el concepto de weight tying entre embedding y cabeza de salida con un caso de 2×1.
-- Reproducción de un experimento de un solo paso de optimización: sirve para estudiar cómo un único paso de Adam con lr 0.5 modifica dos pesos y cómo se refleja en métricas que oscilan alrededor del azar.
+- Docencia y material didactico: sirve para ilustrar que es un parametro, como se carga un safetensors y como se calcula una log-verosimilitud, sin la complejidad de un transformer.
+- Pruebas de pipelines de evaluacion: permite validar que un harness como lm-eval 0.4.13 ejecuta tareas y produce numeros, aunque estos no reflejen capacidad real.
+- Test de integracion de herramientas de carga: util para comprobar que un cargador de safetensors, un wrapper de `model.py` o un script de descarga funcionan con un checkpoint de 1 parametro.
+- Verificacion de reproducibilidad: el modelo es determinista y trivial de recalcular, por lo que sirve como caso de referencia en pruebas de regresion de infraestructura.
+- Ejemplo de licencia y metadatos: util para probar flujos de publicacion en Hugging Face con licencia MIT y tags personalizados.
+- Contraejemplo en articulos o charlas: permite mostrar de forma concreta por que un modelo de 1 parametro no es un modelo de lenguaje utilizable y que significan los resultados cercanos al azar en benchmarks.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor con lm-eval 0.4.13, zero-shot `acc_norm`, splits completos. El propio autor advierte que el modelo está en el nivel de azar y que las puntuaciones varían más de un punto entre pasos de entrenamiento adyacentes, por lo que no reflejan capacidad real.
+Resultados publicados en la model card (lm-eval 0.4.13, zero-shot `acc_norm`, splits completos):
 
-| Tarea | Accuracy | Azar |
-|---|---|---|
-| HellaSwag | 26.72 | 25 |
-| ARC-Easy | 26.26 | 25 |
-| ARC-Challenge | 26.88 | 25 |
-| PIQA | 50.71 | 50 |
+| Tarea | Precision |
+|---|---|
+| HellaSwag | 27.39 |
+| ARC-Easy | 26.39 |
+| ARC-Challenge | 27.05 |
+| PIQA | 53.05 |
+
+El azar es 25 en las tareas de cuatro opciones y 50 en PIQA. El propio autor indica que la puntuacion varia unas decimas entre valores vecinos de `w` y que no hay capacidad real detras de estos numeros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente despreciable; los pesos son 2 valores float (unos pocos bytes). Cabe en cualquier dispositivo, incluida CPU.
-- GPU recomendadas: ninguna en particular; funciona en CPU sin problema. Cualquier GPU (A100, H100, RTX 4090 o inferior) es sobredimensionada para este artefacto.
-- Cabe en GPU de consumo: sí, en todas, y también en CPU y en microcontroladores.
-- Opciones de despliegue: no hay clase de `transformers`; se ejecuta con PyTorch puro y `safetensors.torch.load_file`, o mediante el `model.py` incluido. No aplica vLLM, llama.cpp, Ollama ni TGI al no ser un transformer con tokenizador estándar.
-- Latencia y throughput: no disponibles como métricas significativas; el cálculo es una multiplicación 2×1 y un log-softmax 2×2, con coste computacional nulo.
+- VRAM estimada para inferencia: practicamente nula; el checkpoint ocupa 0.0 GB y el calculo cabe en cualquier dispositivo.
+- GPU recomendadas: no aplica; cualquier CPU es suficiente. Una GPU no aporta ventaja medible.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo e incluso en CPU o en un microcontrolador con PyTorch.
+- Opciones de despliegue: no es compatible con `transformers` (no hay clase de modelo); se ejecuta con PyTorch y safetensors directamente, o mediante el `model.py` incluido. vLLM, llama.cpp, Ollama y TGI no aplican.
+- Latencia y throughput: no disponibles; el coste es el de una multiplicacion de matrices 2x2 y una operacion `log_softmax`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Por su naturaleza (bigrama de 2 parámetros, vocabulario de 2 símbolos, entrenamiento de 1 paso), no existe una categoría estándar de comparación; los modelos de lenguaje de juguete habituales en Hugging Face suelen tener al menos miles de parámetros y vocabularios de decenas o cientos de símbolos, pero no se aportan datos concretos de alternativas.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AtoMinima2 | 2 | no disponible | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se conocen modelos comparables de 1 parametro con proposito equivalente en la informacion proporcionada; las alternativas habituales (modelos de caracteres o bigramas) tienen ordenes de magnitud mas parametros y no son directamente equiparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: el propio autor lo califica de artefacto de juguete. No debe emplearse en producción ni en ninguna tarea real de generación de lenguaje.
-- Vocabulario de 2 símbolos: cualquier carácter que no sea espacio se colapsa en `<unk>`, por lo que no puede representar texto real.
-- Entrenamiento insuficiente: un solo paso de Adam sobre 2 tokens no produce ningún aprendizaje significativo; las métricas están en el nivel de azar.
-- Riesgo de alucinación: irrelevante en la práctica porque el modelo no genera lenguaje coherente; cualquier salida es esencialmente constante.
-- Sesgos conocidos: no documentados; el dataset de entrenamiento (`fineweb`) no se explotó de forma significativa.
-- Limitaciones de idioma: no soporta ningún idioma de forma efectiva.
-- Licencia: MIT, permite uso comercial y modificación, pero el valor práctico del artefacto es nulo independientemente de la licencia.
-- Caveat para producción: no integra la API de `transformers` (no hay clase de modelo), lo que complica su uso con herramientas estándar de despliegue.
+- No es un modelo usable: el propio autor lo describe como artefacto de juguete.
+- No genera texto coherente; solo expresa preferencia por repetir o alternar clases de simbolos.
+- Vocabulario de dos simbolos: cualquier caracter distinto del espacio se colapsa en `<unk>`.
+- Sin contexto: no hay ventana de contexto ni mecanismo de atencion.
+- Riesgo de alucinacion: no aplica en el sentido habitual, pero cualquier interpretacion de sus salidas como lenguaje es erronea.
+- Resultados de benchmarks cercanos al azar; no deben citarse como evidencia de capacidad.
+- Licencia MIT: permite uso comercial y modificacion, pero el valor practico del artefacto es nulo.
+- Advertencia para produccion: no desplegar en ningun sistema que espere un modelo de lenguaje funcional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arthurblg1802/AtoMinima2
-- Dataset de entrenamiento citado: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Herramienta de evaluación citada (lm-eval): no se proporciona enlace en la información disponible.
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Hugging Face: https://huggingface.co/arthurblg1802/AtoMinima2
+- Repositorio de lm-eval (herramienta de evaluacion citada): no disponible en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponible en la informacion proporcionada

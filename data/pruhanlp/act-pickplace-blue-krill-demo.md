@@ -2,97 +2,84 @@
 
 ## Resumen
 
-ACT-pickplace-blue-krill-demo es un checkpoint de robotica entrenado con el metodo ACT (Action Chunking Transformer) sobre el robot simulado SO-ARM100 en MuJoCo. Lo publica el usuario PruhaNLP dentro del proyecto RoboSim at Home, y corresponde al ultimo checkpoint (paso 6140) de un entrenamiento de ajuste supervisado (SFT) sobre el dataset PruhaNLP/pickplace-blue-krill-demo. La tarea concreta es recoger la botella de aceite de krill azul y depositarla dentro de la bandeja azul.
+ACT-pickplace-blue-krill-demo es un checkpoint de política robótica basado en el algoritmo ACT (Action Chunking with Transformers), publicado por PruhaNLP como parte del proyecto RoboSim at Home. El modelo resuelve una tarea concreta de manipulación: coger una botella de aceite de krill azul y colocarla dentro de una bandeja azul, simulada sobre un brazo SO-ARM100 en el entorno MuJoCo. Es, por tanto, un modelo de imitación visual-motora, no un modelo de lenguaje.
 
-El modelo no es un modelo de lenguaje: es una politica visomotora que mapea dos flujos de imagen (camaras `front` y `wrist`) a secuencias de acciones de 50 pasos (chunk size 50). La arquitectura combina un backbone ResNet18 con un decodificador transformer y no acepta instrucciones en lenguaje natural, lo que lo situa en la categoria de policies de imitacion puramente visuales, previas a los modelos VLA.
+Técnicamente se trata de una arquitectura ACT personalizada que combina un extractor visual ResNet18 con un decodificador transformer, sin componente de lenguaje. El modelo consume dos cámaras (frontal y de muñeca) y produce acciones en trozos (chunks) de 50 pasos. Con 49.530.822 parámetros y un repositorio de 0,2 GB, es un modelo ligero pensado para control de robots de bajo coste.
 
-Su relevancia es practica para investigacion en robotica: con 49.530.822 parametros (~49,5 M) y un repositorio de 0,2 GB, es un checkpoint ligero y reproducible que sirve como linea base de ACT frente a alternativas VLA como el SmolVLA complementario del mismo autor. Esta pensado como demo de simulacion, no como modelo listo para produccion.
+Su relevancia es acotada pero clara: sirve como demostración de referencia y punto de partida para quien quiera reproducir o extender el pipeline RoboSim at Home, y como contrapunto de un modelo SmolVLA complementario publicado por el mismo autor. No es un modelo de propósito general ni está entrenado para conversación, código o razonamiento simbólico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer): backbone ResNet18 + decodificador transformer, sin entrada de lenguaje |
-| Parametros totales | 49.530.822 (~49,5 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible; el modelo no procesa texto. Horizonte de accion (chunk size) = 50 pasos |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se declaran variantes GGUF, AWQ o GPTQ) |
-| Idiomas soportados | no aplica / no disponible (modelo sin entrada ni salida de lenguaje) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Camaras de entrada | `front`, `wrist` |
-| Robot objetivo | SO-ARM100 (simulado en MuJoCo) |
-| Checkpoint | paso 6140 (ultimo del entrenamiento SFT) |
-| Tamano del repositorio | 0,2 GB |
-| Libreria | lerobot |
-| Pipeline | robotics |
+| Arquitectura | ACT (ResNet18 + decodificador transformer), sin lenguaje |
+| Parámetros totales | 49.530.822 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; usa chunk size de 50 acciones) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo sin componente lingüístico) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es ACT (Action Chunking Transformer) en una implementacion personalizada: un backbone convolucional ResNet18 extrae caracteristicas de las dos camaras (`front` y `wrist`) y un decodificador transformer genera bloques de acciones de 50 pasos en lugar de una accion por inferencia. Este esquema de prediccion por trozos reduce el error de acumulacion y mejora la estabilidad frente a politicas que actuan paso a paso. El modelo no incorpora condicionamiento por lenguaje.
+El modelo es un ACT personalizado: un backbone visual ResNet18 procesa las imágenes de las cámaras `front` y `wrist`, y un decodificador transformer genera secuencias de acciones en chunks de 50 pasos. No incorpora codificador de lenguaje ni instrucciones textuales; la tarea está fijada por el entrenamiento. El entorno es un SO-ARM100 simulado en MuJoCo.
 
-El entrenamiento consistio en un ajuste supervisado (SFT, imitacion) sobre el dataset PruhaNLP/pickplace-blue-krill-demo, vinculado al proyecto RoboSim at Home. El autor publica el ultimo checkpoint del run, en el paso 6140, pero no detalla el numero total de episodios, la composicion exacta del dataset, el numero de tokens o muestras procesadas, ni si se aplicaron etapas posteriores de RLHF o DPO. Tampoco se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento es un SFT (supervised fine-tuning) de imitación sobre el dataset PruhaNLP/pickplace-blue-krill-demo. El checkpoint publicado corresponde al paso 6140, descrito por el autor como el último de la ejecución. No se especifican en la información disponible el número de episodios, la composición exacta del dataset ni si hubo etapas adicionales de refinamiento.
 
 ## Capacidades
 
-- Generacion de secuencias de accion de 50 pasos (action chunking) para control de un brazo robotico en simulacion.
-- Percepcion visual desde dos camaras simultaneas: vista frontal y vista de muneca.
-- Ejecucion de una tarea manipulativa especifica: recoger la botella de aceite de krill azul y colocarla en la bandeja azul.
-- Control de un SO-ARM100 en el simulador MuJoCo.
-- Integracion con el ecosistema LeRobot para entrenamiento, evaluacion y despliegue de politicas.
+- Control robótico de manipulación para una tarea única: pick-and-place de una botella de aceite de krill azul en una bandeja azul.
+- Percepción visual multi-cámara (frontal y de muñeca) fusionada en la política.
+- Generación de acciones en chunks de 50 pasos, lo que reduce la frecuencia de replanificación.
+- Ejecución en simulación MuJoCo sobre el brazo SO-ARM100.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso basado en lenguaje.
-- No tiene capacidades multilingues: no recibe ni produce texto.
-- No dispone de modo de razonamiento (thinking), vision-lenguaje, audio ni generacion de texto.
+- No soporta agentes ni razonamiento multi-paso simbólico.
+- Sin capacidades multilingües (no hay módulo de lenguaje).
+- Sin modo thinking, visión general, audio ni otras capacidades fuera del dominio robótico.
 
 ## Casos de uso
 
-- Linea base de ACT en investigacion: sirve para reproducir y comparar resultados de Action Chunking Transformer frente a otras politicas en la misma tarea de pick-and-place simulada, partiendo de un checkpoint ya entrenado en lugar de entrenar desde cero.
-- Recogida de datos en simulacion: el checkpoint puede ejecutar la tarea de forma autonoma en MuJoCo para generar trayectorias adicionales o evaluar la calidad del dataset pickplace-blue-krill-demo antes de ampliarlo.
-- Pruebas de simulacion a real (sim-to-real): al estar validado en simulador sobre un SO-ARM100, es un punto de partida para estudiar la transferencia de politicas de imitacion a un brazo fisico de bajo coste.
-- Comparacion ACT frente a VLA: el autor publica un SmolVLA complementario para la misma tarea, de modo que este checkpoint permite medir la diferencia de rendimiento entre una politica puramente visual y una condicionada por lenguaje.
-- Docencia y prototipado en robotica: con ~49,5 M de parametros y 0,2 GB de pesos, se puede desplegar en un portatil con GPU modesta o incluso CPU para demostraciones de imitacion y action chunking en clase.
-- Validacion de pipelines LeRobot: sirve como caso de prueba para verificar la carga de safetensors, la integracion de camaras y el bucle de evaluacion de la libreria antes de escalar a modelos mayores.
-- Evaluacion de robustez visual: al depender de las vistas `front` y `wrist`, permite experimentar con cambios de iluminacion, oclusiones o posiciones de camara en simulacion para medir la degradacion de la politica.
+- Reproducción de la demo RoboSim at Home: ejecutar el checkpoint en el entorno MuJoCo del proyecto para validar el pipeline completo de simulación a política.
+- Punto de partida para fine-tuning: reentrenar o adaptar el modelo sobre un dataset propio de pick-and-place con el mismo formato de cámaras y brazo.
+- Comparación de políticas: usar este ACT como referencia frente al SmolVLA complementario del mismo autor para evaluar coste y comportamiento en la misma tarea.
+- Docencia y divulgación: ejemplo didáctico de imitación visual-motora con arquitectura ligera y reproducible en hardware modesto.
+- Pruebas de robustez visual: evaluar cómo responde la política ante cambios de iluminación, posición de cámara o distracciones en la escena simulada.
+- Integración en pipelines de simulación a gran escala: al ser un modelo pequeño, permite ejecutar muchos rollouts en paralelo para generar datos o validar controladores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito (success rate), metricas de error de trayectoria ni comparaciones cuantitativas con otras politicas. Tampoco se documentan latencia ni throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 200 MB en fp32 (~49,5 M de parametros), ~100 MB en fp16/bf16 y ~50 MB en int8, sin contar activaciones ni los buffers de imagen de las dos camaras. Cabe en cualquier GPU con 2 GB o mas.
-- GPU recomendadas: no requiere GPU de datacenter. Una RTX 3060, RTX 4060 o superior es mas que suficiente; A100 o H100 resultan innecesarias para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada e incluso en CPU para inferencia de baja frecuencia, dado el tamano del modelo.
-- Opciones de despliegue: libreria LeRobot (PyTorch) para carga y evaluacion, exportacion a ONNX para inferencia optimizada y ejecucion dentro del simulador MuJoCo. No se declaran variantes GGUF ni soporte nativo en Ollama, vLLM o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con ~49,5 M de parámetros el modelo es muy ligero y cabe holgadamente en GPUs de consumo, aunque no se aportan cifras oficiales.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: previsiblemente sí por tamaño, pero sin confirmación del autor.
+- Opciones de despliegue: librería lerobot; ejecución en MuJoCo para la simulación. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PruhaNLP/ACT-pickplace-blue-krill-demo | 49.530.822 | Chunk size 50; sin contexto de texto | No publicado | apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| PruhaNLP/SmolVLA-pickplace-blue-krill-demo | no disponible | no disponible | No publicado | no disponible | Hugging Face, publicado por el mismo autor |
-| Otras implementaciones de ACT sobre SO-ARM100 en LeRobot | no disponible | no disponible | No publicado en la informacion disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de parametros de los modelos comparables en la informacion proporcionada, por lo que la comparacion queda limitada a arquitectura, licencia y disponibilidad.
+| ACT-pickplace-blue-krill-demo | 49,5 M | no aplica (chunk 50) | Pick-and-place simulado | Apache 2.0 | Hugging Face |
+| PruhaNLP/SmolVLA-pickplace-blue-krill-demo | no disponible | no disponible | Misma tarea, enfoque VLA | no disponible | Hugging Face |
+| Otros checkpoints ACT públicos | no disponible | no disponible | Manipulación robótica | variable | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de tarea unica: solo se ha entrenado para recoger la botella de krill azul y colocarla en la bandeja azul. No generaliza a otras tareas sin reentrenamiento.
-- Dependencia del entorno: entrenado en MuJoCo sobre SO-ARM100; no hay evidencia publicada de validacion en hardware real.
-- Sin condicionamiento por lenguaje: no acepta instrucciones en texto, a diferencia de los modelos VLA.
-- Especificidad de objetos y escena: el rendimiento dependera de que el objeto, el color y la disposicion coincidan con los del dataset de entrenamiento.
-- Riesgo de fallo por sobreajuste a la distribucion de imitacion, con degradacion ante cambios de iluminacion, oclusiones o posiciones de camara no vistas.
-- No es un modelo generativo de texto, por lo que no aplican riesgos de alucinacion linguistica, sesgos de lenguaje ni limitaciones de idioma; los sesgos relevantes serian de tipo perceptivo y de dominio visual.
-- Caracter de demo: el repositorio no registra descargas ni likes y la model card es minima, sin detalle de dataset, semillas, hiperparametros ni metricas de evaluacion.
-- Licencia apache-2.0: permite uso comercial y modificacion con atribucion, pero la licencia del dataset asociado no se detalla en la informacion disponible.
-- Las fechas de los metadatos del repositorio (creado el 2026-09-13) conviene verificarlas antes de citarlas.
+- Modelo de tarea única: no generaliza a otras tareas ni objetos fuera del pick-and-place entrenado.
+- Entrenado en simulación (MuJoCo); el traslado a un robot físico requiere validación y probablemente ajuste fino.
+- Sin componente de lenguaje: no acepta instrucciones en texto ni mantiene conversación.
+- Riesgo de sobreajuste al entorno y a las condiciones visuales del dataset de entrenamiento.
+- No hay datos publicados de sesgos, robustez ni tasas de éxito, por lo que no se puede avalar su uso en producción sin evaluación propia.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y de documentación de seguridad desaconseja su despliegue directo en entornos reales sin pruebas adicionales.
+- El repositorio es pequeño (0,2 GB) y con pocas descargas (24) y cero likes en el momento de la consulta; es un artefacto de demo, no un modelo mantenido a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PruhaNLP/ACT-pickplace-blue-krill-demo
-- Dataset de entrenamiento: https://huggingface.co/datasets/PruhaNLP/pickplace-blue-krill-demo
-- Modelo complementario SmolVLA: https://huggingface.co/PruhaNLP/SmolVLA-pickplace-blue-krill-demo
-- Repositorio del proyecto RoboSim at Home: https://github.com/PruhaNLP/robosim-at-home
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo en la informacion proporcionada.
+- Dataset: https://huggingface.co/datasets/PruhaNLP/pickplace-blue-krill-demo
+- Modelo SmolVLA complementario: https://huggingface.co/PruhaNLP/SmolVLA-pickplace-blue-krill-demo
+- Repositorio RoboSim at Home: https://github.com/PruhaNLP/robosim-at-home

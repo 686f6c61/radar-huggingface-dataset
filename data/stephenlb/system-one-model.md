@@ -2,93 +2,112 @@
 
 ## Resumen
 
-System One Model es un modelo de decisión desarrollado por Stephen Blum (stephenlb) a partir del modelo base google/gemma-4-12B. Su planteamiento rompe con la generación de texto convencional: reutiliza el encoder y el decoder de Gemma 4 12B, pero sustituye la cabeza de lenguaje (asociada a un vocabulario de 262.000 tokens) por una proyección de baja dimensión que emite 26 logits. En cada pasada hacia delante el modelo produce esos 26 logits y responde mediante softmax, sin decodificar ni una sola palabra.
+System One Model es un ajuste fino del modelo base google/gemma-4-12B desarrollado por el usuario stephenlb, publicado en Hugging Face bajo licencia Gemma. A diferencia de un modelo generativo convencional, su cabeza de lenguaje de 262k tokens ha sido sustituida por una proyección de baja dimensionalidad que emite un logit por respuesta posible (hasta 26 opciones), de modo que el modelo no genera texto libre sino que responde preguntas estructuradas de tipo sí/no, elección única o puntuación sobre una escala ordenada. Se enmarca en la categoría de modelos de decisión tipada (typed decisions) para clasificación y enrutamiento.
 
-El modelo resuelve un problema concreto: devolver decisiones tipadas y calibradas en lugar de texto libre. Admite tres tipos de pregunta —`noul` (probabilidad de "sí"), `choice` (selección entre hasta 26 opciones) y `score` (nivel esperado sobre una escala ordenada)— y permite formular varias preguntas sobre un mismo texto en una sola llamada. Esto lo orienta a triaje, enrutamiento y clasificación dentro de software, más que a asistentes conversacionales.
+El modelo resuelve el problema de la clasificación fiable y de baja latencia sobre texto: en lugar de pedir a un LLM que genere una respuesta y parsearla, el forward pass devuelve directamente probabilidades calibradas por opción. Según la model card, alcanza una latencia mediana de 34,1 ms para una decisión en caliente sobre una RTX 5090 y ofrece una precisión alta en tareas de enrutamiento y puntuación frente a alternativas como Strands Decider 2B o la API alojada TypeSafe Jev.
 
-Con 11.959.830.064 parámetros reales (unos 12.000 millones) y un repositorio de 24,0 GB, publica 0 descargas y 0 likes en el momento de redactar esta ficha. La longitud de contexto no está documentada en la información disponible. El modelo se enmarca en el ecosistema "System One Models" y su variante Jev, impulsado por TypeSafe AI, y existe un replicador local de código abierto en el repositorio truetype.ai-open.
+Con 11.959.830.064 parámetros reales en safetensors (aproximadamente 12B) y un repositorio de 24 GB, hereda el codificador y decodificador de Gemma 4 12B, incluida su ventana de contexto de 262k tokens, pero renuncia a la generación de lenguaje. Es relevante ahora porque propone un patrón distinto al prompting: decisiones estructuradas y calibradas integradas en pipelines de agentes y sistemas de atención al cliente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en google/gemma-4-12B (encoder y decoder), con la cabeza de lenguaje sustituida por una proyección de baja dimensión que emite 26 logits |
-| Parametros totales | 11.959.830.064 (aproximadamente 12B) |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos en safetensors y se documenta el uso de bfloat16) |
+| Arquitectura | Transformer decoder-only (Gemma 4) con cabeza de lenguaje sustituida por proyección de baja dimensionalidad (un logit por respuesta) |
+| Parametros totales | 11.959.830.064 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible (la model card solo menciona bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | gemma |
-| Formato de pesos | safetensors (requiere `custom_code` y `trust_remote_code=True`) |
+| Formato de pesos | safetensors |
+| Modelo base | google/gemma-4-12B |
+| Pipeline | text-classification |
+| Libreria | transformers (>=5.17), custom_code, trust_remote_code=True |
+| Tamano del repositorio | 24,0 GB |
+| Opciones por consulta | hasta 26 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de google/gemma-4-12B: se conservan su encoder y su decoder, mientras que la cabeza de lenguaje —ligada a un vocabulario de 262.000 tokens— se reemplaza por una proyección de baja dimensión cuyo resultado son 26 logits. La pasada hacia delante devuelve esos 26 logits y cada pregunta se resuelve con un softmax sobre ellos. El espacio de salida es, por tanto, acotado y discreto, lo que da lugar a los tres tipos de respuesta documentados: `noul`, `choice` y `score`.
+El modelo reutiliza el codificador y decodificador de google/gemma-4-12B, un transformer decoder-only, pero elimina la cabeza de lenguaje de 262k tokens y la reemplaza por una proyección de baja dimensionalidad que produce un logit por respuesta candidata. El forward pass devuelve hasta 26 logits que se normalizan con softmax por pregunta. Soporta tres tipos de pregunta: `noul` (probabilidad de sí), `choice` (selección entre opciones con descripciones) y `score` (nivel esperado sobre una lista ordenada de criterios). El parámetro `temperature` (por defecto 0,7) permite agudizar o suavizar la distribución.
 
-El modelo card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se describe ninguna innovación de decodificación (decodificación especulativa, atención lineal u otras). El único elemento diferenciador documentado es la sustitución de la cabeza generativa por una proyección de decisión y el uso de un parámetro `temperature` (por defecto 0,7) para agudizar o suavizar las distribuciones de salida.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí menciona que el repositorio incluye código personalizado (`custom_code`) y que requiere `transformers>=5.17`. Entre las innovaciones destacables están la caché de prefijo (los resultados no cambian con 8 finales distintos y el procesamiento por lotes reduce la latencia de 270 ms a 64,3 ms) y la capacidad de responder varias preguntas en una sola llamada, lo que amortiza el coste del forward pass.
 
 ## Capacidades
 
-- Clasificación con decisiones tipadas: devuelve respuestas estructuradas de tres tipos distintos en lugar de texto generado.
-- Tipo `noul`: probabilidad de que la respuesta sea "sí" ante una pregunta de sí/no, con posibilidad de sobrescribir la formulación mediante un bloque `criteria` (`{"true": "...", "false": "..."}`).
-- Tipo `choice`: selección de una opción entre un máximo de 26, con la etiqueta ganadora, la probabilidad de cada opción y un valor de `confidence` (1,0 indica toda la masa en una opción; 0,0, uniformidad).
-- Tipo `score`: nivel esperado sobre una lista ordenada de criterios, con `score = sum(i * p_i)`, admisión de entre 2 y 26 niveles y un campo `legend` que asocia cada nivel a su descripción.
-- Varias preguntas por llamada: permite plantear múltiples preguntas sobre un mismo texto en una sola invocación y obtener un objeto JSON con todas las respuestas.
-- Salidas con probabilidad y confianza: las respuestas incluyen probabilidades por opción, lo que facilita umbrales y lógica de escalado en producción.
-- Temperatura configurable (valor por defecto 0,7) para controlar la nitidez de las distribuciones.
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Clasificación binaria calibrada mediante preguntas `noul`, devolviendo la probabilidad de que la respuesta sea afirmativa.
+- Elección única entre hasta 26 opciones mediante preguntas `choice`, con probabilidades por opción y una métrica de confianza.
+- Puntuación sobre escalas ordenadas mediante preguntas `score`, devolviendo el nivel esperado y la distribución de probabilidades.
+- Respuesta a múltiples preguntas sobre un mismo texto en una sola llamada (por ejemplo, tres preguntas en 166 ms).
+- Enrutamiento y triaje de textos hacia equipos o categorías (facturación, devoluciones, etc.).
+- Evaluación de tono, cortesía, quejas o presencia de preguntas en un texto.
+- Caché de prefijo para reutilizar cómputo en consultas con el mismo estado.
+- No genera texto libre: no soporta tool calling generativo, agentes multi-paso ni razonamiento encadenado en el sentido habitual.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: con el tipo `choice` se puede enrutar un mensaje al equipo adecuado (facturación, envíos o devoluciones) usando hasta 26 opciones; el ejemplo de la model card etiqueta "My package says delivered but nothing arrived at my door" como `shipping` con probabilidad 0,9977.
-- Detección de intención en producto: clasificar mensajes de usuarios en categorías como `bug_report`, `feature_request`, `praise` o `question`, devolviendo la etiqueta ganadora y las probabilidades de cada clase para alimentar un sistema de priorización.
-- Análisis de tono y contenido: aplicar preguntas de tipo `noul` para comprobar si un texto es educado, si contiene una queja o si formula una pregunta, con probabilidades como 0,9991 para "polite" o 0,0009 para "complaint" en los ejemplos publicados.
-- Puntuación de severidad o urgencia: con el tipo `score`, asignar un nivel esperado en una escala ordenada a partir del texto de un incidente, útil para colas de atención con distintos niveles de servicio.
-- Automatización de decisiones dentro de software: el modelo se integra en flujos que necesitan un resultado estructurado (sí/no, etiqueta o nivel) en lugar de texto, según la motivación recogida en el repositorio truetype.ai-open, orientado a ser un modelo de decisión autoalojado.
-- Control o simulación en entornos interactivos: la model card incluye una demostración del mundo 1-1 de Super Mario Bros. jugado por el modelo, lo que sugiere su uso en bucles de decisión discretos.
-- Moderación y filtrado por reglas: combinar varias preguntas `noul` en una única llamada para evaluar simultáneamente distintos criterios de política sobre un mismo texto.
+- Triaje de tickets de soporte: el modelo recibe el texto del cliente y responde en una sola llamada preguntas `choice` para asignar el equipo (facturación, devoluciones) y `noul` para detectar si solicita reembolso, con latencias de decenas de milisegundos.
+- Enrutamiento en atención al cliente automatizada: con 262k tokens de contexto puede procesar conversaciones multi-turno largas y decidir la siguiente acción sin generar respuestas libres.
+- Moderación y control de calidad de contenido: preguntas `noul` sobre cortesía, presencia de quejas o peticiones de cancelación permiten filtrar mensajes antes de que lleguen a un agente humano.
+- Puntuación de urgencia o sentimiento: preguntas `score` sobre una escala ordenada devuelven un nivel esperado con distribución de probabilidades, útil para priorizar colas de trabajo.
+- Agentes de decisión en videojuegos y entornos simulados: la model card muestra partidas jugadas a Doom, Tetris, Super Mario Bros. y Flappy Bird, lo que ilustra su uso como política de decisión de baja latencia en bucles de control.
+- Clasificación de documentos y formularios: extracción de decisiones tipadas (sí/no, categoría, nivel) sobre textos largos aprovechando la ventana de contexto heredada del modelo base.
+- Pipelines de CI/CD y validación: integración como clasificador determinista con salida JSON estructurada para verificar condiciones sobre logs o descripciones de incidencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card incluye una comparación sobre 39 casos etiquetados (15 `noul`, 12 `choice`, 12 `score`) frente a Strands Decider 2B v19 (local) y la API alojada TypeSafe Jev. Los modelos locales se ejecutaron en un Mac con Apple Silicon (64 GB, MPS, bf16).
+
+| Metrica | System One (Gemma 4 12B, local) | Strands Decider 2B v19 (local) | TypeSafe Jev API (alojada) |
+|---|---|---|---|
+| Mario | 5/5 | 5/5 | 5/5 |
+| Tetris | 40/40 | 40/40 | 40/40 |
+| Precision `noul` | 15/15 | 15/15 | 15/15 |
+| Brier `noul` (menor es mejor) | 0,000003 | 0,0338 | 0,00035 |
+| Precision `choice` | 11/12 | 12/12 | 12/12 |
+| Precision `score` | 11/12 | 5/12 | 12/12 |
+| Error medio `score` (niveles) | 0,09 | 0,48 | 0,004 |
+| Latencia p50, 1 pregunta | 117 ms | 96 ms | 144 ms |
+| Latencia p50, 3 preguntas | 332 ms | 121 ms | 164 ms |
+| Tamano | ~24 GB | ~2B parametros | no aplica |
+
+En una RTX 5090, la model card reporta una latencia mediana de 34,1 ms para una decisión en caliente (55 llamadas: p50 34,1 ms, p95 35,0 ms, maximo 36,3 ms), 64,3 ms por lotes frente a 270 ms sin lotes para 8 finales, y 166 ms para una peticion de 5 preguntas. El conjunto de pruebas reporta 141 tests superados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, los pesos de aproximadamente 12B ocupan unos 24 GB (el repositorio completo pesa 24,0 GB), a lo que hay que sumar la memoria de caché y activaciones.
-- GPU recomendadas: no se especifican en la información disponible. Por el tamaño del modelo en bfloat16, encajan tarjetas con 40 GB o más (A100 40 GB, A100 80 GB, H100) o configuraciones multi-GPU.
-- Cabe en GPU de consumo: una RTX 4090 de 24 GB queda al límite con los pesos en bfloat16, ya que estos rozan la capacidad total de la tarjeta; se requeriría cuantización, pero el modelo card no documenta formatos cuantizados.
-- Opciones de despliegue: `transformers>=5.17` con `trust_remote_code=True` y `device_map="auto"`, o mediante `pipeline("system-one", ...)`. También se documenta un servicio HTTP local (`POST /v1/systemone`) en el replicador truetype.ai-open.
-- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 24 GB en bfloat16 para los pesos completos (11,96B parametros); no se documentan cuantizaciones alternativas.
+- GPU recomendadas: RTX 5090 (usada en los benchmarks de la model card), A100 40/80 GB, H100, o cualquier GPU con al menos 24 GB de VRAM para bf16.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 3090, RTX 4090, RTX 5090); en GPUs de 16 GB requeriría cuantización no documentada.
+- Opciones de despliegue: transformers (>=5.17) con `trust_remote_code=True` y `device_map="auto"`; también mediante `pipeline("system-one", ...)`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: p50 de 34,1 ms por decisión en caliente en RTX 5090; 64,3 ms por lotes de 8 finales; 166 ms para 5 preguntas en una petición. En Apple Silicon MPS, p50 de 117 ms para 1 pregunta y 332 ms para 3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision `score` | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stephenlb/system-one-model | 11.959.830.064 | no disponible | Decisión tipada (26 logits; `noul`, `choice`, `score`) | gemma | Hugging Face, 0 descargas, 0 likes |
-| google/gemma-4-12B | aproximadamente 12B | no disponible | Generación de texto autorregresiva | gemma | Modelo base, no disponible el detalle en esta información |
-| Clasificadores de texto convencionales | no disponible | no disponible | Etiqueta de clase | no disponible | no disponible |
+| System One (Gemma 4 12B) | ~12B | 262k | 11/12 (error 0,09) | gemma | Hugging Face, local |
+| Strands Decider 2B v19 | ~2B | no disponible | 5/12 (error 0,48) | no disponible | local |
+| TypeSafe Jev API | no disponible | no disponible | 12/12 (error 0,004) | no disponible | API alojada |
 
-No se dispone de datos de benchmarks ni de alternativas de decisión tipada comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de rendimiento.
+System One ofrece mejor calibración en `noul` (Brier 0,000003) y mejor precisión en `score` que Strands Decider 2B, aunque es más lento en peticiones de varias preguntas (332 ms frente a 121 ms) y mucho más grande (~24 GB frente a ~2B parametros). Frente a la API Jev, empata en `noul` y `choice` pero queda por detrás en `score` (11/12 frente a 12/12) y en latencia de 3 preguntas.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: su salida está acotada a 26 logits y a los tres tipos de pregunta documentados, de modo que no sirve como modelo conversacional ni para redacción libre.
-- El número máximo de opciones en `choice` es 26 y las escalas de `score` admiten entre 2 y 26 niveles; superar esos límites no está contemplado en la documentación.
-- No se documentan sesgos conocidos, comportamiento ante entradas fuera de dominio ni tasas de alucinación; al no generar texto, el riesgo de alucinación se traslada a posibles clasificaciones erróneas con alta confianza.
-- No se especifican los idiomas soportados, por lo que el comportamiento multilingüe es incierto.
-- La licencia es "gemma": es necesario revisar las condiciones de la licencia Gemma para uso comercial antes de desplegar el modelo en producción.
-- El modelo requiere código personalizado y `trust_remote_code=True`, lo que implica ejecutar código del repositorio del autor y añade riesgo de seguridad en entornos controlados.
-- El repositorio tiene 0 descargas y 0 likes, y fue publicado el 30 de septiembre de 2026 y actualizado el 1 de octubre de 2026: la validación por parte de la comunidad es prácticamente inexistente.
-- La model card está incompleta en el fragmento disponible (el ejemplo de `score` aparece cortado) y no detalla datos de entrenamiento, dataset, contexto ni cuantizaciones.
+- No es un modelo generativo: no produce texto libre ni soporta tool calling generativo, agentes multi-paso o razonamiento encadenado.
+- El límite de 26 opciones por consulta restringe los espacios de decisión grandes.
+- La model card no documenta sesgos, composición del dataset de entrenamiento ni idiomas soportados; se desconoce el comportamiento fuera del inglés.
+- Riesgo de alucinación reducido por el formato cerrado, pero las probabilidades pueden estar mal calibradas en dominios alejados de los datos de entrenamiento.
+- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia de Google, que imponen restricciones y obligaciones de atribución.
+- Requiere `transformers>=5.17` y `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio.
+- El rendimiento reportado se basa en muestras pequeñas (39 casos etiquetados y pruebas manuales), por lo que la generalización no está validada a gran escala.
+- El repositorio es de 24 GB, lo que encarece el despliegue frente a alternativas de 2B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stephenlb/system-one-model
 - Modelo base: https://huggingface.co/google/gemma-4-12B
-- Hub de System One Models: https://systemonemodels.org/
-- Repositorio local de la API (truetype.ai-open): https://github.com/stephenlb/truetype.ai-open
-- Perfil de GitHub del autor: https://github.com/stephenlb
-- Blog de TypeSafe AI sobre System One Models y Jev: https://typesafe.ai/blog/introducing-system-one-models-and-jev
-- Explicativo sobre el término System One Model: https://www.explainx.ai/blog/what-is-a-system-one-model-ai-explained-2026
+- Strands Decider (comparativa): https://strandsagents.com/blog/introducing-strands-decider/
+- TypeSafe Jev API (comparativa): https://docs.typesafe.ai/introduction/quickstart
+- Video de demo (Doom): https://huggingface.co/stephenlb/system-one-model/resolve/main/typesafe-replica-doom-game-only.mp4
+- Video de demo (Tetris): https://huggingface.co/stephenlb/system-one-model/resolve/main/tetris.mp4
+- Video de demo (Super Mario Bros.): https://huggingface.co/stephenlb/system-one-model/resolve/main/mario-world-1.mp4
+- Video de demo (Flappy Bird): https://huggingface.co/stephenlb/system-one-model/resolve/main/jev-system-one-replica-flappy-bird.mp4

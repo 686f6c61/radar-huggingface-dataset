@@ -2,87 +2,88 @@
 
 ## Resumen
 
-El repositorio `andreaskrein/flux-2-klein-4B_T2I_512px` es una publicacion alojada en Hugging Face cuyo unico contenido verificable es una licencia Apache 2.0 y las etiquetas `region:us` y `license:apache-2.0`. La model card no incluye descripcion, arquitectura, datos de entrenamiento, ejemplos ni instrucciones de uso, y el registro no acumula descargas ni "likes" en el momento de la consulta.
+`andreaskrein/flux-2-klein-4B_T2I_512px` es una implementación experimental en formato Nuke (`.cat`) del modelo de generación de imágenes texto-a-imagen FLUX.2-klein-4B de Black Forest Labs. El autor, andreaskrein, publica este artefacto como un *trace* TorchScript pensado para su uso dentro del nodo de inferencia de Nuke, el software de composición digital de Foundry ampliamente utilizado en postproducción audiovisual. No se trata de un modelo entrenado desde cero, sino de un adaptador/export del modelo base que permite ejecutar FLUX.2-klein-4B dentro del ecosistema Nuke sin depender de Python externo.
 
-El nombre del repositorio sugiere una variante de la familia FLUX orientada a texto-a-imagen (T2I), con un tamano nominal de 4B de parametros y resolucion de trabajo de 512 px, ademas del sufijo "klein" (pequeno en aleman) que suele emplearse para versiones compactas o destiladas. No obstante, esta interpretacion procede exclusivamente del identificador del repositorio: el autor no la confirma en ningun campo de la ficha y no existe documentacion tecnica asociada.
+El modelo base, FLUX.2-klein-4B, pertenece a la familia FLUX.2 de Black Forest Labs y, por el sufijo "klein" y el tamaño de 4B parámetros, corresponde a la variante compacta y destilada de la familia, orientada a inferencia rápida y a despliegue en hardware modesto. La exportación está fijada a una resolución de 512 px, lo que sugiere que el artefacto está calibrado para generar imágenes cuadradas de 512×512 píxeles.
 
-Por tanto, se trata de un artefacto con trazabilidad tecnica muy baja: sin pipeline declarado, sin idiomas indicados, sin formato de pesos especificado y sin resultados de evaluacion. Cualquier decision de adopcion en produccion deberia posponerse hasta que el autor publique una model card completa o hasta verificar los pesos de forma independiente.
+La relevancia de esta ficha es acotada pero concreta: para estudios y artistas de VFX que trabajan en Nuke, este paquete ofrece una vía de integrar un modelo de difusión moderno en flujos de trabajo de composición sin salir de la aplicación. El repositorio ocupa 15,9 GB, coherente con pesos en precisión completa o alta de un modelo de 4B parámetros junto con los artefactos TorchScript asociados. Se publica bajo licencia Apache 2.0, aunque la propia model card advierte de que los pesos preentrenados subyacentes pueden estar sujetos a condiciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere un modelo de difusion texto-a-imagen de la familia FLUX; no confirmado por el autor) |
-| Parametros totales | 4B segun el nombre del repositorio; no confirmado en la model card |
-| Parametros activos | no aplica / no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no aplica (modelo texto-a-imagen segun el identificador); no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no se declara el idioma de los prompts) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni diffs de difusion) |
+| Arquitectura | Modelo de difusión texto-a-imagen (familia FLUX.2, variante klein), exportado como trace TorchScript para Nuke |
+| Parametros totales | 4B (según el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; no aplica contexto de texto en el sentido de LLM) |
+| Tipos de cuantizacion | no disponible (el artefacto es un trace TorchScript; no se documentan variantes GGUF, FP8 ni INT8) |
+| Idiomas soportados | no disponible (no se documentan; los prompts de texto dependen del codificador de texto del modelo base) |
+| Licencia | Apache 2.0 (con advertencia sobre licencias de los pesos base) |
+| Formato de pesos | TorchScript trace empaquetado como `.cat` para Nuke; el repo ocupa 15,9 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura. La model card se limita a la declaracion de licencia (`license: apache-2.0`) y no aporta detalles sobre el tipo de red, el mecanismo de atencion, el scheduler de difusion ni el esquema de condicionamiento textual. Tampoco se indica si se trata de un entrenamiento desde cero, un fine-tuning, una destilacion o una redistribucion de pesos de terceros.
+El artefacto no documenta arquitectura propia: es un *trace* TorchScript del modelo FLUX.2-klein-4B. FLUX.2 es la segunda generación de la familia FLUX de Black Forest Labs, que emplea un transformer de difusión (DiT) con atención conjunta texto-imagen, junto con un codificador de texto y un decodificador VAE. La variante "klein" es la versión destilada y de menor tamaño de la familia, diseñada para reducir pasos de muestreo y requisitos de cómputo. El trace fija el grafo de cómputo a una resolución de salida de 512 px, lo que implica que el modelo exportado no admite cambios dinámicos de resolución sin re-exportar.
 
-Del mismo modo, se desconoce por completo la composicion del dataset, el numero de tokens o de pares imagen-texto utilizados, la resolucion nativa de entrenamiento (el sufijo indica 512 px, pero no se confirma si es la resolucion de entrenamiento, de inferencia o una simple etiqueta del autor) y si se aplicaron tecnicas de alineacion como RLHF, DPO o filtrado de datos. Cualquier afirmacion adicional seria especulacion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o preferencias, ya que la model card del adaptador no los detalla y remite al repositorio original de FLUX.2-klein-4B. Tampoco se documentan innovaciones técnicas específicas de esta exportación más allá del propio empaquetado TorchScript para Nuke. Cualquier dato sobre destilación, pasos de inferencia o scheduler debe consultarse en la model card del modelo base.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto: inferida unicamente del sufijo `T2I` del identificador; no confirmada por el autor.
-- Resolucion de salida: potencialmente 512 px segun el sufijo `512px`; no confirmado.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no aplica a un modelo texto-a-imagen; no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio, edicion de imagen, inpainting): no disponibles.
-
-No se puede confirmar ninguna capacidad adicional con la informacion proporcionada.
+- Generación de imágenes a partir de prompts de texto (text-to-image) a resolución fija de 512×512 píxeles.
+- Integración nativa en Nuke mediante el nodo de inferencia basado en `.cat`, lo que permite usar el modelo dentro de un flujo de composición sin scripts externos.
+- Ejecución como grafo TorchScript, lo que facilita el despliegue en entornos donde no se quiere gestionar dependencias de Python.
+- No se documentan capacidades de edición de imagen, inpainting, control por imagen de referencia ni variantes image-to-image en este artefacto.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusión).
+- Capacidades multilingües: no documentadas; dependen del codificador de texto del modelo base.
+- No se documenta modo "thinking", visión, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-Dado que no existe documentacion funcional ni pesos verificados, los siguientes escenarios son hipoteticos y dependen de que el modelo realice efectivamente generacion texto-a-imagen:
-
-- Prototipado rapido de imagenes de 512 px: un modelo nominal de 4B podria generar bocetos o mockups a baja resolucion en estaciones de trabajo con GPU de gama media, siempre que los pesos sean cargables y la licencia Apache 2.0 se confirme.
-- Generacion por lotes para catalogos: si el modelo soporta inferencia por lotes, podria emplearse para producir variaciones de un mismo prompt en pipelines de contenido. Requiere validacion previa del rendimiento real.
-- Integracion en aplicaciones de diseno asistido: como backend de una herramienta interna de generacion de imagenes, sujeto a la confirmacion de la arquitectura de difusion y del formato de pesos.
-- Investigacion sobre destilacion de modelos de difusion: el sufijo "klein" y el tamano de 4B lo hacen candidato a estudiar tecnicas de compresion, pero no hay artefactos ni documentacion que lo respalden.
-- Fine-tuning sobre dominios verticales: la licencia Apache 2.0 permitiria, en principio, ajustar el modelo, aunque se desconoce si los pesos son redistribuibles y si el autor tiene derechos para relicenciarlos.
-- Evaluacion comparativa interna: podria servir como punto de referencia frente a otros modelos T2I si se confirma su naturaleza y se dispone de pesos funcionales.
-
-En todos los casos, la viabilidad practica no esta demostrada.
+- Previsualización rápida en composición: un artista puede generar imágenes de referencia a 512 px directamente en Nuke para evaluar encuadres, iluminación o paletas antes de pasar a render final. La resolución fija y el tamaño compacto del modelo lo hacen adecuado para iteración rápida.
+- Creación de *matte paintings* y fondos: el modelo puede producir fondos conceptuales que luego se integran en capas de composición, aprovechando que el resultado se genera dentro del mismo proyecto de Nuke.
+- Storyboarding y previsualización de secuencias: para equipos de dirección que necesitan visualizar planos de forma ágil, el nodo permite generar variaciones de una escena a partir de descripciones textuales sin salir del pipeline.
+- Generación de texturas y elementos de set: a 512 px, las salidas pueden servir como texturas de baja resolución o como base para *upscaling* posterior en el flujo de trabajo.
+- Pruebas de concepto de integración IA en VFX: estudios que evalúan incorporar difusión en su pipeline pueden usar este artefacto como banco de pruebas controlado, con la ventaja de que el grafo está fijado y es reproducible.
+- Docencia y formación en composición: al estar empaquetado como `.cat`, permite demostrar generación por IA en Nuke sin configurar entornos de Python, lo que simplifica talleres y cursos.
+- Automatización de variantes de diseño: en publicidad o motion graphics, se pueden generar múltiples propuestas visuales a partir de un mismo prompt para revisión del cliente, siempre que la resolución de 512 px sea suficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de FID, CLIP score, ImageNet ni comparaciones con otros modelos, y la busqueda web realizada no ha devuelto ningun resultado relevante.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones orientativas derivadas del tamano nominal de 4B indicado en el nombre del repositorio, no de documentacion del autor:
-
-- VRAM estimada en fp16/bf16: en torno a 8-10 GB solo para pesos, mas memoria de activaciones durante el muestreo por difusion.
-- VRAM estimada en int8 o fp8: en torno a 4-6 GB para pesos, con el mismo sobrecoste de activaciones.
-- GPU recomendadas: una RTX 4090 (24 GB) o RTX 3090 deberia bastar en fp16 para 512 px si el modelo es realmente de 4B; A100 o H100 solo serian necesarias para lotes grandes o entrenamiento.
-- Cabe en GPU de consumo: probablemente si en tarjetas de 12-16 GB con cuantizacion, segun el tamano nominal; no verificado.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, diffusers): no disponible. Para modelos de difusion el marco habitual seria `diffusers`, pero el autor no lo declara.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 15,9 GB, lo que sugiere pesos en FP16/BF16 o similar; en ese caso, la inferencia requeriría del orden de 10-16 GB de VRAM, pero es una estimación, no un dato documentado.
+- GPU recomendadas: no documentadas. Por el tamaño de 4B parámetros y el formato TorchScript, se puede esperar que funcione en GPUs de gama alta para estaciones de trabajo (RTX 4090, RTX A6000, A100) y probablemente en GPUs consumer con 16 GB o más, aunque no hay confirmación del autor.
+- ¿Cabe en GPU consumer? Probablemente sí en tarjetas con 16 GB o más de VRAM, pero no está confirmado en la información disponible.
+- Opciones de despliegue: el artefacto está diseñado específicamente para Nuke Inference mediante el nodo `.cat`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLMs, no a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos verificables del modelo ni de una lista de alternativas publicada por el autor, y la busqueda web no ha arrojado resultados utiles. Sin conocer la arquitectura, el formato de pesos ni el rendimiento real, cualquier comparacion con otros modelos texto-a-imagen seria especulativa.
+| Modelo | Parametros | Resolucion | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| andreaskrein/flux-2-klein-4B_T2I_512px | 4B (base) | 512×512 fija | TorchScript `.cat` (Nuke) | Apache 2.0 (con caveats) | Hugging Face, 20 descargas |
+| black-forest-labs/FLUX.2-klein-4B (base) | 4B | no disponible en esta ficha | safetensors (presumible) | según repo original | Hugging Face |
+| Otras variantes FLUX.2 de mayor tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparación con alternativas de la misma categoría (modelos de difusión texto-a-imagen de ~4B parámetros) no está disponible en la información proporcionada. La diferencia clave de este artefacto frente al modelo base es el empaquetado para Nuke y la resolución fija, no el rendimiento del modelo en sí.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre entrenamiento, datos, sesgos ni uso previsto.
-- Repositorio sin traccion: 0 descargas y 0 "likes", lo que impide contrastar su funcionamiento con terceros.
-- Naturaleza del artefacto sin verificar: no se sabe si contiene pesos reales, un enlace a otro repositorio, un script o un placeholder.
-- Riesgo de alucinacion y sesgos: no evaluable, al no existir documentacion ni evaluaciones.
-- Idiomas: no se declara soporte de ningun idioma para los prompts.
-- Licencia: se declara Apache 2.0, pero se desconoce si el autor posee los derechos para relicenciar los pesos originales; conviene verificar la procedencia antes de un uso comercial.
-- Resolucion: el sufijo `512px` sugiere una calidad limitada para usos que requieran detalle fino.
-- Cadena de custodia: al ser un repositorio de un tercero sin documentacion, no hay garantia de integridad ni de mantenimiento futuro.
-- Fecha de creacion y actualizacion identicas (2026-10-14), lo que indica una publicacion sin revision posterior.
+- Resolución fija de 512×512: el trace está calibrado para esa resolución; no se documenta soporte para otras resoluciones o relaciones de aspecto.
+- Carácter experimental: la model card lo describe explícitamente como "experimental", lo que desaconseja su uso en producción sin validación previa.
+- Licencia: aunque el código del `.cat` es Apache 2.0, los pesos preentrenados, los datos de entrenamiento y las dependencias pueden tener restricciones adicionales, incluidas no comerciales. El usuario es responsable de verificar la licencia del modelo base FLUX.2-klein-4B antes de un uso comercial.
+- Sin garantías legales: el autor declina responsabilidad legal sobre los resultados generados.
+- Sesgos y alucinaciones: no documentados en esta ficha; los modelos de difusión pueden reproducir sesgos de sus datos de entrenamiento y generar contenido inexacto o no solicitado.
+- Idiomas: no se documenta qué idiomas acepta el codificador de texto; la calidad con prompts en castellano no está verificada.
+- Ecosistema cerrado: el artefacto está pensado para Nuke; fuera de ese entorno su utilidad es limitada y requeriría conversión.
+- Madurez: 20 descargas y 0 likes indican un artefacto muy poco validado por la comunidad; no hay evidencia de robustez en distintos casos de uso.
+- Sin benchmarks: no hay métricas publicadas que permitan comparar su calidad frente al modelo base u otras alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/andreaskrein/flux-2-klein-4B_T2I_512px
-- No se han encontrado papers, blogs, repositorios auxiliares, demos ni espacios asociados en la busqueda web realizada.
+- Repositorio Hugging Face: https://huggingface.co/andreaskrein/flux-2-klein-4B_T2I_512px
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Repositorio del proyecto para Nuke: https://github.com/andreaskrein/flux-2-klein-4B-for-Nuke
+- Referencia de creación de catfiles de Foundry (Nuke): https://learn.foundry.com/nuke/developers/14.0/catfilecreationreferenceguide/introduction.html

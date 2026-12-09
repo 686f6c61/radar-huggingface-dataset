@@ -2,109 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DFlash2-EuroPolyglot es un modelo borrador (draft model) de decodificacion especulativa, no un modelo generativo autonomo. Lo publica RheinIndustries como parte de un estudio abierto sobre colocacion de tensores y servicio rapido de Qwen4-35B-A3B en GPUs RTX 5090. Su funcion es proponer tokens candidatos que el modelo objetivo Qwen4-35B-A3B (con el adaptador LoRA EuroPolyglot) verifica en una sola pasada, acelerando la inferencia sin alterar la distribucion de salida del modelo grande.
+Qwen4-35B-A3B-DFlash2-EuroPolyglot es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por RheinIndustries y publicado bajo licencia Apache 2.0. No es un modelo generativo autonomo, sino un adaptador co-entrenado sobre el drafter DFlash2 de RadixArk, disenado para acelerar la inferencia del modelo objetivo Qwen/Qwen4-35B-A3B cuando este opera con el adaptador P2 (Qwen4-35B-A3B-EuroPolyglot-LoRA), orientado a correccion gramatical (GEC) y traduccion automatica en 12 idiomas europeos.
 
-El modelo deriva de RadixArk/Qwen4-35B-A3B-Dflash2, un borrador que extrae estados ocultos de cinco capas de atencion completa (19, 23, 27, 31 y 35) del Qwen4-35B-A3B original. Tras el ajuste fino del objetivo mediante LoRA, esos estados ocultos se desvian y el borrador congelado pierde eficacia; RheinIndustries reajusta el puente de caracteristicas (fc, hidden_norm) y el CandidateSelector sobre 23.527 tokens alineados del objetivo ajustado, en 12 idiomas y 66 pares de traduccion, durante 409,7 segundos en una RTX PRO 6000.
+La relevancia del checkpoint radica en que el ajuste fino del modelo objetivo provoca una deriva en los estados ocultos que el drafter original extrae de cinco capas de atencion completa (19, 23, 27, 31 y 35), degradando la tasa de aceptacion de tokens propuestos. RheinIndustries reentrena el puente de caracteristicas del objetivo (fc, hidden_norm) y el CandidateSelector sobre 23.527 tokens alineados, lo que eleva el Recall@16 del selector del 6,25 % al 32,62 %.
 
-Es relevante porque cuantifica el fenomeno de deriva entre borrador y objetivo en decodificacion especulativa y demuestra que un reajuste ligero (menos de 400 millones de parametros, 0,8 GB en repositorio) recupera buena parte del rendimiento: Recall@16 del CandidateSelector pasa de 6,25% a 32,62%. La licencia Apache 2.0 y su naturaleza de componente auxiliar lo hacen directamente desplegable junto al modelo objetivo.
+El modelo se distribuye en formato safetensors (395.158.784 parametros, 0,8 GB) y esta pensado para servirse con SGLang. Su adopcion practica esta condicionada por bugs conocidos en la implementacion upstream de Qwen4 en SGLang, documentados por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificacion especulativa DFlash2 sobre Qwen4-35B-A3B (extraccion de estados ocultos de las capas 19, 23, 27, 31 y 35 del objetivo; puente de caracteristicas y CandidateSelector) |
-| Parametros totales | 395.158.784 (segun safetensors) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer como draft model de decodificacion especulativa (DFlash2), con puente de caracteristicas del objetivo (fc, hidden_norm) y CandidateSelector |
+| Parametros totales | 395.158.784 |
+| Parametros activos | no disponible (el drafter no es MoE; el modelo objetivo Qwen4-35B-A3B si lo es) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 y FP8 recomendados; FP4 block-16 desaconsejado por rendimiento (1,90x mas lento que FP8 en RTX 5090) |
-| Idiomas soportados | 12 idiomas europeos (EuroGEC-12L) y 66 pares de traduccion (EuroMT) en el entrenamiento; lista exacta no disponible |
+| Tipos de cuantizacion | BF16 y FP8 recomendados; FP4 block-16 desaconsejado (1,90x mas lento que FP8 en RTX 5090) |
+| Idiomas soportados | cs, de, el, en, es, fr, it, nl, pl, pt, sv, uk |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (libreria sglang) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa tipo DFlash2. No genera texto de forma independiente: consume estados ocultos intermedios del modelo objetivo Qwen4-35B-A3B en cinco capas de atencion completa y los proyecta mediante un puente de caracteristicas (fc y hidden_norm) hacia un CandidateSelector que propone los siguientes tokens. El modelo objetivo verifica esos candidatos en una pasada, de modo que la salida final conserva la distribucion del modelo grande.
+El checkpoint es un drafter de decodificacion especulativa basado en DFlash2 que consume estados ocultos de cinco capas de atencion completa del modelo objetivo Qwen4-35B-A3B. Sobre esa base, RheinIndustries ha co-adaptado el puente de caracteristicas del objetivo (fc y hidden_norm) y el CandidateSelector para alinearlos con la distribucion de estados ocultos que produce el adaptador P2 (Qwen4-35B-A3B-EuroPolyglot-LoRA). El entrenamiento se realizo sobre 23.527 tokens alineados procedentes de rollouts del adaptador P2, usando los datasets publicos EuroGEC-Real-12L (correccion gramatical en 12 idiomas) y EuroMT-Clean-12L (66 pares de traduccion), ambos bajo CC BY-SA 4.0. El coste declarado del ajuste es de 409,7 s en una unica RTX PRO 6000.
 
-El entrenamiento consiste en un reajuste del puente y del CandidateSelector sobre 23.527 tokens alineados generados por el objetivo ajustado (Qwen4-35B-A3B-EuroPolyglot-LoRA, denominado P2). Los datos proceden de los conjuntos publicos RheinIndustries/EuroGEC-Real-12L y RheinIndustries/EuroMT-Clean-12L, ambos CC BY-SA 4.0, con rollouts del propio objetivo. La motivacion es la deriva de estados ocultos: tras el ajuste fino del objetivo, la similitud coseno media de los estados extraidos cae a 0,7929 y la concordancia top-1 de token con la base congelada es del 91,74%. El reajuste se ejecuto en 409,7 segundos en una RTX PRO 6000.
+La innovacion tecnica principal es la co-adaptacion del drafter al modelo objetivo ajustado: tras el fine-tuning, los estados ocultos extraidos derivan a una cosine media de 0,7929 (91,74 % de acuerdo top-1 frente al modelo base congelado). El reentrenamiento reduce el MSE del puente de 0,1491 a 0,1092 (-26,7 %), eleva la cosine de 0,8522 a 0,8868 y baja la perdida de validacion del CandidateSelector de 6,2317 a 5,9961, multiplicando por 5,22 el Recall@16. El autor documenta ademas cuatro bugs apilados en sglang/srt/models/qwen4_exp.py que afectan a todos los drafters DFlash2 de Qwen4, incluido el manejo de las cuatro corrientes Hyper-Connections (mHC) que ensanchan las activaciones a [N, 8192].
 
 ## Capacidades
 
-- Aceleracion de inferencia mediante decodificacion especulativa: propone tokens candidatos para que Qwen4-35B-A3B-EuroPolyglot-LoRA los verifique.
-- Alineacion especifica con el objetivo ajustado P2 (adaptador LoRA EuroPolyglot), no con el Qwen4-35B-A3B base.
-- Cobertura multilingue europea: entrenado sobre datos de 12 idiomas (correccion gramatical, EuroGEC) y 66 pares de traduccion (EuroMT).
-- Soporte de correccion gramatical y de errores (GEC) y traduccion como dominios de entrenamiento.
-- No es un modelo de generacion autonoma: no debe usarse sin el modelo objetivo y su adaptador emparejado.
-- No se documentan tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Decodificacion especulativa: propone tokens candidatos que el modelo objetivo Qwen4-35B-A3B verifica, acelerando la generacion sin alterar la distribucion de salida (verificacion lossless).
+- Alineacion con tareas de correccion gramatical (GEC) en 12 idiomas europeos mediante el adaptador P2.
+- Alineacion con traduccion automatica en 66 pares de idiomas (EuroMT-Clean-12L).
+- Soporte multilingue para checo, aleman, griego, ingles, espanol, frances, italiano, neerlandes, polaco, portugues, sueco y ucraniano.
+- Integracion con SGLang como runtime de servicio (library_name: sglang).
+- No es un modelo generativo autonomo: no responde prompts por si mismo ni soporta tool calling, agentes o vision de forma directa; hereda esas capacidades del modelo objetivo con el que se empareja.
 
 ## Casos de uso
 
-- Servicio de traduccion de baja latencia: emparejado con Qwen4-35B-A3B-EuroPolyglot-LoRA, el borrador propone tokens en los 66 pares EuroMT y el objetivo los verifica, reduciendo el coste por token generado en despliegues multilingues.
-- Correccion gramatical en produccion: en pipelines de GEC sobre los 12 idiomas de EuroGEC, la decodificacion especulativa mantiene la calidad del objetivo mientras acelera el throughput.
-- Inferencia en RTX 5090 (sm_120a): el modelo esta pensado para el estudio de servicio rapido en esta GPU; en BF16 o FP8 el borrador aporta aceleracion, mientras que FP4 block-16 degrada el rendimiento (961,5 us frente a 506,3 us en FP8).
-- Despliegue con TGI: la model card declara compatibilidad con text-generation-inference y endpoints, por lo que puede integrarse como borrador en un servidor TGI que sirva el objetivo.
-- Investigacion en decodificacion especulativa: sirve como caso de estudio reproducible de co-adaptacion borrador-objetivo tras ajuste fino, con codigo y benchmarks abiertos en el repositorio de GitHub del autor.
-- Evaluacion de deriva de estados ocultos: util para medir como afecta el ajuste fino del objetivo a la tasa de aceptacion del borrador y calibrar reajustes ligeros en lugar de reentrenamientos completos.
-- Prototipado de asistentes multilingues europeos: combinado con el objetivo, permite iterar sobre tareas de traduccion y correccion sin reentrenar el modelo grande.
+- Servicio de traduccion automatica de baja latencia en 12 idiomas europeos: emparejado con Qwen4-35B-A3B y el adaptador P2, el drafter acelera la generacion de traducciones en 66 pares de idiomas manteniendo la calidad del modelo objetivo gracias a la verificacion lossless.
+- Correccion gramatical y de estilo en produccion editorial: el drafter acelera la inferencia del adaptador P2 especializado en GEC sobre textos en checo, aleman, griego, ingles, espanol, frances, italiano, neerlandes, polaco, portugues, sueco y ucraniano.
+- Despliegue en una unica RTX 5090: el autor enmarca el checkpoint en un estudio de servicio rapido en RTX 5090; con BF16 o FP8 el drafter anade poca sobrecarga de memoria (0,8 GB de repo) y acelera el modelo objetivo en hardware consumer de gama alta.
+- Atencion al cliente multilingue en la UE: combinado con el modelo objetivo, permite conversaciones multi-turno en los 12 idiomas soportados con menor latencia por token, lo que reduce coste por consulta en entornos de alto volumen.
+- Pipelines de localizacion de software: traduccion y revision gramatical automatizada de cadenas de interfaz en varios idiomas europeos, con el drafter reduciendo el tiempo de generacion en cada lote.
+- Evaluacion e investigacion en decodificacion especulativa: el checkpoint y el repositorio de benchmarks permiten reproducir el estudio de co-adaptacion de drafters y medir tasas de aceptacion sobre modelos objetivo ajustados.
+- Servicio de inferencia con SGLang en infraestructura propia: util para equipos que ya sirven Qwen4-35B-A3B con SGLang y quieren anadir aceleracion especulativa sin cambiar de stack, una vez aplicados los parches documentados.
 
 ## Benchmarks y rendimiento
 
-Metricas de validacion sobre rollouts retenidos del objetivo P2, publicadas en la model card:
-
-| Metrica de validacion (rollouts P2 retenidos) | DFlash2 congelado | DFlash2-EuroPolyglot | Cambio |
+| Metrica de validacion (rollouts P2 en held-out) | DFlash2 congelado | DFlash2-EuroPolyglot | Cambio |
 |---|---:|---:|---:|
-| MSE del puente de caracteristicas ↓ | 0,1491 | 0,1092 | -26,7% |
-| Coseno del puente de caracteristicas ↑ | 0,8522 | 0,8868 | +0,0346 |
-| Perdida de validacion del CandidateSelector ↓ | 6,2317 | 5,9961 | -0,2356 |
-| Recall@16 del CandidateSelector ↑ | 6,25% | 32,62% | 5,22x |
+| MSE del puente de caracteristicas del objetivo (menor es mejor) | 0,1491 | 0,1092 | -26,7 % |
+| Cosine del puente de caracteristicas del objetivo (mayor es mejor) | 0,8522 | 0,8868 | +0,0346 |
+| Perdida de validacion del CandidateSelector (menor es mejor) | 6,2317 | 5,9961 | -0,2356 |
+| Recall@16 del CandidateSelector (mayor es mejor) | 6,25 % | 32,62 % | 5,22x |
 
-Micro-benchmarks de inferencia en RTX 5090 (sm_120a, L2 en frio, tras una pasada de verificacion del objetivo que vacia la L2):
-
-| Precision | Tiempo |
-|---|---:|
-| BF16 | 340,0 us |
-| FP8 | 506,3 us |
-| FP4 block-16 | 961,5 us |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; el modelo es un borrador y no se evalua como generador autonomo.
+Datos adicionales de latencia en RTX 5090 (sm_120a, micro-benchmarks cold-L2): desquantizacion FP4 block-16 en 961,5 µs, FP8 en 506,3 µs y BF16 en 340,0 µs. El autor reporta que la ruta nativa MTP3 NEXTN alcanza 303-309 tok/s con perdida nula en sus checkpoints -NVFP4. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,8 GB; en BF16 los 395 millones de parametros requieren aproximadamente 0,8 GB, y en FP8 alrededor de 0,4 GB, ademas de la memoria del modelo objetivo Qwen4-35B-A3B.
-- GPU recomendadas: RTX 5090 (objetivo del estudio, arquitectura Blackwell sm_120a), RTX PRO 6000 (usada para el reajuste) y, en general, GPUs con soporte BF16 o FP8.
-- Cabe en GPU de consumo: si, el borrador por si solo cabe en cualquier GPU consumer moderna; el conjunto con el objetivo de 35B-A3B requiere cuantizacion o mayor VRAM.
-- Opciones de despliegue: transformers, text-generation-inference (TGI, declarado en la model card) y el codigo propio del autor (crates/qwen4_sm120_infer) para RTX 5090.
-- Precision: usar BF16 o FP8; no cuantizar a FP4 block-16, que resulta 1,90x mas lento que FP8 y 2,83x mas lento que BF16 en las pruebas del autor.
-- Latencia y throughput: los micro-benchmarks del borrador van de 340,0 us (BF16) a 961,5 us (FP4 block-16) por operacion; no se publican cifras de throughput de extremo a extremo.
+- VRAM estimada para inferencia: aproximadamente 0,8 GB en BF16 para el drafter (395 M parametros), mas la memoria del modelo objetivo Qwen4-35B-A3B, que domina el consumo total.
+- GPU recomendadas: RTX PRO 6000 para el entrenamiento del adaptador; RTX 5090 (sm_120a) para el servicio; el autor no documenta requisitos para A100 o H100.
+- Cabe en GPU consumer: si, en RTX 5090 y previsiblemente en cualquier GPU con suficiente VRAM para el modelo objetivo; el drafter en si ocupa menos de 1 GB.
+- Opciones de despliegue: SGLang (runtime declarado), con la advertencia de que requiere parches sobre qwen4_exp.py; alternativa nativa MTP3 NEXTN en los checkpoints -NVFP4 del autor.
+- Latencia y throughput: micro-benchmarks de desquantizacion en RTX 5090 de 340,0 µs (BF16), 506,3 µs (FP8) y 961,5 µs (FP4 block-16); throughput de referencia de 303-309 tok/s con MTP3 NEXTN. No se publica throughput del drafter DFlash2 en configuracion estable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rol | Licencia | Estado |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-DFlash2-EuroPolyglot | 395,2 M | no disponible | Borrador especulativo alineado a P2 | Apache 2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | Borrador DFlash2 original, congelado | no disponible | Hugging Face |
-| Qwen4-35B-A3B-EuroPolyglot-LoRA | no disponible | no disponible | Adaptador LoRA del objetivo (P2) | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B | 35B totales (A3B, MoE) | no disponible | Modelo objetivo base | no disponible | Hugging Face |
+| Qwen4-35B-A3B-DFlash2-EuroPolyglot | 395 M | no disponible | Drafter especulativo co-adaptado a P2 | Apache 2.0 | Publicado (dic. 2026) |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | Drafter especulativo original para Qwen4-35B-A3B | no disponible | Publicado |
+| Qwen/Qwen4-35B-A3B | 35B totales (A3B activos) | no disponible | Modelo objetivo MoE | no disponible | Publicado |
+| RheinIndustries/Qwen4-35B-A3B-EuroPolyglot-LoRA | adaptador LoRA | no disponible | Adaptador P2 de GEC y traduccion | Apache 2.0 | Publicado |
 
-La comparativa se limita al ecosistema del propio estudio; no se dispone de datos de otros borradores especulativos comparables en la informacion proporcionada.
+La comparativa se limita a los modelos del mismo ecosistema documentados por el autor; no se dispone de datos de otros drafters especulativos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el objetivo Qwen4-35B-A3B y el adaptador P2 emparejado, su salida no es utilizable como generacion de texto.
-- Acoplamiento estricto: esta co-adaptado a los rollouts de P2; si se cambia el adaptador o el objetivo, la tasa de aceptacion del borrador puede degradarse de forma similar a la deriva observada (coseno 0,7929 y 91,74% de concordancia top-1 en el caso congelado).
-- Recall@16 del CandidateSelector aun en 32,62%: dos tercios de los candidatos no se recuperan en la ventana de 16, lo que limita la aceleracion efectiva.
-- Precision: el uso de FP4 block-16 penaliza el rendimiento en RTX 5090; hay que mantener BF16 o FP8.
-- Idiomas: la cobertura se limita a los 12 idiomas y 66 pares de traduccion del entrenamiento; el rendimiento fuera de ese conjunto no esta documentado.
-- Riesgo de alucinacion: inherente al modelo objetivo, no al borrador; la verificacion del objetivo preserva la distribucion, pero no corrige los sesgos del modelo grande.
-- Datos de entrenamiento bajo CC BY-SA 4.0: conviene revisar las obligaciones de atribucion y compartir igual si se redistribuyen los datos derivados, aunque los pesos se publican como Apache 2.0.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta y con fecha de creacion en diciembre de 2026; validacion externa practicamente inexistente.
+- No es un modelo autonomo: solo funciona como drafter emparejado con Qwen4-35B-A3B y, para obtener la alineacion declarada, con el adaptador P2; usarlo con otro objetivo invalida las metricas de co-adaptacion.
+- Bugs conocidos en SGLang: cuatro fallos apilados en sglang/srt/models/qwen4_exp.py afectan a todos los drafters DFlash2 de Qwen4; el autor proporciona un parche (patches/sglang_qwen4_speed.patch) pero la correccion upstream no esta confirmada.
+- Restriccion de configuracion: el ratio de compresion QSA exige --speculative-num-draft-tokens 4; con block_size=8 se lanza NotImplementedError.
+- Precision: no cuantizar a FP4 block-16; en RTX 5090 es 1,90x mas lento que FP8 y 2,83x mas lento que BF16.
+- Riesgo de alucinacion: inherente al modelo objetivo; el drafter no la corrige, solo acelera la generacion verificada.
+- Sesgos: no documentados por el autor; los datasets de entrenamiento son europeos y multilingues, lo que puede limitar la cobertura fuera de esos 12 idiomas.
+- Licencia: Apache 2.0 para el drafter, pero los datasets de entrenamiento son CC BY-SA 4.0, lo que conviene revisar si se redistribuyen derivados del entrenamiento.
+- Madurez: 94 descargas y 0 likes en el momento de la consulta; el checkpoint es reciente (diciembre de 2026) y su validacion independiente es practicamente inexistente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-DFlash2-EuroPolyglot
-- Modelo base del borrador: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo objetivo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador objetivo emparejado (P2): https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroPolyglot-LoRA
 - Informe visual interactivo: https://huggingface.co/spaces/RheinIndustries/qwen4-ngram-placement-study
 - Codigo y benchmarks: https://github.com/Rhein-Industries/qwen4-ngram-placement-study
-- Dataset EuroGEC-Real-12L: https://huggingface.co/RheinIndustries/EuroGEC-Real-12L
-- Dataset EuroMT-Clean-12L: https://huggingface.co/RheinIndustries/EuroMT-Clean-12L
+- Adaptador objetivo P2: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroPolyglot-LoRA
+- Drafter original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Dataset EuroGEC-Real-12L: https://huggingface.co/datasets/RheinIndustries/EuroGEC-Real-12L
+- Dataset EuroMT-Clean-12L: https://huggingface.co/datasets/RheinIndustries/EuroMT-Clean-12L

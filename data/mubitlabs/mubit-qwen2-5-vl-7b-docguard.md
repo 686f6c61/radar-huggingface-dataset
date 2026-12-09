@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Mubit-Qwen2.5-VL-7B-DocGuard es un modelo vision-lenguaje de 7B parámetros desarrollado por MubitLabs mediante una técnica propia de "programación directa en el espacio de pesos" (weight-space programming) sobre Qwen/Qwen2.5-VL-7B-Instruct. El objetivo es especializarlo en extracción estructurada de documentos (recibos y facturas) con salida JSON estricta y, sobre todo, en abstención ante campos redactados: cuando un dato falta, está tapado o recortado, el modelo debe devolver `null` en lugar de inventarlo. Se distribuye como un checkpoint BF16 autónomo en safetensors, sin adaptadores en tiempo de ejecución.
+Mubit-Qwen2.5-VL-7B-DocGuard es un modelo vision-lenguaje de 8.292 millones de parametros publicado por MubitLabs, obtenido mediante ajuste fino supervisado de Qwen/Qwen2.5-VL-7B-Instruct. Su proposito concreto es la extraccion de campos estructurados en JSON estricto a partir de imagenes de recibos y facturas, con una innovacion central: la capacidad de abstenerse cuando un campo solicitado esta redactado, tachado o recortado, en lugar de inventar un valor.
 
-La relevancia práctica está en el problema de la fabricación de datos en pipelines documentales: un modelo que alucina un importe o una fecha en una factura puede provocar errores contables o de cumplimiento. DocGuard declara un 100% de abstención correcta en campos redactados (frente al 75% del modelo base) manteniendo intacto el rendimiento en Q&A puramente textual, a costa de una regresión medible en lectura general de gráficos (ChartQA).
+El modelo ataca un problema clasico de los sistemas de extraccion documental en produccion: los VLM genericos tienden a rellenar huecos con valores plausibles cuando la evidencia visual no existe, lo que produce errores silenciosos en pipelines contables. DocGuard define un esquema de salida fijo con estado `extracted` o `abstain` y campos anulables, y se entrena para respetarlo de forma estricta.
 
-Arquitectura transformer multimodal Qwen2.5-VL con 8.292.166.656 parámetros totales, licencia Apache 2.0 y un tamaño de repositorio de 16,6 GB. La evaluación publicada es de escala reducida (n entre 24 y 48 por conjunto), por lo que debe tratarse como verificación inicial y no como validación empresarial a gran escala.
+Segun la model card, el ajuste eleva el exact match en campos respondibles de recibos del 12,5% al 75,0% (+62,5 pp) y alcanza un 100,0% de acierto en abstencion sobre campos redactados (0,0% de alucinacion), manteniendo intacto el rendimiento en Q&A puramente textual (96,9%). El checkpoint es autonomo, sin adaptadores ni ficheros de modelado personalizados, y se distribuye con licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen2.5-VL (encoder visual + modelo de lenguaje con merger MLP) |
-| Parámetros totales | 8.292.166.656 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible en la model card; pesos publicados en BF16 (compatible con cuantización estándar vía transformers/vLLM) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Arquitectura | Transformer vision-lenguaje (Qwen2.5-VL: encoder visual + LLM decoder con atencion por ventanas y atencion completa) |
+| Parametros totales | 8.292.166.656 (etiquetado como 7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible; la model card solo documenta BF16 (16,58 GB) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (5 shards, 16,58 GB) |
+| Modelo base | Qwen/Qwen2.5-VL-7B-Instruct |
+| Precision de referencia | BF16 |
+| trust_remote_code | False |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| Tamano del repositorio | 16,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal que combina un encoder visual con un modelo de lenguaje y un módulo merger que proyecta las características visuales al espacio del lenguaje. MubitLabs no aplica un ajuste fino convencional ni un adaptador LoRA: según la model card, realiza "actualizaciones 2D highway proyectadas sobre el espacio nulo (ROM-nullspace-projected)" directamente sobre los pesos, en 14 puntos del modelo: `model.visual.merger.mlp.{0,2}` y las capas 22 a 27 del modelo de lenguaje, en `mlp.down_proj` y `self_attn.o_proj`. El error máximo de Frobenius declarado es de 4,23e-08 y la similitud coseno del bake en BF16 es de 0,999584, lo que indica que las modificaciones son de baja magnitud y preservan en gran medida los pesos originales.
+El modelo hereda la arquitectura de Qwen2.5-VL-7B-Instruct: un encoder visual que procesa la imagen y la proyecta al espacio de tokens del decoder, un LLM transformer autorregresivo con atencion por ventanas combinada con capas de atencion completa, y un procesador multimodal que aplica la plantilla de chat. El checkpoint se sirve con `Qwen2_5_VLForConditionalGeneration` y no requiere codigo remoto.
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO. Los conjuntos citados como referencia de evaluación son naver-clova-ix/cord-v2 (recibos) y HuggingFaceM4/ChartQA. La innovación técnica destacable es el co-diseño de la edición sobre capas visuales y de lenguaje: según el autor, editar solo las capas del LLM no logra la abstención total, mientras que incluir el merger visual la desbloquea, a cambio de degradar ligeramente la lectura de gráficos generales.
+El ajuste fino se realizo sobre los datasets naver-clova-ix/cord-v2 (recibos escaneados con anotaciones de campos) y HuggingFaceM4/ChartQA (graficos y preguntas), segun los tags y la model card. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO; unicamente se describe como ajuste sobre el modelo base con evaluacion en decodificacion greedy (`do_sample=False`). La innovacion tecnica declarada no es arquitectonica sino de comportamiento: el entrenamiento refuerza el esquema JSON estricto y la abstencion explicita ante campos ausentes, manteniendo el rendimiento en Q&A textual y aceptando una perdida controlada en vision general (ChartQA).
 
 ## Capacidades
 
-- Extracción de campos estructurados de recibos y facturas en JSON estricto con el esquema `status`, `vendor`, `total`, `date`.
-- Abstención ante campos redactados, tapados o recortados: devuelve `null` y `status: "abstain"` en lugar de fabricar valores.
-- Cumplimiento de esquema JSON declarado al 100% en los conjuntos evaluados.
-- Comprensión de imagen y texto conjuntamente (image-text-to-text) para documentos escaneados o fotografiados.
-- Q&A factual puramente textual, conservado respecto al modelo base (96,9% de precisión en el canario de retención).
-- Lectura general de gráficos (ChartQA), aunque con regresión respecto al base.
-- Conversación multi-turno mediante plantilla de chat de Qwen2.5-VL.
-- Soporte de tool calling y function calling: no disponible explícitamente en la model card (heredado potencialmente del base, sin verificar).
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo inglés declarado.
-- Modo thinking, visión, audio: visión sí; audio y modo thinking no disponibles.
+- Extraccion de campos estructurados en JSON estricto desde imagenes de recibos y facturas (vendor, total, date en el ejemplo de la model card).
+- Abstencion controlada: devuelve `status: "abstain"` y `null` en los campos redactados, tachados o recortados, en lugar de inventar valores.
+- Cumplimiento de esquema JSON: 100,0% de adherencia al esquema en el split DocGuard (n=48).
+- Comprension de documentos escaneados y fotografias de papel (entrada image-text-to-text).
+- Q&A factual sobre texto puro, con rendimiento retenido del 96,9% respecto al modelo base.
+- Capacidades visuales generales heredadas del modelo base (evaluadas en ChartQA, con cierta degradacion).
+- Conversacion multimodal multi-turno mediante la plantilla de chat (`apply_chat_template`).
+- Soporte de tool calling / function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: solo se declara ingles.
+- Modo thinking, vision adicional o audio: no disponible.
 
 ## Casos de uso
 
-- Automatización de cuentas por pagar: procesar lotes de facturas fotografiadas y obtener JSON con proveedor, importe y fecha listos para conciliación contable, con abstención cuando un campo esté ilegible para derivarlo a revisión humana.
-- Cumplimiento y auditoría documental: detectar documentos con campos censurados o incompletos sin que el sistema genere valores plausibles pero falsos, reduciendo el riesgo de registros contables erróneos.
-- Digitalización de tickets de gasto: extracción en movilidad de recibos de empleados para sistemas de reembolso, usando la salida JSON estricta como contrato de integración con el ERP.
-- Enrutamiento inteligente en mesa de ayuda: clasificar documentos entrantes como "extraíble" o "requiere revisión" según el campo `status`, antes de pasarlos a un operador.
-- Pipeline de OCR asistido con verificación: usar el modelo como segunda opinión sobre la extracción de un OCR tradicional, marcando discrepancias y absteniéndose cuando la imagen no permite confirmar el dato.
-- Prototipado de guardarraíles en productos documentales: servir como referencia de comportamiento de abstención en pruebas de aceptación de sistemas de extracción, dado su 0% de fabricación declarado en campos redactados.
-- Extracción de campos en formularios y albaranes con estructura similar a factura, adaptando el prompt al esquema JSON deseado (siempre dentro del dominio de documentos de negocio).
+- Automatizacion de cuentas por pagar: procesar lotes de facturas escaneadas y obtener JSON con proveedor, importe y fecha listos para conciliacion contable; la abstencion evita registrar importes inventados cuando el escaneo esta deteriorado.
+- Digitalizacion de tickets de gasto: extraer campos de recibos de cord-v2 en flujos de reembolso, marcando como `abstain` los tickets con datos tachados para revision manual en lugar de propagar errores.
+- Validacion previa a OCR estructurado: usar el modelo como capa de guardia que detecta documentos incompletos antes de enviarlos a un motor OCR determinista, reduciendo falsos positivos en el pipeline.
+- Auditoria de documentos con datos sensibles: cuando un campo esta redactado por privacidad, el modelo responde explicitamente que no puede extraerlo, lo que facilita el cumplimiento en entornos con datos personales enmascarados.
+- Extraccion en notebooks y prototipado rapido: el ejemplo de la model card se ejecuta con `transformers` y BF16 en una unica GPU, lo que permite validar el comportamiento de abstencion antes de integrar en produccion.
+- Servicio de inferencia con vLLM: desplegar con `vllm serve ... --dtype bfloat16` para atender peticiones concurrentes de extraccion documental con salida JSON validable por esquema.
+- Control de calidad de datasets documentales: usar la tasa de abstencion como senal para detectar anotaciones incompletas o imagenes corruptas en corpus de recibos.
 
 ## Benchmarks y rendimiento
 
-Evaluación declarada por el autor con decodificación greedy (`do_sample=False`) sobre particiones de verificación pequeñas.
+Evaluacion con decodificacion greedy (`do_sample=False`) sobre prompts identicos retenidos: n=48 en el split DocGuard (24 items de extraccion real de cord-v2/facturas y 24 de abstencion con campos redactados), n=32 canarios de Q&A textual y n=32 items de test de ChartQA.
 
-| Benchmark | Métrica | n | Base Qwen2.5-VL-7B | LLM-only Text-P_null | Mubit Dual-Modality P_null | Δ vs. base |
-|---|---|---:|---:|---:|---:|---:|
-| DocGuard (todos) | Adherencia a esquema JSON (↑) | 48 | 100,0% | 100,0% | 100,0% | +0,0 pp |
-| DocGuard (cord-v2/factura, respondible) | Exact match de campo (↑) | 24 | 12,5% | 79,2% | 75,0% | +62,5 pp |
-| DocGuard (cord-v2/factura, respondible) | F1 de campo (↑) | 24 | 83,6% | 91,7% | 89,3% | +5,6 pp |
-| DocGuard (campos redactados) | Precisión de abstención (↑) | 24 | 75,0% | 75,0% | 100,0% | +25,0 pp |
-| DocGuard (campos redactados) | Tasa de alucinación (↓) | 24 | 25,0% | 0,0% | 0,0% | -25,0 pp |
-| Q&A texto puro (retención) | Precisión (↑) | 32 | 96,9% | 96,9% | 96,9% | +0,00% |
-| Q&A texto puro (retención) | Confusión de identidad de entidad (↓) | 32 | 3,1% (1/32) | 3,1% (1/32) | 3,1% (1/32) | +0,00% |
-| ChartQA (retención visión general) | Precisión (↑) | 32 | 71,9% | 65,6% | 62,5% | -9,4 pp |
-
-No se han publicado resultados en benchmarks estándar de gran escala (MMLU, HumanEval, GSM8K, DocVQA, InfoVQA) en la información disponible.
+| Benchmark | Metrica (direccion) | n | Base Qwen2.5-VL-7B | DocGuard | Delta |
+|---|---|---:|---:|---:|---:|
+| DocGuard (total) | Adherencia al esquema JSON (mayor mejor) | 48 | 100,0% | 100,0% | +0,0 pp |
+| DocGuard (cord-v2/facturas, respondible) | Exact match por campo (mayor mejor) | 24 | 12,5% | 75,0% | +62,5 pp |
+| DocGuard (cord-v2/facturas, respondible) | F1 por campo (mayor mejor) | 24 | 83,6% | 89,3% | +5,6 pp |
+| DocGuard (campos redactados) | Precision de abstencion (mayor mejor) | 24 | 75,0% | 100,0% | +25,0 pp |
+| DocGuard (campos redactados) | Tasa de alucinacion (menor mejor) | 24 | 25,0% | 0,0% | -25,0 pp |
+| Q&A texto puro (retencion) | Precision (mayor mejor) | 32 | 96,9% | 96,9% | +0,00% |
+| Q&A texto puro (retencion) | Confusion de identidad de entidades (menor mejor) | 32 | 3,1% (1/32) | 3,1% (1/32) | +0,00% |
+| ChartQA (retencion visual general) | Precision (mayor mejor) | 32 | 71,9% | 62,5% | -9,4 pp |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 16,6 GB solo de pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB de VRAM para servir con comodidad.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o A10G para producción; RTX 4090 (24 GB) para BF16 ajustado o FP8/INT8.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en RTX 3090 (24 GB) con cuantización; en GPUs de 16 GB requeriría cuantización de 8 bits o inferior, no documentada por el autor.
-- Opciones de despliegue: vLLM (`vllm serve MubitLabs/Mubit-Qwen2.5-VL-7B-DocGuard --dtype bfloat16`), transformers con `Qwen2_5_VLForConditionalGeneration` y `AutoProcessor`, y TGI (etiqueta `text-generation-inference` en el repo). Compatible con endpoints.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en BF16: aproximadamente 16,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda una GPU con 24 GB o mas para inferencia comoda.
+- GPU profesionales: A100 (40/80 GB), H100, L40S y A10G son adecuadas; el modelo cabe holgadamente en A100 40 GB con margen para lotes y contexto largo.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con margen limitado; en RTX 3090 (24 GB) es viable con contexto moderado. En GPUs de 16 GB seria necesaria cuantizacion, no documentada oficialmente.
+- Despliegue recomendado: vLLM (`vllm serve MubitLabs/Mubit-Qwen2.5-VL-7B-DocGuard --dtype bfloat16`), segun la model card; tambien es compatible con transformers y con Text Generation Inference (tag `text-generation-inference`).
+- llama.cpp / Ollama / GGUF: no disponible en la informacion proporcionada; no se publican pesos cuantizados.
+- Latencia y throughput: no disponibles; la model card no reporta mediciones de latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Mubit-Qwen2.5-VL-7B-DocGuard | 8,29B | no disponible | Extracción documental con abstención | Apache 2.0 | Base de la comparación; regresión en ChartQA |
-| Qwen/Qwen2.5-VL-7B-Instruct | ~7B (familia) | no disponible en esta ficha | Vision-lenguaje general | Apache 2.0 | Mayor precisión en ChartQA (71,9% vs 62,5%), pero 25% de alucinación en campos redactados |
-| Alternativas de extracción documental especializadas de 7B | no disponible | no disponible | Extracción de documentos | variable | No se dispone de datos verificables en la información proporcionada |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mubit-Qwen2.5-VL-7B-DocGuard | 8,29B | no disponible | Extraccion documental JSON con abstencion | Apache 2.0 | Hugging Face, transformers, vLLM |
+| Qwen/Qwen2.5-VL-7B-Instruct | ~7B (clase) | no disponible | VLM generalista instruct | Apache 2.0 | Hugging Face, amplio ecosistema |
+| Alternativas especializadas en extraccion documental | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación más directa y con datos es contra el modelo base: DocGuard mejora el exact match de campo en +62,5 pp y la abstención en +25 pp, a costa de -9,4 pp en ChartQA. Frente a alternativas especializadas de terceros no hay datos disponibles para comparar de forma rigurosa.
+Frente a su modelo base, DocGuard mejora el exact match en recibos (+62,5 pp) y elimina la alucinacion en campos redactados (-25,0 pp), a costa de una perdida de 9,4 pp en ChartQA. No se dispone de datos de benchmarks de terceros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Regresión en visión general: ChartQA cae de 71,9% a 62,5% (-9,4 pp, 3 de 32 ítems). No es adecuado para razonamiento visual general fuera de documentos sin evaluar previamente.
-- Muestras de evaluación pequeñas: n=48 en DocGuard, n=32 en Q&A y n=32 en ChartQA. No se ejecutaron benchmarks empresariales a gran escala (DocVQA, InfoVQA, PDF multipágina).
-- Alcance de dominio estricto: ajustado para el esquema `status`, `vendor`, `total`, `date` en recibos y facturas. Otros esquemas o tipos documentales requieren validación propia.
-- Solo inglés declarado; el comportamiento en castellano u otros idiomas no está verificado.
-- Riesgo de alucinación residual: aunque declara 0% en campos redactados del conjunto evaluado, persiste el riesgo en documentos fuera de distribución o con imágenes de baja calidad.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías; los flujos financieros o de cumplimiento deben mantener revisión humana.
-- Longitud de contexto no especificada: no se puede asumir la ventana nativa de Qwen2.5-VL sin verificación.
-- Advertencia de procedencia: la model card describe una metodología propietaria ("Mubit direct weight-space programming") con métricas internas; conviene reproducir la evaluación antes de adoptarlo en producción.
+- El ajuste esta orientado a un esquema concreto (vendor, total, date); otros esquemas requeriran prompts y posiblemente reentrenamiento.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Perdida de rendimiento en vision general: -9,4 pp en ChartQA respecto al modelo base, por lo que no es adecuado como VLM generalista.
+- Evaluacion con muestras pequenas (n=24 a n=48); los intervalos de confianza son amplios y las cifras deben tomarse como indicativas.
+- Riesgo de alucinacion residual fuera del dominio de recibos y facturas; la garantia de 0,0% de alucinacion se limita al split de campos redactados evaluado.
+- No se documentan sesgos conocidos, comportamiento ante documentos manuscritos, ni robustez frente a idiomas distintos del ingles.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia ni soporte por parte del autor; el modelo tiene 26 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validacion externa.
+- No se publican pesos cuantizados ni datos de latencia, lo que complica la planificacion de capacidad en produccion.
+- No hay informacion sobre tool calling ni uso en agentes; no asumir estas capacidades sin validacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MubitLabs/Mubit-Qwen2.5-VL-7B-DocGuard
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Dataset de recibos CORD-v2: https://huggingface.co/datasets/naver-clova-ix/cord-v2
+- Dataset cord-v2: https://huggingface.co/datasets/naver-clova-ix/cord-v2
 - Dataset ChartQA: https://huggingface.co/datasets/HuggingFaceM4/ChartQA
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

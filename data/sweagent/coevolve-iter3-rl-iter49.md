@@ -2,98 +2,102 @@
 
 ## Resumen
 
-El modelo `sweagent/coevolve-iter3-rl-iter49` es un checkpoint de refuerzo (RL) derivado del modelo base multimodal Qwen/Qwen3.5-35B-A3B-Base, desarrollado por el equipo de SWE-agent (Princeton University) en el marco del framework CoEvolve. CoEvolve es un método de entrenamiento de agentes LLM sin supervisión humana que cierra el bucle entre el agente y sus datos: la política actual interactúa con el entorno, se extraen señales de fallo de los rollouts y esas señales guían la síntesis de nuevas tareas de entrenamiento. Este checkpoint concreto corresponde a la iteración 49 de la fase de RL dentro de la tercera iteración del proceso de co-evolución.
+sweagent/coevolve-iter3-rl-iter49 es un fine-tuning del modelo base Qwen3.5-35B-A3B-Base, publicado por el usuario sweagent en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura híbrida de atención lineal (Gated DeltaNet) combinada con Mixture-of-Experts disperso. El nombre del repositorio sugiere un proceso de entrenamiento por refuerzo iterativo (iter3, iter49) dentro de un pipeline de coevolución, aunque la model card publicada no documenta el procedimiento de ajuste específico ni los datos utilizados en el fine-tuning.
 
-El modelo base Qwen3.5-35B-A3B integra una arquitectura híbrida eficiente que combina Gated Delta Networks con Mixture-of-Experts (MoE), con 35 mil millones de parámetros totales y 3 mil millones activos por token. Soporta entrada de imagen y texto (pipeline `image-text-to-text`), contexto nativo de 262 144 tokens extensible hasta 1 010 000, y cobertura de 201 idiomas. El checkpoint aquí descrito tiene 68 164 077 424 parámetros totales en formato safetensors (136,3 GB), lo que sugiere que incluye el vision encoder y otros componentes adicionales respecto al modelo base.
+El modelo hereda las capacidades del Qwen3.5-35B-A3B original: 35.951.822.704 parámetros totales con aproximadamente 3.000 millones activos por token, ventana de contexto nativa de 262.144 tokens extensible hasta 1.010.000, y soporte para 201 idiomas y dialectos según la documentación del modelo base. La relevancia actual radica en que combina eficiencia de inferencia (solo 3B activos) con capacidades multimodales y de razonamiento de la familia Qwen3.5.
 
-La relevancia de este modelo radica en que representa un avance en el entrenamiento de agentes autónomos mediante RL a escala, sin depender de demostraciones humanas ni de datos estáticos. Al estar basado en Qwen3.5, hereda capacidades multimodales, de razonamiento y de generación de código, pero orientadas específicamente a tareas de agente (resolución de issues, interacción con entornos, tool calling).
+El repositorio tiene un tamaño de 71,9 GB, lo que corresponde a los pesos en precisión completa (BF16) para los casi 36.000 millones de parámetros. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales, aunque conviene verificar las condiciones del modelo base original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido con Gated Delta Networks y atención (basado en Qwen3.5-35B-A3B) |
-| Parametros totales | 68 164 077 424 (checkpoint) / 35B (modelo base) |
-| Parametros activos | 3B (modelo base) |
-| Longitud de contexto | 262 144 nativo, extensible a 1 010 000 (modelo base) |
-| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
-| Idiomas soportados | 201 idiomas y dialectos (modelo base) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Causal Language Model con vision encoder; híbrido Gated DeltaNet + Gated Attention con MoE disperso |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | ~3B (8 expertos enrutados + 1 compartido de 256) |
+| Longitud de contexto | 262.144 tokens nativo; extensible hasta 1.010.000 |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precisión completa; el modelo base admite cuantizaciones estándar vía vLLM, SGLang, KTransformers) |
+| Idiomas soportados | 201 idiomas y dialectos (según model card del base); lista concreta no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-35B-A3B emplea una arquitectura híbrida que combina capas de Gated Delta Networks (atención lineal) con capas de atención clásica (Gated Attention) y un MoE con 256 expertos, de los cuales se activan 8 enrutados más 1 compartido por token. La disposición de capas es `10 × (3 × (Gated DeltaNet → MoE) → 1 × (Gated Attention → MoE))`, con 40 capas en total, dimensión oculta de 2048 y cabezas de atención de 32 para V y 16 para QK en las DeltaNet, y 16 para Q y 2 para KV en la atención clásica. El modelo fue pre-entrenado y post-entrenado con un enfoque de fusión temprana de tokens multimodales, logrando paridad con Qwen3 en tareas de razonamiento, código, agentes y comprensión visual.
+La arquitectura es un transformer causal híbrido con 40 capas organizadas en un patrón de 10 bloques, cada uno compuesto por tres subcapas de Gated DeltaNet seguidas de una subcapa de Gated Attention, todas intercaladas con capas MoE. La dimensión oculta es 2048, con embedding de tokens de 248.320 entradas (con padding). El Gated DeltaNet emplea 32 cabezas de atención lineal para V y 16 para QK con dimensión de cabeza 128; la Gated Attention usa 16 cabezas para Q y 2 para KV con dimensión 256 y RoPE de 64 dimensiones. El MoE contiene 256 expertos con dimensión intermedia 512, activando 8 enrutados más 1 compartido por token. Incluye entrenamiento con multi-token prediction (MTP) en varios pasos.
 
-El checkpoint `coevolve-iter3-rl-iter49` se obtiene mediante el framework CoEvolve, que entrena agentes LLM a través de un proceso de evolución mutua agente-datos. En cada iteración, el agente interactúa con un entorno (por ejemplo, repositorios de GitHub), se extraen señales de debilidad de los rollouts (errores, fallos de ejecución, pasos ineficientes) y esas señales se utilizan para sintetizar nuevas tareas de entrenamiento que se añaden a la distribución. El entrenamiento de RL se escala a entornos con millones de agentes y distribuciones de tareas progresivamente más complejas. No se dispone de detalles específicos sobre el dataset de entrenamiento de este checkpoint concreto, ni sobre el número de tokens o el algoritmo de RL exacto (probablemente PPO o variantes, aunque no se especifica).
+El modelo base Qwen3.5-35B-A3B fue preentrenado y postentrenado por el equipo Qwen (Alibaba), con fusión temprana de tokens multimodales, RL escalado en entornos multiagente y cobertura lingüística ampliada. El fine-tuning específico de este repositorio (coevolve-iter3-rl-iter49) no está documentado en la model card: no se especifican el número de tokens de ajuste, la composición del dataset, ni si se aplicaron DPO, RLHF u otras técnicas. El nombre sugiere iteraciones de RL, pero es una inferencia a partir del identificador, no un dato confirmado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step, heredadas del modelo base Qwen3.5-35B-A3B.
-- Comprensión de imágenes (entrada multimodal) gracias al vision encoder integrado.
-- Soporte de tool calling y function calling, esencial para tareas de agente.
-- Capacidad de interacción con entornos externos (por ejemplo, ejecución de comandos, edición de archivos) mediante el framework SWE-agent.
-- Entrenamiento específico para resolución de issues de GitHub y tareas de ingeniería de software.
-- Multilingüismo: 201 idiomas y dialectos soportados por el modelo base.
-- Contexto largo: 262 144 tokens nativos, extensible a más de 1 millón, lo que permite manejar repositorios completos o conversaciones extensas.
-- Modo agente: el entrenamiento con CoEvolve refuerza la capacidad de planificar, ejecutar acciones y adaptarse a feedback del entorno.
+- Generación de texto y razonamiento multimodal (image-text-to-text): procesa imágenes y texto conjuntamente.
+- Razonamiento matemático y de conocimiento general, con resultados de MMLU-Pro de 86,1 en el modelo base.
+- Generación y comprensión de código, con paridad o mejora frente a Qwen3-VL según la documentación del base.
+- Comprensión visual: descripción de imágenes, respuesta a preguntas sobre contenido visual.
+- Soporte multilingüe amplio (201 idiomas y dialectos según el modelo base).
+- Capacidades de agente y razonamiento multi-paso, reforzadas en el base mediante RL en entornos multiagente.
+- Tool calling / function calling: el modelo base lo soporta; la versión alojada Qwen3.5-Flash incluye herramientas integradas oficiales, pero no se confirma que este fine-tuning conserve la configuración exacta de herramientas.
+- Modo thinking: la familia Qwen3.5 emplea etiquetas think para razonamiento explícito; no se detalla si este fine-tuning las mantiene activas.
+- Decodificación con MTP (multi-token prediction) para acelerar la generación.
 
 ## Casos de uso
 
-- Resolución automatizada de issues de GitHub: el modelo puede recibir una descripción de un bug o una petición de feature, explorar el repositorio, localizar los archivos relevantes y generar un parche o una solución, gracias a su entrenamiento con SWE-agent y CoEvolve.
-- Automatización de tareas de mantenimiento de software: puede encargarse de refactorizar código, actualizar dependencias o corregir vulnerabilidades de seguridad en proyectos existentes, utilizando su capacidad de razonamiento sobre código y su contexto largo para analizar el proyecto completo.
-- Asistente de desarrollo con comprensión multimodal: al aceptar imágenes, puede interpretar capturas de pantalla de errores, diagramas de arquitectura o mockups de UI para generar o modificar código en consecuencia.
-- Agente de atención al cliente técnico: con su contexto de 262K tokens, puede gestionar conversaciones multi-turno con historial extenso, consultar documentación y ejecutar herramientas de diagnóstico para resolver incidencias de usuarios.
-- Análisis y generación de documentación técnica: puede leer repositorios completos, extraer información relevante y generar documentación, guías de contribución o resúmenes de cambios, aprovechando su capacidad de procesar texto e imágenes.
-- Investigación en agentes autónomos: este checkpoint sirve como base para estudiar el comportamiento de agentes entrenados con co-evolución, permitiendo reproducir experimentos y comparar estrategias de RL en entornos simulados.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens, permitiendo arrastrar historiales largos y capturas de pantalla o documentos escaneados enviados por el usuario, con la ventaja de que solo 3B parámetros se activan por token y el coste de inferencia se mantiene bajo.
+- Análisis de documentos técnicos con imágenes: extracción de información de manuales, planos o gráficos combinando el encoder visual con la ventana de contexto extendida, útil en sectores como ingeniería o legal.
+- Generación de código en producción: el modelo base soporta tool calling y puede integrarse en pipelines de CI/CD para revisión automática de parches, generación de tests o explicación de errores a partir de logs y capturas de pantalla.
+- Agentes autónomos multi-paso: gracias al entrenamiento RL del base en entornos multiagente, puede orquestar tareas que requieren planificación, uso de herramientas y verificación de resultados intermedios.
+- Asistencia en investigación científica: resumen y comparación de figuras de papers, tablas de resultados y texto, con contexto suficiente para artículos completos.
+- Traducción y localización multilingüe: con 201 idiomas soportados, adecuado para localización de productos con contenido visual (capturas de interfaz, material de marketing).
+- Moderación de contenido visual y textual: clasificación y descripción de imágenes y texto en pipelines de revisión, aprovechando la eficiencia del MoE para alto throughput.
+- Prototipado en investigación de RL: al ser un checkpoint intermedio de un proceso iterativo (iter49), sirve como referencia para estudiar la evolución del entrenamiento por refuerzo en modelos multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para el checkpoint `coevolve-iter3-rl-iter49`. Los datos disponibles corresponden al modelo base Qwen3.5-35B-A3B, que se presentan a continuación como referencia orientativa:
+Los datos de benchmarks publicados corresponden al modelo base Qwen3.5-35B-A3B, no a este fine-tuning concreto. No se han publicado resultados específicos de sweagent/coevolve-iter3-rl-iter49.
 
-| Benchmark | Qwen3.5-35B-A3B | Qwen3.5-27B | Qwen3.5-122B-A10B | Qwen3-235B-A22B | GPT-OSS-120B | GPT-5-mini |
+| Benchmark | GPT-5-mini (2025-08-07) | GPT-OSS-120B | Qwen3-235B-A22B | Qwen3.5-122B-A10B | Qwen3.5-27B | Qwen3.5-35B-A3B |
 |---|---|---|---|---|---|---|
-| MMLU-Pro | 86.1 | 86.1 | 86.7 | 84.4 | 80.8 | 83.7 |
+| MMLU-Pro | 83,7 | 80,8 | 84,4 | 86,7 | 86,1 | no disponible en el extracto |
 
-No se dispone de resultados para HumanEval, GSM8K u otros benchmarks en la información proporcionada. Es importante señalar que el proceso de RL de CoEvolve puede alterar el rendimiento en tareas genéricas respecto al modelo base, por lo que estos números no deben extrapolarse directamente al checkpoint.
+El extracto de la model card se interrumpe en la fila de MMLU-Pro para el modelo de 35B-A3B; no se dispone del resto de la tabla ni de resultados de HumanEval, GSM8K u otros benchmarks en la información proporcionada. No se deben inferir valores no publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint completo en FP32 requiere aproximadamente 136 GB de VRAM (68B parámetros × 4 bytes). Con cuantización a BF16 (2 bytes) se reduciría a ~68 GB, y a INT8 (~1 byte) a ~34 GB, aunque no se proporcionan cuantizaciones oficiales.
-- GPU recomendadas: para el checkpoint completo en BF16 se necesitarían GPUs de datacenter como A100 80GB (2 unidades), H100 80GB (1 unidad) o H200. Para cargas de trabajo más ligeras, una RTX 4090 (24 GB) solo podría alojar el modelo con cuantización agresiva (4 bits) y posiblemente con offloading a CPU.
-- El modelo base tiene solo 3B parámetros activos, lo que permite una inferencia relativamente rápida incluso en hardware consumer si se utiliza el modelo base en lugar del checkpoint completo.
-- Opciones de despliegue: al ser compatible con Transformers, vLLM, SGLang y KTransformers, se puede servir con estos frameworks. Para entornos con menos VRAM, se podría usar llama.cpp con cuantización GGUF (aunque no se proporciona en el repo).
-- Latencia y throughput: no disponibles para este checkpoint. El modelo base, gracias a su MoE con 3B activos, ofrece un throughput significativamente mayor que un modelo denso de 35B, pero los datos concretos no se han publicado.
+- VRAM estimada para inferencia en BF16: aproximadamente 72 GB solo para pesos, más overhead de activaciones y KV cache; requiere múltiples GPUs o una GPU de 80 GB con cuantización.
+- Cuantización INT8: alrededor de 36 GB, viable en una A100 80GB o H100 80GB con margen.
+- Cuantización INT4 (GGUF/AWQ/GPTQ): alrededor de 18-20 GB, cabe en una RTX 4090 (24 GB) o RTX 5090, aunque con contexto largo la KV cache puede exceder la VRAM.
+- GPUs recomendadas: H100 80GB, A100 80GB, H200 para despliegue en BF16; RTX 4090/5090 para cuantización agresiva y contextos moderados.
+- Opciones de despliegue: vLLM, SGLang, KTransformers y Hugging Face Transformers según la model card del base; llama.cpp/Ollama no están confirmados para esta arquitectura híbrida.
+- Latencia y throughput: no disponibles. La arquitectura MoE con 3B activos sugiere throughput alto, pero no hay cifras publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-La comparación se realiza a nivel del modelo base, ya que no existen datos públicos de otros checkpoints de CoEvolve con la misma arquitectura.
-
-| Modelo | Parámetros totales | Parámetros activos | Contexto | MMLU-Pro | Licencia |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Multimodal | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-35B-A3B (base) | 35B | 3B | 262K (ext. 1M) | 86.1 | Apache-2.0 |
-| Qwen3.5-27B (denso) | 27B | 27B | 262K (ext. 1M) | 86.1 | Apache-2.0 |
-| Qwen3.5-122B-A10B (MoE) | 122B | 10B | 262K (ext. 1M) | 86.7 | Apache-2.0 |
-| GPT-OSS-120B | 120B | no disponible | no disponible | 80.8 | no disponible |
+| sweagent/coevolve-iter3-rl-iter49 (fine-tuning de Qwen3.5-35B-A3B) | 35,9B / ~3B | 262.144 (ext. 1.010.000) | Apache 2.0 | Sí | Hugging Face |
+| Qwen3.5-35B-A3B (base) | 35B / 3B | 262.144 (ext. 1.010.000) | Apache 2.0 | Sí | Hugging Face + API (Qwen3.5-Flash) |
+| Qwen3.5-27B | 27B (denso) | no disponible | Apache 2.0 | Sí | Hugging Face |
+| GPT-OSS-120B | 120B / ~5B | no disponible | no disponible | no disponible | no disponible |
 
-El checkpoint `coevolve-iter3-rl-iter49` se diferencia de estos modelos por su entrenamiento específico para tareas de agente, lo que puede mejorar el rendimiento en benchmarks de agente (como SWE-bench) a costa de posible degradación en tareas genéricas. No se dispone de datos comparativos en benchmarks de agente.
+No se dispone de datos de rendimiento comparativo específicos de este fine-tuning frente a los alternativas; los benchmarks del base lo sitúan en MMLU-Pro 86,1, por encima de GPT-OSS-120B (80,8) y Qwen3-235B-A22B (84,4), según la tabla parcial de la model card.
 
 ## Limitaciones y advertencias
 
-- El modelo es un checkpoint de investigación intermedio (iteración 49 de RL), no un modelo final pulido. Puede presentar comportamientos inestables o degradación en tareas fuera del dominio de agente.
-- No se han publicado evaluaciones de sesgos o alucinaciones para este checkpoint. Como modelo entrenado con RL, puede exhibir comportamientos de reward hacking o sobreoptimización en entornos específicos.
-- El contexto de 262K tokens es nativo, pero la extensión a 1M puede requerir técnicas de interpolación posicional que no están garantizadas en este checkpoint.
-- Aunque la licencia es Apache-2.0, el modelo base Qwen3.5-35B-A3B puede tener restricciones adicionales de uso (por ejemplo, para ciertos países o aplicaciones) que deben verificarse en la documentación oficial de Qwen.
-- El tamaño del checkpoint (136 GB) dificulta su despliegue en hardware consumer sin cuantización, y no se proporcionan versiones cuantizadas oficiales.
-- El entrenamiento con CoEvolve se centra en entornos de software (GitHub), por lo que su rendimiento en otros dominios (medicina, finanzas, etc.) puede ser inferior al de modelos generalistas.
-- No se dispone de información sobre la composición exacta del dataset de entrenamiento ni sobre los hiperparámetros de RL, lo que limita la reproducibilidad.
+- La model card de este repositorio reproduce la del modelo base sin documentar el fine-tuning: no se conocen los datos de ajuste, el objetivo de RL ni las posibles regresiones respecto al base.
+- Riesgo de alucinación inherente a los modelos generativos, no cuantificado para este checkpoint.
+- Sesgos potenciales heredados del corpus de preentrenamiento de Qwen3.5, no auditados en esta versión.
+- Solo 18 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado, sin informes de terceros.
+- El identificador sugiere un checkpoint intermedio de un proceso iterativo (iter3, iter49); puede no ser un modelo final estable para producción.
+- La lista concreta de idiomas no está disponible en el repositorio; la cifra de 201 proviene del modelo base y no se ha verificado para este fine-tuning.
+- No se confirma que conserve el soporte de tool calling ni el modo thinking del base tras el ajuste.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base y las condiciones de los datos de entrenamiento originales.
+- El tamaño del repo (71,9 GB) y la arquitectura híbrida pueden limitar la compatibilidad con herramientas de cuantización y despliegue menos maduras.
 
 ## Enlaces
 
-- [Hugging Face: sweagent/coevolve-iter3-rl-iter49](https://huggingface.co/sweagent/coevolve-iter3-rl-iter49)
-- [Modelo base: Qwen/Qwen3.5-35B-A3B-Base](https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base)
-- [Paper CoEvolve (arXiv)](https://arxiv.org/html/2604.15840)
-- [Paper CoEvolve (ACL 2026)](https://aclanthology.org/2026.acl-long.1055/)
-- [Repositorio GitHub de CoEvolve](https://github.com/StoneHanaMori/CoEvolve)
-- [Repositorio GitHub de SWE-agent](https://github.com/SWE-agent/SWE-agent)
-- [Blog de Qwen3.5](https://qwen.ai/blog?id=qwen3.5)
+- Repositorio Hugging Face: https://huggingface.co/sweagent/coevolve-iter3-rl-iter49
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
+- Modelo base postentrenado: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B/blob/main/LICENSE
+- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
+- Qwen Chat: https://chat.qwen.ai
+- Guía de Alibaba Cloud Model Studio (Qwen3.5-Flash): https://www.alibabacloud.com/help/en/model-studio/text-generation

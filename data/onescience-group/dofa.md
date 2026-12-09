@@ -2,78 +2,86 @@
 
 ## Resumen
 
-DOFA (Dynamic One-For-All) es un modelo fundacional multimodal para imágenes de teledetección y observación de la Tierra, desarrollado por un equipo de investigación que incluye a la Universidad de Wuhan. Su principal innovación es un backbone único y dinámico que genera pesos adaptativos por banda espectral mediante una hiperred condicionada por la longitud de onda de cada canal. Esto permite que un solo modelo procese observaciones con distinto número de canales y respuestas espectrales, algo crítico en un dominio donde los sensores (ópticos, radar, hiperespectrales) presentan una gran heterogeneidad.
+DOFA (Dynamic One-For-All) es un modelo fundacional de un solo backbone para imágenes de teledetección multisensor, desarrollado por un equipo de investigación con participación de la Universidad de Wuhan y distribuido a través de la organización OneScience-Group. El modelo aborda un problema estructural en la teledetección por satélite: cada sensor (Sentinel-1, Sentinel-2, NAIP, EnMAP, Gaofen) captura un número distinto de canales con respuestas espectrales diferentes, lo que tradicionalmente obliga a entrenar un modelo por sensor. DOFA genera pesos adaptativos por banda mediante una hiperred condicionada por longitud de onda, de modo que un único checkpoint procesa observaciones con cualquier número de canales.
 
-El modelo se entrena con cinco modalidades —Sentinel-1, Sentinel-2, NAIP, EnMAP y Gaofen— mediante un esquema de preentrenamiento con enmascaramiento multisensor. La arquitectura está inspirada en la neuroplasticidad, buscando que el modelo se adapte dinámicamente a nuevas fuentes de datos sin necesidad de reentrenar desde cero. DOFA es relevante ahora porque ofrece una solución unificada para tareas de clasificación de cobertura terrestre, segmentación semántica, detección de objetos y reconstrucción de imágenes, reduciendo la brecha entre sensores y facilitando la transferencia entre dominios.
+La arquitectura es un transformer con patch-embedding y capas de decodificación dinámicas: las longitudes de onda centrales de cada canal actúan como condición de entrada para generar los pesos correspondientes. El preentrenamiento se realizó con enmascaramiento multimodal sobre cinco sensores, incluyendo entradas Gaofen de 4 canales y EnMAP de 202 canales.
 
-La implementación se publica bajo licencia MIT, con código disponible en GitHub y pesos en Hugging Face (aunque los pesos de entrenamiento aún no están subidos, según la model card). El modelo está pensado para investigadores y desarrolladores que trabajan con datos de observación de la Tierra y necesitan un punto de partida común para múltiples sensores.
+Es relevante ahora porque el ecosistema OneScience ofrece una integración práctica (paquete `onescience[earth-gpu]` / `onescience[earth-dcu]`, scripts de entrenamiento e inferencia, soporte de `torchrun` para entrenamiento distribuido) orientada a validar flujos de trabajo de ciencia de datos terrestre. No obstante, en el momento de redactar esta ficha los pesos entrenados aún no están publicados en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con hiperred condicionada por longitud de onda (backbone dinámico) |
+| Arquitectura | Transformer con hiperred condicionada por longitud de onda (dynamic patch-embedding y decoding weights) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
+| Longitud de contexto | no disponible (entrada espacial de 224x224 píxeles) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Idiomas soportados | en (metadatos del modelo; el modelo opera sobre datos de imagen, no texto) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (no se especifica si safetensors o .pt; la model card indica checkpoints .pt) |
+| Formato de pesos | checkpoint PyTorch (`dofa.pt`); pesos aún no publicados en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-DOFA se basa en un transformer que integra una hiperred dinámica condicionada por las longitudes de onda de los canales de entrada. Esta hiperred genera los pesos de los embeddings de parches y de la cabeza de decodificación en función de la longitud de onda central de cada banda, de modo que el mismo backbone puede procesar sensores con 2, 3, 4, 9 o 202 canales sin cambiar la arquitectura. Este diseño imita la plasticidad neuronal: el modelo se adapta a nuevas modalidades con solo conocer sus longitudes de onda.
+DOFA se apoya en la idea de "plasticidad neuronal" aplicada a modelos fundacionales: en lugar de fijar el número de canales de entrada, una hiperred recibe la longitud de onda central de cada canal y genera dinámicamente los pesos del patch-embedding y de las capas de decodificación. Esto permite que un mismo backbone procese Sentinel-1 (2 canales), Sentinel-2 (9 canales), NAIP (3 canales), EnMAP (202 canales) y Gaofen (4 canales) sin duplicar parámetros ni checkpoints.
 
-El entrenamiento se realiza mediante un esquema de modelado generativo enmascarado (masked image modeling) sobre cinco modalidades: Sentinel-1 (radar, 2 canales), Sentinel-2 (óptico, 9 canales), NAIP (aéreo, 3 canales), EnMAP (hiperespectral, 202 canales) y Gaofen (4 canales). No se especifica el número total de tokens ni la composición exacta del dataset en la información disponible. La model card indica que los datos sintéticos de ejemplo conservan el número de canales y el tamaño espacial (224x224) de la configuración oficial, pero que los datos reales deben preprocesarse a un formato NPZ con campos de imágenes, longitudes de onda, modalidad y rango de datos. No se menciona el uso de RLHF, DPO ni otros métodos de alineación; el enfoque es puramente autosupervisado.
+El preentrenamiento es de tipo masked pretraining multisensor: se enmascaran regiones de la imagen y el modelo debe reconstruirlas, lo que fuerza el aprendizaje de representaciones compartidas entre sensores con resoluciones espectrales muy distintas. El protocolo de entrada definido por los autores es `images: float32 [N,C,224,224]`, `wavelengths: float32 [C]`, `modality: string` y `data_range: float`, lo que hace explícita la dependencia de la longitud de onda en cada muestra. El repositorio incluye datos sintéticos (una muestra de 224x224 por split y modalidad) para validar el flujo de entrenamiento, inferencia y evaluación, pero los autores advierten que esos resultados no representan el rendimiento del paper; los experimentos formales requieren la escala de datos y el calendario de entrenamiento originales.
 
 ## Capacidades
 
-- Representación multimodal de teledetección: un único checkpoint puede procesar cinco modalidades con distinto número de canales y respuestas espectrales (2, 3, 4, 9, 202 canales).
-- Reconstrucción de imágenes enmascaradas: el modelo es capaz de reconstruir las regiones enmascaradas de cada modalidad, lo que valida su capacidad de modelado generativo.
-- Adaptación a tareas downstream: las representaciones aprendidas se pueden transferir y ajustar para clasificación de cobertura terrestre, clasificación de escenas y segmentación semántica a nivel de píxel (por ejemplo, inundaciones o cobertura del suelo).
-- Soporte para detección de objetos: según el repositorio de GitHub, DOFA (y su versión v2) puede utilizarse para tareas de detección de objetos en teledetección.
-- Entrenamiento distribuido: compatible con `torchrun` para lanzar entrenamiento multiacelerador.
-- Flexibilidad de entrada: acepta longitudes de onda como entrada, lo que permite adaptarse a sensores no vistos durante el preentrenamiento.
+- Representación multimodal de teledetección: un único checkpoint procesa cinco modalidades con distinto número de canales.
+- Reconstrucción enmascarada de imágenes por sensor (masked reconstruction).
+- Clasificación de cobertura del suelo y de escenas de teledetección mediante fine-tuning de las representaciones compartidas.
+- Segmentación semántica a nivel de píxel (inundaciones, cobertura del suelo) transfiriendo características conscientes de la longitud de onda.
+- Adaptación cruzada entre sensores (cross-sensor downstream task adaptation).
+- Entrenamiento distribuido multiacelerador mediante `torchrun`.
+- Soporte de GPU y DCU (aceleradores nacionales, con DTK 25.04.2 o superior).
+- No soporta tool calling, agentes, ni generación de texto: es un modelo de visión por satélite, no un LLM.
 
 ## Casos de uso
 
-- Clasificación de cobertura terrestre multi-sensor: un mismo modelo ajustado puede clasificar parcelas de cultivo, bosque, agua o zonas urbanas usando imágenes de Sentinel-2 (9 canales) y NAIP (3 canales), sin necesidad de entrenar modelos separados por sensor.
-- Segmentación semántica de inundaciones: las características dependientes de la longitud de onda permiten transferir el modelo a imágenes de radar (Sentinel-1) y ópticas, mejorando la detección de áreas anegadas con datos limitados de etiquetado.
-- Detección de objetos en imágenes aéreas: DOFA puede emplearse como extractor de características para localizar vehículos, edificios o infraestructuras en imágenes de Gaofen o NAIP, con ajuste fino en conjuntos de detección específicos.
-- Reconstrucción de imágenes hiperespectrales: el modelo puede completar regiones faltantes en datos EnMAP (202 canales), útil para preprocesar escenas con nubes o fallos de sensor.
-- Preentrenamiento de modelos para teledetección: investigadores pueden usar los pesos de DOFA como inicialización para tareas personalizadas con sensores propios, aprovechando la adaptación por longitudes de onda.
-- Validación de pipelines de ingeniería: el repositorio incluye datos sintéticos (224x224) para verificar rápidamente que los flujos de entrenamiento, inferencia y evaluación funcionan antes de lanzar experimentos a gran escala.
+- Preentrenamiento multisensor: usar las longitudes de onda centrales como condición para generar los pesos dinámicos del patch-embedding y del decodificador, aprovechando datos de varios sensores en un solo ciclo de entrenamiento.
+- Aprendizaje de representaciones entre modalidades: mantener un único checkpoint que procese Sentinel-1, Sentinel-2, NAIP, EnMAP y Gaofen, reduciendo el coste de mantenimiento frente a un modelo por sensor.
+- Clasificación de cobertura del suelo: hacer fine-tuning de las representaciones compartidas sobre etiquetas de cobertura para distintos sensores, reutilizando el mismo backbone.
+- Segmentación semántica de inundaciones: transferir las características conscientes de la longitud de onda a tareas de segmentación a nivel de píxel y ajustarlas con datos locales etiquetados.
+- Validación de ingeniería local: ejecutar `scripts/fake_data.py`, `scripts/train.py`, `scripts/inference.py` y `scripts/result.py` con datos sintéticos para comprobar el pipeline completo antes de invertir en datos reales.
+- Entrenamiento distribuido en clúster: lanzar `torchrun --nproc_per_node=8 scripts/train.py` para escalar el preentrenamiento en GPU o DCU, con el paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`.
+- Evaluación de reconstrucción: medir MSE, MAE, PSNR y ratio de máscara sobre regiones enmascaradas y generar figuras comparativas por modalidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de métricas (MMLU, HumanEval, etc., no aplican a un modelo de visión) ni comparaciones numéricas con otros modelos. El paper original (arXiv:2403.15356) puede contener evaluaciones, pero no se han extraído datos concretos en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona métricas de evaluación (MSE, MAE, PSNR, mask ratio) pero solo sobre datos sintéticos, y los propios autores advierten que esos valores no representan el rendimiento del paper.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos exactos de VRAM ni GPUs concretas en la información disponible.
-- La model card recomienda una GPU o DCU (unidad de cómputo de AMD) para entrenamiento e inferencia; la CPU es viable solo para validaciones de conectividad con configuraciones pequeñas.
-- Para usuarios de DCU se requiere instalar DTK (25.04.2 o superior) y el paquete `onescience[earth-dcu]`.
-- Para GPU se recomienda un entorno conda con Python 3.11 y el paquete `onescience[earth-gpu]`.
-- El entrenamiento distribuido se soporta mediante `torchrun --nproc_per_node=8`, lo que sugiere que es posible usar múltiples aceleradores, pero no se indica el tamaño de memoria por nodo.
-- Opciones de despliegue: el repositorio proporciona scripts de entrenamiento e inferencia (`train.py`, `inference.py`) que cargan checkpoints en formato PyTorch. No se mencionan integraciones con vLLM, Ollama o TGI, ya que es un modelo de visión, no un LLM.
+- VRAM estimada para inferencia: no disponible (el tamaño del modelo no se especifica en la información proporcionada).
+- GPU recomendadas: no disponible; los autores recomiendan GPU o DCU, sin modelos concretos.
+- DCU: requiere DTK 25.04.2 o superior (o la versión recomendada por OneScience para el clúster actual).
+- CPU: válida solo para validación de conectividad con configuración pequeña; entrenamiento e inferencia completos son más lentos.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`), paquete `onescience[earth-gpu]` / `onescience[earth-dcu]`, entrenamiento distribuido con `torchrun`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar DOFA con otros modelos de teledetección (como SatMAE, ScaleMAE o RingMo) en términos de parámetros, rendimiento o licencia. La información proporcionada no incluye datos de modelos alternativos. Se recomienda consultar el paper original y el repositorio de GitHub para posibles comparaciones.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos fundacionales de teledetección ni datos de rendimiento que permitan establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Los pesos de entrenamiento aún no están disponibles: la model card indica que se subirán pronto, por lo que el uso práctico actual se limita al código y a los datos sintéticos.
-- Los resultados con datos sintéticos no representan el rendimiento real del modelo; sirven únicamente para validar el flujo de trabajo.
-- El modelo está centrado en teledetección y no es adecuado para tareas de lenguaje natural o visión general; su licencia MIT permite uso comercial, pero el dominio de aplicación es específico.
-- No se documentan sesgos específicos, pero como todo modelo de visión entrenado con datos geográficos, puede presentar sesgos regionales o dependencias del sensor. No se ha evaluado su robustez ante distribuciones fuera de los cinco sensores de preentrenamiento.
-- La adaptación a nuevos sensores depende de que se proporcionen longitudes de onda correctas; un uso incorrecto podría degradar el rendimiento.
-- El idioma de la documentación y los metadatos es inglés; no hay soporte multilingüe.
+- Los pesos entrenados no están publicados todavía: el repositorio indica que se subirán "en un futuro próximo", por lo que no es posible usar el modelo preentrenado en producción actualmente.
+- Los datos sintéticos incluidos solo validan el flujo de ingeniería; sus métricas no son representativas del rendimiento real.
+- El protocolo NPZ de entrada no coincide con el formato de descarga original de los datasets: los datos reales deben preprocesarse y convertirse.
+- Las longitudes de onda sintéticas de EnMAP son aproximaciones equiespaciadas para validación del protocolo, no las longitudes de onda reales del sensor.
+- El modelo está orientado a datos de imagen de teledetección; no es un modelo de lenguaje y no dispone de generación de texto, tool calling ni capacidades de agente.
+- Idiomas: los metadatos declaran únicamente inglés; no hay información sobre otros idiomas.
+- Riesgo de sesgo y alucinación: no evaluado en la información disponible; al ser un modelo de reconstrucción y clasificación, el riesgo se traduce en errores de reconstrucción o clasificación, no en alucinación textual.
+- Licencia MIT: permite uso comercial, pero conviene verificar las licencias de los datasets de origen (Sentinel, NAIP, EnMAP, Gaofen) antes de reutilizar datos o derivados.
+- El repositorio apunta a un espejo PyPI propio (`mirrors.onescience.ai`) y a un entorno online OneCode; conviene revisar la cadena de suministro antes de usarlo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/DOFA
-- GitHub (código oficial): https://github.com/zhu-xlab/DOFA
-- Paper (arXiv): https://arxiv.org/abs/2403.15356
-- Repositorio principal de OneScience: https://gitee.com/onescience-ai/onescience
+- Paper: https://arxiv.org/abs/2403.15356
+- Repositorio principal OneScience (Gitee): https://gitee.com/onescience-ai/onescience
+- Repositorio de skills OneScience (Gitee): https://gitee.com/onesc (enlace truncado en la información disponible)
+- Entorno online OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

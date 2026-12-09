@@ -2,91 +2,105 @@
 
 ## Resumen
 
-SurfaceGuard AI v16 es un sistema de segmentación semántica de defectos superficiales en acero, publicado por el usuario boredcat15 en Hugging Face. No se trata de un modelo único, sino de un ensamblado de siete redes convolucionales (DeepLabV3+ y U-Net con encoders EfficientNet-B3 y SE-ResNeXt50) más un clasificador EfficientNet-B3 de presencia a nivel de imagen. El sistema segmenta cuatro tipos de defecto (etiquetados a, b, c, d) sobre imágenes en escala de grises de 128 × 800 píxeles y aplica una compuerta del clasificador para descartar máscaras cuando el tipo de defecto no está presente.
+SurfaceGuard AI v16 es un sistema de segmentación semántica orientado a la detección y delineado de defectos superficiales en imágenes en escala de grises de banda de acero. Lo desarrolla el usuario boredcat15 en el contexto de la competición de Kaggle *SurfaceGuard AI: Industrial Surface Anomaly Segmentation*, y se distribuye como un conjunto de pesos en formato safetensors bajo la librería PyTorch. El modelo resuelve un problema de segmentación multi-etiqueta: para cada imagen de 128 × 800 píxeles y cada uno de los cuatro tipos de defecto (denominados a, b, c y d), produce una máscara a nivel de píxel que puede quedar vacía si el defecto no está presente.
 
-El modelo resuelve un problema clásico de inspección visual automatizada en entornos siderúrgicos: detectar y localizar defectos superficiales con precisión a nivel de píxel. Su relevancia es acotada, ya que se trata de un trabajo ligado a una competición de curso (Kaggle), con licencia no especificada y sin métricas publicadas frente a modelos de referencia del sector. Aun así, su pipeline de inferencia (ensamblado con test-time augmentation y post-proceso ajustado) es un ejemplo reproducible de cómo combinar varios segmentadores para mejorar la robustez en dominios industriales.
+Técnicamente no es una única red neuronal, sino un ensemble de siete redes de segmentación (cuatro DeepLabV3+ con backbone EfficientNet-B3 y tres U-Net con backbone SE-ResNeXt50) combinadas con un clasificador EfficientNet-B3 que actúa como compuerta de presencia. La inferencia aplica test-time augmentation con cuatro vistas (original y tres volteos) y promedia 28 mapas de probabilidad antes de aplicar umbrales de píxel, áreas mínimas y compuertas de clasificador sintonizadas por tipo de defecto.
 
-La arquitectura es puramente convolucional (no transformer), con un total de ocho redes almacenadas en safetensors (0,7 GB en total). No hay información sobre el número exacto de parámetros ni sobre el contexto, ya que no es un modelo de lenguaje. La fecha de creación indicada (2026-12-06) es posterior a la fecha actual, lo que sugiere un posible error de metadatos o una fecha programada.
+Su relevancia es doble: por un lado, muestra una metodología completa para inspección visual industrial con métricas de competición; por otro, su model card es explícita sobre el alcance limitado del modelo, que solo ha visto las imágenes de la competición y no debe interpretarse como un sistema de inspección validado en producción. El repositorio ocupa 0,7 GB y acumula 44 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblado de 7 segmentadores (DeepLabV3+ con EfficientNet-B3 y U-Net con SE-ResNeXt50) + 1 clasificador EfficientNet-B3 |
-| Parametros totales | no disponible |
+| Arquitectura | Ensemble de 7 redes de segmentación (4 × DeepLabV3+ con EfficientNet-B3, 3 × U-Net con SE-ResNeXt50) más clasificador EfficientNet-B3 |
+| Parametros totales | no disponible (no se publica el recuento agregado) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija 128 × 800) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | no aplica (modelo de imagen, sin capacidades lingüísticas) |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija de 128 × 800 píxeles en escala de grises) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors en precisión original) |
+| Idiomas soportados | no aplica (modelo de segmentación de imágenes, sin procesamiento de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (8 archivos: member_0 a member_6 y classifier) |
-| Tamaño del repositorio | 0,7 GB |
-| Canales de entrada | 1 (escala de grises) |
-| Salidas | 4 mapas sigmoideos (tipos a, b, c, d) + 4 probabilidades de presencia |
-| Resolución de entrada | 128 × 800 (miembros 0 y 2 procesan a 192 × 1216 y reescalan) |
-| Normalización | media 0,3470, desviación estándar 0,1884 |
+| Formato de pesos | safetensors (`member_0` a `member_6.safetensors`, `classifier.safetensors`, `config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina dos familias de segmentadores semánticos. Por un lado, tres miembros usan DeepLabV3+ con encoder EfficientNet-B3; por otro, tres miembros usan U-Net con encoder SE-ResNeXt50. Cada miembro se entrena con una semilla distinta (42 o 7) y algunos con resolución ampliada 1,5× (192 × 1216) para aportar diversidad. Todos los segmentadores tienen una entrada de un canal y cuatro salidas sigmoideas en el orden a, b, c, d. El clasificador EfficientNet-B3 produce una probabilidad de presencia por tipo a nivel de imagen.
+El sistema combina dos familias de segmentadores densos. DeepLabV3+ emplea convoluciones dilatadas y un módulo de pooling piramidal para capturar contexto multi-escala, mientras que U-Net aporta un camino encoder-decoder con conexiones skip que preserva detalle fino en defectos pequeños. Los backbones son EfficientNet-B3 (preentrenado) y SE-ResNeXt50 con módulos de squeeze-and-excitation. La model card traza la evolución del desarrollo: una U-Net desde cero alcanzó 0,5817 en validación; una U-Net sobre ResNet-34 preentrenada subió a 0,6787; un DeepLabV3+ sobre EfficientNet-B3 preentrenado llegó a 0,7073; y el ensemble final de siete redes con compuerta de clasificador alcanzó 0,7605 sobre 2.279 imágenes de validación reservadas.
 
-El entrenamiento se realizó sobre las 11.393 imágenes en escala de grises de 128 × 800 de la competición de Kaggle del curso, con máscaras en formato run-length encoding. No se especifica el número de épocas, la función de pérdida exacta ni si hubo aumento de datos más allá del reescalado y los volteos en inferencia. Los umbrales por tipo, las áreas mínimas de máscara y las compuertas del clasificador se ajustaron sobre el fold 0 de validación. La innovación principal es el pipeline de inferencia: test-time augmentation con cuatro vistas (original, volteo vertical, volteo horizontal y ambos), promedio de probabilidades entre los siete segmentadores y filtrado final por umbral, área mínima y compuerta de presencia.
+La innovación principal no está en la arquitectura sino en el post-procesado orientado a la métrica de la competición, que pondera 0,70 × Dice de primer plano, 0,20 × puntuación de falsos positivos y 0,10 × precisión en imágenes vacías. Para maximizar ese 30 % ligado a no predecir nada cuando no hay defecto, el sistema incorpora una compuerta de clasificador a nivel de imagen, umbrales de píxel ajustados por tipo y áreas mínimas de máscara. El test-time augmentation con cuatro vistas (original y tres volteos) promedia 28 mapas de probabilidad por imagen. No se detalla en la información disponible el volumen de tokens, la composición exacta del dataset de entrenamiento ni si se emplearon técnicas de aumento más allá del volteo.
 
 ## Capacidades
 
-- Segmentación semántica de cuatro tipos de defecto superficial (a, b, c, d) en imágenes de acero en escala de grises.
-- Clasificación de presencia a nivel de imagen por tipo de defecto, usada como compuerta para descartar máscaras falsas.
-- Test-time augmentation con cuatro vistas (original, volteo vertical, volteo horizontal y doble volteo) promediadas.
-- Ensamblado de siete redes con dos arquitecturas y dos semillas para reducir varianza.
-- Post-proceso configurable mediante `config.json` (umbrales, áreas mínimas y compuertas).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y de una sola tarea.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Segmentación semántica multi-etiqueta: genera una máscara de 128 × 800 píxeles por cada uno de los cuatro tipos de defecto (a, b, c, d), pudiendo devolver máscaras vacías.
+- Clasificación de presencia a nivel de imagen: el clasificador EfficientNet-B3 estima la probabilidad de que cada tipo de defecto esté presente, usada como compuerta.
+- Detección de imágenes limpias: el diseño de umbrales y áreas mínimas está orientado a no emitir falsos positivos en imágenes sin defecto.
+- Procesamiento de imágenes en escala de grises de banda de acero con resolución fija de 128 × 800.
+- Test-time augmentation integrado: inferencia sobre cuatro vistas volteadas con promediado de probabilidades.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y de segmentación.
+- No dispone de modo de razonamiento explícito ni de etiquetas think.
 
 ## Casos de uso
 
-- Inspección visual en línea de producción siderúrgica: el ensamblado segmenta defectos en tiras de acero capturadas por una cámara concreta; es adecuado si el entorno de captura coincide con el del dataset de entrenamiento (misma cámara, iluminación y escala).
-- Control de calidad automatizado con compuerta de presencia: el clasificador permite descartar imágenes sin defecto antes de ejecutar la segmentación completa, reduciendo falsos positivos en líneas con baja tasa de defectos.
-- Prototipado de pipelines de segmentación industrial: sirve como ejemplo reproducible de ensamblado con TTA y post-proceso ajustado para equipos que quieran replicar la metodología en su propio dominio.
-- Investigación académica sobre defectos superficiales: útil como línea base para comparar arquitecturas (DeepLabV3+ frente a U-Net) y estrategias de ensamblado en un dataset público de Kaggle.
-- Análisis offline de lotes de imágenes históricas: se puede ejecutar sobre imágenes ya capturadas para etiquetar retrospectivamente defectos y auditar la calidad de un proceso.
-- Docencia y formación: el repositorio incluye `config.json` con todos los hiperparámetros de post-proceso, lo que facilita explicar el impacto de umbrales y compuertas en la métrica final.
-- No es adecuado para imágenes de otras cámaras, otros tamaños sin reescalado controlado ni otras condiciones de iluminación, según advierte el propio autor.
+- Inspección visual de banda de acero en línea de producción: el modelo segmenta defectos superficiales en imágenes de 128 × 800 píxeles y permite localizar su extensión espacial, lo que facilita el marcado de zonas afectadas para revisión manual.
+- Estudio y reproducción de pipelines de segmentación industrial: el repositorio incluye el código de inferencia (`app/` y `src/`), lo que permite reproducir el ensemble, el test-time augmentation y el post-procesado con umbrales ajustados.
+- Prototipado de sistemas de control de calidad con métricas de competición: sirve como referencia para implementar la lógica de compuerta de clasificador y áreas mínimas que prioriza la ausencia de falsos positivos en imágenes limpias.
+- Docencia e investigación en segmentación semántica: el ensemble de DeepLabV3+ y U-Net con distintos backbones es un ejemplo didáctico de combinación de arquitecturas y de ajuste de post-procesado a una métrica compuesta.
+- Benchmark de comparación de arquitecturas: la model card documenta la progresión de puntuaciones desde una U-Net desde cero hasta el ensemble final, útil para evaluar el impacto de backbones preentrenados y del ensemble.
+- Filtrado previo en cadenas de inspección: la compuerta de clasificador puede usarse como primer filtro para descartar imágenes limpias antes de un análisis más costoso, reduciendo carga computacional en el resto del pipeline.
+- Análisis de defectos raros: aunque con menor fiabilidad, permite estudiar el comportamiento del modelo en los tipos a y b, que alcanzan F1 a nivel de imagen de 0,62 y 0,58 respectivamente, frente a 0,85 y 0,86 de los tipos c y d.
 
 ## Benchmarks y rendimiento
 
-| Medida | Valor |
-|---|---|
-| Puntuación de validación, fold 0, ajuste completo | 0,7605 |
-| Puntuación con ajuste en una mitad y evaluación en la otra | 0,7547 |
-| Macro F1 de validación (defecto presente o no, por imagen y tipo) | 0,730 |
-| Puntuación en el leaderboard público | 0,70908 |
+Los datos de la model card corresponden a la métrica compuesta de la competición (0,70 × Dice de primer plano + 0,20 × puntuación de falsos positivos + 0,10 × precisión en imágenes vacías), evaluada sobre 2.279 imágenes de validación reservadas.
 
-La métrica de la competición es 0,70 × Dice de primer plano + 0,20 × puntuación de falsos positivos + 0,10 × exactitud en imágenes vacías. No se han publicado comparaciones con otros modelos en la información disponible.
+| Modelo | Puntuación de validación |
+|---|---|
+| U-Net desde cero | 0,5817 |
+| U-Net sobre ResNet-34 preentrenada | 0,6787 |
+| DeepLabV3+ sobre EfficientNet-B3 preentrenado | 0,7073 |
+| Ensemble final de siete redes con compuerta de clasificador | 0,7605 |
+
+| Medida adicional | Valor |
+|---|---|
+| Validación con ajuste en una mitad y evaluación en la otra | 0,7547 |
+| Leaderboard público | 0,70908 |
+| F1 a nivel de imagen, tipo a | 0,62 |
+| F1 a nivel de imagen, tipo b | 0,58 |
+| F1 a nivel de imagen, tipo c | 0,85 |
+| F1 a nivel de imagen, tipo d | 0,86 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo de segmentación visual.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 0,7 GB en safetensors, por lo que la inferencia en FP32 requiere aproximadamente 1,5-2 GB de VRAM sumando los ocho modelos y los buffers intermedios.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una NVIDIA T4, RTX 3060 o superior es suficiente. Para procesar lotes grandes, una A10G o L4 mejora el throughput.
-- Cabe en GPU de consumo: sí, en RTX 3050/3060/4060 y superiores con 4 GB o más.
-- Opciones de despliegue: PyTorch nativo (el repositorio usa `library_name: pytorch`); no se han publicado versiones para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje. Para servir como API se puede envolver en TorchServe, FastAPI o Triton Inference Server.
-- Latencia y throughput estimados: no disponibles. La inferencia implica siete segmentadores × cuatro vistas = 28 pasadas por imagen, más el clasificador × cuatro vistas, lo que multiplica el coste frente a un único modelo.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 0,7 GB de pesos, pero el ensemble de siete redes más el clasificador y el test-time augmentation con cuatro vistas multiplican el coste de activaciones y memoria durante la inferencia.
+- GPU recomendadas: no se especifican en la información disponible. Por el tamaño de los backbones (EfficientNet-B3 y SE-ResNeXt50) y el ensemble de siete redes, se requiere una GPU con memoria suficiente para cargar simultáneamente todos los miembros; una GPU de datacenter (A100, H100) o una consumer de gama alta (RTX 4090) serían opciones razonables, aunque no hay confirmación del autor.
+- Compatibilidad con GPU consumer: no confirmada. El tamaño de los pesos (0,7 GB) sugiere que cabría en GPUs consumer con suficiente VRAM, pero el pico de memoria durante la inferencia del ensemble no está documentado.
+- Opciones de despliegue: el modelo se carga mediante PyTorch y el código del repositorio (`app.pipeline.load_system`, `predict`, `prepare`). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de segmentación de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, el sistema se sitúa en la categoría de segmentación semántica industrial con encoders EfficientNet y SE-ResNeXt, pero no se han publicado comparaciones directas con alternativas como Segment Anything (SAM) o arquitecturas específicas de defectos superficiales. Los datos de benchmarks del autor solo permiten comparar consigo mismo (validación frente a leaderboard público).
+| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SurfaceGuard AI v16 | Ensemble de segmentación (DeepLabV3+ y U-Net) | no disponible | 128 × 800 píxeles en grises | 0,7605 en validación propia | no disponible | Hugging Face, 44 descargas |
+| U-Net sobre ResNet-34 (misma model card) | Segmentación | no disponible | 128 × 800 píxeles | 0,6787 en la misma validación | no disponible | Referencia interna del autor |
+| DeepLabV3+ sobre EfficientNet-B3 (misma model card) | Segmentación | no disponible | 128 × 800 píxeles | 0,7073 en la misma validación | no disponible | Referencia interna del autor |
+
+No se dispone de datos de modelos externos comparables en la información proporcionada; las alternativas mostradas son las etapas intermedias documentadas por el propio autor bajo la misma métrica y conjunto de validación.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: las redes solo han visto imágenes de la cámara y el acero de la competición de Kaggle; en otras imágenes, tamaños o iluminaciones las predicciones no son fiables.
-- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor; el repositorio no incluye un archivo de licencia visible.
-- Sin información sobre sesgos: al ser un modelo visual de una tarea concreta, no aplican sesgos lingüísticos, pero sí posibles sesgos de dominio (tipo de acero, cámara, iluminación).
-- Riesgo de alucinación en sentido figurado: puede generar máscaras espurias en imágenes fuera de distribución; la compuerta del clasificador mitiga pero no elimina este riesgo.
-- Sin cuantizaciones publicadas: no hay versiones GGUF, ONNX ni int8, lo que limita el despliegue en hardware sin PyTorch.
-- Coste de inferencia elevado: 28 pasadas de segmentación por imagen más 4 del clasificador; en producción de alta cadencia puede requerir optimización (batching, TensorRT, poda del ensamblado).
-- Metadatos incompletos: fecha de creación posterior a la actual, cero descargas y cero likes, lo que sugiere un repositorio recién publicado o de baja visibilidad; no hay garantía de mantenimiento.
-- Sin documentación sobre el número de parámetros ni sobre el dataset de validación más allá del fold 0.
+- Alcance restringido: el modelo solo ha visto las imágenes de la competición. En otras cámaras, aceros, tamaños o condiciones de iluminación, su salida muestra qué hace el modelo, no su precisión real.
+- No es un sistema de inspección validado para producción: la model card lo describe explícitamente como modelo de demostración y estudio.
+- Debilidad en defectos pequeños y raros: los tipos a y b alcanzan F1 a nivel de imagen de 0,62 y 0,58, frente a 0,85 y 0,86 de c y d. La mayoría de errores son defectos no detectados, no confusiones entre tipos.
+- Dependencia de umbrales sintonizados: los umbrales de píxel, áreas mínimas y compuertas del clasificador están ajustados sobre el conjunto de validación; la puntuación cae de 0,7605 a 0,7547 cuando se ajustan en una mitad y se evalúan en la otra.
+- Brecha entre validación y leaderboard: 0,7605 en validación frente a 0,70908 en el leaderboard público, lo que indica cierta sobreoptimización al conjunto de validación.
+- Licencia no disponible: no se especifican términos de uso comercial, lo que impide asumir permiso para explotación comercial sin consultar al autor.
+- Idiomas no aplicables: el modelo no procesa texto; cualquier expectativa de capacidades lingüísticas es incorrecta.
+- Riesgo de alucinación en sentido visual: puede generar máscaras espurias en imágenes fuera de distribución, aunque la compuerta de clasificador y las áreas mínimas mitigan parcialmente este efecto.
+- Dependencia del código del repositorio: los pesos requieren el código de `app/` y `src/` para construir las redes; no son cargables de forma autónoma sin esas definiciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/boredcat15/surfaceguard-v16
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/boredcat15/surfaceguard-v16
+- Demo en vivo (Hugging Face Spaces): https://huggingface.co/spaces/boredcat15/surfaceguard-ai
+- Competición de Kaggle: *SurfaceGuard AI: Industrial Surface Anomaly Segmentation* (referenciada en la model card; no se proporciona URL directa en la información disponible)

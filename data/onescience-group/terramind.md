@@ -2,78 +2,92 @@
 
 ## Resumen
 
-TerraMind es un modelo fundacional generativo "any-to-any" para datos de observación de la Tierra (EO), desarrollado conjuntamente por IBM Research, la Agencia Espacial Europea (ESA) y Forschungszentrum Jülich. Es el primer modelo de este tipo que procesa simultáneamente datos a nivel de píxel y tokens discretos, aprendiendo relaciones cruzadas entre radar, imágenes ópticas, elevación, cobertura del suelo, índices de vegetación, coordenadas geográficas y texto. El modelo se ha preentrenado sobre aproximadamente 9 millones de muestras TerraMesh distribuidas globalmente y alrededor de 500 mil millones de tokens (la model card indica 500B, aunque el paper menciona 1 trillón). Se han publicado variantes tiny, small, base y large, todas de código abierto bajo licencia Apache 2.0.
+TerraMind es un modelo fundacional generativo "any-to-any" para datos de observación de la Tierra (Earth observation, EO), desarrollado conjuntamente por IBM Research, la Agencia Espacial Europea (ESA) y Forschungszentrum Jülich. El modelo procesa de forma conjunta datos a nivel de píxel y a nivel de token discreto, aprendiendo relaciones entre modalidades tan dispares como radar (Sentinel-1), imágenes ópticas (Sentinel-2), elevación (DEM), cobertura del suelo (LULC), índices de vegetación (NDVI), coordenadas geográficas y texto.
 
-La relevancia de TerraMind radica en que unifica múltiples modalidades de observación terrestre en un único marco generativo, permitiendo tareas como generación cruzada de modalidades (por ejemplo, predecir cobertura del suelo a partir de imágenes ópticas), segmentación de cobertura terrestre, identificación de cuerpos de agua y evaluación de vegetación. Su capacidad de "Thinking-in-Modalities" (TiM) introduce un nuevo paradigma de razonamiento multimodal en el dominio geoespacial. El modelo está diseñado para investigadores y desarrolladores que necesitan representaciones geoespaciales robustas y generación condicionada de datos de EO.
+La relevancia de TerraMind radica en su enfoque de multimodalidad generativa aplicada a teledetección: no solo codifica representaciones multimodales, sino que puede predecir tokens de modalidades objetivo (por ejemplo, generar LULC o NDVI a partir únicamente de Sentinel-2 y coordenadas). Se preentrenó sobre aproximadamente 9 millones de muestras del dataset TerraMesh, distribuidas globalmente y alineadas espaciotemporalmente, con cerca de 500 mil millones de tokens de entrenamiento.
+
+El repositorio de Hugging Face corresponde a la integración de TerraMind en el ecosistema OneScience, orientado a validación de ingeniería (entrenamiento, inferencia, evaluación y visualización) con datos sintéticos alineados. Los pesos oficiales de las variantes tiny, small, base y large han sido publicados por IBM y ESA, pero no se incluyen en este repositorio. La licencia es Apache 2.0.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal any-to-any con doble escala (píxeles y tokens discretos) |
-| Parametros totales | No disponible (existen variantes tiny, small, base y large publicadas por IBM/ESA) |
-| Parametros activos | No aplicable (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer multimodal any-to-any con aprendizaje a doble escala (píxel y token discreto); detalles internos no disponibles |
+| Parámetros totales | no disponible (existen variantes tiny, small, base y large sin cifras publicadas en la información disponible) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No especificado (probablemente safetensors, pero no confirmado) |
+| Formato de pesos | no disponible (el repositorio no incluye pesos; los checkpoints de entrenamiento se guardan como `terramind.pt`) |
 
 ## Arquitectura y entrenamiento
 
-TerraMind utiliza una arquitectura Transformer que procesa simultáneamente dos escalas de representación: parches de píxeles crudos (por ejemplo, imágenes Sentinel-2 de 224×224) y tokens discretos generados a partir de modalidades como LULC, NDVI o radar. El modelo se entrena con una estrategia de modelado enmascarado multimodal, donde se seleccionan aleatoriamente modalidades de entrada y objetivos, lo que le permite aprender relaciones cruzadas entre todas las modalidades. El preentrenamiento se realizó sobre aproximadamente 9 millones de muestras TerraMesh (datos geoespaciales alineados espaciotemporalmente) y unos 500 mil millones de tokens (según la model card). No se especifica el uso de RLHF o DPO; el entrenamiento es de tipo generativo autoregresivo sobre tokens discretos y píxeles.
+TerraMind es un modelo generativo multimodal que combina dos escalas de representación: parches de píxeles en bruto y tokens discretos. Esto permite un aprendizaje a doble escala ("dual-scale learning") en el que el modelo maneja simultáneamente la información continua de las imágenes y representaciones tokenizadas de modalidades discretas como LULC, NDVI o radar. El preentrenamiento sigue una estrategia de modelado multimodal enmascarado ("multimodal masked-modeling"): durante el entrenamiento se seleccionan aleatoriamente modalidades de entrada (tanto de píxel como de token) y modalidades objetivo, simulando la predicción de unas a partir de otras.
 
-La innovación clave es su capacidad "any-to-any": puede generar cualquier modalidad objetivo (LULC, NDVI, radar, etc.) a partir de cualquier combinación de modalidades de entrada (óptico, coordenadas, texto, elevación). Además, introduce "Thinking-in-Modalities" (TiM), un mecanismo que permite razonamiento intermedio en el espacio de las modalidades, mejorando la coherencia de las predicciones.
+El modelo se preentrenó con aproximadamente 9 millones de muestras del dataset TerraMesh, distribuidas globalmente y alineadas espaciotemporalmente, sumando cerca de 500 mil millones de tokens. El dataset incluye Sentinel-2 L2A (12 canales), Sentinel-2 L1C (13 canales), RGB (3 canales), Sentinel-1 GRD (2 canales), Sentinel-1 RTC (2 canales) y DEM (1 canal), con dimensiones espaciales de 264×264 y entradas de 224×224 para el modelo oficial. No se detalla en la información disponible si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación any-to-any: predice tokens de modalidades objetivo (LULC, NDVI, radar, elevación) a partir de modalidades disponibles (Sentinel-2, coordenadas, texto, etc.).
-- Representación multimodal conjunta: codifica de forma unificada óptico, radar, elevación y otras modalidades de observación terrestre.
-- Segmentación de cobertura terrestre (LULC) con alta precisión.
-- Identificación de cuerpos de agua y evaluación de vegetación (NDVI).
-- Soporte de "Thinking-in-Modalities" (TiM): razonamiento intermedio en el espacio de las modalidades para mejorar la generación.
-- Capacidades multilingües limitadas: solo inglés en la model card, aunque el modelo trabaja con coordenadas y texto en inglés.
-- Integración con el ecosistema TerraTorch para fine-tuning en tareas específicas.
+- Codificación multimodal conjunta de modalidades de observación de la Tierra: óptica, radar, elevación, cobertura del suelo, índices de vegetación, coordenadas y texto.
+- Generación any-to-any: predicción de tokens de modalidades objetivo (LULC, NDVI, radar) a partir de modalidades disponibles (Sentinel-2, coordenadas, texto).
+- Aprendizaje a doble escala: procesamiento simultáneo de parches de píxeles y tokens discretos.
+- Tareas de representación para EO: segmentación de cobertura del suelo, identificación de masas de agua y evaluación de vegetación.
+- Tareas "Thinking-in-Modalities": razonamiento multimodal dentro del espacio de modalidades EO (según la model card y el paper).
+- Soporte de texto en inglés como modalidad de entrada.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Monitoreo de cambios en la cobertura del suelo: TerraMind puede generar mapas de LULC actualizados a partir de imágenes ópticas recientes, permitiendo detectar deforestación, urbanización o cambios agrícolas con alta resolución temporal.
-- Evaluación de salud de cultivos: a partir de imágenes Sentinel-2 y coordenadas, el modelo genera índices NDVI que permiten estimar vigor vegetativo y detectar estrés hídrico en parcelas agrícolas.
-- Gestión de recursos hídricos: generación de mapas de cuerpos de agua superficial a partir de radar y óptico, útil para monitoreo de sequías e inundaciones.
-- Planificación urbana: combinando imágenes ópticas, elevación y texto descriptivo, se pueden generar mapas de uso del suelo para apoyar decisiones de zonificación.
-- Respuesta a desastres naturales: generación rápida de mapas de daños (inundaciones, incendios) fusionando datos de radar y óptico, incluso cuando una modalidad está degradada.
-- Investigación en ciencia de la Tierra: como modelo de representación, sirve para extraer embeddings multi-modales que alimentan modelos downstream en tareas de clasificación o regresión geoespacial.
+- Segmentación de cobertura del suelo (LULC): el modelo puede generar tokens de LULC a partir de imágenes Sentinel-2 y coordenadas, lo que permite cartografiar usos del suelo a escala regional sin etiquetas manuales adicionales.
+- Monitorización de vegetación: generación de tokens NDVI a partir de datos ópticos, útil para evaluar el estado de cultivos y ecosistemas y detectar estrés hídrico o cambios fenológicos.
+- Relleno de modalidades faltantes: cuando no hay datos radar disponibles, el modelo puede predecir tokens de Sentinel-1 GRD condicionados a Sentinel-2, lo que resulta útil en zonas con cobertura radar intermitente o en fusiones de sensores.
+- Identificación de masas de agua: la capacidad de representación multimodal permite detectar cuerpos de agua combinando información óptica y radar, lo que mejora la robustez frente a nubosidad.
+- Aprendizaje de representaciones para downstream: los embeddings multimodales generados pueden alimentar clasificadores o modelos posteriores para tareas de EO, reduciendo la necesidad de entrenamiento desde cero.
+- Validación de pipelines de EO: el repositorio OneScience permite verificar flujos de entrenamiento, inferencia y evaluación con datos sintéticos alineados espaciotemporalmente antes de escalar a datos reales.
+- Investigación en generación multimodal: el enfoque any-to-any sirve como base para experimentos de traducción entre modalidades (por ejemplo, de óptico a radar) en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El paper (arXiv:2504.11171) reporta que TerraMind supera significativamente a otros modelos de deep learning para observación de la Tierra en benchmarks comunitarios estándar, e introduce capacidades como TiM. Sin embargo, no se dispone de cifras concretas en la model card ni en los resultados de búsqueda. Se recomienda consultar el paper para obtener métricas detalladas.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona métricas del paper (PANGAEA, calidad de generación y Thinking-in-Modalities), pero no se incluyen cifras concretas en el material proporcionado.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM para las variantes publicadas. La model card indica que se recomienda una GPU o DCU, y que para entrenamiento a escala oficial se necesitan recursos de cómputo acelerado a gran escala.
-- Para inferencia, las variantes tiny y small podrían ejecutarse en GPUs de consumo (p.ej., RTX 3090/4090) si el modelo es lo suficientemente pequeño, pero no hay datos confirmados.
-- El repositorio de OneScience-Group proporciona scripts de entrenamiento e inferencia que usan PyTorch y `torchrun` para entrenamiento distribuido.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp u Ollama; el modelo está pensado para uso con PyTorch y el ecosistema TerraTorch.
-- Latencia y throughput: no disponibles.
+- Se recomienda GPU o DCU (acelerador de cómputo) para el entrenamiento y la inferencia; la CPU solo sirve para verificar conectividad con la configuración de muestra pequeña por defecto.
+- El entrenamiento a escala oficial y la decodificación por difusión requieren recursos de cómputo acelerado a gran escala.
+- Para DCU se requiere DTK 25.04.2 o superior (o la versión recomendada por OneScience para el clúster actual).
+- Entrenamiento multi-GPU mediante `torchrun` con, por ejemplo, `--nproc_per_node=8`.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible (no se especifican modelos concretos como A100, H100 o RTX 4090).
+- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se documenta integración con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar TerraMind con otros modelos de observación de la Tierra en esta ficha. Modelos como Prithvi (de IBM) o SatMAE son alternativas, pero no se tienen datos concretos de comparación en la información proporcionada. Se recomienda revisar el paper para ver comparativas cuantitativas con otros modelos.
+No se dispone de datos de rendimiento ni de especificaciones comparables en la información proporcionada para establecer una comparativa rigurosa con otros modelos fundacionales de observación de la Tierra (como Prithvi, Clay o SatMAE). Los datos de parámetros, contexto y benchmarks de TerraMind no están publicados en el material disponible, por lo que la comparación cuantitativa no es posible.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TerraMind | no disponible | no disponible | Apache 2.0 | Pesos publicados por IBM/ESA (no en este repo) |
+| Alternativas EO | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio de OneScience-Group no incluye los pesos entrenados; estos deben obtenerse de los repositorios oficiales de IBM/ESA en Hugging Face. El código de este repo es una validación del pipeline con datos sintéticos.
-- El modelo solo soporta inglés en la model card, lo que limita su uso en aplicaciones multilingües.
-- No se especifican sesgos conocidos, pero al entrenarse con datos geoespaciales globales, puede haber sesgos geográficos o de resolución espacial.
-- Riesgo de alucinación en la generación de modalidades: como todo modelo generativo, puede producir predicciones plausibles pero incorrectas, especialmente en regiones con datos escasos.
-- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la atribución y las condiciones de los datos de entrenamiento (TerraMesh).
-- Para producción, se recomienda validar el modelo en datos locales y considerar la deriva temporal de los datos de observación.
+- El repositorio de Hugging Face no incluye pesos oficiales ni sintéticos en `weight/`; solo proporciona el flujo de ingeniería con datos sintéticos.
+- Los resultados sobre datos sintéticos únicamente validan el pipeline de ingeniería y no representan las métricas del paper (PANGAEA, calidad de generación o Thinking-in-Modalities).
+- El modelo está orientado principalmente al idioma inglés como modalidad textual.
+- No se documentan sesgos específicos, pero al entrenarse con datos globales de observación de la Tierra puede heredar sesgos de cobertura geográfica y temporal del dataset TerraMesh.
+- Riesgo de alucinación en la generación de tokens de modalidades objetivo: las predicciones generadas deben validarse contra datos reales antes de usarse en producción.
+- No se especifican limitaciones de contexto ni restricciones adicionales de licencia más allá de Apache 2.0; se recomienda revisar los términos de los datasets subyacentes (Sentinel, DEM) para uso comercial.
+- La decodificación por difusión y el entrenamiento a escala oficial requieren infraestructura de cómputo acelerado significativa, lo que limita su uso en entornos de recursos modestos.
 
 ## Enlaces
 
-- Hugging Face (OneScience-Group): https://huggingface.co/OneScience-Group/TerraMind
-- Paper (arXiv): https://arxiv.org/abs/2504.11171
-- Sitio oficial de IBM-ESA: https://ibm.github.io/terramind/
-- Repositorio GitHub de IBM: https://github.com/IBM/terramind
-- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Hugging Face: https://huggingface.co/OneScience-Group/TerraMind
+- Paper: https://arxiv.org/abs/2504.11171
+- Dataset TerraMesh: https://huggingface.co/datasets/ibm-esa-geospatial/TerraMesh
+- OneScience GitHub: https://github.com/onescience-ai/OneScience
+- OneScience Gitee: https://gitee.com/onescience-ai/onescience
+- OneSkills GitHub: https://github.com/onescience-ai/oneskills
+- OneSkills Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

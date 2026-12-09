@@ -2,49 +2,50 @@
 
 ## Resumen
 
-PrismParse-35B-A3B-GGUF es la version cuantizada en formato GGUF del modelo PrismParse-35B-A3B, publicado por el usuario mradermacher a partir de los pesos originales de flintglass. Se trata de un modelo conversacional de tipo mezcla de expertos (MoE) con 34.660.610.688 parametros totales, lo que lo situa en la franja de los 35B, y con un diseno A3B que sugiere aproximadamente 3.000 millones de parametros activos por token.
+PrismParse-35B-A3B-GGUF es la distribucion en formato GGUF del modelo PrismParse-35B-A3B, desarrollado originalmente por el usuario flintglass y cuantizado por mradermacher. Se trata de un modelo de lenguaje y vision (VLM) con arquitectura Mixture of Experts (MoE) especializado en OCR y parsing de documentos: extraccion de tablas, facturas, formulas LaTeX y tareas de DocVQA. Con 34.660.610.688 parametros totales y una ventana de contexto que no se detalla en la informacion disponible, el modelo se posiciona como una alternativa de codigo abierto (licencia Apache 2.0) para pipelines de digitalizacion documental.
 
-El modelo se distribuye exclusivamente en formato GGUF, lo que lo hace directamente utilizable con llama.cpp y con entornos compatibles con endpoints, y esta pensado para inferencia local en hardware de consumo o servidores modestos gracias a su reducido numero de parametros activos. El repositorio ocupa 195 GB e incluye un conjunto amplio de cuantizaciones estaticas, desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS.
+La relevancia de esta publicacion radica en que ofrece cuantizaciones estaticas listas para usar en llama.cpp y entornos compatibles, con un rango que va desde 13,0 GB (Q2_K) hasta 37,0 GB (Q8_0), ademas de un proyector multimodal (mmproj) en Q8_0 y f16 para habilitar la entrada de imagenes. Esto permite desplegar un VLM de ~35B en hardware de consumo o en servidores modestos, algo poco habitual en modelos de parsing documental de este tamano.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente un modelo MoE de 35B en formato listo para desplegar, aunque la informacion publica disponible es muy limitada: no se detallan licencia, idiomas, pipeline ni resultados de benchmarks, por lo que muchas especificaciones deben tratarse como no disponibles.
+El modelo base pertenece a la familia Qwen3.5 (segun los tags del repositorio) y esta orientado a tareas conversacionales y de extraccion estructurada. La cuantizacion la firma mradermacher, conocido por publicar versiones GGUF de modelos populares, y el repositorio acumula 1272 descargas desde su creacion en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun el sufijo A3B del nombre; detalles no disponibles |
+| Arquitectura | Mixture of Experts (MoE) basada en Qwen3.5, con proyector multimodal (VLM) |
 | Parametros totales | 34.660.610.688 |
-| Parametros activos | Aproximadamente 3B (inferido del sufijo A3B; no confirmado en la model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con quantize_version 2) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | ingles y multilingue (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona informacion sobre la arquitectura interna del modelo original mas alla de lo que se deduce del nombre: un transformer con mezcla de expertos de 35B parametros totales y aproximadamente 3B activos. No se detalla el numero de expertos, el mecanismo de enrutamiento, la atencion utilizada ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
+La informacion disponible confirma que el modelo emplea una arquitectura Mixture of Experts (MoE) de la familia Qwen3.5, con 34.660.610.688 parametros totales segun los pesos en safetensors del modelo base. Al ser un modelo de vision y lenguaje, incorpora un proyector multimodal que se distribuye como archivo separado (mmproj) en las cuantizaciones GGUF, lo que permite procesar imagenes de documentos ademas de texto.
 
-Tampoco se especifican los datos de entrenamiento: no hay informacion sobre el numero de tokens, la composicion del dataset, el uso de RLHF o DPO, ni sobre procesos de alineacion. La unica informacion tecnica concreta del repositorio es que las cuantizaciones se generaron con quantize_version 2, con output_tensor_quantised activado y convert_type hf, a partir de los pesos originales de flintglass/PrismParse-35B-A3B.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se detallan innovaciones tecnicas especificas como decodificacion especulativa o mecanismos de atencion lineal. La model card del repositorio de cuantizacion se limita a listar los archivos generados y a remitir al modelo base para mas informacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag conversational indica que el modelo esta orientado a dialogos multi-turno.
-- Compatibilidad con endpoints: el tag endpoints_compatible sugiere que puede servirse a traves de APIs compatibles con el formato de endpoints.
-- Razonamiento y codigo: no confirmado en la informacion disponible.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos.
+- Parsing de documentos estructurados: extraccion de tablas, facturas y formularios.
+- OCR de formulas matematicas en LaTeX.
+- Respuesta a preguntas sobre documentos visuales (DocVQA).
+- Generacion de texto conversacional en ingles y otros idiomas (multilingue).
+- Procesamiento conjunto de imagen y texto gracias al proyector multimodal.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes o modos de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse con llama.cpp u Ollama en una maquina de sobremesa y mantener conversaciones multi-turno, aprovechando su naturaleza MoE para reducir el coste de inferencia frente a un modelo denso de 35B.
-- Prototipado rapido de chatbots: al estar disponible en GGUF con cuantizaciones desde Q2_K, permite levantar un servidor de chat en hardware modesto para validar flujos de producto antes de invertir en infraestructura.
-- Inferencia en el borde con recursos limitados: las variantes Q3_K_S y Q2_K reducen el peso del modelo lo suficiente como para caber en GPUs de consumo con poca VRAM, util para demos y entornos de desarrollo.
-- Servicio de API autoalojado: gracias al tag endpoints_compatible, puede integrarse detras de una capa compatible con endpoints para ofrecer generacion de texto a aplicaciones internas sin depender de proveedores externos.
-- Experimentacion e investigacion: investigadores que necesiten comparar el comportamiento de un MoE de 35B con 3B activos frente a modelos densos pueden usar estas cuantizaciones para iterar rapidamente sin grandes clusters.
-- Fine-tuning y evaluacion posterior: las cuantizaciones F16 y Q8_0 sirven como referencia de calidad para medir la degradacion introducida por cuantizaciones mas agresivas en tareas conversacionales.
+- Digitalizacion de facturas: el modelo puede recibir la imagen de una factura y extraer campos estructurados (importes, fechas, emisor, lineas de detalle) gracias a su especializacion en invoice-extraction, integrándose en un pipeline de contabilidad automatizada.
+- Extraccion de tablas de PDFs escaneados: convierte tablas en imagenes a formatos estructurados (CSV, JSON o Markdown) para su carga en bases de datos o hojas de calculo.
+- Conversion de formulas manuscritas o impresas a LaTeX: util para editoriales cientificas, plataformas educativas o repositorios de articulos que necesitan formulas editables.
+- Atencion al cliente con documentos adjuntos: el modelo puede interpretar capturas o imagenes enviadas por usuarios (recibos, justificantes) y responder preguntas sobre su contenido en una conversacion multi-turno.
+- Automatizacion de DocVQA en entornos empresariales: responder preguntas sobre contratos, polizas o informes escaneados sin necesidad de OCR previo separado, ya que el modelo procesa la imagen directamente.
+- Despliegue en local para sectores regulados: al distribuirse en GGUF y con licencia Apache 2.0, permite ejecutar el parsing de documentos sensibles en infraestructura propia sin enviar datos a la nube.
+- Procesamiento por lotes de archivos historicos: con cuantizaciones Q4_K_M (21,3 GB) se puede montar un servicio de digitalizacion masiva en una GPU de 24 GB o en varias GPUs consumer.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +53,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en F16, aproximadamente 65-70 GB; en Q8_0, unos 35-37 GB; en Q4_K_M, unos 20-22 GB; en Q3_K_M, unos 16-18 GB; en Q2_K, unos 12-14 GB (estimaciones a partir del numero de parametros, no confirmadas por el autor).
-- GPU recomendadas: para F16 y Q8_0, A100 80 GB o H100; para Q4_K_M y Q5_K_M, una RTX 4090 de 24 GB o una A6000 de 48 GB; para Q3_K_M y Q2_K, GPUs de 16 GB como la RTX 4080 o la RTX 4060 Ti de 16 GB.
-- Cabe en GPU de consumo: si, en las cuantizaciones Q4_K_S, Q3_K_M, Q3_K_S y Q2_K, siempre que el contexto utilizado no incremente demasiado el uso de memoria KV.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con endpoints y cualquier runtime que acepte GGUF; vLLM y TGI requeririan conversion a otros formatos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (aproximada, segun el tamano del archivo GGUF mas overhead de contexto y el proyector mmproj de 0,7-1,0 GB):
+  - Q2_K: ~13 GB
+  - Q3_K_M: ~17 GB
+  - IQ4_XS: ~19 GB
+  - Q4_K_M: ~21,3 GB (recomendado por el autor)
+  - Q5_K_M: ~24,8 GB
+  - Q6_K: ~28,6 GB
+  - Q8_0: ~37 GB
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; RTX 3090 (24 GB) para Q4_K_M; A100 40 GB o H100 para Q6_K y Q8_0; configuraciones multi-GPU para Q8_0.
+- Cabe en GPU de consumo: si, Q4_K_M y Q4_K_S en tarjetas de 24 GB; Q3_K_S y Q2_K en tarjetas de 16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI en formato safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| PrismParse-35B-A3B-GGUF | 34,66B | Aproximadamente 3B | No disponible | No disponible | GGUF |
-| Modelos MoE de ~30-35B con ~3B activos | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Modelos densos de ~7-8B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| PrismParse-35B-A3B (este) | 34,66B (MoE) | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en OCR y parsing documental |
+| Qwen2.5-VL-32B | ~32B | 128K (segun documentacion publica) | Apache 2.0 | safetensors, GGUF | VLM generalista con OCR y DocVQA |
+| Qwen2.5-VL-7B | ~7B | 128K (segun documentacion publica) | Apache 2.0 | safetensors, GGUF | Version ligera para hardware consumer |
+| InternVL2.5-38B | ~38B | no disponible | MIT | safetensors | VLM generalista con soporte documental |
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con alternativas concretas de la misma categoria.
+Los datos de contexto y parametros de los modelos comparados provienen de documentacion publica general y pueden variar; para PrismParse no se dispone de contexto declarado ni de benchmarks que permitan una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada, por lo que no puede confirmarse el uso comercial sin consultar el modelo original de flintglass.
-- No hay informacion sobre sesgos conocidos ni sobre el proceso de alineacion del modelo.
-- El riesgo de alucinacion es desconocido y no puede acotarse sin benchmarks ni evaluaciones publicadas.
-- No se especifican los idiomas soportados; el rendimiento en castellano es incierto.
-- La longitud de contexto no esta documentada, lo que dificulta planificar despliegues con ventanas largas.
-- Las cuantizaciones agresivas (Q2_K, Q3_K_S) pueden degradar notablemente la calidad conversacional; se recomienda validar con Q4_K_M o superior en produccion.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en la comunidad ni validacion externa.
-- El tamano del repo (195 GB) implica un coste de almacenamiento y descarga considerable si se quieren todas las cuantizaciones.
+- No se dispone de informacion sobre sesgos conocidos del modelo base.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en la extraccion de campos de documentos con baja calidad de imagen.
+- La ventana de contexto no esta documentada, lo que dificulta planificar el procesamiento de documentos muy extensos.
+- El soporte multilingue se declara de forma generica ("multilingual") sin lista concreta de idiomas; el castellano no esta confirmado explicitamente.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar los terminos del modelo base (flintglass/PrismParse-35B-A3B) por si hubiera condiciones adicionales.
+- Las cuantizaciones Q2_K y Q3_K_M pueden degradar la precision en tareas de OCR y extraccion de tablas, donde los errores de un solo caracter importan; se recomienda Q4_K_M o superior para produccion.
+- El proyector multimodal (mmproj) debe descargarse por separado; sin el, el modelo no procesa imagenes.
+- No hay informacion sobre tool calling ni soporte de agentes, lo que limita su uso en pipelines que requieran function calling.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/PrismParse-35B-A3B-GGUF
-- Modelo original: https://huggingface.co/flintglass/PrismParse-35B-A3B
+- Modelo base: https://huggingface.co/flintglass/PrismParse-35B-A3B
+- Cuantizaciones imatrix (i1): https://huggingface.co/mradermacher/PrismParse-35B-A3B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PrismParse-35B-A3B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

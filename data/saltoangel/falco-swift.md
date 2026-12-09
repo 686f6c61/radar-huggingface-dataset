@@ -2,77 +2,95 @@
 
 ## Resumen
 
-Falco-swift es un modelo publicado en Hugging Face por el usuario saltoangel bajo licencia Apache 2.0. La informacion disponible en su model card es practicamente inexistente: el unico contenido del README es el bloque de metadatos YAML con la licencia, sin descripcion, sin ficha tecnica y sin indicaciones de uso. El repositorio no declara pipeline, no especifica idiomas soportados y no incluye documentacion sobre arquitectura, tamano ni proceso de entrenamiento.
+Falco-swift (identificado internamente como `support_v3`) es un modelo de clasificación de texto en castellano desarrollado por saltoangel (Salto Angel Tech) como parte del ecosistema Falco. Se trata de un ajuste fino de `microsoft/mdeberta-v3-base` con una cabeza de clasificación que responde a un conjunto fijo de cinco preguntas sobre mensajes de atención al cliente, devolviendo probabilidades calibradas para cada opción. El modelo no genera texto libre: actúa como un clasificador multi-tarea estructurado.
 
-El modelo se creo y actualizo el 28 de noviembre de 2026, cuenta con cero descargas y cero likes en el momento de redactar esta ficha, y no aparece asociado a ningun paper, blog o repositorio externo conocido. Por tanto, no es posible determinar que problema resuelve ni por que seria relevante.
+La relevancia del modelo reside en su función como "student model" (modelo alumno) dentro de un pipeline de destilación: fue entrenado sobre conversaciones sintéticas etiquetadas por un LLM profesor. Es el modelo semilla de la plantilla `support` de Falco, pensado para demos y desarrollo, no para producción sin validación previa. Con un tamaño de repositorio de 1,1 GB y licencia MIT, está orientado a integrarse en flujos de triaje y enrutamiento de tickets de soporte.
 
-Dada la ausencia total de informacion tecnica verificable, esta ficha se limita a documentar los pocos datos disponibles y a marcar explicitamente como "no disponible" cada parametro que no puede confirmarse. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria inspeccionar directamente los pesos del repositorio, algo que no se ha podido realizar con la informacion proporcionada.
+El modelo clasifica cada mensaje según urgencia, petición de reembolso, categoría del problema, nivel de frustración y equipo destinatario. Su arquitectura es un transformer encoder (DeBERTa-v3 multilingüe) con una cabeza ligera, lo que permite inferencia rápida y económica en comparación con modelos generativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer encoder (DeBERTa-v3), fine-tune de `microsoft/mdeberta-v3-base` con cabeza de clasificación multi-tarea |
+| Parametros totales | no disponible (el modelo base mdeberta-v3-base tiene ~278M; el total del fine-tune no se especifica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base soporta hasta 512 tokens, pero no se confirma para este fine-tune) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponible (el modelo base es multilingüe; las preguntas y opciones están en castellano) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados (SSM) o cualquier otra variante. Tampoco hay datos sobre el numero de parametros, la longitud de contexto nativa ni las dimensiones de las capas.
+El modelo parte de `microsoft/mdeberta-v3-base`, un transformer encoder de la familia DeBERTa-v3 con atención desenredada y embeddings de posición relativa, al que se le añade una cabeza ligera de clasificación que responde a cinco preguntas independientes sobre el mensaje del cliente. Cada pregunta tiene su propio conjunto de opciones: dos binarias (`urgente`, `pide_reembolso`), dos de elección múltiple (`categoria` con cinco opciones, `equipo` con cinco opciones) y una ordinal (`frustracion` con cinco niveles). El modelo devuelve probabilidades calibradas para cada opción.
 
-Respecto al entrenamiento, no se indica el volumen de tokens utilizado, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni ninguna innovacion tecnica como decodificacion especulativa, atencion lineal o tecnicas de cuantizacion propias. El unico dato objetivo del repositorio es la licencia Apache 2.0 y la region de publicacion (US).
+El entrenamiento se realizó sobre conversaciones sintéticas etiquetadas por un LLM profesor (destilación), durante 12 épocas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en un clasificador). La calibración se refleja en un ECE (Expected Calibration Error) de 0,0733, lo que indica que las probabilidades predichas son razonablemente fiables.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad en la model card.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingue ni idiomas concretos.
-- No se confirma la existencia de modos especiales (thinking mode, vision, audio).
+- Clasificación de texto multi-tarea sobre mensajes de atención al cliente en castellano.
+- Detección de urgencia o sensibilidad temporal (binaria: sí/no).
+- Detección de petición de reembolso (binaria: sí/no).
+- Categorización del problema principal en cinco áreas: facturación, problema técnico, cuenta y acceso, pregunta general, otro.
+- Estimación del nivel de frustración del cliente en escala ordinal de cinco niveles: ninguna, baja, media, alta, extrema.
+- Asignación del equipo destinatario entre cinco opciones: problemas de facturación, cobros y reembolsos, problemas técnicos con la aplicación, errores y cuentas, agente de recomendaciones y feedback.
+- Salida con probabilidades calibradas por opción (ECE 0,0733), útil para umbrales y triaje automático.
+- No soporta tool calling, generación de texto libre, agentes, visión ni audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre las capacidades del modelo. Los siguientes escenarios son hipoteticos y requeririan validacion previa con los pesos reales:
-
-- Evaluacion interna controlada: cargar el repositorio en un entorno aislado para determinar arquitectura, tamano y comportamiento basico antes de considerar cualquier uso.
-- Pruebas de inferencia con llama.cpp o vLLM: solo si el repositorio contiene pesos en formato GGUF o safetensors compatibles, algo que no se ha confirmado.
-- Analisis de licencia: el modelo es Apache 2.0, lo que permitiria uso comercial si el resto de condiciones se cumplen, pero sin documentacion no puede validarse el cumplimiento.
-- Fine-tuning experimental: unicamente tras verificar la arquitectura y el formato de pesos, y asumiendo el riesgo de que el modelo no este funcional.
-- Comparativas de referencia: como caso de estudio de repositorios sin documentacion, no como modelo de produccion.
-- Docencia sobre publicacion de modelos: util como ejemplo de lo que no debe hacer una model card (ausencia de pipeline, idiomas y descripcion).
+- Triaje automático de tickets de soporte: el modelo clasifica cada mensaje entrante por categoría y equipo destinatario, permitiendo enrutar el ticket al departamento correcto sin intervención humana y reducir el tiempo de primera respuesta.
+- Priorización por urgencia: la pregunta `urgente` permite marcar mensajes que requieren atención inmediata, integrándose en un sistema de colas con prioridad dinámica.
+- Detección de solicitudes de reembolso: la señal `pide_reembolso` permite derivar automáticamente estos casos al equipo de cobros y reembolsos, agilizando el cumplimiento de plazos.
+- Monitorización de satisfacción y escalado: la puntuación de `frustracion` permite detectar clientes con frustración alta o extrema y escalar a un agente humano o a un supervisor antes de que el caso empeore.
+- Enrutamiento a agentes especializados: la pregunta `equipo` asigna el mensaje al agente o cola adecuada (facturación, técnico, cuentas, recomendaciones), optimizando la carga de trabajo del equipo de soporte.
+- Análisis de tendencias y reporting: agregando las clasificaciones a lo largo del tiempo se pueden identificar áreas problemáticas recurrentes (por ejemplo, aumento de tickets de facturación) y alimentar dashboards de calidad.
+- Filtrado previo en pipelines de agentes conversacionales: como clasificador rápido y ligero, puede actuar como primera etapa que decide si un mensaje requiere un modelo generativo más costoso o puede resolverse con respuestas predefinidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Accuracy | 0,8 |
+| ECE (Expected Calibration Error) | 0,0733 |
+| Loss | 0,6504 |
+| Epocas | 12 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un clasificador de tarea específica y no de un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; dependera del formato de pesos, que no se ha especificado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo base de ~278M de parámetros con una cabeza ligera, la inferencia en fp32 requiere aproximadamente 1,1 GB de VRAM; en fp16, alrededor de 0,6 GB. Estas cifras son estimaciones basadas en el tamaño del modelo base, no datos confirmados para este fine-tune.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060, RTX 4060 o superior puede ejecutar el modelo con holgura. Para despliegues de alto throughput, una T4 o A10 es adecuada.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: transformers (nativo), vLLM no aplica (no es generativo), TGI no aplica; puede servirse con FastAPI o un servidor de inferencia ligero. El ecosistema Falco proporciona su propio mecanismo de despliegue (`falco models pull` y `docker compose up`).
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de pocos milisegundos por muestra en GPU y throughput alto en batch.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamano, la arquitectura ni las capacidades del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| saltoangel/falco-swift | ~278M (base) | no disponible | Clasificación multi-tarea de soporte | MIT | Hugging Face |
+| microsoft/mdeberta-v3-base | ~278M | 512 tokens | Modelo base multilingüe (encoder) | MIT | Hugging Face |
+| Modelos de clasificación de tickets genéricos | no disponible | no disponible | Clasificación de texto | variable | variable |
+
+No se dispone de información sobre modelos comparables específicos de clasificación de tickets de soporte en castellano con los que realizar una comparativa cuantitativa. La comparación más directa es con su modelo base, del que hereda la arquitectura y al que añade la cabeza de clasificación específica.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el modelo, su entrenamiento ni su uso previsto.
-- Riesgo de que el repositorio no contenga pesos funcionales o que estos no sean utilizables; no se ha verificado el contenido.
-- Imposibilidad de evaluar sesgos, alucinacion o limitaciones de contexto e idioma sin datos.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de informacion sobre el origen de los datos de entrenamiento impide descartar riesgos legales asociados a la procedencia del dataset.
-- Cero descargas y cero likes: no hay evidencia de uso por parte de la comunidad ni de validacion externa.
-- No debe utilizarse en produccion sin una auditoria tecnica previa del repositorio y de los pesos.
+- Entrenado sobre conversaciones sintéticas etiquetadas por un LLM profesor: puede no generalizar bien a datos reales de clientes con distribuciones distintas. El propio autor recomienda validarlo con datos propios antes de confiar en él.
+- Es un modelo semilla para demos y desarrollo, no un modelo listo para producción sin evaluación adicional.
+- Accuracy de 0,8 implica que aproximadamente una de cada cinco clasificaciones es incorrecta; en producción conviene usar umbrales de confianza y revisión humana para casos ambiguos.
+- No es un modelo generativo: no responde preguntas ni mantiene conversaciones; solo clasifica según un conjunto fijo de cinco preguntas.
+- Idiomas soportados no confirmados: aunque el modelo base es multilingüe, las preguntas y opciones están en castellano, por lo que su rendimiento en otros idiomas no está garantizado.
+- Longitud de contexto no confirmada para este fine-tune; el modelo base soporta 512 tokens, por lo que mensajes muy largos podrían truncarse.
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse con datos sintéticos, puede heredar sesgos del LLM profesor.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí puede producir clasificaciones erróneas con alta confianza si la calibración se degrada en dominios fuera de distribución.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/saltoangel/falco-swift
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/saltoangel/falco-swift
+- Repositorio Falco: https://github.com/Salto-Angel-Tech/falco
+- Modelo base: https://huggingface.co/microsoft/mdeberta-v3-base

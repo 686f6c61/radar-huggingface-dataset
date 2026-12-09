@@ -2,111 +2,91 @@
 
 ## Resumen
 
-RiSE (Residual Subspace Expert) es un conjunto de puntos de control para la localizacion generalizable de manipulaciones en imagenes con texto, un problema clasico de forense documental. Lo publica el usuario Jason37437 en Hugging Face y el codigo asociado vive en el repositorio KahimWong/RiSE de GitHub. No es un modelo generativo ni un modelo de lenguaje: es un modelo de vision por computador que produce una prediccion densa (a nivel de pixel o region) sobre que zonas de una imagen han sido alteradas.
+RiSE (Residual Subspace Expert) es un modelo de segmentación de imágenes especializado en la localización de falsificaciones en imágenes con contenido textual, es decir, la detección a nivel de píxel de manipulaciones en documentos, capturas y material escaneado. Lo desarrolla el autor Jason37437 y se publica bajo licencia MIT, con el artículo asociado "RiSE: Residual Subspace Expert for Generalizable Text-Centric Image Forgery Localization" (arXiv 2610.24480). Es relevante porque aborda un nicho poco cubierto por los modelos de visión generalistas: la forensia documental, donde las manipulaciones suelen ser locales, de bajo contraste y sobre regiones con texto.
 
-El modelo parte del backbone auto-supervisado DINOv3 ViT-L/16 de Meta (facebook/dinov3-vitl16-pretrain-lvd1689m) y anade el mecanismo "Residual Subspace Expert" descrito en el titulo. Se distribuyen cuatro variantes (RiSE-1, RiSE-3, RiSE-9 y RiSE-9-DCT), todas sobre el mismo backbone; la variante DCT incorpora un proyector de coeficientes DCT de 1024 canales con fusion en el bloque 10 (indice base cero), lo que le permite explotar artefactos de compresion JPEG.
+El modelo se construye sobre el backbone DINOv3 ViT-L/16 (`facebook/dinov3-vitl16-pretrain-lvd1689m`), un transformer de visión de tipo ViT con parches de 16x16 y aproximadamente 300 millones de parámetros en la variante L. Sobre esa base se añaden módulos expertos y, en la variante RiSE-9-DCT, un proyector DCT de 1024 canales fusionado en el bloque 10. Se distribuye como un conjunto de cuatro checkpoints (RiSE-1, RiSE-3, RiSE-9 y RiSE-9-DCT) en formato PyTorch `.pth`, con un repositorio de 5,6 GB.
 
-La relevancia actual es doble: por un lado ataca la generalizacion cross-domain en forense de documentos, donde los modelos suelen degradarse al pasar de un dominio de entrenamiento a capturas de pantalla, escaneos o fotografias de documentos; por otro, se apoya en un backbone de ultima generacion (DINOv3) en lugar de disenos ad hoc. El protocolo de evaluacion publico (Doc Protocol, entrenamiento en DocTamper y evaluacion en siete conjuntos) y la licencia MIT de los checkpoints facilitan su reproduccion, aunque a fecha de la ficha el repositorio no tiene descargas ni valoraciones de la comunidad.
+La tarea es de segmentación binaria de máscaras de falsificación: dado un recorte de 512x512 píxeles, el modelo devuelve la región manipulada. Está entrenado sobre el dataset DocTamper y evaluado en siete conjuntos de prueba, lo que lo orienta a pipelines de verificación documental, peritaje forense y control de integridad de imágenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer ViT-L/16 (DINOv3) con cabezas "Residual Subspace Expert"; la variante RiSE-9-DCT anade un proyector DCT de 1024 canales con fusion en el bloque 10 (indice base cero) |
-| Parametros totales | No disponible (backbone ViT-L/16, orden de magnitud de ~300 M de parametros solo en el backbone; no se documenta el total con cabezas y proyectores) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; la inferencia acepta imagenes de 512x512 pixeles) |
-| Tipos de cuantizacion | No disponible (se distribuyen checkpoints PyTorch .pth sin variantes cuantizadas documentadas) |
-| Idiomas soportados | en (idioma declarado en la ficha; el modelo procesa imagenes, el campo se refiere a la documentacion) |
-| Licencia | MIT para los checkpoints; los terminos del backbone preentrenado DINOv3 se aplican por separado |
-| Formato de pesos | PyTorch (.pth) acompanado de un fichero de configuracion .json por checkpoint; hashes SHA-256 y tamanos en checksums.json |
-| Variantes incluidas | RiSE-1, RiSE-3, RiSE-9, RiSE-9-DCT (checkpoint + config cada una) |
-| Tamano del repositorio | 5,6 GB |
-| Metrica declarada | F1 |
-| Dataset asociado | Jason37437/Doc-Protocol-Data |
-| Fecha de creacion | 2026-10-16 |
-| Ultima actualizacion | 2026-10-17 |
+| Arquitectura | Vision Transformer (DINOv3 ViT-L/16) con módulos expertos de subespacio residual; variante DCT con proyector de 1024 canales |
+| Parametros totales | no disponible (backbone ViT-L/16, aproximadamente 300 M; total del sistema no publicado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de imagen fija de 512x512 píxeles |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en precisión original) |
+| Idiomas soportados | en (inglés; el dominio es texto en imágenes, no generación lingüística) |
+| Licencia | MIT (con términos separados para el backbone preentrenado) |
+| Formato de pesos | PyTorch `.pth` (checkpoints con hashes SHA-256 en `checksums.json`) |
 
 ## Arquitectura y entrenamiento
 
-RiSE combina un backbone ViT-L/16 preentrenado con DINOv3 (24 bloques, patch de 16x16) con el modulo propietario "Residual Subspace Expert". El backbone aporta representaciones visuales generalistas y el modulo experto se encarga de aislar la senal residual de manipulacion, es decir, la diferencia entre la imagen observada y la estructura esperada del documento. La arquitectura no es MoE ni un modelo de espacio de estados: es un transformer de vision con cabezas adicionales. La variante RiSE-9-DCT incorpora ademas una rama que proyecta coeficientes DCT a 1024 canales y los fusiona en el bloque 10, de modo que el modelo puede explotar discontinuidades en la rejilla de bloques JPEG tipicas de las ediciones sobre documentos ya comprimidos.
+RiSE parte de un backbone DINOv3 ViT-L/16 preentrenado y le añade un diseño de "expertos de subespacio residual" orientado a separar la señal de manipulación del contenido semántico de la imagen. La variante RiSE-9-DCT incorpora además un proyector DCT de 1024 canales cuya fusión se realiza en el bloque 10 (índice base cero), lo que introduce información de dominio frecuencial útil para detectar artefactos de compresión y remuestreo típicos de las falsificaciones documentales. La salida es una máscara de segmentación a resolución de entrada de 512x512.
 
-En cuanto al entrenamiento, la model card documenta un protocolo "Doc Protocol": entrenamiento sobre DocTamper y evaluacion en siete conjuntos de test. Los conjuntos in-domain (FCD, SCD y Test) se comprimen exactamente una vez aplicando el factor de calidad final oficial (record[-1]); los conjuntos cross-domain (T-SROIE, OSTF, TPIC-13 y RTM) se usan como parches JPEG RGB originales, sin redimensionado ni recompresion adicional. No se detalla en la informacion proporcionada el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de ajuste como RLHF o DPO (poco habituales en este tipo de tarea). Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal, que no aplican a un modelo de vision densa.
+El entrenamiento se realiza sobre DocTamper y la evaluación cubre siete conjuntos: los in-domain FCD, SCD y Test, y los cross-domain T-SROIE, OSTF, TPIC-13 y RTM. Las imágenes in-domain se comprimen exactamente una vez usando el registro oficial de factor de calidad final (`record[-1]`), mientras que las de dominio cruzado son parches JPEG RGB originales sin redimensionado ni compresión adicional. No se detalla en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si hubo etapas de RLHF o preferencias (no aplicables a una tarea de segmentación). La inferencia DCT requiere entrada en JPEG.
 
 ## Capacidades
 
-- Localizacion de manipulaciones en imagenes: genera predicciones densas que senalan que regiones de una imagen han sido alteradas, en lugar de una simple etiqueta binaria de imagen falsa o autentica.
-- Enfoque text-centric: el modelo esta disenado para documentos e imagenes con texto (capturas, escaneos, fotografias de documentos), no para fotografia natural generica.
-- Analisis de artefactos de compresion: la variante RiSE-9-DCT utiliza coeficientes DCT y requiere entrada JPEG, lo que le permite detectar rastros de doble compresion y ediciones sobre material ya comprimido.
-- Generalizacion cross-domain: el protocolo de evaluacion cubre siete conjuntos, incluidos dominios no vistos en entrenamiento (T-SROIE, OSTF, TPIC-13, RTM).
-- Entrada de imagen fija: inferencia sobre imagenes de 512x512 pixeles.
-- Carga segura de pesos: el repositorio de codigo incluye un cargador estricto y el repositorio de modelos publica checksums SHA-256 y tamanos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, dialogo multi-turno, vision generativa, audio ni modo "thinking": no es un modelo de lenguaje ni multimodal generativo.
-- Capacidades multilingues: no documentadas; el campo de idioma declarado es unicamente en.
+- Localización de falsificaciones a nivel de píxel en imágenes con contenido textual (documentos, capturas, escaneos).
+- Segmentación binaria de máscaras de manipulación sobre recortes de 512x512.
+- Generalización cross-domain a conjuntos no vistos (T-SROIE, OSTF, TPIC-13, RTM).
+- Análisis de artefactos de compresión JPEG mediante la variante DCT (RiSE-9-DCT).
+- Cuatro configuraciones de distinto coste/rendimiento (RiSE-1, RiSE-3, RiSE-9, RiSE-9-DCT).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-turno: es un modelo puramente visual de segmentación.
+- No genera texto ni mantiene conversación; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Verificacion documental en procesos KYC y onboarding: el modelo puede actuar como segunda linea de defensa sobre nominas, extractos bancarios o recibos subidos por el usuario, marcando las regiones sospechosas para revision manual antes de aprobar la cuenta.
-- Analisis forense de siniestros en seguros: ante facturas o partes medicos digitalizados, el modelo localiza que campos han sido modificados, lo que permite priorizar expedientes por riesgo en lugar de revisar todo manualmente.
-- Verificacion de justificantes de pago en plataformas de comercio electronico: las capturas de transferencias suelen circular como JPEG recomprimidos; la variante RiSE-9-DCT esta especificamente preparada para este escenario al explotar artefactos DCT.
-- Auditoria de titulos academicos y certificaciones: comparar el documento presentado con la estructura esperada y detectar inserciones o sustituciones de texto en diplomas y certificados.
-- Preprocesado en pipelines de moderacion y fact-checking: integrar el modelo como filtro previo que marque imagenes con texto editado (titulares, tweets, capturas) para que un analista humano revise solo los casos con mayor probabilidad de manipulacion.
-- Investigacion academica en forense documental: usar los cuatro checkpoints y el protocolo Doc Protocol como linea base reproducible sobre DocTamper y los siete conjuntos de evaluacion, o como punto de partida para comparar tecnicas de localizacion.
-- Cumplimiento normativo y eDiscovery: en entornos con requisitos de auditoria documental, generar mapas de manipulacion trazables que se archiven junto al documento original y su hash.
-- Analisis de reclamaciones en marketplaces: detectar capturas de conversaciones o resenas manipuladas antes de resolver una disputa entre comprador y vendedor.
+- Verificación de integridad documental: procesar escaneos y capturas de documentos para localizar regiones alteradas (importes, fechas, firmas) antes de aceptarlos en un flujo administrativo, usando la máscara de salida como evidencia visual.
+- Peritaje forense digital: incorporar RiSE-9 como paso de localización en un informe pericial, apoyándose en la variante DCT para detectar dobles compresiones JPEG típicas de recortes pegados.
+- KYC y onboarding remoto: analizar imágenes de documentos de identidad enviadas por usuarios para detectar manipulaciones locales antes de la validación automática.
+- Antifraude en seguros y banca: revisar fotografías de facturas, recibos y justificantes adjuntos a siniestros o solicitudes de reembolso, donde las alteraciones suelen ser pequeñas y sobre texto.
+- Moderación de contenido en plataformas: detectar capturas de pantalla falsificadas o mensajes manipulados que circulan en redes, usando la máscara para señalar la zona adulterada.
+- Investigación en forensia visual: servir como baseline reproducible (checkpoints con hashes y configuración pública) para comparar nuevos métodos de localización de falsificaciones centrados en texto.
+- Auditoría de pipelines de compresión: emplear RiSE-9-DCT para estudiar cómo afectan distintos factores de calidad JPEG a la detectabilidad de manipulaciones en documentos.
 
 ## Benchmarks y rendimiento
 
-La model card describe un benchmark propio, "Doc Protocol F1", con entrenamiento en DocTamper y evaluacion en siete conjuntos (in-domain: FCD, SCD, Test; cross-domain: T-SROIE, OSTF, TPIC-13, RTM). Sin embargo, los resultados numericos se presentan unicamente como una imagen (table2.svg) dentro del repositorio y no estan incluidos en el texto de la informacion proporcionada.
-
-No se han publicado en la informacion disponible los valores concretos de F1, ni resultados en benchmarks estandar de forense como MMLU, HumanEval o GSM8K (que ademas no aplican a este tipo de modelo). No se inventan cifras.
-
-| Benchmark | Conjuntos | Metrica | Resultado |
-|---|---|---|---|
-| Doc Protocol | FCD, SCD, Test, T-SROIE, OSTF, TPIC-13, RTM | F1 | No disponible en el texto; publicado como table2.svg en el repositorio de Hugging Face |
+La model card referencia una tabla de resultados (Table 2: Doc Protocol F1 benchmark) en formato SVG, pero los valores numéricos no están incluidos en la información proporcionada. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no documentada por el autor. Como referencia de orden de magnitud, un ViT-L/16 con imagenes de 512x512 pixeles y lote 1 ocupa del orden de 2 a 4 GB en precision de 32 bits, incluyendo pesos y activaciones; se trata de una estimacion basada en la arquitectura, no de un dato publicado.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060 Ti, RTX 4070) deberia ser suficiente para inferencia en lote 1; para evaluacion por lotes sobre los siete conjuntos conviene una GPU de 16-24 GB (RTX 4090, A5000, L4) o superior (A100, H100).
-- Compatibilidad con GPU de consumo: si, previsiblemente cabe en GPU de consumo modernas; no hay confirmacion publicada.
-- Opciones de despliegue: el repositorio oficial proporciona un script infer.py para inferencia sobre una imagen y evaluate.py para evaluacion por lotes, ambos sobre PyTorch 2.4.0 con torchvision 0.19.0 (indice cu121) y un entorno virtual con requirements.txt. No se documentan integraciones con servidores de inferencia como vLLM, TGI, Ollama o llama.cpp, que ademas no estan orientados a este tipo de modelo denso de vision.
-- Latencia y throughput: no disponibles. No se publican mediciones de tiempo por imagen ni de imagenes por segundo.
-- Requisito de entrada: 512x512 pixeles; la variante RiSE-9-DCT exige entrada JPEG para que la rama DCT tenga sentido.
-- Almacenamiento: el repositorio completo ocupa 5,6 GB e incluye los cuatro checkpoints; conviene descargar solo el checkpoint necesario con el comando hf download indicado en la model card.
+- VRAM estimada para inferencia: no disponible de forma explícita; con backbone ViT-L/16 y entrada 512x512, se estima del orden de 4-8 GB en FP16, aunque es una estimación y no un dato del autor.
+- GPU recomendadas: no especificadas por el autor; por tamaño del backbone, una GPU con al menos 16 GB (RTX 4090, A100, H100) es holgada.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8-16 GB (RTX 3070/4080/4090), sujeto a verificación empírica.
+- Opciones de despliegue: el repositorio oficial proporciona `infer.py` y `evaluate.py` con PyTorch 2.4.0 y torchvision 0.19.0 (CUDA 12.1). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| RiSE (RiSE-1/3/9/9-DCT) | DINOv3 ViT-L/16 + modulo Residual Subspace Expert; rama DCT en RiSE-9-DCT | No disponible el total; backbone ViT-L/16 del orden de ~300 M | Imagenes 512x512 | Localizacion de manipulacion en imagenes con texto | MIT (checkpoints); terminos del backbone DINOv3 por separado | Hugging Face: Jason37437/RiSE; codigo en GitHub KahimWong/RiSE |
-| facebook/dinov3-vitl16-pretrain-lvd1689m | ViT-L/16 auto-supervisado | Backbone ViT-L del orden de ~300 M | No disponible | Backbone generalista de representacion visual (no realiza forense por si mismo) | No disponible | Hugging Face |
-| TruFor | No disponible | No disponible | No disponible | Localizacion de manipulacion en imagen natural | No disponible | No disponible |
-| CAT-Net | No disponible | No disponible | No disponible | Deteccion de manipulacion basada en artefactos de compresion | No disponible | No disponible |
+No se dispone de datos de rendimiento publicados en la información proporcionada para establecer una comparativa cuantitativa fiable con otros modelos de localización de falsificaciones documentales. A modo de referencia estructural:
 
-Los modelos TruFor y CAT-Net se citan como referencias habituales de la literatura de localizacion de manipulaciones y aparecen en el ecosistema de evaluacion de este tipo de tareas, pero los datos concretos de parametros, contexto, licencia y disponibilidad no se han verificado en la informacion proporcionada, por lo que se marcan como no disponibles. No se dispone de comparativas cuantitativas publicadas en el material facilitado.
+| Modelo | Base | Tarea | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RiSE (este modelo) | DINOv3 ViT-L/16 | Localización de falsificaciones en texto | 512x512 | MIT | Hugging Face, 4 checkpoints |
+| Detectores genéricos de imagen (p. ej. basados en ViT/CNN) | variable | Detección/manipulación de imagen natural | variable | variable | variable |
+| Herramientas de forensia JPEG (ELA, análisis DCT) | no neuronal | Señalización de artefactos | imagen completa | variable | amplia |
+
+La comparación numérica con alternativas concretas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo no generativo: no produce texto, no mantiene conversaciones y no soporta tool calling ni agentes; cualquier uso como asistente es un error de planteamiento.
-- Dominio de entrenamiento acotado: el entrenamiento se realiza sobre DocTamper, un corpus de manipulacion documental; el rendimiento en fotografia natural, imagenes medicas o escenas genericas no esta documentado y previsiblemente sera inferior.
-- Riesgo de falsos positivos y falsos negativos: no se publican tasas de error, curvas de calibracion ni umbrales recomendados en la informacion disponible. En un flujo KYC o antifraude, la salida del modelo debe tratarse como senal de revision, no como decision automatica.
-- Dependencia del formato de entrada: RiSE-9-DCT requiere entrada JPEG; alimentarlo con PNG u otros formatos invalida la rama DCT. El resto de variantes asumen imagenes de 512x512, por lo que cualquier redimensionado previo altera las senales forenses.
-- Riesgo de sobreajuste al protocolo de evaluacion: los conjuntos in-domain se comprimen exactamente una vez con un factor de calidad oficial; en produccion, las imagenes pueden haber sufrido recompresiones en cadena que no se cubren en el protocolo.
-- Idiomas y sesgos: el campo de idioma declarado es en y no se documentan analisis de sesgo por tipo de documento, sistema de escritura, origen geografico o calidad de escaneo.
-- Validacion externa inexistente: el repositorio tiene cero descargas y cero valoraciones en el momento de redactar la ficha, y las fechas de creacion y actualizacion son atipicas (2026). Conviene tratar los pesos como material no auditado por terceros.
-- Licencia: los checkpoints se publican bajo MIT, lo que permite uso comercial, pero el backbone preentrenado DINOv3 tiene sus propios terminos que se aplican por separado. Es imprescindible revisarlos antes de un despliegue comercial.
-- Integridad de pesos: la model card advierte de que se deben cargar los checkpoints con el cargador estricto del repositorio y verificar los SHA-256 de checksums.json; cargar pesos no verificados con torch.load sin control es un riesgo de seguridad.
-- Sin datos de hardware: no hay cifras publicadas de VRAM, latencia ni throughput, por lo que el dimensionamiento de un servicio en produccion requiere medicion propia.
-- Cambio de nombre de ficheros: los ficheros publicos se han renombrado respecto a los originales, aunque los bytes de los checkpoints se conservan; hay que emparejar cada .pth con su .json de configuracion correcto.
+- Entrada fija de 512x512: imágenes mayores requieren recorte o reescalado, lo que puede degradar la localización de manipulaciones pequeñas.
+- La variante DCT (RiSE-9-DCT) exige entrada en JPEG; no funciona con otros formatos en esa configuración.
+- Entrenado principalmente en dominio documental (DocTamper); el rendimiento en imágenes naturales o artísticas no está caracterizado.
+- Riesgo de falsos positivos y negativos en regiones de bajo contraste o con texto muy comprimido; no se documentan métricas de calibración.
+- Sesgos no documentados: no hay información sobre la distribución demográfica, lingüística o de fuentes de los datos de entrenamiento.
+- Licencia MIT para los checkpoints, pero los términos del backbone preentrenado DINOv3 se aplican por separado; conviene revisarlos antes de uso comercial.
+- No es un modelo generativo ni conversacional: no debe esperarse razonamiento, explicaciones ni salida textual.
+- Los checkpoints son binarios PyTorch `.pth`; el autor recomienda cargarlos con el loader estricto del repositorio y verificar los hashes SHA-256 de `checksums.json`.
+- Uso forense: la salida debe tratarse como indicio, no como prueba concluyente; requiere revisión humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jason37437/RiSE
-- Codigo y uso: https://github.com/KahimWong/RiSE
-- Instrucciones de preparacion de datos: https://github.com/KahimWong/RiSE#-data-preparation
-- Dataset asociado: https://huggingface.co/datasets/Jason37437/Doc-Protocol-Data
-- Modelo base: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
-- Checkpoints: RiSE-1.pth, RiSE-3.pth, RiSE-9.pth, RiSE-9-DCT.pth (con sus respectivos RiSE-1.json, RiSE-3.json, RiSE-9.json y RiSE-9-DCT.json)
-- Hashes y tamanos: checksums.json en el repositorio de Hugging Face
-- Resultados del benchmark Doc Protocol: table2.svg en el repositorio de Hugging Face
+- Artículo (arXiv): https://huggingface.co/papers/2610.24480
+- Código y uso: https://github.com/KahimWong/RiSE
+- Dataset de entrenamiento: https://huggingface.co/datasets/Jason37437/Doc-Protocol-Data
+- Backbone base: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m

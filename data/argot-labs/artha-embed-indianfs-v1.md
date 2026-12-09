@@ -2,103 +2,116 @@
 
 ## Resumen
 
-Artha Embed — IndianFS v1 es un modelo de embeddings de texto desarrollado por Argot Labs, especializado en recuperación de información (retrieval) para el dominio de servicios financieros indios. Se trata de un ajuste fino de parámetros completos de la torre de texto de google/embeddinggemma-2, recortada para operar únicamente con texto, que transforma pasajes y preguntas en vectores densos L2-normalizados listos para un índice vectorial. Con 271 millones de parámetros y una ventana de entrada máxima de 256 tokens, está pensado como la mitad de recuperación de un sistema RAG (Retrieval-Augmented Generation) para banca minorista, tarjetas, depósitos y procesos regulatorios en India.
+Artha Embed IndianFS v1 es un modelo de embeddings de texto desarrollado por Argot Labs, especializado en la indexación y recuperación de contenido del sector financiero indio. Se trata de un fine-tune de parámetros completos de la torre de texto de EmbeddingGemma-2, recortado a modalidad exclusivamente textual, con 271 millones de parámetros y una ventana máxima de entrada de 256 tokens. Su propósito es actuar como la mitad de recuperación de un sistema RAG orientado a servicios financieros minoristas en India, donde los modelos de embeddings genéricos fallan al confundir nombres de productos con conceptos genéricos.
 
-El problema que aborda es concreto: los modelos de embeddings de propósito general tratan un banco como una empresa y una tarjeta como un instrumento de pago, pero no capturan que en la banca minorista india el nombre del producto es la consulta ("premium travel card", "sweep-in fixed deposit", "FASTag", "NRE vs NRO") y que la misma pregunta de tarifas tiene una respuesta distinta por producto. El modelo aprende vocabulario y unidades del dominio financiero indio (₹1 lakh, EMI, TDS, KYC, CKYC, NACH, UPI, IMPS, NEFT, RTGS, PAN, Aadhaar, Form 15G/15H, sección 80C) en lugar de aproximarlo con texto genérico.
+El modelo aborda un problema concreto: en la documentación bancaria india, los nombres de producto ("premium travel card", "sweep-in fixed deposit", "FASTag", "NRE vs NRO") funcionan como consultas reales de los usuarios, pero los embeddings de propósito general los aproximan al término genérico "product" en lugar de a las tablas de comisiones, criterios de elegibilidad o páginas de documentación correspondientes. Además, el vocabulario financiero indio (₹1 lakh, EMI, TDS, KYC, CKYC, NACH, UPI, IMPS, NEFT, RTGS, PAN, Aadhaar, Form 15G/15H, sección 80C) presenta formas superficiales muy variadas para un mismo concepto que los modelos generales tienden a suavizar.
 
-Es relevante ahora porque ofrece, según el autor, un rendimiento en recall@10 comparable a una API de embeddings alojada de primer nivel (Google gemini-embedding-2) con 768 dimensiones en lugar de 3072, lo que reduce el tamaño del índice a 108 MB frente a 431 MB por 35.110 fragmentos, sin coste por token y sin que los documentos abandonen la máquina del usuario. La licencia es Apache 2.0 y el modelo se publica en el formato estándar de sentence-transformers.
+La relevancia actual del modelo radica en su eficiencia: alcanza un recall@10 de .698 en el conjunto de validación cerrado, comparable al .695 de la API alojada gemini-embedding-2, pero con 768 dimensiones en lugar de 3072 (108 MB de índice frente a 431 MB por cada 35.110 fragmentos), sin coste por token y sin que los documentos abandonen la máquina del usuario. Está publicado bajo licencia Apache 2.0 y se distribuye en el formato estándar de sentence-transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (torre de texto de EmbeddingGemma-2, ajuste fino de parámetros completos) |
-| Parametros totales | 271.002.648 (271,0 M) |
+| Arquitectura | Transformer (torre de texto de EmbeddingGemma-2, fine-tune de parámetros completos) |
+| Parametros totales | 271.002.648 (271,0 M, solo torre de texto) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens de entrada máxima |
-| Tipos de cuantizacion | no disponible (el autor reporta evaluaciones en fp32; no se enumeran cuantizaciones publicadas) |
+| Tipos de cuantizacion | no disponible (el modelo se distribuye en safetensors; los resultados de la model card se reportan en fp32) |
 | Idiomas soportados | en (inglés), hi (hindi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 1,1 GB, layout sentence-transformers con config.json, tokenizer.json, 1_Pooling/ y 2_Normalize/) |
+| Formato de pesos | safetensors (layout sentence-transformers con config.json, tokenizer.json, 1_Pooling/ y 2_Normalize/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de parámetros completos de la torre de texto de google/embeddinggemma-2, recortada para eliminar las torres de imagen y audio, de modo que el repositorio es solo texto de principio a fin y no requiere torchvision, Pillow ni ffmpeg. No introduce arquitectura, pooling ni preprocesado personalizados: AutoModel, AutoTokenizer y SentenceTransformer funcionan tal cual (probado con sentence-transformers 6.3.0 y transformers 5.26.0; transformers 4.x no reconoce esta arquitectura). La salida es un único vector L2-normalizado, truncable mediante Matryoshka, y la similitud es coseno (producto escalar sobre vectores normalizados).
+El modelo es un fine-tune de parámetros completos de la torre de texto de google/embeddinggemma-2, con las torres de imagen y audio eliminadas, resultando en un repositorio exclusivamente textual de extremo a extremo (sin procesadores de imagen ni audio, por lo que no requiere torchvision, Pillow ni ffmpeg). No introduce arquitectura personalizada, pooling personalizado ni preprocesamiento personalizado: AutoModel, AutoTokenizer y SentenceTransformer funcionan tal cual. El repositorio incluye 1_Pooling/ y 2_Normalize/, de modo que encode() devuelve vectores normalizados L2 listos para un índice vectorial. La salida es un único vector L2-normalizado, truncable mediante Matryoshka, con similitud coseno (producto escalar sobre vectores normalizados).
 
-El entrenamiento se realizó sobre 8.471 pares sintéticos pregunta–pasaje, con una época y aproximadamente 50 minutos en un único M1 Pro (MPS). El objetivo es de retrieval, no de similitud: se entrenó con pares pregunta–pasaje donde los demás pasajes del lote actúan como negativos, sin minería de negativos duros. Los pares se generaron para parecerse a consultas reales (variantes parafraseadas, abreviaturas, erratas, preguntas naturales largas y preguntas de dos pasajes) y se emparejaron con el pasaje que las responde. El vocabulario del dominio se aprende, no se consulta en un diccionario. La convención de prompts es estricta: cada consulta debe llevar el prompt `task: search result | query: `; los documentos no llevan prompt y se entrenaron y puntuaron como `Page title — Section | text`. Sin el prompt de consulta, recall@10 cae de .698 a .630 (fp32, 1.490 preguntas), y añadir un prompt de documento (`title: none | text: `) lo baja a .679.
+El entrenamiento se realizó sobre 8.471 pares sintéticos consulta-pasaje, durante 1 época, en aproximadamente 50 minutos sobre un único M1 Pro con MPS. El objetivo es de recuperación (retrieval), no de similitud: se entrenó con pares pregunta-pasaje, usando los demás pasajes de cada lote como negativos, sin minería de negativos duros. Los pares se generaron para parecerse a consultas reales: variantes parafraseadas, abreviaturas, erratas, preguntas naturales largas y preguntas de dos pasajes, emparejadas con un pasaje que las responde. El corpus está dominado por páginas de producto, comisiones y procesos de banca minorista india. Los documentos se entrenaron y puntuaron con el formato "Page title — Section | text".
+
+Un detalle operativo crítico: la consulta debe llevar el prompt `task: search result | query: ` en cada consulta. Sin él, recall@10 cae de .698 a .630 (fp32, 1.490 preguntas). No debe añadirse prompt a los documentos: `title: none | text: ` lo reduce a .679. La configuración del modelo aplicaba ese prompt de documento hasta el 2026-12-04, por lo que encode_document() lo aplicaba; ahora está vacío, y cualquier índice construido con encode_document() antes de esa fecha debe reindexarse.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación de pasajes (feature-extraction).
-- Codificación de consultas y documentos con prompts diferenciados (prompt de consulta obligatorio, sin prompt de documento).
-- Vectores de salida L2-normalizados listos para índice vectorial, con truncamiento Matryoshka para reducir dimensionalidad.
-- Recuperación bilingüe inglés–hindi sobre contenido financiero indio.
-- Especialización en vocabulario de banca minorista india: productos, tarifas, elegibilidad, procesos y texto regulatorio.
-- Compatible con endpoints (tag endpoints_compatible) y con el ecosistema sentence-transformers.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es exclusivamente un modelo de embeddings de texto.
+- Generación de embeddings de texto densos para recuperación (retrieval) e indexación vectorial, no para generación de texto.
+- Búsqueda semántica y similitud de frases (sentence-similarity) orientada a recuperación de documentación financiera.
+- Soporte de RAG (retrieval-augmented generation) como componente de recuperación.
+- Embeddings truncables mediante Matryoshka, lo que permite reducir la dimensionalidad del vector a costa de cierto rendimiento.
+- Salida normalizada L2 lista para índice vectorial, con similitud coseno.
+- Soporte bilingüe inglés-hindi.
+- Especialización en vocabulario y unidades del sector financiero indio (EMI, TDS, KYC, CKYC, NACH, UPI, IMPS, NEFT, RTGS, PAN, Aadhaar, Form 15G/15H, sección 80C, ₹1 lakh, etc.).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un modelo de embeddings, no un modelo generativo.
 
 ## Casos de uso
 
-- RAG sobre documentación bancaria de productos: el modelo indexa páginas de tarifas, elegibilidad y documentos de cada producto y recupera el pasaje correcto cuando el cliente escribe el nombre del producto, evitando que el recuperador devuelva un producto hermano o la landing de marketing.
-- Atención al cliente automatizada en banca minorista: dada una pregunta como "¿cuál es la cuota anual de la tarjeta premium?", el prompt de consulta y la ventana de 256 tokens permiten recuperar la cláusula de tarifas concreta para que el generador cite la fuente.
-- Búsqueda interna para agentes y empleados bancarios: recuperación de cláusulas regulatorias y de proceso ("cargos por cierre de cuenta", "penalización por retirada anticipada") sobre corpus largos, donde los modelos entrenados en similitud rankean mal el detalle a nivel de cláusula.
-- Sistemas de preguntas frecuentes bilingües inglés–hindi: el modelo lidera en preguntas en hindi (.858 frente a .790 del modelo alojado de referencia) sobre un conjunto pequeño de 39 pasajes, adecuado para portales de atención en ambos idiomas.
-- Indexación de bajo coste en infraestructura propia: con 768 dimensiones y 108 MB de índice por 35.110 fragmentos, encaja en despliegues sin factura por token y sin enviar documentos confidenciales a terceros.
-- Procesamiento en hardware modesto: el autor documenta inferencia en 2 CPU y 4 GB de RAM mediante su runtime argot-inference, útil para prototipos o despliegues en el borde sin GPU.
-- Filtrado y deduplicación semántica de catálogos de productos financieros: los embeddings normalizados permiten agrupar variantes de un mismo producto (por ejemplo, distintas formas de escribir "NRE" y "NRO") antes de construir el índice.
+- Motor de recuperación en un sistema RAG de atención al cliente bancaria: el modelo indexa las páginas de producto, comisiones y procesos de una entidad financiera india y devuelve los pasajes relevantes para cada consulta del usuario, de modo que el generador downstream tenga material citable en lugar de una página de marketing o un producto hermano.
+- Resolución de consultas por nombre de producto: ante entradas como "premium travel card", "co-branded card", "sweep-in fixed deposit" o "insta loan against card", el modelo aproxima la consulta a la tabla de comisiones, criterios de elegibilidad y documentación de ese producto concreto, en lugar de al término genérico "product".
+- Búsqueda híbrida sobre documentación regulatoria y de proceso: combinado con búsqueda léxica (el autor publica una entrada de blog sobre hybrid search), permite recuperar cláusulas largas con cifras relevantes como "account closure charges", "premature withdrawal penalty" o "renewal fee waiver on ₹1 lakh spend", donde los modelos entrenados en similitud ordenan bien las paráfrasis pero mal el detalle a nivel de cláusula.
+- Asistente interno para empleados bancarios: indexación de manuales de producto y procedimientos para que el personal consulte rápidamente condiciones, comisiones y requisitos de cada producto sin salir de la intranet, con la ventaja de que ningún documento abandona la máquina.
+- Normalización de vocabulario financiero indio: el modelo agrupa formas superficiales distintas del mismo concepto (₹1 lakh frente a ₹1,00,000, per-annum frente a per-quarter, KYC frente a CKYC) gracias al entrenamiento específico sobre ese vocabulario.
+- Despliegue en infraestructura modesta: con 271 M de parámetros y 108 MB de índice por cada 35.110 fragmentos a 768 dimensiones, el modelo puede ejecutarse en 2 CPUs y 4 GB de RAM (el autor publica una entrada de blog al respecto), lo que lo hace viable para equipos sin GPU o con presupuesto de infraestructura limitado.
+- Soporte bilingüe para clientes hindi: el modelo lidera en preguntas en hindi (.858 frente a .790 del modelo alojado), útil para entidades que atienden a usuarios que consultan en hindi.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la validación cerrada del autor y comparan con Google gemini-embedding-2. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB) en la información disponible.
+Los resultados publicados en la model card corresponden al conjunto de validación cerrado, en fp32, sobre 1.490 preguntas y 35.110 fragmentos. La comparación es con la API alojada gemini-embedding-2.
 
 | Metrica | Artha Embed IndianFS v1 | gemini-embedding-2 |
 |---|---|---|
 | recall@10 global | .698 | .695 |
-| recall@30 global | no disponible | +0,81 puntos sobre Artha |
-| recall@10 preguntas en inglés | .663 | .674 |
-| recall@10 preguntas en hindi | .858 (39 pasajes) | .790 |
-| Dimensiones de salida | 768 | 3072 |
-| Tamano de indice (35.110 fragmentos) | 108 MB | 431 MB |
-| Contexto de entrada | 256 tokens | 8.192 tokens |
+| recall@10 en inglés | .663 | .674 |
+| recall@10 en hindi | .858 | .790 |
+| recall@30 | inferior en 0,81 puntos | superior |
+| Dimensiones del vector | 768 | 3072 |
+| Tamano de índice (35.110 fragmentos) | 108 MB | 431 MB |
+| Contexto máximo | 256 tokens | 8.192 tokens |
 
-Nota: sin el prompt de consulta, recall@10 cae a .630; con prompt de documento añadido, a .679 (fp32, 1.490 preguntas).
+Ablaciones reportadas en la model card (fp32, 1.490 preguntas):
+
+| Configuracion | recall@10 |
+|---|---|
+| Con prompt de consulta (`task: search result \| query: `) | .698 |
+| Sin prompt de consulta | .630 |
+| Con prompt de documento (`title: none \| text: `) | .679 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 271 M parámetros; en fp32 ocupa aproximadamente 1,1 GB de pesos, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) es suficiente, y el autor reporta entrenamiento e inferencia en un M1 Pro con MPS.
-- Cabe en GPU consumer: sí, con amplio margen; también se documenta inferencia en 2 CPU y 4 GB de RAM mediante argot-inference.
-- Opciones de despliegue: sentence-transformers (probado con 6.3.0 y transformers 5.26.0), endpoints compatibles, y el runtime propio argot-inference en GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: no disponibles; el único dato temporal es el entrenamiento (~50 min en un M1 Pro).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 271 M de parámetros, en fp32 el modelo ocupa aproximadamente 1,1 GB (tamaño del repo), y en cuantizaciones de 8 o 4 bits sería sustancialmente menor, aunque el autor no publica cifras de cuantización.
+- GPU recomendadas: no disponible; el autor reporta entrenamiento en un M1 Pro (MPS) y publica una entrada de blog sobre inferencia en 2 CPUs y 4 GB de memoria, lo que sugiere que no requiere GPU dedicada.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer con al menos unos pocos GB de memoria, dado el tamaño del modelo; no se publican cifras concretas por modelo de GPU.
+- Opciones de despliegue: sentence-transformers (probado con la versión 6.3.0 y transformers 5.26.0; transformers 4.x no reconoce esta arquitectura). El autor publica argot-inference en GitHub como opción de inferencia. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible; solo se reporta el tiempo de entrenamiento (~50 minutos en un M1 Pro con MPS), no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimensiones | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Artha Embed IndianFS v1 | 271 M | 256 tokens | 768 (Matryoshka) | Apache 2.0 | Hugging Face, pesos abiertos |
-| google/embeddinggemma-2 (base) | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face |
-| gemini-embedding-2 | no disponible (API alojada) | 8.192 tokens | 3072 | propietaria (API) | API alojada de Google |
+| Modelo | Parametros | Contexto | Dimensiones | recall@10 (global) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Artha Embed IndianFS v1 | 271 M | 256 tokens | 768 (Matryoshka) | .698 | Apache 2.0 | Hugging Face, local |
+| gemini-embedding-2 (Google) | no disponible | 8.192 tokens | 3072 | .695 | propietaria (API) | API alojada, coste por token |
+| EmbeddingGemma-2 (Google, base) | no disponible (torre de texto base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-En recall@10 global el modelo iguala a gemini-embedding-2 (.698 frente a .695) con menos dimensiones y sin coste por token; el modelo alojado gana en recall a profundidad (r@30, +0,81 puntos), maneja mejor las erratas en inglés y acepta 8.192 tokens de contexto. La comparación con embeddinggemma-2 base no está detallada en la información disponible.
+La comparación principal disponible es con gemini-embedding-2: Artha Embed iguala el recall@10 global (.698 frente a .695) con un vector cuatro veces menor y sin coste por token, pero pierde en recall a profundidad (r@30, +0,81 puntos para el modelo alojado), rinde peor en inglés (.663 frente a .674), maneja peor las erratas en inglés y acepta 256 tokens de contexto frente a 8.192. El empate global promedia un empate en inglés y una ventaja en hindi (.858 frente a .790, aunque a partir de solo 39 pasajes). No se dispone de datos de benchmarks frente a otros modelos de embeddings en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy corta: 256 tokens de entrada máxima, frente a 8.192 del modelo alojado de referencia; los pasajes largos deben fragmentarse.
-- El prompt de consulta es obligatorio: sin `task: search result | query: ` el recall@10 cae de .698 a .630; añadir prompt de documento lo baja a .679.
-- Cambio de configuración de prompt: el config del modelo aplicaba `title: none | text: ` hasta el 2026-12-04, de modo que encode_document() lo aplicaba; ahora está vacío y cualquier índice construido con encode_document() antes de esa fecha debe reindexarse.
-- El conjunto de validación es cerrado y propiedad del autor; los resultados en hindi se basan en solo 39 pasajes, por lo que la ventaja reportada en hindi es estadísticamente frágil.
-- El modelo alojado de referencia gestiona mejor las erratas en inglés y el recall a profundidad (r@30).
-- Riesgo de alucinación: el modelo no genera texto, pero como componente de recuperación puede devolver pasajes irrelevantes si la consulta cae fuera del dominio financiero indio; el generador aguas abajo podría citar contenido incorrecto.
-- Dominio estrecho: entrenado sobre documentación de servicios financieros indios; su comportamiento fuera de ese dominio no está evaluado.
-- Idiomas limitados a inglés e hindi; no se reporta soporte de otras lenguas indias.
-- Dependencia de versiones: requiere transformers 5.x (4.x no reconoce la arquitectura) y sentence-transformers 6.3.0 en las pruebas del autor.
-- Licencia Apache 2.0: permite uso comercial, pero no se detallan en la información disponible condiciones adicionales sobre los datos de entrenamiento sintéticos.
+- Ventana de contexto muy corta: 256 tokens de entrada máxima, frente a los 8.192 de gemini-embedding-2, lo que limita la indexación de pasajes largos o documentos completos.
+- El modelo alojado de Google maneja mejor las erratas en inglés y tiene mayor recall a profundidad (r@30).
+- La ventaja en hindi se basa en solo 39 pasajes, por lo que la cifra de .858 debe interpretarse con cautela.
+- El prompt de consulta es obligatorio: sin `task: search result | query: `, recall@10 cae de .698 a .630. No debe añadirse prompt de documento.
+- Cambio de configuración el 2026-12-04: hasta esa fecha encode_document() aplicaba el prompt `title: none | text: `; ahora está vacío. Cualquier índice construido antes de esa fecha debe reindexarse.
+- Entrenado sobre solo 8.471 pares sintéticos durante 1 época y sin minería de negativos duros, lo que puede limitar la robustez fuera del dominio financiero indio.
+- Especialización estrecha: el rendimiento fuera del dominio financiero indio (y fuera de inglés e hindi) no está documentado y probablemente sea inferior al de modelos de propósito general.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero los errores de recuperación (devolver un producto hermano o una página de marketing en lugar del pasaje correcto) pueden propagarse al generador downstream y producir respuestas incorrectas sin cita válida.
+- Compatibilidad: requiere transformers 5.26.0 o superior; transformers 4.x no reconoce esta arquitectura.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base google/embeddinggemma-2.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/argot-labs/artha-embed-indianfs-v1
 - Argot Labs: https://argot-labs.github.io/
-- Blog sobre cómo se construyó: https://argot-labs.github.io/blog/artha-embed-indianfs-v1/
-- Blog sobre inferencia en 2 CPU y 4 GB: https://argot-labs.github.io/blog/argot-inference/
+- Cómo se construyó el modelo: https://argot-labs.github.io/blog/artha-embed-indianfs-v1/
+- Inferencia en 2 CPUs y 4 GB: https://argot-labs.github.io/blog/argot-inference/
+- Búsqueda híbrida: https://argot-labs.github.io/blog/hybrid-search/
 - argot-inference en GitHub: https://github.com/argot-labs/argot-inference
-- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Modelo base EmbeddingGemma-2: https://huggingface.co/google/embeddinggemma-2

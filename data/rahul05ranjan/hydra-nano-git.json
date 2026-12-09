@@ -1,0 +1,213 @@
+{
+  "schema": 2,
+  "id": "rahul05ranjan/hydra-nano-git",
+  "slug": "rahul05ranjan-hydra-nano-git",
+  "author": "rahul05ranjan",
+  "url": "https://huggingface.co/rahul05ranjan/hydra-nano-git",
+  "created_at": "2026-10-10T11:51:12.000Z",
+  "updated_at": "2026-12-09T16:30:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "qwen3_5_text",
+    "text-generation",
+    "hydra",
+    "coding-agent",
+    "tool-use",
+    "function-calling",
+    "git",
+    "read-only",
+    "local-inference",
+    "llama.cpp",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3.5-0.8B",
+    "base_model:finetune:Qwen/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 297,
+  "trending_score": 0,
+  "parameters": 752393024,
+  "parameters_human": "752.4M",
+  "storage_bytes": 5526576426,
+  "storage_human": "5.5 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Read-only Git probe planning and evidence selection",
+      "dataset": "git1 (sealed, 1,000 tasks)",
+      "metric": "Solved",
+      "value": 96.3
+    },
+    {
+      "task": "Read-only Git probe planning and evidence selection",
+      "dataset": "git1 (sealed, 1,000 tasks)",
+      "metric": "Solved, usage-weighted",
+      "value": 96.17
+    },
+    {
+      "task": "Code search term planning (Files head)",
+      "dataset": "Files holdout (1,000 tasks)",
+      "metric": "Solved",
+      "value": 98
+    },
+    {
+      "task": "File slicing (Read head)",
+      "dataset": "Read holdout (1,000 tasks)",
+      "metric": "Solved",
+      "value": 98.2
+    },
+    {
+      "task": "Test and build log digestion (Test head)",
+      "dataset": "Test holdout 2 (1,000 tasks)",
+      "metric": "Solved",
+      "value": 97.5
+    },
+    {
+      "task": "Read-only OS inspection planning (OS head)",
+      "dataset": "OS holdout (1,000 tasks, synthetic probe outputs)",
+      "metric": "Solved",
+      "value": 100
+    },
+    {
+      "task": "All five heads, fresh wordings",
+      "dataset": "Holdout 3 (10,000 tasks, 2,000 per head)",
+      "metric": "Solved, all heads",
+      "value": 97.87
+    },
+    {
+      "task": "All five heads, fresh wordings",
+      "dataset": "Holdout 3 (10,000 tasks, 2,000 per head)",
+      "metric": "Solved, Git",
+      "value": 97.2
+    },
+    {
+      "task": "All five heads, fresh wordings",
+      "dataset": "Holdout 3 (10,000 tasks, 2,000 per head)",
+      "metric": "Solved, Files",
+      "value": 98.1
+    },
+    {
+      "task": "All five heads, fresh wordings",
+      "dataset": "Holdout 3 (10,000 tasks, 2,000 per head)",
+      "metric": "Solved, Read",
+      "value": 97.55
+    },
+    {
+      "task": "All five heads, fresh wordings",
+      "dataset": "Holdout 3 (10,000 tasks, 2,000 per head)",
+      "metric": "Solved, Test",
+      "value": 97.5
+    },
+    {
+      "task": "All five heads, fresh wordings",
+      "dataset": "Holdout 3 (10,000 tasks, 2,000 per head)",
+      "metric": "Solved, OS",
+      "value": 99
+    },
+    {
+      "task": "Function calling (BFCL v4, non-live AST)",
+      "dataset": "BFCL v4 non-live",
+      "metric": "Non-live AST accuracy",
+      "value": 73.77
+    },
+    {
+      "task": "Function calling (BFCL v4, non-live AST)",
+      "dataset": "BFCL v4 non-live",
+      "metric": "Irrelevance detection",
+      "value": 42.5
+    },
+    {
+      "task": "Function calling (BFCL v4, live AST)",
+      "dataset": "BFCL v4 live",
+      "metric": "Live AST accuracy",
+      "value": 65.51
+    },
+    {
+      "task": "Function calling (BFCL v4, live AST)",
+      "dataset": "BFCL v4 live",
+      "metric": "Irrelevance detection",
+      "value": 27.49
+    },
+    {
+      "task": "Function calling (BFCL v4, live AST)",
+      "dataset": "BFCL v4 live",
+      "metric": "Relevance detection",
+      "value": 93.75
+    },
+    {
+      "task": "Function calling (BFCL v4, multi-turn)",
+      "dataset": "BFCL v4 multi-turn",
+      "metric": "Multi-turn accuracy",
+      "value": 3
+    },
+    {
+      "task": "Multiple-choice knowledge (MMLU, 0-shot)",
+      "dataset": "MMLU",
+      "metric": null,
+      "value": 49.23
+    },
+    {
+      "task": "Science reasoning (ARC-Challenge, 0-shot)",
+      "dataset": "ARC-Challenge",
+      "metric": null,
+      "value": 38.31
+    },
+    {
+      "task": "Commonsense completion (HellaSwag, 0-shot)",
+      "dataset": "HellaSwag",
+      "metric": null,
+      "value": 49.89
+    },
+    {
+      "task": "Grade-school math (GSM8K, 5-shot)",
+      "dataset": "GSM8K",
+      "metric": "Flexible extract",
+      "value": 44.12
+    },
+    {
+      "task": "Grade-school math (GSM8K, 5-shot)",
+      "dataset": "GSM8K",
+      "metric": "Strict match",
+      "value": 43.9
+    },
+    {
+      "task": "Instruction following (IFEval)",
+      "dataset": "IFEval",
+      "metric": "Prompt-level strict",
+      "value": 54.16
+    },
+    {
+      "task": "Instruction following (IFEval)",
+      "dataset": "IFEval",
+      "metric": "Instruction-level strict",
+      "value": 63.91
+    }
+  ],
+  "sources": []
+}

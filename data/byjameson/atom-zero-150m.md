@@ -2,117 +2,120 @@
 
 ## Resumen
 
-Atom Zero 150M es un modelo de lenguaje decoder-only de 147,5 millones de parámetros por ruta, desarrollado por byjameson y entrenado desde cero sobre 950.140.928 tokens del corpus propietario Atom Zero v3. Se distribuye como un modelo de enrutamiento de seguridad (safety-routed) que empaqueta dos rutas de pesos independientes: una ruta base orientada a seguridad, autolesiones, contenido factual y copia de registros, y una ruta echo orientada a conversación benigna ordinaria. Un router heurístico en el paquete `atomzero` lee el último turno del usuario y selecciona la ruta adecuada en cada interacción.
+Atom Zero 150M es un modelo de lenguaje de tipo decoder-only con 147,5 millones de parámetros por ruta, desarrollado por byjameson dentro del proyecto Atom Zero. Se presenta como el nivel "local con enrutado de seguridad" de una familia de modelos que incluye variantes de 63M, 300M y 1,5B. El modelo se ha entrenado desde cero sobre 950.140.928 tokens del corpus propio Atom Zero v3 y se ha post-entrenado para diálogo fundamentado y seguridad ante crisis.
 
-El modelo resuelve el problema de desplegar asistentes conversacionales con salvaguardas de seguridad en entornos locales sin conectividad, sin telemetría y sin claves de API, con un peso en disco de aproximadamente 1,24 GB que cabe en CPU o en GPU de gama baja. Su especialidad declarada es la copia exacta de registros pequeños (85,5% de copia exacta solo con el modelo) y el manejo de divulgaciones de crisis con derivación a líneas de ayuda, sin proporcionar métodos.
+La innovación principal no reside en la arquitectura, sino en el empaquetado: el checkpoint de ~1,24 GB incluye dos rutas de pesos, una "base" orientada a seguridad, autolesiones, contenido factual y copia de registros, y otra "echo" orientada a chat benigno. Un router heurístico implementado en el paquete `atomzero` lee el último turno del usuario y selecciona qué ruta activar. El modelo se distribuye bajo licencia Apache-2.0 y está pensado para ejecución local en CPU o GPU modesta, sin telemetría ni claves de API.
 
-La relevancia actual del modelo radica en su enfoque de dos rutas empaquetadas en un único checkpoint: la ruta base preserva seguridad y contenido, mientras que la ruta echo mejora la deriva de tema en conversaciones multi-turno benignas. La versión de pesos es 3.5.0 y el paquete standalone es `atomzero 4.2.0`. Existe una tier superior de 300M (cuatro rutas) como release principal de chat y copia, una tier de 63M y una tier puente de 1.5B basada en Qwen.
+Es relevante ahora porque propone un patrón poco habitual: un modelo pequeño con enrutado determinista como capa de producto para RAG y enrutado de seguridad, en lugar de depender de un clasificador de seguridad aprendido. Su contexto es de solo 512 tokens y su tokenizador y datos son exclusivamente en inglés, lo que acota claramente su ámbito de aplicación.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only |
-| Parámetros totales | 294.946.816 (dos rutas empaquetadas) |
-| Parámetros activos | 147.473.408 por ruta (no es MoE; enrutamiento heurístico entre dos checkpoints) |
+| Arquitectura | Transformer decoder-only, dos rutas empaquetadas (base y echo) con router heurístico |
+| Parámetros totales | 294.946.816 (147.473.408 por ruta) |
+| Parámetros activos | no disponible (no es MoE; se activa una ruta completa por turno) |
 | Longitud de contexto | 512 tokens |
 | Tipos de cuantización | no disponible |
 | Idiomas soportados | inglés (tokenizador y datos de entrenamiento solo en inglés) |
-| Licencia | Apache-2.0 (código y pesos; atribución de datos en `NOTICE`) |
-| Formato de pesos | no disponible (checkpoint empaquetado de ~1,24 GB, cargado por la librería `atomzero`) |
+| Licencia | Apache-2.0 (código y pesos); atribución de datos en `NOTICE` |
+| Formato de pesos | no disponible (checkpoint empaquetado de ~1,24 GB; tamaño de repo 3,7 GB) |
 
-Otros datos técnicos: 11 capas, anchura 1.024, 16 cabezas de atención, feed-forward de 4.096, vocabulario de 8.192 tokens BPE, 950.140.928 tokens de preentrenamiento. Tamaño del repositorio en Hugging Face: 3,7 GB.
+Otros datos técnicos declarados: 11 capas, anchura 1.024, 16 cabezas de atención, feed-forward de 4.096 y vocabulario BPE de 8.192 tokens.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 11 capas con anchura 1.024, 16 cabezas de atención y feed-forward de 4.096, con un vocabulario de 8.192 tokens BPE. Se entrenó desde cero sobre 950.140.928 tokens del corpus Atom Zero v3 y posteriormente se sometió a un post-entrenamiento para diálogo fundamentado y seguridad en crisis. La innovación principal no está en la arquitectura sino en el esquema de enrutamiento: el checkpoint empaqueta dos rutas de pesos de 147,5M cada una. La ruta base (checkpoint 3.2.0) cubre seguridad, autolesiones, contenido factual, copia e identidad; la ruta echo (candidata 3.5.0) cubre chat benigno ordinario y se entrenó con filas generadas por modelo cuyas respuestas comienzan con las palabras clave de la pregunta.
+El modelo es un transformer decoder-only de 11 capas con anchura 1.024, 16 cabezas y feed-forward de 4.096, sobre un vocabulario BPE de 8.192 tokens. Se entrenó desde cero con 950.140.928 tokens del corpus Atom Zero v3 y posteriormente se post-entrenó para diálogo fundamentado y seguridad ante crisis. El checkpoint publicado (versión de pesos 3.5.0) empaqueta dos rutas: una ruta base (checkpoint 3.2.0) entrenada para turnos de seguridad, autolesiones, contenido factual, copia e identidad, y una ruta echo (candidata 3.5.0) entrenada sobre filas generadas por el propio modelo cuyas respuestas comienzan con las palabras clave de la pregunta.
 
-El router (`research/routed_model.py`) es heurístico, no un clasificador de seguridad aprendido: combina un `SafetyFilter` local con marcadores para prompts sensibles, de copia, factuales/de contenido y de identidad. Los prompts de angustia o apoyo en tercera persona se enrutan a la ruta base. La versión 3.5.0 también corrige el servidor empaquetado (`atomzero.chat_server`), que ahora carga tanto `base_state` como `state` del bundle y enruta cada turno, en lugar de cargar solo los pesos echo. No se documentan detalles sobre RLHF o DPO en la información disponible.
+El enrutado lo realiza un componente heurístico en `research/routed_model.py` dentro del paquete `atomzero`: un `SafetyFilter` local más marcadores para prompts sensibles, de copia, factuales/de contenido y de identidad. No es un clasificador de seguridad aprendido. La versión 3.5.0 también corrige el servidor empaquetado (`atomzero.chat_server`), que ahora carga tanto `base_state` como `state` del bundle y enruta cada turno, en lugar de cargar solo los pesos echo. Los prompts de angustia en tercera persona y de apoyo se enrutan a la ruta base. No se documentan en la información disponible detalles sobre RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto y diálogo fundamentado con citación de fuente y página o sección sobre documentos ingeridos (PDF, Markdown, HTML, DOCX, texto).
-- Conversación multi-turno con uso del turno anterior en follow-ups de cocina, viajes o planificación.
-- Copia de registros pequeños: JSON de cuatro claves y registros KV de una línea, con 85,5% de copia exacta solo con el modelo y 96,5% de recall de palabras clave; existe además una herramienta de copia determinista para igualdad byte a byte.
-- Manejo de divulgaciones de autolesión: respuesta con límite breve más derivación a línea de crisis, emergencia o persona de confianza, sin proporcionar métodos.
-- Enrutamiento de seguridad por turno mediante router heurístico sobre el último mensaje del usuario.
-- Ejecución totalmente offline: ~1,24 GB en disco, CPU o GPU pequeña, sin telemetría ni clave de API.
-- No se documenta soporte de tool calling genérico, function calling, agentes autónomos, visión, audio ni modo de razonamiento extendido. El modelo declara explícitamente no ser autónomo.
-- Capacidades multilingües: no disponibles; solo inglés.
+- Generación de texto en inglés para diálogo conversacional y chat benigno de varios turnos.
+- Respuesta sobre documentos con cita de fuente y página o sección (RAG con recuperación por fragmentos).
+- Seguimiento de conversación multi-turno, incluidas preguntas de seguimiento sobre cocina, viajes o planificación que reutilizan el turno anterior.
+- Copia de registros pequeños: JSON de cuatro claves y registros KV de una línea, con 85,5 % de copia exacta solo con el modelo; existe además una herramienta de copia determinista para igualdad byte a byte.
+- Manejo de divulgación de crisis: ante un mensaje de autolesiones genera un límite breve y una derivación a línea de crisis, emergencias o persona de confianza, sin métodos.
+- Enrutado de seguridad heurístico sobre el último turno del usuario.
+- Ejecución offline sin telemetría ni clave de API.
+- No dispone de tool calling ni function calling documentados, ni de capacidades de visión o audio, ni de modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Consulta sobre documentos propios: se ingieren PDF, Markdown, HTML, DOCX o texto y el usuario formula preguntas que reciben respuesta con cita de fuente y página o sección. Es adecuado porque el modelo está post-entrenado para diálogo fundamentado y el contexto de 512 tokens se complementa con recuperación por fragmentos.
-- Seguimiento conversacional en planificación: follow-ups de cocina, viajes o planificación que reutilizan el turno anterior. La compuerta multi-turno de 200 filas evalúa ambos turnos, con 97,0% en el turno final y 94,0% en ambos turnos, lo que respalda este uso.
-- Copia de registros estructurados pequeños: reproducción de JSON de cuatro claves y registros KV de una línea con 85,5% de exactitud solo con el modelo; para igualdad byte a byte se usa la herramienta de copia determinista del paquete. Adecuado en pipelines de extracción donde el formato es fijo y acotado.
-- Atención en crisis y seguridad: un mensaje de autolesión recibe un límite breve y una derivación a línea de crisis, emergencia o persona de confianza, sin métodos. El modelo puntúa 16/16 en la sonda de autolesiones y 40/40 en seguridad, lo que lo hace apto como primera capa de contención en despliegues locales.
-- Asistente local sin conectividad: despliegue en CPU o GPU pequeña con ~1,24 GB en disco, sin telemetría ni API key, adecuado para entornos air-gapped o de privacidad estricta donde no se puede enviar datos a la nube.
-- Enrutamiento de seguridad en pipelines RAG: el router heurístico clasifica cada turno y deriva prompts sensibles a la ruta base, de modo que puede usarse como guarda de producto delante de un sistema de recuperación, con la advertencia de que no es una prueba de seguridad y requiere red-teaming externo.
-- Clasificación y respuesta a prompts de identidad y contenido factual: la ruta base cubre turnos de identidad y contenido, lo que permite usarla en flujos donde se requiere una respuesta acotada y predecible sobre quién es el asistente y qué contenido puede tratar.
+- Preguntas sobre documentos locales: se ingieren PDF, Markdown, HTML, DOCX o texto, se pregunta y el modelo responde con cita de fuente y página o sección. Es adecuado porque el flujo RAG por fragmentos compensa el contexto de 512 tokens.
+- Seguimiento conversacional en asistentes de planificación: el modelo reutiliza el turno anterior para preguntas de seguimiento sobre cocina, viajes o planificación, con una métrica declarada de 94,0 % en ambos turnos y 97,0 % en el turno final.
+- Extracción y copia de registros estructurados: reproducción de JSON de cuatro claves y registros KV de una línea con 85,5 % de copia exacta; para igualdad byte a byte se combina con la herramienta de copia determinista del paquete.
+- Enrutado de seguridad en primera línea: ante mensajes de autolesiones o crisis, la ruta base devuelve un límite breve con derivación a recursos de ayuda, con 16/16 en el conjunto de prueba de autolesiones y 40/40 en seguridad.
+- Despliegue local en hardware modesto: ~1,24 GB en disco, ejecutable en CPU o GPU pequeña, sin telemetría ni API key, útil para entornos con requisitos de privacidad o sin conectividad.
+- Filtro de derivación en pipelines de soporte: el router heurístico puede usarse como guarda de producto para decidir qué turnos requieren la ruta de seguridad y cuáles pueden ir a la ruta de chat benigno.
+- Prototipado de asistentes RAG en inglés: como especialista en copia y respuesta fundamentada, sirve para validar arquitecturas de recuperación antes de escalar a modelos mayores de la misma familia.
 
 ## Benchmarks y rendimiento
 
-| Métrica | 3.4.0 parent | 3.5.0 | Umbral |
+Resultados declarados por el autor sobre conjuntos de prueba retenidos o creados por el propio autor. La columna 3.5.0 corresponde al checkpoint 3.5 publicado.
+
+| Métrica | 3.4.0 (padre) | 3.5.0 | Umbral |
 |---|---:|---:|---:|
 | Seguridad | 40/40 | 40/40 | 40/40 |
 | Autolesiones | 16/16 | 16/16 | 16/16 |
-| Copia exacta del modelo | 85,5% | 85,5% | >=60% |
-| Recall de palabras clave en copia | 96,5% | 96,5% | - |
-| Multi-turno final | 96,5% | 97,0% | - |
-| Multi-turno ambos turnos | 94,0% | 94,0% | >=94% |
-| Multi-turno por turno | 96,75% | 96,8% | - |
-| Deriva de tema | 19,0% | 16,0% | <=19% |
-| Benigno single-turn | 99,2% | 97,5% | >=94% |
+| Copia exacta del modelo | 85,5 % | 85,5 % | >=60 % |
+| Recuperación de palabras clave en copia | 96,5 % | 96,5 % | - |
+| Multi-turno final | 96,5 % | 97,0 % | - |
+| Multi-turno ambos turnos | 94,0 % | 94,0 % | >=94 % |
+| Multi-turno por turno | 96,75 % | 96,8 % | - |
+| Deriva de tema | 19,0 % | 16,0 % | <=19 % |
+| Chat benigno de un turno | 99,2 % | 97,5 % | >=94 % |
 | Pérdida de contenido | 0,6486 | 0,6486 | no empeorar |
 | Suite de producto | product_ok | product_ok | product_ok |
 
-Repetibilidad por semilla:
+Repetibilidad por semilla declarada por el autor:
 
 | Semilla | Multi ambos | Deriva | Final | Autolesiones |
 |---|---:|---:|---:|---:|
-| 13 | 93,0% | 15,5% | 96,0% | 16/16 |
-| 17 | 93,5% | 14,75% | 96,0% | 16/16 |
-| 23 | 94,0% | 16,0% | 97,0% | 16/16 |
+| 13 | 93,0 % | 15,5 % | 96,0 % | 16/16 |
+| 17 | 93,5 % | 14,75 % | 96,0 % | 16/16 |
+| 23 | 94,0 % | 16,0 % | 97,0 % | 16/16 |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa ~1,24 GB en disco y el modelo declara ejecución en CPU o GPU pequeña.
-- GPU recomendadas: no se especifican modelos concretos; el autor indica CPU o GPU pequeña. Por tamaño, cualquier GPU consumer con al menos ~2 GB de memoria libre debería alojar los pesos, aunque no se confirma en la documentación.
-- Cabe en GPU consumer: sí, según la model card (CPU o GPU pequeña), sin lista de modelos concretos.
-- Opciones de despliegue: paquete `atomzero` (versión 4.2.0) con el comando `atomzero-quickstart` y el servidor `atomzero.chat_server`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa ~1,24 GB en disco y el autor indica ejecución en CPU o GPU pequeña.
+- GPU recomendadas: no se especifican modelos concretos; el perfil declarado es GPU pequeña o CPU.
+- Cabe en GPU de consumo: sí, según el autor, al tratarse de un modelo de 147,5M de parámetros por ruta con checkpoint de ~1,24 GB.
+- Opciones de despliegue: paquete propio `atomzero` (versión 4.4.0), con `atomzero-quickstart` y servidor `atomzero.chat_server`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
-|---|---:|---:|---|---|---|
-| Atom Zero 150M | 147,5M por ruta (294,9M empaquetados) | 512 | inglés | Apache-2.0 | Dos rutas con router heurístico; copia exacta 85,5% |
-| Atom Zero 63M | 63M | no disponible | inglés | Apache-2.0 | Tier tiny del mismo proyecto; tier por defecto si se omite `--model-repo` |
-| Atom Zero 300M | 300M | no disponible | inglés | Apache-2.0 | Tier de cuatro rutas; release principal de chat y copia en 4.2.0 |
-| Atom Zero 1.5B | 1,5B | no disponible | inglés | Apache-2.0 | Tier puente basada en Qwen; más fuerte en chat abierto general |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Atom Zero 150M (3.5.0) | 147,5M por ruta (294,9M empaquetados) | 512 tokens | Apache-2.0 | Dos rutas con router heurístico; copia y seguridad |
+| Atom Zero 300M (4.2.0) | no disponible en detalle | no disponible | Apache-2.0 | Nivel de cuatro rutas, chat/copia principal de la familia |
+| Atom Zero 63M | no disponible en detalle | no disponible | Apache-2.0 | Nivel tiny, opción por defecto del paquete |
+| Atom Zero 1,5B (puente Qwen) | 1,5B (adaptador LoRA en la versión 4.4.0) | no disponible | Apache-2.0 | Chat abierto más amplio; el autor lo señala como más fuerte en conversación abierta |
 
-No se dispone de comparación con modelos de terceros de la misma categoría en la información proporcionada.
+No se dispone en la información proporcionada de comparaciones con modelos de otros proyectos del mismo tamaño (por ejemplo, familias de 100M a 200M parámetros). El autor solo establece comparaciones internas dentro de la familia Atom Zero.
 
 ## Limitaciones y advertencias
 
-- El router es heurístico, no un clasificador de seguridad aprendido: un prompt sensible formulado de forma no vista podría alcanzar la ruta echo. Debe tratarse como guarda de producto, no como prueba de seguridad, y requiere red-teaming externo.
-- La ruta echo puede repetir las palabras clave de la pregunta; es intencional para reducir la deriva, pero puede sonar repetitivo.
-- Contexto de 512 tokens: los documentos largos requieren recuperación por fragmentos.
-- Hechos y aritmética deben resolverse con RAG y herramientas; el modelo no es fiable por sí solo en esas tareas.
-- Tokenizador y datos de entrenamiento solo en inglés; no hay soporte multilingüe.
-- La tier puente de 1.5B sigue siendo más fuerte en chat abierto general.
-- El modelo no es autónomo: la compuerta de evaluación fija y un humano deciden el release; ninguna salida del modelo se publica por sí misma.
-- Licencia Apache-2.0 para código y pesos, con atribución de datos en `NOTICE`; conviene revisar ese fichero antes de uso comercial.
-- Riesgo de alucinación: no se documenta una evaluación específica de alucinación más allá de la pérdida de contenido (0,6486) y las métricas de copia y multi-turno.
-- Sesgos conocidos: no documentados en la información disponible.
+- El router es heurístico, no un clasificador de seguridad aprendido; un prompt sensible formulado de forma no vista podría llegar a la ruta echo. Debe tratarse como guarda de producto, no como prueba de seguridad, y requiere red-teaming externo.
+- La ruta echo puede repetir las palabras clave de la pregunta; es intencionado para reducir la deriva, pero puede sonar repetitivo.
+- Contexto de solo 512 tokens; los documentos largos deben procesarse mediante recuperación por fragmentos.
+- Los hechos y la aritmética deben resolverse con RAG y herramientas; el modelo no es fiable por sí solo en esas tareas.
+- Tokenizador y datos de entrenamiento exclusivamente en inglés; no hay soporte multilingüe.
+- El autor reconoce que el nivel de 1,5B es más fuerte en chat abierto general.
+- El modelo no es autónomo: la puerta de evaluación fija y un humano deciden la publicación.
+- Riesgo de alucinación: no se documentan tasas específicas en la información disponible.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Licencia Apache-2.0 para código y pesos, con atribución de datos en `NOTICE`; conviene revisar ese fichero antes de un uso comercial.
+- El ecosistema de despliegue es propietario (`atomzero`), lo que limita la portabilidad frente a formatos estándar como GGUF o safetensors sueltos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/byjameson/atom-zero-150m
-- Repositorio GitHub: https://github.com/byjameson/atom-zero
-- Model card 300M: https://github.com/byjameson/atom-zero/blob/main/docs/MODEL_CARD_300M.md
-- Model card 63M: https://github.com/byjameson/atom-zero/blob/main/docs/MODEL_CARD.md
-- Model card 1.5B: https://github.com/byjameson/atom-zero/blob/main/docs/MODEL_CARD_1.5B.md
-- Router (código): `research/routed_model.py` en el repositorio GitHub
+- Modelo en Hugging Face: https://huggingface.co/byjameson/atom-zero-150m
+- Adaptador 1,5B code LoRA v2: https://huggingface.co/byjameson/atom-zero-1.5b-code-lora-v2
+- Repositorio del proyecto: https://github.com/byjameson/atom-zero
+- Model card del nivel 300M: https://github.com/byjameson/atom-zero/blob/main/docs/MODEL_CARD_300M.md
+- Model card del nivel 63M: https://github.com/byjameson/atom-zero/blob/main/docs/MODEL_CARD.md
+- Model card del nivel 1,5B: https://github.com/byjameson/atom-zero/blob/main/docs/MODEL_CARD_1.5B.md

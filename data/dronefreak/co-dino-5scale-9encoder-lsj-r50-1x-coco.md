@@ -2,82 +2,97 @@
 
 ## Resumen
 
-El modelo `dronefreak/co-dino-5scale-9encoder-lsj-r50-1x-coco` es un checkpoint de detección de objetos basado en la arquitectura Co-DETR, concretamente una variante Co-DINO con backbone ResNet-50. Los autores originales son Zhuofan Zong, Guanglu Song y Yu Liu, del laboratorio SenseTime X-Lab, y presentaron el método en ICCV 2023. El repositorio publicado por "dronefreak" es un espejo no oficial del checkpoint que los autores originales distribuyeron en Google Drive; no aporta ninguna contribución al entrenamiento ni a la investigación.
+Co-DINO es un detector de objetos basado en la familia DETR que combina la arquitectura DINO (DETR with Improved DeNoising Anchor Boxes) con el esquema de entrenamiento Co-DETR (Collaborative Hybrid Assignments Training), presentado en ICCV 2023 por investigadores de SenseTime X-Lab. Este checkpoint concreto emplea un backbone ResNet-50, cinco escalas de feature maps y nueve capas de encoder, entrenado sobre COCO durante 12 epochs (protocolo 1x). El repositorio es un espejo no oficial publicado por el usuario dronefreak para facilitar descargas reproducibles, ya que los pesos originales no-ViT solo se distribuían por Google Drive.
 
-El modelo resuelve el problema de detección de objetos en imágenes, devolviendo cajas delimitadoras y etiquetas para las 80 categorías del dataset COCO. Está diseñado para demostrar el esquema de entrenamiento Collaborative Hybrid Assignments Training, que acelera la convergencia de los DETR y mejora la calidad de las características del encoder. Con 52,8 millones de parámetros en inferencia y un entrenamiento de 12 épocas (esquema 1x) con aumento de datos LSJ, alcanza 52,6 puntos de AP en la partición de validación de COCO 2017.
+El modelo resuelve la detección de objetos en imágenes mediante un transformer con atención deformable y asignación húngara uno-a-uno, complementada durante el entrenamiento con cabezas auxiliares de asignación uno-a-muchos (ATSS y RoI) que aceleran la convergencia y mejoran la calidad de las features del encoder. Es relevante para quienes necesitan un detector con un AP competitivo (52,6 en COCO val2017 según el autor) sin los requisitos de cómputo de los modelos basados en ViT-L.
+
+Con 69,2 millones de parámetros en el checkpoint (el autor declara 52,8 M en inferencia, tras descartar las cabezas auxiliares) y un tamaño de repositorio de 1,1 GB, es un modelo de tamaño medio que requiere el stack OpenMMLab 1.x y código de proyecto específico, no siendo compatible con `transformers` de forma directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Co-DETR (Co-DINO) con backbone ResNet-50, 5 escalas de características, 9 capas de encoder y 3 capas de decoder. Cabezas auxiliares ATSS y RoI head durante el entrenamiento. |
-| Parametros totales | 52,8 millones (según la tarjeta del modelo, en inferencia) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de visión, no procesa texto) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | en (etiqueta de metadata; no aplica como modelo de lenguaje) |
-| Licencia | unknown (licencia de pesos indefinida) |
-| Formato de pesos | .pth (checkpoint de PyTorch) junto con archivo .py de configuracion |
+| Arquitectura | Transformer DETR (DINO) con atención deformable, backbone ResNet-50, 5 escalas y 9 capas de encoder; esquema Co-DETR |
+| Parametros totales | 69.177.663 (checkpoint); 52,8 M en inferencia según el autor |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Inglés (etiquetas de la model card; el modelo no procesa lenguaje) |
+| Licencia | Desconocida (no determinada; el espejo no define licencia) |
+| Formato de pesos | `.pth` (PyTorch); el repo incluye también `safetensors` según los tags de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-Co-DETR no es una arquitectura completamente nueva, sino un esquema de entrenamiento aplicado sobre DETR/DINO. Junto al decoder que usa asignación húngara uno-a-uno, se añaden cabezas auxiliares de detección con asignación uno-a-muchos (una cabeza estilo ATSS y otra tipo Faster R-CNN con RoI head). Las propuestas positivas generadas por estas cabezas se realimentan al decoder como queries adicionales. Este proceso hace que el encoder aprenda características más discriminativas y reduce el tiempo de convergencia. Las cabezas auxiliares se utilizan solo durante el entrenamiento; en inferencia no están activas.
+El modelo sigue la arquitectura DINO: un backbone ResNet-50 extrae features multiescala (cinco niveles), que se procesan mediante un encoder de atención deformable de nueve capas y un decoder DETR con consultas aprendidas y matching húngaro uno-a-uno. Sobre esta base, Co-DETR añade durante el entrenamiento cabezas auxiliares con asignación uno-a-muchos (una cabeza ATSS y una cabeza RoI al estilo Faster R-CNN) cuyas propuestas positivas se inyectan como consultas adicionales en el decoder. Esto hace más discriminativas las features del encoder y acelera la convergencia; las cabezas auxiliares se descartan en inferencia, de ahí la diferencia entre parámetros del checkpoint y parámetros efectivos.
 
-El entrenamiento se realiza sobre el dataset COCO 2017 y usa Large Scale Jitter (LSJ) como técnica de aumento de datos. El checkpoint concreto es la variante con ResNet-50, 5 escalas de mapa de características y 9 capas de encoder, entrenado durante 12 épocas (esquema 1x). No se dispone de información sobre el número total de imágenes, tokens ni sobre la aplicación de RLHF o DPO, al tratarse de un modelo de visión.
+El entrenamiento se realizó sobre COCO con el schedule 1x (12 epochs) y técnicas de large-scale jittering (LSJ), según el nombre del checkpoint. No se dispone de información sobre el número exacto de tokens de imagen, la composición detallada del dataset ni si se aplicaron etapas de refinamiento posteriores; la model card solo indica el dataset COCO y el resultado declarado. No se documentan innovaciones adicionales como decodificación especulativa, al no tratarse de un modelo generativo de texto.
 
 ## Capacidades
 
-- Detección de objetos genérica en imágenes, devolviendo cajas delimitadoras y etiquetas para las 80 categorías de COCO (personas, vehículos, animales, mobiliario, etc.).
-- Procesamiento de imágenes individuales, carpetas completas, vídeos y capturas de webcam, según los scripts de inferencia incluidos en el repositorio.
-- Generación de resultados en formato JSON si se activa la opción correspondiente en el script de inferencia.
-- Robustez ante cambios de escala gracias al aumento de datos LSJ durante el entrenamiento.
-- No admite tool calling, razonamiento multi-paso, agentes ni entrada de texto, al ser un modelo puramente visual.
-- Capacidad multilingüe: no aplica, ya que el modelo no procesa lenguaje natural.
+- Detección de objetos en imágenes con cajas delimitadoras y etiquetas de clase sobre las 80 categorías de COCO.
+- Procesamiento de imágenes individuales, carpetas de imágenes, vídeo y webcam mediante el script `tools/inference.py` del fork mantenido.
+- Salida en formato JSON de detecciones (`--save-json`) para integración en pipelines.
+- Backbone ResNet-50 con cinco escalas, adecuado para objetos de distintos tamaños.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente perceptivo.
+- No tiene capacidades multilingües ni de generación de texto; las etiquetas de clase son las de COCO en inglés.
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Conducción asistida y análisis de dashcams: el modelo puede detectar vehículos, peatones y señales de tráfico en vídeos en tiempo real o clips grabados, como se muestra en las demos publicadas por el autor del repositorio.
-- Vigilancia perimetral: integrado en un sistema de cámaras, permite detectar intrusiones de personas o vehículos en zonas restringidas y activar alertas automáticamente.
-- Robótica móvil: la salida de cajas delimitadoras permite localizar obstáculos y objetos de interés para planificar rutas o manipulación básica, si se cuenta con calibración de cámaras.
-- Control de calidad en producción: el modelo puede localizar defectos o componentes en imágenes de piezas, siempre que las categorías de interés estén dentro del vocabulario de COCO o se reentrene con datos propios.
-- Automatización de inventario en retail: detectar productos en estanterías o lineales para comprobar existencias y generar recuentos automáticos.
-- Moderación de contenido y búsqueda visual: indexar imágenes detectando objetos presentes para filtrar contenido no deseado o clasificar automáticamente material según los objetos que aparecen.
+- Detección en vídeo de tráfico o dashcam: el modelo procesa fotogramas de vídeo y produce cajas por frame, como muestra la demo del repositorio con clips de salpicadero; su backbone ResNet-50 permite inferencia en tiempo casi real en GPU de gama media.
+- Anotación asistida de datasets: generar preanotaciones COCO en formato JSON con `--save-json` para revisión humana, reduciendo el coste de etiquetado en proyectos de visión.
+- Moderación de contenido visual: detectar objetos y personas en imágenes subidas por usuarios antes de su publicación, usando las 80 clases de COCO como filtro inicial.
+- Analítica de retail: conteo y localización de personas y objetos en imágenes de tienda para estudios de afluencia, aprovechando las cinco escalas para objetos de tamaño variable.
+- Vigilancia y seguridad perimetral: detección de personas y vehículos en streams de cámara IP mediante la entrada de webcam o vídeo del script de inferencia.
+- Baseline de investigación en detección: punto de partida reproducible con pesos versionados en el Hub para comparar nuevas técnicas de asignación o arquitecturas DETR.
+- Preprocesado en pipelines de robótica o conducción autónoma: extracción de cajas de obstáculos por frame como entrada a módulos de planificación, con la ventaja de un checkpoint ligero (52,8 M parámetros en inferencia).
 
 ## Benchmarks y rendimiento
 
-| Metric | Resultado |
-|---|---|
-| Box AP en COCO 2017 val (val2017) | 52,6 (según la tarjeta del modelo, sin verificar) |
+Datos declarados por el autor del modelo (no verificados de forma independiente):
 
-No se han publicado resultados de benchmarks de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible, ya que se trata de un modelo de detección de objetos. Tampoco se incluyen comparaciones con otros modelos de la misma familia en la información proporcionada por el autor del repositorio.
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| COCO 2017 val (val2017) | box AP | 52,6 |
+
+No se han publicado en la información disponible otros resultados (AP50, AP75, AP small/medium/large, latencia o throughput) ni comparaciones oficiales con modelos similares.
 
 ## Requisitos de hardware
 
-- La información proporcionada no incluye datos oficiales de VRAM, GPUs recomendadas ni latencia.
-- El checkpoint en disco ocupa 0,8 GB, lo que sugiere que los pesos en FP32 ocupan aproximadamente 211 MB (basado en los 52,8 millones de parámetros). Es una estimación no confirmada.
-- Dado el tamaño reducido del modelo, es plausible que pueda ejecutarse en GPUs de consumo como una RTX 3060 o 4070 para imágenes de 640x640, pero no hay datos oficiales que lo garanticen.
-- No es un modelo compatible con vLLM, llama.cpp, Ollama ni TGI. Requiere el ecosistema de OpenMMLab 1.x: MMDetection 2.25.3, MMCV-full 1.5.0 y PyTorch 1.11. El entorno puede montarse con el script `tools/setup_codetr_env.sh` del fork mantenido por el mismo autor del repositorio.
-- Para cargar el modelo es necesario usar los scripts de inferencia del proyecto Co-DETR, no la API estándar de Hugging Face.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del checkpoint (69,2 M parámetros, ~277 MB en fp32) y el backbone ResNet-50, se estima un consumo moderado, aunque no se documenta una cifra concreta.
+- GPU recomendadas: no especificadas por el autor; el stack requiere PyTorch 1.11 y MMCV-full 1.5.0, compatibles con GPU NVIDIA de gama media y alta (por ejemplo, RTX 3090/4090, A100, H100), sin datos de rendimiento publicados.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño de parámetros, pero no hay confirmación oficial ni cifras de VRAM.
+- Opciones de despliegue: código del proyecto Co-DETR (fork `dronefreak/Co-DETR`) con MMDetection 2.25.3, MMCV-full 1.5.0 y PyTorch 1.11; no es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de benchmarks comparativos entre este checkpoint y otros modelos de la misma categoría en la información proporcionada. El repositorio oficial de Sense-X incluye variantes de Co-DINO con backbones más grandes (Swin-L, ViT-L) que alcanzan rendimientos superiores en COCO test-dev, pero no se han incluido valores concretos para comparar con esta variante específica. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto / entrada | COCO val box AP | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Co-DINO R50 5scale 9enc (este) | 69,2 M (52,8 M inferencia) | Imagen, 5 escalas | 52,6 (declarado) | Desconocida | Hugging Face (espejo) |
+| Co-DETR ViT-L (oficial) | No disponible | Imagen | No disponible en esta ficha | No disponible | Hugging Face (oficial) |
+| DINO R50 (referencia de la familia) | No disponible | Imagen, multi-escala | No disponible en esta ficha | No disponible | Repos oficiales |
+
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa rigurosa con alternativas; los valores de los modelos comparables no están documentados aquí.
 
 ## Limitaciones y advertencias
 
-- Licencia de pesos indefinida (`unknown`); no se puede asumir que sea seguro para uso comercial sin aclarar los términos con los autores originales.
-- El repositorio es un espejo no oficial y no está vinculado a los autores originales. La responsabilidad del mantenimiento y la integridad del checkpoint recae en un tercero.
-- Para reproducir los resultados se requiere un entorno fijo y antiguo (PyTorch 1.11, MMDetection 2.25.3), lo que complica su integración en stacks modernos.
-- El valor de 52,6 AP está marcado como `verified: false` en la tarjeta del modelo, por lo que conviene validar el checkpoint con datos propios antes de usarlo en producción.
-- El modelo solo reconoce las 80 categorías de COCO. Para detectar objetos fuera de ese conjunto es necesario reentrenar o adaptar el modelo.
-- Sesgos inherentes: el dataset COCO está sobre-representado en ciertos contextos geográficos y culturales, por lo que el rendimiento puede degradarse en escenarios distintos a los de entrenamiento.
-- Riesgo de falsos positivos en escenas densas, con poca iluminación u oclusiones, al igual que otros detectores basados en DETR.
+- Licencia no determinada: el uso comercial de los pesos no está claro y requiere contactar con los autores originales.
+- Es un espejo no oficial: el mantenimiento, la integridad y la actualización dependen del usuario dronefreak, no de SenseTime.
+- Solo detecta las 80 clases de COCO; no generaliza a categorías fuera de ese vocabulario sin reentrenamiento.
+- Requiere el stack OpenMMLab 1.x y código de proyecto; no funciona con `transformers` ni con APIs estándar de inferencia.
+- Riesgo de falsos positivos y negativos inherente a la detección, sin umbrales de confianza documentados en la model card.
+- Posibles sesgos en los datos de entrenamiento de COCO (composición demográfica y geográfica del dataset), que pueden afectar al rendimiento en dominios distintos.
+- El resultado de 52,6 AP está declarado por el autor y marcado como no verificado (`verified: false`).
+- No apto para tareas de lenguaje, razonamiento o generación: cualquier uso en esos ámbitos es inadecuado.
+- Sin garantías de soporte ni de corrección de errores por parte de los autores originales en esta distribución.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dronefreak/co-dino-5scale-9encoder-lsj-r50-1x-coco
-- Paper de Co-DETR en arXiv: https://arxiv.org/abs/2211.12860
-- Repositorio oficial de Sense-X: https://github.com/Sense-X/Co-DETR
-- Fork mantenido por dronefreak: https://github.com/dronefreak/Co-DETR
-- Documentación adicional de Co-DINO: https://deepwiki.com/Sense-X/Co-DETR/3.2-co-dino-models
-- Archivo de configuración del modelo: https://huggingface.co/dronefreak/co-dino-5scale-9encoder-lsj-r50-1x-coco/resolve/main/co_dino_5scale_9encoder_lsj_r50_1x_coco.py
+- Modelo en Hugging Face: https://huggingface.co/dronefreak/co-dino-5scale-9encoder-lsj-r50-1x-coco
+- Paper Co-DETR (arXiv:2211.12860): https://arxiv.org/abs/2211.12860
+- Paper COCO (arXiv:1405.0312): https://arxiv.org/abs/1405.0312
+- Repositorio oficial Co-DETR: https://github.com/Sense-X/Co-DETR
+- Fork mantenido por el autor del espejo: https://github.com/dronefreak/Co-DETR
+- MMDetection 2.x: https://github.com/open-mmlab/mmdetection/tree/2.x
+- Página de la tarea de detección de objetos en Hugging Face: https://huggingface.co/tasks/object-detection

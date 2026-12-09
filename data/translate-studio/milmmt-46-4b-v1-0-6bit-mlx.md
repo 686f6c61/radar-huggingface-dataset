@@ -2,95 +2,105 @@
 
 ## Resumen
 
-MiLMMT-46-4B v1.0 es un modelo de traducción automática multilingüe desarrollado por Xiaomi Research, basado en la arquitectura Gemma 3 de Google. El checkpoint original incluye una torre de visión SigLIP, pero esta conversión de `translate-studio` la elimina para ofrecer una versión exclusivamente textual, cuantizada a 6 bits con grupo de tamaño 64 y empaquetada en formato MLX para ejecución eficiente en Apple Silicon. El modelo cubre 46 idiomas y está pensado para traducción on-device sin depender de servicios en la nube.
+MiLMMT-46-4B-v1.0-6bit-MLX es una cuantizacion de 6 bits en formato MLX del modelo de traduccion automatica MiLMMT-46-4B-v1.0, desarrollado por Xiaomi Research (xiaomi-research). Esta version concreta la publica el usuario translate-studio para ejecutar traduccion neuronal en dispositivo (on-device) sobre Apple Silicon, incluidos iPhone y iPad, dentro de la aplicacion Translate Studio. El modelo base parte de la arquitectura Gemma3ForConditionalGeneration con una torre de vision SigLIP; esta conversion es exclusivamente de texto, ya que elimina `vision_tower` y `multi_modal_projector` y conserva unicamente el modelo de lenguaje, reduciendo el peso de 8,6 GB en bf16 (con vision) a unos 3,0 GB.
 
-Esta versión concreta (6-bit) se publica como un escalón intermedio de una escalera de cuantización que incluye también variantes de 5 y 4 bits. Según la model card, la versión de 5 bits ya muestra una degradación estadísticamente indistinguible del modelo en bf16, por lo que la de 6 bits se ofrece para quienes necesiten un margen adicional de calidad en cargas de trabajo distintas a las evaluadas. El repositorio pesa 3,2 GB y el checkpoint cuantizado ocupa aproximadamente 3,0 GB.
+El modelo cubre 46 idiomas y esta disenado especificamente para traduccion automatica, no como modelo generalista. Su interes practico reside en que demuestra que una cuantizacion de 6 bits con group-size 64 (6,501 bits por peso) permite llevar un traductor multilingue de calidad cercana a bf16 a un telefono movil sin servidor ni cuenta de usuario. El checkpoint cuenta con 3.880.263.168 parametros y el repositorio ocupa 3,2 GB.
+
+Es relevante ahora porque ilustra la madurez de las tecnicas de cuantizacion post-entrenamiento aplicadas a traduccion multilingue: el autor del modelo base publico un articulo (arXiv:2608.10812) sobre post-entrenamiento sin referencias para traduccion automatica multilingue en modelos abiertos, y esta ficha de cuantizacion demuestra que la perdida de calidad en 5 bits es estadisticamente indistinguible de bf16 en FLORES+.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma3ForConditionalGeneration (text-only, sin torre de vision) |
-| Parametros totales | 4B (modelo base); 849.095.168 segun metadatos del safetensors cuantizado |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only derivado de Gemma 3 (Gemma3ForConditionalGeneration, torre de vision eliminada) |
+| Parametros totales | 3.880.263.168 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit, group size 64, affine (6,501 bits/weight) |
-| Idiomas soportados | 46 (ver lista completa en seccion de capacidades) |
+| Tipos de cuantizacion | 6 bits, group size 64, affine (6,501 bits/peso); existen builds de 5 bits y 4 bits del mismo autor |
+| Idiomas soportados | 46 idiomas (ver lista en la seccion de capacidades) |
 | Licencia | Gemma Terms of Use |
 | Formato de pesos | MLX safetensors |
+| Tamano del repositorio | 3,2 GB (pesos ~3,0 GB) |
+| Modalidad | solo texto (torre de vision eliminada) |
+| Libreria | mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, `xiaomi-research/MiLMMT-46-4B-v1.0`, es un `Gemma3ForConditionalGeneration` con una torre de visión SigLIP y un proyector multimodal. Esta conversión elimina ambos componentes, dejando únicamente el modelo de lenguaje, lo que reduce el tamaño de 8,6 GB (bf16 con visión) a 3,0 GB. La cuantización se realiza con el formato MLX, utilizando 6 bits por peso con grupo de tamaño 64 y esquema afín (6,501 bits/weight efectivos).
+El modelo base es un Gemma3ForConditionalGeneration, es decir, un transformer decoder-only de la familia Gemma 3 con una torre de vision SigLIP acoplada mediante un proyector multimodal. Esta version cuantizada descarta ambos componentes visuales y conserva exclusivamente el modelo de lenguaje, de ahi que pase de 8,6 GB en bf16 con vision a unos 3,0 GB tras la cuantizacion a 6 bits. La cuantizacion es affine con group size 64, lo que resulta en 6,501 bits efectivos por peso.
 
-El entrenamiento del modelo original se describe en el artículo *Reference-Free Post-Training of Open Large Language Models for Multilingual Machine Translation* (arXiv:2608.10812), donde se aplica un post-entrenamiento sin referencias para mejorar la traducción multilingüe. No se dispone de detalles adicionales sobre el dataset o el proceso de entrenamiento en la información proporcionada.
+El entrenamiento del modelo base se describe en el articulo "Reference-Free Post-Training of Open Large Language Models for Multilingual Machine Translation" (Han et al., 2026, arXiv:2608.10812), que propone un esquema de post-entrenamiento sin referencias para traduccion multilingue. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni los detalles de RLHF o DPO empleados. La innovacion tecnica destacable de esta ficha concreta no esta en el entrenamiento sino en el proceso de cuantizacion: el autor midio la degradacion de cada nivel de bits contra el modelo bf16 sobre FLORES+ devtest (en→X, 45 idiomas × 100 frases, chrF++ con bootstrap pareado de sacrebleu sobre 2.000 remuestreos), estableciendo que 5 bits ya es indistinguible de bf16 (Δ −0,04, p = 0,20) y que 4 bits degrada de forma medible (Δ −0,88, p = 0,0005).
 
 ## Capacidades
 
-- Traduccion automatica entre 46 idiomas, incluyendo pares en→X y X→en.
-- Idiomas soportados: arabe, azerbaiyano, bulgaro, bengali, catalan, checo, danes, aleman, griego, ingles, español, persa, finlandes, frances, hebreo, hindi, croata, hungaro, indonesio, italiano, japones, kazajo, jemer, coreano, lao, malayo, birmano, noruego, neerlandes, polaco, portugues, rumano, ruso, eslovaco, esloveno, sueco, tamil, tailandes, tagalo, turco, urdu, uzbeko, vietnamita, cantonés, chino simplificado y chino tradicional.
-- Modalidad exclusivamente textual: no procesa imagenes ni otros inputs multimodales.
-- No incluye soporte de tool calling, agentes ni razonamiento multi-paso; su funcion es exclusivamente traduccion.
-- Formato de prompt simple, sin plantilla de chat ni tokens de turno.
+- Traduccion automatica de texto entre 46 idiomas, con direccion controlada mediante prompt explicito de idioma origen y destino.
+- Traduccion multilingue bidireccional: la lista incluye arabe, azeri, bulgaro, bengali, catalan, checo, danes, aleman, griego, ingles, espanol, persa, finlandes, frances, hebreo, hindi, croata, hungaro, indonesio, italiano, japones, kazajo, jemer, coreano, laosiano, malayo, birmano, noruego, neerlandes, polaco, portugues, rumano, ruso, eslovaco, esloveno, sueco, tamil, tailandes, tagalo, turco, urdu, uzbeko, vietnamita, cantonés, chino simplificado y chino tradicional.
+- Generacion de texto condicionada por prompt de traduccion, sin plantilla de chat: el `chat_template.jinja` del checkpoint simplemente concatena contenidos, sin marcadores de turno.
+- No soporta vision en esta version (la torre SigLIP y el proyector multimodal fueron eliminados).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking ni capacidades de audio.
+- Inferencia en dispositivo sobre Apple Silicon mediante MLX, incluidos iPhone y iPad.
 
 ## Casos de uso
 
-- Traduccion on-device en dispositivos Apple: al estar cuantizado en MLX y pesar solo 3 GB, puede ejecutarse en Macs con Apple Silicon sin conexion a internet, ideal para aplicaciones de traduccion offline.
-- Atencion al cliente multilingue: un caso documentado en GitHub utiliza este modelo para traducir tickets de soporte entre 46 idiomas de forma privada, sin enviar datos sensibles a APIs externas.
-- Traduccion de documentos y contenido web: su ventana de contexto (no especificada) permite procesar parrafos completos, aunque se recomienda segmentar textos largos.
-- Integracion en pipelines de localizacion: puede usarse como motor de traduccion automatica en flujos de trabajo de software, documentacion tecnica o marketing.
-- Validacion de calidad de traduccion: al comparar salidas de diferentes cuantizaciones (4, 5 y 6 bits), se puede estudiar el impacto de la compresion en la fidelidad de la traduccion.
-- Prototipado rapido de aplicaciones de traduccion: gracias a su formato MLX y a la API de `mlx-lm`, es sencillo integrarlo en scripts de Python para pruebas de concepto.
+- Traduccion en dispositivo en aplicaciones moviles: el modelo cabe en ~3,0 GB y se ejecuta con MLX en iPhone y iPad dentro de Translate Studio, lo que permite traducir texto sin conexion, sin servidor y sin cuenta de usuario, preservando la privacidad del contenido.
+- Traduccion de texto y fotos en la app de referencia: aunque esta version es solo texto, el ecosistema de la app combina traduccion de texto y de fotos; esta build cubre la ruta de texto con 46 idiomas.
+- Traduccion de documentacion tecnica multilingue: con prompts del tipo "Translate this from English to Spanish", el modelo puede procesar parrafos de manuales y fichas de producto en lotes, y su calidad en 5 bits medida sobre FLORES+ (chrF++ medio 53,83) sugiere un rendimiento adecuado para contenido informativo.
+- Localizacion de interfaces y cadenas de aplicacion: la ventana de contexto no esta documentada, pero el modelo acepta frases y parrafos independientes, por lo que encaja en pipelines de localizacion que traducen cadenas una a una con control explicito del par de idiomas.
+- Traduccion de correspondencia y mensajeria personal: al ejecutarse localmente en el dispositivo, es adecuado para traducir correos o mensajes con contenido sensible que no deberia salir del terminal.
+- Procesamiento por lotes en estaciones de trabajo Apple Silicon: mediante `mlx_lm` se pueden lanzar traducciones masivas en un Mac con chip de la serie M, aprovechando la memoria unificada para mantener el modelo residente y traducir grandes volumenes de segmentos.
+- Evaluacion y validacion de cuantizacion: este build de 6 bits esta pensado para quien quiera margen adicional frente a 5 bits en cargas distintas al texto periodistico de FLORES+, o para validar el comportamiento de la escalera de cuantizacion (bf16, 5 bits, 4 bits, 6 bits) en sus propios datos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluacion de la escalera de cuantizacion (5-bit y 4-bit) frente al modelo bf16 original, medida en FLORES+ devtest, direccion en→X, 45 idiomas × 100 frases (4.500 segmentos por escalon), con chrF++ contra referencias humanas y significancia estadistica mediante bootstrap pareado de sacrebleu (2.000 remuestras). La version de 6 bits no fue medida directamente; su posicion se infiere por monotonicidad del error de cuantizacion.
+Los datos publicados por el autor corresponden a la escalera de cuantizacion medida sobre FLORES+ devtest, direccion en→X, 45 idiomas × 100 frases (4.500 segmentos por nivel), con chrF++ contra referencias humanas y bootstrap pareado de sacrebleu (2.000 remuestreos):
 
-| Escalon | Tamano | chrF++ medio | Δ vs bf16 (agrupado) | p | Idiomas por debajo de bf16 |
-|---|---:|---:|---:|---:|---:|
+| Nivel | Tamano | chrF++ medio | Δ vs bf16 (agrupado) | p | Idiomas por debajo de bf16 |
+|---|---|--:|--:|--:|--:|
 | bf16 (referencia) | 7,3 GB | 53,86 | — | — | — |
-| 5-bit | 2,70 GB | 53,83 | −0,04 | 0,20 | 23 / 45 |
-| 4-bit | 2,22 GB | 53,06 | −0,88 | 0,0005 | 40 / 45 |
+| 5 bits | 2,70 GB | 53,83 | −0,04 | 0,20 | 23 / 45 |
+| 4 bits | 2,22 GB | 53,06 | −0,88 | 0,0005 | 40 / 45 |
 
-La version de 6 bits no fue evaluada directamente. Segun la model card, el error de cuantizacion es monotonico con el ancho de bits, por lo que se espera que su rendimiento sea igual o ligeramente superior al de 5-bit, pero con un coste de 480 MB adicionales.
+El nivel de 6 bits, que corresponde a esta ficha, no fue evaluado directamente: su posicion por encima del umbral se infiere de la medicion en 5 bits y de la monotonicidad del error de cuantizacion respecto al numero de bits. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de proposito general en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3,0 GB para el checkpoint cuantizado (6-bit), mas overhead de ejecucion.
-- GPU recomendadas: cualquier Apple Silicon (M1, M2, M3, M4) con al menos 8 GB de RAM unificada para margen comodo.
-- Compatible con GPU de consumo: si, en Macs con Apple Silicon; no esta pensado para GPUs NVIDIA o AMD.
-- Opciones de despliegue: `mlx-lm` (carga y generacion), integrable en scripts Python; tambien puede usarse con `mlx` directamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la longitud de los textos.
+- VRAM o memoria unificada estimada: ~3,0 GB para los pesos en 6 bits, mas overhead de activaciones y cache KV (no cuantificado en la informacion disponible).
+- GPU y aceleradores recomendados: Apple Silicon (serie M1, M2, M3, M4) mediante MLX; el modelo esta pensado para iPhone y iPad, asi que cabe en dispositivos moviles modernos de Apple.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 4 GB de memoria si se convierte a otro formato, aunque el formato publicado es MLX y esta orientado a Apple Silicon.
+- Opciones de despliegue: `mlx_lm` (load y generate), aplicacion Translate Studio en iOS/iPadOS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Se comparan las tres versiones cuantizadas del mismo modelo base, ya que no se dispone de datos de otros modelos de traduccion en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| MiLMMT-46-4B-v1.0-6bit-MLX (este) | 3,88 B | no disponible | MLX safetensors 6 bits | Gemma Terms | Solo texto, 46 idiomas, on-device Apple |
+| MiLMMT-46-4B-v1.0-5bit-MLX | 3,88 B | no disponible | MLX safetensors 5 bits | Gemma Terms | 2,70 GB; indistinguible de bf16 en FLORES+ (Δ −0,04) |
+| MiLMMT-46-4B-v1.0-4bit-MLX | 3,88 B | no disponible | MLX safetensors 4 bits | Gemma Terms | 2,22 GB; degradacion medible (Δ −0,88) |
+| xiaomi-research/MiLMMT-46-4B-v1.0 (base) | 3,88 B | no disponible | safetensors bf16 | Gemma Terms | 7,3 GB en texto, 8,6 GB con vision; multimodal |
 
-| Modelo | Tamano | Cuantizacion | chrF++ (en→X) | Licencia |
-|---|---|---|---|---|
-| MiLMMT-46-4B bf16 | 7,3 GB | bf16 | 53,86 | Gemma |
-| MiLMMT-46-4B 5-bit MLX | 2,70 GB | 5-bit | 53,83 | Gemma |
-| MiLMMT-46-4B 6-bit MLX (este) | ~3,0 GB | 6-bit | no medido | Gemma |
-| MiLMMT-46-4B 4-bit MLX | 2,22 GB | 4-bit | 53,06 | Gemma |
-
-La version de 6 bits ofrece un equilibrio entre tamano y calidad, aunque la de 5 bits es la recomendada por el autor por su relacion calidad-peso.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de traduccion (NLLB, SeamlessM4T, MADLAD-400) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No soporta los idiomas telugu, marathi y gujarati: si se solicita traduccion hacia o desde estos idiomas, el modelo devuelve texto en hindi/devanagari en lugar de un error, por lo que es necesario filtrar las entradas al conjunto soportado.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede producir traducciones inventadas o inexactas, especialmente con textos ambiguos o fuera de dominio.
-- Modalidad solo texto: la torre de vision se elimina, por lo que no puede procesar imagenes ni documentos escaneados.
-- Licencia restrictiva: al derivar de Gemma, se aplican los Terminos de Uso de Gemma, que incluyen una politica de usos prohibidos; es necesario revisarlos antes de un despliegue comercial.
-- La version de 6 bits no fue evaluada directamente: su rendimiento se infiere por monotonicidad, no por medicion propia, por lo que en cargas de trabajo muy distintas a FLORES+ podria comportarse de forma inesperada.
-- No es un modelo de chat: no tiene plantilla de conversacion ni soporte para dialogos multi-turno; su unica funcion es la traduccion de frases individuales.
+- Esta version es solo texto: no traduce imagenes, aunque el modelo base si incorpora torre de vision.
+- El nivel de 6 bits no fue evaluado directamente; su calidad se infiere por monotonicidad respecto a 5 bits, no por medicion.
+- El autor recomienda usar el build de 5 bits en la mayoria de casos: 6 bits cuesta 480 MB mas sin ganancia medible en FLORES+.
+- Idiomas no soportados: peticiones dirigidas a telugu, marathi o gujarati devuelven hindi o devanagari fluido en lugar de un error; hay que filtrar a la lista de 46 idiomas y no confiar en que el modelo rechace.
+- Los nombres de idioma deben escribirse exactamente como los lista la model card base (por ejemplo, "Chinese (Simplified)", "Chinese (Traditional)", "English").
+- Problema de tokens de parada: `config.json` solo declara `eos_token_id: 1`, mientras que `generation_config.json` lista `[1, 106]` (106 es `<end_of_turn>`); los cargadores que lean solo `config.json` pueden no detenerse y llegar a `max_tokens`. Hay que respetar ambos.
+- No hay plantilla de chat con marcadores de turno: el `chat_template.jinja` solo concatena contenidos, y el prompt debe seguir el formato plano documentado, sin token BOS.
+- Licencia Gemma Terms of Use: se aplican las restricciones de uso, incluida la politica de usos prohibidos; el uso comercial esta sujeto a dichos terminos.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Longitud de contexto no documentada: no se debe asumir una ventana concreta para documentos largos.
+- El modelo esta especializado en traduccion; no es adecuado como modelo generalista de razonamiento o codigo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: [translate-studio/MiLMMT-46-4B-v1.0-6bit-MLX](https://huggingface.co/translate-studio/MiLMMT-46-4B-v1.0-6bit-MLX)
-- Modelo base: [xiaomi-research/MiLMMT-46-4B-v1.0](https://huggingface.co/xiaomi-research/MiLMMT-46-4B-v1.0)
-- Version 5-bit: [translate-studio/MiLMMT-46-4B-v1.0-5bit-MLX](https://huggingface.co/translate-studio/MiLMMT-46-4B-v1.0-5bit-MLX)
-- Version 4-bit: [translate-studio/MiLMMT-46-4B-v1.0-4bit-MLX](https://huggingface.co/translate-studio/MiLMMT-46-4B-v1.0-4bit-MLX)
-- Paper (arXiv): [2608.10812](https://arxiv.org/abs/2608.10812)
-- Repositorio oficial de Xiaomi: [xiaomi-research/gemmax](https://github.com/xiaomi-research/gemmax)
-- Ejemplo de uso en traduccion de tickets: [RayCodes_Xiaomi_Translation](https://github.com/47thtechcorner/RayCodes_Xiaomi_Translation)
-- Terminos de uso de Gemma: [ai.google.dev/gemma/terms](https://ai.google.dev/gemma/terms)
+- Modelo en Hugging Face: https://huggingface.co/translate-studio/MiLMMT-46-4B-v1.0-6bit-MLX
+- Modelo base: https://huggingface.co/xiaomi-research/MiLMMT-46-4B-v1.0
+- Build de 5 bits: https://huggingface.co/translate-studio/MiLMMT-46-4B-v1.0-5bit-MLX
+- Articulo: https://arxiv.org/abs/2608.10812
+- Aplicacion Translate Studio: https://apps.apple.com/app/id6790445523
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

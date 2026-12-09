@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Aviel es un modelo de lenguaje de tipo conversacional publicado por Aviel-Agent en Hugging Face, distribuido exclusivamente en formato GGUF con cuantizacion Q8_0. Segun la model card, se trata de un fine-tune basado en Llama 3.2 con aproximadamente 7.500 millones de parametros (7.532.860.480 segun los metadatos de safetensors), disenado para ejecutarse localmente dentro de la aplicacion de escritorio "Aviel Agent". El repositorio, de 8,6 GB, contiene tanto los pesos del modelo como el paquete de instalacion de la aplicacion.
+Aviel Agent es un modelo publicado en Hugging Face por el usuario Aviel-Agent bajo el identificador `Aviel-Agent/aviel`. El repositorio contiene 7.532.860.480 parametros en formato safetensors (aproximadamente 7,5 mil millones) y ocupa 4,7 GB, lo que situa al modelo en la categoria de modelos de escala media aptos para inferencia en GPU de consumo con cuantizacion. La licencia declarada es Apache 2.0.
 
-El modelo se presenta como el motor de inferencia de una aplicacion de escritorio que, en su primer arranque, instala Ollama de forma automatica y descarga los pesos. Esta orientacion a despliegue local y a un unico caso de uso (asistente conversacional de escritorio) lo diferencia de los lanzamientos generalistas: no se publican datos de entrenamiento, benchmarks ni una model card tecnica detallada.
+Sin embargo, la model card no documenta el modelo en si: describe exclusivamente los instaladores de una aplicacion de escritorio llamada Aviel Agent para Windows y macOS (Apple Silicon). El repositorio mezcla, por tanto, artefactos de distribucion de software (instaladores `.exe`, `.dmg`, paquetes `.7z` y firmas Ed25519) con pesos de un modelo de lenguaje, sin que se especifiquen arquitectura, datos de entrenamiento, tokenizador ni capacidades.
 
-La relevancia de Aviel es limitada pero ilustrativa: muestra el patron creciente de fine-tunes de Llama 3.2 empaquetados como producto final con distribucion GGUF y gestion automatica del runtime. No obstante, la ausencia de documentacion tecnica, de evaluaciones publicadas y de un pipeline declarado hace que su adopcion fuera de la aplicacion propietaria deba abordarse con cautela.
+La relevancia actual es limitada desde el punto de vista tecnico: con 25 descargas y 0 likes, y sin documentacion de arquitectura ni benchmarks, el modelo no puede evaluarse de forma fiable a partir de la informacion publicada. Esta ficha recoge lo que consta y marca explicitamente como no disponible todo lo que la model card omite.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Llama 3.2; detalles no disponibles) |
-| Parametros totales | 7.532.860.480 (~7,5B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | no disponible |
+| Parametros totales | 7.532.860.480 (7,53 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unico formato publicado en el repo) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; tamano de 4,7 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | Llama 3.2 Community License |
-| Formato de pesos | GGUF (aviel.gguf); metadatos safetensors para el conteo de parametros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica unicamente que Aviel es un fine-tune de Llama 3.2 con unos 7.500 millones de parametros, lo que situa la base en la familia de modelos densos de Meta de esa escala (arquitectura transformer decoder-only con atencion por grupos, aunque este extremo no se confirma en la model card). No se especifican el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO o SFT supervisado, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con capas de estado o cualquier otra variante. Tampoco se indica el numero de capas, dimensiones ocultas, cabezas de atencion ni el tipo de tokenizador.
 
-El unico detalle operativo documentado es el empaquetado: el modelo se distribuye en GGUF con cuantizacion Q8_0 y se ejecuta mediante Ollama, que la propia aplicacion instala en el primer arranque. El repositorio incluye ademas el paquete de instalacion NSIS de la aplicacion de escritorio, lo que confirma que el modelo esta pensado para inferencia local en Windows x64.
+Respecto al entrenamiento, la model card no menciona el volumen de tokens utilizados, la composicion del dataset, si hubo fases de ajuste supervisado, RLHF o DPO, ni ninguna innovacion tecnica asociada (atencion lineal, decodificacion especulativa, modos de razonamiento, etc.). El unico dato estructural verificable es el recuento de parametros en safetensors y el tamano del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, orientada a un asistente de escritorio.
-- Razonamiento y respuesta a instrucciones heredados del fine-tune sobre Llama 3.2 (sin evaluaciones publicadas que lo confirmen).
-- Ejecucion local mediante Ollama, sin dependencia de API en la nube una vez descargados los pesos.
-- Compatibilidad declarada con endpoints (tag `endpoints_compatible`), lo que sugiere integracion con interfaces tipo API de chat.
-- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
+- Generacion de texto: no confirmada en la documentacion, aunque es esperable en un modelo de lenguaje de 7,5 mil millones de parametros.
+- Razonamiento, codigo y matematicas: no documentados.
+- Soporte de tool calling o function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado, pese al nombre "Agent" del repositorio.
+- Capacidades multilingues: no documentadas (el campo de idiomas no esta disponible).
+- Capacidades especiales (modo thinking, vision, audio): no documentadas.
 
 ## Casos de uso
 
-- Asistente conversacional de escritorio: el caso de uso principal y documentado. La aplicacion Aviel Agent instala Ollama y descarga `aviel.gguf` en el primer arranque, de modo que el modelo queda operativo en local sin configuracion manual por parte del usuario.
-- Despliegue offline en entornos Windows x64: al distribuirse como GGUF Q8_0 y ejecutarse sobre Ollama, puede usarse en equipos sin acceso a internet una vez completada la descarga inicial, util en entornos con restricciones de red.
-- Prototipado de asistentes integrados en aplicaciones de escritorio: el modelo sirve como referencia para empaquetar un fine-tune de Llama 3.2 con su runtime y su instalador en un unico producto.
-- Evaluacion de fine-tunes de Llama 3.2 de 7,5B: util para equipos que quieran comparar el comportamiento de variantes comunitarias de esta escala en tareas conversacionales, siempre que se realicen evaluaciones propias dado que no hay benchmarks publicados.
-- Chat local con requisitos de privacidad: al ejecutarse en la maquina del usuario mediante Ollama, las conversaciones no salen del equipo, lo que encaja en escenarios donde no se permite enviar datos a servicios externos.
-- Base para fine-tuning adicional: los pesos en GGUF no son el formato ideal para reentrenar, pero el modelo puede servir como punto de partida conceptual para adaptaciones sobre Llama 3.2 en la misma escala, respetando la licencia Llama 3.2.
+- Evaluacion exploratoria de modelos de 7,5 mil millones de parametros: el modelo puede cargarse en memoria con cuantizacion de 4 bits para experimentar con generacion de texto, siempre asumiendo que no hay garantias documentadas de calidad.
+- Prototipado interno de pipelines de generacion: util como sustituto desechable en entornos de prueba donde la licencia Apache 2.0 facilita la integracion sin restricciones de uso comercial.
+- Investigacion sobre artefactos de distribucion: el repositorio combina pesos e instaladores firmados con Ed25519, lo que permite estudiar patrones de empaquetado de aplicaciones de escritorio que embeben modelos.
+- Pruebas de carga y despliegue en infraestructura propia: con 4,7 GB de safetensors, sirve para validar configuraciones de vLLM, llama.cpp o TGI antes de migrar a un modelo documentado.
+- Comparacion de recuentos de parametros y tamanos de repositorio: util para calibrar estimaciones de VRAM y almacenamiento en proyectos de planificacion de recursos.
+- Base para fine-tuning experimental: la licencia Apache 2.0 permite adaptaciones, aunque la ausencia de tokenizador documentado y de arquitectura declarada obliga a inspeccionar los ficheros antes de cualquier entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +51,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion Q8_0 y ~7,5B de parametros, los pesos ocupan aproximadamente 8 GB; se recomienda un minimo de 8-10 GB de VRAM para cargar el modelo completo en GPU, o al menos 8-12 GB de RAM si se ejecuta en CPU.
-- GPU recomendadas: RTX 3090, RTX 4090, A10, L4 o superiores para inferencia comoda en GPU; A100/H100 no son necesarias para esta escala.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (por ejemplo RTX 3060 Ti 8 GB, RTX 3070, RTX 4060 Ti 16 GB), aunque con Q8_0 el margen es ajustado en las de 8 GB.
-- Opciones de despliegue: Ollama es el runtime previsto por el autor; llama.cpp es compatible por el formato GGUF. vLLM y TGI no estan confirmados para este artefacto.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para 7,5 mil millones de parametros, en FP16 se requieren aproximadamente 15 GB de VRAM; en cuantizacion de 8 bits, unos 8 GB; en 4 bits, unos 5 GB. Estas cifras son estimaciones genericas y no proceden de la model card.
+- GPU recomendadas: no disponibles. Por tamano, cabria esperar funcionamiento en A100, H100, L40S o RTX 4090 en FP16, y en RTX 3060/4060 Ti o superiores con cuantizacion, pero no hay confirmacion del autor.
+- Cabe en GPU de consumo: probablemente si con cuantizacion de 4 u 8 bits, aunque no esta verificado.
+- Opciones de despliegue: no documentadas. El formato safetensors es compatible con vLLM, TGI, Transformers y llama.cpp (previa conversion a GGUF), pero se desconoce si la arquitectura es soportada por estas herramientas.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Aviel | ~7,5B | no disponible | GGUF Q8_0 | Llama 3.2 Community License | Fine-tune de Llama 3.2 empaquetado con app de escritorio; sin benchmarks publicados |
-| Llama 3.2 8B Instruct (Meta) | 8B | 128K (segun documentacion de Meta) | safetensors, GGUF | Llama 3.2 Community License | Modelo base de referencia, con model card y evaluaciones publicas |
-| Mistral 7B Instruct | 7,2B | 32K | safetensors, GGUF | Apache 2.0 | Alternativa de escala similar con licencia permisiva |
-| Qwen2.5 7B Instruct | 7,6B | 128K | safetensors, GGUF | Apache 2.0 (segun variante) | Alternativa multilingue con evaluaciones publicadas |
-
-La comparacion con Llama 3.2 8B es la mas directa por ser su base, pero Aviel no publica resultados que permitan medir la ganancia o perdida del fine-tune. Frente a Mistral 7B y Qwen2.5 7B, la diferencia principal es la licencia: la Llama 3.2 Community License impone restricciones adicionales frente a Apache 2.0.
+No disponible. La model card no identifica la arquitectura ni la familia del modelo, por lo que no es posible establecer comparaciones rigurosas con alternativas de la misma categoria. Cualquier comparacion por numero de parametros seria especulativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se publican datos de entrenamiento, composicion del dataset, contexto soportado ni evaluaciones, lo que impide validar su calidad de forma objetiva.
-- Riesgo de alucinacion: inherente a los modelos de 7,5B y no cuantificado en este caso por falta de benchmarks.
-- Sesgos conocidos: no documentados; al derivar de Llama 3.2, hereda los sesgos de su base sin que el autor detalle mitigaciones.
-- Idiomas: no se declara lista de idiomas soportados; no debe asumirse un rendimiento multilingue sin pruebas.
-- Contexto: no disponible; no se debe asumir la ventana de 128K de Llama 3.2 sin confirmacion del autor.
-- Licencia: la Llama 3.2 Community License exige cumplir la politica de uso aceptable de Meta y mantiene obligaciones de atribucion ("Built with Llama"); el uso comercial esta permitido con condiciones, pero debe revisarse el texto completo antes de desplegarlo en produccion.
-- Distribucion atipica: el repositorio incluye un instalador de aplicacion de escritorio, no solo pesos; conviene auditar el paquete antes de ejecutarlo en entornos corporativos.
-- Formato unico: solo se publica Q8_0 en GGUF, lo que limita el ajuste fino de VRAM y no ofrece alternativas de cuantizacion mas agresivas (Q4, Q5) listas para usar.
-- Madurez: el repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Documentacion inexistente sobre el modelo: la model card solo describe instaladores de una aplicacion, no el modelo de lenguaje, lo que impide verificar arquitectura, tokenizador y capacidades.
+- Sesgos conocidos: no documentados; al no conocerse el dataset de entrenamiento, no pueden evaluarse sesgos de genero, raza, idioma o dominio.
+- Riesgo de alucinacion: no evaluado. Sin benchmarks ni evaluaciones publicadas, no hay evidencia sobre la fiabilidad factual del modelo.
+- Limitaciones de contexto e idioma: se desconocen la ventana de contexto y los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion, pero el repositorio tambien distribuye binarios ejecutables (`.exe`, `.dmg`) cuya cadena de custodia y contenido no estan auditados en la documentacion.
+- Caveat para produccion: no se recomienda desplegar este modelo en produccion sin una evaluacion previa de los pesos, la verificacion del tokenizador y pruebas de calidad, dado que la informacion publicada es insuficiente.
+- Fecha de creacion en 2026 y actualizacion en diciembre de 2026: el repositorio es reciente y con muy poca traccion (25 descargas, 0 likes), lo que reduce la probabilidad de que exista soporte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Aviel-Agent/aviel
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
-- Politica de uso aceptable de Llama 3.2: https://www.llama.com/llama3_2/license/ (incluida en el enlace anterior segun la model card)
-- Paper, blog, repositorio o demo adicionales: no disponibles
+- Repositorio en Hugging Face: https://huggingface.co/Aviel-Agent/aviel
+- Instalador Windows: https://huggingface.co/Aviel-Agent/aviel/resolve/main/Aviel-Agent-Setup.exe
+- Instalador macOS (Apple Silicon): https://huggingface.co/Aviel-Agent/aviel/resolve/main/Aviel-Agent-mac-arm64.dmg

@@ -2,82 +2,79 @@
 
 ## Resumen
 
-`reasoning-rlvr-grpo` es un checkpoint de investigación publicado por Raviteja546 (usuario `Raviteja546`) dentro de su estudio sobre RLVR (*Reinforcement Learning with Verifiable Rewards*), cuyo código vive en el repositorio `rrtchaganti/reasoning-rlvr`, rama `phase-4-grpo`. Se trata de un ajuste fino completo de 1.720.574.976 parámetros (aproximadamente 1,72 mil millones) sobre la familia Qwen3, que parte del checkpoint `Raviteja546/reasoning-rlvr-rft` y aplica GRPO con una recompensa verificable binaria sobre problemas de matemáticas de GSM8K y MATH.
+reasoning-rlvr-grpo es un checkpoint de investigación publicado por el usuario Raviteja546 dentro del estudio reasoning-rlvr, orientado a mejorar el razonamiento matemático de un modelo pequeño mediante aprendizaje por refuerzo con recompensas verificables (RLVR). Se construye a partir de un fine-tune supervisado previo (reasoning-rlvr-rft) sobre una base de la familia Qwen3, con 1.720.574.976 parámetros totales en formato safetensors, y aplica GRPO (Group Relative Policy Optimization) con una recompensa binaria que exige formato correcto y respuesta correcta.
 
-El modelo no introduce arquitectura nueva: es un transformer denso de la familia Qwen3, y su aportación es metodológica. El entrenamiento busca que la política de razonamiento termine sus respuestas y respete la plantilla `<think> ... </think> <answer> ... </answer>`, en lugar de entrar en bucles de generación. Según la model card, la tasa de finalización sube del 35 % al 75 % y la recompensa media del 0,344 al 0,684 en 200 pasos, con solo 3,13 horas de GPU H100.
+El modelo no es un lanzamiento de producción, sino un artefacto reproducible de un experimento académico: el autor documenta con detalle la configuración de entrenamiento (32 prompts por paso, 8 muestras por prompt, 200 pasos, 3,13 horas de GPU en una H100 80GB), los conjuntos de evaluación y los intervalos de confianza bootstrap. Su relevancia radica en que cuantifica con rigor cuánto aporta GRPO sobre el checkpoint de partida en tareas de matemáticas (GSM8K, MATH-500, Countdown, AIME 2024) y en que identifica explícitamente que la mejora observada es fundamentalmente una ganancia de terminación: la política deja de entrar en bucles y responde.
 
-Es relevante ahora por tres motivos: documenta un experimento RLVR reproducible de principio a fin (prompts, hashes, hiperparámetros, semillas), publica intervalos de confianza bootstrap pareados frente al checkpoint de partida, y hace un análisis honesto de sus modos de fallo, incluyendo que la mejora medida es en gran parte una mejora de terminación y no de corrección bruta. Es un artefacto de estudio, no un modelo listo para producción.
+La ventana de contexto en evaluación es de 4.096 tokens, aunque el entrenamiento se hizo con un tope de finalización de 1.536 tokens. La licencia es Apache 2.0. El modelo está pensado para investigadores que quieran reproducir o extender estudios de RLVR, no para despliegues comerciales sin una evaluación adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de la familia Qwen3 (tag `qwen3`); atención con `flash_attention_2` durante el entrenamiento |
-| Parametros totales | 1.720.574.976 (≈1,72 B), confirmado en safetensors |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada. El entrenamiento limita la completion a 1536 tokens y las trazas de razonamiento de origen a 4096 tokens |
-| Tipos de cuantizacion | No disponible. Pesos publicados en bf16; no se incluye GGUF, AWQ ni GPTQ en el repo |
-| Idiomas soportados | No disponible. Los datasets de entrenamiento (GSM8K, MATH) son en ingles |
+| Arquitectura | Transformer decoder-only (familia Qwen3, según tags del repo) |
+| Parametros totales | 1.720.574.976 (dato real de safetensors) |
+| Parametros activos | no disponible (no es MoE según los datos disponibles) |
+| Longitud de contexto | 4.096 tokens en evaluación; 1.536 tokens de tope de finalización en entrenamiento |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en bf16) |
+| Idiomas soportados | no disponible (la model card no los declara; los datasets son de matemáticas en inglés) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-
-Otros datos: tamano del repo 34,4 GB (incluye artefactos de entrenamiento, no solo pesos), 7 descargas, 0 likes, region `us`, creado el 2026-10-20 y actualizado el 2026-10-21.
+| Modelo base | Raviteja546/reasoning-rlvr-rft (fine-tune completo de una base Qwen3 de 1,7B) |
+| Tamaño del repositorio | 34,4 GB |
+| Entrenamiento | GRPO con TRL GRPOTrainer y vLLM colocado, bf16, flash_attention_2 |
+| Datasets de entrenamiento | openai/gsm8k, EleutherAI/hendrycks_math |
+| Precisión de entrenamiento | bf16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3 en su variante de 1,7 B, sin modificaciones estructurales. El punto de partida es `Raviteja546/reasoning-rlvr-rft`, un ajuste supervisado sobre trazas de razonamiento estilo olimpiada. Sobre ese checkpoint se hace un *full fine-tune* con GRPO usando `GRPOTrainer` de TRL con vLLM colocalizado. La recompensa es puramente verificable y binaria: vale 1 solo si la completion termina, respeta el formato think/answer y la respuesta final es correcta segun `rlvr.train.grpo.score_completion`; en cualquier otro caso vale 0. No hay modelo de recompensa aprendido ni anotaciones humanas en esta fase.
+La arquitectura es un transformer decoder-only de la familia Qwen3 con aproximadamente 1,7 mil millones de parámetros, ajustado mediante un fine-tune completo (no LoRA) sobre el checkpoint reasoning-rlvr-rft. Sobre esa base se aplica GRPO con el `GRPOTrainer` de TRL y vLLM colocado para la generación de muestras. La recompensa es verificable y binaria: vale 1 solo cuando la finalización termina, respeta la plantilla de etiquetas think y answer y la respuesta es correcta; en caso contrario, 0.
 
-Los prompts provienen de `outputs/data/rft/learnable_prompts.jsonl` (manifiesto `data/manifests/rft_iter1.json`, hash `281bdfe31176411b`); se muestrearon 2735 de los 4606 prompts a lo largo de la ejecucion, con 468 de `gsm8k_train` y 2267 de `math_train`. La forma del entrenamiento es 32 prompts × 8 muestras por paso (256 completions), con tope de 1536 tokens, temperatura 1,0, 200 pasos y micro-lote de 16; un paso de optimizador por lote de generacion. Optimizador AdamW con betas (0,9, 0,99), learning rate 1e-6 con `constant_with_warmup` y 10 pasos de calentamiento, weight decay 0,0, grad clipping 1,0, perdida `grpo` con `scale_rewards=group`, KL beta 0,04, epsilon 0,2, `dynamic_sampling=False`, bf16 activado y semilla 0.
-
-La senal de entrenamiento evoluciona de recompensa 0,344 a 0,684, tasa de finalizacion del 35 % al 75 % y longitud media de completion de 1406 a 1201 tokens. Un 30 % de los grupos presentan varianza cero de recompensa de media (todos los samples correctos o todos incorrectos), lo que reduce la senal efectiva. No se levantaron avisos de *reward hacking*. El coste total fue de 3,13 horas de GPU en una NVIDIA H100 80GB HBM3 con un pico de memoria de 70,35 GB.
+La configuración concreta del entrenamiento incluye 32 prompts por paso con 8 muestras cada uno (256 finalizaciones por paso), un tope de 1.536 tokens, temperatura 1,0, 200 pasos, micro-batch de 16 y un paso de optimizador por lote de generación. El optimizador es AdamW (0,9, 0,99) con learning rate 1e-6 constante con warmup de 10 pasos, weight decay 0,0 y grad clip 1,0. La pérdida GRPO usa `scale_rewards=group`, KL beta 0,04, epsilon 0,2 y muestreo dinámico desactivado. Se dibujaron 2.735 de los 4.606 prompts disponibles (468 de gsm8k_train y 2.267 de math_train). La señal de entrenamiento evolucionó de una recompensa de 0,344 a 0,684, con una tasa de finalización del 35 % al 75 % y una longitud media de finalización de 1.406 a 1.201 tokens; el 30 % de los grupos presentaron varianza cero de media. El coste computacional fue de 3,13 horas de GPU en una NVIDIA H100 80GB HBM3, con un pico de memoria de 70,35 GB.
 
 ## Capacidades
 
-- Generacion de razonamiento matematico paso a paso en el formato `<think> ... </think> <answer> ... </answer>`, que es el que usan todas las evaluaciones y las fases RL del estudio.
-- Resolucion de problemas aritmeticos de nivel escolar (GSM8K) y de competicion (MATH-500) en ingles.
-- Generacion de cadenas de razonamiento de hasta 1536 tokens durante el entrenamiento y hasta 4096 tokens en las trazas de origen.
-- Terminacion controlada de la respuesta: el objetivo explicito del RL es que el modelo cierre la etiqueta `<answer>` en lugar de seguir generando.
-- Soporte de *tool calling* / *function calling*: no disponible en la informacion proporcionada; no se ha entrenado ni evaluado para ello.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta especializado en un unico turno de problema-respuesta.
-- Capacidades multilingues: no disponibles; los datasets son en ingles.
-- Modo *thinking*: si, mediante la plantilla de etiquetas, pero no es un modo conmutable como en otros modelos de la familia; el formato es fijo.
-- Vision, audio y otras modalidades: no soportadas.
+- Generación de texto y razonamiento matemático paso a paso con la plantilla de etiquetas think y answer.
+- Resolución de problemas aritméticos de enunciado (GSM8K) y de competición (MATH-500, AIME 2024).
+- Tareas de tipo Countdown (composición de operaciones para alcanzar un objetivo), aunque con rendimiento bajo.
+- Formato de respuesta estructurado y extraíble mediante el bloque answer o `\boxed{}`.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso más allá de la cadena de pensamiento interna.
+- Capacidades multilingües no documentadas; los datos de entrenamiento y evaluación son en inglés.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- **Investigacion reproducible sobre RLVR**: el checkpoint sirve como punto de comparacion con intervalo de confianza pareado frente a `reasoning-rlvr-rft`. Se usaria para replicar el efecto de GRPO con recompensa binaria en un modelo de 1,7 B sin coste elevado (3,13 GPU-horas en H100).
-- **Experimentos de destilacion de razonamiento**: al generar trazas largas con etiquetas separadas de pensamiento y respuesta, se puede usar como generador de datos sinteticos de CoT para destilar en modelos mas pequenos, filtrando por correccion con `math-verify`.
-- **Banco de pruebas de parsers y extractores de respuesta**: el modelo produce de forma fiable el bloque `<answer>`, lo que permite validar pipelines de extraccion y normalizacion matematica en entornos de evaluacion.
-- **Evaluacion de tecnicas de mitigacion de bucles en generacion**: dado que el RL convierte el modelo en una politica que termina, sirve como caso de estudio controlado para medir truncamiento y bucles en decodificacion greedy.
-- **Tutoria matematica offline en ingles**: con 1,72 B de parametros y pesos bf16, puede desplegarse en una GPU consumer para dar explicaciones paso a paso de problemas de aritmetica y algebra de nivel escolar, siempre con validacion posterior de la respuesta.
-- **Prototipado de sistemas de verificacion de respuestas**: combinado con un verificador simbolico, el modelo genera candidatos y el verificador decide; util para estudiar la relacion entre tasa de finalizacion y precision real.
-- **Docencia y formacion en RL para LLMs**: el repositorio incluye scripts (`phase4_preflight.py`, `rlvr-grpo`, `rlvr-eval`) y configuraciones YAML que permiten recorrer el ciclo completo en un clon del entorno, usando este checkpoint como referencia de "despues".
+- Investigación en RLVR: el checkpoint sirve como referencia reproducible para comparar GRPO frente a fine-tune supervisado en un modelo de 1,7B, con intervalos de confianza bootstrap ya calculados por el autor.
+- Reproducción de experimentos: el repositorio del estudio (github.com/rrtchaganti/reasoning-rlvr) incluye scripts de datos, evaluación y prompts, lo que permite repetir el pipeline con la misma semilla y configuración.
+- Evaluación de robustez numérica: el conjunto gsm8k_perturbed, con números y nombres remuestreados y solución recalculada sin intervención de un LLM, permite medir si la mejora se debe a comprensión o a memorización.
+- Estudio de modos de fallo en razonamiento: las tasas de truncamiento y de fallo de extracción documentadas por plantilla facilitan analizar bucles y terminación prematura en modelos pequeños.
+- Generación de soluciones matemáticas con formato verificable: útil en entornos de investigación donde se necesite una respuesta extraíble automáticamente mediante el bloque answer o `\boxed{}` para su corrección programática.
+- Base para experimentos de destilación o comparación de plantillas: el autor compara tres plantillas (think_tag, few_shot_cot y zero_shot) sobre los mismos problemas, lo que permite estudiar el efecto del formato de prompt en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card, decodificacion greedy con vLLM *batch-invariant* e intervalos bootstrap del 95 % sobre problemas:
+Precisión (%) con decodificación greedy, vLLM con batch invariante e intervalos de confianza bootstrap del 95 % sobre problemas:
 
-| Plantilla | gsm8k | gsm8k_perturbed | math500 | countdown | aime24 | trunc % | extract-fail % |
-|---|---|---|---|---|---|---|---|
-| think_tag | 82,3 [80,2; 84,2] | 73,9 [70,7; 77,0] | 63,4 [59,4; 67,6] | 14,0 [11,0; 17,0] | 3,3 [0,0; 10,0] | 72,6 | 72,4 |
-| few_shot_cot | 79,3 [77,2; 81,6] | 71,4 [68,3; 74,5] | 57,4 [53,2; 61,6] | - | 0,0 [0,0; 0,0] | 50,0 | 5,6 |
-| zero_shot | 84,3 [82,4; 86,3] | 74,7 [71,7; 77,7] | 64,4 [60,4; 68,6] | - | 6,7 [0,0; 16,7] | 65,0 | 7,4 |
-
-Las columnas `trunc %` y `extract-fail %` recogen el valor maximo sobre los conjuntos de cada fila; Countdown bajo la plantilla think-tag domina ambos.
-
-Comparacion pareada sobre los mismos problemas contra el checkpoint de partida (`rft`):
-
-| Evaluacion | Pares | rft | grpo | grpo - rft [IC pareado] | solo rft / solo grpo |
+| Plantilla | GSM8K | GSM8K perturbado | MATH-500 | Countdown | AIME 2024 |
 |---|---|---|---|---|---|
-| gsm8k | 1319 | 78,2 [76,0; 80,3] | 82,3 [80,1; 84,3] | 4,1 [2,0; 6,1] | 66 / 120 |
-| gsm8k_perturbed | 830 | 69,0 [65,8; 72,2] | 73,9 [70,8; 76,7] | 4,8 [1,9; 7,6] | 46 / 86 |
-| math500 | 500 | 56,4 [52,0; 60,4] | 63,4 [59,0; 67,4] | 7,0 [2,8; 11,0] | 39 / 74 |
-| countdown | 500 | 7,0 [4,8; 9,4] | 14,0 [11,2; 17,2] | 7,0 [3,6; 10,4] | 22 / 57 |
-| aime24 | 30 | 0,0 [0,0; 0,0] | 3,3 [0,0; 10,0] | 3,3 [0,0; 10,0] | 0 / 1 |
+| think_tag | 82,3 [80,2; 84,2] | 73,9 [70,7; 77,0] | 63,4 [59,4; 67,6] | 14,0 [11,0; 17,0] | 3,3 [0,0; 10,0] |
+| few_shot_cot | 79,3 [77,2; 81,6] | 71,4 [68,3; 74,5] | 57,4 [53,2; 61,6] | - | 0,0 [0,0; 0,0] |
+| zero_shot | 84,3 [82,4; 86,3] | 74,7 [71,7; 77,7] | 64,4 [60,4; 68,6] | - | 6,7 [0,0; 16,7] |
 
-MATH-500 por nivel, grpo - rft:
+Comparación pareada frente al checkpoint de partida (rft), ambos con plantilla think_tag y contexto de 4.096 tokens:
 
-| Nivel | n | rft | grpo | Diferencia [IC pareado] |
+| Evaluación | Pares | RFT | GRPO | Diferencia [IC pareado] | Solo RFT / solo GRPO |
+|---|---|---|---|---|---|
+| GSM8K | 1319 | 78,2 [76,0; 80,3] | 82,3 [80,1; 84,3] | 4,1 [2,0; 6,1] | 66 / 120 |
+| GSM8K perturbado | 830 | 69,0 [65,8; 72,2] | 73,9 [70,8; 76,7] | 4,8 [1,9; 7,6] | 46 / 86 |
+| MATH-500 | 500 | 56,4 [52,0; 60,4] | 63,4 [59,0; 67,4] | 7,0 [2,8; 11,0] | 39 / 74 |
+| Countdown | 500 | 7,0 [4,8; 9,4] | 14,0 [11,2; 17,2] | 7,0 [3,6; 10,4] | 22 / 57 |
+| AIME 2024 | 30 | 0,0 [0,0; 0,0] | 3,3 [0,0; 10,0] | 3,3 [0,0; 10,0] | 0 / 1 |
+
+MATH-500 por nivel de dificultad (GRPO menos RFT):
+
+| Nivel | n | RFT | GRPO | Diferencia [IC pareado] |
 |---|---|---|---|---|
 | 1 | 43 | 81,4 [69,8; 90,7] | 93,0 [83,7; 100,0] | 11,6 [0,0; 23,3] |
 | 2 | 90 | 75,6 [66,7; 84,4] | 82,2 [73,3; 90,0] | 6,7 [-2,2; 14,5] |
@@ -85,48 +82,47 @@ MATH-500 por nivel, grpo - rft:
 | 4 | 128 | 60,2 [51,6; 68,8] | 60,2 [51,6; 68,8] | 0,0 [-8,6; 9,4] |
 | 5 | 134 | 29,9 [22,4; 38,1] | 37,3 [29,1; 45,5] | 7,5 [-0,7; 15,7] |
 
+Tasas de truncamiento y de fallo de extracción (% de finalizaciones de cada conjunto):
+
+| Plantilla | GSM8K | GSM8K perturbado | MATH-500 | Countdown | AIME 2024 |
+|---|---|---|---|---|---|
+| think_tag | 4,6 / 0,0 | 6,3 / 0,0 | 20,8 / 15,8 | 72,6 / 72,4 | 56,7 / 0,0 |
+| few_shot_cot | 18,0 / 0,0 | 19,6 / 0,0 | 22,2 / 5,6 | - | 50,0 / 3,3 |
+| zero_shot | 16,0 / 0,0 | 15,3 / 0,0 | 65,0 / 7,4 | - | 50,0 / 0,0 |
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 3,5 GB solo de pesos; con cache KV y overhead de runtime, entre 4 y 6 GB para contextos cortos (estimacion a partir del numero de parametros, no medida publicada).
-- VRAM estimada con cuantizacion de 8 bits: alrededor de 2 GB de pesos; con 4 bits, alrededor de 1 GB (estimaciones, no hay cuantizaciones publicadas en el repo).
-- GPU recomendadas: H100 80GB (la usada en entrenamiento, con pico de 70,35 GB por el estado del optimizador y el motor vLLM colocalizado), A100 40/80GB para entrenamiento o evaluacion a gran escala.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en bf16 (RTX 3060 Ti 8GB en adelante, RTX 4060 Ti 16GB, RTX 4090 24GB con margen amplio); en 4 bits cabria en 4 GB.
-- Opciones de despliegue: vLLM (usado en la evaluacion con modo *batch-invariant*), TRL `GRPOTrainer` con vLLM colocalizado para reentrenamiento. Al ser arquitectura Qwen3, es compatible con llama.cpp y Ollama previa conversion a GGUF, pero no se publica GGUF en el repo. TGI no esta documentado en la informacion disponible.
-- Latencia y throughput: no disponibles. El unico dato de computo es el entrenamiento: 3,13 GPU-horas en H100 80GB HBM3 para 200 pasos con 256 completions por paso y tope de 1536 tokens.
-- Almacenamiento: el repo ocupa 34,4 GB; los pesos en bf16 son aproximadamente 3,4 GB, por lo que el resto corresponde a artefactos de entrenamiento y estados intermedios.
+- VRAM estimada para inferencia en bf16: en torno a 3,5 GB solo para pesos (1,72B parámetros a 2 bytes), más overhead de activaciones y caché KV; con contexto de 4.096 tokens el consumo total se sitúa típicamente entre 5 y 8 GB según el backend.
+- GPU recomendadas para entrenamiento o evaluación a gran escala: NVIDIA H100 80GB HBM3 (el autor usó una sola unidad con un pico de 70,35 GB durante el entrenamiento GRPO).
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070, RTX 4080, RTX 4090) usando cuantización o bf16 con contexto moderado.
+- Opciones de despliegue: vLLM (usado por el autor para evaluación con batch invariante), llama.cpp y Ollama para cuantizaciones GGUF (no publicadas en el repo, requerirían conversión), TGI como alternativa.
+- Latencia y throughput: no disponibles de forma sistemática; el autor reporta 3,13 horas de GPU para 200 pasos de entrenamiento con 256 finalizaciones por paso en H100, lo que da una referencia aproximada del coste de generación, pero no se publican métricas de inferencia en producción.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos no estan en la informacion proporcionada; la comparacion se limita a lo que consta y se marca explicitamente lo desconocido.
+| Modelo | Parámetros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| reasoning-rlvr-grpo (este) | 1,72B | 4.096 en evaluación | 82,3 | 63,4 | Apache 2.0 | Hugging Face, 12 descargas |
+| reasoning-rlvr-rft (checkpoint de partida) | 1,72B | 4.096 en evaluación | 78,2 | 56,4 | Apache 2.0 | Hugging Face |
+| Qwen3 base de 1,7B | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Benchmarks |
-|---|---|---|---|---|---|
-| reasoning-rlvr-grpo (este) | 1,72 B | no disponible | Apache 2.0 | GRPO + recompensa verificable binaria sobre base Qwen3 | GSM8K 82,3; MATH-500 63,4; AIME24 3,3 (plantilla think-tag) |
-| Raviteja546/reasoning-rlvr-rft (modelo base) | no disponible en la ficha (mismo linaje, ~1,7 B) | no disponible | no disponible | SFT sobre trazas de razonamiento | GSM8K 78,2; MATH-500 56,4; AIME24 0,0 (pareado) |
-| Qwen3-1.7B (familia de origen) | ~1,7 B | no disponible en la informacion proporcionada | Apache 2.0 | Modelo base generalista con modo thinking | no disponible |
-| DeepSeek-R1-Distill-Qwen-1.5B | no disponible en la informacion proporcionada | no disponible | no disponible | Destilacion de trazas R1 sobre Qwen2.5 | no disponible |
-
-La comparacion relevante y con datos es la del par `rft` frente a `grpo`: mismo numero de parametros, mismos prompts de evaluacion y ganancias pareadas de +4,1 puntos en GSM8K, +7,0 en MATH-500 y +7,0 en Countdown, todas con intervalos que excluyen el cero.
+No se dispone de datos de benchmarks de los modelos base Qwen3 en la información proporcionada, por lo que la comparación con alternativas comerciales o de otros autores queda limitada al par RFT/GRPO del propio estudio.
 
 ## Limitaciones y advertencias
 
-- **La mejora es fundamentalmente de terminacion.** La propia model card lo indica: entre los problemas en que ambos checkpoints terminan, la diferencia de precision pareada cae dentro de su intervalo de confianza. Es decir, el RL ensena al modelo a cerrar la respuesta, no necesariamente a razonar mejor.
-- **Truncamiento muy alto con la plantilla entrenada.** El 72,6 % de truncamiento y el 72,4 % de fallo de extraccion bajo `think_tag` (dominados por Countdown) implican que, en la practica, la mayoria de las respuestas no se pueden puntuar sin un postprocesado cuidadoso.
-- **Paradoja de plantillas**: `zero_shot` obtiene numeros iguales o mejores que `think_tag` en GSM8K (84,3 frente a 82,3) y MATH-500 (64,4 frente a 63,4), con mucho menos truncamiento (65,0 frente a 72,6) y menos fallo de extraccion (7,4 frente a 72,4). El formato entrenado no es la mejor opcion de inferencia segun los propios datos.
-- **Rendimiento muy bajo en problemas dificiles**: AIME24 queda en 3,3 % con 30 problemas (un unico acierto), y MATH-500 nivel 5 en 37,3 %. No es un modelo adecuado para matematicas de competicion.
-- **Riesgo de alucinacion**: no se ha medido en la informacion disponible; el modelo esta entrenado solo con recompensa de correccion matematica, sin penalizacion por afirmaciones no verificadas ni por estilo.
-- **Idioma**: los datasets son en ingles y no se documentan capacidades multilingues. No se recomienda su uso en castellano sin evaluacion previa.
-- **Contaminacion de datos no resuelta**: se eliminaron tres problemas de MATH-500 y ninguno de GSM8K del conjunto de SFT, pero la contaminacion del preentrenamiento del modelo base se mide en el informe de Fase 1 del repositorio y este checkpoint no la corrige.
-- **Volumen de entrenamiento limitado**: 200 pasos, 2735 prompts y un 30 % de grupos con varianza cero de recompensa; el margen de mejora adicional con mas pasos o mejor muestreo no esta explorado en la informacion disponible.
-- **Artefacto de investigacion**: 7 descargas, 0 likes, sin pipeline declarado y sin garantias de mantenimiento. La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece soporte ni evaluaciones de seguridad.
-- **Consumo de almacenamiento**: el repo de 34,4 GB incluye artefactos de entrenamiento; conviene descargar solo los safetensors necesarios para inferencia.
+- La mejora sobre el checkpoint de partida es fundamentalmente una ganancia de terminación: entre los problemas que ambos checkpoints terminan, la diferencia de precisión pareada queda dentro de su intervalo de confianza.
+- Entrenado con un tope de finalización de 1.536 tokens y evaluado a 4.096; las finalizaciones que no caben en la ventana se truncan (4,6 % en GSM8K, 20,8 % en MATH-500, 72,6 % en Countdown, 56,7 % en AIME 2024 con la plantilla think_tag).
+- Las respuestas se corrigen con math-verify sobre el bloque answer, con respaldo en el último `\boxed{}`, una frase final o el último número en conjuntos numéricos; lo que ninguna regla extrae se puntúa como incorrecto.
+- El 30 % de los grupos presentaron varianza cero durante el entrenamiento, lo que reduce la señal efectiva de GRPO en esos pasos.
+- El rendimiento en tareas fuera del dominio matemático (Countdown, AIME 2024) es bajo y los intervalos de confianza son amplios, especialmente con 30 problemas en AIME.
+- No se documentan sesgos conocidos, pero al estar entrenado solo con GSM8K y MATH en inglés, el comportamiento en otros idiomas y dominios no está caracterizado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo es un artefacto de investigación sin evaluación de seguridad ni de alineación más allá del formato matemático; no se recomienda su despliegue en producción sin validación adicional.
+- Solo se publican pesos safetensors; no hay cuantizaciones GGUF oficiales en el repositorio, por lo que el despliegue en llama.cpp u Ollama requiere conversión propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Raviteja546/reasoning-rlvr-grpo
-- Modelo base (fase RFT): https://huggingface.co/Raviteja546/reasoning-rlvr-rft
-- Repositorio del estudio: https://github.com/rrtchaganti/reasoning-rlvr (rama `phase-4-grpo`, commit `a8b9f6947facfc2f9a627252e438ca5c4bb2da06`)
-- Plantillas de prompt de evaluacion: `src/rlvr/eval/prompts.py` dentro del repositorio
+- Checkpoint de partida (RFT): https://huggingface.co/Raviteja546/reasoning-rlvr-rft
+- Repositorio del estudio: https://github.com/rrtchaganti/reasoning-rlvr
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset MATH (Hendrycks): https://huggingface.co/datasets/EleutherAI/hendrycks_math
-- No se han encontrado en la busqueda web articulos, papers ni demos adicionales relacionados con este modelo; los resultados devueltos trataban sobre corrientes oceanicas y no son pertinentes.
+- Dataset Hendrycks MATH: https://huggingface.co/datasets/EleutherAI/hendrycks_math

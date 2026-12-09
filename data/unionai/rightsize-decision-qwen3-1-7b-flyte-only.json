@@ -1,0 +1,125 @@
+{
+  "schema": 2,
+  "id": "unionai/rightsize-decision-qwen3-1.7b-flyte-only",
+  "slug": "unionai-rightsize-decision-qwen3-1-7b-flyte-only",
+  "author": "unionai",
+  "url": "https://huggingface.co/unionai/rightsize-decision-qwen3-1.7b-flyte-only",
+  "created_at": "2026-12-09T15:30:17.000Z",
+  "updated_at": "2026-12-09T15:30:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "kubernetes",
+    "resource-allocation",
+    "lora",
+    "pointer-network",
+    "rightsize-bench",
+    "text-classification",
+    "en",
+    "dataset:unionai/rightsize-bench",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:adapter:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 247161456,
+  "storage_human": "247 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, jev-pointer-flyte",
+      "value": 17.07
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, jev-pointer-flyte",
+      "value": 43.6
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, jev-pointer-flyte",
+      "value": 53.46
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, jev-pointer-flyte",
+      "value": 63.69
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, jev-pointer-flyte-argmax",
+      "value": 33.63
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, jev-pointer-flyte-argmax",
+      "value": 63.82
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, jev-pointer-flyte-argmax",
+      "value": 72.59
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, jev-pointer-flyte-argmax",
+      "value": 90.18
+    }
+  ],
+  "sources": [
+    {
+      "title": "UNIONAI",
+      "url": "https://www.unionai.ai/",
+      "snippet": "UnionAI is a company focused on physical AI infrastructure. Guided by the vision of “becoming a global leader in physical AI …Read more"
+    },
+    {
+      "title": "Union AI — Site officiel en France 2026",
+      "url": "https://unionai-fr.com/",
+      "snippet": "Plateforme numérique en France avec technologies AI pour l’analyse de données, outils liés au crypto et fonctions de traitement des …Read more"
+    },
+    {
+      "title": "Union AI - Investissement intelligent avec l'IA en France",
+      "url": "https://unionai-fr.org/",
+      "snippet": "Plateforme Union AI Qu'est-ce qui rend Union AI unique ? C'est votre chance d'investir plus intelligemment en France. Notre …Read more"
+    },
+    {
+      "title": "union ai | AI Trading Platform | Official Website",
+      "url": "https://unionai-software.com/",
+      "snippet": "union ai delivers AI-enhanced automation for institutional trading desks, delivering bot workflows, precise execution controls, and risk …Read more"
+    }
+  ]
+}

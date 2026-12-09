@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "abdulloh006/distilbert-v2-fair-toxicity",
+  "slug": "abdulloh006-distilbert-v2-fair-toxicity",
+  "author": "abdulloh006",
+  "url": "https://huggingface.co/abdulloh006/distilbert-v2-fair-toxicity",
+  "created_at": "2026-12-09T17:14:14.000Z",
+  "updated_at": "2026-12-09T17:14:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "toxicity",
+    "distillation",
+    "fairness",
+    "text-classification",
+    "en",
+    "dataset:google/civil_comments",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66954241,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267829484,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

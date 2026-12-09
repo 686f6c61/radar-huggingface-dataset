@@ -2,84 +2,82 @@
 
 ## Resumen
 
-StarVLA QwenDiscreteDiffusion Telearms V5 Random 1500 es un checkpoint intermedio de un modelo de política robótica (vision-language-action, VLA) desarrollado por el usuario helen9975 sobre el framework StarVLA. Se trata de un fine-tune completo de Qwen2.5-VL-3B-Instruct, incluyendo el codificador visual, entrenado para control bimanual de un robot YAM simulado a partir de demostraciones teleoperadas. El modelo combina un backbone VLM de 3.000 millones de parámetros con una cabeza de acción de tipo Discrete Diffusion que predice acciones articulares en chunks de 30 pasos.
+StarVLA QwenDiscreteDiffusion TeleArms v5 Random 1500 es un modelo de política robótica (vision-language-action, VLA) construido sobre el backbone Qwen2.5-VL-3B-Instruct mediante un fine-tune completo, incluido el codificador visual. Lo desarrolla el usuario helen9975 dentro del ecosistema StarVLA y está entrenado sobre el conjunto de datos mliu48/telearms-yam-cube-v5-exp-random-1500, compuesto por 15.000 demostraciones bimanuales simuladas del robot YAM en 10 tareas distintas.
 
-El checkpoint corresponde al paso 245.000 de un entrenamiento planificado de 320.000 pasos, por lo que es un artefacto intermedio y no un modelo final. El entrenamiento se realizó sobre el dataset `mliu48/telearms-yam-cube-v5-exp-random-1500`, con 15.000 demostraciones simuladas (10 tareas × 1.500 episodios), 14.340.545 frames a 30 Hz y tres cámaras de 224×224 (frontal, muñeca izquierda y muñeca derecha). Es relevante ahora porque forma parte de una comparativa controlada de cinco cabezas de acción de StarVLA entrenadas con el mismo backbone y el mismo presupuesto de muestras (15,36 millones), lo que permite aislar el efecto de la cabeza de acción en el rendimiento.
+El modelo resuelve el problema de mapear observaciones visuales y proprioceptivas a acciones motoras de 14 dimensiones (6 articulaciones más pinza por brazo), generando chunks de 30 pasos. Es relevante en el contexto de la investigación en manipulación bimanual simulada, ya que forma parte de una comparativa controlada de cinco cabezas de acción StarVLA entrenadas con el mismo backbone y el mismo presupuesto de muestras (15,36 millones), lo que permite aislar el efecto del diseño de la cabeza de acción.
 
-La ficha se basa exclusivamente en la model card pública del autor. No se han publicado resultados de evaluación, benchmarks ni detalles de licencia, y el modelo no ha sido evaluado aún en simulación según la propia documentación.
+La arquitectura combina el VLM Qwen2.5-VL-3B con una cabeza de difusión discreta para acciones, sobre tres cámaras de 224x224. El checkpoint final corresponde al paso 320.000 y, según la model card, todavía no ha sido evaluado en simulación, por lo que no existen métricas de éxito publicadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLA: backbone Qwen2.5-VL-3B-Instruct (transformer multimodal) + cabeza de acción Discrete Diffusion (QwenDiscreteDiffusion) |
-| Parámetros totales | 3B en el backbone (parámetros de la cabeza de acción no disponibles) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | VLM Qwen2.5-VL-3B-Instruct con cabeza de accion QwenDiscreteDiffusion (StarVLA) |
+| Parametros totales | 3B en el backbone (parametros de la cabeza de accion: no disponible) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en `pytorch_model.pt`, sin GGUF ni safetensors) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo esta orientado a control robotico, no a texto) |
 | Licencia | no disponible |
-| Formato de pesos | `pytorch_model.pt` (state dict de StarVLA); configuración en `config.yaml` y `config.full.yaml` |
+| Formato de pesos | pytorch_model.pt (state dict de StarVLA) + config.yaml / config.full.yaml |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura StarVLA: un backbone vision-language Qwen2.5-VL-3B-Instruct sometido a fine-tune completo (incluido el codificador visual) y una cabeza de acción de tipo Discrete Diffusion que genera acciones. La entrada combina tres cámaras RGB de 224×224 (frontal, muñeca izquierda, muñeca derecha) con un estado propioceptivo de 14 dimensiones. La salida son acciones articulares absolutas de 14 dimensiones (6 articulaciones por brazo más pinza), emitidas en chunks de 30 pasos y normalizadas con cuantil q99. El fichero `dataset_statistics.json` contiene las estadísticas necesarias para desnormalizar las acciones predichas.
+El modelo parte de Qwen2.5-VL-3B-Instruct como backbone vision-language, con fine-tune completo incluyendo el codificador visual. Sobre el backbone se acopla una cabeza de acción de tipo difusión discreta (QwenDiscreteDiffusion) que produce acciones articulares absolutas de 14 dimensiones (6 articulaciones más pinza por brazo), en chunks de 30 pasos, con normalización por cuantil q99. La entrada incluye estado proprioceptivo de 14 dimensiones además de las tres cámaras (frontal, muñeca izquierda, muñeca derecha) a 224x224.
 
-El entrenamiento se ejecutó con 8 GPUs H100, ZeRO-2, batch de 6 por GPU (global 48) y 320.000 pasos planificados, equivalentes a 15,36 millones de muestras. Este checkpoint ha visto 11,76 millones de muestras (paso 245.000). Se usó una tasa de aprendizaje de 1e-5 para el VLM y 1e-4 para la cabeza de acción, con 1.000 pasos de warmup, decaimiento coseno hasta 5e-7 y AdamW con betas (0,9, 0,95). La pérdida de acción (`action_dit_loss`) en el paso 245.700 era de 0,1646. El dataset contiene 15.000 demostraciones simuladas de 10 tareas con 1.500 episodios cada una, sin domain randomization. El código corresponde a starVLA `starVLA_dev` en el commit `13d8ad4`, con una configuración local de datos `examples/TelearmsYAM` (cámaras front/left/right, mezcla `telearms_v5_random_1500`, tipo de robot `telearms_yam_sim`).
+El entrenamiento usó 15.000 demostraciones bimanuales simuladas del robot YAM (10 tareas x 1.500 episodios), con 14.340.545 frames a 30 Hz y sin domain randomization. Se ejecutó en 8 GPU H100 con ZeRO-2, batch de 6 por GPU (global 48), durante 320.000 pasos, lo que equivale a 15,36 millones de muestras. Se empleó un learning rate de 1e-5 para el VLM y 1e-4 para la cabeza de acción, con 1.000 pasos de warmup, decaimiento coseno hasta 5e-7 y optimizador AdamW (0.9, 0.95). La pérdida de acción (action_dit_loss) en el paso final fue de 0,1619. El archivo dataset_statistics.json contiene las estadísticas necesarias para desnormalizar las acciones predichas.
 
 ## Capacidades
 
-- Control robótico bimanual: genera acciones articulares de 14 dimensiones para un robot YAM simulado con dos brazos y pinzas.
-- Percepción visual multi-cámara: procesa simultáneamente tres vistas RGB de 224×224 (frontal y ambas muñecas).
-- Condicionamiento en estado propioceptivo: integra un vector de estado de 14 dimensiones como entrada.
-- Predicción en chunks: emite secuencias de 30 pasos de acción por inferencia.
-- Comprensión visual y de lenguaje heredada del backbone Qwen2.5-VL-3B-Instruct (capacidades VLM del modelo base, no validadas específicamente en este fine-tune).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modos de razonamiento explícito en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de acciones motoras bimanuales de 14 dimensiones para el robot YAM simulado, en chunks de 30 pasos.
+- Percepción visual multi-cámara: procesa simultáneamente vistas frontal y de ambas muñecas a 224x224.
+- Integración de estado proprioceptivo de 14 dimensiones como entrada adicional.
+- Control de tareas de manipulación bimanual sobre cubos (según el nombre del dataset, telearms-yam-cube-v5).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes de software.
+- Capacidades multilingües: no disponibles ni relevantes para el uso previsto.
+- No se documentan modos especiales como thinking, visión general o audio más allá del pipeline robótico.
 
 ## Casos de uso
 
-- Manipulación bimanual simulada: el modelo puede ejecutar tareas de pick-and-place con dos brazos en el simulador YAM, aprovechando las tres cámaras y el estado propioceptivo de 14 dimensiones para coordinar ambas pinzas.
-- Investigación en cabezas de acción VLA: al compartir backbone y presupuesto de muestras con las variantes pi0.5 y MolmoAct2, sirve para comparar el efecto de la cabeza Discrete Diffusion frente a otras alternativas en igualdad de condiciones.
-- Generación de datos sintéticos de trayectorias: las predicciones en chunks de 30 pasos a 30 Hz pueden usarse para poblar buffers de entrenamiento o para imitación en entornos simulados.
-- Evaluación de fine-tuning completo de VLM: al entrenar también el codificador visual, es útil para estudiar cómo se adaptan las representaciones visuales de Qwen2.5-VL a dominios robóticos concretos.
-- Reproducción de experimentos: con el commit de código, la configuración de datos y las estadísticas de normalización publicadas, un equipo puede reproducir el pipeline de entrenamiento sobre el mismo dataset.
-- Estudio de checkpoints intermedios: al ser un artefacto a mitad de entrenamiento (paso 245.000 de 320.000), permite analizar la evolución de la pérdida y del comportamiento de la política durante el entrenamiento.
-- Base para transferencia a robot real: aunque no hay evidencia de sim-to-real en la documentación, el modelo puede servir como punto de partida para fine-tuning con datos reales del mismo formato de acciones.
+- Investigación en manipulación bimanual simulada: el modelo sirve como política de referencia para experimentos de pick-and-place con dos brazos en el entorno YAM, aprovechando las tres cámaras para la localización del objeto.
+- Comparativa de cabezas de acción: al compartir backbone y presupuesto de muestras con las variantes pi0.5 y MolmoAct2, permite aislar el efecto del diseño de la cabeza (difusión discreta frente a alternativas) en estudios controlados.
+- Replicación de experimentos StarVLA: sirve para reproducir el pipeline de entrenamiento con la configuración telearms_v5_random_1500 y el robot type telearms_yam_sim.
+- Evaluación de robustez sin domain randomization: al entrenarse sin aleatorización de dominio, es útil para medir la brecha sim-to-real y la sensibilidad a cambios de iluminación o textura.
+- Base para fine-tuning en tareas específicas: el checkpoint puede adaptarse a nuevas tareas de manipulación con pocos datos, reutilizando el backbone Qwen2.5-VL-3B ya ajustado.
+- Estudio de normalización de acciones: el uso de cuantil q99 y el archivo dataset_statistics.json facilitan analizar el impacto de la normalización en la estabilidad del control.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el modelo aún no ha sido evaluado en simulación. El único dato de rendimiento reportado es la pérdida de entrenamiento `action_dit_loss` de 0,1646 en el paso 245.700.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el modelo aún no ha sido evaluado en simulación ("Evaluation: not yet evaluated in simulation"), por lo que no existe tasa de éxito ni métrica de tarea que reportar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un backbone de 3B parámetros en precisión completa (fp16/bf16) requiere aproximadamente 6-7 GB solo para los pesos, a lo que hay que sumar la cabeza de acción, los buffers de activaciones y el procesamiento de tres cámaras; un despliegue en fp16 probablemente necesite del orden de 10-16 GB, aunque esta cifra no está confirmada por el autor.
-- GPU recomendadas: el entrenamiento se realizó con 8 × H100; para inferencia no se especifican requisitos.
-- Compatibilidad con GPU de consumo: no confirmada. Un modelo de 3B en fp16 podría caber en GPUs de consumo con 16 GB o más (por ejemplo, RTX 4080/4090), pero no hay validación publicada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. El formato de pesos (`pytorch_model.pt` como state dict de StarVLA) implica cargar el modelo mediante el código de StarVLA.
+- VRAM estimada para inferencia: el repo ocupa 33,6 GB e incluye el state dict completo de un modelo de 3B con fine-tune integral; en precisión completa (fp32) se requieren aproximadamente 12-13 GB solo para los pesos del backbone, más el estado del optimizador si se reanuda el entrenamiento. La cifra exacta de VRAM en inferencia no está disponible.
+- GPU recomendadas: el entrenamiento se realizó en 8 x H100; para inferencia de un modelo de 3B se puede usar una sola GPU de 24 GB o superior (A100, H100, RTX 4090).
+- Cabe en GPU de consumo: sí, en principio en RTX 4090 (24 GB) o RTX 3090 (24 GB) en fp16/bf16, aunque no se documenta una ruta de cuantización específica para esta cabeza de acción.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el formato es un state dict de StarVLA (pytorch_model.pt) que requiere el código de starVLA (rama starVLA_dev, commit 13d8ad4) y la configuración examples/TelearmsYAM.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Parámetros | Contexto | Cabeza de acción | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| StarVLA QwenDiscreteDiffusion Telearms V5 (este) | Qwen2.5-VL-3B-Instruct | 3B | no disponible | Discrete Diffusion | no disponible | checkpoint intermedio, sin evaluar |
-| StarVLA pi0.5 Random-1500 | no disponible en la información | no disponible | no disponible | pi0.5 | no disponible | mencionado como run comparable, sin enlace |
-| StarVLA MolmoAct2 Random-1500 | no disponible en la información | no disponible | no disponible | MolmoAct2 | no disponible | mencionado como run comparable, sin enlace |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| StarVLA QwenDiscreteDiffusion TeleArms v5 | 3B (backbone) + cabeza | no disponible | sin evaluar | no disponible | Hugging Face (25 descargas) |
+| StarVLA pi0.5 Random-1500 | mismo backbone y presupuesto | no disponible | no disponible en la informacion | no disponible | variante del mismo proyecto |
+| StarVLA MolmoAct2 Random-1500 | mismo backbone y presupuesto | no disponible | no disponible en la informacion | no disponible | variante del mismo proyecto |
 
-La model card menciona que este modelo es una de cinco cabezas de acción de StarVLA entrenadas con el mismo backbone y el mismo presupuesto de 15,36 millones de muestras que las variantes pi0.5 y MolmoAct2 Random-1500, pero no proporciona enlaces, métricas ni detalles adicionales de esas variantes. No se dispone de datos de rendimiento comparativo.
+Las tres variantes comparten backbone Qwen2.5-VL-3B-Instruct y 15,36 millones de muestras de entrenamiento, diferenciándose únicamente en la cabeza de acción, lo que constituye una comparativa controlada. No se dispone de datos de rendimiento para ninguna de ellas.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: corresponde al paso 245.000 de 320.000; el entrenamiento seguía en curso en el momento de la publicación y el modelo no es final.
-- Sin evaluación: no ha sido evaluado en simulación ni en robot real, por lo que no hay evidencia de su calidad de política.
-- Dominio restringido: entrenado exclusivamente con demostraciones simuladas del robot YAM en el dataset `telearms-yam-cube-v5-exp-random-1500`, sin domain randomization; la generalización a otras tareas, objetos o entornos no está demostrada.
-- Licencia no disponible: no se especifica licencia, lo que impide determinar si el uso comercial está permitido. Además, el modelo base Qwen2.5-VL-3B-Instruct tiene sus propias condiciones de licencia que deben revisarse.
-- Idiomas no especificados: no se documenta el soporte multilingüe del fine-tune.
-- Riesgo de alucinación: no evaluado en este contexto; al ser un modelo de acción, el riesgo relevante es la generación de trayectorias inválidas o inseguras, no documentado.
-- Formato de pesos propietario de StarVLA: requiere el código del framework y el commit `13d8ad4` para cargar el state dict, lo que limita la portabilidad frente a formatos estándar como safetensors o GGUF.
-- Desnormalización obligatoria: las acciones predichas requieren aplicar las estadísticas de `dataset_statistics.json`; omitir este paso produce acciones incorrectas.
-- Sesgos: no documentados.
+- El modelo no ha sido evaluado en simulación según la model card, por lo que se desconoce su tasa de éxito real en las tareas entrenadas.
+- Entrenado sin domain randomization: es probable que sea sensible a variaciones de iluminación, textura, posición de cámara o ruido visual no presentes en el dataset.
+- Uso restringido a un robot concreto (YAM bimanual simulado) y a un conjunto de 10 tareas de cubos; no es un modelo generalista de manipulación.
+- La licencia no está especificada, lo que impide confirmar si se permite uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
+- Riesgo de alucinación de acciones: como política generativa, puede producir trayectorias no físicamente plausibles fuera de la distribución de entrenamiento.
+- El checkpoint es un state dict de StarVLA, no un modelo autónomo: requiere el código y la configuración del proyecto para cargarse y ejecutarse.
+- No se documentan idiomas soportados ni capacidades de texto generales; el backbone VLM está reorientado a control motor.
+- El tamaño del repo (33,6 GB) y la ausencia de versiones cuantizadas dificultan su despliegue en entornos con recursos limitados.
 
 ## Enlaces
 

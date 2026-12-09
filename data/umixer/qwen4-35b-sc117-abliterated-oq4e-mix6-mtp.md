@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-SC117-abliterated-oq4e-mix6-mtp es una cuantizacion de 4/6 bits del modelo multimodal Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 35B parametros totales y 3B activos que procesa imagen y texto. Lo publica el usuario umixer en Hugging Face y deriva de un ensamblaje byte a byte de los packs oficiales de mlx-community (oQ4e-mtp y oQ6e-mtp), sobre el que se ha transplantado la direccion de rechazo eliminada (abliteration) del modelo SC117.
+Qwen4-35B-SC117-abliterated-oq4e-mix6-mtp es una cuantización de 4/6 bits del modelo multimodal Qwen4-35B-A3B (Qwen, 35B parámetros totales con 3B activos en arquitectura MoE) a la que se le ha aplicado una ablación de la dirección de rechazo ("abliterated") para eliminar las respuestas de negativa del modelo base. Lo desarrolla el usuario umixer, que combina el trabajo de cuantización de mlx-community con los vectores de ablación extraídos del GGUF de SC117, todo ello empaquetado para el runtime oMLX sobre Apple Silicon.
 
-La particularidad de esta ficha es doble: por un lado, es una build "abliterated", es decir, se ha suprimido la direccion de rechazo en el espacio residual para que el modelo no se niegue a responder; por otro, la cuantizacion es mixta (expertos enrutados a 4 bits, capas de borde y backbone a 6 bits, esqueleto a 8 bits) con un promedio efectivo de 6,065 bits por peso. El paquete ocupa 43,08 GB en disco y esta pensado para el runtime oMLX sobre Apple Silicon.
+El modelo resuelve el problema de ejecutar un VLM MoE de 35B en hardware de consumo Apple con un peso efectivo de 6,065 bits por peso (5,377 en el backbone de lenguaje), manteniendo visión, cabecera MTP para decodificación especulativa y un contexto declarado de 984k tokens. Es relevante porque demuestra una técnica de "requantización preservadora de rejilla" que permite trasplantar deltas de ablación sobre pesos ya cuantizados sin re-cuantizar desde cero, verificando la fidelidad byte a byte mediante SHA-256.
 
-El contexto declarado es de 984k tokens (heredado del modelo base) y el pipeline es image-text-to-text, por lo que conserva el codificador de vision. Es relevante para quien quiera ejecutar un MoE multimodal de gran contexto en un Mac de gama alta sin renunciar a la cuantizacion agresiva, aunque con las cautelas propias de un modelo modificado y de una libreria poco extendida.
+La ficha se basa exclusivamente en la model card y los metadatos de Hugging Face; no hay información pública sobre benchmarks, idiomas o datos de entrenamiento del modelo base más allá de lo citado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe), con MTP head y codificador de vision |
-| Parametros totales | 56.823.261.843 (segun safetensors); el autor lo describe como 35B MoE |
-| Parametros activos | 3B (aproximado, segun model card) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe) con cabecera MTP y encoder de visión |
+| Parametros totales | 56.823.261.843 (según safetensors); denominación comercial 35B |
+| Parametros activos | 3B (modelo base A3B) |
 | Longitud de contexto | 984k tokens (modelo base) |
-| Tipos de cuantizacion | Mixta: 4 bits/g64 en expertos enrutados (capas 6-33), 6 bits/g64 en bordes y backbone, 8 bits en esqueleto, 6 bits/g32 en tabla n-gram; promedio 6,065 bits/peso |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | oQ4e (expertos intermedios 4 bits/g64), oQ6e (bordes y backbone 6 bits/g64), esqueleto 8 bits, n-gram 6 bits/g32; media efectiva 6,065 bits/peso (5,377 en backbone de lenguaje) |
+| Idiomas soportados | no disponible (la model card solo menciona salida opcional en chino tradicional mediante `generation_config-zh.json`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (10 shards, 3.260 claves), libreria mlx |
+| Formato de pesos | safetensors (10 shards, 3.260 claves), librería mlx; requiere Trust Remote Code |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con atencion y capas GDN (probablemente gated delta network o similar), un cabezal MTP (multi-token prediction) y un codificador de vision para entrada image-text-to-text. Esta build concreta no reentrena nada: es una recombinacion a nivel de byte de dos packs de cuantizacion de mlx-community (oQ4e-mtp para los expertos intermedios y oQ6e-mtp para bordes, backbone, esqueleto, tabla n-gram y cabezal MTP), verificada con SHA-256 en las 3.260 claves.
+El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con aproximadamente 35B parámetros totales y 3B activos, equipado con encoder de visión (pipeline image-text-to-text) y una cabecera MTP (multi-token prediction) para decodificación especulativa. Esta variante no entrena nada: es una recombinación a nivel de byte de dos packs de cuantización de mlx-community (oQ4e-mtp para expertos intermedios de las capas 6–33 y oQ6e-mtp para bordes, backbone, esqueleto de 8 bits, n-gram y cabecera MTP), con las 3.260 claves verificadas por SHA-256.
 
-Sobre esa base se aplica la abliteration: se extraen 78 tensores quirurgicos (26 capas, L8-L33, correspondientes a down de expertos fusionados, down de experto compartido y salida de GDN/atencion) del modelo SC117 como vectores rank-2 P3-LoRA en F16 (156 tensores, espectro rank-2 limpio con s3 ≈ 1e-8) y se transplantan mediante recuantizacion que preserva la rejilla: las escalas y sesgos originales se congelan y solo se reseleccionan los codigos como `clip(round((w−b)/s), 0, n_bins)`. Las 156 claves de escala/sesgo quedan identicas byte a byte al origen y las 3.026 claves no quirurgicas identicas al build mix6. No hay RLHF ni DPO documentado en esta build; el entrenamiento original del modelo base no se detalla en la informacion disponible.
+La innovación técnica es el trasplante de ablación mediante "requantización preservadora de rejilla": se extrajo el delta de ablación de SC117 como vectores rank-2 P3-LoRA en F16 (156 tensores correspondientes a 78 proyecciones de escritura en el residual stream: 26 capas × down de expertos fusionados, down de experto compartido y salida GDN/atención), y se re-seleccionaron los códigos cuantizados como `clip(round((w−b)/s), 0, n_bins)` manteniendo escalas y sesgos congelados. Las 156 claves de escala/sesgo quedaron idénticas byte a byte al origen y las 3.026 claves no quirúrgicas idénticas al build mix6. La calidad post-cirugía reporta coseno de 0,9943–0,9944 en expertos fusionados de 4 bits y ≥ 0,99992 en las familias de 8 bits. No se dispone de información sobre el dataset de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: acepta imagen y texto y produce texto, segun el pipeline image-text-to-text.
-- Procesamiento de imagenes: conserva el codificador de vision del modelo base.
-- Contexto largo: ventana declarada de 984k tokens, adecuada para documentos extensos o conversaciones muy largas.
-- Prediccion multi-token (MTP head): el cabezal MTP puede acelerar la decodificacion especulativa.
-- Comportamiento sin rechazo: la abliteration elimina la direccion de rechazo (probado con sonda narrativa), manteniendo precision factica y registro directo segun el autor.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible; la model card no menciona etiquetas think.
+- Generación de texto y razonamiento en un modelo MoE de gran tamaño con solo 3B parámetros activos por token.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), incluyendo el encoder de visión del modelo base.
+- Decodificación especulativa mediante cabecera MTP sincronizada con la actualización oficial de Qwen del 2026-12-07.
+- Contexto largo de hasta 984k tokens según el modelo base.
+- Comportamiento "abliterated": se elimina la dirección de rechazo, de modo que las sondas narrativas entran directamente en la historia sin respuestas de negativa, manteniendo (según el autor) precisión factual y registro directo.
+- Soporte opcional de salida en chino tradicional mediante una lista de 27.663 tokens suprimidos en `generation_config-zh.json`.
+- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Analisis de documentos largos con imagenes: gracias a los 984k tokens de contexto, se puede cargar un informe escaneado completo junto con su transcripcion y pedir resumenes o extraccion de datos sin trocear.
-- Asistente local en Apple Silicon: con 23,74 GB residentes usando SSD N-gram Offload en un M5 Max de 128 GB, encaja en un flujo de trabajo de escritorio para prototipado y uso personal sin GPU dedicada.
-- Investigacion sobre alineacion y rechazo: al estar abliterated, sirve para estudiar como se comporta un MoE multimodal cuando se suprime la direccion de rechazo, comparandolo con el modelo base.
-- Generacion de descripciones de imagenes a escala: el pipeline image-text-to-text permite etiquetar o describir lotes de imagenes en local.
-- Evaluacion de cuantizacion mixta: util para medir la perdida de calidad de una build 4/6 bits frente al modelo original en tareas de vision y lenguaje.
-- Prototipos de agentes multimodales: el contexto largo y la entrada de imagen permiten mantener estado de una tarea con muchos pasos y capturas intermedias.
-- Fine-tuning o experimentacion sobre MLX: al ser safetensors y libreria mlx, se puede inspeccionar y modificar con las herramientas del ecosistema oMLX.
+- Inferencia local en Apple Silicon de un VLM de 35B: con 23,74 GB residentes observados (SSD N-gram Offload) en un M5 Max de 128 GB, permite ejecutar un modelo multimodal grande en un portátil de gama alta sin GPU dedicada.
+- Análisis de documentos con imágenes y texto largo: el contexto de 984k tokens y el encoder de visión permiten procesar informes, capturas o páginas escaneadas junto con instrucciones extensas en una sola pasada.
+- Generación creativa sin fricción: la ablación elimina las negativas de rechazo, lo que resulta adecuado para escritura de ficción, narrativa o guiones donde el modelo base tendería a rechazar contenido sensible.
+- Prototipado de asistentes conversacionales multi-turno: el contexto largo y la decodificación MTP (149 tok/s en carga en frío según el autor) permiten conversaciones extensas con baja latencia en hardware de consumo.
+- Investigación sobre alineación y seguridad: sirve como caso de estudio reproducible de ablación de dirección de rechazo sobre pesos cuantizados, con verificación SHA-256 de fidelidad byte a byte.
+- Despliegue de demostraciones locales de VLM: la carga en frío de 15 s y el runtime oMLX ≥ 0.8.5 facilitan entornos de demo en macOS sin infraestructura de servidor.
+- Localización a chino tradicional: el `generation_config-zh.json` permite forzar salida en zh-TW suprimiendo tokens de chino simplificado y otros caracteres no deseados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas de fidelidad de la cuantizacion y del transplante: coseno de 0,9943/0,9944 en expertos fusionados de 4 bits frente a los pesos previos a la abliteration, con un desplazamiento mediano de RMS/escala de 0,279 (aproximadamente el 28% de los elementos se mueven un paso de codigo); las familias de 8 bits quedan en coseno ≥ 0,99992. Tambien se indica un tiempo de carga en frio de 15 s.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona un apartado "Benchmark: LIVECODEBENCH head-to-..." que aparece truncado y no incluye cifras. Los únicos datos de rendimiento reportados son operativos: carga en frío de 15 s, 149 tok/s en verificación de carga en frío y 23,74 GB residentes con SSD N-gram Offload (42,13 GB estimados con la tabla n-gram en memoria).
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 42,13 GB estimados con la tabla n-gram en memoria (39,24 GiB); 23,74 GB observados con SSD N-gram Offload activado.
-- GPU recomendadas: el autor lo prueba en un Apple M5 Max de 128 GB; en el ecosistema NVIDIA haria falta al menos una A100 80 GB o H100 para mantener la tabla n-gram en memoria, aunque no hay datos oficiales.
-- GPU de consumo: no cabe en una RTX 4090 de 24 GB con la tabla n-gram en memoria; con SSD N-gram Offload el consumo observado ronda los 24 GB, justo en el limite, sin datos de rendimiento en esa configuracion.
-- Despliegue: requiere oMLX ≥ 0.8.5 con soporte qwen4_moe y Trust Remote Code activado; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se reporta una carga en frio de 15 s.
+- VRAM/RAM estimada: ~42,13 GB con la tabla n-gram en memoria; ~23,74 GB observados con SSD N-gram Offload activado.
+- Tamaño en disco: 43,080 GB (40,12 GiB) en 10 shards.
+- Hardware de referencia: Apple M5 Max con 128 GB de memoria unificada; requiere Apple Silicon por el runtime MLX.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por esta build, que depende de MLX y oMLX.
+- Opciones de despliegue: oMLX ≥ 0.8.5 con Trust Remote Code obligatorio (el tokenizador y el renderizado de chat ejecutan código Python incluido en el repositorio). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia/throughput: 149 tok/s en carga en frío según el autor; sin más datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| umixer/Qwen4-35B-SC117-abliterated-oq4e-mix6-mtp | 56,8B totales / 3B activos | 984k | 4/6 bits mixta | Apache 2.0 | Hugging Face, runtime oMLX |
-| Qwen/Qwen4-35B-A3B (base) | 35B MoE / 3B activos | 984k | original (BF16/F16) | Apache 2.0 | Hugging Face |
-| mlx-community/Qwen4-35B-A3B-oQ4e-mtp | 35B MoE / 3B activos | 984k | 4 bits | Apache 2.0 | Hugging Face, MLX |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B MoE / 3B activos | 984k | GGUF (varias) | Apache 2.0 | Hugging Face, llama.cpp |
+| umixer/Qwen4-35B-SC117-abliterated-oq4e-mix6-mtp | 56,8B totales / 3B activos | 984k | oQ4e/oQ6e mixta (6,065 bits/peso) | Apache 2.0 | MLX/oMLX, Apple Silicon |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 984k | pesos completos | Apache 2.0 | Hugging Face, múltiples runtimes |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos | no disponible | GGUF (UD) | Apache 2.0 | llama.cpp y derivados |
+| mlx-community/Qwen4-35B-A3B-oQ4e-mtp | 35B totales / 3B activos | no disponible | oQ4e (4 bits/g64) | Apache 2.0 | MLX |
 
-La diferencia principal frente a los packs de mlx-community es la abliteration y la mezcla 4/6 bits; frente al GGUF de SC117, esta build esta pensada para MLX en lugar de llama.cpp. No hay datos de rendimiento comparativo disponibles.
+La comparativa de rendimiento frente a estas alternativas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la supresion de la direccion de rechazo elimina barreras de seguridad del modelo base; no es apto para despliegues orientados al publico sin filtros externos.
-- Requiere Trust Remote Code: el tokenizador y el renderizado de chat ejecutan codigo Python incluido en el repositorio, lo que implica un riesgo de seguridad si no se audita.
-- Dependencia de oMLX: solo funciona con oMLX ≥ 0.8.5; no hay soporte documentado en vLLM, TGI, llama.cpp u Ollama.
-- Cuantizacion agresiva: los expertos en 4 bits pierden precision (coseno 0,9943 frente al original) y pueden degradar tareas sensibles.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factica mas alla de la sonda cualitativa del autor.
-- Idiomas soportados no documentados; no se puede garantizar un comportamiento multilingue concreto.
-- Repositorio con pocas descargas (53) y sin likes: poca validacion comunitaria.
-- El dato de parametros totales de safetensors (56,8B) no coincide con la etiqueta "35B" del modelo base; conviene verificar antes de dimensionar hardware.
+- La ablación elimina la dirección de rechazo: el modelo puede producir contenido que el modelo base rechazaría, con implicaciones éticas y de seguridad en producción.
+- Requiere Trust Remote Code: el tokenizador y el renderizado de chat ejecutan código Python del repositorio, lo que supone un riesgo de seguridad si no se audita.
+- Solo funciona con MLX/oMLX ≥ 0.8.5 en Apple Silicon; no es portable a GPUs NVIDIA ni a otros runtimes sin conversión.
+- El consumo de memoria es elevado: ~42 GB con la tabla n-gram en memoria, lo que exige equipos con 64 GB o más de memoria unificada.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan evaluar la degradación tras la cuantización y la ablación.
+- Idiomas soportados no documentados; la única referencia es la supresión opcional de tokens para forzar chino tradicional.
+- La fidelidad reportada (coseno 0,9943 en expertos de 4 bits) implica que aproximadamente el 28% de los elementos se desplazan un paso de código, lo que puede introducir degradaciones sutiles no medidas.
+- Licencia Apache 2.0 permite uso comercial, pero la condición de "abliterated" puede incumplir políticas de uso aceptable de plataformas o clientes.
+- Sin likes ni validación comunitaria (0 likes, 419 descargas): modelo de autor individual sin revisión independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/umixer/Qwen4-35B-SC117-abliterated-oq4e-mix6-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pack de cuantizacion origen (4 bits): https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
-- Pack de cuantizacion origen (6 bits): https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ6e-mtp
-- Fuente de la abliteration: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Fuente de la ablación (GGUF): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Build mix6 de origen: https://huggingface.co/umixer/Qwen4-35B-A3B-oQ4e-mix6-mtp
+- Pack oQ4e-mtp: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+- Pack oQ6e-mtp: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ6e-mtp
 - Cuantizador oQ y runtime oMLX: https://github.com/jundot/omlx
+- Técnica de supresión zh-TW: https://huggingface.co/KaedeTai/Qwen3.8-Flash-Next-Uncensored-oQ4e-mtp-zhTW

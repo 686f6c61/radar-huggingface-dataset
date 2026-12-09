@@ -49,32 +49,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "GitHub - Shaikat-CSE/Youtube-sentiment-analysis-with-RoBERTa",
-      "url": "https://github.com/Shaikat-CSE/Youtube-Sentiment-Analysis-With-RoBERTa",
-      "snippet": "This web app analyzes YouTube comments and reviews to perform sentiment analysis. It fetches comments using the YouTube API (instead of scraping), ensuring real-time, authorized data. The app classifies the sentiment of the comments into Positive, Neutral, or Negative using a fine-tuned RoBERTa model for sentiment classification."
+      "task": "Text Classification",
+      "dataset": "AmaanP314/youtube-comment-sentiment (held-out videos, English)",
+      "metric": "Accuracy",
+      "value": 0.7601
     },
     {
-      "title": "Sentiment Analysis using HuggingFace&#x27;s RoBERTa Model",
-      "url": "https://www.geeksforgeeks.org/nlp/sentiment-analysis-using-huggingfaces-roberta-model/",
-      "snippet": "In this article, we explored sentiment analysis using the RoBERTa model from HuggingFace&#x27;s Transformers library. We discussed the key aspects of RoBERTa, including its training improvements, architecture, and superior performance compared to BERT."
+      "task": "Text Classification",
+      "dataset": "AmaanP314/youtube-comment-sentiment (held-out videos, English)",
+      "metric": "Macro precision",
+      "value": 0.7523
     },
     {
-      "title": "GitHub - rishiigupta04/yt-comments-sentiment-analysis: CommentSense v1 ...",
-      "url": "https://github.com/rishiigupta04/yt-comments-sentiment-analysis",
-      "snippet": "CommentSense is an end-to-end NLP and MLOps project for sentiment analysis on YouTube comments. Built by fine-tuning Twitter-RoBERTa on 1 Million+ YouTube comments, CommentSense understands internet slang, emojis, creator-audience interactions, and social-media language patterns that traditional sentiment models often fail to capture. Unlike most sentiment-analysis projects that immediately ..."
+      "task": "Text Classification",
+      "dataset": "AmaanP314/youtube-comment-sentiment (held-out videos, English)",
+      "metric": "Macro recall",
+      "value": 0.7531
     },
     {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/",
-      "snippet": "Explore and share videos, music, and more on YouTube, the leading platform for online video streaming and sharing."
-    },
-    {
-      "title": "Introduction of RoBERTa Model - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/machine-learning/overview-of-roberta-model/",
-      "snippet": "RoBERTa (Robustly Optimized BERT Pretraining Approach) is an encoder-only transformer model developed by Meta AI to improve the performance of the BERT model through optimized pretraining strategies. Instead of introducing a new architecture, RoBERTa retains the same transformer encoder architecture as BERT. These training optimizations enable the model to learn richer contextual ..."
+      "task": "Text Classification",
+      "dataset": "AmaanP314/youtube-comment-sentiment (held-out videos, English)",
+      "metric": "Macro F1",
+      "value": 0.7511
     }
-  ]
+  ],
+  "sources": []
 }

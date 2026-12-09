@@ -2,145 +2,95 @@
 
 ## Resumen
 
-startup32 es un adaptador LoRA de ajuste fino (fine-tuning) creado por el usuario `harsh762011` (Harsh Srivastava), un estudiante que declara tener conocimientos iniciales de fine-tuning de modelos de IA. El adaptador se construye sobre el modelo base `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit`, una versión cuantizada a 4 bits del modelo Phi-4 Mini Reasoning de Microsoft, optimizada para razonamiento y generación de texto. El repositorio contiene un adaptador PEFT (Parameter-Efficient Fine-Tuning) en formato safetensors, con un tamaño total de 1.5 GB, lo que indica que se trata de un adaptador LoRA de tamaño considerable, aunque no se especifica el número exacto de parámetros.
+startup32 es un adaptador LoRA publicado en Hugging Face por el usuario harsh762011 bajo el identificador `harsh762011/startup32`. No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino (adapter) entrenado mediante PEFT 0.18.1 sobre el modelo base `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit`, una versión cuantizada a 4 bits del modelo Phi-4-mini-reasoning de Microsoft, optimizada por Unsloth para entrenamiento e inferencia eficientes en memoria.
 
-El modelo está diseñado para tareas de generación de texto conversacional y razonamiento, aunque no se detalla el propósito específico del fine-tuning ni el dataset utilizado. La relevancia de este adaptador radica en que permite adaptar un modelo base de razonamiento a dominios o tareas específicas mediante LoRA, sin necesidad de reentrenar el modelo completo. Sin embargo, la información pública es muy escasa: no se especifica licencia, idiomas, datos de entrenamiento ni métricas de evaluación, lo que limita su uso directo en producción sin una validación adicional por parte del usuario.
+El repositorio tiene un tamaño de 1,7 GB y esta etiquetado con los tags `lora`, `sft`, `transformers`, `trl` y `unsloth`, lo que indica que el ajuste se realizo mediante supervisión fina (SFT) con el stack de Unsloth y TRL sobre el modelo base cuantizado. La model card, sin embargo, es una plantilla generica sin rellenar: no documenta el dataset de entrenamiento, los hiperparametros, la licencia ni los idiomas, y todos los campos relevantes aparecen como "More Information Needed".
 
-## Especificaciones técnicas
+La relevancia de esta ficha es limitada y fundamentalmente de caracter tecnico: sirve para evaluar un adaptador de bajo perfil (20 descargas, 0 likes) que hereda las capacidades del modelo base Phi-4-mini-reasoning, pero cuya calidad, dominio de especializacion y condiciones de uso no estan documentadas por el autor. Cualquier evaluacion seria debe remitirse al modelo base y tratar este adaptador como un artefacto experimental sin garantias.
 
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Adaptador LoRA sobre modelo base `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit` (basado en Phi-4 Mini, arquitectura transformer) |
-| Parametros totales | No disponible (el adaptador LoRA tiene un tamaño de 1.5 GB, pero el número de parámetros del adaptador no se especifica) |
-| Parametros activos | No disponible (no es un modelo MoE; se trata de un adaptador LoRA, por lo que no aplica) |
-| Longitud de contexto | No disponible (depende del modelo base; Phi-4 Mini soporta hasta 128k tokens, pero no se confirma para este adaptador) |
-| Tipos de cuantizacion | El modelo base está cuantizado a 4 bits (bnb-4bit). El adaptador se distribuye en safetensors sin cuantización adicional especificada |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador LoRA, biblioteca PEFT) |
-
-## Arquitectura y entrenamiento
-
-El adaptador `startup32` se entrena mediante Supervised Fine-Tuning (SFT) sobre el modelo base `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit`, que es una versión cuantizada a 4 bits del modelo Phi-4 Mini de Microsoft, diseñado para tareas de razonamiento y generación de texto. El uso de LoRA (Low-Rank Adaptation) permite ajustar el modelo de forma eficiente, modificando solo una pequeña fracción de los pesos. El entrenamiento se realizó con la biblioteca `trl` (Transformer Reinforcement Learning) y `unsloth`, lo que indica que se emplearon técnicas de optimización para el fine-tuning eficiente.
-
-Los datos de entrenamiento no se especifican en la model card, pero se menciona que el autor creó un "dataset altamente formateado" para el fine-tuning, según su perfil público. No se detalla la composición del dataset, el número de tokens, ni si se aplicaron técnicas como RLHF o DPO. Tampoco se proporcionan hiperparámetros de entrenamiento, régimen de precisión (fp16, bf16, etc.) ni información sobre el tiempo de cómputo.
-
-## Capacidades
-
-- Generación de texto y razonamiento: al estar basado en Phi-4 Mini, el adaptador hereda las capacidades de razonamiento paso a paso del modelo base, aunque no se han publicado resultados específicos de este adaptador.
-- Conversación multi-turno: el modelo es de tipo `text-generation`, por lo que puede utilizarse para mantener diálogos, aunque no se confirma si soporta tool calling o function calling.
-- Multilingüismo: no se especifica los idiomas soportados; el modelo base Phi-4 Mini soporta múltiples idiomas, pero no se confirma para este adaptador.
-- Capacidades especiales: no se documentan capacidades como vision, audio o thinking mode. El modelo base tiene un modo de razonamiento, pero no se detalla si el adaptador lo conserva íntegramente.
-
-## Casos de uso
-
-- **Prototipado de asistentes conversacionales**: dado que es un adaptador LoRA sobre un modelo de razonamiento, se puede usar para experimentar con asistentes de texto que requieran respuestas razonadas, aunque se debe validar la calidad del fine-tuning antes de usarlo en producción.
-- **Fine-tuning de dominio específico**: el adaptador puede servir como punto de partida para nuevos fine-tuning sobre dominios concretos (por ejemplo, atención al cliente, documentación técnica), siempre que se disponga de un dataset de calidad.
-- **Investigación educativa**: el autor declara ser estudiante, por lo que el modelo puede ser útil para aprender sobre técnicas de LoRA y SFT en entornos académicos.
-- **Generación de contenido estructurado**: si el dataset de entrenamiento era altamente formateado, el modelo podría generar texto en formatos específicos (JSON, plantillas, etc.), aunque no se confirma.
-- **Evaluación de técnicas de cuantización**: al estar basado en un modelo cuantizado a 4 bits, puede usarse para estudiar el impacto de la cuantización en tareas de razonamiento.
-- **Integración en pipelines de texto**: puede desplegarse con frameworks como vLLM o llama.cpp para generar texto en tiempo real, siempre que se valide su comportamiento.
-
-## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. No hay métricas de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos en la model card del adaptador. Tampoco se especifican evaluaciones de rendimiento (latencia, throughput) ni comparativas con el modelo base.
-
-## Requisitos de hardware
-
-- **VRAM estimada**: al ser un adaptador LoRA sobre un modelo base cuantizado a 4 bits, la inferencia requiere el modelo base (Phi-4 Mini 4-bit) más los pesos del adaptador. Phi-4 Mini tiene aproximadamente 3.8 mil millones de parámetros, por lo que en 4 bits necesita alrededor de 2-3 GB de VRAM, más el adaptador (que añade un pequeño overhead). Se estima un total de 3-5 GB de VRAM para inferencia, pero no se confirma.
-- **GPU recomendadas**: cualquier GPU con al menos 6 GB de VRAM (RTX 2060, RTX 3060, etc.) puede ser suficiente para inferencia. Para entrenamiento, se recomienda una GPU con 12-16 GB de VRAM (RTX 3080, RTX 4090).
-- **Compatibilidad con GPUs de consumo**: sí, cabe en GPUs de consumo gracias a la cuantización de 4 bits.
-- **Opciones de despliegue**: al ser un adaptador PEFT, se puede combinar con el modelo base y desplegar con vLLM, llama.cpp (si se convierte a GGUF), Ollama o TGI, aunque no se proporciona documentación específica.
-- **Latencia y throughput**: no disponible.
-
-## Comparativa con modelos similares
-
-No hay información suficiente para comparar este adaptador con otros modelos similares. Se puede comparar con el modelo base `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit` y con otros adaptadores LoRA de la misma familia, pero no se dispone de datos de rendimiento ni de características específicas del adaptador. No se recomienda comparar sin datos de evaluación.
-
-## Limitaciones y advertencias
-
-- **Sesgos y alucinación**: al ser un modelo de lenguaje, existe riesgo de sesgos y alucinación, pero no se han documentado evaluaciones específicas.
-- **Limitaciones de contexto**: no se especifica la longitud de contexto del adaptador; depende del modelo base, que soporta hasta 128k tokens, pero no se garantiza que el fine-tuning conserve esta capacidad.
-- **Licencia**: la licencia no está disponible, lo que impide conocer las restricciones de uso comercial. Es necesario contactar con el autor antes de usar en producción.
-- **Riesgos de producción**: el modelo no tiene documentación de evaluación, datos de entrenamiento ni métricas de rendimiento. No se recomienda su uso en entornos críticos sin una validación exhaustiva.
-- **Idiomas**: no se especifican los idiomas soportados, por lo que su uso multilingüe es incierto.
-
-## Enlaces
-
-- [Hugging Face: harsh762011/startup32](https://huggingface.co/harsh762011/startup32)
-- [Perfil de Hugging Face del autor](https://huggingface.co/harsh762011/activity/all)
-- [Modelo base: unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit](https://huggingface.co/unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit)
-
-Nota: no se han encontrado papers, blogs ni demos adicionales en la búsqueda web.</think>## Resumen
-
-`harsh762011/startup32` es un adaptador LoRA (Low-Rank Adaptation) de fine-tuning supervisado (SFT) creado por el usuario `harsh762011` (Harsh Srivastava), un estudiante con conocimientos iniciales de ajuste de modelos de IA. El adaptador se construye sobre el modelo base `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit`, una versión cuantizada a 4 bits del modelo Phi-4 Mini de Microsoft, orientado a tareas de razonamiento y generación de texto. El repositorio contiene únicamente los pesos del adaptador en formato safetensors, con un tamaño de 1.5 GB, y utiliza la biblioteca PEFT (versión 0.18.1) junto con Transformers, TRL y Unsloth para el entrenamiento.
-
-La información pública es muy limitada: no se especifica licencia, idiomas soportados, datos de entrenamiento, hiperparámetros ni métricas de evaluación. El modelo se publica con la etiqueta `text-generation` y `conversational`, lo que sugiere un uso orientado a generación de texto conversacional, aunque no se documenta el propósito exacto del fine-tuning. La relevancia del modelo reside en que permite ajustar un modelo base de razonamiento eficiente (Phi-4 Mini) a un dominio específico mediante LoRA, una técnica que reduce significativamente el coste de cómputo y memoria en comparación con un fine-tuning completo.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit` (Phi-4 Mini, transformer) |
-| Parametros totales | No disponible (el adaptador LoRA no especifica su número de parámetros; el modelo base Phi-4 Mini tiene aproximadamente 3.8B de parámetros) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende del modelo base; Phi-4 Mini soporta hasta 128k tokens, pero no se confirma para este adaptador) |
-| Tipos de cuantizacion | No disponible (el modelo base está cuantizado a 4 bits con bnb-4bit; el adaptador se distribuye en safetensors sin cuantización adicional) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT) |
+| Arquitectura | LoRA (adapter PEFT) sobre transformer decoder-only (modelo base Phi-4-mini-reasoning) |
+| Parametros totales | no disponible (el adaptador ocupa 1,7 GB en el repo; los parametros del modelo base no se detallan en la informacion proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no documentada en la informacion proporcionada) |
+| Tipos de cuantizacion | el modelo base esta cuantizado a 4 bits (bnb-4bit); el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adapter PEFT); requiere el modelo base en formato compatible con transformers/unsloth |
+| Libreria | peft 0.18.1 |
+| Modelo base | unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit |
+| Metodo de entrenamiento | SFT (supervised fine-tuning) con TRL y Unsloth |
+| Tamano del repositorio | 1,7 GB |
+| Descargas / likes | 20 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante Supervised Fine-Tuning (SFT) sobre el modelo base `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit`. Este modelo base es una versión cuantizada a 4 bits de Phi-4 Mini, un transformer de razonamiento de Microsoft que destaca por su capacidad de razonamiento paso a paso y su eficiencia computacional. El uso de LoRA implica que solo se actualizan matrices de baja dimensión durante el entrenamiento, lo que reduce el número de parámetros entrenables y el coste de memoria. La biblioteca `unsloth` se emplea para optimizar el proceso de fine-tuning, mejorando la velocidad y el uso de VRAM. El entrenamiento se realizó con `trl` (Transformers Reinforcement Learning), aunque no se detalla si se aplicaron técnicas de RLHF o DPO. No se proporciona información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni los hiperparámetros de entrenamiento (tasa de aprendizaje, epochs, batch size, etc.). El autor menciona en su perfil público que creó un dataset "altamente formateado" para este fine-tuning, pero no se aportan detalles concretos.
+El artefacto es un adaptador LoRA, no un modelo completo. La arquitectura subyacente corresponde a Phi-4-mini-reasoning, un transformer decoder-only de Microsoft disenado para razonamiento con modo de pensamiento extendido. El adaptador se entrena sobre la variante del modelo base cuantizada a 4 bits y optimizada por Unsloth, lo que reduce el coste de memoria del ajuste fino. El entrenamiento se realizo con SFT mediante TRL, segun los tags del repositorio, y el adaptador resultante se serializa en safetensors con la libreria PEFT 0.18.1.
+
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, la tasa de aprendizaje, el rango LoRA ni la duracion del entrenamiento. La model card no incluye ninguna innovacion tecnica documentada ni detalles sobre la infraestructura de computo utilizada. La unica informacion estructural fiable es la cadena de dependencias: PEFT 0.18.1, TRL, Unsloth y el modelo base cuantizado a 4 bits.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades de razonamiento del modelo base Phi-4 Mini, que incluye razonamiento paso a paso para problemas de lógica, matemáticas y comprensión.
-- Conversación multi-turno: al estar etiquetado como `conversational`, el modelo es adecuado para mantener diálogos, aunque no se han publicado pruebas específicas.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no confirmado explícitamente, pero el modelo base tiene capacidades de razonamiento que podrían permitir tareas de agente.
-- Capacidades multilingües: no especificado; el modelo base Phi-4 Mini soporta múltiples idiomas, pero no se confirma para este adaptador.
-- Capacidades especiales: no se documentan capacidades de visión, audio o thinking mode adicionales.
+- Generacion de texto conversacional, heredada del modelo base Phi-4-mini-reasoning.
+- Razonamiento multi-paso con modo de pensamiento (etiquetas think), presumiblemente conservado del modelo base, aunque no verificado en la informacion disponible.
+- Razonamiento matematico y resolucion de problemas, capacidad atribuible al modelo base.
+- Generacion de codigo, capacidad atribuible al modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado para este adaptador.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio): no disponibles; el pipeline declarado es text-generation.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales: el modelo puede usarse para construir chatbots que requieren razonamiento básico, aprovechando la base Phi-4 Mini para respuestas estructuradas. Se integraría con frameworks como LangChain o RAG para añadir contexto específico.
-- Fine-tuning de dominio específico: al ser un adaptador LoRA, sirve como punto de partida para un segundo fine-tuning sobre un dataset propio (por ejemplo, documentación técnica, atención al cliente). Su tamaño reducido permite iterar rápidamente.
-- Investigación en técnicas de LoRA: útil para estudiantes o investigadores que quieran estudiar el impacto de LoRA en modelos de razonamiento, ya que el adaptador es ligero y fácil de cargar con PEFT.
-- Generación de texto estructurado: si el dataset de entrenamiento era formateado, el modelo podría generar salidas en JSON, plantillas o esquemas específicos, aunque no se confirma.
-- Evaluación de cuantización: al estar basado en un modelo de 4 bits, se puede usar para comparar el rendimiento de LoRA sobre pesos cuantizados frente a modelos de precisión completa.
-- Despliegue educativo: sirve como ejemplo de fine-tuning con Unsloth y TRL, útil para cursos o tutoriales de ajuste de modelos open source.
+- Prototipado de asistentes conversacionales especializados: el adaptador puede cargarse sobre el modelo base para experimentar con un tono o dominio concreto, siempre que se valide previamente la calidad del ajuste con un conjunto de evaluacion propio.
+- Investigacion sobre ajuste fino eficiente: sirve como ejemplo practico de un pipeline LoRA + SFT con Unsloth y TRL sobre un modelo cuantizado a 4 bits, util para reproducir flujos de entrenamiento con recursos limitados.
+- Razonamiento asistido en entornos de laboratorio: al heredar el modo de pensamiento del modelo base, puede emplearse en tareas de resolucion de problemas matematicos o logicos, verificando siempre las respuestas.
+- Generacion de codigo en herramientas internas: integrable en asistentes de desarrollo no criticos, con revision humana obligatoria dado que no hay benchmarks publicados.
+- Base para nuevos ajustes: el adaptador puede servir como punto de partida para fine-tunings posteriores en dominios especificos, aprovechando que el formato PEFT permite componer adaptadores.
+- Docencia y formacion tecnica: util para demostrar el ciclo completo de publicacion de un adaptador en Hugging Face, incluida la carga con transformers y PEFT, sin necesidad de infraestructura de GPU de gama alta.
+- Evaluacion comparativa de adaptadores: puede incluirse en estudios sobre variabilidad de calidad en adaptadores de bajo perfil, dado su escaso numero de descargas y la ausencia de documentacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información proporcionada. No hay métricas de MMLU, HumanEval, GSM8K, ni comparaciones con otros modelos. La ausencia de datos de evaluación hace imposible valorar su rendimiento real.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un adaptador LoRA sobre un modelo base de 4 bits, la inferencia requiere el modelo base (Phi-4 Mini 4bit) más el adaptador. Phi-4 Mini tiene ~3.8B de parámetros, en 4 bits ocupa aproximadamente 2-3 GB de VRAM. El adaptador añade un pequeño overhead (1.5 GB de almacenamiento, pero no todo en memoria). Se estima un total de 4-6 GB de VRAM para inferencia, aunque no se confirma.
-- GPU recomendadas: una GPU con 6 GB de VRAM (RTX 2060, RTX 3060) es suficiente para inferencia. Para entrenamiento, se recomienda 12-16 GB de VRAM (RTX 3080, RTX 4090).
-- Compatibilidad con consumer GPU: sí, cabe en GPUs de consumo gracias a la cuantización de 4 bits y al uso de LoRA.
-- Opciones de despliegue: se puede usar con vLLM, llama.cpp (si se convierte a GGUF), Ollama, o TGI, pero no se proporciona documentación específica. El adaptador PEFT se puede cargar con `peft` en transformers.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible con precision; al tratarse de un adaptador sobre un modelo base cuantizado a 4 bits, el requisito dominante es el del modelo base, no el del adaptador (1,7 GB en disco).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por el perfil del modelo base (Phi-4-mini, cuantizado a 4 bits) es plausible su ejecucion en GPU de consumo, pero no hay datos que lo confirmen para este adaptador concreto.
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base y de la implementacion de inferencia elegida.
+- Opciones de despliegue: transformers con PEFT (carga del adaptador), y potencialmente vLLM o llama.cpp si se fusiona el adaptador con el modelo base y se convierte a GGUF; ninguna de estas rutas esta documentada por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este adaptador con otros modelos de la misma categoría. El modelo base `unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit` es comparable a otros modelos de 4B parámetros como Llama-3.2-3B, Qwen2.5-4B o Gemma-2-9B, pero no se conocen datos de rendimiento específicos del adaptador. No se recomienda comparar sin datos de evaluación.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| harsh762011/startup32 (este) | no disponible (adaptador LoRA) | no disponible | no disponible | Hugging Face, 20 descargas | Adaptador sin documentacion |
+| unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit (base) | no disponible en la informacion proporcionada | no disponible | no disponible | Hugging Face | Modelo base cuantizado a 4 bits |
+| Phi-4-mini-reasoning (Microsoft) | no disponible en la informacion proporcionada | no disponible | no disponible | Hugging Face / Azure | Modelo original de razonamiento |
+
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la cadena de dependencias y a la disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos y alucinación: como cualquier modelo de lenguaje, existe riesgo de sesgos y alucinación, pero no se han documentado evaluaciones específicas para este adaptador.
-- Limitaciones de contexto: no se confirma la longitud de contexto efectiva; depende del modelo base, que soporta hasta 128k tokens, pero el fine-tuning podría reducirla.
-- Idioma: no se especifican los idiomas soportados, por lo que el uso multilingüe es incierto.
-- Licencia: la licencia no está disponible, lo que implica que no se conocen las restricciones de uso comercial. Se debe contactar al autor antes de usar en producción.
-- Riesgos de producción: sin datos de evaluación, no se recomienda su uso en entornos críticos o aplicaciones comerciales sin una validación exhaustiva.
-- Documentación incompleta: la model card es un plantilla sin rellenar, lo que indica una falta de rigor en la documentación del modelo.
+- Model card vacia: todos los campos de documentacion relevante (datos, hiperparametros, licencia, idiomas, evaluacion) aparecen como "More Information Needed".
+- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribucion; es imprescindible contactar con el autor o verificar la licencia del modelo base antes de cualquier despliegue en produccion.
+- Ausencia de benchmarks: no hay evidencia publicada de que el ajuste mejore al modelo base; podria degradar sus capacidades.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje y no cuantificado para este adaptador.
+- Sesgos conocidos: no documentados; se heredan los del modelo base y los del dataset de ajuste, que se desconoce.
+- Dependencia del modelo base cuantizado a 4 bits: la cuantizacion introduce perdida de precision adicional que no ha sido evaluada.
+- Contexto e idiomas no documentados: no se puede asumir un comportamiento multilingue ni una ventana de contexto concreta.
+- Perfil de adopcion muy bajo (20 descargas, 0 likes): sin validacion por parte de la comunidad.
+- Fecha de creacion futura en los metadatos (2026-05-02): inconsistencia que sugiere que los metadatos no son fiables.
+- Uso en produccion desaconsejado sin una evaluacion propia exhaustiva.
 
 ## Enlaces
 
-- [Hugging Face: harsh762011/startup32](https://huggingface.co/harsh762011/startup32)
-- [Perfil de Hugging Face del autor](https://huggingface.co/harsh762011/activity/all)
-- [Modelo base: unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit](https://huggingface.co/unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit)
-
-Nota: no se encontraron papers, repos de código ni demos asociados en la búsqueda web.
+- Hugging Face: https://huggingface.co/harsh762011/startup32
+- Modelo base: https://huggingface.co/unsloth/phi-4-mini-reasoning-unsloth-bnb-4bit
+- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental: https://mlco2.github.io/impact#compute

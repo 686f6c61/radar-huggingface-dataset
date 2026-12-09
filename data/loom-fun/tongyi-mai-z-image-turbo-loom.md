@@ -2,106 +2,118 @@
 
 ## Resumen
 
-Tongyi-MAI-Z-Image-Turbo-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el modelo de generacion de imagenes Tongyi-MAI/Z-Image-Turbo, publicado por el usuario loom-fun. No se trata de un modelo entrenado desde cero, sino de un port del checkpoint original de Alibaba Tongyi-MAI para que pueda ejecutarse sobre GPUs AMD mediante el runtime hrx-loom, en concreto sobre el AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151). El paquete integra el codificador de texto Qwen3, un transformer de difusion single-stream destilado de ocho pasos y un decodificador VAE, y los expone como un endpoint compatible con la API de OpenAI `/v1/images/generations` a traves de `loom-serve`.
+Tongyi-MAI-Z-Image-Turbo-loom es un paquete de despliegue para el modelo de generacion de imagenes Z-Image-Turbo de Tongyi-MAI (Alibaba), empaquetado en formato Loom (programas `.loom` y una tarjeta `model.json`) por el usuario loom-fun. No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion optimizada del checkpoint original que permite servirlo como endpoint compatible con la API de OpenAI `/v1/images/generations` mediante `loom-serve`, sobre GPUs AMD. El modelo subyacente combina un codificador de texto Qwen3, un transformer de difusion de flujo unico destilado a ocho pasos y un decodificador VAE.
 
-La relevancia de este artefacto es de infraestructura mas que de modelado: permite servir un modelo text-to-image de forma nativa en hardware AMD consumer y de gama alta integrada, un terreno tradicionalmente dominado por CUDA. El autor reporta que la implementacion en Loom queda mas cerca de la referencia en fp32 que la propia implementacion de diffusers en bf16, con una diferencia de PickScore frente a diffusers bf16 estadisticamente no significativa.
+La relevancia de este paquete radica en que ofrece una via de inferencia de alto rendimiento sobre hardware AMD, en concreto probada en el AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151). Segun la model card, alcanza 19,70 segundos por imagen a 1024x1024 con 8 pasos, lo que supone entre 1,05x y 1,06x de mejora frente a la configuracion mas rapida de thenoise con `torch.compile`, y hasta 5,4x frente a diffusers en bf16. Ademas, su fidelidad numerica frente a la referencia en fp32 es superior a la del propio diffusers en bf16.
 
-La licencia del paquete es Apache 2.0 y el modelo base es Tongyi-MAI/Z-Image-Turbo. No se dispone de informacion sobre el numero de parametros, la longitud de contexto textual mas alla de los 512 tokens de prompt ni los idiomas soportados en la informacion proporcionada.
+El paquete se publica bajo licencia Apache 2.0 y esta pensado para el ecosistema Loom (hrx-loom 0.2.0). El codificador de texto, el VAE y el tokenizer se leen sin modificaciones del checkpoint original, mientras que el transformer se toma de la copia en BF16 de Comfy-Org, ya que el publicador solo lo distribuye en F32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion single-stream destilado (8 pasos) + codificador de texto Qwen3 + decodificador VAE |
+| Arquitectura | Transformer de difusion de flujo unico destilado (single-stream diffusion transformer) de 8 pasos, con codificador de texto Qwen3 y decodificador VAE |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens de texto tras el encuadre de chat de Qwen3 |
-| Tipos de cuantizacion | BF16 (transformer, text encoder, VAE y tokenizer); el checkpoint original del transformer se publica en F32 y este paquete usa la copia BF16 de Comfy-Org |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16 (pesos principales); el modelo base dispone de INT8-ConvRot y Q8_0 GGUF en otros backends; F32 en el checkpoint del publicador |
+| Idiomas soportados | no disponible (prompts en lenguaje natural, presumiblemente multilingue via Qwen3) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete Loom (`.loom` + `model.json`); pesos subyacentes en BF16 (safetensors en los repositorios de origen) |
+| Formato de pesos | programas `.loom` y `model.json`; pesos subyacentes en safetensors (bf16) desde Comfy-Org/z_image_turbo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Z-Image-Turbo es un modelo de difusion text-to-image con un transformer single-stream y un checkpoint destilado que fija la inferencia en 8 pasos sin classifier-free guidance. El pipeline completo consta de tres etapas: un codificador de texto Qwen3 que procesa el prompt (con encuadre de chat y truncado a 512 tokens), el transformer de difusion que genera el latente y un decodificador VAE que produce la imagen final. El paquete Loom no modifica el text encoder, el VAE ni el tokenizer, que se leen sin cambios del checkpoint del publicador; el transformer se toma de la copia BF16 de Comfy-Org/z_image_turbo porque el publicador solo lo distribuye en F32.
+El modelo subyacente Z-Image-Turbo es un transformer de difusion de flujo unico (single-stream) destilado para generar imagenes en solo ocho pasos, sin classifier-free guidance. La canalizacion completa consta de tres componentes: un codificador de texto Qwen3 que procesa el prompt, el transformer de difusion que realiza el muestreo destilado y un decodificador VAE que convierte las latentes en pixeles. El paquete Loom no modifica estos componentes: el codificador de texto, el VAE y el tokenizer se leen sin cambios del checkpoint del publicador, y el transformer se toma de la copia BF16 de Comfy-Org porque el publicador solo lo distribuye en F32.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable del paquete es el propio port a Loom sobre gfx1151, con soporte de peticiones concurrentes, reproducibilidad por semilla (misma semilla, misma imagen), gestion de workspace con VAE tiled opcional y presets de geometria. El autor declara que otros presets comparten el mismo transformer BF16, text encoder, VAE y tokenizer.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable del paquete es la implementacion de los programas Loom para `loom-serve`, que expone el modelo como endpoint compatible con OpenAI y consigue aceleraciones de 1,05x a 5,4x frente a alternativas (thenoise, stable-diffusion.cpp, diffusers) en el hardware probado, manteniendo una fidelidad numerica superior a diffusers bf16 respecto a la referencia fp32 (PSNR 30,49 frente a 29,57; LPIPS 0,032 frente a 0,037).
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image a partir de prompts en lenguaje natural, con resolucion por defecto de 1024x1024.
-- Tamanos de imagen configurables mediante `size` en formato `ANCHOxALTO`: multiplos de 16, maximo 8192 por eje, con un numero de parches de al menos 32 y divisible por 32.
-- Generacion determinista por semilla: la misma semilla produce la misma imagen, verificado tambien bajo concurrencia.
-- Inferencia en 8 pasos fijos, sin classifier-free guidance (no aplicable por ser un checkpoint destilado).
-- Procesamiento de prompts de hasta 512 tokens tras el encuadre de chat de Qwen3; los prompts mas largos se truncan como en el pipeline de referencia.
-- Servicio mediante API compatible con OpenAI: `/v1/images/generations` con `response_format: b64_json`, ademas de endpoints de estado (`/v1/status`) y listado de modelos (`/v1/models`).
-- Soporte de peticiones concurrentes con replay por semilla comprobado.
-- No soporta edicion de imagen ni img2img (entrada de imagen no disponible).
-- No se dispone de informacion sobre capacidades multilingues, tool calling ni modos de razonamiento; son capacidades no aplicables a un modelo text-to-image.
+- Generacion de imagenes texto-a-imagen a partir de prompts en lenguaje natural.
+- Resoluciones soportadas: presets de 1024x1024 y geometrias alternativas como 768x1344.
+- Generacion determinista: la misma semilla produce la misma imagen.
+- Muestreo destilado en 8 pasos sin classifier-free guidance, lo que reduce el coste computacional por imagen.
+- Servicio como endpoint compatible con OpenAI (`/v1/images/generations`), con respuesta en `b64_json` o formato de imagen.
+- Endpoints de estado y catalogo (`/v1/status`, `/v1/models`) para monitorizar la carga del modelo.
+- Soporte de multiples backends de GPU AMD a traves de hrx-loom 0.2.0 (probado en gfx1151).
+- No dispone de tool calling, capacidades de agente ni modos de razonamiento; es un modelo puramente generativo de imagenes.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para prototipos de producto: el endpoint `/v1/images/generations` permite integrar la generacion de imagenes en un backend existente que ya hable el formato de OpenAI, sin adaptadores adicionales.
-- Servicio local de generacion de imagenes en estaciones de trabajo AMD: al ejecutarse sobre Strix Halo con hrx-loom, permite desplegar un servidor de imagenes en hardware integrado AMD sin depender de CUDA.
-- Generacion reproducible de assets para pruebas automatizadas: la garantia de misma semilla, misma imagen, incluso bajo concurrencia, facilita tests de regresion visual con comparacion SHA-256.
-- Creacion de material grafico para documentacion tecnica: el preset `image` admite geometrias como 768x1344, util para diagramas verticales o infografias, con prompts de hasta 512 tokens.
-- Entornos con memoria limitada: el preset `image-bounded-workspace` impone un limite de 1,5 GiB y activa VAE tiled cuando es necesario, lo que permite servir el modelo en configuraciones con menos memoria disponible.
-- Generacion por lotes de imagenes a 384x384 para previsualizaciones o thumbnails: el preset `lifecycle` esta pensado para ciclos de vida cortos con VAE untiled y menor coste.
-- Evaluacion comparativa de backends de inferencia: el paquete incluye metricas PSNR, LPIPS, CLIPScore y PickScore frente a diffusers, lo que lo hace util como referencia para validar ports a otros runtimes.
+- Generacion de ilustraciones para prototipos de producto: con 19,70 s por imagen a 1024x1024 en Strix Halo, un equipo de diseno puede iterar visuales de forma interactiva sin depender de servicios en la nube.
+- Creacion de assets para videojuegos o aplicaciones: el soporte de geometrias como 768x1344 permite generar fondos y elementos con la relacion de aspecto adecuada mediante peticiones HTTP estandar.
+- Automatizacion de pipelines de contenido grafico: al exponer una API compatible con OpenAI, se integra en flujos existentes que ya consumen `/v1/images/generations` sin reescribir el cliente.
+- Despliegue local en hardware AMD de sobremesa o portatil: el paquete esta pensado para GPUs AMD integradas en el Ryzen AI Max+ 395, lo que permite generar imagenes en local sin GPU dedicada NVIDIA.
+- Reproducibilidad en investigacion: la generacion determinista por semilla facilita experimentos comparativos y auditorias de resultados.
+- Evaluacion comparativa de backends de inferencia: el paquete incluye mediciones frente a thenoise, stable-diffusion.cpp y diffusers, util para decidir el stack de despliegue en entornos ROCm.
+- Generacion de imagenes por lotes con control de coste: el muestreo en 8 pasos sin guidance reduce el tiempo por imagen frente a pipelines tradicionales de 20-50 pasos.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en Strix Halo (gfx1151), 1024x1024, 8 pasos, sin classifier-free guidance, sobre 24 casos (8 prompts fijos y semillas 0, 42 y 1234):
+Resultados en Strix Halo (gfx1151), 1024x1024, 8 pasos, sin classifier-free guidance, segun la model card:
 
-| Metrica | Loom (este paquete) | diffusers bf16 (PyTorch ROCm) |
-|---|---|---|
-| PSNR vs diffusers fp32 (mayor es mejor) | 30,49 | 29,57 |
-| LPIPS vs diffusers fp32 (menor es mejor) | 0,032 | 0,037 |
-| LPIPS vs diffusers bf16 (menor es mejor) | 0,035 | referencia |
-| CLIPScore (mayor es mejor) | 28,98 | 29,07 |
-| PickScore (mayor es mejor) | 23,276 | 23,292 |
+| Backend | Pesos | s/imagen | Aceleracion Loom | CLIPScore | PickScore |
+|---|---|---|---|---|---|
+| Loom (este paquete) | bf16 | 19,70 | — | 28,98 | 23,276 |
+| thenoise (PyTorch), ROCm, torch.compile | bf16 | 20,77 | 1,05x | 28,88 | 23,292 |
+| thenoise (PyTorch), ROCm, torch.compile | INT8-ConvRot | 20,79 | 1,06x | 28,91 | 23,279 |
+| thenoise (PyTorch), ROCm, eager | INT8-ConvRot | 23,22 | 1,18x | 29,00 | 23,319 |
+| thenoise (PyTorch), ROCm, via Lemonade | bf16 | 23,25 | 1,18x | 28,87 | 23,301 |
+| stable-diffusion.cpp, ROCm, diffusion-fa | Q8_0 GGUF | 43,87 | 2,2x | 29,18 | 23,137 |
+| stable-diffusion.cpp, Vulkan, diffusion-fa y vae-tiling | Q8_0 GGUF | 57,57 | 2,9x | 29,04 | 23,049 |
+| diffusers bf16, PyTorch ROCm | bf16 | 106,01 | 5,4x | 29,07 | 23,292 |
+| stable-diffusion.cpp, Vulkan, via Lemonade | bf16 | 112,97 | 5,7x | 29,18 | 23,070 |
+| stable-diffusion.cpp, ROCm, diffusion-fa | bf16 | 169,63 | 8,6x | 29,11 | 23,136 |
+| stable-diffusion.cpp, ROCm, via Lemonade | bf16 | 232,94 | 11,8x | 29,03 | 23,138 |
 
-La diferencia pareada de PickScore frente a diffusers bf16 es de -0,016 con un intervalo de confianza del 95 % de -0,071 a +0,035, lo que el autor interpreta como ausencia de diferencia medible. El autor senala que Loom queda mas cerca de diffusers fp32 que diffusers bf16. No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no son aplicables a un modelo text-to-image.
+Fidelidad frente a la referencia PyTorch con los mismos prompts y ruido inicial:
+
+| Backend | PSNR vs diffusers fp32 | LPIPS vs diffusers fp32 | LPIPS vs diffusers bf16 |
+|---|---|---|---|
+| Loom (este paquete) | 30,49 | 0,032 | 0,035 |
+| diffusers bf16 | 29,57 | 0,037 | referencia |
+
+El paquete Loom es la fila mas rapida en todas las rondas cronometradas y su PickScore esta a la par de diffusers bf16 (−0,016 con intervalo de confianza del 95 % de −0,071 a +0,035).
 
 ## Requisitos de hardware
 
-- GPU probada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con Radeon 8060S; el autor indica que otras GPUs AMD soportadas por hrx-loom 0.2.0 pueden ejecutar el paquete, pero no han sido probadas.
-- VRAM estimada: no disponible de forma explicita; el preset `image-bounded-workspace` impone un limite de workspace de 1,5 GiB con VAE tiled cuando es necesario.
-- GPU recomendadas: no disponible; el unico hardware validado es el mencionado Strix Halo.
-- Compatibilidad con GPU consumer: el paquete esta orientado a GPUs AMD; no se dispone de informacion sobre su funcionamiento en GPUs NVIDIA.
-- Opciones de despliegue: `hrx-loom` 0.2.0 (instalacion via `pipx install "hrx-loom[hf]==0.2.0"`), con `loom-fetch` para descargar el paquete y `loom-serve` para servirlo con `--device=amdgpu --listen=127.0.0.1:8080`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma desglosada; el entorno de prueba usa 128 GB de memoria con una asignacion de 32 GB para la GPU (carve-out).
+- GPU probada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con grafica Radeon 8060S.
+- Otras GPUs AMD soportadas por hrx-loom 0.2.0 pueden ejecutar el paquete, aunque no han sido probadas segun la model card.
+- No se documenta soporte para GPUs NVIDIA ni consumer de otras marcas en la informacion disponible.
+- Despliegue: `pipx install "hrx-loom[hf]==0.2.0"`, seguido de `loom-fetch` para materializar el paquete y `loom-serve --device=amdgpu --listen=127.0.0.1:8080 --model=z-image-turbo/model.json`.
+- Latencia: 19,70 s por imagen a 1024x1024 con 8 pasos en el hardware de referencia; no se reporta throughput agregado ni latencia para otras resoluciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto de prompt | Licencia | Disponibilidad |
+| Modelo | Tipo | Pasos | Licencia | Despliegue | Rendimiento en Strix Halo |
 |---|---|---|---|---|---|
-| Tongyi-MAI-Z-Image-Turbo-loom | Paquete de despliegue Loom para AMD | no disponible | 512 tokens | Apache 2.0 | Hugging Face (loom-fun) |
-| Tongyi-MAI/Z-Image-Turbo | Modelo base text-to-image | no disponible | no disponible | no disponible | Hugging Face (Tongyi-MAI) |
-| Comfy-Org/z_image_turbo | Copia BF16 del transformer para ComfyUI | no disponible | no disponible | no disponible | Hugging Face (Comfy-Org) |
+| Z-Image-Turbo (via Loom) | Difusion destilada texto-a-imagen | 8 | Apache 2.0 | hrx-loom / loom-serve | 19,70 s/imagen (bf16) |
+| Z-Image-Turbo (via thenoise) | Difusion destilada texto-a-imagen | 8 | Apache 2.0 | PyTorch ROCm con torch.compile | 20,77 s/imagen (bf16) |
+| Z-Image-Turbo (via stable-diffusion.cpp) | Difusion destilada texto-a-imagen | 8 | Apache 2.0 | stable-diffusion.cpp (ROCm/Vulkan) | 43,87-232,94 s/imagen segun configuracion |
+| Z-Image-Turbo (via diffusers) | Difusion destilada texto-a-imagen | 8 | Apache 2.0 | PyTorch ROCm | 106,01 s/imagen (bf16) |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada. La comparativa mas directa disponible es frente a la implementacion de referencia con diffusers en PyTorch ROCm, cuyos resultados numericos se recogen en la seccion de benchmarks.
+La comparativa se limita a distintas implementaciones del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos competidores de otros desarrolladores. No disponible comparacion con alternativas como SDXL, FLUX u otros modelos de difusion.
 
 ## Limitaciones y advertencias
 
-- El paquete solo ha sido probado en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); el resto de GPUs AMD soportadas por hrx-loom 0.2.0 no han sido validadas.
-- No soporta edicion de imagen ni img2img; solo genera imagenes a partir de texto.
-- Los prompts se truncan a 512 tokens tras el encuadre de chat de Qwen3, lo que limita la complejidad de las instrucciones.
-- Los pasos de inferencia estan fijos en 8 por tratarse de un checkpoint destilado; no se puede ajustar el numero de pasos ni aplicar guidance.
-- El transformer se toma de una copia BF16 de terceros (Comfy-Org) porque el publicador solo distribuye F32; esto introduce una dependencia de un repositorio externo con revisiones fijadas.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion visual, limitaciones idiomaticas ni restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0.
-- El autor no reporta datos de latencia ni throughput, lo que dificulta estimar el coste de produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion temprana y poca validacion por parte de la comunidad.
+- El paquete solo ha sido probado en el AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); otras GPUs AMD soportadas por hrx-loom 0.2.0 no han sido validadas.
+- No se documenta soporte para GPUs NVIDIA, por lo que no es una opcion para infraestructura CUDA convencional.
+- El transformer se toma de la copia BF16 de Comfy-Org, no del checkpoint oficial del publicador (que solo distribuye F32); esto introduce una dependencia de un tercero para los pesos.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion visual ni limitaciones idiomaticas del codificador de texto en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el paquete depende de hrx-loom 0.2.0 y de los repositorios de origen, cuyas condiciones deben verificarse por separado.
+- El listener HTTP arranca antes de que finalice la preparacion del modelo; es necesario consultar `/v1/status` y `/v1/models` para saber cuando esta listo.
+- No se reportan metricas de calidad para resoluciones distintas de 1024x1024 ni para otros presets como 768x1344.
+- El modelo subyacente genera imagenes; no ofrece razonamiento, codigo ni capacidades de agente.
 
 ## Enlaces
 
-- Repositorio del paquete en Hugging Face: https://huggingface.co/loom-fun/Tongyi-MAI-Z-Image-Turbo-loom
+- Hugging Face del paquete: https://huggingface.co/loom-fun/Tongyi-MAI-Z-Image-Turbo-loom
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Copia BF16 del transformer: https://huggingface.co/Comfy-Org/z_image_turbo
-- Runtime hrx-system (ROCm): https://github.com/ROCm/hrx-system
-- Pull request del paquete en hrx-loom-library: https://github.com/ROCm/hrx-loom-library/pull/126
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- diffusers (implementacion de referencia): https://github.com/huggingface/diffusers
-- LPIPS: https://github.com/richzhang/PerceptualSimilarity
-- open_clip: https://github.com/mlfoundations/open_clip
-- PickScore: https://huggingface.co/yuvalkirstain/PickScore_v1
+- Pesos BF16 del transformer: https://huggingface.co/Comfy-Org/z_image_turbo
+- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
+- Pull request de la tarjeta en hrx-loom-library: https://github.com/ROCm/hrx-loom-library/pull/126
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- thenoise (Lemonade SDK): https://github.com/lemonade-sdk/thenoise
+- stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp
+- diffusers: https://github.com/huggingface/diffusers

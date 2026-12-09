@@ -2,50 +2,54 @@
 
 ## Resumen
 
-SwitchXL-Think-OpenThinker3-7B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo SwitchXL-Think-OpenThinker3-7B, publicado por el usuario mradermacher. El modelo base lo desarrolla el Barcelona Supercomputing Center (BSC-LT), segun se deduce del identificador del repositorio de origen, y esta orientado a tareas de razonamiento con modo de pensamiento explicito, a juzgar por el sufijo "Think" y la referencia a OpenThinker3 en el nombre.
+SwitchXL-Think-OpenThinker3-7B-GGUF es la version cuantizada en formato GGUF del modelo BSC-LT/SwitchXL-Think-OpenThinker3-7B, publicada por mradermacher. El modelo base es un transformer de 7.615.616.512 parametros (aproximadamente 7,6 mil millones) afinado con SFT sobre el dataset toroe/ReasonXL-SFT, orientado a razonamiento con cadena de pensamiento y a la capacidad de alternar el idioma del razonamiento (switchable-reasoning-language). La licencia es Apache 2.0.
 
-El repositorio que nos ocupa no contiene el modelo original ni su model card tecnica, sino unicamente los pesos convertidos a GGUF para su uso con motores de inferencia locales como llama.cpp u Ollama. La model card se limita a declarar los tipos de cuantizacion generados y a enlazar al modelo base. No se aportan datos sobre arquitectura, numero de parametros mas alla de los 7B indicados en el nombre, contexto, licencia ni idiomas.
+Esta publicacion no es un modelo nuevo, sino un conjunto de cuantizaciones estaticas en GGUF del modelo original, pensadas para ejecucion local con llama.cpp y herramientas compatibles (Ollama, LM Studio, etc.). El repositorio ocupa 68,1 GB e incluye 12 variantes de cuantizacion, desde Q2_K (3,1 GB) hasta f16 (15,3 GB), lo que permite desplegar el modelo en hardware de consumo.
 
-Por su tamano (7B) y su formato (GGUF con cuantizaciones desde Q2_K hasta F16), el artefacto esta pensado para ejecucion en hardware de consumo y para escenarios donde se prioriza el despliegue local de un modelo de razonamiento sin depender de infraestructura en la nube. La relevancia practica del repositorio es, por tanto, la de facilitar el acceso a este modelo en entornos con recursos limitados.
+La relevancia de esta ficha radica en que el modelo base esta etiquetado como razonador y multilingue con control del idioma del razonamiento, una capacidad poco comun en modelos de 7B. Al estar disponible en GGUF, se puede evaluar en equipos sin GPU de datacenter. No obstante, la informacion publicada sobre el modelo base es muy limitada: no se documentan contexto, composicion del dataset ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base presumiblemente transformer; no confirmado en la informacion) |
-| Parametros totales | 7B (segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivado de OpenThinker3-7B, segun el nombre); detalles no disponibles |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | ingles (etiqueta `language: en` en la model card); capacidades multilingues declaradas en tags, sin detalle |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Tamano del repositorio | 68,1 GB |
+| Libreria | transformers |
+| Modelo base | BSC-LT/SwitchXL-Think-OpenThinker3-7B |
+| Dataset de entrenamiento | toroe/ReasonXL-SFT |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base SwitchXL-Think-OpenThinker3-7B en la informacion proporcionada. El nombre sugiere un modelo derivado de la familia OpenThinker3, orientado a razonamiento con modo de pensamiento, y el prefijo SwitchXL podria apuntar a una variante con alguna tecnica de enrutamiento o mezcla de expertos, pero esto no se confirma en ningun momento y no debe darse por cierto.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un transformer de aproximadamente 7,6 mil millones de parametros. El nombre del modelo base (OpenThinker3-7B) sugiere una linea derivada de modelos de razonamiento abiertos, pero no se confirma en la model card. El entrenamiento indicado es SFT (supervised fine-tuning) sobre el dataset toroe/ReasonXL-SFT, sin que se documenten el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-Tampoco se detallan los datos de entrenamiento (numero de tokens, composicion del corpus, procesos de RLHF o DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card del repositorio GGUF unicamente documenta el proceso de cuantizacion: indica que se trata de cuantizaciones estaticas del modelo original, con version de cuantizacion 2, salida de tensores cuantizados y tipo de conversion hf. Para conocer la arquitectura y el entrenamiento habria que consultar el repositorio del modelo base.
+La innovacion declarada en las etiquetas es el "switchable-reasoning-language": la capacidad de alternar el idioma en el que el modelo genera su cadena de pensamiento. No se especifica el mecanismo tecnico que lo implementa ni los idiomas concretos soportados mas alla del ingles. Tampoco se documentan tecnicas como decodificacion especulativa o attention lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el sufijo "Think" del nombre indica soporte de modo de pensamiento con etiquetas think, aunque no se documenta su comportamiento exacto.
-- Razonamiento multi-paso: presumiblemente orientado a tareas que requieren cadenas de razonamiento, dado el nombre del modelo base.
-- Codigo y matematicas: no confirmado en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision o audio: no disponible.
-- Ejecucion local: al estar en formato GGUF, es compatible con motores de inferencia locales que cargan este formato.
+- Generacion de texto conversacional (tag `conversational`).
+- Razonamiento con cadena de pensamiento (tags `reasoning` y `chain-of-thought`).
+- Razonamiento con idioma conmutable (tag `switchable-reasoning-language`), es decir, separar el idioma del pensamiento del idioma de la respuesta.
+- Capacidades multilingues declaradas en tags, aunque la model card solo lista ingles como idioma.
+- Afinado mediante SFT para seguir instrucciones y formatos de razonamiento.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Despliegue local de razonamiento en estaciones de trabajo: las cuantizaciones Q4_K_M o Q5_K_M permiten cargar un modelo de 7B en GPUs de consumo, lo que facilita probar el modo de pensamiento sin infraestructura en la nube.
-- Prototipado de asistentes con razonamiento explicito: el modo think permite inspeccionar el proceso de razonamiento del modelo en entornos de desarrollo, util para depurar prompts y evaluar la calidad del razonamiento.
-- Integracion en pipelines de generacion de codigo: con cuantizaciones Q8_0 o F16 en hardware con suficiente memoria, se puede usar como asistente de codigo en herramientas locales tipo IDE, siempre que se valide su calidad real en esta tarea.
-- Educacion e investigacion: permite a investigadores reproducir experimentos con un modelo de razonamiento de 7B en hardware modesto, comparando cuantizaciones y su impacto en la calidad.
-- Procesamiento por lotes en CPU: las cuantizaciones Q4_K_S o Q3_K_M permiten ejecutar el modelo en CPU con llama.cpp para tareas de generacion de texto no interactivas.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes de cuantizacion, lo que permite medir el compromiso entre calidad y uso de memoria en un mismo modelo.
+- Razonamiento local en hardware de consumo: con las cuantizaciones Q4_K_M (4,8 GB) o Q5_K_M (5,5 GB) el modelo cabe en GPUs de 8-12 GB de VRAM, lo que permite ejecutar un modelo de razonamiento en un portatil o estacion de trabajo sin cloud.
+- Prototipado de pipelines de chain-of-thought: el formato GGUF se integra con llama.cpp y permite experimentar con prompts de razonamiento y comparar cuantizaciones sin necesidad de infraestructura GPU dedicada.
+- Evaluacion del razonamiento con idioma conmutable: util para investigar si separar el idioma del pensamiento del de la respuesta mejora la calidad en tareas multilingues, aunque la documentacion al respecto es escasa.
+- Asistentes conversacionales autoalojados: al ser Apache 2.0, se puede desplegar en entornos con requisitos de privacidad donde no se permite enviar datos a APIs externas.
+- Educacion e investigacion: modelo de 7B con licencia permisiva para estudiar tecnicas de SFT y razonamiento en entornos academicos con recursos limitados.
+- Despliegue en CPU: las variantes Q2_K (3,1 GB) y Q3_K_S (3,6 GB) permiten inferencia en CPU con llama.cpp, adecuadas para pruebas de concepto o entornos sin GPU.
+- Integracion en aplicaciones de escritorio: al estar en GGUF, se puede empaquetar con Ollama o LM Studio para asistentes locales sin dependencia de red.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +57,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion de un modelo de 7B):
-  - F16: en torno a 14-15 GB.
-  - Q8_0: en torno a 7-8 GB.
-  - Q6_K: en torno a 5,5-6 GB.
-  - Q5_K_M: en torno a 5-5,5 GB.
-  - Q4_K_M: en torno a 4-4,5 GB.
-  - Q3_K_M: en torno a 3-3,5 GB.
-  - Q2_K: en torno a 2,5-3 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores para cuantizaciones altas; A100 o H100 si se busca throughput elevado con F16.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas para cuantizaciones Q4 y Q5; las cuantizaciones Q2 y Q3 caben en GPUs de 4-6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y otros motores compatibles con GGUF; vLLM y TGI no son compatibles directamente con GGUF sin conversion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente el tamano del archivo de cuantizacion mas overhead. Q4_K_M ronda 4,8 GB de pesos; con contexto y cache KV se recomienda 6-8 GB de VRAM. Q8_0 (8,2 GB) requiere 10-12 GB. f16 (15,3 GB) requiere 18-20 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q8; A100/H100 solo para f16 o para servir multiples peticiones.
+- Cabe en GPU de consumo: si, desde Q2_K (3,1 GB) hasta Q6_K (6,4 GB) en GPUs de 8 GB; Q8_0 en GPUs de 12 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base en safetensors es compatible con transformers y potencialmente con vLLM o TGI (no confirmado para este modelo concreto).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de rendimiento ni de especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| SwitchXL-Think-OpenThinker3-7B (este) | 7,6B | no disponible | Apache 2.0 | GGUF, safetensors | Razonamiento con idioma conmutable |
+| OpenThinker3-7B (familia de origen) | ~7B | no disponible | no disponible | safetensors | Modelo de razonamiento base del que deriva el nombre |
+| DeepSeek-R1-Distill-Qwen-7B | 7,6B | 128K (tipico en la familia Qwen2.5) | MIT/Apache segun variante | safetensors, GGUF | Razonador 7B ampliamente cuantizado y evaluado |
+| Qwen2.5-7B-Instruct | 7,6B | 128K | Apache 2.0 | safetensors, GGUF | Modelo generalista con buen soporte de tool calling |
+
+La comparacion es orientativa: no se dispone de datos de benchmarks del modelo de esta ficha, por lo que no se puede establecer una comparacion de rendimiento rigurosa. Las cifras de contexto de los modelos alternativos corresponden a sus familias y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio GGUF no incluye informacion sobre sesgos, alucinacion ni comportamiento del modelo; estas limitaciones deben evaluarse sobre el modelo base.
-- No se especifica la licencia del modelo base ni de las cuantizaciones, por lo que no se puede garantizar su uso comercial. Es imprescindible consultar el repositorio BSC-LT/SwitchXL-Think-OpenThinker3-7B antes de cualquier despliegue en produccion.
-- No se confirman los idiomas soportados; el rendimiento en castellano es desconocido.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad del razonamiento de forma notable en modelos de 7B; para tareas de razonamiento se recomienda Q5_K_M o superior.
-- Al ser un modelo derivado de OpenThinker3, podria heredar limitaciones de la familia original, pero no se dispone de datos para confirmarlo.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se dispone de informacion sobre el contexto maximo, lo que impide planificar casos de uso con documentos largos.
+- Informacion muy escasa: la model card del modelo base no documenta contexto, dataset, composicion de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad real.
+- Riesgo de alucinacion: al ser un modelo de razonamiento de 7B sin datos de evaluacion publicados, la fiabilidad en tareas factuales no esta verificada.
+- Sesgos: no se documentan sesgos conocidos; el dataset de SFT (ReasonXL-SFT) no esta descrito en la informacion disponible.
+- Idioma: la model card lista solo ingles; las capacidades multilingues aparecen en tags pero sin detalle de idiomas ni calidad. El castellano no esta confirmado.
+- Contexto: no disponible, lo que impide planificar casos de uso con documentos largos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y los terminos del modelo base y del dataset de SFT por posibles restricciones heredadas.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_S degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
+- Formato GGUF: pensado para llama.cpp y derivados; no es directamente compatible con vLLM o TGI sin conversion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/SwitchXL-Think-OpenThinker3-7B-GGUF
 - Modelo base: https://huggingface.co/BSC-LT/SwitchXL-Think-OpenThinker3-7B
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/SwitchXL-Think-OpenThinker3-7B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#SwitchXL-Think-OpenThinker3-7B-GGUF
+- Dataset de SFT: https://huggingface.co/datasets/toroe/ReasonXL-SFT
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

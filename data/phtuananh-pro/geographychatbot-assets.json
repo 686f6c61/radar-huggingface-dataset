@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "phtuananh-pro/GeographyChatbot-assets",
+  "slug": "phtuananh-pro-geographychatbot-assets",
+  "author": "phtuananh-pro",
+  "url": "https://huggingface.co/phtuananh-pro/GeographyChatbot-assets",
+  "created_at": "2026-12-09T16:27:07.000Z",
+  "updated_at": "2026-12-09T17:27:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "geography",
+    "humor",
+    "lora",
+    "dpo",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3.5-2B-Base",
+    "base_model:adapter:Qwen/Qwen3.5-2B-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 87316429,
+  "storage_human": "87 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

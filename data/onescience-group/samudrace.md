@@ -2,52 +2,59 @@
 
 ## Resumen
 
-SamudrACE es un modelo de emulacion climatica acoplada que combina un emulador tridimensional de atmosfera y un emulador tridimensional de oceano en un unico modelo rapido. Lo desarrollan equipos de Ai2, la Universidad de Nueva York, la Universidad de Princeton, NOAA/GFDL, la Universidad de Columbia y colaboradores. El problema que resuelve es el coste computacional de los modelos climaticos acoplados tradicionales: en lugar de resolver las ecuaciones fisicas paso a paso, SamudrACE aprende la dinamica a partir de simulaciones y permite ejecutar periodos largos en una fraccion del tiempo.
+SamudrACE es un modelo acoplado de emulación climática que combina un emulador atmosférico tridimensional con un emulador oceánico tridimensional para reproducir el comportamiento de un modelo climático completo a una fracción de su coste computacional. Lo desarrollan equipos de Ai2, la Universidad de Nueva York, la Universidad de Princeton, NOAA/GFDL, la Universidad de Columbia y colaboradores, y se describe en el artículo arXiv 2509.12490. No es un modelo de lenguaje: es un emulador científico de sistema terrestre.
 
-El modelo se entreno con una simulacion de control preindustrial de 200 anos de GFDL CM4. Integra un componente atmosferico de estilo ACE2 y un componente oceanico de estilo SamudraI, que intercambian estado fisico (temperatura superficial del mar, hielo marino y flujos superficiales) para producir simulaciones acopladas estables. La relacion de acoplamiento es de 20 pasos de atmosfera por cada paso de oceano.
+El repositorio de Hugging Face `OneScience-Group/SamudrACE` es una reproducción de ingeniería independiente de las especificaciones públicas del modelo, publicada bajo licencia Apache 2.0 e integrada en el ecosistema OneScience. El modelo original se entrenó con una simulación de control preindustrial de 200 años del modelo GFDL CM4, y el componente atmosférico sigue el estilo ACE2 mientras que el oceánico sigue el estilo SamudraI.
 
-La relevancia actual radica en que los emuladores de clima estan emergiendo como alternativa practica para explorar escenarios de largo plazo, diagnosticar deriva climatica y generar grandes volumenes de simulaciones donde un modelo fisico completo seria prohibitivamente caro. La ficha de Hugging Face corresponde a una reproduccion de ingenieria independiente de las especificaciones publicas de SamudrACE bajo licencia Apache 2.0.
+Su relevancia actual reside en que permite simulaciones climáticas acopladas estables a largo plazo con un coste muy inferior al de los modelos físicos tradicionales, preservando un estado multinivel a resolución lógica de un grado y manteniendo la coherencia entre la atmósfera y el océano mediante el intercambio de SST, hielo marino y flujos superficiales en espacio de estado físico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Emuladores acoplados: atmosfera estilo ACE2 y oceano estilo SamudraI, en espacio de estado fisico 3D |
+| Arquitectura | Emuladores neuronales acoplados de atmósfera 3D (estilo ACE2) y océano 3D (estilo SamudraI) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; no aplica ventana de contexto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint de PyTorch (`result/checkpoints/samudrace.pt`) |
+| Idiomas soportados | en (documentación y metadatos) |
+| Licencia | Apache 2.0 (reproducción); pesos, código y datos originales sujetos a sus propias licencias |
+| Formato de pesos | checkpoint PyTorch (`.pt`) |
+| Framework | PyTorch |
+| Resolución espacial | lógica de un grado, multinivel |
+| Canales atmosféricos | 46 |
+| Canales oceánicos | 80 |
+| Campos totales | 126 |
+| Ratio de acoplamiento | 20 pasos atmosféricos por 1 paso oceánico |
+| Datos de entrenamiento | simulación de control preindustrial de 200 años de GFDL CM4 |
 
 ## Arquitectura y entrenamiento
 
-SamudrACE es un modelo acoplado de emulacion climatica, no un modelo de lenguaje. Combina dos emuladores: un componente atmosferico con arquitectura de estilo ACE2 (`46` canales de atmosfera) y un componente oceanico de estilo SamudraI (`80` canales de oceano), sumando los `126` campos enumerados en el articulo. Los componentes intercambian estados fisicos en espacio de estado real (no en un espacio latente compartido), lo que segun los autores favorece la estabilidad de la simulacion a largo plazo. La relacion de acoplamiento es de `20` pasos atmosfericos por cada paso oceanico. El estado global se mantiene en una malla multinivel de aproximadamente un grado.
+SamudrACE es un modelo acoplado compuesto por dos emuladores neuronales: un emulador atmosférico tridimensional inspirado en ACE2 y un emulador oceánico tridimensional inspirado en SamudraI. Ambos componentes intercambian variables en espacio de estado físico (temperatura superficial del mar, hielo marino y flujos superficiales) en lugar de hacerlo en espacio latente, lo que favorece la estabilidad de las simulaciones prolongadas y permite diagnosticar la deriva climática del modelo.
 
-El entrenamiento se realizo con una simulacion de control preindustrial de `200` anos de GFDL CM4. El repositorio describe un entrenamiento con retropropagacion acoplada a traves de 20 pasos de atmosfera y 1 paso de oceano, con soporte para ejecucion en un solo proceso y en dos procesos DDP mediante `torchrun`. La inferencia restaura el checkpoint y preserva los 46 canales de atmosfera, los 80 canales de oceano, las coordenadas de tile originales y el marcador de globo incompleto. Los datos sinteticos de prueba conservan los 126 campos y la relacion de acoplamiento 20 a 1. No se detallan en la informacion disponible la composicion exacta del dataset, el numero de tokens equivalente ni el uso de RLHF o DPO (tecnicas que, por otra parte, no aplican a este tipo de modelo).
+El entrenamiento se realizó sobre una simulación de control preindustrial de 200 años del modelo GFDL CM4. El acoplamiento se implementa con una proporción de 20 pasos atmosféricos por cada paso oceánico, y el entrenamiento realiza retropropagación acoplada a través de los 20 pasos atmosféricos y el paso oceánico. La reproducción de OneScience conserva los 126 campos descritos en el artículo, los 46 canales atmosféricos, los 80 canales oceánicos, las coordenadas originales de las teselas y el marcador de cobertura global incompleta. Se han verificado ejecuciones en un solo proceso y en DDP con dos procesos mediante `torchrun`. No se detalla en la información disponible el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO, que en cualquier caso no resultan aplicables a un emulador climático.
 
 ## Capacidades
 
-- Emulacion de atmosfera y oceano en 3D acoplados dentro de un unico modelo.
-- Simulacion climatica acoplada a largo plazo con intercambio de SST, hielo marino y flujos superficiales.
-- Diagnostico de deriva climatica mediante proxies de atmosfera, calor y salinidad.
-- Emulacion climatica global preservando un estado logico multinivel de aproximadamente un grado.
-- Ejecucion de simulaciones con relacion de acoplamiento 20:1 (20 pasos de atmosfera por 1 de oceano).
-- Entrenamiento multi-GPU y multi-proceso mediante `torchrun` (DDP).
-- Validacion de datos estructurados, entrenamiento, inferencia, metricas climaticas y visualizacion en el ecosistema OneScience/OneCode.
-- Soporte de ejecucion en GPU y en aceleradores DCU (requiere DTK 25.04.2 o version compatible recomendada por OneScience); CPU disponible para validacion de conectividad con la configuracion de muestra pequena.
+- Emulación de atmósfera tridimensional con 46 canales de salida.
+- Emulación de océano tridimensional con 80 canales de salida.
+- Simulación climática acoplada estable a largo plazo mediante intercambio de estados físicos.
+- Acoplamiento con ratio 20:1 entre pasos atmosféricos y oceánicos.
+- Diagnóstico de deriva climática mediante proxies atmosféricos, de calor y de salinidad.
+- Emulación climática global con estado multinivel a resolución lógica de un grado.
+- Entrenamiento multi-GPU mediante `torchrun` con DDP.
+- Ejecución en GPU, DCU (con DTK 25.04.2 o compatible) y CPU para validación de conectividad con configuración de muestra pequeña.
+- No soporta tool calling, function calling, razonamiento multi-paso textual ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Simulacion climatica acoplada de largo plazo: permite ejecutar periodos extensos encadenando 20 pasos de atmosfera por cada paso de oceano, lo que reduce el coste frente a un modelo fisico acoplado completo.
-- Diagnostico de deriva climatica: el modelo expone proxies de atmosfera, calor y salinidad que se pueden monitorizar en `result/evaluation/` para detectar desviaciones en ejecuciones prolongadas.
-- Emulacion climatica global: mantiene un estado multinivel de aproximadamente un grado, adecuado para explorar configuraciones globales sin resolver explicitamente toda la fisica.
-- Reproduccion de experimentos y validacion metodologica: al ser una reproduccion de ingenieria de las especificaciones publicas, sirve para verificar pipelines de entrenamiento e inferencia acoplados.
-- Desarrollo y validacion de infraestructura climatica en OneScience/OneCode: cubre datos estructurados, entrenamiento, inferencia, metricas y visualizacion dentro de un mismo flujo.
-- Entrenamiento distribuido en cluster: se puede lanzar entrenamiento multiproceso con `torchrun --nproc_per_node=2 --nnodes=1`, lo que facilita escalar a mas GPUs para experimentos de mayor duracion.
-- Exploracion de escenarios de clima preindustrial: al haberse entrenado con la simulacion de control preindustrial de GFDL CM4, es util para estudiar el comportamiento base del sistema acoplado antes de introducir forzamientos.
-- Integracion en pipelines de investigacion academica: permite sustituir componentes costosos por emuladores en estudios de sensibilidad donde se requieren muchas ejecuciones.
+- Simulación climática acoplada: se ejecutan 20 pasos del emulador atmosférico por cada paso del emulador oceánico, permitiendo reproducir la evolución conjunta de atmósfera y océano a un coste muy inferior al de un modelo físico acoplado.
+- Diagnóstico de deriva climática: el modelo permite evaluar proxies atmosféricos, de calor y de salinidad para detectar desviaciones sistemáticas respecto al clima de referencia de GFDL CM4, algo crítico antes de usar el emulador en estudios de largo plazo.
+- Emulación climática global: al preservar un estado multinivel a resolución lógica de un grado con 126 campos, resulta adecuado para generar trayectorias climáticas de forma masiva en experimentos de sensibilidad.
+- Validación de pipelines científicos en ModelScope/OneCode: permite verificar datos estructurados, entrenamiento, inferencia, métricas climáticas y visualización dentro del ecosistema OneScience.
+- Entrenamiento distribuido de emuladores climáticos: mediante `torchrun` se pueden lanzar entrenamientos multi-proceso, útil para reproducir y ajustar el modelo con datos propios.
+- Prototipado en CPU: con la configuración de muestra pequeña por defecto se puede validar la conectividad y el flujo de datos antes de escalar a GPU o DCU.
+- Investigación en acoplamiento atmósfera-océano: el intercambio en espacio de estado físico facilita estudiar la estabilidad numérica y la propagación de errores entre componentes.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +62,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no se especifica ninguna familia concreta; el autor recomienda usar GPU o DCU.
-- DCU: requiere DTK 25.04.2 o una version compatible recomendada por OneScience.
-- CPU: utilizable para validacion de conectividad con la configuracion de muestra pequena por defecto.
-- Despliegue: scripts de Python del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), con soporte de `torchrun` para entrenamiento multiproceso (DDP) y del paquete `onescience` con extras `earth-gpu` o `earth-dcu`.
+- GPU o DCU recomendadas para entrenamiento e inferencia; la CPU solo se contempla para validación de conectividad con la configuración de muestra pequeña.
+- Usuarios de DCU deben instalar DTK 25.04.2 o una versión compatible recomendada por OneScience antes de instalar el paquete.
+- Entorno GPU: Python 3.11 con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`.
+- Instalación mediante `pip install onescience[earth-gpu]` o `onescience[earth-dcu]` desde el mirror de OneScience.
+- Entrenamiento multi-GPU verificado con `torchrun --nproc_per_node=2 --nnodes=1`.
+- VRAM estimada: no disponible.
+- Modelos de GPU concretos recomendados: no disponible.
 - Latencia y throughput: no disponible.
-- Multi-GPU: se ha verificado la ejecucion en un solo proceso y en dos procesos DDP.
+- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) sobre PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolución | Acoplamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SamudrACE | Emulador climatico acoplado atmosfera + oceano 3D | no disponible | no aplica | Apache 2.0 (reproduccion) | Hugging Face, Gitee, GitHub |
-| ACE2 | Emulador atmosferico (componente de referencia) | no disponible | no aplica | no disponible | no disponible |
-| SamudraI | Emulador oceanico (componente de referencia) | no disponible | no aplica | no disponible | no disponible |
+| SamudrACE | Emulador acoplado atmósfera 3D + océano 3D | Lógica de 1 grado, multinivel | 20 pasos atmósfera : 1 paso océano | Apache 2.0 (reproducción) | Hugging Face (OneScience-Group) |
+| ACE2 | Emulador atmosférico | No disponible | No acoplado | No disponible | No disponible |
+| SamudraI | Emulador oceánico | No disponible | No acoplado | No disponible | No disponible |
+| GFDL CM4 | Modelo climático físico acoplado | Nativa del modelo | Acoplado físicamente | Sujeta a términos de GFDL/NOAA | No disponible |
 
-No se dispone en la informacion proporcionada de datos cuantitativos de parametros, contexto o rendimiento de los modelos comparables.
+La comparación cuantitativa de rendimiento frente a ACE2, SamudraI o GFDL CM4 no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face se declara como una reproduccion de ingenieria independiente de las especificaciones publicas de SamudrACE; no son necesariamente los pesos o el codigo oficiales.
-- El articulo original, el codigo oficial, los pesos y los datos de GFDL CM4 estan sujetos a sus propias licencias y terminos, que pueden diferir de la licencia Apache 2.0 de esta reproduccion.
-- El modelo se entrena con una unica simulacion de control preindustrial de 200 anos de GFDL CM4, lo que puede introducir sesgos hacia ese regimen climatico y limitar su validez para climas muy alejados del preindustrial.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multietapa, y no tiene ventana de contexto ni cuantizaciones en el sentido habitual.
-- El idioma declarado es `en`, lo que afecta a la documentacion y a los recursos asociados, no a la salida del modelo (que son campos fisicos).
-- Las pruebas del repositorio se apoyan en datos sinteticos que conservan los 126 campos y la relacion de acoplamiento; esto valida la estructura del pipeline, no necesariamente la fidelidad climatica.
-- Riesgo de deriva en simulaciones largas: es precisamente uno de los diagnosticos previstos, por lo que conviene monitorizar los proxies de atmosfera, calor y salinidad.
-- El despliegue en DCU exige versiones concretas del toolkit (DTK 25.04.2 o compatible), lo que puede complicar la reproducibilidad en entornos distintos.
-- No se han publicado en la informacion disponible datos de rendimiento, benchmarks ni limites de contexto que permitan evaluar la calidad de la emulacion frente a alternativas.
+- El repositorio es una reproducción de ingeniería independiente de las especificaciones públicas; no es la implementación oficial del artículo.
+- Los pesos, el código y los datos originales de GFDL CM4 están sujetos a sus propias licencias y términos, distintos de la licencia Apache 2.0 del repositorio.
+- El modelo se entrenó exclusivamente con una simulación de control preindustrial de 200 años de GFDL CM4, por lo que su validez fuera de ese régimen climático no está garantizada.
+- Riesgo de deriva climática acumulada en simulaciones largas; el propio modelo incluye utilidades de diagnóstico de deriva, lo que sugiere que este fenómeno es una limitación relevante.
+- Marcador de cobertura global incompleta: el estado no cubre necesariamente el globo completo, lo que debe tenerse en cuenta al interpretar resultados.
+- Idioma: documentación y metadatos únicamente en inglés; no es un modelo multilingüe ni de propósito general.
+- No dispone de tool calling, agentes, razonamiento textual ni capacidades de visión o audio.
+- No se han publicado datos de benchmarks, latencia ni requisitos de VRAM en la información disponible, lo que dificulta planificar despliegues en producción.
+- El número de descargas (24) y de likes (0) indica una adopción muy baja, con escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/SamudrACE
-- Paper (arXiv): https://arxiv.org/abs/2509.12490
-- OneScience (GitHub): https://github.com/onescience-ai/OneScience
-- OneSkills (GitHub): https://github.com/onescience-ai/oneskills
-- OneScience (Gitee): https://gitee.com/onescience-ai/onescience
-- OneSkills (Gitee): https://gitee.com/onescience-ai/oneskills
+- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/SamudrACE
+- Artículo (arXiv): https://arxiv.org/abs/2509.12490
+- OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- OneScience Skills en GitHub: https://github.com/onescience-ai/oneskills
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- OneScience Skills en Gitee: https://gitee.com/onescience-ai/oneskills

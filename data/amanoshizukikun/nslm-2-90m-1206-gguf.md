@@ -2,88 +2,88 @@
 
 ## Resumen
 
-NSLM-2-90M-1206-GGUF es la version cuantizada en formato GGUF del modelo NSLM-2-90M-1206, un modelo de lenguaje de generacion de texto desarrollado por el usuario independiente AmanoShizukikun. Con 89.255.447 parametros totales, se trata de un modelo muy pequeno orientado a generacion conversacional y compatibilidad con entornos de inferencia local, publicado bajo licencia Apache-2.0.
+NSLM-2-90M-1206-GGUF es la distribucion en formato GGUF del modelo NSLM-2-90M-1206, un modelo de lenguaje conversacional de muy pequeno tamano (89.255.447 parametros) desarrollado por el usuario independiente AmanoShizukikun. El modelo esta orientado a generacion de texto y conversacion en chino tradicional, ingles y japones, y esta disenado para ejecutarse en hardware modesto, incluyendo CPU, GPU integradas y GPUs discretas de gama baja.
 
-El modelo emplea una arquitectura personalizada denominada `nslm`, que combina atencion local y global, value residual y compuertas de salida por cabeza (per-head output gating). Esta arquitectura propia implica que el llama.cpp oficial no puede cargarlo: es necesario aplicar un parche especifico (`nslm.patch`, basado en llama.cpp b12986) disponible en el repositorio de GitHub del autor.
+La relevancia de esta ficha radica en su arquitectura custom, denominada `nslm`, que incorpora mecanismos poco habituales en modelos de este tamano: atencion local/global combinada, value residual y compuertas de salida por cabeza de atencion. Esta arquitectura no es compatible con llama.cpp estandar, lo que obliga a aplicar un parche especifico mantenido en el repositorio GitHub del autor. El modelo incluye soporte de tool calling mediante un fichero `capabilities.json` que describe las herramientas aprendidas durante el entrenamiento.
 
-La relevancia de esta ficha radica en que se trata de un modelo de nicho con muy poca traccion (0 descargas, 0 likes en el momento de la consulta) y con una etiqueta `not-for-all-audiences` que advierte de contenido potencialmente inapropiado. La publicacion incluye dos variantes GGUF (Q8_0 y F16) con verificacion de consistencia de siguiente token frente a la version PyTorch.
+El repositorio GGUF ofrece dos cuantizaciones (Q8_0 con embeddings en F16, 112 MB, y F16, 180 MB) y esta acompanado de una demo web que ejecuta una version ONNX fp16 en el navegador. La licencia Apache-2.0 permite uso comercial, aunque la etiqueta `not-for-all-audiences` sugiere contenido potencialmente sensible en el corpus de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nslm` personalizada (atencion local:global, value residual, per-head output gating) |
+| Arquitectura | Transformer custom `nslm` (atencion local/global, value residual, compuertas de salida por cabeza) |
 | Parametros totales | 89.255.447 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el `config.json` incluido la define; no se especifica el valor) |
-| Tipos de cuantizacion | Q8_0 (embeddings en F16) y F16 |
-| Idiomas soportados | chino (tradicional), ingles, japones |
+| Longitud de contexto | no disponible (definida en `config.json` incluido en el repo) |
+| Tipos de cuantizacion | Q8_0 (embeddings F16), F16 |
+| Idiomas soportados | chino tradicional (zh), ingles (en), japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tambien existen pesos PyTorch en el modelo base) |
+| Formato de pesos | GGUF, safetensors (modelo base), ONNX fp16 (demo web) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es propietaria y se identifica como `nslm`. Segun la model card, incorpora tres elementos destacables: atencion con patron local:global, value residual y compuertas de salida por cabeza. No se detalla en la informacion disponible el numero de capas, dimensiones ocultas, numero de cabezas ni el mecanismo exacto de estas innovaciones.
+La arquitectura es un transformer de 90M parametros con variantes tecnicas respecto al transformer estandar: atencion con mezcla de capas locales y globales, mecanismo de value residual (que suma la representacion de valores de capas anteriores a la actual, similar a lo propuesto en arquitecturas recientes para mejorar el flujo de gradiente) y compuertas de salida por cabeza de atencion que modulan la contribucion de cada cabeza antes de la proyeccion de salida. El identificador de arquitectura en GGUF es `nslm`, distinto de `llama`, lo que impide su carga en llama.cpp sin parche.
 
-No se proporcionan datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. La model card remite al modelo base (AmanoShizukikun/NSLM-2-90M-1206) para la descripcion del entrenamiento, evaluacion y limitaciones, pero esa informacion no se incluye en el material proporcionado. El formato de chat es `nslm-chat/1.1` (plantilla `chat_template.jinja`) y se incluye un fichero `capabilities.json` con la tabla de herramientas que el modelo ha aprendido.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. La model card del modelo base (referenciada pero no incluida en la informacion proporcionada) es la fuente indicada para esos datos. El modelo soporta una plantilla de chat propia (`chat_template.jinja`, version `nslm-chat/1.1`) y un fichero `capabilities.json` que enumera las herramientas que el modelo ha aprendido a invocar, lo que sugiere un entrenamiento orientado a function calling supervisado.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en chino tradicional, ingles y japones.
-- Soporte de tool calling / function calling: el modelo incluye una tabla de capacidades (`capabilities.json`) que el entorno de despliegue usa para decidir si habilitar herramientas.
-- Formato de chat propio (`nslm-chat/1.1`) con plantilla Jinja incluida.
-- Inferencia en CPU, GPU discreta y GPU integrada (via Vulkan) a traves de la aplicacion NS-LM para Windows.
-- Compatibilidad con endpoints (`endpoints_compatible` segun los tags).
-- No se documentan capacidades de vision, audio, matemáticas avanzadas ni modo de razonamiento explicito (no disponible).
+- Razonamiento basico y respuesta a instrucciones (modelo base de 90M, capacidad limitada por tamano).
+- Tool calling / function calling: el fichero `capabilities.json` describe las herramientas aprendidas; el entorno de despliegue decide si habilitarlas.
+- Soporte de agentes multi-paso: limitado por el tamano del modelo y la ventana de contexto no especificada.
+- Capacidades multilingues restringidas a los tres idiomas declarados (zh, en, ja); no se declara soporte de otros idiomas.
+- Ejecucion en navegador mediante build ONNX fp16 (demo oficial).
+- No se declaran capacidades de vision, audio ni modo thinking explicito.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en local: con 90M de parametros y ficheros de 112-180 MB, permite iterar en un portatil sin GPU dedicada, usando CPU o GPU integrada via Vulkan.
-- Experimentacion con tool calling en entornos de recursos limitados: el fichero `capabilities.json` permite probar flujos de seleccion de herramientas sin infraestructura costosa.
-- Aplicaciones embebidas o de escritorio en Windows: la app NS-LM permite descargar el modelo desde la interfaz y alternar entre CPU, GPU discreta e integrada.
-- Investigacion sobre arquitecturas personalizadas: util para estudiar el comportamiento de atencion local:global y value residual en modelos pequenos, aplicando el parche de llama.cpp.
-- Procesamiento de texto multilingue zh/en/ja en entornos sin conexion: el modelo cabe en memoria de sistemas modestos y no requiere servicios en la nube.
-- Educacion y demos: su tamano reducido facilita explicar el funcionamiento de un LLM y el pipeline GGUF en talleres o clases.
-- Pruebas de cuantizacion: comparar la consistencia Q8_0 (98% de acuerdo de siguiente token) frente a F16 (100%) en tareas concretas.
+- Chat conversacional ligero en navegador: la demo oficial ejecuta el modelo en ONNX fp16 dentro del navegador, adecuado para asistentes de personaje o demos interactivas sin backend.
+- Asistente embebido en aplicaciones de escritorio Windows: la app NS-LM permite descargar el modelo y ejecutarlo en CPU, GPU discreta o GPU integrada via Vulkan, util para prototipos de asistente local sin conexion.
+- Clasificacion y respuesta a intenciones en chino tradicional y japones: con 90M parametros, el modelo puede usarse para tareas de intencion acotada en pipelines de bajo coste.
+- Generacion de respuestas en sistemas de personaje (role-play): el modelo esta orientado a conversacion y la etiqueta `not-for-all-audiences` sugiere un corpus con contenido adulto, adecuado para personajes sin filtros estrictos.
+- Pruebas de tool calling en entornos de investigacion: el fichero `capabilities.json` permite experimentar con function calling en un modelo de bajo coste computacional.
+- Educacion e investigacion sobre arquitecturas transformer alternativas: la combinacion de atencion local/global, value residual y compuertas por cabeza lo convierte en un banco de pruebas para estudiar estas variantes a escala reducida.
+- Despliegue en dispositivos de borde (edge): con 112 MB en Q8_0, cabe en dispositivos con poca memoria y puede integrarse en aplicaciones moviles o IoT con requisitos minimos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La unica metrica de rendimiento aportada es la consistencia de siguiente token frente a la version PyTorch: 98% para Q8_0 y 100% para F16, medida sobre 40 posiciones en textos en chino, ingles y japones.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica proporcionada es la tasa de coincidencia de siguiente token respecto a PyTorch: 98% para Q8_0 y 100% para F16, medida sobre 40 posiciones en textos en chino, ingles y japones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquier cuantizacion (112 MB Q8_0, 180 MB F16); el cuello de botella es el contexto y el runtime, no los pesos.
-- GPU recomendadas: cualquier GPU con soporte Vulkan (integrada o discreta); no requiere A100 ni H100.
-- Cabe en cualquier GPU de consumo e incluso en CPU sola; tambien en GPU integrada.
-- Opciones de despliegue: aplicacion NS-LM (Windows), NSLM-2 WebUI, llama.cpp con el parche `nslm.patch` (base b12986) compilado con `scripts/build-llama.ps1`. El llama.cpp oficial no es compatible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: inferior a 1 GB para ambas cuantizaciones (112 MB Q8_0, 180 MB F16), mas overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU con Vulkan o CUDA; el modelo esta pensado para GPUs integradas y discretas de gama baja.
+- Cabe en cualquier GPU consumer (RTX 20xx en adelante, GTX 10xx, integradas Intel/AMD con Vulkan) y en CPU.
+- Opciones de despliegue: app NS-LM (Windows), NSLM-2 WebUI, llama.cpp con parche `nslm.patch` (base b12986) compilado con `scripts/build-llama.ps1`, y ONNX Runtime para la demo web.
+- Latencia y throughput: no disponibles; por el tamano del modelo se espera inferencia en tiempo real en CPU moderna, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| NSLM-2-90M-1206-GGUF | 89,3M | no disponible | zh, en, ja | Apache-2.0 | Arquitectura propia, requiere parche de llama.cpp |
-| Qwen2.5-0.5B | 494M | 32K (tipico) | multilingue | Apache-2.0 | Compatible con llama.cpp estandar |
-| SmolLM2-135M | 135M | 8K (tipico) | en (principalmente) | Apache-2.0 | Ecosistema estandar, amplia adopcion |
-| TinyLlama-1.1B | 1,1B | 2K (tipico) | en | Apache-2.0 | Mayor capacidad, mayor huella |
+| NSLM-2-90M-1206-GGUF | 89,3M | no disponible | zh, en, ja | Apache-2.0 | GGUF, safetensors, ONNX |
+| Qwen2.5-0.5B | 494M | 32K | multilingue | Apache-2.0 | safetensors, GGUF |
+| SmolLM2-135M | 135M | 8K | en (principalmente) | Apache-2.0 | safetensors, GGUF |
+| TinyLlama-1.1B | 1,1B | 2K | en (principalmente) | Apache-2.0 | safetensors, GGUF |
 
-Los datos de los modelos alternativos son orientativos y no provienen de la informacion proporcionada; deben verificarse en sus respectivas model cards.
+La comparativa es orientativa: NSLM-2-90M es aproximadamente 1,5x menor que SmolLM2-135M y 5,5x menor que Qwen2.5-0.5B, pero ofrece soporte nativo de chino tradicional y japones, algo que SmolLM2 y TinyLlama no cubren. Su principal desventaja es la incompatibilidad con llama.cpp estandar, que exige mantener un parche propio.
 
 ## Limitaciones y advertencias
 
-- Etiqueta `not-for-all-audiences`: el autor advierte de contenido potencialmente inapropiado; no es adecuado para aplicaciones orientadas al publico general sin filtrado.
-- Riesgo de alucinacion elevado por su tamano reducido (90M de parametros); no es fiable para tareas que requieran precision factual.
-- Contexto limitado y no documentado en esta ficha; conviene consultar el `config.json` incluido.
-- Cobertura linguistica restringida a chino tradicional, ingles y japones; no se garantiza calidad en castellano.
-- Incompatibilidad con llama.cpp oficial: requiere aplicar un parche y compilar una version especifica, lo que complica el despliegue en produccion.
-- Sin datos publicados de benchmarks, evaluacion de sesgos ni pruebas de seguridad.
-- Traccion practicamente nula (0 descargas), lo que implica ausencia de validacion comunitaria.
-- Aunque la licencia es Apache-2.0 (permite uso comercial), la advertencia de contenido y la falta de evaluacion desaconsejan su uso en produccion sin auditoria previa.
+- Tamano muy reducido (90M): capacidad de razonamiento, conocimiento factual y coherencia en conversaciones largas claramente inferior a modelos de 0,5B o superiores; riesgo elevado de alucinacion.
+- Etiqueta `not-for-all-audiences`: el corpus de entrenamiento puede contener contenido adulto o sensible; no apto para despliegues sin moderacion en entornos generalistas.
+- Incompatibilidad con llama.cpp oficial: requiere aplicar el parche `nslm.patch` sobre la base b12986 y compilar; esto anade coste de mantenimiento y riesgo de rotura en actualizaciones.
+- Cobertura idiomatica limitada a zh, en y ja; no se garantiza calidad en castellano ni en otros idiomas.
+- Longitud de contexto no documentada en la informacion disponible; debe consultarse `config.json` antes de disenar flujos de contexto largo.
+- Tool calling dependiente de `capabilities.json`: si el entorno de despliegue no lo interpreta, las herramientas no se activan.
+- Aunque la licencia Apache-2.0 permite uso comercial, la ausencia de documentacion sobre el dataset de entrenamiento impide verificar la procedencia de los datos y posibles obligaciones adicionales.
+- Modelo de autor individual sin evaluacion independiente publicada; no se recomienda para produccion critica sin validacion propia.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/AmanoShizukikun/NSLM-2-90M-1206-GGUF
+- Repositorio GGUF: https://huggingface.co/AmanoShizukikun/NSLM-2-90M-1206-GGUF
 - Modelo base: https://huggingface.co/AmanoShizukikun/NSLM-2-90M-1206
-- Repositorio GitHub (parche llama.cpp y scripts): https://github.com/AmanoShizukikun/NSLM-2
+- Repositorio GitHub (parche llama.cpp y app): https://github.com/AmanoShizukikun/NSLM-2
+- Demo web (ONNX fp16): https://amanoshizukikun.github.io/apps/sakura-chat/

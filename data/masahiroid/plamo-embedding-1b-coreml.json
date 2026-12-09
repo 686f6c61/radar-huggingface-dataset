@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "pfnet/plamo-embedding-1b · Hugging Face",
-      "url": "https://huggingface.co/pfnet/plamo-embedding-1b",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "plamo-embedding-1b - Cloudflare AI docs",
-      "url": "https://developers.cloudflare.com/workers-ai/models/plamo-embedding-1b/",
-      "snippet": "PLaMo-Embedding-1B is a Japanese text embedding model developed by Preferred Networks, Inc. It can convert Japanese text input into numerical vectors and can be used for a wide range of applications, including information retrieval, text classification, and clustering."
-    },
-    {
-      "title": "plamo-embedding-1b · Model · Inferix",
-      "url": "https://inferix.co/models/pfnet/plamo-embedding-1b",
-      "snippet": "PLaMo Embedding 1B 日本語版のREADME/Japanese README Model Overview PLaMo Embedding 1B is a Japanese text embedding model developed by Preferred Networks, Inc. It can convert Japanese text input into numerical vectors and can be used for a wide range of applications, including information retrieval, text classification, and clustering."
-    },
-    {
-      "title": "pfnet/plamo-embedding-1b at main - Hugging Face",
-      "url": "https://huggingface.co/pfnet/plamo-embedding-1b/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "plamo-embedding-1b: Text-to-Text model — overview, use cases, alternatives",
-      "url": "https://www.aimodels.fyi/models/huggingFace/plamo-embedding-1b-pfnet",
-      "snippet": "Save 🧪 plamo-embedding-1b Model Overview Overview PLaMo-Embedding-1Bis a Japanese text embedding model developed by pfnetthat converts Japanese text into 2048-dimensional numerical vectors. The model contains 1 billion parameters and supports a maximum context length of 4096 tokens, though it was trained with a context length up to 1024 tokens."
-    }
-  ]
+  "sources": []
 }

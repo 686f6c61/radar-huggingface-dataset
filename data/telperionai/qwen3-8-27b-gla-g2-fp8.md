@@ -2,119 +2,100 @@
 
 ## Resumen
 
-TelperionAI/Qwen3.8-27B-GLA-g2-FP8 es una compilación en FP8 del retrofit Qwen3.8-27B-GLA-g2, publicado por TelperionAI el 5 de octubre de 2026 bajo licencia Apache 2.0. Se trata de una cuantización de solo pesos y activaciones de un modelo de 26.944.036.352 parámetros (unos 26,9 B) que aplica Grouped Latent Attention con 2 grupos (GLA-g2) sobre Qwen3.8-27B, una modificación de la atención que se realiza sin reentrenamiento. El resultado ocupa 29,7 GB en disco frente a los 53,9 GB del retrofit en bf16 y a los 55,6 GB del modelo base, y mantiene la caché KV reducida a la mitad: 16 KiB por token y por GPU en bf16 con tensor parallelism de 2, frente a los 32 KiB del Qwen3.8-27B original.
+Qwen3.8-27B-GLA-g2-FP8 es la versión cuantizada a FP8 del retrofit Grouped Latent Attention (GLA-g2) sobre Qwen3.8-27B, desarrollado por TelperionAI. Se trata de un checkpoint de 27.829.465.840 parámetros (unos 27,8 mil millones) que sustituye la atención completa de las 16 capas de atención del modelo base por una variante de atención latente agrupada en dos grupos, reduciendo el KV cache por token a la mitad (de 32 KiB a 16 KiB por GPU en TP=2) sin reentrenamiento. La cuantización FP8 reduce el peso de los pesos de 55,7 GB a 31,5 GB.
 
-El interés práctico del checkpoint está en la combinación de tres factores: menor huella de memoria para servir el modelo, caché KV comprimida —lo que reduce el coste por token en contextos largos— y una calidad que, en la única evaluación publicada, no se degrada de forma significativa respecto al base en bf16. En SWE-bench Verified, con 500 instancias, el modelo resuelve 0,403 de media en 3 ejecuciones, frente a 0,395 del Qwen3.8-27B en bf16 y 0,399 de la build FP8 oficial de Qwen. Además genera un 0,82× de tokens de salida respecto al base, lo que abarata la inferencia en tareas de agente.
+El modelo conserva el torreón de visión y la cabeza MTP (multi-token prediction) del modelo base, por lo que mantiene capacidades multimodales. Su relevancia actual reside en que demuestra que es posible comprimir el KV cache de un transformer de atención completa mediante una modificación arquitectónica aplicada a posteriori, manteniendo el rendimiento en tareas de ingeniería de software: 0,403 en SWE-bench Verified frente a 0,395 del base en bf16.
 
-La contrapartida es operativa: la arquitectura de atención es personalizada y el modelo no carga en `transformers` ni en vLLM estándar. Requiere el plugin experimental `qwen-mla-vllm` sobre vLLM 0.27.1 y una GPU donde vLLM ejecute kernels block-FP8 (Hopper o Blackwell, con verificación únicamente en Blackwell). El modelo es solo texto: el retrofit elimina la torre de visión y la cabeza MTP presentes en los checkpoints de Qwen.
+La limitación práctica más importante es que utiliza una arquitectura de atención personalizada que no carga en `transformers` ni en vLLM estándar: requiere el plugin experimental `qwen-mla-vllm` y GPUs Hopper o Blackwell para el kernel block-FP8. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas de atención lineal y 16 capas de atención completa, retrofitted con Grouped Latent Attention de 2 grupos (GLA-g2); tipo de modelo `qwen3_5_text`, solo texto |
-| Parámetros totales | 26.944.036.352 (~26,9 B) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (etiquetado como `long-context`, pero la model card no especifica la cifra) |
-| Tipos de cuantización | FP8 e4m3 con escalas de bloque 128×128 (`compressed-tensors`); activaciones cuantizadas a FP8 de forma dinámica por token en grupos de 128; proyecciones latentes, `in_proj_a`/`in_proj_b` de atención lineal, normas, embeddings y `lm_head` se mantienen en bf16; existe versión bf16 del retrofit |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`compressed-tensors`, FP8) |
+| Arquitectura | Transformer con Grouped Latent Attention (GLA-g2) en 16 capas de atención completa; incluye torre de visión y cabeza MTP |
+| Parametros totales | 27.829.465.840 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 e4m3 con escalas de bloque 128×128 (compressed-tensors); activaciones FP8 dinámicas por token en grupos de 128; capas latentes, embeddings, lm_head, visión y MTP en bf16; KV cache FP8 por defecto (conmutable a bf16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura híbrida de Qwen3.8-27B: capas de atención lineal combinadas con 16 capas de atención completa, a las que el retrofit GLA-g2 sustituye el mecanismo de atención por Grouped Latent Attention con 2 grupos. Esta modificación es *training-free*: no hay un entrenamiento nuevo del modelo, sino una reconstrucción de las proyecciones de atención latentes que reduce el tamaño de la caché KV a la mitad (16 KiB por token y por GPU en bf16 con TP=2 frente a 32 KiB). El checkpoint FP8 no altera el método, los datos de calibración ni los resultados del retrofit: solo cambia el formato de almacenamiento de los pesos.
+El modelo parte de Qwen3.8-27B y aplica un retrofit de Grouped Latent Attention con dos grupos (GLA-g2) sobre las 16 capas de atención completa, sin reentrenamiento. El resto de la arquitectura (MLPs, capas de atención lineal, `o_proj`, embeddings y normas) se hereda del build FP8 block-AWQ del modelo base, con suavizado AWQ aplicado únicamente a los MLPs. Las proyecciones latentes (`kv_a_proj`, `k_up_proj`, `v_up_proj`, `k_rope_proj`) y las normas de atención se mantienen en bf16, igual que las proyecciones lineales `in_proj_a`/`in_proj_b`, los embeddings y el `lm_head`. La `q_proj` se recuantiza desde los pesos bf16 del retrofit con el paso FP8 sin calibración del recetario (bloque 128×128, amax/448).
 
-La construcción del FP8 parte de TelperionAI/Qwen3.8-27B-FP8-block-AWQ, una build FP8 por bloques del modelo base con suavizado AWQ de los MLP. Los MLP, las capas de atención lineal, `o_proj`, los embeddings y las normas se toman sin cambios de esa build; el suavizado AWQ afecta solo a los mapeos de MLP y no a las entradas de atención, por lo que ningún tensor de atención necesitó reescalado. La `q_proj` (una permutación fija de la `q_proj` base bajo RoPE parcial) se recuantiza desde los pesos bf16 del retrofit con el paso FP8 sin calibración de la receta (bloque 128×128, amax/448); aplicado a los pesos base, ese paso reproduce bit a bit las `q_proj`/`k_proj`/`o_proj` del FP8 publicado. Las proyecciones latentes y las normas de atención se conservan en bf16 desde el retrofit. La cuantización afecta a pesos y activaciones; la caché KV permanece en bf16. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni fases de RLHF/DPO del modelo base.
+La cuantización FP8 utiliza el formato compressed-tensors con pesos FP8 e4m3 y escalas de bloque 128×128, mientras que las activaciones se cuantizan dinámicamente por token en grupos de 128. El KV cache es FP8 por defecto con escalas por capa calibradas sobre este modelo (config `mla_kv_cache_scales`), y puede conmutarse a bf16. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset, ya que la cuantización no implica entrenamiento adicional. La innovación técnica principal es la reducción del KV cache por token a la mitad (16 KiB frente a 32 KiB en TP=2) manteniendo el rendimiento en tareas agénticas de código.
 
 ## Capacidades
 
-- Generación de texto y conversación (`text-generation`, `conversational`), con modo de razonamiento o *thinking* activable en el servidor mediante `--reasoning-parser qwen3`.
-- Resolución de tareas de ingeniería de software en formato agente: obtiene 0,403 en SWE-bench Verified con contexto recuperado por BM25 y modo thinking activado, lo que implica generación de parches sobre repositorios reales.
-- Generación de código y parches de varias decenas de miles de tokens de contexto, con un consumo de tokens de salida un 18% inferior al del modelo base bf16 en SWE-bench (0,82×).
-- Uso en bucles de agente y razonamiento multi-paso, según el arnés de evaluación empleado; el soporte explícito de tool calling o function calling no se detalla en la información disponible.
-- Contexto largo, con caché KV comprimida a 16 KiB por token y por GPU en bf16 con TP=2, lo que permite mantener conversaciones o trazas largas con menor coste de memoria.
-- Despliegue con tensor parallelism (TP=2 verificado) y, en GPUs solo PCIe sin NVLink, con `--disable-custom-all-reduce`.
-- Capacidades de visión: no disponibles; el retrofit es solo texto y no incluye la torre de visión ni la cabeza MTP de los checkpoints de Qwen.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y conversación multi-turno.
+- Razonamiento con modo thinking activable (parser `qwen3` en vLLM).
+- Resolución de tareas de ingeniería de software y edición de código en repositorios reales (SWE-bench Verified).
+- Capacidades de visión: conserva la torre de visión del modelo base e imágenes funcionan igual que en el base.
+- Decodificación especulativa mediante la cabeza MTP del modelo base (configurable con `--speculative-config`).
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Resolución automática de issues sobre repositorios reales: el modelo está evaluado precisamente en SWE-bench Verified con contexto recuperado por BM25, de modo que puede integrarse en un agente que lee el repositorio, localiza el fallo y emite un parche. Su formato de parche y su menor número de tokens de salida (0,82×) reducen el coste por issue resuelto.
-- Asistentes de código con contexto largo en el IDE: la caché KV de 16 KiB por token y GPU permite mantener indexado un repositorio amplio en memoria sin que la caché consuma toda la VRAM del servidor.
-- Revisión de código y generación de parches en pipelines de CI/CD: el modelo puede conectarse a un runner que reciba el diff de una pull request y devuelva sugerencias o correcciones, sirviéndose del modo thinking para tareas de razonamiento sobre el código.
-- Refactorizaciones guiadas por agente multi-paso sobre bases de código grandes: el modelo soporta ventanas de contexto largas (etiqueta `long-context`) y está diseñado para conversaciones multi-turno con historial extenso, escenario típico de las trazas agénticas de codificación.
-- Servicio multi-usuario con presupuesto de memoria ajustado: sustituir Qwen3.8-27B en bf16 (55,6 GB de pesos, 32 KiB de KV por token y GPU) por esta build FP8 (29,7 GB, 16 KiB) permite alojar más sesiones concurrentes en el mismo número de GPUs con un impacto en calidad no significativo en la evaluación publicada.
-- Migración de una instalación existente de Qwen3.8-27B-FP8 a una variante con caché KV a la mitad: ambos formatos comparten el mismo esquema FP8 de bloques 128×128, y el modelo conserva el rendimiento del checkpoint FP8 original (0,399 → 0,403 en SWE-bench Verified, diferencia dentro del intervalo de confianza).
-- Procesamiento de trazas largas de agentes y evaluaciones de razonamiento extenso: el modo thinking con temperatura 1,0 es el ajuste con el que se han publicado los resultados, y el consumo de tokens de salida es inferior al del base.
+- Reparación automática de bugs en repositorios: el modelo resuelve instancias de SWE-bench Verified con contexto recuperado por BM25, por lo que encaja en pipelines de resolución de issues con contexto de código largo y thinking activado.
+- Agentes de código en producción: con la cabeza MTP y decodificación especulativa (k=3) se obtienen 54 tok/s a 1 petición concurrente y 294 tok/s a 8 en RTX PRO 6000, adecuado para asistentes de programación interactivos.
+- Servicio de chat con contexto largo: la reducción del KV cache a 16 KiB por token y GPU en TP=2 permite atender conversaciones multi-turno con menor presión de memoria que el modelo base.
+- Análisis de documentos con imágenes: al conservar la torre de visión, puede procesar capturas, diagramas o documentos escaneados junto con texto.
+- Despliegue en clústeres con GPUs Blackwell: el soporte de block-FP8 con `CutlassFp8BlockScaledMMKernel` permite servir el modelo en RTX PRO 6000 (TP=1 y TP=2 verificado) con 31,5 GB de pesos.
+- Evaluación comparativa de arquitecturas de atención: sirve como referencia para medir el impacto de GLA-g2 en latencia, throughput y calidad frente a Qwen/Qwen3.8-27B-FP8 en el mismo harness.
+- Generación de parches en CI/CD: la reducción de tokens de salida a 0,82× respecto al base bf16 en SWE-bench abarata el coste por tarea en pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados publicados son comparaciones emparejadas: mismos prompts, mismo arnés y mismas condiciones de servicio. La única evaluación de capacidad publicada es SWE-bench Verified con evalscope, contexto recuperado por BM25 (`princeton-nlp/SWE-bench_bm25_40K`), modo thinking activado, temperatura 1,0 y 500 instancias. HELMET no se volvió a ejecutar sobre la build FP8.
+SWE-bench Verified con evalscope, contexto recuperado por BM25 (`princeton-nlp/SWE-bench_bm25_40K`), thinking activado, temperatura 1,0 y 500 instancias:
 
-| Modelo | Ejecuciones | Resueltas | vs. base bf16 (IC 95%, emparejado) | Tokens de salida |
+| Modelo | Runs | Resueltos | vs base bf16 (IC 95% emparejado) | Tokens de salida |
 |---|---|---|---|---|
 | Qwen3.8-27B (bf16) | 4 | 0,395 | — | 1,00× |
 | Qwen/Qwen3.8-27B-FP8 | 3 | 0,399 | +0,5 [−1,5, +2,5] | 1,00× |
 | Qwen3.8-27B-GLA-g2 (bf16) | 3 | 0,394 | −0,1 [−2,1, +2,0] | 0,86× |
-| **Qwen3.8-27B-GLA-g2-FP8** | 3 | **0,403** (204 / 199 / 202) | **+0,9 [−1,2, +2,9]** | **0,82×** |
+| Qwen3.8-27B-GLA-g2-FP8 | 3 | 0,403 (204/199/202) | +0,9 [−1,2, +2,9] | 0,82× |
 
-Fidelidad respecto al modelo base, medida como NLL en modo *teacher forcing* sobre texto generado por el base bf16 y expresada como exceso sobre ese base (menor es mejor):
-
-| Modelo | Trazas de codificación agéntica | Conversaciones de SWE-bench Verified |
-|---|---|---|
-| Qwen/Qwen3.8-27B-FP8 | +0,003 | +0,006 |
-| Qwen3.8-27B-GLA-g2 (bf16) | +0,045 | +0,050 |
-| **Qwen3.8-27B-GLA-g2-FP8** | **+0,050** | **+0,056** |
-
-La cuantización FP8 añade al retrofit entre +0,004 y +0,006 puntos de error, aproximadamente la misma cantidad que añade al modelo base: los dos errores se suman. La diferencia frente al padre bf16 del propio retrofit es de +0,9 [−1,2, +3,0] puntos, no significativa. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras evaluaciones generales en la información disponible. La velocidad de esta build FP8 no se ha medido todavía; las cifras de la versión bf16 están en la model card del modelo padre.
+Rendimiento de servicio (MLA-FP8, TP=1, RTX PRO 6000, KV cache FP8 por defecto): 43 tok/s a 1 petición concurrente y 225 tok/s a 8 sin MTP; 54 tok/s y 294 tok/s con MTP k=3. Con KV cache FP8 en esa GPU, k=3 dio 1,6× en el build bf16 y 1,3× en el FP8 a 1 petición concurrente. No se ha ejecutado un benchmark completo.
 
 ## Requisitos de hardware
 
-- Pesos: 29,7 GB en disco y aproximadamente 27 GB de VRAM solo para los pesos (26,9 B de parámetros a 1 byte por parámetro). Hay que sumar activaciones de FP8 dinámicas y caché KV, por lo que se recomienda reservar al menos 40 GB de VRAM por réplica con TP=1 en cargas moderadas.
-- Caché KV: 16 KiB por token y por GPU en bf16 con TP=2, la mitad que el Qwen3.8-27B original (32 KiB). En TP=1 la caché se reparte en una sola GPU, por lo que la cifra efectiva por GPU es mayor.
-- GPU compatibles: el plugin requiere una GPU en la que vLLM ejecute block-FP8, es decir Hopper o Blackwell. Solo se ha verificado en RTX PRO 6000 (Blackwell) con vLLM 0.27.1, tanto a TP=1 como a TP=2. En esas GPUs vLLM selecciona `CutlassFp8BlockScaledMMKernel`.
-- GPU de consumo: no hay datos de funcionamiento en GPU de consumo y el requisito declarado (Hopper o Blackwell) excluye generaciones anteriores. No se ha verificado en RTX 4090 ni en otras GeForce.
-- Topología: en GPUs solo PCIe, sin NVLink (por ejemplo RTX PRO o GeForce), hay que añadir `--disable-custom-all-reduce` cuando se sirve con TP=2.
-- Despliegue: exclusivamente vLLM 0.27.1 con el plugin `qwen-mla-vllm`. El modelo no carga en `transformers` ni en vLLM estándar. No se documentan rutas de despliegue con llama.cpp, Ollama ni TGI, que no son compatibles con esta arquitectura de atención personalizada y este formato FP8.
-- Comando de servicio: `pip install "git+https://github.com/sootaugur/qwen-mla-vllm"` y después `vllm serve TelperionAI/Qwen3.8-27B-GLA-g2-FP8 --tensor-parallel-size 2 --reasoning-parser qwen3`.
-- Compilación en el primer arranque: el kernel rápido de decodificación se compila con JIT y necesita `nvcc` y `ninja`. Sin ellos, el plugin cae a kernels Triton: correctos, pero más lentos.
-- Latencia y throughput: no disponibles para esta build FP8. Las cifras medidas del retrofit en bf16 están en la model card del modelo padre.
+- Pesos: 31,5 GB en FP8, frente a 55,7 GB del retrofit en bf16 y 55,6 GB del base bf16.
+- VRAM estimada para inferencia: no disponible de forma oficial; los pesos FP8 requieren al menos ~32 GB, más KV cache y activaciones.
+- GPU verificadas: RTX PRO 6000 (Blackwell) en TP=1 y TP=2 con vLLM 0.27.1.
+- GPUs requeridas: Hopper o Blackwell para block-FP8 en vLLM; solo Blackwell ha sido verificado. El primer arranque compila el kernel de decodificación con `nvcc` y `ninja`; sin ellos se usa un fallback Triton más lento.
+- Consumer GPU: no confirmado; no se ha verificado en GeForce.
+- Despliegue: exclusivamente vLLM con el plugin `qwen-mla-vllm` (experimental). No carga en `transformers` ni en vLLM estándar. En GPUs solo PCIe sin NVLink (RTX PRO o GeForce) añadir `--disable-custom-all-reduce` con TP=2.
+- Para servicio solo texto: `--limit-mm-per-prompt '{"image": 0, "video": 0}'`.
+- Latencia y throughput: 43/225 tok/s (1/8 concurrentes) sin MTP y 54/294 tok/s con MTP k=3 en RTX PRO 6000, TP=1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Peso de los pesos | KV por token y GPU (bf16, TP=2) | SWE-bench Verified | Tokens de salida | Visión / MTP | Licencia |
-|---|---|---|---|---|---|---|---|
-| Qwen3.8-27B (bf16) | no disponible | 55,6 GB¹ | 32 KiB | 0,395 (4 ejec.) | 1,00× | Sí | no disponible |
-| Qwen/Qwen3.8-27B-FP8 | no disponible | 30,9 GB¹ | 32 KiB | 0,399 (3 ejec.) | 1,00× | Sí | no disponible |
-| Qwen3.8-27B-GLA-g2 (bf16) | no disponible | 53,9 GB | 16 KiB | 0,394 (3 ejec.) | 0,86× | No (solo texto) | no disponible |
-| **Qwen3.8-27B-GLA-g2-FP8** | 26.944.036.352 | **29,7 GB** | **16 KiB** | **0,403** (3 ejec.) | **0,82×** | No (solo texto) | apache-2.0 |
-
-¹ Los checkpoints de Qwen incluyen además la torre de visión y la cabeza MTP; los retrofits son solo texto, de ahí parte de la diferencia de tamaño.
-
-Frente a la build FP8 oficial de Qwen, este modelo ocupa 1,2 GB menos en disco y reduce la caché KV a la mitad, con una diferencia de 0,4 puntos en SWE-bench Verified que queda muy dentro del intervalo de confianza. Frente a su propio padre en bf16, el ahorro es de 24,2 GB de pesos y la mitad de caché KV, con una diferencia de +0,9 puntos no significativa. La build intermedia TelperionAI/Qwen3.8-27B-FP8-block-AWQ (FP8 por bloques con suavizado AWQ de los MLP) se usó como punto de partida para el injerto y no cuenta con resultados propios publicados en esta información.
+| Modelo | Parámetros | Pesos | KV cache/token/GPU (TP=2, bf16) | SWE-bench Verified | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B (bf16) | ~27,8B | 55,6 GB | 32 KiB | 0,395 | no disponible | Hugging Face |
+| Qwen/Qwen3.8-27B-FP8 | ~27,8B | 30,9 GB | 32 KiB | 0,399 | no disponible | Hugging Face |
+| Qwen3.8-27B-GLA-g2 (bf16) | ~27,8B | 55,7 GB | 16 KiB | 0,394 | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B-GLA-g2-FP8 | 27,8B | 31,5 GB | 16 KiB | 0,403 | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El plugin de servicio es experimental: se ha verificado únicamente en RTX PRO 6000 (Blackwell) con vLLM 0.27.1, a TP=1 y TP=2, y según el autor ha tenido poco uso real.
-- El modelo no carga en `transformers` ni en vLLM estándar. Cualquier pipeline que dependa de esas rutas requiere reescribir el despliegue alrededor del plugin `qwen-mla-vllm`.
-- La velocidad de esta build FP8 no se ha medido. No hay datos publicados de latencia ni de throughput, por lo que no se puede estimar el coste de servicio sin hacer una prueba propia.
-- Los resultados solo cubren SWE-bench Verified. No se ha ejecutado HELMET sobre la build FP8, y no hay evaluaciones de conocimiento general, matemáticas ni multilingüismo.
-- Cuantización con pérdida: la NLL en modo teacher forcing empeora +0,050 en trazas de codificación agéntica y +0,056 en conversaciones de SWE-bench Verified respecto al base bf16. Es un error pequeño pero acumulativo con el propio del retrofit.
-- Las diferencias de calidad reportadas no son estadísticamente significativas: los intervalos de confianza del 95% incluyen el cero en todas las comparaciones, con solo 3 o 4 ejecuciones por configuración.
-- El modelo es solo texto. No dispone de torre de visión ni de cabeza MTP, por lo que no puede usarse en tareas multimodales ni beneficiarse de decodificación especulativa basada en MTP tal como se distribuye.
-- Idiomas soportados no documentados. La model card no declara cobertura lingüística, lo que impide validar su comportamiento fuera del inglés técnico.
-- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones de veracidad ni de tasas de alucinación para este checkpoint.
-- Sesgos: no se documenta ningún análisis de sesgo en la información disponible.
-- Estado de adopción: 0 descargas y 1 like en el momento de la consulta, lo que implica una validación por terceros prácticamente nula.
-- Licencia Apache 2.0, sin restricciones declaradas para uso comercial en la información disponible; conviene revisar igualmente las condiciones de los modelos base de Qwen sobre los que se construye.
-- La longitud de contexto no se especifica en la model card pese a la etiqueta `long-context`; hay que determinarla empíricamente antes de dimensionar un despliegue.
+- No carga en `transformers` ni en vLLM estándar: requiere el plugin experimental `qwen-mla-vllm` y vLLM 0.27.1 exactamente.
+- El plugin es experimental y ha visto poco uso real; solo está verificado en RTX PRO 6000 (Blackwell) con TP=1 y TP=2.
+- Necesita GPU Hopper o Blackwell para block-FP8; en otras GPUs el comportamiento no está garantizado.
+- El primer arranque requiere `nvcc` y `ninja` para compilar el kernel; sin ellos el rendimiento cae al fallback Triton.
+- Los resultados de SWE-bench tienen intervalos de confianza amplios que cruzan cero: la mejora de +0,9 puntos frente al base bf16 no es estadísticamente concluyente.
+- Las mediciones de MTP provienen de una única GPU de muy alto ancho de banda; el beneficio puede variar en otro hardware.
+- No se han publicado datos sobre sesgos, riesgo de alucinación, cobertura idiomática ni longitud de contexto.
+- No se ha ejecutado un benchmark de rendimiento completo.
+- Licencia Apache 2.0: permite uso comercial, pero la dependencia del plugin experimental añade riesgo operativo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TelperionAI/Qwen3.8-27B-GLA-g2-FP8
-- Modelo base (retrofit GLA-g2, bf16): https://huggingface.co/TelperionAI/Qwen3.8-27B-GLA-g2
-- Build usada para el injerto FP8: https://huggingface.co/TelperionAI/Qwen3.8-27B-FP8-block-AWQ
-- Build FP8 oficial de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
-- Plugin de vLLM para la atención latente: https://github.com/sootaugur/qwen-mla-vllm
-- Dataset de contexto recuperado para SWE-bench: https://huggingface.co/datasets/princeton-nlp/SWE-bench_bm25_40K
+- Modelo base (retrofit GLA-g2): https://huggingface.co/TelperionAI/Qwen3.8-27B-GLA-g2
+- Build FP8 block-AWQ del base: https://huggingface.co/TelperionAI/Qwen3.8-27B-FP8-block-AWQ
+- Plugin de servicio vLLM: https://github.com/sootaugur/qwen-mla-vllm

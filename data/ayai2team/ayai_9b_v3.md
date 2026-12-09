@@ -2,105 +2,112 @@
 
 ## Resumen
 
-AyAI 9B v3 es un ajuste fino (SFT) del modelo base Qwen/Qwen3.5-9B, desarrollado por AyAI2Team y distribuido principalmente como cuantización GGUF Q4_K_M de aproximadamente 5,83 GB. El modelo está orientado a razonamiento matemático y deliberación estructurada: emplea cadenas de pensamiento visibles mediante etiquetas think antes de emitir la respuesta final, con soporte declarado para más de 43 idiomas. Su propuesta de valor es ofrecer razonamiento de "clase 70B" en una sola GPU de consumo de 8 GB, con licencia MIT.
+AyAI 9B v3 es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3.5-9B, desarrollado por AyAI2Team y publicado en Hugging Face bajo licencia MIT. Está orientado a razonamiento explícito paso a paso mediante etiquetas think, con un foco declarado en matemáticas y soporte multilingüe en 43 idiomas. Se distribuye exclusivamente en formato GGUF con cuantización Q4_K_M (~5,83 GB), pensado para inferencia local en GPU de consumo.
 
-El modelo base tiene 9.197.093.888 parámetros (unos 9,2B) y la model card lo describe como un backbone transformer de razonamiento afinado mediante expansión de SFT. La versión v3 corresponde a la fase "Precision Mastery" del roadmap del autor, centrada en razonamiento matemático estricto, seguimiento de variables y alineación de salida. La ficha se apoya exclusivamente en los datos publicados por el autor; no se dispone de información independiente verificable sobre el entrenamiento.
+El modelo se presenta como una alternativa de razonamiento "de clase 70B" ejecutable en una GPU de 8 GB. Según la model card, se entrenó mediante SFT sobre una única NVIDIA T4 de 16 GB durante 3 días, y reporta resultados de 94,95% en GSM8K (flexible-extract) y 87,21% (strict-match) medidos con lm-evaluation-harness en configuración 5-shot y max_length=8192.
 
-Es relevante ahora porque combina tres factores poco habituales en modelos de 9B: cuantización lista para consumer GPU, un resultado declarado de 94,95% en GSM8K (flexible-extract) y licencia MIT permisiva. No obstante, las cifras de benchmark proceden de una muestra limitada de 100 preguntas y de la propia model card, por lo que deben tratarse con cautela.
+Su relevancia actual radica en la combinación de tamaño contenido (9.197 millones de parámetros), licencia permisiva MIT, cadena de razonamiento visible y despliegue local sin dependencia de la nube. No obstante, conviene tratar con cautela las comparativas de benchmarks que ofrece el autor, ya que no se acompañan de artefactos de evaluación reproducibles en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (backbone Qwen 3.5 9B), ajuste fino SFT orientado a razonamiento |
+| Arquitectura | Transformer decoder-only (backbone Qwen 3.5 9B), ajuste orientado a razonamiento |
 | Parametros totales | 9.197.093.888 (~9,2B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (recomendado por el autor para no truncar cadenas think) |
+| Longitud de contexto | no disponible (evaluado con max_length=8192 en lm-eval) |
 | Tipos de cuantizacion | GGUF Q4_K_M (~5,83 GB); otras cuantizaciones no disponibles |
-| Idiomas soportados | 43+ idiomas: en, tr, de, fr, es, it, pt, ru, ar, zh, ja, ko, hi, nl, pl, sv, da, no, fi, cs, el, he, id, ms, th, vi, uk, ro, hu, bg, hr, sr, sk, sl, lt, lv, et, ca, eu, gl, fa, ur, bn |
+| Idiomas soportados | 43 idiomas: en, tr, de, fr, es, it, pt, ru, ar, zh, ja, ko, hi, nl, pl, sv, da, no, fi, cs, el, he, id, ms, th, vi, uk, ro, hu, bg, hr, sr, sk, sl, lt, lv, et, ca, eu, gl, fa, ur, bn |
 | Licencia | MIT |
-| Formato de pesos | GGUF (Q4_K_M); safetensors no disponible en el repo |
+| Formato de pesos | GGUF (librería gguf); safetensors no disponible en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9,2B parámetros, y se afina mediante SFT (supervised fine-tuning) en tres fases sucesivas según el roadmap del autor: "Ignition" (v1), "Depth Expansion" (v2) y "Precision Mastery" (v3). La v3 se centra en razonamiento matemático estricto, seguimiento de variables y alineación de la salida final. El autor indica que el entrenamiento se realizó en una única NVIDIA T4 de 16 GB durante 3 días.
+El modelo parte del backbone Qwen/Qwen3.5-9B, un transformer decoder-only de aproximadamente 9.200 millones de parámetros. El ajuste de AyAI2Team se centra en SFT (supervised fine-tuning) para potenciar cadenas de razonamiento visibles mediante etiquetas think, con verificación interna antes de emitir la respuesta final. La model card describe una evolución por fases (v1 beta con cadenas think multilingües, v2 con profundización y v3 con "expansión SFT completa y precisión"). El entrenamiento se realizó, según el autor, en una única NVIDIA T4 de 16 GB durante 3 días.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La innovación destacable es el uso de deliberación estructurada con etiquetas think visibles antes de la respuesta final, junto con la preservación del razonamiento paso a paso en el idioma nativo del usuario en los 43+ idiomas declarados. No se mencionan técnicas como decodificación especulativa o atención lineal.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. Tampoco se detalla si se emplearon innovaciones como decodificación especulativa o atención lineal. La evaluación reportada se realizó con lm-evaluation-harness en modo local-chat-completions, 5-shot y max_length=8192.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con pipeline text-generation.
-- Razonamiento matemático de varios pasos con verificación interna previa a la respuesta (modo thinking con etiquetas think).
-- Razonamiento paso a paso directamente en el idioma del usuario en 43+ idiomas, incluidos español, catalán, euskera y gallego.
-- Capacidad multilingüe amplia (latín, cirílico, árabe, CJK, índico, etc.).
-- Soporte declarado de endpoints compatibles (tag endpoints_compatible), lo que sugiere integración con APIs tipo OpenAI.
-- No se documenta soporte explícito de tool calling, function calling, agentes, visión, audio ni otras modalidades en la información disponible.
-- No se documenta explícitamente modo thinking activable/desactivable; el autor lo presenta como comportamiento por defecto.
+- Generación de texto conversacional multi-turno con soporte de razonamiento explícito mediante etiquetas think.
+- Razonamiento matemático de varios pasos: el autor reporta 94,95% en GSM8K y 85,68% en MATH (Q4).
+- Razonamiento paso a paso en el idioma nativo del usuario en 43 idiomas, incluyendo español, catalán, euskera y gallego.
+- Autoverificación antes de la respuesta final (cadena de pensamiento visible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso autónomo: no disponible explícitamente; el razonamiento encadenado está presente, pero no se documenta integración de agentes.
+- Capacidades de visión o audio: no disponibles.
+- Modo thinking: sí, mediante etiquetas think.
 
 ## Casos de uso
 
-- Tutoría matemática local: el modelo resuelve problemas de aritmética y álgebra paso a paso mostrando el razonamiento, útil para plataformas educativas que necesitan ejecución on-premise sin enviar datos de alumnos a la nube.
-- Asistente de razonamiento en portátiles con GPU modesta: con Q4_K_M (~5,8 GB) cabe en GPUs de 8 GB como RTX 5060 o GTX 1060 6 GB, permitiendo un asistente de deliberación sin conexión.
-- Atención al cliente multilingüe: al conservar el razonamiento en el idioma del usuario en 43+ idiomas, puede gestionar conversaciones multi-turno con contexto de hasta 8192 tokens en mercados con varios idiomas.
-- Generación de explicaciones técnicas en español: para documentación o respuestas de soporte que requieran justificar cada paso (cálculos, conversiones, comprobaciones), el modo thinking aporta trazabilidad.
-- Prototipado e investigación en razonamiento: al ser un SFT sobre Qwen 3.5 9B con licencia MIT, sirve como base para experimentos de ajuste fino y comparación de estrategias de cadena de pensamiento.
-- Procesamiento de texto en idiomas de bajos recursos: cubre idiomas como euskera, gallego, catalán, urdu o bengalí, útil para pipelines de traducción o resumen en organizaciones multilingües.
-- Despliegue en entornos con requisitos de soberanía de datos: el formato GGUF y la licencia MIT permiten ejecución completamente local en infraestructura propia.
+- Tutoría matemática local: el modelo puede resolver problemas de aritmética y álgebra paso a paso mostrando el razonamiento, lo que resulta útil en entornos educativos sin conexión y con requisitos de privacidad.
+- Asistente de razonamiento en el escritorio: con ~5,8 GB en Q4_K_M cabe en una GPU de 8 GB (por ejemplo, RTX 5060 o GTX 1060 de 6 GB según el autor), permitiendo un asistente local con latencia baja y sin coste de API.
+- Atención al cliente multilingüe: al cubrir 43 idiomas, puede gestionar conversaciones en el idioma del usuario manteniendo la cadena de razonamiento, adecuado para despliegues en regiones con varios idiomas oficiales.
+- Análisis y verificación de cálculos en pipelines de datos: puede emplearse para comprobar resultados numéricos o explicar pasos intermedios en procesos ETL donde se requiera trazabilidad del razonamiento.
+- Generación de explicaciones técnicas: útil para documentar decisiones o resolver dudas técnicas mostrando el proceso de deliberación, aprovechando la cadena think visible.
+- Prototipado rápido de aplicaciones de razonamiento: al estar en GGUF y con licencia MIT, se integra fácilmente en llama.cpp u Ollama para validar ideas antes de escalar a modelos mayores.
+- Investigación en evaluación de razonamiento multilingüe: sirve como baseline reproducible para estudiar cómo varía la precisión matemática entre idiomas en un modelo de 9B.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor mediante lm-evaluation-harness (local-chat-completions, 5-shot, max_length=8192). El GSM8K se evaluó sobre una muestra de 100 preguntas (--limit 100).
+Los datos siguientes proceden de la model card del autor, medidos con lm-evaluation-harness (local-chat-completions, 5-shot, max_length=8192) y en cuantización Q4. No se han verificado de forma independiente.
 
-| Modelo | Parametros | Formato | GSM8K (Q4) | VRAM requerida |
+| Benchmark | AyAI 9B v3 (Q4_K_M) |
+|---|---|
+| GSM8K (flexible-extract) | 94,95% |
+| GSM8K (strict-match) | 87,21% |
+| MATH (Q4) | 85,68% |
+
+Comparativas declaradas por el autor (todas en Q4):
+
+| Modelo | Parámetros | GSM8K (Q4) | MATH (Q4) | VRAM |
 |---|---|---|---|---|
-| AyAI 9B v3 | 9B | GGUF Q4_K_M | 94,95% (flexible-extract) / 87,21% (strict-match) | ~5,8 GB |
-| Llama 3.3 70B Instruct | 70B | GGUF Q4 | 93,00% | ~40,0 GB |
-| Qwen 2.5 14B Instruct | 14B | GGUF Q4 | 92,80% | ~9,5 GB |
-| Qwen 3.8 27B | 27B | GGUF Q4 | 91,00% | ~16,5 GB |
-| Llama 3.1 8B Instruct | 8B | GGUF Q4 | 82,50% | ~5,5 GB |
-| DeepSeek-R1-Distill-Qwen-7B | 7B | GGUF Q4 | 77,50% | ~4,8 GB |
-| Gemma 2 9B Instruct | 9B | GGUF Q4 | 72,50% | ~6,2 GB |
-| GPT-OSS-120B (OpenAI) | 120B (MoE) | MXFP4 | ~83,00% | ~65,0 GB |
+| AyAI 9B v3 | 9B | 94,95% | 85,68% | ~5,8 GB |
+| Llama 3.3 70B Instruct | 70B | 93,00% | ~74,50% | ~40 GB |
+| Qwen 2.5 14B Instruct | 14B | 92,80% | ~77,50% | ~9,5 GB |
+| Qwen 3.8 27B | 27B | 91,00% | ~81,00% | ~16,5 GB |
+| Llama 3.1 8B Instruct | 8B | 82,50% | ~49,00% | ~5,5 GB |
+| DeepSeek-R1-Distill-Qwen-7B | 7B | 77,50% | ~82,50% | ~4,8 GB |
+| Gemma 2 9B Instruct | 9B | 72,50% | ~34,50% | ~6,2 GB |
+| GPT-OSS-120B (MoE) | 120B | ~83,00% | ~76,50% | ~65 GB |
+| Llama 3.1 405B Instruct | 405B | no disponible | ~71,50% | ~250 GB |
 
-Advertencia: la model card muestra cifras contradictorias para AyAI 9B v3 (94,95% en la tabla comparativa frente a 93,0% flexible-extract y 84,0% strict-match en la nota de evaluación con --limit 100). No se han publicado resultados independientes ni de otros benchmarks como MMLU, HumanEval o MATH-500 en la información disponible.
+Advertencia: varias de estas cifras de comparación presentan inconsistencias internas en la propia model card (por ejemplo, la fila de Llama 3.1 405B mezcla columnas), por lo que deben tomarse como afirmaciones del autor y no como resultados verificados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~5,8 GB para Q4_K_M; ~6 GB recomendados en la model card.
-- GPU de referencia del autor: NVIDIA T4 16 GB para entrenamiento; RTX 5060 8 GB y GTX 1060 6 GB como objetivos de inferencia.
-- Cabe en GPUs de consumo de 6-8 GB; para contexto completo de 8192 tokens conviene margen adicional de VRAM para la caché KV.
-- GPUs profesionales (A100, H100) no son necesarias; el modelo está pensado para consumer.
-- Opciones de despliegue: LM Studio (documentado por el autor), llama.cpp y cualquier runtime compatible con GGUF; vLLM y TGI requerirían pesos en safetensors, no disponibles en el repo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: ~5,8 GB para Q4_K_M; ~6 GB según el autor, apto para GTX 1060 de 6 GB y RTX 5060 de 8 GB.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM para Q4_K_M; para cuantizaciones mayores o contexto largo se recomienda 12-16 GB (RTX 4070, RTX 4080, A100 no necesaria).
+- Cabe en GPU de consumo: sí, en GTX 1060 6 GB, RTX 3060 12 GB, RTX 4060 Ti, RTX 5060 8 GB, entre otras.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; endpoints compatibles según los tags del repo. vLLM y TGI no están confirmados para este artefacto GGUF.
+- Latencia y throughput: no disponibles de forma medida; el autor menciona "velocidad local en tiempo real" sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K (Q4) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | GSM8K (Q4) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AyAI 9B v3 | 9,2B | 8192 | 94,95% (autor, muestra 100) | MIT | GGUF en HF |
-| Qwen 2.5 14B Instruct | 14B | no disponible en la información | 92,80% | Apache 2.0 (según modelo original) | GGUF y safetensors |
-| Llama 3.1 8B Instruct | 8B | 128K (modelo original) | 82,50% | Llama Community License | GGUF y safetensors |
-| DeepSeek-R1-Distill-Qwen-7B | 7B | 128K (modelo original) | 77,50% | MIT (distill) | GGUF y safetensors |
+| AyAI 9B v3 | 9,2B | no disponible | 94,95% | MIT | GGUF en HF |
+| Qwen 2.5 14B Instruct | 14B | 32K (según versión) | 92,80% | Apache 2.0 (según versión) | GGUF y safetensors |
+| Llama 3.1 8B Instruct | 8B | 128K | 82,50% | Llama 3.1 Community | GGUF y safetensors |
+| DeepSeek-R1-Distill-Qwen-7B | 7B | 32K (según versión) | 77,50% | MIT (distill) | GGUF y safetensors |
 
-La comparativa se basa en las cifras de la propia model card para el modelo AyAI; los datos de contexto y licencia de los competidores corresponden a sus modelos originales y no se han verificado en esta ficha.
+La ventaja declarada de AyAI 9B v3 es su relación precisión/VRAM en Q4, con licencia MIT y cadena de razonamiento explícita. Como contrapartida, la información sobre contexto y tool calling es escasa frente a alternativas consolidadas.
 
 ## Limitaciones y advertencias
 
-- Las cifras de GSM8K proceden de una muestra de solo 100 preguntas y de la propia model card; no hay verificación independiente.
-- Existe inconsistencia interna en la model card (94,95% frente a 93,0% y 87,21% frente a 84,0% según el extractor y la muestra), lo que reduce la fiabilidad de las cifras.
-- El modo thinking siempre activo puede aumentar la latencia y el consumo de tokens frente a modelos sin deliberación.
-- Riesgo de alucinación inherente a modelos de 9B; el razonamiento visible no garantiza corrección matemática en problemas fuera de distribución.
-- El contexto está limitado a 8192 tokens recomendados; problemas largos pueden truncar la cadena think y degradar la respuesta.
-- No se documenta soporte de tool calling, agentes ni multimodalidad, lo que limita su uso en pipelines agénticos.
-- El modelo solo se distribuye en GGUF Q4_K_M; no hay safetensors ni otras cuantizaciones para despliegues con vLLM o TGI.
-- La licencia MIT es permisiva para uso comercial, pero el modelo base Qwen 3.5 puede tener sus propias condiciones que conviene revisar.
-- El número de descargas (706) y likes (2) es bajo, lo que sugiere escasa validación por parte de la comunidad.
-- El autor indica que la alineación estricta de salida con #### se completará en la v4; en v3 puede haber variabilidad en el formato de respuesta final.
+- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; algunas tablas comparativas contienen inconsistencias internas.
+- Riesgo de alucinación inherente a los modelos de 9B, especialmente fuera de dominios matemáticos.
+- Longitud de contexto no documentada; la evaluación se realizó con max_length=8192, por lo que no hay garantía de rendimiento más allá de esa ventana.
+- El soporte de tool calling y de agentes no está documentado; no debe asumirse en producción.
+- Aunque la licencia es MIT, el modelo base Qwen/Qwen3.5-9B puede tener sus propias condiciones que conviene revisar antes de uso comercial.
+- El entrenamiento se realizó en una única T4 de 16 GB, lo que sugiere un volumen de datos y cómputo limitado; el rendimiento puede degradarse en tareas fuera de matemáticas y razonamiento.
+- Solo se distribuye en GGUF Q4_K_M; no hay safetensors ni otras cuantizaciones en el repo, lo que limita el ajuste fino posterior.
+- La model card emplea lenguaje promocional ("masterpiece", "dominance") que no sustituye a una evaluación rigurosa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AyAI2Team/AyAI_9B_v3
+- Hugging Face: https://huggingface.co/AyAI2Team/AyAI_9B_v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
-- LM Studio: https://lmstudio.ai
-- No se han encontrado en la información disponible papers, blogs, repositorios ni demos adicionales del autor.
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

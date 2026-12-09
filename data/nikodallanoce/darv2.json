@@ -355,31 +355,5 @@
       "value": 0.7011022173432434
     }
   ],
-  "sources": [
-    {
-      "title": "nikodallanoce (Niko Dalla Noce) - Hugging Face",
-      "url": "https://huggingface.co/nikodallanoce",
-      "snippet": "User profile of Niko Dalla Noce on Hugging Face"
-    },
-    {
-      "title": "nikodallanoce (Niko Dalla Noce) · GitHub",
-      "url": "https://github.com/nikodallanoce/",
-      "snippet": "nikodallanoce has 17 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "UnfilteredAI - Hugging Face",
-      "url": "https://huggingface.co/UnfilteredAI",
-      "snippet": "Org profile for UnfilteredAI on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "DALL·E 2 - OpenAI",
-      "url": "https://openai.com/index/dall-e-2/",
-      "snippet": "DALL·E 2 is an AI system that can create realistic images and art from a description in natural language."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    }
-  ]
+  "sources": []
 }

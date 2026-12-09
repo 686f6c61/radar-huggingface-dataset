@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "solintellegence (Sol Labs) - Hugging Face",
-      "url": "https://huggingface.co/solintellegence",
-      "snippet": "Sol Labs builds fast, efficient AI models designed to make powerful intelligence accessible at every scale."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=sol-intelligence",
-      "snippet": "Explore machine learning models. 1 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: sol-intelligence Clear all"
-    },
-    {
-      "title": "GPT-6 Sol vs Nano: Benchmarks, Pricing & Which Is Better in 2026",
-      "url": "https://llm-stats.com/models/compare/gpt-6-sol-vs-nano",
-      "snippet": "GPT-6 Sol vs Nano: which is better? Compare benchmark scores, pricing, context windows, latency and capabilities side-by-side, with a clear verdict on which AI model to choose."
-    },
-    {
-      "title": "OpenAI introduces new model naming system with capability tiers",
-      "url": "https://cryptobriefing.com/openai-new-model-naming-capability-tiers/",
-      "snippet": "OpenAI debuted a new model naming system on June 26, 2026, using generation numbers and tier names like Sol, Terra, and Luna to replace confusing suffixes."
-    },
-    {
-      "title": "Introducing GPT‑6 Sol and Luna - OpenAI",
-      "url": "https://openai.com/index/introducing-gpt-6-sol-and-luna/",
-      "snippet": "Meet GPT-6 Sol and Luna, two models that bring frontier intelligence to everyday work with different balances of capability and cost."
-    }
-  ]
+  "sources": []
 }

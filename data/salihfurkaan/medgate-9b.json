@@ -53,6 +53,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Clinical Decision & Selective Abstention",
+      "dataset": "salihfurkaan/meddecision-clinical-case-corpus (typed_decisions, test)",
+      "metric": "Per-Decision Accuracy",
+      "value": 0.9346
+    },
+    {
+      "task": "Clinical Decision & Selective Abstention",
+      "dataset": "salihfurkaan/meddecision-clinical-case-corpus (typed_decisions, test)",
+      "metric": "Full-Record Exact Match Accuracy",
+      "value": 0.8902
+    },
+    {
+      "task": "Clinical Decision & Selective Abstention",
+      "dataset": "salihfurkaan/meddecision-clinical-case-corpus (typed_decisions, test)",
+      "metric": "Expected Calibration Error (ECE)",
+      "value": 0.0216
+    },
+    {
+      "task": "Zero-Shot Biomedical Literature Synthesis (PubMedQA)",
+      "dataset": "PubMedQA Official Test Split (n=500)",
+      "metric": "Top-1 Accuracy (Zero-Shot OOD)",
+      "value": 0.728
+    },
+    {
+      "task": "Zero-Shot Biomedical Literature Synthesis (PubMedQA)",
+      "dataset": "PubMedQA Official Test Split (n=500)",
+      "metric": "Macro-F1",
+      "value": 0.5793
+    },
+    {
+      "task": "Zero-Shot Biomedical Literature Synthesis (PubMedQA)",
+      "dataset": "PubMedQA Official Test Split (n=500)",
+      "metric": "Expected Calibration Error (ECE)",
+      "value": 0.0918
+    },
+    {
+      "task": "Zero-Shot Clinical Board Exam QA (MedQA-USMLE)",
+      "dataset": "MedQA-USMLE 4-Options Test Split (n=1,273)",
+      "metric": "Top-1 Accuracy (Zero-Shot OOD)",
+      "value": 0.718
+    }
+  ],
   "sources": []
 }

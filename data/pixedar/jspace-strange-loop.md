@@ -2,90 +2,86 @@
 
 ## Resumen
 
-`Pixedar/jspace-strange-loop` es un checkpoint experimental de investigación en interpretabilidad, no un modelo de lenguaje completo. Se trata de un "lector" compacto (reader) que opera sobre las activaciones de la capa 24 de `Qwen/Qwen3-8B`, cuyo modelo base permanece congelado durante todo el desarrollo. El autor, Wiktor Tomasik (Pixedar), lo presenta como una pieza de un estudio sobre lo que denomina "J-space" y "bucles extraños" en el espacio de activaciones internas del transformer.
+jspace-strange-loop es un ajuste fino experimental del modelo Qwen3-8B, publicado por el desarrollador independiente Pixedar en Hugging Face. El modelo se distribuye con las etiquetas "interpretability", "attention-schema" y "experimental", lo que indica que su propósito no es el despliegue en producción sino la investigación sobre mecanismos internos de atención y representaciones latentes. Al estar construido sobre Qwen3-8B, hereda la arquitectura transformer densa de 8 mil millones de parámetros del modelo base de Alibaba Qwen.
 
-El lector selecciona una ventana de dieciséis observaciones de la actividad de la capa 24 y mantiene un estado interno compuesto por un vector de postura de ocho números, un hábito aprendido y una predicción de atención. Un vector de 32 números proporciona la dirección usada para transformar la postura. La predicción estima el contenido de claves seleccionadas menos la media, y el autor advierte explícitamente que no constituye un registro explícito de una proposición ni de su propiedad.
+La relevancia del modelo es acotada: se trata de un artefacto de investigación con 19 descargas y sin métricas publicadas, orientado a quienes estudian esquemas de atención o interpretabilidad en modelos de lenguaje. No hay información pública sobre el dataset de ajuste, el proceso de entrenamiento ni evaluaciones de rendimiento.
 
-Es relevante ahora por dos motivos: por un lado, se enmarca en la línea de investigación sobre interpretabilidad mecanicista y esquemas de atención en modelos abiertos de 8B parámetros; por otro, su model card incluye restricciones de uso poco habituales (prohibición de entrenar modelos de propósito general con este trabajo) que conviene leer antes de cualquier reutilización. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, coherente con un checkpoint de lector compacto y no con los pesos completos del modelo base.
+El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face antes de poder descargar los pesos. La licencia es AGPL-3.0, lo que impone obligaciones copyleft fuertes para cualquier uso en red.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lector compacto sobre activaciones de capa 24 de Qwen3-8B (transformer); no incluye el modelo base |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de 16 observaciones de capa 24) |
+| Arquitectura | Transformer denso (heredada de Qwen3-8B) |
+| Parametros totales | 8 mil millones (aproximado, segun modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (el modelo base Qwen3-8B soporta hasta 32 768 tokens, pero no se confirma para este fine-tune) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | AGPL-3.0-only (pesos y software); texto, figuras y datos nuevos del autor bajo CC BY-SA 4.0 |
-| Formato de pesos | no disponible (checkpoint PyTorch; el demo usa `states.npz`) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | no disponible (el repositorio figura con 0.0 GB, sin pesos visibles publicamente) |
 
 ## Arquitectura y entrenamiento
 
-El componente publicado no es un transformer generativo sino un lector que consume activaciones internas de `Qwen/Qwen3-8B`. Según la model card, el lector selecciona una ventana de dieciséis observaciones de la actividad de la capa 24; su postura de ocho números, su hábito aprendido y su pronóstico de atención influyen en esa selección. Un vector de 32 números aporta la dirección con la que se transforma la postura. El pronóstico predice el contenido de claves seleccionadas menos la media, y el autor subraya que no es un registro explícito de una proposición ni de su propiedad.
+El modelo parte de Qwen3-8B, un transformer decoder-only denso con 8 mil millones de parámetros desarrollado por el equipo Qwen de Alibaba. Qwen3-8B incorpora en su versión original mecanismos de razonamiento con etiquetas think y soporte multilingüe amplio; sin embargo, la model card de este fine-tune declara únicamente inglés como idioma soportado, lo que sugiere un ajuste que puede haber degradado o restringido las capacidades multilingües del base.
 
-Durante el desarrollo, tanto el modelo base como los pesos neuronales del lector permanecen congelados; lo que evoluciona en línea son las estadísticas de postura, hábito y predicción de atención. En operación en vivo, el sistema escribe un contraste de contenido nativo amplio antes de la capa 16 y lee el retorno procesado después de la capa 24. El autor menciona además una ruta experimental posterior de retroalimentación interpretación-a-atención que altera la organización registrada a costa de la capacidad de respuesta textual; esas variantes no son los pesos por defecto ni tienen comportamiento lingüístico establecido por las pruebas de referencia anteriores. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas introducidas por el autor. Las etiquetas "interpretability" y "attention-schema" apuntan a que el ajuste podría modificar o instrumentar los patrones de atención, pero no hay documentación técnica publicada que lo confirme. El tamaño del repositorio (0.0 GB) indica que los pesos no están disponibles de forma abierta o que el repositorio solo contiene metadatos.
 
 ## Capacidades
 
-- Lectura y selección de activaciones internas de la capa 24 de Qwen3-8B mediante una ventana de dieciséis observaciones.
-- Mantenimiento de un estado interno con postura de ocho números, hábito aprendido y pronóstico de atención.
-- Predicción del contenido de claves seleccionadas menos la media (contraste de contenido), sin registro explícito de proposiciones.
-- Escritura de un contraste de contenido nativo antes de la capa 16 y lectura del retorno procesado tras la capa 24 en operación en vivo.
-- Reproducción numérica de un demo grabado con `reproduce.py` sobre `demo/states.npz` (468 pasos, warmup 0, CPU), pensado como comprobación de simetría, no como demostración de individualidad.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo más allá del inglés en los metadatos.
+- Generación de texto en inglés, heredada del modelo base Qwen3-8B.
+- Razonamiento y matemáticas básicas, presumiblemente conservadas del base aunque no verificadas.
+- Generación de código, sujeta a la posible degradación por el ajuste fino experimental.
+- Posible instrumentación de atención para análisis de interpretabilidad, según las etiquetas declaradas.
+- Soporte de tool calling y function calling: no confirmado para este fine-tune.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas.
+- Capacidades multilingües: no disponibles más allá del inglés declarado.
+- Modo thinking: no confirmado (el base Qwen3-8B lo incorpora, pero el fine-tune no lo documenta).
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: el lector permite estudiar cómo se organiza y selecciona la información en la capa 24 de un modelo de 8B, con un estado interno explícito y auditable.
-- Reproducción de experimentos registrados: el script `reproduce.py` y el fichero `demo/states.npz` permiten replicar las historias grabadas y verificar la preservación de simetría en cuatro historias idénticas.
-- Análisis de esquemas de atención: el pronóstico de atención y la ventana de dieciséis observaciones sirven para contrastar hipótesis sobre qué claves se seleccionan frente a la media.
-- Estudio de retroalimentación interpretación-a-atención: las variantes experimentales permiten medir el coste en capacidad de respuesta textual al alterar la organización registrada.
-- Docencia y divulgación técnica: el material del estudio unificado y el Space acompañante permiten ilustrar conceptos de espacio de activaciones y bucles extraños con evidencia numérica publicada.
-- Auditoría de estados internos: el snapshot desarrollado incluye estado del controlador y observaciones (sin contexto ni caché de Qwen), útil para inspeccionar la evolución del estado sin depender del modelo base.
+- Investigación en interpretabilidad de atención: el modelo puede emplearse para analizar cómo se distribuyen los pesos de atención en tareas controladas, dado su etiquetado explícito como "attention-schema".
+- Reproducción de experimentos académicos: útil para grupos que estudien esquemas de atención modificados y necesiten un artefacto de referencia sobre una base conocida como Qwen3-8B.
+- Análisis de degradación por fine-tuning: comparar sus salidas con las del Qwen3-8B original permite medir el impacto de un ajuste experimental sobre capacidades como el multilingüismo.
+- Docencia en cursos de mecánica de transformers: sirve como ejemplo de fine-tune sobre un modelo abierto de 8B para ilustrar flujos de trabajo de Hugging Face con acceso gated.
+- Pruebas de pipelines de evaluación internos: al ser un modelo pequeño (8B), puede desplegarse en una sola GPU para validar harnesses de evaluación antes de escalar a modelos mayores.
+- Auditoría de licencias AGPL-3.0: caso práctico para estudiar las implicaciones del copyleft fuerte en modelos derivados de un base con licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El checkpoint publicado es un lector compacto; el repositorio ocupa 0.0 GB, por lo que su carga no requiere VRAM significativa más allá del runtime de PyTorch.
-- Para ejecutar el demo grabado basta con PyTorch y NumPy; la model card indica CPU como dispositivo válido (`--device cpu`).
-- Para operar sobre activaciones reales se necesita además cargar `Qwen/Qwen3-8B`; no se especifican en la información disponible los requisitos de VRAM para ese caso.
-- GPU recomendadas: no disponible para el lector; para el modelo base de 8B se aplicarían los requisitos habituales de Qwen3-8B, no detallados aquí.
-- Opciones de despliegue: el autor solo documenta la ejecución mediante `python reproduce.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: alrededor de 16 GB en FP16 para un modelo denso de 8B; aproximadamente 5-6 GB en cuantización de 4 bits (estimación teórica basada en el tamaño del base, no verificada para este fine-tune).
+- GPU recomendadas: A100 40 GB, H100, L40S para FP16; RTX 4090 (24 GB) y RTX 3090 (24 GB) para FP16 o cuantización.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y GPUs con 12-16 GB si se cuantiza a 4-8 bits.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI son compatibles en principio con arquitecturas Qwen3, aunque no hay confirmación específica para este fine-tune.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Pixedar/jspace-strange-loop | Lector de interpretabilidad sobre Qwen3-8B | no disponible | ventana de 16 observaciones | AGPL-3.0-only | Hugging Face, 0 descargas |
-| Qwen/Qwen3-8B | LLM generativo base | 8B (no confirmado en esta ficha) | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas de interpretabilidad mecanicista | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (lectores de activaciones o esquemas de atención experimentales) en la documentación proporcionada.
+| Pixedar/jspace-strange-loop | ~8B | no disponible | AGPL-3.0 | Gated en HF | Fine-tune experimental de interpretabilidad |
+| Qwen/Qwen3-8B | 8B | 32 768 tokens | Apache-2.0 | Abierto en HF | Modelo base, con benchmarks publicados |
+| meta-llama/Llama-3.1-8B | 8B | 128 000 tokens | Llama 3.1 Community | Gated en HF | Alternativa densa de 8B con contexto largo |
+| mistralai/Mistral-7B-v0.3 | 7B | 32 768 tokens | Apache-2.0 | Abierto en HF | Alternativa de tamaño similar con licencia permisiva |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje utilizable para generación: es un checkpoint de lector que depende de Qwen3-8B y no incluye contexto ni caché del modelo base.
-- El autor declara explícitamente que no se demuestra una fusión completa de "J-workspace" con un modelo de sí mismo ni conciencia subjetiva.
-- El pronóstico de atención no es un registro explícito de proposiciones ni de su propiedad; interpretarlo como tal sería un error.
-- El demo de cuatro historias idénticas es una comprobación numérica de simetría, no una demostración de individualidad.
-- Las variantes de retroalimentación interpretación-a-atención no son los pesos por defecto y su comportamiento lingüístico no está establecido.
-- Idiomas: solo inglés en los metadatos; sin soporte multilingüe documentado.
-- Licencia AGPL-3.0-only para pesos y software, con obligaciones de copyleft que afectan al uso en servicios de red; el texto, figuras y datos nuevos del autor quedan bajo CC BY-SA 4.0.
-- La política de reutilización del autor solicita no usar este trabajo para entrenar modelos de propósito general ni para nueva investigación derivada, y pide contribuciones upstream solo para desarrollo automatizado de investigación; las licencias abiertas existentes siguen vigentes.
-- Riesgo de alucinación y sesgos: no evaluables, ya que no se documentan capacidades generativas ni evaluaciones de sesgo.
-- Madurez: 0 descargas y 0 likes; proyecto experimental con documentación actualizada en noviembre de 2026.
+- Modelo experimental sin benchmarks ni documentación técnica: no es apto para producción sin una evaluación propia exhaustiva.
+- Licencia AGPL-3.0: cualquier uso en un servicio accesible por red obliga a liberar el código fuente derivado, lo que puede ser incompatible con productos comerciales cerrados.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que añade fricción a la automatización de descargas.
+- Idiomas: solo inglés declarado; se desconoce si conserva las capacidades multilingües del base.
+- Riesgo de alucinación: inherente a los modelos de 8B, agravado por la falta de evaluación del fine-tune.
+- Sesgos: no documentados; se heredan los del modelo base Qwen3-8B y los del dataset de ajuste, que no es público.
+- Repositorio de 0.0 GB: los pesos pueden no estar realmente disponibles o requerir procedimientos adicionales tras aceptar las condiciones.
+- Sin soporte comunitario: 19 descargas y 0 likes indican ausencia de validación por terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Pixedar/jspace-strange-loop
-- Estudio unificado: https://pixedar.github.io/projects/self-awareness/attention-reader/study/index.html
-- Informe científico y código: https://github.com/Pixedar/jspace-strange-loop
-- Evidencia numérica (dataset): https://huggingface.co/datasets/Pixedar/jspace-strange-loop-evidence
-- Space acompañante: https://huggingface.co/spaces/Pixedar/strange-loop-in-j-space
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo en Hugging Face: https://huggingface.co/Pixedar/jspace-strange-loop
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Repositorio oficial de Qwen3: https://github.com/QwenLM/Qwen3
+- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/

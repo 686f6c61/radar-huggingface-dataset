@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/L3.1-15B-EtherealMaid-t0.0001-alpha-GGUF",
+  "slug": "mradermacher-l3-1-15b-etherealmaid-t0-0001-alpha-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/L3.1-15B-EtherealMaid-t0.0001-alpha-GGUF",
+  "created_at": "2024-09-29T02:40:47.000Z",
+  "updated_at": "2026-12-09T15:23:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:mergekit-community/L3.1-15B-EtherealMaid-t0.0001-alpha",
+    "base_model:quantized:mergekit-community/L3.1-15B-EtherealMaid-t0.0001-alpha",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 311,
+  "trending_score": 0,
+  "parameters": 15009845312,
+  "parameters_human": "15.01B",
+  "storage_bytes": 123093000896,
+  "storage_human": "123.1 GB",
+  "context_length": 131072,
+  "base_model": "mergekit-community/L3.1-15B-EtherealMaid-t0.0001-alpha",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

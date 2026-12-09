@@ -2,119 +2,109 @@
 
 ## Resumen
 
-DaCy edge (`chcaa/da_dacy_edge`, versión 0.3.0) es un pipeline de procesamiento de lenguaje natural para danés desarrollado por el Centre for Humanities Computing de la Universidad de Aarhus (autores: Johana Mayerova, Mikkel Krøjer Svendsen y Kenneth Enevoldsen). No es un modelo generativo ni un LLM: es un pipeline de anotación lingüística construido sobre spaCy (versión >=3.8.14,<3.9.0) que resuelve tokenización, etiquetado morfológico, análisis de dependencias, lematización, segmentación de frases y reconocimiento de entidades nombradas en una sola pasada. La variante "edge" está entrenada explícitamente para inferencia eficiente en CPU.
+DaCy edge es un pipeline de procesamiento del lenguaje natural para danés, distribuido como modelo de spaCy y desarrollado por el Centre for Humanities Computing de la Universidad de Aarhus (Johana Mayerova, Mikkel Krøjer Svendsen y Kenneth Enevoldsen). Forma parte del marco DaCy, que agrupa pipelines de anotación lingüística para danés, y su variante "edge" está optimizada para inferencia eficiente en CPU, lo que la hace apta para despliegues de bajo coste y entornos sin GPU.
 
-El modelo forma parte del ecosistema DaCy, un framework danés que agrupa pipelines de estado del arte y utilidades para analizar el comportamiento de dichos pipelines. La relevancia de esta ficha es acotada: se trata de un modelo especializado en una única lengua (danés), con licencia Apache-2.0 permisiva y un tamaño de repositorio de 0.0 GB, lo que lo hace desplegable en entornos sin GPU. Sus métricas declaradas se sitúan en un rango de F1 0.7256 en NER (DaNE) y exactitudes entre 0.93 y 0.95 en tareas morfosintácticas sobre UD Danish DDT.
+El modelo realiza las tareas clásicas de un pipeline lingüístico: tokenización, etiquetado morfológico y de categorías gramaticales (POS), lematización, análisis de dependencias y reconocimiento de entidades nombradas (NER). No es un modelo generativo ni un LLM: es un conjunto de componentes estadísticos de spaCy entrenados sobre corpus daneses de referencia, como UD Danish DDT v2.18, DaNE y DaCoref.
 
-El repositorio tiene 0 descargas y 0 "likes" en Hugging Face, y su fecha de creación registrada (2026-09-16) es posterior a la fecha habitual de publicación de DaCy, por lo que conviene tratar esos metadatos con cautela. Al no disponer de vectores estáticos (0 claves, 0 vectores únicos), toda la representación depende del encoder `tok2vec` compartido.
+Su relevancia actual reside en que ofrece una alternativa ligera y de licencia Apache 2.0 para el preprocesado lingüístico de danés en producción, con métricas declaradas por el autor en el model-index y sin dependencia de aceleradores hardware. La versión documentada en la model card es la 0.3.0, mientras que la ficha interna del pipeline indica la versión 1.0.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline spaCy basado en `tok2vec` (encoder contextual compartido) con componentes `morphologizer`, `parser`, `lemmatizer`, `attribute_ruler`, `ner` y `senter` (este último no incluido en el pipeline por defecto) |
+| Arquitectura | Pipeline de spaCy (tok2vec, morphologizer, parser, lemmatizer, senter, attribute_ruler, ner) |
 | Parametros totales | no disponible |
-| Longitud de contexto | no aplica en el sentido de ventana de atención (no es un modelo generativo); el límite práctico lo fija el parámetro `nlp.max_length` de spaCy, cuyo valor no se especifica en la model card |
-| Tipos de cuantizacion | no disponible; se distribuye en formato nativo de spaCy, sin versiones GGUF, ONNX o cuantizadas documentadas |
-| Idiomas soportados | danes (codigo `da`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesamiento por documento, sin ventana fija declarada) |
+| Tipos de cuantizacion | no disponible (modelo estadístico de spaCy, no se distribuye en formatos cuantizados) |
+| Idiomas soportados | danés (da) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | formato nativo de spaCy (thinc); tamano del repositorio 0.0 GB |
-| Version del modelo | 0.3.0 |
-| Compatibilidad spaCy | >=3.8.14,<3.9.0 |
-| Vectores estaticos | 0 claves, 0 vectores unicos (0 dimensiones) |
-| Etiquetas | 200 etiquetas repartidas en 3 componentes (`morphologizer`, `parser`, `ner`) |
-| Fuentes de datos | UD Danish DDT v2.18, DaNE, DaCoref |
-| Pipeline de inferencia | `token-classification` |
+| Formato de pesos | modelo de spaCy (spacy >=3.8.14,<3.9.0); no se declaran safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura estándar de spaCy: un encoder `tok2vec` que genera representaciones contextuales compartidas para el resto de componentes. Sobre esa representación se montan los componentes de etiquetado: `morphologizer` (lema, POS y rasgos morfológicos universales), `parser` (árbol de dependencias y segmentación de frases en el pipeline por defecto), `lemmatizer`, `attribute_ruler` y `ner` (reconocimiento de entidades nombradas). El componente `senter` está disponible en el paquete pero no forma parte del pipeline por defecto, ya que el `parser` cubre la segmentación oracional. El esquema de etiquetas incluye 200 clases en 3 componentes, con etiquetas del tipo `Definite=Def|Gender=Com|Number=Sing|POS=NOUN` o `Mood=Ind|POS=AUX|Tense=Pres|VerbForm=Fin|Voice=Act`.
+El pipeline combina componentes de spaCy organizados en cadena: `tok2vec` como extractor de representaciones compartidas, `morphologizer` para etiquetas POS y rasgos morfológicos, `parser` para dependencias, `lemmatizer` para lemas, `senter` para segmentación de oraciones, `attribute_ruler` para reglas y `ner` para entidades. El modelo no incluye vectores estáticos (0 claves, 0 vectores, 0 dimensiones), de modo que la información léxica proviene del tok2vec entrenado y de las reglas del attribute ruler.
 
-El entrenamiento combina tres corpus anotados: UD Danish DDT v2.18 (dependencias, morfología y lemas; Johannsen, Martínez Alonso y Plank), DaNE (entidades nombradas en danés; Hvingelby et al.) y DaCoref (Buch-Kromann). La model card no indica el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO (habitualmente no aplicables a pipelines de análisis lingüístico). Tampoco se documenta ninguna innovación técnica específica más allá del objetivo declarado de eficiencia en CPU. Todos los resultados del `model-index` figuran con `verified: false`, es decir, son declaraciones del autor no verificadas de forma independiente.
+Los datos de entrenamiento declarados son UD Danish DDT v2.18 (Johannsen, Martínez Alonso y Plank), DaCoref (Buch-Kromann) y DaNE (Hvingelby et al.). La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de ajuste adicionales como RLHF o DPO; para un pipeline de anotación supervisada estos procedimientos no resultan de aplicación habitual. La innovación principal de la variante edge es la eficiencia en CPU, no una arquitectura novedosa.
 
 ## Capacidades
 
-- Tokenización, lematización, etiquetado POS (UPOS) y análisis de rasgos morfológicos (UFeats) para danés.
-- Análisis de dependencias sintácticas etiquetadas (LAS) y no etiquetadas (UAS).
-- Segmentación de frases mediante el componente `parser` (y `senter` como alternativa disponible).
-- Reconocimiento de entidades nombradas en danés, con etiquetas propias de DaNE.
-- Anotación morfológica con 200 etiquetas repartidas entre `morphologizer`, `parser` y `ner`.
-- Inferencia eficiente en CPU, sin necesidad de GPU ni de `spacy-transformers`.
-- Integración nativa en el ecosistema spaCy (pipelines, `Doc`, `Span`, serialización estándar) y en el framework DaCy.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, audio ni tool calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- Multilingüismo: únicamente danés (`da`); no se documentan capacidades en otras lenguas.
+- Tokenización y segmentación de oraciones en danés.
+- Etiquetado de categorías gramaticales (UPOS) y rasgos morfológicos (UFeats).
+- Lematización.
+- Análisis de dependencias sintácticas (arcos etiquetados y no etiquetados).
+- Reconocimiento de entidades nombradas (NER) con esquema de etiquetas de DaNE.
+- Aplicación de reglas lingüísticas mediante attribute ruler.
+- Inferencia eficiente en CPU, sin necesidad de GPU.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- No dispone de capacidades multimodales (visión, audio) ni de modo de razonamiento extendido.
+- Monolingüe: únicamente danés.
 
 ## Casos de uso
 
-- Anotación lingüística de corpus daneses: el pipeline procesa textos completos y devuelve lemas, POS, rasgos morfológicos y árboles de dependencias listos para su explotación en investigación lingüística o humanidades digitales, sin coste de GPU.
-- Extracción de entidades en documentos daneses: detección de personas, organizaciones y lugares en archivos, actas o correspondencia, con una F1 declarada de 0.7256 sobre DaNE para estimar el volumen de revisión manual necesaria.
-- Preprocesado para búsqueda y recuperación de información: lematización y normalización de términos en danés para construir índices invertidos o motores de búsqueda internos con `Elasticsearch`/`OpenSearch`.
-- Enriquecimiento de datos tabulares o registros administrativos: etiquetado morfosintáctico de campos de texto libre en danés para análisis estadístico o clustering posterior.
-- Análisis de opiniones y reseñas en danés: segmentación de frases y dependencias para extraer pares sujeto-predicado en encuestas o comentarios, aprovechando la eficiencia en CPU para volúmenes altos.
-- Integración en servicios de bajo consumo: al ejecutarse en CPU y con repositorio de 0.0 GB, es viable desplegarlo en contenedores pequeños, funciones serverless o dispositivos sin acelerador.
-- Construcción de anotadores automáticos previos a revisión humana: generación de preanotaciones para herramientas como `prodigy` o `INCEpTION` en proyectos de anotación daneses.
-- Análisis de estructura de dependencias en textos legales o administrativos daneses: extracción de relaciones sujeto-verbo-objeto para resumir o clasificar cláusulas.
+- Preprocesado de corpus daneses para investigación lingüística: el pipeline genera anotaciones morfológicas, sintácticas y de entidades en un solo paso, lo que permite construir treebanks y estudios de frecuencia léxica con salida compatible con el formato de Universal Dependencies.
+- Enriquecimiento de datos para búsqueda y recuperación: la lematización y el etiquetado POS permiten normalizar consultas y documentos en danés antes de indexarlos en un motor de búsqueda, mejorando la coincidencia entre formas flexivas.
+- Extracción de entidades en documentos administrativos: el componente NER identifica personas, organizaciones y lugares en textos oficiales daneses, útil para clasificación y archivado automatizado.
+- Análisis de opiniones y reseñas: la segmentación de oraciones y el etiquetado gramatical facilitan la extracción de sujetos, predicados y modificadores en reseñas de productos o servicios en danés.
+- Moderación y filtrado de contenido en plataformas: el análisis de dependencias ayuda a detectar patrones sintácticos y entidades en mensajes de usuario, como base para reglas de moderación.
+- Despliegue en entornos sin GPU: al estar optimizado para CPU, puede ejecutarse en contenedores pequeños, funciones serverless o dispositivos de borde para anotar flujos de texto en tiempo casi real.
+- Anonimización asistida: la detección de entidades nombradas sirve como primer paso para localizar nombres de personas y organizaciones que deban seudonimizarse en conjuntos de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (ninguno verificado de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Tarea | Metrica | Dataset (split) | Valor |
+| Tarea | Metrica | Valor | Dataset |
 |---|---|---|---|
-| NER | Precision | DaNE (test) | 0.7440 |
-| NER | Recall | DaNE (test) | 0.7081 |
-| NER | F Score | DaNE (test) | 0.7256 |
-| POS | UPOS Accuracy | UD Danish DDT (test, `da_ddt`) | 0.9453 |
-| MORPH | UFeats Accuracy | UD Danish DDT (test, `da_ddt`) | 0.9338 |
-| LEMMA | Lemma Accuracy | UD Danish DDT (test, `da_ddt`) | 0.9427 |
-| Dependencias no etiquetadas | UAS | UD Danish DDT (test, `da_ddt`) | 0.8101 |
-| Dependencias etiquetadas | LAS | UD Danish DDT (test, `da_ddt`) | 0.7606 |
-| Segmentacion de frases | Sentences F-Score | UD Danish DDT (test, `da_ddt`) | 0.9456 |
+| NER | Precision | 0.744 | DaNE (test) |
+| NER | Recall | 0.7081 | DaNE (test) |
+| NER | F Score | 0.7256 | DaNE (test) |
+| POS | UPOS Accuracy | 0.9453 | UD Danish DDT (test, da_ddt) |
+| Morfologia | UFeats Accuracy | 0.9338 | UD Danish DDT (test, da_ddt) |
+| Lematizacion | Lemma Accuracy | 0.9427 | UD Danish DDT (test, da_ddt) |
+| Dependencias | UAS | 0.8101 | UD Danish DDT (test, da_ddt) |
+| Dependencias | LAS | 0.7606 | UD Danish DDT (test, da_ddt) |
+| Segmentacion | Sentences F-Score | 0.9456 | UD Danish DDT (test, da_ddt) |
 
-No se han publicado en la información disponible resultados de benchmarks comparativos frente a otros pipelines daneses.
+No se han publicado en la informacion disponible resultados comparativos con otros pipelines de danés.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo está diseñado para ello, según declara la propia model card ("efficient CPU inference").
-- VRAM estimada para GPU: no aplica; no se documenta uso de GPU ni requisitos de VRAM. No disponible una cifra de consumo de memoria RAM.
-- GPU recomendadas: no disponible; no se requieren.
-- Cabe en GPU de consumo: no procede, ya que no necesita GPU. El tamaño del repositorio es de 0.0 GB.
-- Opciones de despliegue: spaCy (instalación estándar del paquete y carga del pipeline) y el framework DaCy. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelo. Tampoco se documenta exportación a ONNX.
-- Latencia y throughput estimados: no disponibles.
-- Requisito de versión: spaCy >=3.8.14 y <3.9.0, lo que puede obligar a fijar la versión en el entorno de producción.
+- VRAM: no aplica; el modelo está diseñado para inferencia en CPU y no requiere GPU.
+- GPU recomendadas: no necesarias; cualquier GPU compatible con spaCy podría acelerar el proceso, pero no es un requisito.
+- Cabe en cualquier equipo consumer: el repositorio ocupa 0.0 GB y no incluye vectores estáticos, por lo que la huella de memoria es reducida.
+- Opciones de despliegue: spaCy (versión >=3.8.14,<3.9.0) y el paquete DaCy; no se distribuye en formatos GGUF ni para vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de pipeline.
+- Latencia y throughput: no disponibles en la información proporcionada; la variante edge está orientada a eficiencia en CPU, pero no se declaran cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `chcaa/da_dacy_edge` | Pipeline spaCy (tok2vec) para danes | no disponible | no aplica | Apache-2.0 | Hugging Face, 0 descargas |
-| DaCy medium / large / trf | Pipelines spaCy y transformer para danes | no disponible en la informacion proporcionada | no aplica | Apache-2.0 (segun el framework DaCy) | Repositorio DaCy; metricas no disponibles aqui |
-| `da_core_news_*` (spaCy) | Pipeline spaCy para danes | no disponible en la informacion proporcionada | no aplica | MIT (segun spaCy) | Distribucion oficial de spaCy; comparacion numerica no disponible |
-| Modelos DanLP basados en BERT | Modelos transformer para tareas danesas | no disponible en la informacion proporcionada | no disponible | Segun modelo concreto | DanLP; comparacion numerica no disponible |
+| da_dacy_edge | Pipeline spaCy (token-classification) | da | no disponible | Apache-2.0 | Hugging Face, repo DaCy |
+| Otros pipelines DaCy (variantes large/medium) | Pipeline spaCy | da | no disponible | Apache-2.0 | Hugging Face, repo DaCy |
+| Modelos daneses de la familia DaCy basados en transformers | Transformer | da | no disponible | según variante | Hugging Face |
 
-La model card solo identifica la variante "edge" dentro de la familia DaCy; no incluye una comparativa con las variantes medium, large o trf, ni cifras de estos modelos alternativos.
+No se dispone en la información proporcionada de datos de rendimiento de las alternativas que permitan una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Cobertura monolingüe: solo danés. No se debe esperar un comportamiento correcto en otras lenguas, incluido el castellano.
-- NER con margen de mejora: la F1 declarada de 0.7256 sobre DaNE implica aproximadamente un 27 % de errores combinados, por lo que en producción conviene planificar revisión humana o umbrales de confianza.
-- Riesgo de propagación de errores: un fallo en la tokenización o en el POS afecta en cascada al `parser`, al lematizador y al `ner`; no hay mecanismos de autocorrección.
-- Alucinación: no aplica en el sentido generativo, ya que el modelo no produce texto libre, pero sí puede asignar etiquetas incorrectas con alta confianza.
-- Sesgos: la model card menciona que el repositorio DaCy incluye pruebas de comportamiento sobre sesgos y robustez, pero no se publican resultados concretos para esta variante. No disponible.
-- Métricas no verificadas: todas las cifras del `model-index` figuran con `verified: false`; no se aporta ningún informe de evaluación independiente.
-- Adopción nula: 0 descargas y 0 "likes" en el momento de la consulta, lo que reduce la probabilidad de encontrar soporte de la comunidad o incidencias resueltas.
-- Restricción de versión: requiere spaCy >=3.8.14,<3.9.0; actualizar spaCy puede romper la compatibilidad del pipeline.
-- Licencia: Apache-2.0 permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de licencia y se indiquen los cambios. No incluye garantías.
-- Fecha de creación anómala: el repositorio figura como creado el 2026-09-16, lo que puede indicar un error de metadatos o una publicación programada; conviene confirmarlo antes de citarlo.
-- Sin vectores estáticos: no hay representación de palabras fuera del encoder contextual, por lo que no se pueden usar similitudes léxicas basadas en vectores preentrenados con este paquete.
+- Modelo monolingüe: solo procesa danés; el rendimiento en otros idiomas no está garantizado.
+- Riesgo de errores en NER: el F Score declarado de 0.7256 indica una tasa apreciable de falsos positivos y negativos, especialmente en entidades poco frecuentes o ambiguas.
+- Dependencias sintácticas moderadas: un LAS de 0.7606 implica que aproximadamente una de cada cuatro relaciones etiquetadas es incorrecta en el conjunto de test.
+- Sin vectores estáticos: la ausencia de representaciones léxicas preentrenadas puede limitar la generalización a vocabulario fuera de dominio.
+- Sesgos: la model card no documenta evaluaciones de sesgo; el marco DaCy menciona guías sobre sesgos y robustez, pero no se aportan resultados concretos para esta variante.
+- Alucinación: no aplica en el sentido generativo, pero pueden producirse anotaciones incorrectas que se propaguen a sistemas posteriores.
+- Licencia Apache-2.0: permite uso comercial y modificación con atribución; conviene revisar las licencias de los corpus de entrenamiento (UD, DaNE, DaCoref) si se redistribuyen datos derivados.
+- Caveat de producción: la model card interna indica versión 1.0.0 mientras que el model-index referencia 0.3.0; conviene verificar la versión efectiva antes de desplegar.
+- Requiere una versión concreta de spaCy (>=3.8.14,<3.9.0), lo que puede condicionar el resto del stack.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chcaa/da_dacy_edge
-- Repositorio DaCy (Centre for Humanities Computing, Universidad de Aarhus): https://github.com/centre-for-humanities-computing/DaCy
-- Documentación de DaCy: https://centre-for-humanities-computing.github.io/DaCy/
-- Dataset UD Danish DDT: https://github.com/UniversalDependencies/UD_Danish-DDT
+- Repositorio DaCy: https://github.com/centre-for-humanities-computing/Dacy
+- Documentación DaCy: https://centre-for-humanities-computing.github.io/DaCy/
+- Centre for Humanities Computing, Universidad de Aarhus: https://chc.au.dk/
+- UD Danish DDT v2.18: https://github.com/UniversalDependencies/UD_Danish-DDT
 - Dataset DaNE: https://huggingface.co/datasets/alexandrainst/dane
 - Dataset DaCoref: https://huggingface.co/datasets/alexandrainst/dacoref
-- Resultados de la búsqueda web: los enlaces devueltos corresponden a foros de soporte de Microsoft (Windows, Skype, Outlook, Microsoft Community) en turco, chino, francés e inglés, sin relación con el modelo. No se han encontrado enlaces relevantes adicionales en la búsqueda web proporcionada.
+- Dataset DaCy Data: https://huggingface.co/datasets/chcaa/dacy-data

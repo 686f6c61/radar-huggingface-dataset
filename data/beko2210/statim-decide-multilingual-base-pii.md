@@ -2,120 +2,106 @@
 
 ## Resumen
 
-Statim Decide Multilingual Base PII es un adaptador LoRA que afina las decisiones de detección de información personal identificable (PII) del modelo `Beko2210/statim-decide-multilingual-base` en su versión 0.7.0. Lo publica el usuario Beko2210 (Belkis Aslani) dentro del ecosistema Statim, un runtime de inferencia propio orientado a modelos de decisión ligeros. No se trata de un modelo generativo: es un adaptador de clasificación/decisiones que responde a preguntas del tipo "¿contiene este texto un número de teléfono?" mediante una API de tipo zero-shot-classification.
+Statim Decide Multilingual Base PII es un adaptador LoRA que se aplica sobre el modelo base Beko2210/statim-decide-multilingual-base 0.7.0, un modelo de decisión (clasificación binaria y zero-shot) de apenas 3,38 millones de parámetros. Lo desarrolla Beko2210 y su función concreta es mejorar la detección de información personal identificable (PII) en once idiomas: árabe, alemán, inglés, español, francés, italiano, japonés, neerlandés, ruso, sueco y chino.
 
-El adaptador ocupa 3.379.200 parámetros (según los pesos en safetensors) y se distribuye en formato GGUF (f32 y q8_0) y safetensors. Añade una mejora de +5,46 puntos porcentuales en precisión media sobre el modelo base en una familia de evaluaciones de PII en 11 idiomas, con un error estándar pooled de 2,22 puntos (2 SE). Se carga de dos maneras: fusionado en el momento de carga si se usa el fichero f32, o como LoRA en tiempo de ejecución si se usa el fichero q8_0, siempre con Statim 0.8.0 o superior.
+El modelo no genera texto libre: responde a preguntas del tipo "¿contiene este texto un número de teléfono?" mediante una interfaz de decisión (`/v1/systemone`) que devuelve una respuesta booleana o categórica. Esto lo sitúa en la categoría de clasificadores ligeros para pipelines de moderación, anonimización y cumplimiento normativo, donde el coste por inferencia y la latencia importan más que la fluidez generativa.
 
-Su relevancia es doble. Por un lado, demuestra que un adaptador de menos de 4 millones de parámetros puede acercarse al rendimiento zero-shot de un modelo de 8.000 millones de parámetros (Qwen3-8B) en tareas de detección de PII multilingüe, a una fracción del coste computacional. Por otro, encaja en casos de cumplimiento normativo (RGPD, redacción de datos sensibles) donde interesa una pasada de clasificación rápida y determinista antes de invocar modelos generativos.
+Es relevante ahora por dos motivos. Primero, porque demuestra que un adaptador de 3,4 M de parámetros puede acercarse al rendimiento de un Qwen3-8B en zero-shot para la tarea PII (media de 0,9103 frente a 0,878), con un coste computacional órdenes de magnitud menor. Segundo, porque desde el 3 de octubre de 2026 el modelo base y este adaptador pasan a licencia PolyForm Noncommercial 1.0.0 por problemas de licencias de los datos de entrenamiento, lo que restringe drásticamente su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un modelo de decisión tipo "System 1" (no autorregresivo); arquitectura interna del modelo base no disponible |
-| Parametros totales | 3.379.200 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f32 y q8_0 (GGUF) |
+| Arquitectura | Transformer encoder-decoder de decisión (Statim "decide"), adaptador LoRA sobre modelo base |
+| Parametros totales | 3.379.200 (adaptador y base comparten este orden de magnitud; el adaptador LoRA añade un subconjunto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | f32 (merge en carga) y q8_0 (LoRA en tiempo de ejecución) |
 | Idiomas soportados | ar, de, en, es, fr, it, ja, nl, ru, sv, zh |
-| Licencia | statim-weights (licencia "other", enlace en la model card) |
-| Formato de pesos | safetensors y GGUF (fichero `statim-decide-multilingual-base-pii.lora.gguf`) |
+| Licencia | statim-weights (PolyForm Noncommercial 1.0.0 desde 2026-10-03) |
+| Formato de pesos | GGUF (safetensors para el adaptador; GGUF para el LoRA y el base cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA, no de un transformer completo. El modelo base, `Beko2210/statim-decide-multilingual-base`, pertenece a la familia Statim, descrita por sus autores como un motor de decisión "System 1" no autorregresivo, con enrutado multilingüe y calibración, optimizado para latencias muy bajas. El adaptador se sirve a través del comando `statim serve`, que permite cargar el LoRA en tiempo de ejecución o fusionado en carga según el formato del fichero. En la model card se indica compatibilidad verificada con Statim 0.8.3.
+El adaptador se construye sobre el modelo base statim-decide-multilingual-base 0.7.0, un modelo de decisión de tipo "system one" que responde a preguntas estructuradas sobre un estado de texto. La arquitectura exacta del base no se detalla en la información disponible; los tags indican pipeline de zero-shot-classification y el uso de una interfaz propia (`/v1/systemone`) con preguntas tipadas (`noul` en los ejemplos). El adaptador es un LoRA que se carga de dos formas según el fichero: el f32 se fusiona en carga (merge) y el q8_0 se aplica como LoRA en tiempo de ejecución, requiriendo Statim 0.8.0 o superior.
 
-En cuanto a los datos de entrenamiento, la model card incluye una tabla de fuentes con columnas de filas y licencia, pero la información disponible en la búsqueda está truncada (aparece únicamente un identificador parcial tipo "E3-J..."). Por tanto, la composición exacta del dataset, el número de tokens y los detalles del procedimiento de ajuste (si hubo RLHF, DPO u otra técnica) se consideran no disponibles. Sí se sabe que el adaptador se ha entrenado específicamente para la categoría PII, mientras que los modelos de referencia comparados en la evaluación se ejecutan en modo zero-shot.
+El entrenamiento se evalúa con 150 ítems por idioma (semilla 20260927, z=2,0, alpha=0,05) y una regla de decisión estadística: se promueve el adaptador si la familia de categorías gana más de 2 errores estándar agrupados y ninguna fila o suite retrocede. La mejora agrupada es de +5,46 puntos con 2 SE = 2,22 puntos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación binaria/etiquetado de PII mediante preguntas en lenguaje natural ("Does the text contain a phone number?"), con salida de decisión.
-- Funcionamiento multilingüe en 11 idiomas: árabe, alemán, inglés, español, francés, italiano, japonés, neerlandés, ruso, sueco y chino.
-- Pipeline declarado como `zero-shot-classification` sobre la tarea `text-classification`.
-- Integración con el endpoint `/v1/systemone` del servidor Statim, que acepta un campo `state.text`, un diccionario de `questions` y un parámetro `adapter` (valores `pii` o `auto`).
-- SDK de Python (`statim.Client.decide`) a partir de la versión 0.8.3.
-- Selección de modo de carga del adaptador: fusionado en carga (f32) o LoRA en runtime (q8_0).
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni razonamiento multi-paso. Es un modelo de decisión, no un LLM conversacional.
+- Clasificación binaria y zero-shot de presencia de PII en texto multilingüe (once idiomas).
+- Respuesta a preguntas estructuradas sobre un estado de texto mediante la interfaz `/v1/systemone`, con preguntas tipadas como `noul`.
+- Detección de entidades concretas como números de teléfono, nombres y otros identificadores personales.
+- Selección de adaptador en tiempo de inferencia (`adapter: "pii"` o `adapter: "auto"`), lo que permite encadenar varios adaptadores sobre el mismo base.
+- Soporte de cuantización q8_0 para despliegue con bajo consumo de memoria.
+- SDK de Python (0.8.3 o superior) para integración en aplicaciones.
+- No dispone de generación de texto libre, razonamiento multi-paso, tool calling ni capacidades de visión o audio según la información disponible.
 
 ## Casos de uso
 
-- Redacción y anonimización de PII en pipelines de datos: insertar el adaptador como paso de clasificación previo al almacenamiento o al envío de textos a servicios externos, para detectar teléfonos, nombres, direcciones u otros identificadores antes de que salgan del perímetro de la organización.
-- Cumplimiento del RGPD en atención al cliente: filtrar transcripciones de chat o correo electrónico para localizar datos personales y aplicar políticas de retención o enmascarado, con cobertura multilingüe para operaciones europeas.
-- Preprocesamiento antes de invocar un LLM generativo: usar este adaptador como filtro rápido (System 1) que decida si un texto contiene PII y, solo en caso afirmativo, derivar a un segundo modelo (System 2) más costoso para tratamiento y anonimización.
-- Moderación de contenido en foros y comentarios: detección de datos sensibles publicados por usuarios (teléfonos, direcciones) para bloquear o avisar antes de la publicación.
-- Enrutado multilingüe en sistemas de soporte: clasificar en qué idioma y si hay PII en una consulta entrante para dirigirla al flujo adecuado, aprovechando los 11 idiomas soportados.
-- Auditoría de logs y repositorios documentales: pasada periódica sobre corpus históricos para localizar PII que no debería estar almacenada en claro.
-- Verificación previa a exportaciones de datos: control automatizado antes de compartir conjuntos de datos con terceros o publicarlos como open data.
+- Anonimización en pipelines de datos: el modelo actúa como filtro previo que marca textos con PII antes de pasarlos a un sistema de redacción, reduciendo el volumen que llega a modelos generativos más caros.
+- Cumplimiento del RGPD en atención al cliente: clasificar conversaciones multi-turno para detectar teléfonos, nombres o direcciones antes de almacenarlas, con cobertura en español, francés, alemán e italiano.
+- Moderación de foros y comentarios: filtrar publicaciones que expongan datos personales de terceros en tiempo real, gracias al reducido coste por inferencia del modelo de 3,4 M de parámetros.
+- Preprocesado para LLM generativos: enrutar solo los textos que contienen PII a un modelo mayor con instrucciones de redacción, usando el adaptador como clasificador de bajo coste en la primera etapa.
+- Procesamiento de documentación multilingüe: clasificar contratos, correos y formularios en once idiomas dentro de un flujo de digitalización, con umbrales de decisión ajustables por idioma.
+- Investigación en privacidad: servir como línea base ligera y reproducible (semilla y regla estadística documentadas) para comparar técnicas de detección de PII en entornos con recursos limitados.
+- Despliegue en edge o entornos con CPU: el tamaño del modelo y la cuantización q8_0 permiten ejecutarlo en servidores modestos o dispositivos con poca memoria, sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (task: text-classification, dataset: PII). Cada celda corresponde a 150 elementos (semilla 20260927). La columna "Qwen3-8B zero-shot" es la referencia externa incluida por el autor.
+Resultados declarados por el autor (no verificados), 150 ítems por idioma, semilla 20260927:
 
 | Idioma | Base | Adaptador | Cambio (puntos) | Veredicto | Qwen3-8B zero-shot |
 |---|---:|---:|---:|---|---:|
-| ar | 0.8467 | 0.9067 | +6.00 | dentro del ruido | 0.893 |
-| de | 0.8400 | 0.8667 | +2.67 | dentro del ruido | 0.893 |
-| en | 0.8933 | 0.9267 | +3.34 | dentro del ruido | 0.887 |
-| es | 0.8533 | 0.8933 | +4.00 | dentro del ruido | 0.867 |
-| fr | 0.8933 | 0.9400 | +4.67 | dentro del ruido | 0.880 |
-| it | 0.8400 | 0.9200 | +8.00 | mejora (2 SE) | 0.873 |
-| ja | 0.8467 | 0.9267 | +8.00 | mejora (2 SE) | 0.893 |
-| nl | 0.7600 | 0.8667 | +10.67 | mejora (2 SE) | 0.800 |
-| ru | 0.9067 | 0.9467 | +4.00 | dentro del ruido | 0.947 |
-| sv | 0.8333 | 0.8733 | +4.00 | dentro del ruido | 0.800 |
-| zh | 0.9000 | 0.9467 | +4.67 | dentro del ruido | 0.920 |
-| Media | 0.8558 | 0.9103 | +5.46 | — | 0.878 |
+| ar | 0,8467 | 0,9067 | +6,00 | dentro del ruido | 0,893 |
+| de | 0,8400 | 0,8667 | +2,67 | dentro del ruido | 0,893 |
+| en | 0,8933 | 0,9267 | +3,34 | dentro del ruido | 0,887 |
+| es | 0,8533 | 0,8933 | +4,00 | dentro del ruido | 0,867 |
+| fr | 0,8933 | 0,9400 | +4,67 | dentro del ruido | 0,880 |
+| it | 0,8400 | 0,9200 | +8,00 | ganancia (2 SE) | 0,873 |
+| ja | 0,8467 | 0,9267 | +8,00 | ganancia (2 SE) | 0,893 |
+| nl | 0,7600 | 0,8667 | +10,67 | ganancia (2 SE) | 0,800 |
+| ru | 0,9067 | 0,9467 | +4,00 | dentro del ruido | 0,947 |
+| sv | 0,8333 | 0,8733 | +4,00 | dentro del ruido | 0,800 |
+| zh | 0,9000 | 0,9467 | +4,67 | dentro del ruido | 0,920 |
+| Media | 0,8558 | 0,9103 | +5,46 | — | 0,878 |
 
-El autor indica que la mejora conjunta de la familia es de +5,46 puntos con 2 SE = 2,22 puntos, considerada ganancia. La regla de decisión es promover cuando la familia gana más de 2 errores estándar (agrupando por filas o por suites) y nada regresa; una regresión se define como una caída pooled más allá de 2 SE o una caída en una celda de idioma que siga siendo significativa tras Holm-Bonferroni.
-
-Comprobación sobre los ficheros publicados:
-
-| Pesos | Modo del adaptador | Media base | Media adaptador | Cambio (puntos) |
-|---|---|---:|---:|---:|
-| f32 | fusionado en carga | 0.8558 | 0.9103 | +5.46 |
-| q8_0 | LoRA en runtime | 0.8558 | 0.9109 | +5.52 |
-
-Los resultados de la model-index aparecen marcados como `verified: false`, es decir, no verificados de forma independiente.
+La mejora agrupada de la familia es de +5,46 puntos con 2 SE = 2,22 puntos, considerada ganancia. Una celda individual de 150 ítems rara vez supera 2 SE por sí sola; la decisión se toma sobre la familia agrupada.
 
 ## Requisitos de hardware
 
-- El adaptador tiene 3.379.200 parámetros. En f32 ocupa aproximadamente 13,5 MB y en q8_0 alrededor de 3,4 MB (estimación a partir del recuento de parámetros). Cabe en cualquier equipo.
-- Inferencia viable en CPU sin GPU. No requiere VRAM dedicada para el adaptador en sí.
-- La VRAM del sistema vendrá determinada por el modelo base (`statim-decide-multilingual-base`) sobre el que se aplica, no por el adaptador.
-- Cabe en cualquier GPU consumer, incluida una integrada, así como en entornos sin acelerador.
-- Opciones de despliegue: el servidor `statim serve` del proyecto Statim, con carga del adaptador vía `--adapter multilingual:pii=...`; consumo desde el SDK de Python de Statim. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput concretos: no disponibles. El proyecto Statim describe su motor de decisión como de latencia muy baja (menciona cifras por debajo de 35 ms a nivel de sistema), pero no se aporta una medición específica para este adaptador.
+- VRAM estimada: inferior a 1 GB en q8_0 para el modelo base más el adaptador; el tamaño del repo es de 0,0 GB según Hugging Face.
+- GPU recomendadas: no se especifican; por el tamaño del modelo, cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es sobradamente suficiente, e incluso CPU.
+- Cabe en cualquier GPU consumer y en la mayoría de sistemas embebidos con al menos 1 GB de memoria disponible.
+- Opciones de despliegue: servidor `statim serve` (versión 0.8.3 o superior), con soporte de adaptadores LoRA en tiempo de ejecución desde la 0.8.0; SDK de Python 0.8.3 o superior.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en CPU y sub-milisegundo en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión media PII (11 idiomas) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento PII (media) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| statim-decide-multilingual-base-pii (adaptador) | 3,38 M | no disponible | 0,9103 | statim-weights (other) | Hugging Face, GGUF f32 y q8_0 |
-| statim-decide-multilingual-base (sin adaptador) | no disponible | no disponible | 0,8558 | statim-weights (other) | Hugging Face |
-| Qwen3-8B (zero-shot, referencia del autor) | 8.000 M aprox. | no disponible | 0,878 | no disponible en esta búsqueda | externo |
+| statim-decide-multilingual-base-pii | 3,4 M | No disponible | 0,9103 | PolyForm Noncommercial 1.0.0 | Hugging Face (GGUF) |
+| statim-decide-multilingual-base (sin adaptador) | 3,4 M | No disponible | 0,8558 | PolyForm Noncommercial 1.0.0 | Hugging Face |
+| Qwen3-8B (zero-shot) | 8 000 M | No disponible | 0,878 | No disponible en la información | No disponible en la información |
 
-La comparación de interés que aporta el propio autor es frente a Qwen3-8B ejecutado en zero-shot: el adaptador supera su media (0,9103 frente a 0,878) con tres órdenes de magnitud menos de parámetros, aunque hay que tener en cuenta que el adaptador está entrenado específicamente en esta categoría mientras que Qwen3-8B no. Para otras alternativas de clasificación de PII (por ejemplo modelos tipo GLiNER, Presidio con modelos NER, o BERT multilingüe afinado), no se dispone de datos comparativos en la información proporcionada.
+La comparativa con Qwen3-8B procede de la propia model card y mide la misma tarea PII en zero-shot. El adaptador supera la media de Qwen3-8B con un modelo miles de veces menor, aunque en ruso (0,9467 frente a 0,947) y en árabe (0,9067 frente a 0,893) las diferencias son mínimas o dentro del ruido. No se dispone de comparaciones con otros clasificadores PII especializados (Presidio, spaCy, modelos NER dedicados) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); deben tratarse como indicativos.
-- Cada celda de evaluación usa solo 150 elementos, lo que limita la potencia estadística. De hecho, ocho de los once idiomas quedan clasificados como "dentro del ruido" y solo tres (it, ja, nl) muestran ganancia significativa a 2 SE.
-- Es un adaptador de decisión, no un modelo generativo: no produce texto, código ni respuestas conversacionales. No debe evaluarse como un LLM.
-- La licencia es `statim-weights` (categoría "other"), con un fichero LICENSE-MODEL.md enlazado en Hugging Face. Las condiciones exactas de uso comercial no están reflejadas en la información disponible y deben consultarse antes de cualquier despliegue en producción.
-- Requiere el runtime Statim en versión 0.8.0 o superior para cargar adaptadores LoRA; el fichero q8_0 solo funciona como LoRA en runtime, no fusionado.
-- La composición del dataset de entrenamiento está truncada en la información disponible, por lo que no se puede evaluar el riesgo de sesgo lingüístico o de dominio derivado de los datos.
-- Como todo clasificador de PII, existe riesgo de falsos negativos (PII no detectada) y falsos positivos (texto legítimo marcado como sensible); la precisión publicada ronda el 0,87-0,95 según idioma, lo que implica una tasa de error no despreciable en aplicaciones críticas de cumplimiento.
-- Cobertura limitada a 11 idiomas; no se documentan otros.
-- El repositorio aparece con 0 descargas y 0 likes en el momento de la consulta, por lo que la evidencia de uso en producción es mínima.
+- Licencia restrictiva: desde el 3 de octubre de 2026 el modelo base y el adaptador están bajo PolyForm Noncommercial 1.0.0; las licencias Small Business, Free Trial y comercial no aplican. El uso comercial está prohibido hasta que aparezca el reemplazo entrenado con datos limpios.
+- El adaptador depende del modelo base 0.7.0; no funciona de forma autónoma ni con otras versiones del base sin verificación.
+- Requiere Statim 0.8.0 o superior para adaptadores LoRA y 0.8.3 para el SDK de Python; no es compatible con ecosistemas estándar de transformers sin el runtime Statim.
+- Los resultados son declarados por el autor y no están verificados (`verified: false`); además, la mayoría de las celdas por idioma quedan "dentro del ruido" estadístico, y solo italiano, japonés y neerlandés muestran ganancia significativa a 2 SE.
+- El tamaño de muestra es reducido (150 ítems por idioma), lo que limita la fiabilidad de las estimaciones individuales.
+- No es un modelo generativo: no puede redactar, resumir ni razonar; solo responde a preguntas estructuradas de clasificación.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, con precisión media del 91 % que deja margen de error relevante para cumplimiento normativo estricto.
+- No se detallan sesgos conocidos ni el impacto diferencial por idioma más allá de las cifras de precisión; el neerlandés y el alemán son los idiomas con menor rendimiento absoluto (0,8667).
+- La información sobre longitud de contexto, datos de entrenamiento y composición del dataset no está disponible, lo que dificulta evaluar su comportamiento en textos muy largos o dominios especializados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Beko2210/statim-decide-multilingual-base-pii
 - Modelo base: https://huggingface.co/Beko2210/statim-decide-multilingual-base
 - Licencia del modelo: https://huggingface.co/Beko2210/statim-decide-multilingual-base-pii/blob/main/LICENSE-MODEL.md
-- Perfil del autor en Hugging Face: https://huggingface.co/Beko2210
-- Repositorio GitHub del proyecto Statim: https://github.com/BEKO2210/statim
-- Releases y pesos publicados: https://github.com/BEKO2210/statim/releases
-- Documentación de baselines (Qwen3-8B zero-shot): https://github.com/BEKO2210/statim/blob/main/docs/BASELINES.md
-- Sitio del motor de decisión Laya (proyecto relacionado): https://laya.convaiinnovations.com/
-- Perfil GitHub del autor: https://github.com/BEKO2210/BEKO2210
+- Documentación de licencias de datos: https://github.com/BEKO2210/statim/blob/main/DATA_LICENSES.md#licence-findings-2026-10-03
+- Repositorio Statim: https://github.com/BEKO2210/statim

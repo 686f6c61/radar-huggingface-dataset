@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "ideogram-ai/Ideogram-4.6-dev-prompt-enhancer",
+  "slug": "ideogram-ai-ideogram-4-6-dev-prompt-enhancer",
+  "author": "ideogram-ai",
+  "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-prompt-enhancer",
+  "created_at": "2026-12-04T16:43:15.000Z",
+  "updated_at": "2026-12-04T16:43:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "modular-diffusers",
+    "custom-code",
+    "ideogram4_6",
+    "prompt-enhancement",
+    "base_model:Qwen/Qwen3-VL-8B-Instruct",
+    "base_model:finetune:Qwen/Qwen3-VL-8B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 91,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1244659840,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-8B-Instruct, ideogram-ai/Ideogram-4.6-dev",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ideogram | AI image generator, editing apps and video models",
+      "url": "https://ideogram.ai/",
+      "snippet": "Ideogram is a generative media platform for AI image generation and editing. Use its AI image generator, editing apps and video …Read more"
+    },
+    {
+      "title": "Ideogram",
+      "url": "https://ideogram.ai/login",
+      "snippet": "Generate stunning images, explore creative ideas, and turn inspiration into reality with Ideogram."
+    },
+    {
+      "title": "Create Images | Ideogram Docs",
+      "url": "https://docs.ideogram.ai/create/create",
+      "snippet": "Generate AI images with Ideogram from text or reference photos. Choose a model, check credit costs, find results and troubleshoot a …Read more"
+    },
+    {
+      "title": "Ideogram AI Image Generator for Text-Perfect Visuals",
+      "url": "https://ideogramai.pro/",
+      "snippet": "Ideogram turns prompts into polished images with crisp typography, precise edits and one API for teams. Explore models, apps and …Read more"
+    },
+    {
+      "title": "Welcome to Ideogram | Ideogram Docs",
+      "url": "https://docs.ideogram.ai/",
+      "snippet": "Learn how to create and edit AI images and videos with Ideogram. Find model comparisons, text and logo workflows, reference …Read more"
+    }
+  ]
+}

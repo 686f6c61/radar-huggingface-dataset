@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/",
-      "snippet": "Connect and share with friends, family, and the world on Facebook."
-    },
-    {
-      "title": "Log Into Facebook",
-      "url": "https://secure.facebook.com/login/",
-      "snippet": "Log into Facebook to start sharing and connecting with your friends, family, and people you know."
-    },
-    {
-      "title": "Log into Facebook",
-      "url": "https://www.facebook.com/login.php/",
-      "snippet": "Email or mobile number Password"
-    },
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/login/identify/#!/login/",
-      "snippet": "Enter your mobile number or email. Mobile number or email"
-    },
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/index.php/?lang=en",
-      "snippet": "Connect with friends, family, and people you know on Facebook."
-    }
-  ]
+  "sources": []
 }

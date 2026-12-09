@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Looped Kumo-Tabular es una adaptacion mediante transformers con bucles (looped transformers) del modelo nvidia/Kumo-Tabular, desarrollada por el usuario dashi. El modelo reorganiza los 12 bloques ICL de la etapa 2 del modelo base en una estructura Prelude-Core-Coda (p + B×L + c) con pesos compartidos entre iteraciones, RMSNorm y LogScale independientes por paso, LoRA de profundidad a nivel de atencion y salida temprana adaptativa opcional por fila. El objetivo es reducir el numero de bloques unicos manteniendo la profundidad efectiva, lo que permite obtener modelos mas compactos con un rendimiento cercano al original.
+Looped Kumo-Tabular es una familia de cuatro checkpoints que adaptan el modelo tabular `nvidia/Kumo-Tabular` (descrito en el paper arXiv:2611.23001) mediante una reorganización de sus bloques `ICLBlock` en una arquitectura transformer con bucles (looped transformer) de tipo Prelude-Core-Coda (`p + B×L + c`). El autor, identificado como `dashi`, publica estos pesos como fine-tuning del modelo base de NVIDIA, con atención de pesos compartidos entre iteraciones del core y adaptadores LoRA de profundidad a nivel de atención.
 
-La relevancia del modelo reside en su entrenamiento estrictamente zero-shot: todos los checkpoints se destilaron exclusivamente sobre episodios sinteticos generados con un Modelo Causal Estructural (SCMPrior) contra un profesor Kumo-Tabular congelado, sin ver nunca ningun conjunto de datos real de benchmark. Esto lo convierte en una alternativa interesante para clasificacion y regresion tabular sin ajuste fino sobre datos reales.
+La propuesta central es aumentar la profundidad efectiva del modelo sin incrementar proporcionalmente el número de parámetros únicos, reutilizando bloques. Los checkpoints se destilan exclusivamente sobre episodios sintéticos generados con un prior de modelos causales estructurales (`SCMPrior`) contra un profesor `Kumo-Tabular` congelado, sin ver nunca datasets reales de benchmark. Esto permite evaluar su comportamiento estrictamente zero-shot sobre las 51 tareas de TabArena.
 
-Se liberan dos checkpoints a escala Small: looped-small, que mantiene los 12 bloques unicos del original pero alcanza 22 capas efectivas, y looped-small-lite, que reduce parametros un 35% manteniendo 12 capas efectivas. El modelo se evalua sobre los 51 conjuntos de datos de TabArena.
+El modelo es relevante porque demuestra que el looping con pesos compartidos y adaptadores por paso puede igualar o superar ligeramente a los anclajes oficiales de NVIDIA en clasificación binaria, multiclase y regresión, manteniendo presupuestos de parámetros similares o incluso reducidos. La licencia es OpenMDW-1.1 y el repositorio ocupa 1,6 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (Prelude-Core-Coda, pesos compartidos) |
-| Parametros totales | 29,78M (looped-small, clasificacion) / 17,64M (looped-small-lite) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con bucles (looped transformer), estructura Prelude-Core-Coda (`p + B×L + c`), pesos compartidos en el core, RMSNorm/LogScale no compartidos por paso, LoRA de profundidad a nivel de atención y salida temprana adaptativa opcional por fila |
+| Parámetros totales | Cuatro variantes: `looped-small` 29,78 M (clf), `looped-small-lite` 19,75 M, `looped-medium` 66,13 M, `looped-medium-lite` 29,60 M |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | No disponible (modelo para datos tabulares, no texto) |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | No disponible |
+| Licencia | OpenMDW-1.1 (`license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | No disponible (repo de 1,6 GB; presumiblemente safetensors, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los 12 bloques ICL de la etapa 2 de nvidia/Kumo-Tabular y los reorganiza en una estructura de bucle p + B×L + c, donde p bloques forman el preludio, B bloques se repiten L veces en el nucleo y c bloques forman la coda. Cada iteracion del nucleo comparte pesos pero utiliza RMSNorm y LogScale independientes por paso, inicializados de forma alineada con las capas. Ademas, incorpora LoRA de profundidad a nivel de atencion con rango 16 y una salida temprana adaptativa opcional por fila. El modelo looped-small mantiene los mismos 12 bloques unicos que Kumo-Small (1 + 10×2 + 1) con un sobrecoste del 8,5% en parametros debido a los adaptadores LoRA, alcanzando 22 capas efectivas. El modelo looped-small-lite usa 7 bloques unicos (3 + 1×6 + 3) para igualar las 12 capas efectivas del original con un 35% menos de parametros.
+La arquitectura reorganiza los 12 bloques `ICLBlock` de `Kumo-Tabular-Small` y los 24 de `Kumo-Tabular-Medium` en una estructura Prelude-Core-Coda. El prelude y la coda son bloques únicos, mientras que el core repite `B` bloques `L` veces con pesos compartidos. Cada paso del bucle lleva RMSNorm y LogScale propios (no compartidos), inicializados de forma alineada con las capas originales, y adaptadores LoRA de rango 16 a nivel de atención que diferencian cada iteración. Opcionalmente se aplica salida temprana adaptativa por fila. El orden de bucle es `stagewise`.
 
-El entrenamiento es estrictamente zero-shot: los checkpoints se destilaron exclusivamente sobre episodios sinteticos de SCMPrior contra un profesor Kumo-Tabular congelado, sin exposicion a ningun conjunto de datos real de benchmark. Se emplearon entre 700 y 800 pasos de destilacion con contexto amplio y orden de bucle stagewise. No se menciona el uso de RLHF ni DPO.
+El entrenamiento es destilación zero-shot: los checkpoints se entrenan exclusivamente sobre episodios sintéticos de `SCMPrior` (modelos causales estructurales) contra un profesor `Kumo-Tabular` congelado, sin exposición a ningún dataset real de benchmark. Las variantes flagship usan el profesor `Kumo-Tabular-Large` (pasos `s2000` con EMA 0,995 para `looped-small`; `sweetspot` para `looped-small-lite`). La destilación usa contexto amplio y entre 700 y 800 pasos. No se menciona RLHF ni DPO, lo cual es coherente con una tarea de clasificación/regresión tabular.
 
 ## Capacidades
 
-- Clasificacion tabular binaria y multiclase.
-- Regresion tabular.
-- Aprendizaje en contexto (in-context learning) zero-shot sobre datos tabulares.
-- Razonamiento estructural sobre relaciones entre columnas y filas.
-- Salida temprana adaptativa por fila (opcional) para reducir computo en filas sencillas.
-- No soporta generacion de texto, codigo, vision ni audio.
-- No se documenta soporte de tool calling ni de agentes.
-- Capacidades multilingues no aplicables (modelo orientado a datos estructurados).
+- Clasificación binaria tabular zero-shot sobre datasets no vistos.
+- Clasificación multiclase tabular zero-shot.
+- Regresión tabular zero-shot.
+- Aprendizaje en contexto (ICL): el modelo consume episodios con ejemplos de entrenamiento en el contexto y predice sobre filas nuevas, sin ajuste de pesos.
+- Aumento de profundidad efectiva mediante looping: `looped-small` alcanza 22 capas efectivas con 12 bloques únicos; `looped-medium` alcanza 44 capas efectivas con 24 bloques únicos.
+- Compresión paramétrica: `looped-small-lite` reduce un 28,1 % los parámetros frente a `Kumo-Small` manteniendo 12 capas efectivas; `looped-medium-lite` reduce un 51,9 % frente a `Kumo-Medium`.
+- Salida temprana adaptativa por fila (opcional) para reducir coste de inferencia en filas fáciles.
+- No soporta tool calling, agentes, visión, audio ni generación de texto: es un modelo especializado en datos estructurados.
 
 ## Casos de uso
 
-- Clasificacion de riesgo crediticio: el modelo puede evaluar solicitudes de prestamo a partir de datos tabulares de clientes sin necesidad de reentrenamiento, gracias a su capacidad de aprendizaje en contexto zero-shot sobre los 51 conjuntos de TabArena.
-- Prediccion de churn en telecomunicaciones: con un modelo de 17,64M de parametros (looped-small-lite) desplegable en CPU, se puede integrar en pipelines de scoring por lotes para identificar clientes con riesgo de baja.
-- Deteccion de fraude en transacciones: la clasificacion binaria con ROC-AUC de 0,8490 en TabArena permite usar el modelo como primera capa de filtrado en sistemas de monitorizacion de transacciones.
-- Regresion de precios inmobiliarios: el modelo soporta regresion tabular con un ratio de RMSE geometrico de 1,04× respecto a Kumo-Small, adecuado para estimaciones de valor de inmuebles a partir de caracteristicas estructuradas.
-- Triaje clinico: clasificacion multiclase de pacientes segun variables tabulares (edad, analiticas, historial) con una precision del 91,99% en los conjuntos multiclase de TabArena, util como apoyo a la decision.
-- Segmentacion de clientes en marketing: clasificacion multiclase sobre datos de comportamiento y demografia para asignar segmentos sin ajuste fino previo, aprovechando el modo zero-shot.
-- Control de calidad en manufactura: regresion sobre lecturas de sensores tabulares para predecir desviaciones de tolerancia en lineas de produccion, con despliegue ligero en entornos industriales.
+- Clasificación binaria zero-shot en pipelines de scoring: el modelo puede evaluar datasets tabulares nuevos sin reentrenamiento, usando ejemplos etiquetados en el contexto, lo que encaja en entornos donde los datos cambian con frecuencia y el ciclo de reentrenamiento es caro.
+- Predicción de riesgo de crédito o impago: con 30 datasets binarios de TabArena como referencia y ROC-AUC de 0,8494 en `looped-small`, es adecuado para prototipado rápido de modelos de riesgo antes de invertir en un modelo supervisado a medida.
+- Segmentación multiclase de clientes o productos: `looped-medium` alcanza 0,9211 de accuracy multiclase zero-shot, útil para etiquetar catálogos o cohorts sin datos etiquetados propios.
+- Regresión de demanda o precios: con GeoMean RMSE de 16,07 en `looped-medium`, puede servir como baseline fuerte en forecasting tabular cuando no hay histórico suficiente para entrenar un gradient boosting.
+- Despliegue en entornos con recursos limitados: `looped-small-lite` (19,75 M parámetros) y `looped-medium-lite` (29,60 M) caben en CPU y GPUs de gama baja, permitiendo inferencia tabular en edge o en servicios con presupuesto de memoria reducido.
+- Evaluación comparativa de modelos tabulares: como implementación de referencia de un transformer con bucles destilado zero-shot, sirve para estudiar el trade-off entre profundidad efectiva y parámetros en investigación sobre arquitecturas eficientes.
+- Detección de anomalías o fraude en datos estructurados: la capacidad de clasificación binaria zero-shot permite puntuar transacciones con contexto de ejemplos recientes sin reentrenar, aunque requiere validación previa por el riesgo de alucinación en distribuciones alejadas del prior sintético.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Estructura (p + B×L + c) | Bloques unicos | Parametros (Clf) | Profundidad efectiva | ROC-AUC binaria (n=30) | Precision multiclase (n=8) | Ratio RMSE geo. regresion vs Small (n=13) | W/L/T vs Small |
+Resultados zero-shot sobre TabArena-51 (30 binarios, 8 multiclase, 13 regresión), según la model card:
+
+| Modelo | Estructura | Bloques únicos | Params (clf) | Profundidad efectiva | ROC-AUC binaria | Accuracy multiclase | GeoMean RMSE regresión | W/L/T vs Small |
 |---|---|---|---|---|---|---|---|---|
-| looped-small | 1 + 10×2 + 1 | 12 | 29,78M | 22L | 0,8490 | 0,9199 | 1,0403× | 14W / 32L / 5T |
-| looped-small-lite | 3 + 1×6 + 3 | 7 | 17,64M | 12L | 0,8449 | 0,9112 | 1,1336× | 8W / 38L / 5T |
-| nvidia/Kumo-Tabular (small) | 12L sin bucle | 12 | 26,5M | 12L | 0,8501 | 0,9196 | 1,0000× | — |
-| nvidia/Kumo-Tabular (medium) | 24L sin bucle | 24 | 61,5M | 24L | 0,8524 | 0,9228 | 0,9919× | 37W / 12L / 2T |
+| `looped-small` | `1 + 10×2 + 1` | 12 | 29,78 M | 22L | 0,8494 | 0,9201 | 16,22 | 16W / 28L / 7T |
+| `looped-small-lite` | `4 + 2×3 + 2` | 8 | 19,75 M | 12L | 0,8467 | 0,9163 | 17,33 | 11W / 37L / 3T |
+| `looped-medium` | `2 + 20×2 + 2` | 24 | 66,13 M | 44L | 0,8522 | 0,9211 | 16,07 | 30W / 18L / 3T |
+| `looped-medium-lite` | `4 + 4×5 + 0` | 8 | 29,60 M | 24L | 0,8463 | 0,9162 | 17,88 | 14W / 35L / 2T |
+| `Kumo-Tabular` small (oficial) | 12L sin bucle | 12 | 27,46 M | 12L | 0,8501 | 0,9196 | 16,07 | — |
+| `Kumo-Tabular` medium (oficial) | 24L sin bucle | 24 | 61,49 M | 24L | 0,8524 | 0,9228 | 15,94 | 37W / 12L / 2T |
+| `Kumo-Tabular` large (oficial) | 24L sin bucle | 24 | 213,67 M | 24L | 0,8535 | 0,9233 | 15,66 | 42W / 7L / 2T |
+
+La model card también menciona un barrido de arquitectura sobre `Kumo-Small` con variantes comprimidas de 2 a 8 bloques únicos (por ejemplo `v7_b2_l6` con 7,83 M de parámetros y estructura `0 + 2×6 + 0`), pero la información disponible se corta antes de ofrecer sus métricas completas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para ambos checkpoints en precision completa (29,78M y 17,64M de parametros); el repositorio ocupa 0,4 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; el modelo tambien puede ejecutarse en CPU para inferencia por lotes.
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI; al ser un modelo tabular, requiere un runtime compatible con la libreria del modelo base nvidia/Kumo-Tabular.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 19,75 M a 66,13 M de parámetros, la inferencia en fp32 requiere aproximadamente entre 80 MB y 265 MB de pesos; en fp16 o bf16, entre 40 MB y 132 MB. El coste real depende del tamaño de los episodios en contexto (número de filas y columnas), que no se especifica.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para las variantes lite; para `looped-medium` con contextos grandes conviene una GPU de 8 GB o más (RTX 3060, RTX 4070, A10). No se requiere A100 ni H100.
+- Cabe en GPU de consumo: sí, en todas las variantes, incluidas GTX 1660, RTX 3050 y superiores, siempre que el contexto tabular no sea muy grande.
+- Opciones de despliegue: no se especifican en la model card. Al ser un modelo PyTorch de tamaño reducido, es desplegable con PyTorch nativo, TorchServe u ONNX Runtime; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI (estos están orientados a modelos de lenguaje y no aplican directamente).
+- Latencia y throughput: no disponibles. La salida temprana adaptativa por fila puede reducir el coste medio en inferencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Profundidad efectiva | ROC-AUC binaria | Precision multiclase | Licencia | Disponibilidad |
+| Modelo | Params (clf) | Profundidad efectiva | ROC-AUC binaria | Accuracy multiclase | RMSE regresión | Licencia |
 |---|---|---|---|---|---|---|
-| Looped Kumo-Tabular (looped-small) | 29,78M | 22L | 0,8490 | 0,9199 | OpenMDW-1.1 | Hugging Face |
-| Looped Kumo-Tabular (looped-small-lite) | 17,64M | 12L | 0,8449 | 0,9112 | OpenMDW-1.1 | Hugging Face |
-| nvidia/Kumo-Tabular (small) | 26,5M | 12L | 0,8501 | 0,9196 | No disponible | Hugging Face |
-| nvidia/Kumo-Tabular (medium) | 61,5M | 24L | 0,8524 | 0,9228 | No disponible | Hugging Face |
+| `looped-medium` (este repo) | 66,13 M | 44L | 0,8522 | 0,9211 | 16,07 | OpenMDW-1.1 |
+| `looped-small` (este repo) | 29,78 M | 22L | 0,8494 | 0,9201 | 16,22 | OpenMDW-1.1 |
+| `Kumo-Tabular` medium (NVIDIA) | 61,49 M | 24L | 0,8524 | 0,9228 | 15,94 | No disponible en la información |
+| `Kumo-Tabular` small (NVIDIA) | 27,46 M | 12L | 0,8501 | 0,9196 | 16,07 | No disponible en la información |
+| `Kumo-Tabular` large (NVIDIA) | 213,67 M | 24L | 0,8535 | 0,9233 | 15,66 | No disponible en la información |
+
+La comparación se limita a la familia Kumo-Tabular porque no se han proporcionado datos de otros modelos tabulares (TabPFN, XGBoost, CatBoost) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo se entrena exclusivamente con datos sinteticos (SCMPrior) y no ha visto datos reales de benchmark; su generalizacion a dominios reales fuera de TabArena no esta garantizada.
-- No se documentan sesgos conocidos, pero al derivar de un profesor tabular, puede heredar sesgos presentes en la distribucion sintetica de entrenamiento.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si puede producir predicciones erroneas en filas fuera de la distribucion de entrenamiento.
-- La licencia OpenMDW-1.1 debe revisarse para uso comercial; no se detallan restricciones especificas en la informacion disponible.
-- El modelo base nvidia/Kumo-Tabular tiene su propia licencia (marcada como "other" en Hugging Face), que puede imponer condiciones adicionales al derivado.
-- No se especifican limitaciones de contexto ni de idioma porque el modelo opera sobre datos tabulares, no sobre texto.
-- El rendimiento en regresion es ligeramente inferior al de Kumo-Small (ratio RMSE de 1,04× y 1,13×), por lo que en tareas de regresion conviene evaluar si la compresion compensa la perdida de precision.
-- No hay informacion sobre cuantizacion ni formatos de pesos alternativos, lo que limita opciones de despliegue optimizado.
+- Entrenamiento exclusivamente sobre datos sintéticos (`SCMPrior`): aunque la evaluación es zero-shot sobre TabArena, el modelo nunca ha visto datos reales, lo que puede provocar un rendimiento inferior en distribuciones tabulares con estructuras causales muy distintas al prior sintético.
+- Riesgo de alucinación en predicciones: como todo modelo generativo aplicado a clasificación, puede producir etiquetas o valores poco calibrados en columnas con tipos, escalas o cardinalidades no representadas en el entrenamiento.
+- Sin información sobre sesgos: la model card no documenta sesgos demográficos, de selección ni de medición; en aplicaciones sensibles (crédito, seguros, salud) requiere auditoría previa.
+- Idiomas: no aplica como modelo de texto, pero tampoco se documenta el tratamiento de columnas categóricas con texto multilingüe.
+- Longitud de contexto no especificada: el número máximo de filas y columnas que admite el mecanismo ICL no se detalla, lo que limita la planificación de capacidad.
+- Licencia OpenMDW-1.1: es una licencia de pesos abiertos de NVIDIA con condiciones específicas; conviene revisar el archivo `LICENSE` antes de uso comercial, ya que la model card la etiqueta como `license: other`.
+- Repositorio con pocas descargas (26) y sin likes: no hay validación comunitaria independiente de los resultados publicados.
+- Los resultados de benchmarks provienen únicamente de la model card del autor; no se han verificado de forma independiente en la información disponible.
+- No soporta texto, visión ni audio: su uso fuera de datos tabulares no está contemplado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dashi/Looped-Kumo-Tabular
-- Modelo base nvidia/Kumo-Tabular: https://huggingface.co/nvidia/Kumo-Tabular
-- Paper de referencia (arXiv:2611.23001): https://arxiv.org/abs/2611.23001
+- Modelo base: https://huggingface.co/nvidia/Kumo-Tabular
+- Paper de referencia: arXiv:2611.23001 (citado en la model card; no se proporciona URL directa)
+- Licencia OpenMDW-1.1: referenciada como `LICENSE` dentro del repositorio de Hugging Face
+- No se han encontrado en la búsqueda web enlaces relevantes al modelo; los resultados obtenidos corresponden al término culinario "dashi" y no guardan relación.

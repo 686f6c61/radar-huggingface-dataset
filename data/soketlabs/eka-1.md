@@ -2,51 +2,52 @@
 
 ## Resumen
 
-EKA-1 es un modelo de lenguaje causal desarrollado por Soket Labs en el marco de Project EKA, con financiación de la IndiaAI Mission. Está especializado en matematicas, codigo y razonamiento (MCR) y se distribuye con licencia Apache 2.0. Su interes principal reside en la arquitectura: RASLNet (Recursive Attentive Sparse Latent Network), un diseno hibrido que combina bloques Mamba-2, capas de mezcla de expertos latente (Latent MoE) y atencion multi-latente (MLA) en un unico decoder de 52 capas.
+EKA-1 es un modelo de lenguaje de tipo texto especializado en matematicas, codigo y razonamiento (MCR), desarrollado por Soket Labs en el marco de Project EKA con el respaldo y la financiacion de la IndiaAI Mission. Se trata de un modelo hibrido con arquitectura de mezcla de expertos (MoE) que suma 26.300 millones de parametros totales, de los cuales solo 3.600 millones estan activos por token, lo que le permite ofrecer la capacidad de un modelo grande con un coste de inferencia propio de uno mucho mas pequeno.
 
-El modelo cuenta con 26.300 millones de parametros totales, de los cuales solo 3.600 millones se activan por token gracias al enrutamiento disperso de expertos (128 expertos, top-6). Esta relacion permite un coste de inferencia propio de un modelo mucho mas pequeno, ventaja que se acentua con contextos largos porque la mayoria de capas son Mamba-2 y mantienen un estado de tamano fijo independientemente de la longitud de entrada. La ventana de contexto es de 65.536 tokens.
+Su diseno esta orientado al contexto largo: opera de forma eficiente con una ventana de 65.536 tokens y su ventaja de velocidad frente a modelos de tamano similar crece a medida que aumenta la longitud del contexto, gracias a que la mayor parte de sus capas son bloques Mamba-2 con estado de tamano fijo independiente de la entrada. Incorpora ademas un tokenizador Unigram de 256.000 entradas pensado para lenguas morfologicamente ricas, como las indias y del Sur Global.
 
-Un aspecto diferencial es su tokenizador Unigram de 256.000 entradas, disenado para lenguas morfologicamente ricas (lenguas indias y del Sur Global), donde segmenta las palabras por fronteras morfologicas naturales. El modelo se entreno con 8,93 billones de tokens en total (preentrenamiento, mid-training, annealing y SFT); la fase de aprendizaje por refuerzo aun no se ha ejecutado.
+La relevancia actual del modelo radica en su arquitectura RASLNet (Recursive Attentive Sparse Latent Network), que combina Mamba-2, MoE latente y Multi-Latent Attention (MLA) en un unico decodificador, y en su entrenamiento sobre 8,93 billones de tokens en total. La fase de aprendizaje por refuerzo (RL) aun no se ha completado, segun indica el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RASLNet (hibrida: Mamba-2 + Latent MoE + MLA), decoder causal de 52 capas |
+| Arquitectura | RASLNet (hibrida: Mamba-2 + MoE latente + MLA), 52 capas |
 | Parametros totales | 26.300.483.392 (26,3B) |
 | Parametros activos | 3,6B por token |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | no disponible (pesos en BF16; tag llama.cpp sugiere conversion a GGUF, sin detalle) |
-| Idiomas soportados | no disponible (tokenizador optimizado para lenguas indias y del Sur Global) |
+| Tipos de cuantizacion | BF16, Q8_0 y Q5_K_M (GGUF) |
+| Idiomas soportados | No disponible (tokenizador optimizado para lenguas indias y del Sur Global) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 52,6 GB) |
+| Formato de pesos | safetensors, GGUF |
+
+Otros datos de configuracion: tamano oculto 2.688, funcion de activacion SiLU, vocabulario de 256.000 entradas con embeddings y cabecera LM no atados, dimension de estado Mamba-2 de 128, precision BF16.
 
 ## Arquitectura y entrenamiento
 
-RASLNet intercala tres tipos de bloque en 52 capas: 23 capas Mamba-2 (estado de 128 dimensiones, 64 cabezas, kernel de convolucion 4), 23 capas de Latent MoE (128 expertos, tamano intermedio 1.856, tamano latente 1.344, top-6 expertos activados por token y un experto compartido de 3.712) y 6 capas con MLA (32 cabezas de atencion, rango LoRA de query 512, de clave-valor 256, dimension de cabeza 128, RoPE de 64 dimensiones). El patron de disposicion es `MEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEMEM*EMEMEMEME`, donde M es Mamba-2, E es MoE y * es MLA. La dimension oculta es 2.688, la activacion SiLU, y las embeddings y la cabeza LM no estan atadas (vocabulario de 256.000). La model card menciona tambien prediccion multi-token (Multi-Token Prediction), aunque el texto disponible se corta en ese punto.
+RASLNet es una arquitectura de decodificador que intercala tres tipos de bloques complementarios a lo largo de 52 capas: 23 capas Mamba-2 (procesamiento eficiente de secuencias con estado de tamano fijo), 23 capas de MoE latente (activacion condicional de parametros mediante computo disperso de expertos) y 6 capas con Multi-Latent Attention (modelado contextual basado en atencion). El orden de capas descrito por el autor es `MEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEMEM*EMEMEMEME`, donde M es un mezclador Mamba-2, E un bloque feed-forward MoE latente y el asterisco un bloque de atencion MLA. Cada capa incluye un unico bloque primario con pre-normalizacion y conexion residual.
 
-El entrenamiento se realizo en tres fases: 6,52 billones de tokens de preentrenamiento, 629.990 millones de tokens de mid-training y annealing (7,15 billones combinados) y 1,78 billones de tokens de SFT, sumando 8,93 billones. No se ha aplicado RLHF ni DPO: la fase de aprendizaje por refuerzo esta pendiente para una futura version. La innovacion estructural clave es la combinacion de eficiencia de secuencia (Mamba-2), activacion condicional de parametros (MoE latente) y modelado contextual por atencion (MLA) en un mismo decoder.
+El entrenamiento se desarrollo en varias fases: 6,52 billones de tokens de preentrenamiento, seguidos de 629.990 millones de tokens de mid-training y annealing (7,15 billones combinados) y 1,78 billones de tokens adicionales de ajuste fino supervisado (SFT), hasta un total de 8,93 billones de tokens. El autor indica explicitamente que la fase de aprendizaje por refuerzo (RL) esta pendiente y se abordara en una proxima version. El tokenizador Unigram de 256.000 entradas segmenta las palabras de lenguas aglutinantes y con sandhi por fronteras morfologicas naturales (raices, marcas de caso, terminaciones verbales), lo que mejora la representacion del texto indico.
 
 ## Capacidades
 
-- Generacion de texto conversacional y continuacion de texto con plantilla de chat (`apply_chat_template`).
-- Razonamiento, matematicas y generacion de codigo como dominios objetivo declarados del modelo (MCR).
-- Procesamiento de contextos largos de hasta 65.536 tokens con coste de estado constante en las capas Mamba-2.
-- Tokenizacion morfologicamente consciente para lenguas indias y del Sur Global, con mejor representacion de raices, casos y terminaciones verbales.
-- Prediccion multi-token (mencionada en la model card, sin detalle completo en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional con plantilla de chat (`apply_chat_template`).
+- Razonamiento matemático, generacion de codigo y tareas de razonamiento (el modelo se define como MCR: Math, Code, Reasoning).
+- Procesamiento de contexto largo de hasta 65.536 tokens con coste de inferencia estable gracias a las capas Mamba-2.
+- Soporte de tool calling / function calling: la receta de vLLM habilita `--enable-auto-tool-choice` con parser de herramientas.
+- Razonamiento en varios pasos con salida de razonamiento separada de la respuesta final (parser de razonamiento en vLLM).
+- Capacidades multilingues orientadas a lenguas indias y del Sur Global gracias al tokenizador morfologico.
+- No se documentan capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo esta entrenado especificamente para codigo y puede integrarse en pipelines de revision, autocompletado o generacion de tests; su coste de inferencia de 3,6B parametros activos lo hace viable en servicios con alta concurrencia.
-- Asistencia matematica y resolucion de problemas: adecuado para tutoria automatica, generacion de ejercicios y verificacion de derivaciones, gracias a su entrenamiento orientado a matematicas y razonamiento.
-- Procesamiento de documentos largos: con 65.536 tokens de contexto puede resumir o extraer informacion de informes, expedientes o bases de codigo completas en una sola pasada.
-- Aplicaciones para lenguas indias: el tokenizador de 256.000 entradas segmenta por morfemas, lo que mejora tareas de traduccion, normalizacion y generacion en hindi, tamil, telugu y otras lenguas aglutinantes.
-- Despliegue en hardware limitado: al activar solo 3,6B parametros por token, puede servirse con menos VRAM que un denso de 26B equivalente, lo que facilita su uso en entornos con GPUs de gama media-alta.
-- Chatbot especializado en dominios tecnicos: su formato conversacional y su ventana de contexto permiten mantener dialogos multi-turno con historial extenso sin degradacion por truncamiento.
-- Investigacion en arquitecturas hibridas: como implementacion abierta de RASLNet, sirve de base para estudiar el equilibrio entre SSM, MoE y atencion en modelos de escala media.
+- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD y editores mediante una API compatible con OpenAI servida por vLLM, con soporte de tool calling para invocar funciones externas y ejecutar tareas de refactorizacion o generacion de tests.
+- Razonamiento matematico asistido: resolucion de problemas paso a paso con salida de razonamiento separada, util en plataformas educativas o herramientas de calculo simbolico que necesitan trazabilidad del proceso.
+- Atencion al cliente automatizada: gestion de conversaciones multiturno con contexto largo (65.536 tokens) que permite mantener el historial completo de una sesion sin truncamientos agresivos.
+- Analisis de documentos extensos: resumen y extraccion de informacion de contratos, informes o articulos que superan la ventana tipica de modelos de su tamano, aprovechando la eficiencia de Mamba-2 en secuencias largas.
+- Procesamiento de lenguas indias: transcripcion, resumen y generacion de texto en idiomas aglutinantes donde el tokenizador morfologico reduce la fragmentacion y mejora la fidelidad de la representacion.
+- Agentes autonomos con multiples pasos: el soporte de tool calling y de razonamiento multi-paso permite construir agentes que planifican, invocan APIs y sintetizan resultados dentro de un mismo bucle.
+- Despliegue en hardware de consumo: las versiones GGUF Q5_K_M y Q8_0 permiten ejecutar el modelo con llama.cpp en equipos con GPU consumer, aunque requieren una compilacion con soporte para la arquitectura `eka`.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos completos en BF16: aproximadamente 52,6 GB, por lo que la inferencia en precision nativa requiere al menos una GPU de 80 GB (A100, H100) o reparto en varias GPUs.
-- Con cuantizacion a 8 bits, la huella estimada ronda los 26-28 GB; a 4 bits, en torno a 14-16 GB, lo que permitiria ejecucion en una RTX 4090 (24 GB) o en una RTX 3090 con cuantizacion de 4 bits.
-- GPU recomendadas: A100 80 GB o H100 para BF16 con contexto completo; RTX 4090 o L40S para cuantizaciones reducidas.
-- Despliegue: transformers con `trust_remote_code=True`; vLLM mediante un hotpatch proporcionado por el autor (vLLM 0.31.0, `--max-model-len 65536`, `--gpu-memory-utilization 0.90`); el tag llama.cpp sugiere soporte de conversion a GGUF, aunque no se detalla en la informacion disponible. Soporte nativo de vLLM en curso.
-- Latencia y throughput: no disponibles. La model card afirma que la ventaja de velocidad frente a modelos de tamano similar crece con la longitud de contexto, pero no aporta cifras.
+- VRAM estimada para inferencia: en BF16, los 26,3B parametros ocupan aproximadamente 52,6 GB de pesos, por lo que se necesita al menos una GPU de 80 GB (A100, H100) o varias en tensor-parallel. Las cuantizaciones GGUF reducen el requisito: Q8_0 ronda los 28 GB y Q5_K_M aproximadamente 18-19 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16 con contexto completo; RTX 4090 (24 GB) puede alojar Q5_K_M o Q8_0 parcialmente, con posible offload a CPU.
+- Cabe en GPU consumer: si, en cuantizaciones Q5_K_M y Q8_0 mediante llama.cpp, siempre que la compilacion soporte la arquitectura `eka`.
+- Opciones de despliegue: transformers (con `trust_remote_code=True`), vLLM (requiere hotpatch sobre vLLM 0.31.0 y backend TRITON_MLA hasta que se integre el soporte nativo), llama.cpp (GGUF, con build personalizada).
+- Latencia y throughput: no disponibles. La receta de vLLM recomienda `--gpu-memory-utilization 0.90`, `--max-model-len 65536` y desactivar el sampler de FlashInfer (`VLLM_USE_FLASHINFER_SAMPLER=0`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Arquitectura | Licencia |
-|---|---|---|---|---|
-| EKA-1 | 26,3B / 3,6B | 65.536 | Hibrida Mamba-2 + MoE + MLA | Apache 2.0 |
-| Alternativas densas de ~27B | ~27B / 27B | variable | Transformer denso | variable |
-| Alternativas MoE de escala media | no disponible | no disponible | MoE transformer | no disponible |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EKA-1 | 26,3B | 3,6B | 65.536 | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa fiable. La comparacion cualitativa relevante es estructural: frente a un denso de 26-27B, EKA-1 reduce el coste por token a un tercio aproximadamente y mantiene estado constante en la mayoria de capas, a costa de una implementacion menos estandar (custom code, soporte de vLLM aun en forma de parche).
+No se dispone en la informacion proporcionada de datos de benchmarks ni de especificaciones de modelos comparables que permitan una comparacion cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- No ha pasado por RLHF ni DPO; el alineamiento depende unicamente del SFT, lo que puede traducirse en respuestas menos ajustadas a preferencias humanas y mayor propension a formatos inconsistentes.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimar su fiabilidad factual.
-- La model card no declara lista de idiomas soportados; el enfasis en lenguas indias no garantiza un rendimiento homogeneo en castellano u otras lenguas.
-- Requiere `trust_remote_code=True` y contiene codigo personalizado (`custom_code`), lo que implica revisar el codigo remoto antes de desplegarlo en produccion.
-- El soporte de vLLM es un hotpatch no oficial; actualizaciones de vLLM pueden romper la compatibilidad hasta que se integre el soporte nativo.
-- No hay informacion sobre sesgos, datos de entrenamiento filtrados ni evaluaciones de seguridad.
-- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de fase RL y de benchmarks hace recomendable una evaluacion propia antes de usarlo en produccion critica.
-- El tokenizador de 256.000 entradas aumenta el coste de la capa de salida y puede penalizar tareas en lenguas para las que no fue optimizado.
+- La fase de aprendizaje por refuerzo (RL) no se ha completado; el autor la anuncia para una proxima version, lo que puede afectar a la calidad de alineacion y al comportamiento en tareas de razonamiento complejo.
+- Riesgo de alusionacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual.
+- El soporte nativo de vLLM esta en curso: el despliegue actual exige aplicar un hotpatch sobre vLLM 0.31.0 y usar el backend TRITON_MLA.
+- llama.cpp upstream no incluye soporte para la arquitectura `eka`; es necesaria una compilacion especifica.
+- No se detallan los idiomas soportados oficialmente; el enfasis del tokenizador esta en lenguas indias y del Sur Global, y el rendimiento en otras lenguas no esta documentado.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y de fase RL aconseja validacion propia antes de producción.
+- El repositorio ocupa 150,4 GB, lo que condiciona el almacenamiento y la descarga.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/soketlabs/EKA-1
+- Versiones GGUF: https://huggingface.co/soketlabs/EKA-1-GGUF
 - Web del proyecto: https://soket.ai/project-eka
 - Acceso anticipado a futuras versiones: https://soket.ai/early-access
 - Informe tecnico: https://soket.ai/reports/eka-1-technical-report.pdf

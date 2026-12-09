@@ -2,89 +2,88 @@
 
 ## Resumen
 
-qwen3.5-4b-prune_width_ffn30 es una version podada por anchura del modelo Qwen/Qwen3.5-4B, publicada por el usuario mrysh en Hugging Face. No se trata de un modelo nuevo entrenado desde cero, sino de un checkpoint derivado cuyo objetivo es servir como pieza de un benchmark de poda: el autor compara cuatro modelos base con ocho variantes de poda entre si y frente a cuantizacion, evaluando en BFCL, un conjunto de sesgo en contratacion y MedQA con vLLM.
+qwen3.5-4b-prune_width_ffn30 es una versión podada por anchura del modelo Qwen/Qwen3.5-4B, publicada por el usuario mrysh como parte de un benchmark de poda (4 modelos x 8 variantes) que compara dichas variantes entre sí y frente a cuantización sobre BFCL, hiring-bias y MedQA, ejecutado con vLLM. La poda se realizó con NVIDIA ModelOpt Minitron (nivel 0,3): el tamaño de la FFN de cada capa se reduce de 9216 a 6464, manteniendo el número de capas intacto, lo que supone una reducción del 16,1 % de los parámetros del checkpoint.
 
-La intervencion consiste en reducir el tamano de la FFN de cada capa de 9216 a 6464 neuronas (una reduccion solicitada del 30 %, efectiva del 16,1 % de los parametros del modelo de lenguaje y del 17,1 % del checkpoint completo), manteniendo intacto el numero de capas. La importancia de las neuronas se midio sobre un conjunto de calibracion de 512 muestras mixtas. El checkpoint resultante tiene 3.862.934.016 parametros y ocupa 7,7 GB en safetensors.
+El modelo resultante tiene 3.529.419.776 parámetros reales según los safetensors y ocupa 7,079 GB en disco. Solo se poda la parte lingüística: la torre de visión y la cabeza de predicción multi-token de Qwen3.5 se eliminan, por lo que es un modelo exclusivamente de texto. No se aplicó destilación ni fine-tuning posterior a la poda, de modo que debe esperarse una caída de calidad frente al modelo base; el propio benchmark mide esa caída.
 
-Es relevante ahora porque documenta de forma transparente el coste en calidad de una poda de anchura sin destilacion ni fine-tuning posterior, un escenario habitual cuando se quiere reducir el coste de inferencia de un modelo multimodal pequeno. El autor advierte explicitamente de que debe esperarse una caida de calidad frente al modelo base, y el benchmark existe precisamente para medirla. La licencia es Apache 2.0, heredada del modelo base.
+Se trata de un artefacto de investigación para evaluar metodologías de poda, no de un modelo pensado para producción. La relevancia actual reside en que permite comparar empíricamente el compromiso entre reducción de parámetros y degradación de capacidades frente a alternativas de cuantización, usando tareas de tool calling (BFCL), sesgo de contratación y conocimiento médico (MedQA).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5 (poda de anchura en FFN); detalles completos de la arquitectura base no disponibles |
-| Parametros totales | 3.862.934.016 |
+| Arquitectura | Transformer (qwen3_5_text) con poda de anchura en FFN |
+| Parametros totales | 3.529.419.776 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el benchmark compara variantes de poda frente a cuantizacion, pero no se listan formatos soportados) |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors; el benchmark compara con cuantizaciones de Qwen) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y aplica poda de anchura con NVIDIA ModelOpt Minitron (version 0.46.0rc1). Concretamente, la dimension de la FFN de cada capa se reduce de 9216 a 6464, lo que corresponde a un 30 % solicitado y a una reduccion efectiva del 16,1 % de los parametros del modelo de lenguaje. El numero de capas no se modifica. La seleccion de neuronas a eliminar se basa en una medida de importancia calculada sobre un conjunto de calibracion de 512 muestras mixtas.
+El modelo parte de Qwen/Qwen3.5-4B y aplica poda de anchura con NVIDIA ModelOpt Minitron 0.46.0rc1. Concretamente, la dimensión de la FFN de cada capa pasa de 9216 a 6464 (una reducción solicitada del 30 %, que se materializa en un 16,1 % menos de parámetros en el checkpoint completo). El número de capas no cambia. La importancia de las neuronas se midió sobre un conjunto de calibración de 512 muestras mixtas.
 
-No se realizo destilacion ni fine-tuning despues de la poda, de modo que el checkpoint conserva los pesos del modelo base en las partes no podadas y pierde capacidad alli donde se han eliminado neuronas. Los bloques de vision y audio del modelo base, si los tiene, se mantienen sin cambios y solo se poda la parte de lenguaje. La herramienta de poda elimina ademas la cabeza de prediccion multi-token de Qwen3.5. En el benchmark se evalua como modelo de texto con vLLM y el modo thinking desactivado.
+No hubo destilación ni fine-tuning tras la poda. Además, se eliminaron la torre de visión y la cabeza de predicción multi-token del modelo base, de forma que el checkpoint resultante es estrictamente de texto. No se dispone de información sobre el número de tokens de entrenamiento original, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base, con la degradacion esperable tras una poda sin recuperacion.
-- Procesamiento de codigo y matematicas en la medida en que lo soporte el modelo base; no se documentan resultados especificos.
-- Capacidades multimodales potenciales si el modelo base las tiene: los bloques de vision y audio se conservan intactos, aunque el benchmark solo evalua texto.
-- Tool calling y function calling: el modelo se evalua en BFCL, lo que indica que el autor considera relevante esta capacidad, pero no se publican los resultados en la informacion disponible.
-- Razonamiento multi-paso y uso como agente: no documentado de forma especifica para esta variante.
-- Capacidades multilingues: no disponibles; no se declaran idiomas en la model card.
-- Modo thinking: existe en el modelo base, pero esta variante se evalua con thinking desactivado y la cabeza de prediccion multi-token fue eliminada por la herramienta de poda.
+- Generación de texto en modo texto únicamente (sin visión, al haberse eliminado la torre visual).
+- Razonamiento y respuesta a preguntas de conocimiento, evaluado en MedQA según la model card.
+- Tool calling / function calling, evaluado mediante BFCL en el benchmark del autor.
+- Evaluación de sesgo en procesos de contratación (tarea hiring-bias del benchmark).
+- Capacidades multilingües: no disponibles (heredadas potencialmente del base, pero no documentadas en esta ficha).
+- Modo thinking: el benchmark se ejecuta con thinking desactivado en vLLM; no se documenta su comportamiento con thinking activo.
+- No se documentan capacidades de agente multi-paso ni de audio.
 
 ## Casos de uso
 
-- Benchmark de poda y cuantizacion: el uso principal declarado es servir como una de las ocho variantes de poda del benchmark del autor, comparando su rendimiento en BFCL, sesgo en contratacion y MedQA frente a otras variantes y frente a modelos cuantizados con vLLM.
-- Investigacion sobre compresion de modelos: util para estudiar como afecta una reduccion del 16,1 % de parametros en la FFN a tareas de tool calling y razonamiento clinico, sin confundir el efecto con el de un fine-tuning posterior.
-- Evaluacion de sesgo en contratacion: el checkpoint forma parte de un conjunto de pruebas disenado para medir sesgo en decisiones de seleccion de personal, lo que permite analizar si la poda amplifica o atenua ese sesgo.
-- Punto de partida para destilacion o recuperacion: al no haberse recuperado tras la poda, es un candidato natural para experimentos de fine-tuning o destilacion que midan cuanto de la perdida es recuperable.
-- Despliegue de bajo coste en entornos de prueba: con 3.862.934.016 parametros y pesos en safetensors, puede servir para validar pipelines de inferencia con vLLM antes de pasar al modelo base completo.
-- Analisis de robustez en QA medico: su evaluacion en MedQA permite usarlo como referencia de cuanto degrada la poda de anchura en dominios de alto riesgo, siempre como objeto de estudio y no como sistema de produccion.
+- Investigación sobre poda de modelos: sirve como punto de comparación controlado frente a otras variantes de poda (anchura, profundidad, etc.) y frente a cuantización, usando las mismas tareas del benchmark (BFCL, MedQA, hiring-bias).
+- Evaluación de tool calling en entornos de investigación: al estar evaluado en BFCL, permite medir cuánto degrada la poda la capacidad de invocar funciones, útil para decidir si merece la pena podar antes de cuantizar en un pipeline concreto.
+- Estudio de sesgos: la tarea hiring-bias del benchmark permite analizar si la poda amplifica o atenúa sesgos de contratación respecto al modelo base.
+- Experimentos de eficiencia en vLLM: al ser un checkpoint de 3,53 mil millones de parámetros y 7,079 GB, se puede desplegar en vLLM para medir throughput y latencia frente al base de 4B en el mismo hardware.
+- Docencia y reproducción de metodologías: permite reproducir el flujo de poda con NVIDIA ModelOpt Minitron y comparar el resultado con el checkpoint publicado.
+- Pruebas de regresión de calidad: útil como modelo "negativo" en suites que verifican que un pipeline detecta degradaciones introducidas por poda agresiva sin reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el modelo se evalua en BFCL, un conjunto de sesgo en contratacion y MedQA con vLLM, pero no incluye las cifras obtenidas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el benchmark (BFCL, hiring-bias, MedQA con vLLM) compara las variantes entre sí y con cuantización, pero no incluye las cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 7,7 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica, del orden de 10-12 GB segun longitud de contexto y batch.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 4 GB para pesos; en 4 bits, alrededor de 2 GB. No se confirman formatos de cuantizacion soportados para esta variante.
-- GPU recomendadas: no disponibles de forma especifica; por tamano, cabe en GPUs de consumo con 12 GB o mas en BF16 (por ejemplo, RTX 3060 de 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090) y en GPUs de datacenter como A100 o H100 para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: si, en BF16 en tarjetas con 12 GB o mas, y con mas holgura si se cuantiza.
-- Opciones de despliegue: el autor evalua con vLLM. Otros runners como llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 7,1 GB solo para pesos, más overhead de KV cache y activaciones; en la práctica, unos 9-11 GB según longitud de contexto.
+- VRAM estimada en FP8/INT8: alrededor de 3,5-4 GB para pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 2 GB para pesos.
+- GPU recomendadas: A100, H100 o L40S para evaluación a escala con vLLM; RTX 4090, RTX 3090 o RTX 4080 para inferencia en BF16 en consumer.
+- Cabe en GPU consumer: sí, en BF16 en tarjetas de 12 GB o más; en cuantización de 4-8 bits, en tarjetas de 6-8 GB.
+- Opciones de despliegue: vLLM (usado en el benchmark del autor), llama.cpp/Ollama si se generan GGUF a partir de los safetensors, TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| qwen3.5-4b-prune_width_ffn30 | 3.862.934.016 | no disponible | Apache 2.0 | Variante podada en anchura de FFN, sin recuperacion posterior |
-| Qwen/Qwen3.5-4B | no disponible en la informacion proporcionada | no disponible | Apache 2.0 | Modelo base; referencia de calidad frente a la que se mide la poda |
-| Otras variantes del benchmark del autor | no disponible | no disponible | no disponible | El autor menciona 4 modelos x 8 variantes de poda, sin detallar cuales |
+| mrysh/qwen3.5-4b-prune_width_ffn30 | 3,53 B | no disponible | apache-2.0 | Poda de anchura FFN 30 %, solo texto, sin fine-tuning posterior |
+| Qwen/Qwen3.5-4B (base) | ~4 B | no disponible | apache-2.0 | Modelo original con visión y cabeza multi-token; referencia de calidad |
+| Variantes de cuantizacion de Qwen3.5-4B del mismo benchmark | ~4 B (pesos comprimidos) | no disponible | apache-2.0 | Mismo número de parámetros, precisión reducida; comparación directa en BFCL, MedQA y hiring-bias |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo numérico en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Caida de calidad esperada: el autor advierte explicitamente de que no hubo destilacion ni fine-tuning tras la poda, por lo que el rendimiento es inferior al del modelo base.
-- Perdida de la cabeza de prediccion multi-token: la herramienta de poda la elimina, lo que puede afectar a funcionalidades del modelo base que dependan de ella.
-- Evaluacion limitada a texto: el benchmark se ejecuta como modelo de texto con vLLM y thinking desactivado; el comportamiento multimodal no esta validado.
-- Idiomas no declarados: la model card no especifica idiomas soportados, por lo que no hay garantia de cobertura multilingue mas alla de la del modelo base.
-- Riesgo de alucinacion: no se documenta de forma especifica, pero es previsible que aumente respecto al modelo base al reducirse la capacidad de la FFN.
-- Sesgos: el propio benchmark incluye una prueba de sesgo en contratacion, lo que sugiere que el autor considera relevante medir este aspecto; no se publican resultados.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero se recomienda revisar la model card del modelo base para condiciones adicionales.
-- Madurez: checkpoint con cero descargas y cero likes en el momento de la consulta, creado y actualizado el mismo dia; no debe tratarse como un artefacto estable de produccion.
-- No apto para dominios de alto riesgo sin validacion: su inclusion en un benchmark de MedQA no implica calidad clinica; es una variante degradada destinada a experimentacion.
+- Degradación de calidad esperada: no hubo destilación ni fine-tuning tras la poda, por lo que el autor advierte explícitamente de una caída frente al modelo base.
+- Solo texto: la torre de visión y la cabeza de predicción multi-token fueron eliminadas; no admite entradas de imagen.
+- Sin datos de contexto ni de idiomas: no se documenta la longitud de contexto efectiva ni la cobertura lingüística del checkpoint podado.
+- Artefacto de benchmark: 22 descargas y 0 likes; no está pensado ni validado para producción.
+- Riesgo de alucinación: no cuantificado; la poda puede aumentar la tasa de errores factuales respecto al base, especialmente en MedQA.
+- Sesgos: la poda puede alterar el comportamiento en tareas sensibles (hiring-bias); no hay resultados publicados que permitan afirmar que se mantienen o empeoran.
+- Licencia apache-2.0 heredada del base, que permite uso comercial, pero sin garantías de calidad tras la poda.
+- Modo thinking no evaluado: el benchmark se ejecuta con thinking desactivado; el comportamiento con etiquetas think activas no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mrysh/qwen3.5-4b-prune_width_ffn30
+- Hugging Face: https://huggingface.co/mrysh/qwen3.5-4b-prune_width_ffn30
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- NVIDIA ModelOpt (herramienta de poda citada): no se proporciona enlace en la informacion disponible
-- Paper o blog del benchmark: no disponible
-- Repositorio o demo: no disponible
+- NVIDIA ModelOpt (librería de poda): no disponible en la información proporcionada
+- Paper o blog del benchmark de poda: no disponible en la información proporcionada

@@ -2,97 +2,104 @@
 
 ## Resumen
 
-El modelo `abdoul-A/qwen3-0.6b-dpo-credit-fr` es un adaptador LoRA sobre el modelo base Qwen3-0.6B, desarrollado por Cheick Abdoul Aziz BOUGOUM (usuario de Hugging Face abdoul-A) en el contexto de un programa de formación en IA. Su propósito es generar, en francés, explicaciones breves y prudentes del resultado de un modelo de riesgo de crédito (scoring de impago) para agentes de microfinanzas, a partir del perfil del cliente, la probabilidad de impago y los tres factores SHAP más influyentes.
+El modelo `abdoul-A/qwen3-0.6b-dpo-credit-fr` es un adaptador LoRA sobre el modelo base Qwen/Qwen3-0.6B, desarrollado por Cheick Abdoul Aziz BOUGOUM (autor abdoul-A) en el contexto de un sprint formativo en Formuloo. Su funcion es generar, en frances, explicaciones breves y prudentes del resultado de un modelo de riesgo de impago de microcredito, dirigidas a un agente de credito de una institucion de microfinanzas. El adaptador se ha alineado mediante DPO (Direct Preference Optimization) con un termino SFT adicional, utilizando la libreria TRL.
 
-El adaptador se ha alineado mediante DPO (Direct Preference Optimization) con un término adicional de SFT (supervised fine-tuning) sobre la respuesta preferida, usando TRL. Resuelve un problema muy concreto: transformar una salida numérica de un modelo de scoring en un texto legible, correcto en cuanto al sentido de los factores y con el recordatorio explícito de que la decisión final recae en el agente de crédito.
+El modelo resuelve un problema concreto de explicabilidad en produccion: dado un perfil de cliente, una probabilidad de impago, un nivel de riesgo y los tres factores SHAP mas influyentes, el modelo redacta una explicacion de cinco frases como maximo que respeta el porcentaje exacto, el nivel de riesgo y el sentido de cada factor, sin inventar variables ni copiar valores crudos de log-odds. Se integra en el Space Credit Copilot Africa, que opera con prestamos reales de Kenia y un modelo LightGBM calibrado con SHAP.
 
-Es relevante porque ilustra un caso de alineación de un modelo pequeño (0,6 mil millones de parámetros) para una tarea regulada y sensible, con métricas de conformidad evaluadas automáticamente sobre 200 prompts. El adaptador se usa en el Space "Credit Copilot Africa" y su licencia Apache 2.0 permite reutilización comercial, aunque con las cautelas propias de un modelo entrenado con datos sintéticos.
+La relevancia de esta ficha reside en que se trata de un adaptador de muy bajo coste (10 millones de parametros entrenables, el 1,7 por ciento del total) que demuestra como un modelo de 0,6 mil millones de parametros puede especializarse en una tarea acotada de generacion de texto con restricciones verificables. La version v2 corrige los fallos de la v1 (inversion del sentido de factores, escala de riesgo incorrecta) al reentrenar con pares construidos sobre prestamos reales de Kenia en lugar de datos sinteticos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Qwen3-0.6B (adaptador PEFT) |
-| Parámetros totales | 0,6 mil millones (modelo base); adaptador LoRA de rango 16 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen3-0.6B; el entrenamiento usó longitud máxima 512) |
-| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones propias de Qwen3) |
-| Idiomas soportados | francés (fr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (r=16, alpha=32, dropout=0,05) sobre todas las capas lineales |
+| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizacion estandar de Qwen3) |
+| Idiomas soportados | frances (fr) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3-0.6B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-0.6B, un transformer causal de 0,6 mil millones de parámetros. El ajuste es un LoRA con rango r = 16, alpha = 32, dropout = 0,05, aplicado a todas las proyecciones de atención y del MLP. El entrenamiento usó 1.000 pares de respuestas preferida/rechazada sintéticas (800 para entrenamiento, 200 para test), con el `DPOTrainer` de TRL y `loss_type=["sigmoid", "sft"]`, lo que combina la pérdida DPO estándar con la verosimilitud de las respuestas preferidas. Se fijó beta = 0,1, 2 épocas, tasa de aprendizaje 5e-5, batch de 4 y longitud máxima de 512 tokens. El modo de razonamiento de Qwen3 se desactiva explícitamente en la generación mediante `enable_thinking=False`.
+El adaptador se monta sobre Qwen3-0.6B, un transformer decoder-only de 0,6 mil millones de parametros. El entrenamiento utiliza LoRA con r=16, alpha=32 y dropout=0,05 aplicado a todas las capas lineales, lo que resulta en 10 millones de parametros entrenables (1,7 por ciento del total). La alineacion se realiza con `DPOTrainer` de TRL, con `loss_type=["sigmoid", "sft"]` y beta=0,1, es decir, DPO con un termino SFT que estabiliza el aprendizaje sobre el formato de salida.
 
-La innovación principal no está en la arquitectura, sino en el diseño del objetivo: el adaptador aprende a reformular una explicación ya calculada (valores SHAP en log-odds) sin inventar variables, sin recopiar los log-odds brutos y recordando siempre que la decisión es del agente. La combinación de DPO con SFT sobre la respuesta preferida es la que eleva la conformidad de reglas del 0 % (base y DPO solo) al 97,5 %.
+Los datos de la version v2 consisten en 1.000 pares de respuestas preferidas y rechazadas (800 de entrenamiento, 200 de test) construidos sobre prestamos reales de Kenia del dataset Zindi, con 402 casos de riesgo bajo, 298 de riesgo moderado y 300 de riesgo alto. Las respuestas rechazadas cubren 10 tipos de defecto (100 pares cada uno): porcentaje incorrecto, exceso de certeza, sentido invertido del factor, variable inventada, log-odds copiados, orden dado al agente, respuesta en ingles, respuesta incompleta, nivel de riesgo incorrecto y factores citados sin su efecto. El entrenamiento se ejecuto durante 2 epocas con lr=5e-5, 16 pares por actualizacion (2 x 8), longitud maxima de 512 tokens y una RTX 5060 de 8 GB, en 35 minutos. La precision de preferencias al final del entrenamiento sobre el conjunto de test fue del 98,5 por ciento con un margen de 12,3.
 
 ## Capacidades
 
-- Generación de texto en francés orientada a explicaciones de riesgo de crédito.
-- Reformulación de una explicación precalculada (probabilidad de impago + factores SHAP) en un máximo de 5 frases.
-- Interpretación correcta del sentido de los factores (aumenta o reduce el riesgo).
-- Reproducción del porcentaje exacto de probabilidad de impago.
-- Recordatorio explícito de que la decisión final recae en el agente de crédito.
-- Modo conversacional mediante plantilla de chat de Qwen3, con el modo de razonamiento desactivado.
-- No soporta tool calling, agentes multi-paso, visión ni audio según la información disponible.
-- Multilingüe limitado al francés (idioma declarado en la model card).
+- Generacion de texto en frances con restricciones estrictas de formato: maximo 5 frases, sin valores crudos de log-odds, sin variables inventadas.
+- Reproduccion exacta del porcentaje de impago y del nivel de riesgo proporcionados en la entrada.
+- Explicacion de los tres factores SHAP mas influyentes respetando su direccion (aumenta o disminuye el riesgo).
+- Cierre obligatorio recordando que la decision final corresponde al agente de credito.
+- Desactivacion del modo de razonamiento de Qwen3 mediante `enable_thinking=False` en la plantilla de chat.
+- No soporta tool calling, function calling, agentes multi-paso, vision ni audio (segun la informacion disponible).
+- Capacidad multilingue limitada al frances; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Explicación de scoring en microfinanzas: el adaptador recibe el perfil del cliente, la probabilidad de impago y los tres factores SHAP, y devuelve un texto de hasta 5 frases que el agente de crédito puede leer antes de decidir. Es adecuado porque respeta el formato y el tono prudente exigidos.
-- Asistencia a agentes de crédito en oficina: integrado en el flujo de trabajo del agente, genera la justificación textual del resultado del modelo de riesgo para que el agente la revise y firme la decisión.
-- Generación de explicaciones auditables: al no recopiar log-odds brutos y recordar la autoría humana de la decisión, el texto puede archivarse como justificación documental del proceso.
-- Prototipado rápido en el Space "Credit Copilot Africa": el adaptador ya se usa en ese Space, por lo que sirve como referencia para integrar explicaciones en una aplicación web.
-- Formación de personal: el texto generado puede usarse como ejemplo de cómo interpretar los factores de riesgo en programas de capacitación de analistas.
-- Investigación en alineación de modelos pequeños: el par DPO+SFT con métricas de conformidad automática es un caso reproducible para estudiar cómo un modelo de 0,6B puede cumplir reglas estrictas de formato y contenido.
-- Evaluación de conformidad en producción: las reglas verificadas (porcentaje exacto, sentido de factores, recordatorio de decisión humana, no copiar log-odds) pueden reutilizarse como tests automáticos de calidad del texto generado.
+- Explicabilidad de scoring crediticio en microfinanzas: el modelo recibe el perfil del cliente, la probabilidad de impago, el nivel de riesgo y los tres factores SHAP, y genera una explicacion de cinco frases que el agente de credito puede leer directamente antes de tomar una decision.
+- Asistencia a agentes de credito en campo: al integrarse en un Space o en una herramienta interna, permite que agentes sin formacion tecnica comprendan por que un expediente ha sido clasificado como riesgo alto, moderado o bajo.
+- Generacion de justificaciones auditables: la salida respeta el porcentaje exacto y el nivel de riesgo del modelo subyacente, lo que facilita el registro de explicaciones coherentes con el motor de scoring para auditorias internas o regulatorias.
+- Prototipado rapido de asistentes de decision en entidades financieras pequenas: al ser un adaptador LoRA de 0,1 GB sobre un modelo de 0,6 mil millones, puede desplegarse en hardware modesto (RTX 5060 de 8 GB) para pilotos y pruebas de concepto.
+- Filtrado y validacion de explicaciones en produccion: combinado con un verificador automatico de reglas (como el descrito en la model card), el modelo puede generar borradores de explicacion que luego se validan antes de mostrarse al agente.
+- Investigacion sobre alineacion con DPO en dominios regulados: el par de datos preferido/rechazado y la evaluacion por reglas sirven como referencia metodologica para adaptar modelos pequenos a tareas con requisitos de formato y veracidad estrictos.
+- Educacion y formacion de analistas de credito: las explicaciones generadas pueden usarse como ejemplos de como interpretar factores SHAP en un contexto de microcredito, siempre con supervision humana.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 200 prompts de test con decodificación voraz (datos de la model card):
+La model card reporta una evaluacion sobre 200 prompts de test construidos con prestamos reales de Kenia, con decodificacion gloton y control automatico mediante un verificador de 8 reglas mas coherencia del nivel de riesgo. No se reportan resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
 
-| Regla verificada automáticamente | Modelo base | DPO solo | DPO + SFT (este adaptador) |
-|---|---|---|---|
-| Respuesta conforme a todas las reglas | 0 % | 0 % | 97,5 % |
-| Sentido de los factores correcto | 1 % | 15 % | 98 % |
-| Recordatorio de que la decisión es del agente | 0 % | 0,5 % | 100 % |
-| Sin valores brutos de log-odds recopiados | 1,5 % | 9,5 % | 100 % |
-| Porcentaje exacto | 86,5 % | 81,5 % | 99,5 % |
+| Regla evaluada | v1 (T3) | v2 (Kenia) |
+|---|---|---|
+| Respuesta conforme a todas las reglas | 59 % | 100 % |
+| Sentido de los factores conforme a SHAP | 77 % | 100 % |
+| Sin valores crudos copiados | 75 % | 100 % |
+| Los 3 factores nombrados | 81 % | 100 % |
+| Porcentaje exacto | 88,5 % | 100 % |
+| Decision dejada al agente | 90,5 % | 100 % |
+| Nivel de riesgo coherente con la herramienta | 100 % | 100 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Ademas, la precision de preferencias al final del entrenamiento sobre el conjunto de test fue del 98,5 por ciento con un margen de 12,3.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,6B en precisión completa ocupa aproximadamente 1,2 GB; en cuantización de 8 bits, en torno a 0,6-0,8 GB; en 4 bits, alrededor de 0,4-0,6 GB. El adaptador LoRA añade una fracción mínima (repo de 0,1 GB).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente para el base cuantizado; para precisión completa, 8 GB o más (RTX 3060, RTX 4060, RTX 4090).
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en CPU con llama.cpp u Ollama para el base.
-- Opciones de despliegue: transformers + PEFT (como en la model card), vLLM (para el base con el adaptador fusionado), llama.cpp u Ollama (para el base cuantizado, aunque el adaptador requiere conversión), TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base Qwen3-0.6B en precision bf16 ocupa aproximadamente 1,2 GB; el adaptador LoRA anade unos 40 MB. En cuantizacion de 8 bits o 4 bits el consumo puede reducirse por debajo de 1 GB, aunque no se documentan cuantizaciones especificas del adaptador.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; el entrenamiento se realizo en una RTX 5060 de 8 GB en 35 minutos.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 5060 o superiores.
+- Opciones de despliegue: transformers con PEFT (metodo documentado en la model card), y previsiblemente vLLM, TGI o llama.cpp si se fusiona el adaptador con el modelo base y se convierte a GGUF, aunque no se documenta explicitamente.
+- Latencia y throughput estimados: no disponibles. El entrenamiento de 2 epocas sobre 800 pares con longitud maxima 512 tokens se completo en 35 minutos en una RTX 5060.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen3-0.6b-dpo-credit-fr (este) | 0,6B + LoRA | no disponible | Explicación de scoring de crédito en francés | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible | Modelo generalista multilingüe | Apache 2.0 | Hugging Face |
-| Alternativas de explicabilidad de crédito | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparables con otros modelos en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con alternativas de la misma categoria (modelos pequenos especializados mediante adaptadores):
 
-No se dispone de información sobre otros adaptadores comparables de la misma categoría (explicación de scoring de crédito en francés sobre modelos pequeños).
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| qwen3-0.6b-dpo-credit-fr | 0,6 mil millones (10 M entrenables) | no disponible | apache-2.0 | Adaptador LoRA DPO para explicaciones de riesgo crediticio en frances |
+| Qwen/Qwen3-0.6B (base) | 0,6 mil millones | no disponible | apache-2.0 | Modelo generalista multilingue |
+| Adaptadores LoRA especializados en dominios regulados | variable | variable | variable | Ajuste fino supervisado o DPO sobre tareas acotadas |
+
+No se identifican en la informacion disponible otros adaptadores publicos con la misma tarea y dominio que permitan una comparacion cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- Entrenado con perfiles sintéticos (importes en FCFA, 4 variables). Con otras variables o monedas, como ocurre en el Space con datos reales de Kenia, hay que verificar las respuestas.
-- Modelo de 0,6 mil millones de parámetros: reformula una explicación ya calculada (SHAP), no razona sobre el expediente ni calcula el riesgo.
-- Herramienta de ayuda a la decisión únicamente: no debe conceder ni denegar un préstamo por sí sola.
-- Riesgo de alucinación: aunque las métricas de conformidad son altas, el modelo puede inventar variables o interpretar mal factores fuera de la distribución de entrenamiento.
-- Idioma limitado al francés; no se declara soporte para otros idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero el contexto de crédito está sujeto a regulación financiera y a requisitos de explicabilidad que deben verificarse externamente.
-- El modo de razonamiento de Qwen3 debe desactivarse explícitamente en la generación; de lo contrario, el formato de salida puede degradarse.
-- Sin descargas ni likes en el momento de la consulta: modelo de nicho, sin validación comunitaria amplia.
+- El 100 por ciento de conformidad en las reglas se obtuvo con respuestas preferidas que siguen los mismos gabaritos que en entrenamiento; no demuestra que el modelo generalice a formulaciones nuevas. El Space mantiene el verificador como salvaguarda.
+- Con 0,6 mil millones de parametros, el modelo reformula una explicacion ya calculada (SHAP); no razona sobre el expediente ni calcula probabilidades.
+- Herramienta de apoyo a la decision unicamente: no debe conceder ni denegar prestamos de forma autonoma.
+- El modelo solo esta entrenado y evaluado en frances; no se documenta comportamiento en otros idiomas.
+- Riesgo de alucinacion en variables no presentes en la entrada si el prompt se aleja del formato de entrenamiento.
+- No se documentan sesgos especificos, pero al entrenarse sobre prestamos reales de Kenia puede heredar sesgos presentes en esos datos.
+- La licencia apache-2.0 permite uso comercial, pero el modelo base Qwen3-0.6B tiene su propia licencia que debe verificarse por separado.
+- El adaptador requiere cargar el modelo base Qwen/Qwen3-0.6B; no es un modelo autonomo.
+- La fecha de creacion del repositorio (2026-12-06) y el reducido numero de descargas (49) indican un proyecto reciente y con poca validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abdoul-A/qwen3-0.6b-dpo-credit-fr
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Space asociado: https://huggingface.co/spaces/abdoul-A/credit-copilot-africa
+- Space Credit Copilot Africa: https://huggingface.co/spaces/abdoul-A/credit-copilot-africa
+- Dataset Zindi (prestamos de Kenia): no disponible como enlace directo en la informacion proporcionada
+- Paper de DPO: no disponible en la informacion proporcionada
+- Repositorio TRL: no disponible en la informacion proporcionada

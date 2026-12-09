@@ -2,101 +2,102 @@
 
 ## Resumen
 
-kai-decider-31b-gemma4 es un modelo de decisión construido por kroonen-ai mediante ajuste fino (LoRA, posteriormente fusionado) sobre google/gemma-4-31B-it, en la revisión `842da37`. A diferencia de un modelo generativo al uso, no produce texto: recibe un estado (en texto o JSON) y una o varias preguntas tipadas (`choice`, `noul`, `score`) y devuelve, para cada opción de cada pregunta, una probabilidad leída directamente de la distribución del siguiente token sobre las etiquetas de las opciones. El modelo está pensado para integrarse en flujos de decisión automatizados donde se necesita una probabilidad calibrada, no una respuesta en lenguaje natural.
+kai-decider-31b-gemma4 es un modelo de decisión desarrollado por kroonen-ai, construido a partir de google/gemma-4-31B-it mediante un ajuste fino con LoRA y posterior fusión de pesos. A diferencia de un modelo conversacional, no genera texto libre: lee un estado (texto o JSON) y una o varias preguntas tipadas (`choice`, `noul`, `score`) y devuelve una probabilidad para cada opción de cada pregunta, extraida de la distribución del siguiente token sobre las etiquetas de las opciones. El resultado es una señal estructurada y calibrada, no una respuesta en lenguaje natural.
 
-El modelo se entrenó con 117.870 filas repartidas en seis familias de tareas (decisiones tipadas, veredictos de política, gating de llamadas a herramientas, enrutado, severidad de políticas y decisiones tipadas construidas). Todas las etiquetas proceden de anotaciones gold de datasets públicos o de construcción programática, nunca del juicio de un modelo. Las probabilidades están calibradas con una temperatura por tipo de pregunta, ajustada sobre un split de calibración reservado.
+El modelo resuelve un problema concreto: convertir un LLM de 31.000 millones de parámetros en un cabezal de decisión probabilístico reutilizable para tareas de clasificación, enrutado, veredictos de política y gating de llamadas a herramientas. Con 117.870 filas de entrenamiento en seis familias de tareas y temperaturas de calibración por tipo de pregunta, ofrece probabilidades calibradas (ECE 0,0106 en el conjunto de test retenido) en lugar de etiquetas duras.
 
-Con 31.273.086.512 parámetros y un repositorio de 62,6 GB en safetensors, es un modelo grande que requiere hardware de datacenter para inferencia en precisión completa. Su relevancia actual radica en que ofrece una interfaz de decisión tipada y calibrada sobre un modelo base de última generación, con soporte nativo en transformers 5.26 o superior a través de `decision.json` y `decision_template.jinja`, y una variante GGUF para Ollama y llama.cpp.
+Es relevante para desarrolladores que necesitan integrar decisiones auditables en pipelines de producción: al devolver probabilidades en vez de texto, el modelo es más fácil de umbralizar, monitorizar y encadenar. Está publicado bajo licencia muse-spark-open, solo en inglés, y su uso requiere transformers 5.26 o superior para leer los ficheros `decision.json` y `decision_template.jinja`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4) con ajuste fino LoRA fusionado; cabecera de decisión sobre la distribución del siguiente token |
-| Parametros totales | 31.273.086.512 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de google/gemma-4-31B-it, con cabezal de decisión superpuesto |
+| Parámetros totales | 31.273.086.512 |
+| Parámetros activos | no disponible (no es MoE según la información proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repo principal; existe variante GGUF (kroonen-ai/kai-decider-31b-gemma4-GGUF) para Ollama y llama.cpp |
-| Idiomas soportados | en |
-| Licencia | muse-spark-open (license: other) |
-| Formato de pesos | safetensors (transformers); GGUF en repo separado |
+| Tipos de cuantización | no disponible en la model card; existe una versión GGUF publicada por un tercero (rob-x-ai/kai-decider-31b-gemma4-GGUF) |
+| Idiomas soportados | en (inglés) |
+| Licencia | muse-spark-open (licencia "other", enlace en el repo) |
+| Formato de pesos | safetensors (repo de 62,6 GB), GGUF en repo de terceros |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-31B-it, un transformer de 31.273.086.512 parámetros. Sobre él se aplicó un ajuste fino supervisado con LoRA de rango 64 y alpha 128 sobre las proyecciones de atención y MLP, durante 1 época con tasa de aprendizaje 0.0001 (coseno), secuencias empaquetadas de 8.192 tokens y recorte de gradiente a 1.0, sobre 8 GPUs B200. El adaptador se fusionó en los pesos base. La pérdida se calcula únicamente sobre el turno de respuesta.
+El modelo parte de google/gemma-4-31B-it en la revisión `842da37`, un transformer multimodal de 31.000 millones de parámetros. El ajuste se realizó con LoRA de rango 64 y alpha 128 sobre las proyecciones de atención y MLP, con una única época, learning rate 0,0001 con decaimiento coseno, secuencias empaquetadas de 8.192 tokens, clipping de gradiente a 1,0 y 8 GPUs B200. El adaptador se fusionó en los pesos base. La pérdida se calcula solo sobre el turno de respuesta.
 
-El entrenamiento usó 117.870 filas en seis familias: typed_public (30.000 filas recastadas de anotaciones de 420 datasets públicos, solo filas de uso comercial), policy_verdict (23.999 filas con pares de intercambio de política), tool_gating (23.998 filas sobre llamadas a herramientas), routing (20.000 filas con ~10% de intenciones no vistas en entrenamiento), typed (13.879 filas construidas) y policy_severity (5.994 filas en escala ordinal 2-10). Se reservaron 6.726 filas de test y 1.886 de calibración, divididas por grupo para evitar fuga de datos. La innovación técnica principal es la calibración por tipo de pregunta: `decision.json` almacena una temperatura por tipo (`choice` 1.02, `noul` 0.938, `score` 0.88), ajustada sobre el split de calibración reservado.
+Los datos de entrenamiento son 117.870 filas en seis familias (typed_public, policy_verdict, tool_gating, routing, typed, policy_severity), publicadas como kroonen-ai/kai-decider-data. Cada etiqueta procede de la anotación gold de un dataset público o de la construcción de la fila, nunca del juicio de un modelo. El teacher Muse Spark Open escribe el texto de los escenarios sintéticos a partir de una especificación, y una segunda llamada descarta los escenarios cuyo texto no coincide con su spec. Se retuvieron 6.726 filas de test y 1.886 de calibración, divididas por grupo y con tipos de escenario e intenciones no vistos en entrenamiento.
+
+La innovación principal es la calibración por tipo de pregunta: `decision.json` guarda una temperatura por tipo (`choice` 1,02, `noul` 0,938, `score` 0,88), ajustada sobre un split de calibración retenido. El modelo admite hasta 255 opciones por pregunta, etiquetadas de A a Z y luego AA a ZZ.
 
 ## Capacidades
 
-- Decisión tipada: responde preguntas de tipo `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
-- Estados en texto o JSON: acepta el estado de entrada en ambos formatos.
-- Hasta 255 opciones por pregunta, etiquetadas de A a Z y de AA a ZZ.
-- Probabilidades calibradas por tipo de pregunta mediante temperaturas ajustadas.
-- Gating de llamadas a herramientas: decide ejecutar, corregir o bloquear una llamada propuesta, incluyendo detección de instrucciones inyectadas en resultados de herramientas.
-- Enrutado de mensajes a equipos o escalado, con tabla de enrutado en el estado.
-- Veredictos de política: señalado o no bajo una política escrita en el estado, con pares de intercambio de política.
-- Severidad en escala ordinal de niveles 2 a 10.
-- No genera texto: la salida es siempre una distribución de probabilidad sobre opciones.
-- Capacidades multilingües: limitadas a inglés según la model card.
+- Decisiones tipadas: preguntas `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
+- Estados de entrada en texto o JSON, incluyendo tablas de enrutado y políticas escritas dentro del propio estado.
+- Veredictos de política: marcar o no contenido bajo una política dada, con pares de intercambio de política que marcan el mismo contenido bajo una y lo permiten bajo otra.
+- Gating de llamadas a herramientas: decidir ejecutar, corregir o bloquear una llamada propuesta, detectando errores de argumentos, llamadas fuera de tarea e instrucciones inyectadas en resultados de herramientas.
+- Enrutado de mensajes a equipos o escalado, con aproximadamente un 10% de intenciones que nunca aparecen en entrenamiento.
+- Severidad ordinal en escalas de niveles 2 a 10.
+- Salida probabilística calibrada, apta para umbralización y agregación.
+- No genera texto libre: la salida es siempre una distribución sobre opciones.
+- Soporte de servicio vía `transformers serve` en `POST /v1/systemone`.
 
 ## Casos de uso
 
-- Clasificación de facturas y estados de pago: el modelo recibe un JSON con datos de factura y devuelve la probabilidad de cada estado (pagada, vencida, borrador), lo que permite umbralizar y disparar alertas de finanzas con una medida de incertidumbre explícita.
-- Gating de llamadas a herramientas en agentes: antes de ejecutar una llamada propuesta por un LLM, el modelo evalúa si debe ejecutarse, corregirse o bloquearse, incluyendo la detección de instrucciones plantadas en resultados de herramientas, lo que añade una capa de seguridad determinista.
-- Enrutado de tickets de soporte: con una tabla de enrutado en el estado, el modelo asigna cada mensaje a un equipo o lo escala, y su calibración permite fijar umbrales de derivación a humano para intenciones no vistas durante el entrenamiento (~10% del dataset).
-- Moderación de contenido con políticas variables: el modelo emite veredictos de política (señalado o no) bajo una política escrita en el estado, útil en plataformas que necesitan aplicar reglas distintas por jurisdicción o cliente sin reentrenar.
-- Evaluación de severidad en moderación: la salida de tipo `score` sobre niveles 2-10 permite priorizar colas de revisión humana según gravedad esperada, no solo según una etiqueta binaria.
-- Decisión con incertidumbre en pipelines de negocio: cualquier flujo donde se requiera una probabilidad calibrada (aprobación de crédito, triaje de incidencias, priorización de alertas) puede usar el modelo como clasificador con ECE bajo en distribución (0.0106 en el test reservado).
-- Integración vía API: `transformers serve` expone las mismas peticiones en `POST /v1/systemone`, lo que facilita el despliegue como servicio interno de decisión.
+- Enrutado de tickets de soporte: el modelo recibe el mensaje y la tabla de equipos en el estado y devuelve la probabilidad de cada equipo destino, lo que permite umbralizar el escalado a un humano cuando la confianza es baja.
+- Moderación de contenido con política configurable: usando veredictos de política, el mismo contenido puede evaluarse bajo distintas políticas sin reentrenar, útil para equipos que operan en varias jurisdicciones.
+- Gating de llamadas a herramientas en agentes: antes de ejecutar una llamada generada por un LLM, el modelo decide si ejecutarla, corregirla o bloquearla, detectando argumentos erróneos e inyecciones en resultados de herramientas.
+- Validación de facturas y estados financieros: a partir de un estado JSON con datos de factura, devuelve la probabilidad de estado (pagada, vencida, borrador) y una puntuación de urgencia con valor esperado.
+- Triaje de severidad en colas de revisión: con la escala ordinal de 2 a 10, prioriza casos según severidad estimada y su incertidumbre asociada.
+- Clasificación por lotes con probabilidades auditables: al no generar texto, el coste por decisión es menor y la salida es directamente agregable en dashboards y sistemas de alerta.
+- Enrutado de intenciones en asistentes de banca: el modelo se entrenó con datos de banking77 y clinc_oos, adecuado para clasificar consultas financieras con probabilidad por categoría.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test reservado (6.726 filas, en distribución para el modelo): decision score 84.01, exactitud micro 88.4% y error de calibración (ECE) 0.0106.
+Resultados en el conjunto de test retenido (6.726 filas), según la model card:
 
-Resultados en benchmarks públicos de decisión, puntuados con el scorer propio de cada benchmark, una petición por caso y temperaturas calibradas:
+| Métrica | Ejecución propia | Imagen pública Halo (H200) |
+|---|---|---|
+| Decision score | 84,01 | 84,17 |
+| Exactitud micro | 88,2% | 88,27% |
+| Error de calibración (ECE) | 0,0106 | 0,0091 |
 
-| Benchmark | Items | Score | Otras metricas | Posicion |
-|---|---:|---|---|---|
-| Typed Decisions (test, zero-shot) | 2.000 decisiones | accuracy 0.732 | KL 0.522 · Brier 0.155 · ECE 0.063 | 18 de 48 |
-| OpenD (datos incompletos en la model card) | no disponible | no disponible | no disponible | no disponible |
+La model card indica que 50 filas de test caen en un casi-empate en los logits bf16 y cambian entre ambas ejecuciones, por lo que cada cifra mostrada es la menos favorable de las dos. El conjunto de test es in-distribution para este modelo. La model card menciona benchmarks de decisión públicos puntuados con el scorer propio de cada benchmark, pero la tabla correspondiente no está completa en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 62,6 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 80 GB por GPU.
-- GPU recomendadas: B200 (usadas en entrenamiento), H100 80 GB, A100 80 GB. En configuraciones multi-GPU con `device_map="auto"`.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en precisión completa; la variante GGUF cuantizada podría permitir despliegue en consumer GPU de gama alta, aunque el tamaño del modelo base (31B) exige cuantizaciones agresivas.
-- Opciones de despliegue: transformers 5.26 o superior con `pipeline("decision")` y `transformers serve` (`POST /v1/systemone`); Ollama y llama.cpp mediante kroonen-ai/kai-decider-31b-gemma4-GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 62,6 GB de pesos, más overhead de activaciones y KV cache; se recomienda al menos 80 GB.
+- GPU recomendadas: H100, H200, A100 de 80 GB; el entrenamiento se realizó en 8 B200.
+- No cabe en GPUs de consumo en bf16; la versión GGUF de terceros (rob-x-ai/kai-decider-31b-gemma4-GGUF) permite cuantización para llama.cpp y Ollama, aunque no se especifican los niveles disponibles.
+- Opciones de despliegue: transformers 5.26 o superior con `pipeline("decision")`, `transformers serve` en `POST /v1/systemone`, y llama.cpp u Ollama mediante la versión GGUF.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kai-decider-31b-gemma4 | 31,3B | no disponible | Probabilidades calibradas por opción | muse-spark-open | Hugging Face (safetensors y GGUF) |
-| google/gemma-4-31B-it | 31,3B | no disponible | Texto generativo | licencia Gemma | Hugging Face |
-| Modelos de clasificación tipo BERT large | ~0,3B | típicamente 512 tokens | Etiqueta/clase | variable | Hugging Face |
+| kai-decider-31b-gemma4 | 31,3 B | no disponible | Decisión probabilística tipada sobre gemma-4-31B-it | muse-spark-open | Hugging Face, GGUF de terceros |
+| google/gemma-4-31B-it (base) | 31 B | no disponible | Generación multimodal image-text-to-text | licencia de Gemma | Hugging Face |
+| Modelos de clasificación dedicados (p. ej. BERT) | 0,1-0,3 B | 512 tokens típicamente | Clasificación supervisada de etiqueta única | variable | Hugging Face |
 
-La comparación directa con modelos generativos no es del todo equivalente: kai-decider no produce texto, sino distribuciones calibradas sobre opciones, lo que lo sitúa en una categoría distinta a los clasificadores tradicionales y a los LLM generativos. No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+La comparativa con alternativas de la misma categoría (modelos de decisión calibrados sobre LLM) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés según la model card; no se garantiza comportamiento en castellano ni en otros idiomas.
-- No genera texto: no puede usarse para tareas generativas, resumen, traducción ni diálogo.
-- El test reservado es en distribución para el modelo; el rendimiento en dominios fuera de distribución puede degradarse, como refleja la accuracy 0.732 en Typed Decisions zero-shot frente al 88.4% en el test interno.
-- La calibración está ajustada por tipo de pregunta; usos fuera de los tres tipos soportados (`choice`, `noul`, `score`) no están calibrados.
-- Riesgo de alucinación: aunque la salida es una distribución de probabilidad, el modelo puede asignar alta confianza a opciones incorrectas en estados ambiguos o fuera de distribución.
-- La licencia muse-spark-open es de tipo "other"; es necesario revisar el archivo LICENSE-MUSE-SPARK-OPEN.md antes de uso comercial.
-- El modelo se construyó para la White Circle Halo Competition; su mantenimiento y soporte a largo plazo no están garantizados.
-- El repositorio tiene 0 descargas en el momento de la consulta, lo que implica poca validación externa de su comportamiento en producción.
-- La carga mediante `pipeline("decision", model="kroonen-ai/kai-decider-31b-gemma4")` construye una cabecera no entrenada; es obligatorio cargar primero el modelo y pasarlo al pipeline, como indica la model card.
+- Solo soporta inglés; no se ha validado su comportamiento en otros idiomas.
+- No genera texto: no puede usarse como modelo conversacional ni para resúmenes o generación libre.
+- El conjunto de test es in-distribution; el rendimiento fuera de las seis familias de tareas entrenadas no está caracterizado.
+- La licencia muse-spark-open es "other" y debe revisarse antes de uso comercial; no se detallan sus restricciones en la información disponible.
+- El pipeline `decision` requiere transformers 5.26 o superior; cargar el modelo con `pipeline("decision", model=...)` sin pasar el modelo construye un cabezal sin entrenar.
+- Riesgo de alucinación no aplica en el sentido habitual (no hay texto generado), pero las probabilidades pueden ser poco fiables en estados malformados o en tipos de pregunta no vistos.
+- Sesgos conocidos: no documentados en la información proporcionada; los datasets de origen (civil_comments, measuring-hate-speech, Aegis) pueden introducir sesgos propios.
+- El límite de 255 opciones por pregunta y el etiquetado A-Z, AA-ZZ restringen la granularidad de las decisiones.
+- La versión GGUF es mantenida por un tercero (rob-x-ai) y no está verificada por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kroonen-ai/kai-decider-31b-gemma4
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Variante GGUF: https://huggingface.co/kroonen-ai/kai-decider-31b-gemma4-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/kroonen-ai/kai-decider-data
-- Licencia: https://huggingface.co/kroonen-ai/kai-decider-31b-gemma4/blob/main/LICENSE-MUSE-SPARK-OPEN.md
+- Versión GGUF de terceros: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-GGUF
+- Licencia muse-spark-open: https://huggingface.co/kroonen-ai/kai-decider-31b-gemma4/blob/main/LICENSE-MUSE-SPARK-OPEN.md
 - Repositorio Halo: https://github.com/whitecircle/halo
-- Benchmark Typed Decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions

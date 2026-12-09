@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ4e-mtp-tuned es un ajuste fino muy específico del modelo mlx-community/Qwen4-35B-A3B-oQ4e-mtp, publicado por el usuario wolfiesch. No se trata de un modelo nuevo ni de un reentrenamiento del tronco: únicamente se ha sustituido la cabeza de predicción multi-token (MTP, multi-token prediction) por otra afinada sobre las propias salidas del modelo en sesiones de agente de código en terminal. El resto de pesos, tokenizer y configuración son idénticos byte a byte al repositorio de origen.
+Qwen4-35B-A3B-oQ4e-mtp-tuned es un ajuste fino parcial del modelo mlx-community/Qwen4-35B-A3B-oQ4e-mtp, una variante cuantizada a 4 bits del modelo Qwen4 de arquitectura MoE (mezcla de expertos) publicado por el equipo Qwen de Alibaba. El autor del ajuste, wolfiesch, ha reentrenado exclusivamente la cabeza de prediccion multi-token (MTP, multi-token prediction) utilizada para decodificacion especulativa, manteniendo el tronco del modelo congelado. El objetivo no es mejorar la calidad del texto generado, sino aumentar la tasa de aceptacion de los tokens propuestos por la cabeza borrador y, con ello, acelerar la decodificacion en entornos de agente de codificacion.
 
-El modelo pertenece a la familia Qwen4 en variante MoE (mezcla de expertos) con 35B de parámetros nominales y 3B activos por token, según indica el nombre. La arquitectura subyacente es qwen4_moe y el pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de entrada imagen y texto. Los pesos están cuantizados a 4 bits en formato oQ4e (variante de cuantización optimizada para MLX), lo que explica que el repositorio ocupe 35,2 GB pese a los 56.823.261.843 parámetros reales contabilizados en los safetensors.
+El modelo conserva la arquitectura MoE del original, con 35 000 millones de parametros nominales y aproximadamente 3 000 millones activos por token (de ahi la denominacion A3B), y se distribuye en formato MLX para su ejecucion en hardware Apple Silicon. El repositorio ocupa 35,2 GB e incluye pesos en safetensors de 4 bits. La relevancia de esta ficha radica en que ilustra una tecnica poco habitual: el ajuste de una cabeza especulativa sobre las propias salidas del modelo en sesiones reales de agente, sin tocar el tronco, lo que permite acelerar la inferencia sin alterar la distribucion de salida.
 
-La relevancia de esta ficha es acotada pero técnica: demuestra cómo una cabeza MTP puede afinarse de forma aislada para mejorar la aceptación de borradores en decodificación especulativa dentro de flujos de agente de código. Sobre llama.cpp el autor reporta entre un 19 % y un 27 % más de velocidad de decodificación; sobre oMLX la mejora en tokens por ciclo de verificación es de en torno al 20 %, aunque sin traducción medible en velocidad de decodificación. Es, por tanto, un artefacto de optimización de inferencia, no un modelo de propósito general.
+El caso de uso declarado es la codificacion agentica en terminal, con integracion en oMLX 0.8.5 o superior y en llama.cpp mediante el GGUF equivalente. La licencia es Apache 2.0, heredada del modelo fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4_moe (transformer con mezcla de expertos) |
-| Parametros totales | 56.823.261.843 (contabilizados en safetensors) |
-| Parametros activos | 3B (según nomenclatura A3B; no verificado en la información) |
+| Arquitectura | Transformer MoE con cabeza de prediccion multi-token (MTP) para decodificacion especulativa |
+| Parametros totales | 56 823 261 843 (segun safetensors); denominacion comercial 35B |
+| Parametros activos | Aproximadamente 3B (denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, esquema oQ4e (cabeza MTP reexportada con redondeo round-to-nearest) |
+| Tipos de cuantizacion | 4 bits (oQ4e, cuantizacion refinada con imatrix en el modelo base); cabeza MTP reexportada con redondeo round-to-nearest |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería mlx); GGUF disponible en repositorio separado |
+| Formato de pesos | safetensors (MLX); GGUF disponible en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El tronco es un transformer MoE de la familia Qwen4 con aproximadamente 56,8 mil millones de parámetros totales y 3 mil millones activos por token según la nomenclatura del nombre. La innovación sobre la que actúa este repositorio es la cabeza MTP (multi-token prediction), que actúa como borrador en un esquema de decodificación especulativa: propone varios tokens y el tronco los verifica, de modo que la salida final es idéntica a la del modelo sin MTP y solo cambia la velocidad en función de la tasa de aceptación del borrador.
+El modelo es un transformer de mezcla de expertos con 56 800 millones de parametros totales y unos 3000 millones activos por token. Incorpora una cabeza MTP que propone varios tokens candidatos por paso de decodificacion; el tronco verifica cada token propuesto, de modo que la salida final es identica a la del modelo sin la cabeza ajustada. La unica modificacion respecto al modelo base afecta a las tres particiones de pesos que contienen tensores `mtp.*`; el resto de particiones, el tokenizer y la configuracion son identicos byte a byte al repositorio de origen.
 
-El ajuste fino se realizó únicamente sobre la cabeza MTP, con el tronco congelado. Se usaron 207 secuencias de entrenamiento compuestas por tokens generados por el propio modelo en sesiones de agente de código en terminal. Antes de tokenizar se reescribieron identificadores privados (rutas de inicio, nombres de usuario, hosts, correos y rutas fuera del repositorio de trabajo), y un escaneo de todas las secuencias decodificadas no encontró marcadores residuales. El método incluye un término KL hacia la cabeza original para evitar desviaciones excesivas, con 6 épocas sobre una GPU H200 y selección del mejor checkpoint por tokens por ronda en validación. La exportación reencuantiza la cabeza en bf16 con redondeo round-to-nearest al layout del tensor original, mientras que la cabeza de origen usaba redondeo oQ4e refinado con imatrix. Solo cambiaron las tres shards que contienen tensores mtp.*.
+El entrenamiento de la cabeza se realizo sobre 207 secuencias de tokens generados por el propio modelo en sesiones de agente de codificacion en terminal. Antes de tokenizar se reescribieron identificadores privados (rutas de inicio, nombres de usuario, hosts, correos y rutas fuera del repositorio de trabajo), y un escaneo de todas las secuencias decodificadas no encontro marcadores residuales. Solo se entrena la cabeza MTP, contra estados ocultos del tronco congelado, con un termino KL hacia la cabeza original; 6 epocas en una GPU H200 y seleccion del mejor checkpoint por tokens por ciclo de verificacion en validacion. La exportacion re-cuantiza la cabeza en bf16 con redondeo round-to-nearest al diseno de tensores del modelo base, que usaba redondeo oQ4e refinado con imatrix.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del tronco Qwen4-35B-A3B; el ajuste no altera la calidad de salida, solo la velocidad de borrador.
-- Procesamiento image-text-to-text según el pipeline declarado, con entrada multimodal de imagen y texto.
-- Decodificación especulativa con cabeza MTP afinada para flujos de agente de código en terminal.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información, pero coherente con el uso como agente de código.
-- Razonamiento multi-paso en tareas de agente (el autor evalúa con tareas de repositorio ejecutadas de extremo a extremo).
-- Capacidades multilingües: no disponibles en la información.
-- Modo thinking: no disponible en la información.
-- Requiere Trust Remote Code: el tokenizer y el renderizado de chat ejecutan código Python incluido en el repositorio.
+- Generacion de texto y razonamiento general, heredadas del tronco Qwen4-35B-A3B.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), por lo que admite entradas multimodales.
+- Codificacion agentica en terminal: el ajuste se entreno sobre sesiones reales de agente de codificacion.
+- Decodificacion especulativa mediante cabeza MTP, con verificacion por parte del tronco.
+- Compatibilidad con oMLX 0.8.5 o superior con `mtp_enabled` y `trust_remote_code` activados.
+- Soporte de tool calling y razonamiento multi-paso: no confirmado en la informacion disponible, aunque el caso de uso agentico lo sugiere.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Servicio de agente de código en terminal: el modelo está pensado para ejecutarse con oMLX 0.8.5 o superior con MTP activado, gestionando sesiones de edición sobre repositorios pequeños con verificación token a token por parte del tronco.
-- Aceleración de inferencia en Apple Silicon: sobre un M5 Pro con 64 GB el autor mide 60,5 tok/s de decodificación con la cabeza afinada frente a 60,3 con la original; útil cuando se busca reducir latencia en portátiles sin GPU dedicada.
-- Despliegue en llama.cpp con GGUF: el mismo autor publica un GGUF de la cabeza afinada que decodifica entre un 19 % y un 27 % más rápido, adecuado para entornos de inferencia en CPU o Metal.
-- Investigación sobre decodificación especulativa: sirve como caso de estudio reproducible de cómo afinar una cabeza MTP aislada con datos del propio modelo y un término KL de anclaje.
-- Evaluación de pipelines de agente: el autor incluye un eval de 20 tareas de repositorio por 3 rondas, reutilizable para medir aceptación de borradores (step-2 y step-3) en flujos reales.
-- Prototipado multimodal local: al heredar el pipeline image-text-to-text del tronco, puede emplearse para tareas que combinen capturas o diagramas con instrucciones de código, siempre que el entorno MLX lo soporte.
+- Agente de codificacion en terminal: el modelo se sirve con oMLX y ejecuta tareas sobre repositorios pequenos, alternando pasos de edicion y verificacion; la cabeza MTP ajustada eleva los tokens por ciclo de verificacion de 2,20 a 2,61 en la evaluacion del autor.
+- Aceleracion de inferencia en Apple Silicon: con un Mac equipado con M5 Pro y 64 GB, el modelo decodifica entre 45 y 60 tokens por segundo segun la carga, lo que lo hace viable para sesiones interactivas de desarrollo.
+- Asistente de refactorizacion local: al ejecutarse en MLX sobre hardware Apple, permite procesar codigo propietario sin enviarlo a servicios externos.
+- Generacion de parches en pipelines de CI: el modelo puede integrarse como paso de agente que propone cambios y los valida contra el arbol del repositorio.
+- Prototipado de agentes con decodificacion especulativa: sirve como banco de pruebas para medir la tasa de aceptacion de borradores MTP en cargas reales, con metricas de tokens por ciclo y aceptacion por paso.
+- Evaluacion comparativa de cabezas especulativas: el autor alterna cabezas por ronda con servidor nuevo, lo que permite reproducir el protocolo para comparar variantes.
+- Despliegue en llama.cpp: mediante el GGUF equivalente, el mismo modelo puede servirse en entornos no Apple con una mejora de velocidad declarada del 19 % al 27 %.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor con oMLX 0.8.5 sobre Apple M5 Pro con 64 GB:
+Resultados publicados por el autor en oMLX 0.8.5 sobre Apple M5 Pro con 64 GB:
 
-| Medición | Cabeza original | Cabeza afinada |
+| Medicion | Cabeza original | Cabeza ajustada |
 |---|---|---|
-| Turnos de agente en held-out (30), tokens por ciclo de verificación | 2,07 | 2,51 |
-| Turnos de agente en held-out (30), tok/s de decodificación | 60,3 | 60,5 |
-| Eval de agente de código en vivo, 20 tareas x 3 rondas, tareas superadas | 58/60 | 56/60 |
-| Eval en vivo, tokens por ciclo de verificación | 2,20 | 2,61 |
-| Eval en vivo, aceptación de borrador step-2 / step-3 | 0,53 / 0,27 | 0,77 / 0,71 |
-| Eval en vivo, tok/s de decodificación (media de 3 rondas) | 45,2 | 46,2 |
+| Turnos de agente en validacion (30), tokens por ciclo de verificacion | 2,07 | 2,51 |
+| Turnos de agente en validacion (30), tok/s de decodificacion | 60,3 | 60,5 |
+| Evaluacion de agente en vivo, 20 tareas x 3 rondas, tareas superadas | 58/60 | 56/60 |
+| Evaluacion en vivo, tokens por ciclo de verificacion | 2,20 | 2,61 |
+| Evaluacion en vivo, aceptacion de borrador paso 2 / paso 3 | 0,53 / 0,27 | 0,77 / 0,71 |
+| Evaluacion en vivo, tok/s de decodificacion (media de 3 rondas) | 45,2 | 46,2 |
 
-El autor señala que la cabeza afinada logra en torno a un 20 % más de tokens por ciclo de verificación, pero que en oMLX esto aún no se traduce en una mejora medible de velocidad de decodificación; en llama.cpp la misma cabeza decodifica entre un 19 % y un 27 % más rápido. La diferencia de dos tareas sobre 60 en el eval en vivo queda dentro de la variabilidad entre rondas del agente. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La cabeza ajustada logra aproximadamente un 20 % mas de tokens por ciclo de verificacion. En oMLX esto no se ha traducido aun en una mejora medible de velocidad de decodificacion; en llama.cpp la misma cabeza decodifica entre un 19 % y un 27 % mas rapido. La diferencia de dos tareas superadas sobre 60 esta dentro de la variabilidad entre rondas del agente. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 35,2 GB en cuantización 4 bits oQ4e; se requiere memoria unificada o VRAM suficiente para cargar esos pesos más el overhead de contexto y del servidor.
-- GPU recomendadas: el autor valida sobre Apple M5 Pro con 64 GB de memoria unificada; el entrenamiento de la cabeza se hizo sobre una NVIDIA H200.
-- Cabe en GPU de consumo: sí, en configuraciones con al menos 48 GB de memoria (por ejemplo, RTX 4090 de 24 GB no es suficiente para los 35,2 GB de pesos sin offloading; se necesitan GPUs de 48 GB o más, o memoria unificada de Apple de 64 GB).
-- Opciones de despliegue: oMLX 0.8.5 o superior con `"mtp_enabled": true` y `"trust_remote_code": true`; llama.cpp mediante el GGUF del mismo autor; vLLM, TGI y Ollama no están confirmados en la información.
-- Latencia y throughput: 60,5 tok/s de decodificación en held-out y 45,2 a 46,2 tok/s en eval en vivo sobre M5 Pro con 64 GB; la variabilidad entre rondas idénticas alcanza el 45 % (37 a 54 tok/s) en un portátil en uso normal.
+- VRAM/ memoria unificada estimada: el repositorio pesa 35,2 GB en 4 bits; se recomienda al menos 48 GB de memoria unificada, y el autor valida con 64 GB.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (M5 Pro con 64 GB en la evaluacion); para el entrenamiento de la cabeza se uso una H200.
+- Cabe en GPU de consumo: en el ecosistema Apple, si el equipo dispone de memoria unificada suficiente; no hay datos para GPU NVIDIA de consumo.
+- Opciones de despliegue: oMLX 0.8.5 o superior con MTP activado y Trust Remote Code habilitado; llama.cpp mediante el GGUF equivalente.
+- Latencia y throughput: 45,2 a 60,5 tok/s de decodificacion en las mediciones del autor; la velocidad entre rondas identicas vario hasta un 45 % (37 a 54 tok/s), por lo que la metrica estable es tokens por ciclo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| wolfiesch/Qwen4-35B-A3B-oQ4e-mtp-tuned | 56,8B totales, 3B activos | no disponible | Apache 2.0 | Hugging Face, MLX y GGUF | Cabeza MTP afinada para agente de código |
-| mlx-community/Qwen4-35B-A3B-oQ4e-mtp | 56,8B totales, 3B activos | no disponible | Apache 2.0 | Hugging Face, MLX | Modelo base sin ajuste de cabeza MTP |
-| Qwen4-35B-A3B (variante original) | 35B nominales, 3B activos | no disponible | Apache 2.0 | Hugging Face | Tronco de referencia de la familia |
+| wolfiesch/Qwen4-35B-A3B-oQ4e-mtp-tuned | 56,8B totales, ~3B activos | no disponible | Apache 2.0 | MLX safetensors y GGUF | Cabeza MTP ajustada para agentes de codigo |
+| mlx-community/Qwen4-35B-A3B-oQ4e-mtp | 56,8B totales, ~3B activos | no disponible | Apache 2.0 | MLX safetensors | Modelo base sin ajuste de cabeza |
+| wolfiesch/Qwen4-35B-A3B-omp-v3-mtp-GGUF | no disponible | no disponible | Apache 2.0 | GGUF | Cabeza MTP emparejada con el LoRA omp-v3 |
 
-No se dispone de datos de benchmarks comparativos con otras familias (Llama, Mistral, DeepSeek) en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste solo modifica la cabeza MTP; cualquier limitación del tronco Qwen4-35B-A3B (sesgos, alucinaciones, cobertura idiomática) se hereda sin cambios.
-- El entrenamiento se hizo con solo 207 secuencias de sesiones de agente de código en terminal, un dominio muy estrecho; la mejora de aceptación puede no generalizar a otros tipos de prompt.
-- La ganancia de velocidad no es uniforme: en oMLX no se ha medido mejora de decodificación, y en llama.cpp se reporta entre un 19 % y un 27 %.
-- Requiere Trust Remote Code, lo que implica ejecutar código Python del repositorio al cargar el modelo; conviene auditar el tokenizer y el renderizado de chat antes de usarlo en producción.
-- El eval en vivo muestra dos tareas menos superadas con la cabeza afinada (56/60 frente a 58/60), aunque el autor lo atribuye a la variabilidad entre rondas.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo fuente y debe verificarse en el repositorio original.
-- No se dispone de información sobre longitud de contexto, idiomas soportados ni sesgos específicos del ajuste.
+- El ajuste solo modifica la cabeza MTP; no mejora la calidad del texto ni el razonamiento del tronco.
+- En oMLX no se ha observado una mejora medible de velocidad de decodificacion con la cabeza ajustada, pese al aumento de tokens por ciclo.
+- La evaluacion en vivo muestra dos tareas superadas menos (56/60 frente a 58/60), aunque dentro de la variabilidad del agente.
+- Requiere Trust Remote Code: el tokenizer y el renderizado de chat ejecutan codigo Python incluido en el repositorio, lo que implica un riesgo de seguridad en entornos no confiables.
+- La cabeza ajustada esta pensada para el modelo base sin adaptar; si se usa el LoRA omp-v3 debe emplearse la cabeza MTP emparejada del repositorio correspondiente.
+- El entrenamiento se realizo sobre solo 207 secuencias, lo que limita la generalizacion a dominios distintos de la codificacion en terminal.
+- Sesgos conocidos, riesgo de alucinacion e idiomas soportados: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribucion y aviso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-oQ4e-mtp-tuned
 - Modelo base: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+- Cabeza MTP emparejada con omp-v3 LoRA: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-omp-v3-mtp-GGUF
 - GGUF de la misma cabeza: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-mtp-tuned-GGUF
-- Repositorio de código, datos y writeup: https://github.com/wolfiesch/omp-lora
+- Codigo, pipeline de datos y analisis: https://github.com/wolfiesch/omp-lora
 - Servidor oMLX: https://github.com/jundot/omlx

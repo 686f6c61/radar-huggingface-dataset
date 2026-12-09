@@ -2,101 +2,79 @@
 
 ## Resumen
 
-Kestrel-B/16 es un backbone de visión basado en un Vision Transformer (ViT-B/16) de 86 millones de parámetros, desarrollado por el usuario TUaxhuiax y publicado en Hugging Face bajo licencia Apache 2.0. El modelo se presenta como un backbone preentrenado de forma autosupervisada sobre 1.280 millones de pares imagen-texto y posteriormente ajustado para clasificación general de imágenes, con un protocolo de evaluación congelado y auditoría por categoría de los recuentos que respaldan cada métrica reportada.
+Halcyon-9B es un modelo de generacion de texto publicado en Hugging Face bajo el identificador `TUaxhuiax/filesystem_terminal_huggingface_902_kestrel_b16_k7m2q9` por el usuario TUaxhuiax. El nombre comercial que aparece en la model card es Halcyon-9B, lo que sugiere un tamano de aproximadamente 9.000 millones de parametros, aunque el autor no confirma explicitamente esa cifra en la documentacion disponible. El repositorio se distribuye con licencia Apache 2.0 y esta etiquetado para la libreria transformers con el pipeline de text-generation.
 
-El modelo sigue la estela de los backbones visuales tipo CLIP/ViT: 12 capas de transformer, dimensión oculta de 768 y entrada de 224 x 224 píxeles con recorte central único en evaluación. Está pensado para extracción de características visuales y clasificación de imágenes de propósito general, y declara explícitamente que no debe usarse para reconocimiento facial, imagen médica ni decisiones críticas para la seguridad sin revisión humana.
+La model card es extremadamente escasa: se limita a indicar que esta pendiente de finalizacion y que la tabla de benchmarks se publicara cuando la ejecucion de evaluacion congelada sea aprobada para su publicacion. No se detallan arquitectura, datos de entrenamiento, longitud de contexto ni composicion del corpus. El unico idioma declarado en los metadatos es el ingles.
 
-La relevancia de esta publicación es limitada y conviene señalarlo con claridad: el repositorio tiene 0 descargas y 0 likes, el autor no aporta resultados numéricos propios (la tabla de benchmarks contiene marcadores `{{SCORE}}` sin rellenar) y la model card incluye plantillas sin resolver. Es, por tanto, un artefacto de publicación más que un modelo validado por la comunidad.
+Por su estado de publicacion (9 descargas, 0 likes, creado en noviembre de 2026 y actualizado cuatro dias despues) y por la ausencia de documentacion tecnica, debe tratarse como un modelo experimental o en fase de borrador, no como un artefacto listo para produccion. Cualquier evaluacion seria requiere descargar los pesos y ejecutar pruebas propias, ya que no existen resultados publicados que permitan compararlo con alternativas consolidadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/16), 12 capas, dimensión oculta 768 |
-| Parámetros totales | 86 millones |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 224 x 224 píxeles) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (etiqueta `en` en el repositorio) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (compatible con `transformers` 4.46); no se especifican safetensors ni GGUF |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (el nombre sugiere ~9B, sin confirmar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (repositorio etiquetado como transformers; probable safetensors, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Vision Transformer estándar de tipo base: 12 capas de transformer con dimensión oculta de 768 y 86 millones de parámetros, con parches de 16 x 16 píxeles sobre entradas de 224 x 224. El preentrenamiento es autosupervisado sobre 1.280 millones de pares imagen-texto, con tamaño de lote de 4096 y programación de learning rate coseno con weight decay de 0,05. El ajuste fino se realizó durante 120 épocas sobre la unión de los conjuntos de entrenamiento de las quince tareas de evaluación citadas en la model card.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con capas de estado o cualquier otra variante. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-El marco de trabajo declarado es PyTorch 2.4 con transformers 4.46. Durante el entrenamiento se aplican recortes aleatorios redimensionados y volteos horizontales; en evaluación se usa un único recorte central. No se documentan técnicas adicionales como decodificación especulativa, atención lineal ni mecanismos de razonamiento; tampoco se detalla la composición exacta del corpus de pares imagen-texto ni si hubo etapas de alineación posteriores.
+El unico dato estructural inferible es el sufijo "9B" del nombre, que en la convencion habitual de nombres de modelos indica el orden de magnitud de los parametros totales. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no debe asumirse.
 
 ## Capacidades
 
-- Clasificación de imágenes de propósito general mediante `AutoModelForImageClassification`.
-- Extracción de características visuales para tareas posteriores (transferencia a clasificadores lineales, recuperación, etc.).
-- Clasificación de grano fino en dominios como flores, coches, aeronaves, comida, escenas y texturas, según las categorías de evaluación declaradas.
-- Robustez frente a cambios de dominio (ImageNet-R, ImageNet-A, ImageNet-Sketch, ObjectNet), aunque con degradación reconocida por el autor.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente visual.
-- No dispone de modo de pensamiento, audio ni generación de texto.
-- Capacidad multilingüe no aplicable; la etiqueta de idioma del repositorio es únicamente inglés.
+- Generacion de texto: el pipeline declarado es text-generation, por lo que la capacidad minima esperada es la generacion autoregresiva de texto en ingles.
+- Razonamiento, codigo, matematicas y vision: no disponible; no hay documentacion que confirme ni descarte estas capacidades.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del repositorio.
+- Capacidades especiales (modo thinking, audio, vision): no disponible.
 
 ## Casos de uso
 
-- Moderación de contenido visual en pipelines de ingestión: el modelo puede clasificar imágenes entrantes en categorías predefinidas y actuar como primer filtro antes de la revisión humana, aprovechando su bajo coste computacional (86 M de parámetros).
-- Etiquetado automático de catálogos de producto: clasificación de grano fino (coches, comida, flores) para enriquecer metadatos de inventario, con la salvedad de que las métricas reales del checkpoint no están publicadas.
-- Extracción de embeddings para búsqueda visual: usar la salida del encoder como vector de características e indexarlo en un motor de similitud (FAISS, Milvus) para recuperación de imágenes similares.
-- Clasificación de escenas y texturas en aplicaciones de teledetección o inspección industrial, siempre que el dominio esté cubierto por las categorías evaluadas (SUN397, DTD).
-- Preentrenamiento de clasificadores ligeros: congelar el backbone y entrenar una cabeza lineal sobre un dataset propio pequeño, práctica habitual con ViT-B/16.
-- Evaluación comparativa interna de backbones: servir como referencia base en experimentos de ablación frente a ResNet-50 o ViT-B/16 supervisado, dado que la model card reproduce las cifras de las publicaciones originales de esos baselines.
+Dado que no existe documentacion tecnica ni benchmarks publicados, los casos de uso deben plantearse como escenarios de evaluacion controlada, no como despliegues en produccion.
+
+- Evaluacion comparativa interna: descargar los pesos y ejecutar un conjunto propio de prompts en ingles para medir calidad de generacion frente a modelos consolidados de tamano similar antes de considerar su adopcion.
+- Prototipado de pipelines de generacion de texto: usar el modelo como sustituto intercambiable en un pipeline de transformers ya existente, aprovechando que el repositorio declara compatibilidad con esa libreria.
+- Pruebas de integracion con infraestructura de inferencia: validar el despliegue en servidores compatibles con transformers (por ejemplo, servidores de inferencia propios) para comprobar el formato real de los pesos y los requisitos de memoria.
+- Investigacion sobre modelos poco documentados: analizar el comportamiento de un checkpoint sin model card completa para estudiar practicas de publicacion y reproducibilidad en Hugging Face.
+- Generacion de texto en ingles en entornos de baja criticidad: tareas de redaccion asistida o generacion de borradores donde los errores no tengan consecuencias graves y se pueda revisar la salida manualmente.
+- Fines educativos: usar el repositorio como ejemplo de publicacion incompleta de un modelo y de los riesgos de adoptar artefactos sin evaluacion publicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye una tabla con las cifras de ResNet-50, ViT-B/16 supervisado y CLIP ViT-L/14 zero-shot como referencia, pero la columna correspondiente a Kestrel-B/16 contiene marcadores de plantilla (`{{SCORE}}`) sin rellenar, por lo que no existe ningún valor propio verificable del modelo.
-
-| Categoría de evaluación | ResNet-50 | ViT-B/16 | CLIP ViT-L/14 (zero-shot) | Kestrel-B/16 |
-|:---|:---:|:---:|:---:|:---:|
-| ImageNet-1K | 0,761 | 0,812 | 0,858 | no disponible |
-| ImageNet-V2 | 0,702 | 0,746 | 0,795 | no disponible |
-| CIFAR-100 | 0,731 | 0,771 | 0,802 | no disponible |
-| Oxford-Flowers-102 | 0,842 | 0,901 | 0,938 | no disponible |
-| Stanford-Cars | 0,812 | 0,874 | 0,902 | no disponible |
-| ImageNet-A | 0,318 | 0,386 | 0,452 | no disponible |
-| ObjectNet | 0,545 | 0,591 | 0,652 | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que la tabla de benchmarks se completara cuando la ejecucion de evaluacion congelada sea aprobada para su publicacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,35 GB solo para pesos (86 M de parámetros); con activaciones y lote pequeño, por debajo de 2 GB.
-- En FP16/BF16: alrededor de 0,17 GB de pesos; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 4060, T4, L4). Para entrenamiento de ajuste fino completo se recomienda A100 o H100; para ajuste de cabeza lineal basta una RTX 4090.
-- Cabe en GPU consumer: sí, en todas las tarjetas modernas, incluidas las integradas con soporte CUDA.
-- Opciones de despliegue: `transformers` con PyTorch (ruta oficial documentada), exportación a ONNX Runtime o TensorRT para producción, y TorchScript. No se documenta soporte de vLLM, llama.cpp ni Ollama, que no aplican a un modelo de visión de este tipo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa para un modelo denso de ~9B parametros, la inferencia en fp16 requeriria aproximadamente 18 GB de VRAM solo para los pesos, mas memoria para el contexto y el estado de activaciones; en cuantizacion de 8 bits rondaria los 9-10 GB y en 4 bits los 5-6 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
+- GPU recomendadas: no disponible. Para un modelo de ese orden de magnitud serian razonables una A100 40 GB, una H100 80 GB o una RTX 4090 24 GB en fp16, pero no hay datos del autor que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano real y de la disponibilidad de cuantizaciones, que no se documentan.
+- Opciones de despliegue: el repositorio declara la libreria transformers, por lo que el despliegue via transformers es la opcion mas directa. No hay confirmacion de soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Preentrenamiento | Licencia | Resultados publicados |
-|:---|:---:|:---:|:---|:---|:---|
-| Kestrel-B/16 | 86 M | 224 x 224 | 1,28 B pares imagen-texto (autosupervisado) | Apache 2.0 | no disponibles |
-| ViT-B/16 (supervisado) | 86 M | 224 x 224 | ImageNet-1K supervisado | Apache 2.0 (según publicación original) | 0,812 en ImageNet-1K |
-| CLIP ViT-L/14 | ~428 M | 224 x 224 | 400 M pares imagen-texto | MIT (según publicación original) | 0,858 zero-shot en ImageNet-1K |
-| ResNet-50 | 25 M | 224 x 224 | ImageNet-1K supervisado | Apache 2.0 | 0,761 en ImageNet-1K |
-
-La comparación directa con CLIP ViT-L/14 no es equitativa en tamaño (86 M frente a ~428 M de parámetros), pero sí en filosofía de preentrenamiento imagen-texto. Frente a ViT-B/16 supervisado, Kestrel-B/16 comparte arquitectura exacta, de modo que la única diferencia medible sería el preentrenamiento, cuyos efectos no están cuantificados en la información disponible.
+No disponible. No se conocen modelos comparables porque no hay datos publicados de parametros, contexto ni rendimiento de este modelo que permitan establecer una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de métricas propias publicadas: la tabla de benchmarks contiene marcadores sin rellenar, por lo que no es posible verificar ninguna afirmación de rendimiento.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validación por parte de la comunidad.
-- Model card con plantillas sin resolver (`{{SCORE}}`, `{{file_name}}`, `{{today}}`), lo que sugiere un proceso de publicación automatizado o incompleto.
-- Degradación reconocida en imágenes con corrupción severa o sintéticas; las filas de cambio de dominio de la model card son la referencia de riesgo para despliegue.
-- Sesgos no documentados: no se detalla la composición del corpus de 1.280 millones de pares imagen-texto, por lo que no es posible evaluar sesgos demográficos, geográficos o culturales.
-- Riesgo de clasificación errónea fuera de las quince categorías de evaluación; el modelo no está diseñado para uso abierto en dominios no cubiertos.
-- Uso prohibido explícito para reconocimiento facial, imagen médica y decisiones críticas para la seguridad sin revisión humana.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el autor no ofrece garantías ni soporte.
-- Idioma: la etiqueta del repositorio es únicamente inglés, aunque en un modelo de visión el idioma afecta principalmente a las etiquetas y no a la extracción de características.
+- Documentacion practicamente inexistente: la model card esta pendiente de finalizacion y no incluye arquitectura, datos de entrenamiento ni evaluacion.
+- Ausencia de benchmarks: no hay ninguna cifra de rendimiento publicada, por lo que no puede validarse su calidad frente a alternativas.
+- Riesgo de alucinacion: desconocido y no mitigado por ninguna documentacion de seguridad o alineamiento.
+- Sesgos conocidos: no documentados; al no conocerse la composicion del dataset, no puede evaluarse el sesgo.
+- Limitacion idiomatica: los metadatos solo declaran ingles, por lo que el rendimiento en castellano u otros idiomas es incierto y probablemente deficiente.
+- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
+- Reputacion del repositorio: 9 descargas y 0 likes, sin historial de mantenimiento; el identificador del repositorio contiene cadenas genericas que sugieren un artefacto de prueba o automatizado.
+- No apto para produccion: sin evaluacion publicada ni especificaciones tecnicas, su uso en entornos reales conlleva un riesgo elevado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TUaxhuiax/filesystem_terminal_huggingface_902_kestrel_b16_k7m2q9
-- Repositorio relacionado del mismo autor (referencia cruzada en la búsqueda): https://huggingface.co/TUaxhuiax/filesystem_terminal_huggingface_7597-release-c7d2e91a
-- Notas de release relacionadas del mismo autor: https://huggingface.co/TUaxhuiax/filesystem_terminal_huggingface_2587-7c3a91-vela-edge-13b-notes
-- Paper de referencia de la arquitectura ViT: no disponible en la información proporcionada
-- Paper de referencia de CLIP: no disponible en la información proporcionada
-- Demo o espacio asociado: no disponible
+- Hugging Face: https://huggingface.co/TUaxhuiax/filesystem_terminal_huggingface_902_kestrel_b16_k7m2q9
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

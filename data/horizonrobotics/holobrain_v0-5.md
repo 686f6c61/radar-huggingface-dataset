@@ -2,51 +2,50 @@
 
 ## Resumen
 
-HoloBrain-0.5 Continuous es un modelo vision-lenguaje-accion (VLA) desarrollado por Horizon Robotics para manipulacion robotica multi-embodiment. Se construye sobre el modelo de lenguaje y vision Qwen3.5-2B, al que anade una cabeza de accion basada en un decodificador de difusion que genera trayectorias continuas de control a partir de observaciones visuales e instrucciones en lenguaje natural. El repositorio publica exclusivamente los pesos de la politica continua, junto con las configuraciones de procesamiento e inferencia para los simuladores LIBERO y RoboTwin 2.0.
+HoloBrain-0.5 Continuous es un modelo vision-lenguaje-accion (VLA) desarrollado por Horizon Robotics para manipulación robótica entre distintos embodimentos. Se construye sobre el modelo de lenguaje multimodal Qwen3.5-2B como columna vertebral y añade un decodificador de acciones basado en difusión que genera trayectorias continuas de control, incorporando la geometría de la cámara y del robot como parte de la entrada. El resultado es una política que, dada una observación visual y una instrucción en lenguaje natural, produce comandos motores continuos para brazos manipuladores.
 
-El modelo resuelve el problema de traducir instrucciones y observaciones multimodales en acciones motoras de baja latencia para brazos roboticos, con soporte para distintas morfologias (Aloha, UR5-Wsg) mediante procesadores especificos y descripciones URDF. Con 1.136.325.225 parametros en el checkpoint publicado (el backbone base Qwen3.5-2B se descarga por separado), el modelo esta pensado para evaluacion en simulacion y despliegue en pipelines de investigacion en robotica.
+El modelo resuelve el problema de transferir un mismo policy entre plataformas robóticas distintas (LIBERO, RoboTwin con Aloha y RoboTwin con UR5-Wsg) sin reentrenar desde cero, gracias a procesadores e inferencia específicos por embodimento. Con 1.136 millones de parámetros en los pesos publicados y un repo de 2,4 GB, es un modelo compacto que prioriza el despliegue en entornos de simulación y laboratorio antes que la escala masiva.
 
-Su relevancia actual reside en la adopcion de un decodificador de difusion para acciones continuas sobre un VLM compacto de 2B parametros, lo que reduce los requisitos de computo frente a VLA de mayor tamano y facilita la iteracion en laboratorios con GPUs de gama alta consumer. La licencia Apache 2.0 sobre los pesos de la politica favorece su reutilizacion, si bien el backbone Qwen3.5-2B se rige por su propia licencia.
+Es relevante ahora porque el ecosistema VLA está pasando de prototipos de investigación a políticas reutilizables con licencia permisiva (Apache 2.0) y código abierto, y porque separa explícitamente la política continua de la discreta, facilitando evaluaciones controladas en simuladores estándar como LIBERO y RoboTwin. La fecha de creación del repo (octubre de 2026) lo sitúa como una iteración temprana (v0.5) dentro de la línea HoloBrain.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje-accion (VLA) sobre backbone Qwen3.5-2B con decodificador de accion por difusion |
-| Parametros totales | 1.136.325.225 (checkpoint de politica publicado; el backbone Qwen3.5-2B se descarga aparte) |
+| Arquitectura | Vision-language-action (VLA) sobre Qwen3.5-2B con decodificador de acciones por difusión |
+| Parametros totales | 1.136.325.225 (pesos publicados en safetensors) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos de la politica); Qwen3.5-2B bajo su propia licencia |
+| Licencia | Apache 2.0 (pesos y codigo); Qwen3.5-2B bajo su propia licencia |
 | Formato de pesos | safetensors (model.safetensors) + model.config.json |
 
 ## Arquitectura y entrenamiento
 
-HoloBrain-0.5 combina un backbone vision-lenguaje Qwen3.5-2B con una cabeza de accion basada en un decodificador de difusion que produce acciones continuas. La politica incorpora geometria de robot y camara como entrada, lo que permite adaptar la generacion de trayectorias a la configuracion fisica del manipulador. El repositorio incluye procesadores e inferencia especificos para LIBERO, RoboTwin Aloha y RoboTwin UR5-Wsg, ademas de ficheros URDF que describen los robots referenciados por los procesadores de RoboTwin.
+HoloBrain-0.5 emplea una arquitectura híbrida: un backbone vision-lenguaje (Qwen3.5-2B, que aporta percepción visual y comprensión de instrucciones) acoplado a un decodificador de acciones de tipo difusión que emite acciones continuas. La política incorpora explícitamente la geometría del robot y de la cámara, lo que permite condicionar la generación de trayectorias a la cinemática y a la configuración sensorial de cada plataforma. El repo incluye descripciones URDF de los robots de RoboTwin, lo que confirma que el modelo consume información estructural del cuerpo robótico.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO. La model card indica que el codigo y los pesos usan nombres de clase del codigo original de entrenamiento y que el paquete publico de HoloBrain incluye soporte de migracion para esos nombres. El modelo base Qwen3.5-2B debe descargarse por separado y mantenerse junto con su configuracion, tokenizer, procesador de vision y pesos.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La model card indica que los pesos publicados son la política continua y que existe una política discreta publicada por separado, lo que sugiere un entrenamiento con dos cabezas o variantes de salida. La configuración publicada usa nombres de clase del código de entrenamiento original, y el paquete público de HoloBrain incluye soporte de migración para esos nombres.
 
 ## Capacidades
 
-- Generacion de acciones continuas de manipulacion robotica a partir de observaciones visuales e instrucciones en lenguaje natural.
-- Control multi-embodiment: soporte para Aloha y UR5-Wsg en RoboTwin 2.0, y para tareas de LIBERO.
-- Integracion de geometria de robot y camara en la politica, con descripciones URDF para los robots de RoboTwin.
-- Comprension vision-lenguaje heredada del backbone Qwen3.5-2B (percepcion de escena e interpretacion de instrucciones).
-- Decodificacion de acciones mediante difusion, orientada a trayectorias continuas y suaves.
-- Evaluacion en simulacion mediante scripts dedicados (libero_eval.py, robotwin_eval.py).
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agentico en la informacion disponible.
-- Capacidades multilingues: no disponible.
+- Generación de acciones continuas de manipulación robótica a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Percepción visual y comprensión de instrucciones heredadas del backbone Qwen3.5-2B.
+- Transferencia entre embodimentos: soporta LIBERO, RoboTwin con Aloha y RoboTwin con UR5-Wsg mediante procesadores e inferencia específicos.
+- Condicionamiento geométrico: integra la geometría de cámara y robot (URDF) en la política.
+- Decodificación de acciones por difusión para trayectorias continuas.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, agentes y multi-step reasoning: no disponibles en la información proporcionada (el modelo es una política robótica, no un asistente general).
 
 ## Casos de uso
 
-- Manipulacion robotica en simulacion con LIBERO: el modelo se evalua con `libero_eval.py` sobre suites como `libero_goal`, permitiendo medir la tasa de exito de la politica en tareas de objetivo antes de transferir a hardware real.
-- Benchmarking en RoboTwin 2.0 con Aloha: mediante `robotwin_eval.py` y el procesador `robotwin2_0_processor`, se compara el rendimiento de la politica en tareas de limpieza y ensamblaje simulado.
-- Evaluacion con morfologia UR5-Wsg: usando `robotwin2_0_ur5_wsg_processor` y los URDF correspondientes, se valida la adaptacion de la politica a un brazo industrial con pinza de dos dedos.
-- Investigacion en VLA: el modelo sirve como base para experimentar con decodificadores de difusion sobre backbones VLM compactos de 2B parametros, reduciendo coste computacional frente a alternativas mayores.
-- Desarrollo de pipelines de datos de robotica: la guia de HoloBrain documenta empaquetado de datos, entrenamiento, exportacion y evaluacion, lo que permite reentrenar o ajustar la politica con nuevos datasets.
-- Prototipado de politicas de imitacion en laboratorio: al requerir el backbone Qwen3.5-2B por separado, el equipo puede sustituir o actualizar el VLM sin rehacer la cabeza de accion, facilitando iteraciones rapidas.
-- Comparacion de politicas continuas frente a discretas: el autor publica una politica discreta separada (HoloBrain-v0.5-Discrete), lo que permite estudiar el impacto del tipo de decodificador en las mismas tareas.
+- Manipulación en simulación con LIBERO: evaluar la política en suites de tareas como `libero_goal` usando `libero_eval.py`, lo que permite comparar el rendimiento con otras políticas VLA en un benchmark estandarizado.
+- Manipulación bimanual con RoboTwin Aloha: desplegar el procesador `robotwin2_0_processor` para tareas de limpieza y ensamblaje en simulación con el embodimento Aloha.
+- Manipulación con brazo UR5 y pinza WSG: usar `robotwin2_0_ur5_wsg_processor` y los URDF incluidos para adaptar la política a una configuración industrial de brazo único.
+- Investigación en transferencia entre embodimentos: comparar el mismo policy en tres plataformas distintas para estudiar la generalización de representaciones VLA.
+- Generación de datos sintéticos de trayectorias: emplear la política como generador de demostraciones continuas en simulador para entrenar políticas downstream.
+- Prototipado de control visual en laboratorio: integrar el modelo en un pipeline de percepción-control donde la instrucción en lenguaje natural dirija tareas de pick-and-place.
+- Benchmarking de decodificadores por difusión: comparar la política continua con la política discreta publicada por separado para analizar el impacto del tipo de decodificador en la precisión de manipulación.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint de politica ocupa 2,4 GB en safetensors y requiere ademas el backbone Qwen3.5-2B (aproximadamente 4-5 GB en precision nativa, estimacion orientativa no confirmada por el autor).
-- GPU recomendadas: no especificadas por el autor; por el tamano del conjunto (politica + backbone 2B) es razonable esperar GPUs con al menos 16-24 GB de VRAM para inferencia en precision nativa, aunque este dato no esta confirmado.
-- Cabe en GPU consumer: probable en tarjetas con 16 GB o mas (RTX 4090, RTX 4080) si se aplica cuantizacion o se reduce precision, si bien no hay confirmacion oficial.
-- Opciones de despliegue: el repositorio esta orientado a evaluacion en simulacion mediante el paquete HoloBrain (`pip install -e '.[holobrain]'`) y scripts de LIBERO y RoboTwin. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 1.136 millones de parámetros en safetensors (2,4 GB de repo) se estima que los pesos en FP16 ocupan aproximadamente 2,3 GB, a lo que hay que sumar el backbone Qwen3.5-2B descargado por separado y los buffers de inferencia.
+- GPU recomendadas: no disponibles en la información proporcionada; el entorno requiere CUDA y PyTorch compatibles.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los pesos, aunque no se confirma en la documentación.
+- Opciones de despliegue: paquete `holobrain` instalable con `pip install -e '.[holobrain]'`; scripts `libero_eval.py` y `robotwin_eval.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de accion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HoloBrain-0.5 Continuous | 1.136 M (politica) + Qwen3.5-2B | no disponible | Continua (difusion) | Apache 2.0 (politica) | Hugging Face + GitHub |
-| HoloBrain-v0.5-Discrete | no disponible | no disponible | Discreta | no disponible | Hugging Face |
-| Qwen3.5-2B (backbone) | ~2B | no disponible | N/A (VLM) | propia de Qwen | Hugging Face |
+| HoloBrain-0.5 Continuous | 1.136 M | no disponible | VLA manipulacion | Apache 2.0 | Hugging Face + GitHub |
+| HoloBrain-v0.5-Discrete | no disponible | no disponible | VLA manipulacion (acciones discretas) | Apache 2.0 (segun repo) | Hugging Face |
+| Qwen3.5-2B (backbone) | ~2 B | no disponible | Vision-lenguaje general | licencia propia de Qwen | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. Otros VLA de referencia del sector (por ejemplo, OpenVLA o pi0) no aparecen mencionados en la documentacion consultada, por lo que no se incluyen comparaciones numericas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el backbone Qwen3.5-2B; es obligatorio descargarlo por separado y mantenerlo junto con su configuracion, tokenizer, procesador de vision y pesos, o la politica no cargara.
-- La model card advierte de que la configuracion publicada usa nombres de clase del codigo original de entrenamiento; se requiere el soporte de migracion del paquete HoloBrain.
-- Los pesos publicados corresponden solo a la politica continua; la politica discreta se distribuye en un repositorio aparte.
-- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto o idioma.
-- El uso previsto es la manipulacion robotica; no se describe su comportamiento fuera de simulacion ni garantias de transferencia a hardware real.
-- La licencia Apache 2.0 cubre el codigo y los pesos de la politica, pero el backbone Qwen3.5-2B se rige por su propia licencia, que debe consultarse para uso comercial.
-- El modelo tiene 0 descargas y 2 likes en el momento de la consulta, lo que sugiere una validacion comunitaria limitada.
-- Los simuladores (LIBERO, RoboTwin) y sus dependencias no forman parte del bundle del modelo y deben instalarse por separado.
+- El repositorio no incluye el directorio preentrenado de Qwen3.5-2B; es necesario descargarlo por separado y mantenerlo junto a los ficheros de política.
+- La model card advierte que la configuración publicada usa nombres de clase del código de entrenamiento original, lo que puede requerir la capa de migración del paquete público.
+- No se especifican idiomas soportados, contexto, cuantizaciones ni datos de sesgo o alucinación; la evaluación rigurosa queda pendiente.
+- El modelo está orientado a simulación (LIBERO, RoboTwin); no hay evidencia publicada de despliegue en robots reales.
+- La licencia Apache 2.0 cubre código y pesos de HoloBrain, pero Qwen3.5-2B se rige por su propia licencia, que debe consultarse para uso comercial.
+- El recuento de descargas del Hub puede no reflejar descargas directas de `model.safetensors`, según advierte la propia model card.
+- Es una versión temprana (v0.5) con pocas descargas y likes, lo que sugiere un ecosistema y validación comunitaria aún limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HorizonRobotics/HoloBrain_v0.5
-- Politica discreta: https://huggingface.co/HorizonRobotics/HoloBrain-v0.5-Discrete
+- Página del proyecto: https://horizonrobotics.github.io/holobrain-0.5-homepage/
+- Informe técnico (arXiv): https://arxiv.org/abs/2611.34449
+- Código fuente HoloBrain: https://github.com/HorizonRobotics/HoloBrain
+- Guía HoloBrain-0.5: https://github.com/HorizonRobotics/HoloBrain/blob/main/projects/v0.5/README.md
+- Política discreta: https://huggingface.co/HorizonRobotics/HoloBrain-v0.5-Discrete
 - Backbone Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Pagina del proyecto: https://horizonrobotics.github.io/holobrain-0.5-homepage/
-- Informe tecnico (arXiv): https://arxiv.org/abs/2611.34449
-- Codigo fuente HoloBrain: https://github.com/HorizonRobotics/HoloBrain
-- Guia de HoloBrain-0.5: https://github.com/HorizonRobotics/HoloBrain/blob/main/projects/v0.5/README.md

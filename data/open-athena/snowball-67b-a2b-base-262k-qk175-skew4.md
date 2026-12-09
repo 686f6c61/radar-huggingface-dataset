@@ -2,73 +2,92 @@
 
 ## Resumen
 
-Snowball 67B-A2B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por la comunidad open-athena dentro del ecosistema Marin. Se trata de un modelo base, no instruido, pensado para experimentación con contextos largos y arquitecturas MoE de gran escala. Su característica principal es la extensión de la ventana de contexto hasta 262.144 tokens, realizada en los pasos 156.000 a 157.000 de entrenamiento mediante la técnica `qk_mult=1.75` y un upsampling de documentos de contexto largo. Con 67.078.882.816 parámetros totales y aproximadamente 2.000 millones de parámetros activos por token, el modelo está compuesto por 26 capas y 256 expertos, con cuatro expertos seleccionados por token. Este checkpoint es un export BF16 en formato safetensors, y su despliegue requiere el fork Marin de vLLM, que registra la arquitectura `GrugMoeForCausalLM`.
+Snowball 67B-A2B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el colectivo open-athena dentro del ecosistema Marin. Se trata de un checkpoint base, sin ajuste por instrucciones, exportado en BF16 a partir del paso 157.000 de un experimento de comparación de contexto largo. El modelo combina 67.078 millones de parámetros totales con aproximadamente 2.000 millones de parámetros activos por token, una relación de activación muy agresiva que busca abaratar la inferencia manteniendo una gran capacidad de almacenamiento de conocimiento.
+
+Su rasgo diferencial es la ventana de contexto: 262.144 tokens, alcanzada mediante una fase de extensión de contexto entre los pasos 156.000 y 157.000, en la que los documentos largos se sobremuestrearon cuatro veces y se aplicó un multiplicador de escalado QK de 1,75. El modelo emplea 26 capas, 256 expertos con cuatro seleccionados por token y un vocabulario de 128.256 entradas.
+
+Es relevante ahora porque documenta de forma pública y reproducible una receta de extensión de contexto sobre una arquitectura MoE poco convencional (GrugMoE), con manifiesto de exportación, sumas de verificación SHA-256 y un fork específico de vLLM para servirlo. No obstante, es un artefacto de investigación: solo soporta inglés, no está alineado y no se han publicado evaluaciones de rendimiento para esta exportación concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GrugMoe (MoE); 26 capas, 256 expertos, 4 expertos seleccionados por token, 5 cabezas KV, vocabulario de 128.256 tokens |
-| Parametros totales | 67.078.882.816 |
-| Parametros activos | ~2.000.000.000 por token |
+| Arquitectura | Transformer MoE (GrugMoE, clase `GrugMoeForCausalLM`), 26 capas, 256 expertos con 4 activos por token |
+| Parametros totales | 67.078.882.816 (67B) |
+| Parametros activos | Aproximadamente 2B por token |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | No disponible (solo export BF16) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (exportacion unicamente en BF16; no se publican pesos GGUF ni AWQ/GPTQ) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | OpenMDW 1.1 |
-| Formato de pesos | Safetensors |
+| Formato de pesos | safetensors (BF16), con manifiesto de exportacion y checksums SHA-256; libreria declarada vLLM |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura GrugMoe es un modelo Transformer con mezcla de expertos. El modelo utiliza 26 capas, 256 expertos y selecciona cuatro expertos por token, lo que permite un coste computacional bajo en comparación con un modelo denso de 67B parámetros. El vocabulario es de 128.256 tokens y el modelo tiene cinco cabezas KV, lo que influye en la configuración de serving con parallelismo de expertos. El modelo fue entrenado hasta el paso 157.000, y en los pasos 156.000 a 157.000 se extendió el contexto de 16.384 a 262.144 tokens mediante `qk_mult=1.75`, con un upsampling de los documentos de contexto largo de 4× durante la extensión. No se ha publicado información sobre el tamaño total del dataset de preentrenamiento ni sobre técnicas de alineación como RLHF o DPO, ya que es un modelo base sin ajuste por instrucciones. El export BF16 valida nombres de tensores, configuración, tamaños y sumas de comprobación SHA-256, pero no se han ejecutado pruebas de generación ni de paridad numérica para este upload.
+El modelo es un transformer de 26 capas con capa MoE de 256 expertos y enrutamiento de cuatro expertos por token, implementado en la variante GrugMoE del ecosistema Marin. Cuenta con cinco cabezas KV, un detalle que condiciona el despliegue: obliga a usar paralelismo de expertos y a repartir la atencion entre dispositivos. El vocabulario es de 128.256 tokens. El checkpoint es la exportacion en BF16 del paso 157.000 de un experimento de comparacion de contexto largo, con el estado del optimizador excluido y las bias pendientes del router QB aplicadas durante la conversion.
+
+El entrenamiento se estructura en dos fases: una fase base y una fase de extension de contexto que va del paso 156.000 al 157.000, en la que se eleva la ventana hasta 262.144 tokens. Durante esa extension los documentos largos se sobremuestrearon cuatro veces y se fijo un multiplicador QK de 1,75 (existen exportaciones de referencia con QK 1,57 y 1,75). No se documenta en la informacion disponible el volumen total de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; la model card indica explicitamente que no hay ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto y completado de texto como modelo base.
-- Procesamiento de contexto largo de hasta 262.144 tokens, apto para documentos extensos.
-- Arquitectura MoE de alta eficiencia computacional con 256 expertos y 4 seleccionados por token.
-- Soporte de inferencia unicamente a través del fork Marin de vLLM (registra `grug_moe`).
-- No tiene soporte documentado para tool calling, function calling, agentes ni vision.
-- El tokenizer incluye una plantilla de chat, pero no está vinculada a un ajuste por instrucciones; usar completions.
+- Generacion de texto por completacion: es un modelo base, pensado para continuar texto y no para seguir instrucciones conversacionales.
+- Procesamiento de contexto largo: ventana de 262.144 tokens, adecuada para documentos extensos, libros completos o bases de codigo.
+- Razonamiento y conocimiento factual derivados del preentrenamiento, sin garantias de alineacion.
+- Capacidad multilingue limitada al ingles segun la model card.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- No se documenta modo thinking, vision ni audio.
+- Eficiencia de inferencia por activacion dispersa: solo unos 2B parametros se computan por token pese a los 67B totales.
 
 ## Casos de uso
 
-- Investigacion sobre extension de contexto: el modelo permite evaluar tecnicas como `qk_mult=1.75` y upsampling de documentos largos, comparando la retencion de informacion con otros checkpoints.
-- Fine-tuning para tareas de comprension de documentos extensos: al ser un modelo base, se puede adaptar con supervision para resumir, extraer o razonar sobre textos de mas de 200.000 tokens.
-- Experimentacion con arquitecturas MoE de gran escala: los 256 expertos y la seleccion de cuatro por token ofrecen un banco de pruebas para estudiar el reparto de tareas entre expertos.
-- Desarrollo de modelos instruidos a partir de un base: sirve como punto de partida para proyectos que quieran entrenar un modelo conversacional en ingles con contexto largo.
-- Evaluacion de pipelines de serving con parallelismo de expertos: la configuracion de ocho H100 con TP=1, DP=8 y expert parallelism permite probar escalado de inferencia en GPUs multiples.
-- Preservacion de conocimiento en preentrenamiento continuado: el checkpoint puede usarse como referencia para medir el efecto del cooldown o de recetas de datos en modelos MoE sobreentrenados.
+- Procesamiento de documentos legales o normativos: con 262.144 tokens de contexto se puede ingerir un contrato completo o un expediente extenso en una sola pasada y generar resumenes o continuaciones sobre el texto integro, sin fragmentacion que rompa referencias cruzadas.
+- Analisis de repositorios de codigo: la ventana permite incluir varios modulos y sus dependencias en el mismo prompt para tareas de completacion y documentacion de codigo, aprovechando el conocimiento de sintaxis adquirido en el preentrenamiento.
+- Investigacion sobre extension de contexto: sirve como punto de comparacion reproducible frente a las exportaciones con QK 1,57 y 1,75, util para estudiar el efecto del sobremuestreo de documentos largos en la calidad.
+- Generacion de texto a gran escala con coste contenido: al activar solo unos 2B parametros por token, resulta atractivo para servicios de completacion de alto volumen donde el coste por token prima sobre la alineacion.
+- Base para ajuste fino posterior: al ser un checkpoint base en BF16 con manifiesto de exportacion verificado, es un punto de partida razonable para SFT o DPO orientados a tareas concretas en ingles.
+- Experimentacion en infraestructura MoE: util para validar despliegues con paralelismo de expertos y tensor parallelism reducido en clusters de ocho H100, y para probar estrategias de enrutamiento.
+- Analisis de literatura cientifica: la ventana larga permite cargar varios articulos y generar sintesis o continuaciones tecnicas sobre ellos, siempre con revision humana por el riesgo de alucinacion de un modelo sin alinear.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card senala que esta subida valida nombres de tensores, dtype BF16, configuracion, tamanos y checksums SHA-256, pero que no se ha ejecutado ninguna prueba nueva de generacion ni de paridad numerica para esta exportacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos BF16 de 67.078.882.816 parametros ocupan 134,2 GB. Con la configuracion indicada de ocho H100, cada GPU debe gestionar al menos 16,8 GB de pesos, ademas de la cache KV y las activaciones.
-- GPU recomendadas: ocho H100 80 GB, segun la configuracion de serving descrita en la model card (tensor parallelism 1, data parallelism 8, expert parallelism).
-- No cabe en GPUs de consumo: una RTX 4090 de 24 GB no dispone de suficiente VRAM; se requiere infraestructura multigpu.
-- Opciones de despliegue: exclusivamente el fork Marin de vLLM. No se ha publicado ninguna cuantizacion GGUF ni soporte para llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: en torno a 134 GB solo para pesos, mas cache KV; el repo ocupa 134,2 GB.
+- Configuracion de referencia documentada: ocho GPU H100, tensor parallelism 1, data parallelism 8 y paralelismo de expertos, condicionado por las cinco cabezas KV del modelo.
+- No cabe en GPU de consumo en BF16. Seria necesario cuantizar a 4 bits (aproximadamente 34-38 GB) para acercarse a una RTX 4090 de 24 GB, lo que seguiria sin ser viable en una sola unidad; en ese caso harian falta dos o mas GPU de 24 GB, y no se publican pesos cuantizados oficiales.
+- Despliegue: requiere el fork de vLLM de Marin, que registra `GrugMoeForCausalLM` / `grug_moe`. No se documenta soporte en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la informacion proporcionada. El modelo es destacable por su ventana de contexto de 262.144 tokens y su configuracion de 256 expertos, pero sin datos de benchmarks no se puede establecer una comparativa numerica con alternativas de tamano similar.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Snowball 67B-A2B | 67B | ~2B | 262.144 | OpenMDW 1.1 | Base, solo ingles, requiere fork de vLLM |
+| Mixtral 8x7B | 46,7B | ~12,9B | 32.768 | Apache 2.0 | MoE con 8 expertos, ampliamente soportado |
+| Qwen1.5-MoE-A2.7B | 14,3B | ~2,7B | 32.768 | Apache 2.0 (segun version) | Relacion de activacion similar, mucho menor |
+| DeepSeek-V2-Lite | 15,7B | ~2,4B | 32.768 | DeepSeek License | MoE eficiente con atencion MLA |
+
+La comparacion con estos modelos es orientativa: Snowball multiplica por ocho la ventana de contexto de sus contemporaneos y reduce los parametros activos, pero carece de alineacion, de soporte multilingue y de un ecosistema de despliegue estandar, lo que limita su uso directo en produccion.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no instruido, por lo que las respuestas no estan alineadas con instrucciones; el chat template no es fiable.
-- El despliegue requiere el fork Marin de vLLM; no funciona con vLLM estandar ni con otros frameworks comunes.
-- No se han publicado benchmarks fiables, siquiera de generacion o paridad numerica para este upload concreto.
-- La licencia OpenMDW 1.1 debe revisarse antes de un uso comercial, ya que sus condiciones no estan explicadas en la informacion disponible.
-- El idioma soportado es solo ingles, lo que limita aplicaciones en otros idiomas.
-- Los pesos en BF16 (134,2 GB) implican costes de almacenamiento e infraestructura elevados.
-- Riesgo de alucinacion esperable en un modelo sin ajuste por instrucciones.
+- Modelo base sin ajuste por instrucciones: no responde bien a formatos de chat ni a ordenes directas; la plantilla de chat incluida en el tokenizer no implica alineacion.
+- Riesgo elevado de alucinacion y de contenido no filtrado, al no haber pasado por RLHF ni DPO.
+- Sesgos desconocidos: no se documenta la composicion del corpus de entrenamiento ni procesos de mitigacion.
+- Cobertura linguistica limitada al ingles; el rendimiento en castellano no esta garantizado ni evaluado.
+- Sin benchmarks publicados para esta exportacion; no hay evidencia de paridad numerica con los checkpoints de referencia.
+- Dependencia de un fork especifico de vLLM, lo que complica el mantenimiento y la portabilidad.
+- Coste de hardware alto: ocho H100 en la configuracion documentada.
+- Licencia OpenMDW 1.1: conviene revisar sus terminos antes de un uso comercial, ya que impone obligaciones de atribucion y uso responsable que no se detallan en la informacion disponible.
+- Artefacto de investigacion con 27 descargas y sin validacion comunitaria; no recomendado como base de producto sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/open-athena/snowball-67b-a2b-base-262k-qk175-skew4
-- Comparacion de contextos largos Marin: https://github.com/marin-community/marin/issues/8977
-- Fork Marin de vLLM: https://github.com/marin-community/vllm
-- Registro de serving y evaluacion (QK 1.57 y 1.75): https://github.com/marin-community/marin/issues/8702
-- Articulo sobre pipeline SFT para modelos Marin: https://storage.googleapis.com/marin-public/benjaminfeuer/standing-up-a-cold-start-sft-pipeline-for-marin-models/2026.08.16/index.html
+- Modelo en Hugging Face: https://huggingface.co/open-athena/snowball-67b-a2b-base-262k-qk175-skew4
+- Manifiesto de exportacion: https://huggingface.co/open-athena/snowball-67b-a2b-base-262k-qk175-skew4/blob/main/export-manifest.json
+- Licencia OpenMDW 1.1: https://huggingface.co/open-athena/snowball-67b-a2b-base-262k-qk175-skew4/blob/main/LICENSE
+- Experimento de comparacion de contexto largo (Marin): https://github.com/marin-community/marin/issues/8977
+- Registro de serving y evaluacion (Marin): https://github.com/marin-community/marin/issues/8702
+- Fork de vLLM de Marin: https://github.com/marin-community/vllm

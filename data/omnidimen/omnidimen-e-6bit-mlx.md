@@ -2,85 +2,91 @@
 
 ## Resumen
 
-OmniDimen-e-6bit-MLX es una conversión a MLX, cuantizada a 6 bits, del modelo OmniDimen-e, un modelo multimodal (imagen-texto a texto) ajustado por el equipo OmniDimen a partir de Qwen3.8-27B. La cuantización ha sido realizada por Omnitopia sin ajuste fino adicional, y el modelo está orientado a su ejecución en hardware Apple Silicon mediante el framework MLX.
+OmniDimen-e-6bit-MLX es una conversión cuantizada a 6 bits en formato MLX del modelo OmniDimen-e, un modelo multimodal (image-text-to-text) centrado en emociones, afinado por el equipo OmniDimen a partir de Qwen3.8-27B. La cuantización la firma Omnitopia y no incluye ajuste fino adicional: es una conversión directa del checkpoint original a un formato optimizado para Apple Silicon, lo que permite ejecutarlo en Macs con memoria unificada sin necesidad de GPUs dedicadas.
 
-El modelo se centra en capacidades conversacionales y de comprensión visual, incluyendo OCR sobre imágenes, y hereda la arquitectura `qwen3_5` del modelo base. Con unos 27.356 millones de parámetros y un tamaño en disco de 22,78 GB repartidos en 5 shards de safetensors, está dirigido a usuarios de Mac que desean ejecutar un modelo multimodal de tamaño medio de forma local.
+El modelo combina un language model de aproximadamente 27.356 millones de parámetros con una torre de visión que se mantiene en BF16, mientras que el LM se cuantiza con precisión de 6 bits mediante cuantización afín round-to-nearest (RTN) con grupos de 64 pesos. Se distribuye en 5 shards de safetensors con 22,78 GB de pesos en disco y está pensado para clientes compatibles con MLX-VLM.
 
-Su relevancia actual radica en la escasez de modelos multimodales cuantizados optimizados para MLX: esta variante permite probar las capacidades de OmniDimen-e (generación de texto en chino, OCR de una imagen) en equipos Apple sin necesidad de GPUs de NVIDIA. La propia model card advierte, no obstante, que las verificaciones locales no establecen paridad con el modelo en precisión completa.
+Su relevancia actual es práctica: ofrece una vía para desplegar un modelo multimodal de ~27B en hardware de consumo de Apple (probado en un M1 Max con 64 GB de memoria unificada) con mayor precisión de pesos que la variante de 4 bits, a cambio de un mayor consumo de memoria. La licencia es MIT, lo que facilita su uso comercial, aunque hereda las advertencias del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (multimodal, vision tower + modelo de lenguaje) |
+| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.8-27B; tag de arquitectura qwen3_5 |
 | Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no se indica arquitectura MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit affine RTN (grupo de 64 pesos) en el modelo de lenguaje; vision tower y proyeccion en BF16 |
+| Tipos de cuantizacion | 6 bits afín RTN, grupos de 64 pesos (LM); torre de visión y proyección en BF16; existe variante de 4 bits |
 | Idiomas soportados | chino (zh), ingles (en) |
-| Licencia | MIT (se incluye la licencia Apache 2.0 de Qwen como LICENSE-Qwen) |
-| Formato de pesos | safetensors (5 shards, 22,78 GB en disco) |
+| Licencia | MIT (se incluye LICENSE-Qwen con Apache 2.0 del modelo base Qwen) |
+| Formato de pesos | safetensors (MLX), 5 shards, 22,78 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión MLX de OmniDimen-e, un ajuste de Qwen3.8-27B con foco en emociones ("emotion-focused"). La arquitectura es de tipo `qwen3_5` multimodal, con una torre de visión y su proyección cuyos pesos provienen de Qwen/Qwen3.8-27B (los ficheros sidecar de imagen y vídeo se toman del repositorio original de Qwen). El modelo de lenguaje se ha cuantizado con el método RTN (round-to-nearest) afín a 6 bits con grupos de 64 pesos, siguiendo la ruta de cuantización de MLX-VLM (`--quantize --quant-method rtn --q-bits 6 --q-group-size 64 --q-mode affine`).
+El modelo es una conversión MLX del checkpoint OmniDimen-e, que a su vez es un ajuste fino de Qwen3.8-27B orientado a emociones. La parte de lenguaje se cuantiza con el método RTN afín a 6 bits con grupo de 64, mientras que la torre de visión y sus pesos de proyección se mantienen en BF16 para preservar la calidad de la entrada visual. El preprocesamiento visual (archivos sidecar de imagen y vídeo) procede de Qwen/Qwen3.8-27B en el commit 37561816e66b5b9153b1b64c10968c18c1e6f4a0.
 
-Sobre el entrenamiento del modelo base OmniDimen-e, la información disponible no detalla el número de tokens, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. Tampoco se especifica la longitud de contexto ni si existen pesos MTP (multi-token prediction): la model card indica explícitamente que este checkpoint no contiene pesos MTP draft. La cuantización se realizó sin ningún ajuste fino adicional posterior (post-training quantization).
+La receta de conversión usa la ruta RTN de MLX-VLM con los parámetros `--quantize --quant-method rtn --q-bits 6 --q-group-size 64 --q-mode affine`. No se ha realizado ningún ajuste fino adicional durante la cuantización. El checkpoint no contiene pesos draft MTP. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional, verificada localmente en chino (smoke test de generación de texto en chino).
-- Comprensión de imagen y texto (pipeline image-text-to-text), con soporte de entrada de imagen mediante MLX-VLM.
-- OCR sobre una única imagen, probado localmente (lectura de texto contenido en una imagen).
-- Hereda las capacidades del modelo base Qwen3.8-27B ajustado por OmniDimen, aunque el detalle de esas capacidades no está disponible en la información proporcionada.
-- Los ficheros sidecar de vídeo sugieren soporte de entrada de vídeo heredado del modelo base, pero la inferencia con vídeo no formó parte de las verificaciones locales.
-- No hay información disponible sobre tool calling, agentes ni capacidades de razonamiento extendido para esta variante.
+- Generación de texto conversacional en chino e inglés.
+- Comprensión de imágenes y respuesta texto-a-partir-de-imagen (image-text-to-text), con OCR de imagen única validado en las pruebas locales.
+- Procesamiento de vídeo: el modelo incluye archivos sidecar de preprocesamiento de vídeo, aunque la inferencia de vídeo no se probó en las comprobaciones locales.
+- Enfoque en emociones, según la descripción del modelo base.
+- Soporte de tool calling: no validado en esta build (no se ha benchmarkeado el tool calling de extremo a extremo).
+- Razonamiento multi-paso y agentes: no disponible información específica.
+- Capacidades multilingües limitadas a zh y en según la model card.
 
 ## Casos de uso
 
-- OCR local en Mac: dado un documento escaneado o una captura con texto, se puede pedir al modelo que lea el texto de la imagen mediante `mlx_vlm.generate --image`, sin enviar datos a la nube; adecuado para flujos de privacidad estricta.
-- Chat multimodal en Apple Silicon: ejecutar conversaciones con entrada de imagen en un MacBook con chip M-series usando MLX-VLM o el cliente oMLX chat, aprovechando que la cuantización a 6 bits reduce la memoria necesaria.
-- Descripción y análisis de imágenes en chino o inglés: el modelo soporta ambos idiomas, útil para generar pies de foto, etiquetado de imágenes o respuestas sobre contenido visual en chino.
-- Prototipado de aplicaciones multimodales en local: integración con la librería `mlx-vlm` (versión 0.8.2 verificada) para construir demos de visión y lenguaje sin infraestructura de GPU en la nube.
-- Evaluación de OmniDimen-e antes de desplegar la versión completa: al ser una conversión directa sin ajuste adicional, sirve como banco de pruebas de bajo coste para estimar si el modelo base encaja en un proyecto.
-- Experimentación con modelos ajustados con foco emocional: investigadores interesados en el ajuste "emotion-focused" de OmniDimen pueden ejecutar el modelo en hardware de consumo Apple para pruebas cualitativas.
+- OCR y extracción de texto en imágenes sobre Mac: el modelo ha superado una prueba de OCR de imagen única con MLX-VLM en un M1 Max, por lo que es adecuado para digitalizar documentos o capturas en local sin subir datos a la nube.
+- Asistente conversacional local en chino o inglés: al ejecutarse en Apple Silicon con MLX, permite desplegar un chatbot privado en un Mac de sobremesa o portátil de gama alta.
+- Análisis de imágenes con matiz emocional: dado el enfoque del modelo base en emociones, puede emplearse para clasificar o describir el tono afectivo de contenido visual en aplicaciones de investigación.
+- Prototipado multimodal en investigación: la licencia MIT y el formato MLX facilitan experimentar con un modelo de ~27B en hardware de consumo sin infraestructura GPU.
+- Evaluación comparativa de cuantizaciones: sirve para medir la diferencia de calidad y memoria entre la variante de 4 bits (17,07 GB de pico) y la de 6 bits (23,73 GB de pico) en tareas concretas.
+- Procesamiento por lotes de imágenes en local: para pipelines de moderación o etiquetado de imágenes donde la privacidad impide usar APIs externas, siempre que el contexto y el volumen se ajusten a la memoria disponible.
+- Base para ajuste fino posterior: al ser un checkpoint MLX cuantizado, puede servir como punto de partida para experimentos de adaptación en entornos Apple, aunque la cuantización limita la precisión para entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card señala que el contexto largo y el tool calling de extremo a extremo no han sido evaluados para esta variante, y que las verificaciones locales no establecen paridad con el modelo en precisión completa.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta comprobaciones locales cualitativas: generación de texto en chino y OCR de imagen única superadas con MLX 0.32.5 y MLX-VLM 0.8.2 en un Apple M1 Max de 64 GB de memoria unificada. Los picos de memoria medidos son 17,07 GB para la variante de 4 bits y 23,73 GB para la de 6 bits. No se establece paridad con el modelo de precisión completa.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: los pesos ocupan 22,78 GB en disco; al añadir la memoria para el contexto y las activaciones, se recomienda un equipo con al menos 32 GB de memoria unificada (el consumo crece con la longitud de contexto y con entradas de imagen, según la model card).
-- Hardware verificado: Apple M1 Max con MLX 0.32.5 y MLX-VLM 0.8.2. No hay datos para GPUs NVIDIA; este formato MLX está pensado para Apple Silicon.
-- Cabe en equipos Apple de gama alta con memoria unificada suficiente (32 GB o más); no es adecuado para GPUs de consumo NVIDIA en este formato (para ello existirían conversiones GGUF, no disponibles en este repo).
-- Despliegue: MLX-VLM (línea de comandos `python -m mlx_vlm.generate`) y oMLX chat (probado por el autor). No hay información sobre vLLM, TGI, llama.cpp u Ollama para esta variante.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: 23,73 GB de pico medido en MLX para la variante de 6 bits; 22,78 GB de pesos en disco.
+- Hardware validado: Apple M1 Max con 64 GB de memoria unificada.
+- GPU dedicadas (A100, H100, RTX 4090): no disponible; el formato MLX está orientado a Apple Silicon.
+- ¿Cabe en GPU de consumo? No aplica en el sentido habitual; requiere Apple Silicon con memoria unificada suficiente (se recomienda al menos 32 GB, idealmente 64 GB).
+- Opciones de despliegue: MLX-VLM (`python -m mlx_vlm.generate`), cliente oMLX chat; otras herramientas MLX compatibles.
+- Latencia y throughput: no disponible; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Formato | Licencia | Multimodal |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniDimen-e-6bit-MLX | 27.356 millones | 6-bit RTN (LLM), BF16 (vision) | safetensors MLX | MIT | Si (imagen-texto) |
-| Qwen3.8-27B (base) | no disponible | BF16 (original) | safetensors | Apache 2.0 | Si (imagen y video) |
-| OmniDimen-e (precisión completa) | no disponible | no disponible | safetensors | MIT | Si |
+| OmniDimen-e-6bit-MLX | 27,36B | no disponible | 6 bits RTN MLX | MIT | Hugging Face, MLX |
+| OmniDimen-e-4bit-MLX | 27,36B (aprox.) | no disponible | 4 bits MLX | MIT | Hugging Face, MLX |
+| OmniDimen-e (base) | 27,36B (aprox.) | no disponible | BF16 | MIT | Hugging Face |
 
-No hay datos de rendimiento comparables publicados para ninguna de las variantes, por lo que la comparación se limita a parámetros, formato y licencia. Otras alternativas multimodales cuantizadas para MLX de tamaño similar no están disponibles en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes más allá de los picos de memoria medidos. No se han identificado en la información disponible otros modelos comparables de la misma categoría con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 6 bits se realizó sin ajuste fino posterior; las verificaciones locales (generación de texto en chino y OCR de una imagen única) no establecen paridad con el modelo en precisión completa.
-- El contexto largo y el tool calling de extremo a extremo no han sido evaluados para esta variante.
-- La inferencia con vídeo no ha sido probada, aunque se incluyen los ficheros sidecar de vídeo del modelo base.
-- Idiomas limitados según la model card: chino e inglés; no hay información sobre soporte de otros idiomas, incluido el castellano.
-- Sin datos de benchmarks ni de sesgos o tasas de alucinación; no se puede evaluar la fiabilidad del modelo para producción a partir de la información disponible.
-- La licencia del checkpoint es MIT, pero el modelo base Qwen está bajo Apache 2.0, cuya licencia se incluye como `LICENSE-Qwen`; conviene revisar ambas para uso comercial.
-- El consumo de memoria crece con la longitud de contexto y con las entradas de imagen, lo que puede limitar su uso en equipos con 24-32 GB de memoria unificada.
-- Repositorio recién publicado (0 descargas y 0 likes en el momento de la ficha), sin historial de adopción ni reportes de la comunidad.
+- Solo se han validado pruebas cortas de generación de texto en chino y OCR de imagen única; el contexto largo y el tool calling de extremo a extremo no se han benchmarkeado en esta build.
+- La inferencia de vídeo no forma parte de las comprobaciones locales, pese a incluir archivos de preprocesamiento de vídeo.
+- No se establece paridad con el modelo de precisión completa; la cuantización a 6 bits puede degradar la calidad frente a BF16.
+- Idiomas limitados a chino e inglés; no se declara soporte de castellano.
+- El modelo está enfocado en emociones, lo que puede introducir sesgos en la interpretación afectiva de textos e imágenes.
+- Riesgo de alucinación inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
+- El consumo de memoria crece con la longitud de contexto y las entradas de imagen.
+- Licencia MIT declarada por el modelo base, con Apache 2.0 de Qwen incluida como LICENSE-Qwen; conviene revisar ambas para uso comercial.
+- El checkpoint no contiene pesos draft MTP, por lo que no se puede usar decodificación especulativa con esos pesos.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/OmniDimen/OmniDimen-e-6bit-MLX
-- Modelo base OmniDimen-e: https://huggingface.co/OmniDimen/OmniDimen-e
-- Commit de origen referenciado: https://huggingface.co/OmniDimen/OmniDimen-e/tree/3f0a4d7ac7279723e89ecfab20bf2225f1f11579
-- Modelo base Qwen3.8-27B (pesos de visión): https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
+- Hugging Face: https://huggingface.co/OmniDimen/OmniDimen-e-6bit-MLX
+- Modelo base: https://huggingface.co/OmniDimen/OmniDimen-e
+- Commit del modelo base: https://huggingface.co/OmniDimen/OmniDimen-e/tree/3f0a4d7ac7279723e89ecfab20bf2225f1f11579
+- Variante de 4 bits: https://huggingface.co/OmniDimen/OmniDimen-e-4bit-MLX
+- Qwen3.8-27B (origen del preprocesamiento visual): https://huggingface.co/Qwen/Qwen3.8-27B
+- Commit de Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0

@@ -2,97 +2,101 @@
 
 ## Resumen
 
-A2C-PandaReachDense-v3 es un agente de aprendizaje por refuerzo entrenado con el algoritmo Advantage Actor-Critic (A2C) de Stable-Baselines3 sobre el entorno PandaReachDense-v3 del paquete Panda Gym. No es un modelo de lenguaje ni un transformer generativo: es una politica neuronal que controla un brazo robotico simulado (Franka Panda) para alcanzar una posicion objetivo en el espacio tridimensional, con recompensa densa. Lo publica el usuario Amirsammm en Hugging Face y esta pensado como artefacto de entrenamiento reproducible mas que como servicio.
+A2C PandaReachDense-v3 es un agente de aprendizaje por refuerzo entrenado con el algoritmo Advantage Actor-Critic (A2C) sobre el entorno PandaReachDense-v3 de la suite panda-gym, integrada en Gymnasium. Lo desarrolla el usuario Amirsammm y se distribuye como un archivo de pesos de Stable-Baselines3 (`panda_a2c_best.zip`) alojado en Hugging Face. No es un modelo de lenguaje: es una politica neuronal que controla un brazo robotico Franka Emika Panda para alcanzar una posicion objetivo en el espacio cartesiano.
 
-El modelo resuelve una tarea concreta de manipulacion robotica en simulacion: el agente recibe observaciones del estado del brazo y del objetivo y emite acciones de control de las articulaciones. La recompensa densa (Dense) proporciona senal en cada paso, lo que facilita el aprendizaje frente a variantes con recompensa dispersa. La relevancia es acotada: sirve como referencia de como entrenar y evaluar un agente A2C con Panda Gym y como linea base para comparar algoritmos (PPO, SAC, TD3) en la misma tarea.
+El problema que resuelve es la tarea de alcance (reach) en robotica de manipulacion: dado el estado conjunto del brazo y la posicion objetivo, generar acciones de control de los actuadores para que el efector final llegue al objetivo. El entorno es de recompensa densa (Dense), lo que proporciona senal de aprendizaje en cada paso en lugar de solo al final del episodio, facilitando la convergencia del agente.
 
-El repositorio es muy pequeno (0.0 GB) y contiene los pesos del modelo, un JSON de evaluacion independiente y los scripts de entrenamiento y evaluacion. No se especifican licencia, idiomas ni arquitectura de red en la model card, por lo que muchos campos tecnicos quedan como no disponibles.
+Su relevancia es acotada: se trata de un artefacto de entrenamiento con 26 descargas y sin likes, util como referencia de partida o para reproducir experimentos con A2C en panda-gym, pero no constituye un modelo de proposito general. El autor declara 500.000 pasos de entrenamiento y una evaluacion independiente de 100 episodios con recompensa media de -0,232.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (politica A2C de Stable-Baselines3; red MLP por defecto, sin confirmar) |
+| Arquitectura | Red neuronal de politica y valor (actor-critic) entrenada con A2C; arquitectura concreta de capas no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (entorno de RL, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en formato .zip de Stable-Baselines3) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Tipos de cuantizacion | no disponible (pesos en formato nativo de Stable-Baselines3, sin cuantizacion publicada) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
 | Licencia | no disponible |
-| Formato de pesos | `.zip` (checkpoint de Stable-Baselines3) |
+| Formato de pesos | `.zip` de Stable-Baselines3 (`panda_a2c_best.zip`) |
+| Algoritmo | A2C (Advantage Actor-Critic) |
+| Entorno | PandaReachDense-v3 (panda-gym / Gymnasium) |
+| Pasos de entrenamiento | 500.000 |
+| Tamano del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El agente se entrena con A2C, un algoritmo actor-critic sincrono que combina una politica (actor) y una funcion de valor (critico) y optimiza la ventaja estimada. La implementacion es la de Stable-Baselines3, que por defecto emplea perceptrones multicapa para politica y critico, aunque la model card no detalla el numero de capas, unidades ni funciones de activacion. El entorno es PandaReachDense-v3 de Panda Gym, una tarea de alcanzar un punto objetivo con el brazo Franka Panda simulado y recompensa densa.
+El agente emplea el algoritmo A2C tal como lo implementa Stable-Baselines3, un metodo actor-critic sincrono y on-policy que combina una red de politica (actor) y una red de valor (critico) para estimar la ventaja de cada accion. La arquitectura exacta de las redes (numero de capas, unidades por capa, funcion de activacion) no esta documentada en la informacion disponible; Stable-Baselines3 usa por defecto un perceptron multicapa con dos capas de 64 unidades para tareas de observacion vectorial, pero no se confirma en la model card.
 
-El entrenamiento duro 500.000 pasos de entorno. No se documentan detalles sobre inicializacion, hiperparametros (learning rate, n_steps, gamma, ent_coef), semillas ni numero de entornos paralelos. Tampoco se indica si hubo normalizacion de observaciones o recompensas. La evaluacion reportada se hizo sobre 100 episodios y se incluye un JSON de evaluacion independiente, lo que aporta trazabilidad basica del proceso.
+El entrenamiento se realizo durante 500.000 pasos sobre el entorno PandaReachDense-v3, que proporciona recompensas densas en funcion de la distancia entre el efector final y el objetivo. No se documentan detalles sobre hiperparametros (learning rate, factor de descuento, numero de entornos paralelos), composicion de episodios ni si se aplico algun ajuste fino posterior. Tampoco se indica si el agente usa observaciones vectoriales o basadas en imagen.
 
 ## Capacidades
 
-- Control de un brazo robotico simulado Franka Panda para alcanzar una posicion objetivo en PandaReachDense-v3.
-- Aprendizaje por refuerzo con recompensa densa en un entorno de manipulacion continua.
-- Evaluacion reproducible mediante el script `evaluate_panda.py` y el fichero `panda_eval.json`.
-- Reentrenamiento y ajuste mediante el script `train_panda.py` incluido en el repositorio.
-- No soporta generacion de texto, codigo, vision, tool calling, agentes multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
-- No dispone de modo de razonamiento explicito, audio ni ninguna capacidad multimodal.
+- Control de un brazo robotico Franka Emika Panda para tareas de alcance de posicion objetivo (reach).
+- Generacion de acciones continuas de control articular a partir de observaciones del estado del entorno.
+- Aprendizaje con recompensa densa, lo que permite senal de entrenamiento en cada paso.
+- Evaluacion reproducible mediante Stable-Baselines3 (carga del `.zip` y ejecucion con `model.predict`).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso simbolico ni agentes basados en lenguaje.
+- No tiene capacidades multilingues.
+- No dispone de modo de razonamiento extendido, vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Linea base para comparar algoritmos de RL: usar este agente A2C como referencia de rendimiento (recompensa media -0.2322 en 100 episodios) frente a PPO, SAC o TD3 en PandaReachDense-v3.
-- Docencia y practicas de RL: el par de scripts de entrenamiento y evaluacion permite reproducir el pipeline completo en un curso introductorio de aprendizaje por refuerzo.
-- Validacion de infraestructura de simulacion: comprobar que Panda Gym y Stable-Baselines3 funcionan correctamente en un entorno antes de escalar a tareas mas complejas.
-- Investigacion en manipulacion robotica: punto de partida para estudiar recompensas densas frente a dispersas en tareas de alcance con brazo de 7 grados de libertad.
-- Pruebas de robustez de politicas: evaluar como se degrada la politica ante perturbaciones en la posicion inicial o en el objetivo, aunque requeriria modificar el entorno.
-- Integracion en pipelines de evaluacion automatizada: el JSON de evaluacion independiente facilita incorporar el agente a un sistema de comparacion continua de checkpoints.
+- Reproduccion de experimentos de RL: sirve como referencia para comparar el rendimiento de A2C frente a otros algoritmos (PPO, SAC, TD3) en el mismo entorno PandaReachDense-v3, usando la recompensa media declarada como linea base.
+- Docencia y tutoriales de aprendizaje por refuerzo: el modelo puede cargarse con Stable-Baselines3 en un cuaderno para ilustrar el bucle de evaluacion, la carga de politicas y la interpretacion de recompensas en entornos de robotica.
+- Punto de partida para ajuste fino: al estar entrenado 500.000 pasos, puede reutilizarse como inicializacion en variantes del entorno (por ejemplo, con obstaculos o cambios en la recompensa) para acelerar la convergencia.
+- Validacion de pipelines de simulacion robotica: permite comprobar la integracion de panda-gym con Gymnasium y verificar que el entorno y las dependencias funcionan correctamente antes de entrenar agentes propios.
+- Benchmark interno de infraestructura de entrenamiento: util para medir tiempos de carga, inferencia y estabilidad de entornos en maquinas de desarrollo o CI.
+- Demostracion de control de brazo en entornos simulados: puede emplearse en articulos o charlas para mostrar como una politica A2C resuelve una tarea de alcance en un simulador, sin necesidad de hardware fisico.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los de la evaluacion del propio autor en PandaReachDense-v3:
+Datos declarados por el autor en la model card (metrica `reward`, no verificada):
 
 | Metrica | Valor |
 |---|---|
-| Algoritmo | A2C |
-| Pasos de entrenamiento | 500.000 |
+| Entorno | PandaReachDense-v3 |
 | Episodios de evaluacion | 100 |
-| Recompensa media | -0.2322 |
-| Desviacion estandar | 0.1279 |
-| Media menos desviacion | -0.3601 |
-| Umbral requerido | -3.5 |
-| Resultado | Aprobado |
+| Recompensa media | -0,232188 |
+| Desviacion estandar | 0,127884 |
+| Media menos desviacion | -0,360073 |
+| Umbral requerido | -3,5 |
+| Pasos de entrenamiento | 500.000 |
 
-No se han publicado resultados de benchmarks comparativos con otros algoritmos en la informacion disponible.
+El agente supera el umbral requerido de -3,5 con un margen amplio. No se aportan comparaciones con otros algoritmos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, probablemente menos de 1 GB; el tamano del repositorio es de 0.0 GB y la politica es una red pequena, aunque el dato exacto no esta disponible.
-- GPU recomendadas: cualquier GPU moderna es suficiente; incluso CPU es viable para inferencia dado el reducido tamano del modelo.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y en la mayoria de portatiles.
-- Opciones de despliegue: carga directa con Stable-Baselines3 (`A2C.load("best_model.zip")`), integracion en scripts Python con Gymnasium y Panda Gym, o exportacion a ONNX si se necesita servir fuera de Python (no documentada).
-- Latencia y throughput: no disponibles; dependen del simulador de fisica (PyBullet) mas que de la red neuronal.
+- VRAM estimada para inferencia: no disponible; al ser una politica de RL de pequeno tamano, es probable que quepa en cualquier GPU consumer, pero no se documenta el numero de parametros.
+- GPU recomendadas: no disponible. Para entrenamiento de A2C en panda-gym, una GPU consumer moderna (RTX 3060 o superior) suele ser suficiente, aunque no se confirma en la informacion.
+- Cabe en GPU consumer: probablemente si, dado el tamano del repositorio (0,0 GB) y la naturaleza del modelo, pero no se aporta confirmacion.
+- Opciones de despliegue: Stable-Baselines3 (carga directa del `.zip` con `A2C.load`), Gymnasium con panda-gym para el entorno.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Entorno | Pasos | Recompensa media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| A2C-PandaReachDense-v3 (este) | A2C | PandaReachDense-v3 | 500.000 | -0.2322 | no disponible | Hugging Face |
-| Alternativas PPO/SAC/TD3 en Panda Gym | no disponible | PandaReachDense-v3 | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia cualitativa, otros agentes de RL publicados en Hugging Face para panda-gym suelen emplear PPO o SAC en lugar de A2C, pero no se aportan cifras que permitan una comparacion rigurosa.
 
-No se dispone de datos de modelos comparables en la informacion proporcionada.
+| Modelo | Algoritmo | Entorno | Recompensa media | Licencia |
+|---|---|---|---|---|
+| A2C PandaReachDense-v3 (este) | A2C | PandaReachDense-v3 | -0,232 | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo valido para PandaReachDense-v3; no generaliza a otras tareas ni a un robot real sin transferencia adicional.
-- La recompensa media negativa (-0.2322) indica que el agente no alcanza el objetivo de forma perfecta en todos los episodios; la desviacion estandar (0.1279) muestra variabilidad considerable.
-- No hay informacion sobre la licencia, lo que impide confirmar si se permite uso comercial.
-- No se documentan hiperparametros, semillas ni configuracion de entrenamiento, lo que dificulta la reproducibilidad exacta.
-- No se especifica la arquitectura de la red (capas, activaciones), lo que limita el analisis tecnico.
-- Riesgo de sobreajuste al entorno simulado concreto y a la distribucion de objetivos usada en entrenamiento.
-- No es un modelo de lenguaje: no debe evaluarse con criterios de NLP ni usarse para generacion de texto.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion externa de la comunidad.
+- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de reutilizarlo en produccion.
+- La metrica de recompensa no esta verificada (`verified: false`), por lo que los resultados deben tomarse como declaraciones del autor.
+- El modelo esta especializado exclusivamente en PandaReachDense-v3; no generaliza a otras tareas ni entornos sin reentrenamiento.
+- No se documentan sesgos, pero al ser un agente de RL en simulacion, puede presentar comportamientos suboptimos o inestables fuera de la distribucion de estados vista durante el entrenamiento.
+- No hay informacion sobre hiperparametros ni semillas, lo que dificulta la reproducibilidad exacta.
+- El repositorio tiene 0,0 GB segun la plataforma, lo que sugiere que el archivo de pesos podria no estar correctamente subido o que el tamano es inferior a la precision de medida; conviene verificar la descarga.
+- No apto para tareas de lenguaje, vision, codigo ni razonamiento general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Amirsammm/a2c-PandaReachDense-v3
 - Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
-- Panda Gym: https://github.com/qgallouedec/panda-gym
-- Documentacion de A2C en Stable-Baselines3: https://stable-baselines3.readthedocs.io/en/master/modules/a2c.html
+- panda-gym: https://github.com/qgallouedec/panda-gym
+- Gymnasium: https://gymnasium.farama.org/

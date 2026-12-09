@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Medicover OnLine",
-      "url": "https://www.medicover.pl/mol/",
-      "snippet": "Poznaj Medicover OnLine – prosty sposób na zarządzanie swoim zdrowiem. Konsultuj się z lekarzem on-line, zamawiaj e-Recepty, …"
-    },
-    {
-      "title": "Medicover OnLine | Medicover",
-      "url": "https://online24.medicover.pl/",
-      "snippet": "Zaloguj się w Medicover OnLine: umów wizytę, odbierz e-Receptę, sprawdź wyniki badań i skontaktuj się z lekarzem online."
-    },
-    {
-      "title": "Prywatna opieka medyczna | Centrum Medyczne Medicover",
-      "url": "https://www.medicover.pl/",
-      "snippet": "Potrzebujesz konsultacji lekarskiej? Wybierz dostępny termin już dziś. Oferujemy wysokiej jakości usługi medyczne, stacjonarne oraz …"
-    },
-    {
-      "title": "Centrum Medyczne Medicover - NWA",
-      "url": "https://mediline.medicover.pl/",
-      "snippet": "Comprehensive medical services and online health management tools at Medicover Medical Center."
-    },
-    {
-      "title": "Korzystaj - Medicover",
-      "url": "https://www.medicover.pl/Apps/mobilna/index.html",
-      "snippet": "Sprawdzaj kody wystawionych recept, zamawiaj i pobieraj e-Recepty na telefon. Wybierz interesujące Cię konsultacje lub wyniki …"
-    }
-  ]
+  "sources": []
 }

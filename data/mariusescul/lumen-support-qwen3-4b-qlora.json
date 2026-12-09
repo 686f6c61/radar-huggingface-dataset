@@ -51,14 +51,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Se connecter à Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=fr&co=GENIE.Platform%3DDesktop",
-      "snippet": "Pour ouvrir Gmail, vous pouvez vous connecter à partir d'un ordinateur ou ajouter votre compte à l'application Gmail sur votre …Read more"
-    },
-    {
-      "title": "Sign in to Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=en&co=genie.platform%3Ddesktop",
-      "snippet": "To open Gmail, you can sign in from a computer or add your account to the Gmail app on your phone or tablet. Once you're signed …Read more"
+      "title": "WSLg Architecture - Windows Command Line",
+      "url": "https://devblogs.microsoft.com/commandline/wslg-architecture/",
+      "snippet": "Apr 21, 2021 · If you landed on this blog, you’ve probably seen our announcement for GUI applications support in the Windows …Read more"
     }
   ]
 }

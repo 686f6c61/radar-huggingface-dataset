@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "tiny-random/ling-3.2-flash",
+  "slug": "tiny-random-ling-3-2-flash",
+  "author": "tiny-random",
+  "url": "https://huggingface.co/tiny-random/ling-3.2-flash",
+  "created_at": "2026-12-09T15:10:20.000Z",
+  "updated_at": "2026-12-09T15:10:50.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "sglang",
+  "languages": [],
+  "tags": [
+    "sglang",
+    "safetensors",
+    "bailing_moe_v3_vl",
+    "image-text-to-text",
+    "conversational",
+    "custom_code",
+    "base_model:inclusionAI/Ling-3.2-flash",
+    "base_model:quantized:inclusionAI/Ling-3.2-flash",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 100275616,
+  "parameters_human": "100.3M",
+  "storage_bytes": 141157292,
+  "storage_human": "141 MB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ling-3.2-flash",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ling 3.2 Flash - API Pricing & Benchmarks - openrouter.ai",
+      "url": "https://openrouter.ai/inclusionai/ling-3.2-flash:free",
+      "snippet": "Nov 13, 2026 · What is Ling 3.2 Flash? Ling 3.2 Flash is a hybrid reasoning model from inclusionAI that accepts text and image …"
+    },
+    {
+      "title": "Ling",
+      "url": "https://developer.ant-ling.com/en/docs/models/ling/",
+      "snippet": "1 day ago · Ling-3.2-flash is the latest-generation native multimodal model in the Ling series, with 560B total parameters and 25B …"
+    },
+    {
+      "title": "Ling-3.2-flash: LLM, 560B, 1M Context - gradually.ai",
+      "url": "https://www.gradually.ai/en/ai-models/ling-3.2-flash/",
+      "snippet": "Nov 5, 2026 · Its model page lists text, image, and video input and a context window of up to 1 million tokens. It specifies 560 billion …"
+    },
+    {
+      "title": "Ling 3.2 Flash model | NanoGPT",
+      "url": "https://nano-gpt.com/models/text/inclusionai/ling-3.2-flash",
+      "snippet": "Nov 27, 2026 · Ling 3.2 Flash is inclusionAI's hybrid reasoning model for long-context conversations, coding, and agent workflows. It …"
+    },
+    {
+      "title": "Ant Ling",
+      "url": "https://www.ant-ling.com/en/",
+      "snippet": "Ant Ling is an LLM developed by Ant Group. Efficient, Intelligent, and Secure."
+    }
+  ]
+}

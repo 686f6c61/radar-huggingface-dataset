@@ -43,13 +43,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "cloud-finops-opa-drift-eval",
-      "metric": "Exact Policy Match",
-      "value": 0.914
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

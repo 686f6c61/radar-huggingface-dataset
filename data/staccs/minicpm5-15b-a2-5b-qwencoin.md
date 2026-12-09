@@ -2,91 +2,101 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Qwencoin es una variante instrumental del modelo abierto MiniCPM5-15B-A2.5B de OpenBMB, publicada por el usuario staccs. Se trata de un transformer de tipo mezcla de expertos (MoE) con 15.002.556.640 parametros totales y 2.500 millones de parametros activos por token, disenado para generacion de texto, contexto largo y tool calling en entornos de borde. La intervencion del autor no modifica ni un bit de los pesos base (precisión bfloat16, 13.269 tensores en 6 shards): lo que anade son dos shards laterales de circuitos no aprendidos.
+MiniCPM5-15B-A2.5B-Qwencoin es una variante empaquetada del modelo base openbmb/MiniCPM5-15B-A2.5B, un transformer de tipo Mixture of Experts (MoE) desarrollado por OpenBMB. Esta version concreta, publicada por el usuario staccs, mantiene intactos los pesos del modelo base en bfloat16 y anade dos shards adicionales: uno de circuitos de consenso Qwencoin (SHA-256 y QWork/1) y otro de firmware Leanify/1 en Lean 4. El modelo resuelve generacion de texto con contexto largo y soporte de tool calling, orientado a despliegue en dispositivos edge.
 
-El primero es un shard de consenso criptografico (`model-qwencoin-circuits.safetensors`, 529.619.912 bytes) con 252 tensores que implementan SHA-256 y un protocolo denominado QWork/1 en precision exacta. El segundo es un shard de garantia formal (`model-leanify-circuits.safetensors`, 2.510.318.232 bytes) con 242 tensores que empaquetan un kernel Lean 4 (version 4.36.0 con nanoda 0.4.17) sobre un chip RV32 emulado. La propuesta conceptual es que las afirmaciones del modelo puedan verificarse mediante un kernel compilado en lugar de aceptarse por fluidez del texto.
+La arquitectura declarada es MiniCPM5MoEForCausalLM, con 15.002.556.640 parametros totales segun safetensors y un hidden_size de 2048 sobre 28 capas. El modelo base es de tipo MoE, lo que implica que solo una fraccion de parametros se activa por token, aunque el numero exacto de parametros activos no esta disponible en la informacion proporcionada. El vocabulario es de 130.560 tokens.
 
-El modelo es relevante por su enfoque poco habitual: separa el proponente (el LLM) del verificador (el kernel Lean y los circuitos SHA-256), de modo que la confianza se deposita en la garantia verificable y no en el tono del modelo. La licencia es Apache 2.0, los idiomas declarados son ingles y chino, y el repositorio ocupa 33 GB. No se han publicado resultados de benchmarks en la informacion disponible.
+La relevancia de esta ficha radica en que el paquete anade capas de verificacion criptografica y de razonamiento formal (Lean 4) sobre un modelo de lenguaje, ademas de un template de chat con 61 herramientas integradas. No obstante, el repositorio se encuentra en estado "full-precision only", sin cuantizaciones GGUF, y los loaders alternativos (ROCm, MLX, MPS) estan en pull requests abiertos sin checkpoint validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`MiniCPM5MoEForCausalLM`, `model_type: minicpm5_moe`), 28 capas, `hidden_size` 2048, `vocab_size` 130560 |
+| Arquitectura | MiniCPM5MoEForCausalLM (transformer MoE, model_type minicpm5_moe) |
 | Parametros totales | 15.002.556.640 |
-| Parametros activos | 2.500 millones (aproximado, segun el nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los shards de circuitos se distribuyen sin cuantizar: F32/I32, I16, U64/U8, BF16) |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16 en base; shards de circuitos en precision exacta) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona long-context y KV a 8.192 tokens como referencia de calculo, no como limite) |
+| Tipos de cuantizacion | ninguno en este repositorio (solo bfloat16); no hay GGUF |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16, 27,95 GiB en 6 shards) + shards de circuitos |
+| Hidden size | 2048 |
+| Capas | 28 |
+| Vocabulario | 130.560 |
+| Tensores base | 13.269 en 6 shards (30,01 GB, 0 bits modificados) |
+| Shard Qwencoin | 505,08 MiB, 252 tensores (sha256, qwork.v1, qwencoin.aichat_fyi) |
+| Shard Leanify | 2.394,03 MiB, 242 tensores (leanify.chip, leanify.fw) |
+| Tensores totales unificados | 13.763 |
+| Tamano del repo | 33,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un transformer de mezcla de expertos con 28 capas, dimension oculta de 2048 y vocabulario de 130.560 tokens, empaquetado como `MiniCPM5MoEForCausalLM`. Los pesos base, 13.269 tensores en 6 shards que suman 30,01 GB en bfloat16, se conservan intactos respecto al modelo original de OpenBMB (commit `7fb38b9e63b56bf2bf9558a961bccca65fc2d2b6`): el autor declara explicitamente cero bits modificados y compatibilidad con cargadores estrictos de vLLM, SGLang y Transformers.
+El modelo base es un transformer de tipo Mixture of Experts con 28 capas, hidden_size de 2048 y un vocabulario de 130.560 tokens. Los pesos base se distribuyen en 13.269 tensores sobre 6 shards en bfloat16, y esta variante los conserva bit a bit sin modificar (0 bits alterados), preservando el comportamiento del modelo original de OpenBMB. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en la informacion proporcionada.
 
-Sobre esa base se anaden dos shards no aprendidos. El shard Qwencoin contiene 164 tensores `sha256.*` en F32/I32, 72 tensores `qwork.v1.*` en I16 y 16 tensores `qwencoin.aichat_fyi.*` en U64/I32/U8, con un SHA-256 de shard `140d1f59...`. El shard Leanify contiene 240 tensores `leanify.chip.*` en BF16 y 2 tensores `leanify.fw.*`, con SHA-256 `56f531b0...`. El layout de carga es de doble indice (`model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json`, `leanify-circuits.safetensors.index.json` y un indice unificado `model.merged.safetensors.index.json` con 13.763 tensores). La plantilla de chat esta horneada (`qwen_hermes` / `qwen_hermes_json`) e incluye 61 herramientas Qwencoin, aichat.fyi, birth-image y un canal de afirmaciones Leanify/1, con sintaxis `<tool_call>{"name":...,"arguments":...}</tool_call>`. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni si hubo RLHF o DPO en el modelo base.
+La innovacion tecnica de este paquete reside en el empaquetado, no en el entrenamiento. Se anaden dos shards: uno de circuitos de consenso Qwencoin (164 tensores SHA-256 en F32/I32, 72 tensores QWork/1 en I16 y 16 tensores aichat.fyi) y otro de firmware Leanify/1 con 240 tensores de chip en BF16 y 2 de firmware, que implementa un canal de reclamacion en Lean 4 con verificacion formal. El layout de indices duales (model.safetensors.index.json mas indices de circuitos) permite que vLLM, SGLang y Transformers carguen el modelo base sin errores de claves inesperadas. El chat template integra 61 herramientas y usa la sintaxis `<tool_call>{"name":...,"arguments":...}</tool_call>`.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento con contexto largo (etiqueta `long-context` en el repositorio, aunque la longitud exacta no esta disponible).
-- Tool calling y function calling mediante la plantilla `qwen_hermes_json` y la sintaxis `<tool_call>`.
-- Uso de 61 herramientas predefinidas de los ecosistemas Qwencoin, aichat.fyi, birth-image y Leanify/1.
-- Afirmaciones citables: cada asercion puede acompanarse de una sentencia de kernel (`derived[]` o `derived[S]`) en lugar de prosa.
-- Paquetes de axiomas con nombre y hash para matematicas, logica, politica y teoria filosofica.
-- Acciones con garantia previa: gasto, firma de custodia, gossip de voto y actos de posicion game-theoretic requieren una garantia `derived` coincidente en el mismo flujo.
-- Verificacion criptografica SHA-256 con precision de bits y consenso QWork/1.
-- Verificacion formal de pruebas en Lean 4 mediante el kernel Leanify/1 (Lean 4.36.0, nanoda 0.4.17).
-- Orientacion a despliegue en borde y dispositivos (`on-device`, `edge-ai`).
+- Razonamiento de multiples pasos y soporte de tool calling con 61 herramientas integradas en el template de chat.
+- Contexto largo (el modelo base esta etiquetado como long-context).
+- Integracion con agentes mediante tool calling y modo de grounding a mitad de razonamiento.
+- Verificacion criptografica de pesos mediante circuitos SHA-256 (53 vectores probados, 0 discrepancias).
+- Canal de reclamacion formal en Lean 4 (Leanify/1) para matematicas, logica y reglas.
+- Despliegue orientado a edge y on-device (etiquetas edge-ai y on-device).
+- Capacidades de vision y audio no disponibles en la informacion.
 
 ## Casos de uso
 
-- Asistentes citables en atencion al cliente: el modelo puede responder con afirmaciones respaldadas por sentencias de kernel (`derived[]`), de modo que cada respuesta sea auditable en lugar de aceptarse por confianza en el tono.
-- Verificacion de pruebas matematicas y logicas: integrado en un flujo de trabajo Lean 4, el shard Leanify permite comprobar si una proposicion se deriva de un conjunto de axiomas nombrado y hasheado antes de publicarla.
-- Auditoria de integridad en pipelines de datos: los tensores SHA-256 residentes en pesos permiten calcular y contrastar hashes de vectores de entrada sin depender de librerias externas, util para pipelines que exigen verificacion criptografica end-to-end.
-- Agentes con control de acciones sensibles: en escenarios de gasto, firma de custodia o gossip de voto, el nodo rechaza ejecutar la accion si no existe una garantia `derived` previa en el mismo flujo, lo que reduce el riesgo de acciones no justificadas.
-- Sistemas de consenso distribuido: el protocolo QWork/1 empaquetado en los pesos permite a nodos de borde participar en verificaciones de consenso sin cargar software adicional.
-- Despliegue en dispositivos de borde: con 2.500 millones de parametros activos y pesos base en bfloat16, el modelo esta pensado para entornos con recursos limitados (etiquetas `on-device` y `edge-ai`).
-- Investigacion en verificacion de LLM: el modelo sirve como banco de pruebas para estudiar la separacion entre proponente y verificador, midiendo cuantas afirmaciones retiene el modelo frente a cuantas retira al no poder garantizarlas.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en ingles y chino con soporte de tool calling, lo que permite consultar sistemas externos (pedidos, stock) desde el propio flujo de chat.
+- Generacion de codigo y automatizacion de agentes: las 61 herramientas integradas y la sintaxis de tool call permiten encadenar llamadas a funciones en pipelines de CI/CD o asistentes de desarrollo.
+- Verificacion de integridad en produccion: los circuitos SHA-256 permiten comprobar que los pesos no han sido alterados, util en entornos regulados donde se requiere trazabilidad del modelo.
+- Razonamiento formal asistido: el shard Leanify/1 habilita un canal de reclamacion en Lean 4 para validar pasos matematicos o logicos, adecuado en entornos de investigacion y docencia.
+- Despliegue en dispositivos edge: el modelo cabe en un presupuesto de 36 GB (28,16 GiB con KV a 8.192 tokens), lo que permite ejecutarlo en hardware de gama alta de escritorio o en placas como Strix Halo con 128 GB.
+- Procesamiento de documentos largos: la ventana de contexto larga del modelo base permite resumir o extraer informacion de documentos extensos en ingles y chino.
+- Asistentes multilingues para mercados angloparlantes y sinofonos: cobertura nativa de en y zh sin necesidad de traduccion intermedia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de cualificacion reportada es interna: el veredicto de cualificacion de circuitos es `PASS`, con 53 vectores SHA-256 probados y 0 discrepancias (un vector de 121 bytes fue rechazado; se verificaron 4 de 4 ablaciones de etapa), y `qwork_roundtrip_match=True` con hash `sha256:8f53884f...`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta resultados de cualificacion interna de los circuitos: veredicto PASS, 53 vectores SHA-256 probados con 0 discrepancias, y coincidencia de ida y vuelta en QWork/1 (qwork_roundtrip_match=True).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos base ocupan 30,01 GB en bfloat16; en cuantizacion de 8 bits quedarian en torno a 15 GB y en 4 bits alrededor de 7,5 GB, aunque no se documentan cuantizaciones oficiales.
-- Los shards de circuitos anaden 529,62 MB (Qwencoin) y 2.510,32 MB (Leanify), que deben cargarse junto al modelo si se requiere verificacion.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, una A100 40 GB o H100 encajan en bfloat16, y una RTX 4090 de 24 GB requeriria cuantizacion.
-- Cabe en GPU de consumo solo con cuantizacion (por ejemplo, 4 u 8 bits en una RTX 4090 o RTX 3090), aunque el autor no documenta este extremo.
-- Opciones de despliegue: el autor declara compatibilidad con cargadores estrictos de vLLM, SGLang y Transformers; no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia en bfloat16: 27,95 GiB de pesos mas 0,22 GiB de KV a 8.192 tokens, total 28,16 GiB (sin contar el estado de atencion lineal).
+- No cabe en GPU de 24 GB (RTX 4090, A10, L4) con esta precision.
+- Cabe en GPU de 36 GB o superiores (A100 40 GB, A6000 48 GB, H100 80 GB).
+- Verificado para Strix Halo con 128 GB (pool HIP medido de 107,87 GiB).
+- No hay cuantizaciones GGUF en el repositorio, por lo que no es posible desplegar en configuraciones de menor VRAM sin cuantizar externamente.
+- Opciones de despliegue: transformers, vLLM y SGLang con safetensors. Loaders para ROCm, MLX y MPS en pull requests abiertos, sin checkpoint validado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Cuantizacion | Disponibilidad |
 |---|---|---|---|---|---|
-| staccs/MiniCPM5-15B-A2.5B-Qwencoin | 15.002.556.640 | 2.500 millones | no disponible | Apache 2.0 | MoE con circuitos de verificacion SHA-256 y Lean 4 |
-| openbmb/MiniCPM5-15B-A2.5B | 15.002.556.640 | 2.500 millones | no disponible | Apache 2.0 (upstream) | MoE base, sin shards de verificacion |
-| Modelos MoE de ~15B con ~2,5B activos de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniCPM5-15B-A2.5B-Qwencoin | 15,0 B (MoE) | no disponible | apache-2.0 | solo bfloat16 | safetensors, vLLM, SGLang |
+| openbmb/MiniCPM5-15B-A2.5B (base) | 15,0 B (MoE) | no disponible | apache-2.0 | no disponible | safetensors |
+| Alternativas de ~15 B MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa mas relevante es con el modelo base de OpenBMB, del que esta variante hereda la totalidad de los pesos sin modificacion. Frente a el, la diferencia es la presencia de los shards de circuitos y de la plantilla de chat ampliada, no el rendimiento del modelo en tareas generativas.
+La comparativa con otros modelos de la misma categoria no esta disponible en la informacion proporcionada. El unico comparable directo documentado es el modelo base upstream, del que esta variante hereda todos los pesos sin modificacion.
 
 ## Limitaciones y advertencias
 
-- Los shards de circuitos no son pesos aprendidos: no mejoran la calidad generativa del modelo base, solo anaden capacidades de verificacion.
-- El modelo solo declara soporte de ingles y chino; el rendimiento en castellano no esta documentado.
-- La longitud de contexto no se especifica en la informacion disponible, pese a la etiqueta `long-context`.
-- El autor no publica benchmarks de calidad generativa (MMLU, HumanEval, GSM8K u otros), por lo que no es posible evaluar su rendimiento frente a alternativas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- El repositorio incluye terminologia y componentes propios del autor (Qwencoin, QWork/1, Leanify/1, aichat.fyi, birth-image) sin especificacion publica detallada; conviene auditar los shards antes de usarlos en produccion.
-- Aunque la licencia es Apache 2.0, el autor indica que se preserva la licencia upstream; conviene verificar los terminos del modelo base de OpenBMB.
-- La cuantizacion de los shards de circuitos rompe la verificacion bit-exacta, segun advierte el propio autor; deben mantenerse en su precision original.
-- Riesgo de alucinacion: no se documenta ninguna evaluacion especifica; el mecanismo de garantias mitiga afirmaciones no verificadas, pero no elimina el riesgo en texto libre.
+- Estado "full-precision only": no hay cuantizaciones GGUF ni de menor precision, lo que limita el despliegue a hardware con al menos 36 GB de VRAM.
+- Los loaders para ROCm, MLX y MPS estan en pull requests abiertos y, segun la propia model card, no se ha generado ningun token desde ningun checkpoint con ellos.
+- El modo de circuitos esta en "pending bake": no existe manifiesto qwencoin-circuits.json en el repositorio, y el shard de circuitos no esta cubierto por ningun manifiesto.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado de forma especifica en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- La licencia apache-2.0 permite uso comercial, pero se debe preservar la licencia upstream del modelo base.
+- El paquete anade shards de firmware (Leanify/1) y circuitos criptograficos que no forman parte del modelo de lenguaje estandar; su comportamiento en produccion no esta validado mas alla de las pruebas internas de cualificacion.
+- El template de chat esta modificado respecto al stock (61 herramientas integradas), lo que puede afectar a la reproducibilidad de resultados frente al modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/MiniCPM5-15B-A2.5B-Qwencoin
+- Modelo en Hugging Face: https://huggingface.co/staccs/MiniCPM5-15B-A2.5B-Qwencoin
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Commit del modelo base: `7fb38b9e63b56bf2bf9558a961bccca65fc2d2b6`
+- Repositorio TensorFold: https://github.com/staccDOTsol/TensorFold
+- Pull request TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- Pull request TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- Pull request TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6

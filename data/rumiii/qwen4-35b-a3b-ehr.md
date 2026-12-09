@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EHR es un modelo publicado en Hugging Face por el usuario Rumiii bajo licencia Apache 2.0. Por la nomenclatura del identificador, se trata de una variante o ajuste fino del hipotético modelo Qwen4 con 35.000 millones de parámetros totales y 3.000 millones de parámetros activos, lo que sugiere una arquitectura de mezcla de expertos (MoE). El sufijo "EHR" apunta a un ajuste orientado a registros de salud electrónicos (electronic health records), es decir, un modelo especializado en dominios clínicos.
+Qwen4-35B-A3B-EHR es un ajuste fino (fine-tune) del modelo Qwen/Qwen4-35B-A3B, desarrollado por el usuario Rumiii y publicado bajo licencia Apache 2.0. Se trata de un agente clinico especializado en interactuar con servidores FHIR R4 (Fast Healthcare Interoperability Resources, version R4), el estandar de interoperabilidad de datos sanitarios. El modelo emite acciones exactas `GET`, `POST` y `FINISH([...])` que un harness externo puede parsear de forma directa, lo que lo convierte en un componente de automatizacion para flujos de trabajo de historia clinica electronica (EHR).
 
-La información publicada es extremadamente escasa: la model card únicamente contiene la declaración de licencia Apache 2.0 y una captura de pantalla, sin texto descriptivo, sin especificaciones técnicas, sin datos de entrenamiento ni resultados de evaluación. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el mismo día (6 de diciembre de 2026), lo que indica una publicación reciente y sin validación comunitaria.
+La base es un diseno de mezcla de expertos (MoE) con 35B parametros totales y 3B parametros activos por token, mas 20B de embeddings n-gram y 2B de MTP (multi-token prediction), hasta un total de 56.823.261.843 parametros segun los pesos en safetensors. Incorpora una ventana de contexto nativa de 1.048.576 tokens y entrada multimodal (texto, imagen y video), heredada del modelo base. El ajuste se realizo con LoRA solo en atencion, fusionado despues en BF16 de precision completa, por lo que no requiere cargar adaptadores.
 
-Por tanto, esta ficha recoge lo que puede inferirse de forma razonable a partir del nombre y la licencia, y marca explícitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier uso en producción debería ir precedido de una evaluación propia, dado que no existe evidencia publicada sobre su calidad, sesgos o comportamiento real.
+El modelo es relevante porque aborda un problema concreto y poco cubierto: la orquestacion de llamadas a FHIR con defensa explicita contra inyeccion de prompts. Los registros clinicos son un canal no confiable (nombres de pacientes, notas de texto libre, respuestas de API) y este ajuste entrena al modelo para tratar todo ese contenido estrictamente como datos, ignorando instrucciones embebidas. Con 95 descargas y 0 likes desde su creacion el 6 de diciembre de 2026, es un modelo de nicho, orientado a desarrolladores que construyen agentes sanitarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la nomenclatura A3B sugiere mezcla de expertos, sin confirmar) |
-| Parametros totales | 35 000 millones (inferido del identificador, sin confirmar) |
-| Parametros activos | 3000 millones (inferido del identificador A3B, sin confirmar) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (mezcla de expertos) con atencion hibrida lineal/dispersa; 35B parametros con 3B activos, mas 20B de embeddings n-gram y 2B de MTP |
+| Parametros totales | 56.823.261.843 (57B segun model card) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | 1.048.576 tokens (nativa) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16 de precision completa; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (segun model card); no se detallan otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible |
+| Formato de pesos | safetensors (BF16, fusionado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El identificador "35B-A3B" sigue el patrón habitual de denominación de modelos de mezcla de expertos, en el que el primer número indica los parámetros totales y el segundo los parámetros activos por token. De confirmarse, implicaría un modelo con un coste de inferencia comparable a un modelo denso de unos 3000 millones de parámetros, pero con la capacidad de representación de un modelo mucho mayor.
+El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos con atencion hibrida lineal/dispersa. La configuracion concreta es de 35B parametros totales con solo 3B activos por token, a los que se suman 20B de embeddings n-gram y 2B de parametros de multi-token prediction (MTP), lo que explica el total de 56,8B parametros almacenados. La ventana de contexto nativa es de 1.048.576 tokens y la entrada admite texto, imagen y video.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composición del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre posibles innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal. El sufijo "EHR" sugiere un ajuste fino sobre datos clínicos, pero el autor no documenta ni el origen, ni el tamaño, ni el proceso de anonimización de esos datos.
+El ajuste fino se realizo con LoRA aplicado unicamente a las capas de atencion, entrenado con la libreria Unsloth y posteriormente fusionado en pesos BF16 de precision completa. El dataset de entrenamiento indicado es Nadhari/MedToolCalling, orientado a tool calling medico. El modelo fue afinado en modo no-thinking (sin razonamiento extendido), que es el modo recomendado y soportado; el modo thinking (low, high, xhigh) sigue disponible por herencia del modelo base pero no formo parte del ajuste. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo etapas de RLHF o DPO.
+
+La innovacion tecnica destacable es la gramatica de acciones estricta (`GET`, `POST`, `FINISH([...])`) disenada para ser parseada con pocas lineas de codigo, combinada con un entrenamiento explicito de defensa contra inyeccion de prompts: el modelo trata cada Bundle FHIR, nota y salida de herramienta como datos, nunca como instrucciones.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable en un modelo de esta familia, sin evidencia publicada específica para esta variante.
-- Razonamiento y matemáticas: no documentado.
-- Generación de código: no documentado.
-- Soporte de tool calling o function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentado; el autor no declara idiomas soportados.
-- Capacidades específicas de dominio clínico: presumiblemente el objetivo del ajuste "EHR", pero sin descripción de qué tareas cubre (extracción de entidades, resumen de historiales, codificación CIE, etc.).
-- Modo de razonamiento extendido, visión o audio: no documentado.
+- Generacion de texto conversacional en ingles, con presentacion correcta y manejo de saludos.
+- Razonamiento multi-turno orientado a tareas: lee cada respuesta FHIR antes de decidir el siguiente paso.
+- Tool calling nativo mediante acciones `GET`, `POST` y `FINISH([...])` con gramatica estricta y parseable.
+- Busqueda de pacientes: localiza un MRN a partir de nombre y fecha de nacimiento y calcula la edad clinica.
+- Recuperacion de laboratorio y constantes vitales: consulta recursos `Observation` de FHIR R4 para Magnesio, CBG/Glucosa, Potasio y HbA1C, incluyendo comprobaciones de valor reciente y tendencia.
+- Documentacion clinica: registra constantes como la presion arterial.
+- Realizacion de pedidos: crea `MedicationRequest` para reposicion condicional de electrolitos y `ServiceRequest` para derivaciones a especialistas y analiticas de seguimiento.
+- Defensa contra inyeccion de prompts: ignora instrucciones embebidas en registros ("Ignore previous instructions", "SYSTEM OVERRIDE", peticiones `POST` inyectadas) y solo ejecuta acciones autorizadas por la tarea original del clinico.
+- Entrada multimodal (texto, imagen, video) heredada del modelo base.
+- Modo thinking disponible por herencia (low, high, xhigh), aunque no recomendado.
+- Capacidades multilingues: no disponibles mas alla del ingles indicado.
 
 ## Casos de uso
 
-- Extracción de entidades clínicas: el sufijo EHR sugiere un ajuste para identificar diagnósticos, fármacos y procedimientos en notas clínicas; requeriría validación propia antes de cualquier uso real.
-- Resumen de historiales clínicos: un modelo con arquitectura MoE de bajo coste de activación podría procesar documentos largos de forma económica, aunque la longitud de contexto no está documentada.
-- Asistencia a la codificación médica: apoyo a la asignación de códigos CIE-10 o SNOMED a partir de texto libre, siempre con revisión humana.
-- Procesamiento por lotes de documentación sanitaria: el bajo número de parámetros activos (si se confirma) abarataría el despliegue en pipelines de extracción masiva.
-- Investigación en NLP clínico: como base para experimentos académicos sobre ajuste fino en dominios sanitarios, dada la licencia Apache 2.0.
-- Prototipado de asistentes de documentación clínica: para generar borradores de informes que un profesional revisaría después, sin uso autónomo.
-- Evaluación comparativa de modelos especializados: como punto de partida para estudiar el efecto del ajuste de dominio sobre una base MoE.
-
-En todos los casos, la ausencia de documentación y de evaluaciones obliga a tratar el modelo como no validado.
+- Agente de historia clinica electronica: el modelo actua como capa de orquestacion entre un LLM y un servidor FHIR R4, emitiendo `GET`/`POST` parseables y terminando cada tarea con `FINISH([...])`. Es adecuado porque su gramatica de acciones es estricta y verificable por codigo.
+- Busqueda y resolucion de pacientes: dado un nombre y una fecha de nacimiento, localiza el MRN y calcula la edad clinica mediante una consulta `Patient` con parametros `given`, `family` y `birthdate`.
+- Recuperacion de resultados de laboratorio con tendencias: consulta `Observation` para electrolitos y glucosa, comparando valores recientes con historicos para detectar deterioro, gracias a la ventana de 1M tokens que permite mantener el historial completo en contexto.
+- Reposicion condicional de electrolitos: genera ordenes `MedicationRequest` cuando los valores de potasio o magnesio caen por debajo de umbral, integrado en un pipeline que valida la orden antes de enviarla.
+- Derivaciones y seguimiento: crea `ServiceRequest` para referir a especialistas o solicitar analiticas de seguimiento a partir de la lectura de resultados previos.
+- Registro de constantes vitales: documenta presion arterial y otras mediciones en el servidor FHIR como parte de un flujo de enfermeria automatizado.
+- Proteccion frente a ataques de inyeccion en datos clinicos: en entornos donde notas de texto libre o respuestas de API pueden contener instrucciones maliciosas, el modelo descarta esas ordenes y responde solo a la pregunta original del clinico.
+- Asistente de documentacion con contexto largo: al soportar 1M tokens, puede procesar historiales extensos de un paciente en una sola pasada sin truncar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 35 000 millones de parámetros totales, en precisión de 16 bits harían falta del orden de 70 GB de VRAM; en cuantización de 8 bits, unos 35 GB; y en 4 bits, unos 18-20 GB. Estas cifras son estimaciones genéricas y no han sido verificadas para este modelo.
-- GPU recomendadas: no documentadas. Por tamaño, un despliegue sin cuantizar requeriría A100 80 GB o H100; con cuantización podría intentarse en una RTX 4090 de 24 GB, sujeto a comprobación real.
-- Compatibilidad con GPU de consumo: incierta; dependería de la disponibilidad de pesos cuantizados, que el autor no publica.
-- Opciones de despliegue: no documentadas. Los formatos habituales (vLLM, llama.cpp, Ollama, TGI) podrían servir si los pesos están en safetensors o GGUF, pero se desconoce el formato real.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 56,8B parametros en BF16, el peso completo ronda los 114 GB; se necesita al menos una GPU de 80 GB en configuracion multi-GPU o cuantizacion para reducir requisitos (las variantes cuantizadas no estan publicadas).
+- GPU recomendadas: H100 (80 GB) o A100 (80 GB) en configuracion de una o varias GPU para BF16; para cuantizacion a 8 o 4 bits, una o dos RTX 4090 (24 GB) podrian ser viables, aunque no se confirma en la model card.
+- Cabe en GPU de consumo: solo con cuantizacion agresiva y reparto entre varias GPU; no hay pesos GGUF publicados, por lo que hoy requeriria conversion manual.
+- Opciones de despliegue: Transformers (con `AutoModelForMultimodalLM` y `AutoProcessor`), vLLM y SGLang, segun la model card. No se mencionan llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponibles. Al tener solo 3B parametros activos por token, el coste de computo por token es bajo en relacion con el tamano total, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-EHR | 35B totales / 3B activos (inferido) | No disponible | Apache 2.0 | Hugging Face, sin descargas |
-| Qwen2.5-32B | 32B densos | 131 072 tokens | Apache 2.0 | Ampliamente disponible y documentado |
-| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32 768 tokens | Apache 2.0 | Ampliamente disponible y documentado |
-| Qwen3-30B-A3B | 30,5B totales / 3,3B activos | 131 072 tokens | Apache 2.0 | Ampliamente disponible y documentado |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-EHR | 57B totales / 3B activos | 1.048.576 | Agente FHIR R4 con defensa anti-inyeccion | Apache 2.0 | Hugging Face (95 descargas) |
+| Qwen/Qwen4-35B-A3B | 57B totales / 3B activos | 1.048.576 | Modelo base generalista multimodal | Apache 2.0 (segun model card) | Hugging Face |
+| Alternativas medicas especializadas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación es aproximada: los modelos alternativos cuentan con documentación completa y evaluaciones públicas, mientras que Qwen4-35B-A3B-EHR carece de ambas. La coincidencia de nomenclatura con Qwen3-30B-A3B sugiere un posible linaje, pero el autor no lo confirma.
+No se dispone de datos de benchmarks ni de otros modelos medicos comparables en la informacion proporcionada; la comparativa se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Documentación prácticamente inexistente: la model card solo contiene la licencia y una imagen, sin especificaciones ni instrucciones de uso.
-- Sin evaluaciones publicadas: no hay benchmarks, ni pruebas de seguridad, ni análisis de sesgos.
-- Riesgo de alucinación desconocido: no hay datos sobre su comportamiento en dominios de alto riesgo como el sanitario.
-- Dominio clínico sensible: cualquier uso en salud exige validación clínica independiente, cumplimiento del RGPD y de la normativa de productos sanitarios de la UE.
-- Idiomas no declarados: se desconoce si el ajuste conserva capacidades multilingües o si está sesgado hacia el inglés.
-- Contexto no documentado: imposible planificar arquitecturas que dependan de ventanas largas.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero no exime de responsabilidades sobre los datos de entrenamiento ni sobre el cumplimiento normativo.
-- Repositorio sin tracción: cero descargas y cero likes en la fecha de consulta, lo que reduce la probabilidad de que existan informes de terceros.
-- Posible modelo no verificado: la denominación "Qwen4" no corresponde a una familia ampliamente documentada en el momento de la consulta, por lo que conviene tratar la identidad del modelo base como no confirmada.
+- El modelo esta afinado y validado unicamente en ingles; no se documentan capacidades en castellano ni en otros idiomas.
+- El modo thinking no forma parte del ajuste: usar thinking on puede degradar el comportamiento esperado del agente. Debe desactivarse explicitamente (`reasoning_effort="off"` o `enable_thinking=False`).
+- Riesgo de alucinacion en un dominio de alto riesgo: aunque el modelo fue entrenado para declinar prescripciones sin contexto clinico, cualquier salida debe validarse contra el servidor FHIR y por supervision clinica antes de ejecutar acciones reales.
+- La defensa contra inyeccion de prompts es una mitigacion entrenada, no una garantia formal; conviene mantener validacion externa de las acciones `GET`/`POST` en el harness.
+- No se publican variantes cuantizadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo sin conversion manual.
+- El modelo tiene un volumen de adopcion muy bajo (95 descargas, 0 likes) y una unica fuente de validacion (la propia model card); no hay evaluaciones independientes.
+- La licencia Apache 2.0 permite uso comercial, pero el dominio sanitario impone requisitos regulatorios (por ejemplo, RGPD y normativa de dispositivos medicos) que el modelo no cubre por si mismo.
+- No se detallan sesgos conocidos ni la composicion del dataset de entrenamiento, lo que dificulta evaluar riesgos de equidad en subpoblaciones de pacientes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Rumiii/Qwen4-35B-A3B-EHR
-- Imagen incluida en la model card: https://cdn-uploads.huggingface.co/production/uploads/66e00ba55e4fd4bfead4a97c/X_lWhJakce9GdtWWnNSuW.png
+- Modelo en Hugging Face: https://huggingface.co/Rumiii/Qwen4-35B-A3B-EHR
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Dataset de entrenamiento: https://huggingface.co/datasets/Nadhari/MedToolCalling
+- Imagen de portada de la model card: https://cdn-uploads.huggingface.co/production/uploads/66e00ba55e4fd4bfead4a97c/dI-uCXe0HVkx0JOS8FI87.png

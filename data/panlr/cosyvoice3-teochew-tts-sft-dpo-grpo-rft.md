@@ -1,74 +1,86 @@
 # panlr/CosyVoice3-Teochew-TTS-SFT-DPO-GRPO-RFT
 
 ## Resumen
-CosyVoice3-Teochew-TTS-SFT-DPO-GRPO-RFT es un modelo de síntesis de voz (text-to-speech) especializado en teochew (dialecto min nan del sur de China, también llamado chaozhou), desarrollado por el usuario panlr a partir del modelo base FunAudioLLM/Fun-CosyVoice3-0.5B-2512 de FunAudioLLM (Alibaba). El modelo parte de la arquitectura CosyVoice 3 con 0,5 mil millones de parámetros y ha sido afinado mediante una cadena de tres etapas: SFT (supervised fine-tuning), DPO (direct preference optimization) y GRPO/RFT (reinforcement fine-tuning), lo que indica un esfuerzo por alinear la calidad prosódica y la naturalidad del habla en un dialecto con escasos recursos digitales.
 
-Su relevancia radica en que el teochew es una variedad lingüística con muy poca cobertura en sistemas TTS comerciales, y este modelo demuestra que es viable adaptar un modelo base multilingüe de 0,5B a un dialecto concreto mediante técnicas de alineamiento por preferencias. El tag "code-switching" sugiere capacidad para alternar entre teochew y mandarín, un fenómeno habitual en hablantes reales de la región.
+CosyVoice3-Teochew-TTS-SFT-DPO-GRPO-RFT es un modelo de sintesis de voz (text-to-speech) especializado en teochew (dialecto min nan meridional hablado en la region de Chaoshan, China, y por comunidades de la diaspora). Lo desarrolla el usuario panlr a partir del modelo base FunAudioLLM/Fun-CosyVoice3-0.5B-2512, un transformer de aproximadamente 0,5 mil millones de parametros publicado por FunAudioLLM (equipo de Alibaba). El modelo resuelve el problema de la sintesis de voz en una lengua de bajos recursos para la que los TTS generalistas no ofrecen cobertura fiable.
 
-El repositorio pesa 7,5 GB y se distribuye en formatos safetensors y ONNX, lo que facilita su despliegue tanto en entornos de investigación como en producción con runtimes de inferencia optimizados. La licencia es Apache 2.0, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+La relevancia del modelo reside en su pipeline de ajuste en tres etapas encadenadas: SFT (supervised fine-tuning), DPO (direct preference optimization) y GRPO/RFT (reinforcement fine-tuning con group relative policy optimization). Este esquema busca alinear la salida acustica con preferencias humanas y mejorar la inteligencia de la prosodia y la naturalidad mas alla del simple ajuste supervisado, algo poco habitual en TTS de dialectos minoritarios.
+
+El repositorio ocupa 7,5 GB e incluye pesos en safetensors y exportaciones ONNX, lo que facilita el despliegue en entornos sin GPU dedicada. Tiene acceso restringido (gated) y licencia CC-BY-4.0, y esta etiquetado como modelo en chino (zh), aunque su dominio real es el dialecto teochew.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CosyVoice 3 (modelo TTS neuronal, base Fun-CosyVoice3-0.5B-2512) |
-| Parametros totales | 0,5 mil millones (500M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (CosyVoice3, basado en Fun-CosyVoice3-0.5B-2512) |
+| Parametros totales | aproximadamente 0,5 mil millones (heredados del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen safetensors y ONNX) |
-| Idiomas soportados | zh (teochew, con code-switching; tag de idioma: zh) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible (incluye exportaciones ONNX; no se detallan variantes de cuantizacion) |
+| Idiomas soportados | zh (etiqueta); dominio efectivo: teochew |
+| Licencia | cc-by-4.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en CosyVoice 3, la arquitectura TTS neuronal de FunAudioLLM (Alibaba) que combina un modelo de lenguaje para la generación de tokens de habla con un decoder vocoder para la síntesis de audio. El modelo base Fun-CosyVoice3-0.5B-2512 tiene 0,5B de parámetros, lo que lo sitúa en la gama ligera y permite inferencia en hardware moderado.
 
-El proceso de entrenamiento documentado en el nombre del modelo consta de tres fases: SFT (supervised fine-tuning) sobre datos de teochew, seguido de DPO (direct preference optimization) para alinear la salida con preferencias humanas de naturalidad y prosodia, y finalmente GRPO/RFT (reinforcement fine-tuning) para refinar aún más la calidad. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni los detalles del proceso de anotación de preferencias. La inclusión del tag "code-switching" indica que el modelo fue entrenado para manejar alternancia de código entre teochew y mandarín.
+El modelo hereda la arquitectura de CosyVoice3 (familia Fun-CosyVoice3), un sistema TTS neural de aproximadamente 0,5 B de parametros que combina un modelo de lenguaje acustico con un decoder vocoder para generar waveform a partir de texto. No se dispone de detalles publicos sobre la composicion exacta de capas, atencion o mecanismo de tokenizacion acustica en la informacion proporcionada.
+
+El entrenamiento se realizo en tres fases sobre el modelo base: primero un ajuste supervisado (SFT) con datos de teochew; despues DPO para alinear las muestras generadas con preferencias; y finalmente GRPO/RFT (reinforcement fine-tuning) para refinar la politica de generacion. Este encadenamiento SFT a DPO a GRPO es la innovacion tecnica destacable del modelo. No se especifican el numero de tokens de audio, la composicion del dataset ni el volumen de pares de preferencia empleados.
 
 ## Capacidades
-- Síntesis de voz (TTS) en teochew a partir de texto.
-- Capacidad de code-switching (alternancia entre teochew y mandarín) según el tag del repositorio.
-- Generación de audio en formato ONNX y safetensors, apto para despliegue en producción.
-- Afinamiento por preferencias (DPO + GRPO/RFT) orientado a mejorar naturalidad y prosodia.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modos de razonamiento extendido.
+
+- Sintesis de voz (text-to-speech) en teochew a partir de texto de entrada.
+- Generacion de audio con prosodia ajustada mediante preferencias humanas (DPO) y refuerzo (GRPO/RFT).
+- Exportacion ONNX para inferencia en CPU o entornos sin CUDA.
+- Pesos en safetensors para carga con la libreria cosyvoice.
+- Capacidad multilingue limitada: la etiqueta oficial es zh y el dominio entrenado es teochew.
+- No se documenta soporte de tool calling, agentes, vision, audio de entrada ni modo de razonamiento explicito.
 
 ## Casos de uso
-- **Preservación lingüística del teochew**: generar audiolibros, material educativo y grabaciones de referencia para una lengua con escasa presencia digital, usando el modelo para sintetizar textos transcritos en teochew.
-- **Atención al cliente en comunidades teochew-parlantes**: desplegar un TTS que responda en teochew (con code-switching a mandarín) en sistemas de IVR o asistentes telefónicos para poblaciones de la diáspora en el sudeste asiático y China.
-- **Locución automatizada para medios regionales**: producir voces en off para vídeos, podcasts y noticias dirigidos a audiencias de Chaozhou/Shantou, reduciendo el coste frente a locutores humanos.
-- **Accesibilidad**: convertir texto a voz en teochew para personas con discapacidad visual o dificultades lectoras en comunidades donde el teochew es la lengua oral principal.
-- **Investigación en TTS de bajos recursos**: servir como caso de estudio reproducible de adaptación de un modelo base de 0,5B a un dialecto mediante SFT + DPO + GRPO, útil para académicos que trabajen en otras variedades minorizadas.
-- **Prototipado de asistentes de voz multilingües**: integrar el modelo en pipelines que requieran alternancia teochew-mandarín, aprovechando el soporte de code-switching para conversaciones naturales.
+
+- Locucion de contenidos en teochew para medios de la diaspora: el modelo genera voz sintetica a partir de guiones de texto, cubriendo un idioma sin cobertura en TTS comerciales.
+- Audiolibros y narracion de documentos en teochew: se puede procesar texto largo por fragmentos y concatenar el audio resultante.
+- Accesibilidad para hablantes de teochew con discapacidad visual: lectura de pantalla con voz en su lengua materna.
+- Preservacion linguistica: generacion de corpus de audio sintetico para documentacion y ensenanza del dialecto.
+- Asistentes de voz locales: integracion en dispositivos con ONNX para respuestas habladas en teochew sin depender de la nube.
+- Doblaje y localizacion de contenido educativo: sintesis de lecciones o tutoriales para comunidades teochew-hablantes.
+- Prototipado de interfaces conversacionales: el tamano de 0,5 B y la exportacion ONNX permiten iterar rapidamente en entornos de desarrollo modestos.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- **VRAM estimada**: al tratarse de un modelo de 0,5B parámetros, la inferencia en FP16 requiere aproximadamente 1-2 GB de VRAM para los pesos, más overhead del vocoder y del runtime (estimación orientativa; no confirmada en la información disponible).
-- **GPU recomendadas**: GPU consumer como RTX 3060/4060/4090 son suficientes para un modelo de este tamaño; para producción con concurrencia se recomiendan A100 o H100.
-- **Consumer GPU**: sí, cabe en GPUs consumer de gama media gracias al tamaño reducido (0,5B).
-- **Opciones de despliegue**: el repositorio incluye ONNX, lo que permite usar ONNX Runtime; la librería declarada es `cosyvoice`. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI (son runtimes orientados a LLM, no a TTS).
-- **Latencia y throughput**: no disponibles.
+
+- VRAM estimada: no disponible de forma oficial; con 0,5 B de parametros en fp16 el peso ronda 1 GB, por lo que la inferencia cabe en GPUs consumer de 4-8 GB, aunque no se confirma en la documentacion.
+- GPU recomendadas: no disponible; por tamano, una RTX 3060/4060 o superior seria suficiente, y A100/H100 no son necesarias.
+- Cabe en GPU consumer: probablemente si, dado el tamano del modelo base; sin confirmacion oficial.
+- Opciones de despliegue: libreria cosyvoice, runtime ONNX; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI (son motores orientados a LLM de texto, no a TTS).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Notas |
-|---|---|---|---|---|
-| CosyVoice3-Teochew-TTS-SFT-DPO-GRPO-RFT | 0,5B | zh (teochew) | Apache 2.0 | Afinado específico para teochew con DPO+GRPO |
-| Fun-CosyVoice3-0.5B-2512 (base) | 0,5B | multilingüe (zh y otros) | Apache 2.0 (según modelo base) | Modelo base sin afinamiento a teochew |
-| CosyVoice 2 | no disponible | multilingüe | Apache 2.0 | Generación anterior de la familia CosyVoice |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
+|---|---|---|---|---|---|
+| CosyVoice3-Teochew-TTS-SFT-DPO-GRPO-RFT | aproximadamente 0,5 B | no disponible | zh / teochew | cc-by-4.0 | gated |
+| FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (base) | aproximadamente 0,5 B | no disponible | zh y multilingue (segun modelo base) | no disponible | no disponible |
+| Otros TTS de dialectos min nan | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- **Acceso restringido**: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- **Idioma limitado**: el tag de idioma es únicamente `zh`; no se garantiza calidad fuera del teochew y el mandarín.
-- **Riesgo de alucinación prosódica**: como todo modelo TTS, puede generar pronunciaciones incorrectas o prosodia antinatural en palabras poco frecuentes o nombres propios.
-- **Sesgos**: al entrenarse sobre un corpus limitado de teochew, puede reflejar sesgos de género, edad o variantes dialectales presentes en los datos.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Fun-CosyVoice3-0.5B-2512 y del acceso gated.
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la ficha; es un modelo reciente (noviembre de 2026) sin validación comunitaria extensa.
-- **Sin benchmarks publicados**: no hay métricas objetivas (MOS, WER, similitud de hablante) que permitan evaluar su calidad frente a alternativas.
+
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
+- Cobertura limitada al teochew y al chino; no se garantiza calidad en otros idiomas.
+- Riesgo de alucinacion acustica: pronunciacion incorrecta de tonos o fonemas propios del dialecto, especialmente en textos con caracteres poco frecuentes.
+- Sesgos potenciales derivados del dataset de entrenamiento (voces, genero, registro), no documentados.
+- Sin benchmarks publicados: la calidad real frente al modelo base no esta cuantificada.
+- Uso comercial permitido por CC-BY-4.0 con atribucion, pero conviene verificar las condiciones del modelo base Fun-CosyVoice3, que pueden imponer restricciones adicionales.
+- El pipeline SFT/DPO/GRPO no esta documentado en detalle; la reproducibilidad es limitada.
+- No apto para clonacion de voz sin consentimiento explicito de la persona cuya voz se imita.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/panlr/CosyVoice3-Teochew-TTS-SFT-DPO-GRPO-RFT
 - Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+- Repositorio CosyVoice (FunAudioLLM): https://github.com/FunAudioLLM/CosyVoice

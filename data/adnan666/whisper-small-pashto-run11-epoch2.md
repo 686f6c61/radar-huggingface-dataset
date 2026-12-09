@@ -2,101 +2,95 @@
 
 ## Resumen
 
-El modelo `Adnan666/whisper-small-pashto-run11-epoch2` es un ajuste fino (fine-tune) del modelo de reconocimiento automatico del habla (ASR) Whisper small de OpenAI, publicado en Hugging Face por el usuario Adnan666. Por el nombre del repositorio, el ajuste esta orientado a la transcripcion de audio en pashto (tambien conocido como pashtun o afgano), una lengua indoirania hablada por mas de 40 millones de personas principalmente en Afganistan y Pakistan. El nombre "run11-epoch2" sugiere que se trata del undecimo experimento de una serie de entrenamientos y que el checkpoint publicado corresponde a la segunda epoca.
+whisper-small-pashto-run11-epoch2 es un ajuste fino del modelo de reconocimiento automatico del habla (ASR) Whisper Small de OpenAI, especializado en pastun (pashto). Lo desarrolla el usuario Adnan666 como parte de una serie de experimentos de ajuste (run11) sobre un checkpoint intermedio denominado whisper-small-pashto-run11-cv24only. El modelo parte de la arquitectura encoder-decoder transformer de Whisper Small, con 241.734.912 parametros, y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
-Con 241.734.912 parametros (aproximadamente 242 millones), el modelo se situa en la categoria "small" de la familia Whisper, lo que lo convierte en una opcion ligera y desplegable en hardware de consumo, a diferencia de las variantes medium (769 M) y large (1550 M). El repositorio ocupa 66,7 GB, un tamano desproporcionado para un modelo de este numero de parametros, lo que apunta a la presencia de multiples checkpoints intermedios, estados del optimizador u otros artefactos de entrenamiento ademas de los pesos finales en safetensors.
+El problema que aborda es la transcripcion de audio en pastun, un idioma con recursos limitados y escasa representacion en los corpus de entrenamiento de los modelos ASR multilingues. El ajuste se realizo con la libreria Transformers y el Trainer de Hugging Face, con un regimen de learning rate muy bajo (5e-06) y una sola epoca de entrenamiento sobre un conjunto de datos no especificado en la model card.
 
-Su relevancia radica en la escasez de modelos ASR publicos y abiertos para lenguas de bajos recursos como el pashto, donde los modelos multilingues genericos de Whisper suelen ofrecer tasas de error elevadas. El modelo acumula 171 descargas y 0 "likes", y no declara licencia ni idiomas soportados en la informacion disponible. La busqueda web realizada no devolvio ningun resultado relacionado con este modelo: los unicos enlaces recuperados corresponden al portal de streaming ZDF y son completamente ajenos al ambito del ASR.
+La relevancia de esta ficha es doble: por un lado, documenta un checkpoint concreto con un WER de evaluacion del 50,23 %, una cifra que debe interpretarse con cautela porque el conjunto de evaluacion no se detalla; por otro, sirve como ejemplo de practica de ajuste fino de ASR para idiomas de bajos recursos. El modelo es pequeno y puede ejecutarse en hardware de consumo, lo que lo hace accesible para experimentacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia Whisper small; dato derivado del modelo base, no confirmado en la model card) |
-| Parametros totales | 241.734.912 (segun safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la arquitectura Whisper small trabaja con ventanas de audio de 30 segundos) |
-| Tipos de cuantizacion | no disponible (el repositorio solo declara pesos safetensors; no se confirman versiones GGUF, int8 o int4) |
-| Idiomas soportados | no disponible (el nombre del repositorio sugiere pashto, pero no se declara oficialmente) |
-| Licencia | no disponible |
+| Arquitectura | Whisper Small (encoder-decoder transformer) |
+| Parametros totales | 241.734.912 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 segundos, valor estandar de Whisper) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | pastun (objetivo del ajuste); lista oficial no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 66,7 GB |
-| Descargas | 171 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-11 |
-| Ultima actualizacion | 2026-09-13 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper small: un transformer encoder-decoder con aproximadamente 12 capas en el encoder y 12 en el decoder, anchura de modelo de 768 dimensiones, 12 cabezas de atencion y un vocabulario multilingue de 51.865 tokens (estas cifras corresponden a la arquitectura estandar de Whisper small y no se confirman de forma explicita en la model card). El modelo recibe representaciones log-Mel de audio y genera texto de forma autorregresiva, con soporte para tareas de transcripcion y traduccion mediante tokens de tarea. Al tratarse de un fine-tune, la unica informacion verificable sobre el entrenamiento es la que sugiere el propio nombre del repositorio: seria la ejecucion numero 11 de una serie de experimentos y el checkpoint correspondiente a la epoca 2.
+El modelo hereda la arquitectura de Whisper Small: un transformer encoder-decoder con atencion multi-cabeza, entrenado originalmente por OpenAI para transcripcion y traduccion de voz multilingue. Whisper procesa audio en ventanas de 30 segundos convertidas a espectrogramas mel, y el decoder genera tokens de texto condicionados por tokens especiales de idioma y tarea. El checkpoint de partida es Adnan666/whisper-small-pashto-run11-cv24only, que a su vez es un ajuste previo del mismo autor.
 
-No se dispone de informacion sobre el conjunto de datos de entrenamiento, el numero de horas de audio, la composicion del corpus, si se aplicaron tecnicas de aumento de datos, ni si hubo un proceso de ajuste con RLHF, DPO o similar. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o destilacion. El hecho de que el checkpoint se detenga en la epoca 2 y de que el repositorio contenga 66,7 GB de datos sugiere un proceso de entrenamiento con guardado frecuente de checkpoints y posiblemente sin poda posterior, pero es una inferencia y no un dato confirmado.
+El ajuste fino se realizo con el Trainer de Transformers con los siguientes hiperparametros: learning rate de 5e-06, batch de entrenamiento de 16 con acumulacion de gradiente de 2 (batch efectivo de 32), optimizador AdamW con betas (0,9, 0,999) y epsilon 1e-08, scheduler lineal con 200 pasos de calentamiento, una epoca de entrenamiento, semilla 42 y precision mixta nativa AMP. La model card no especifica el dataset de entrenamiento ni su composicion, y solo indica que se desconoce ("unknown dataset"). No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR): transcripcion de audio a texto, presumiblemente optimizado para pashto segun el nombre del repositorio.
-- Transcripcion de audio multilingue: heredada teoricamente del modelo base Whisper small, aunque no se confirma que el fine-tune conserve esas capacidades.
-- Traduccion de voz a texto: la arquitectura Whisper permite la tarea de traduccion, pero no hay confirmacion de que se haya entrenado o evaluado para ello en este checkpoint.
-- Procesamiento de segmentos de audio: por la arquitectura base, manejo de fragmentos de hasta 30 segundos con posibilidad de encadenamiento para audios mas largos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio-vision: no disponible (Whisper es exclusivamente de audio a texto).
-- Modo "thinking": no aplica.
+- Reconocimiento automatico del habla (ASR) en pastun, con salida de transcripcion de texto.
+- Transcripcion de audio de hasta 30 segundos por ventana, segun el diseno estandar de Whisper.
+- Capacidad multilingue heredada de Whisper Small, aunque el ajuste esta orientado al pastun y puede degradar el rendimiento en otros idiomas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, vision ni audio mas alla de la entrada de voz.
+- Compatible con la pipeline automatic-speech-recognition de Transformers y con endpoints de Hugging Face.
 
 ## Casos de uso
 
-- Transcripcion de contenido audiovisual en pashto: el modelo puede emplearse para subtitular videos, entrevistas o programas de radio en pashto, un escenario donde las alternativas comerciales suelen tener cobertura limitada.
-- Archivado y digitalizacion de material oral: bibliotecas, ONG y organismos de patrimonio cultural podrian transcribir archivos de audio historico en pashto para hacerlos buscables en texto.
-- Investigacion linguistica: los corpus transcritos generados con este modelo pueden alimentar estudios de fonetica, morfologia y variacion dialectal del pashto.
-- Asistencia humanitaria y comunicacion en terreno: transcripcion de declaraciones, entrevistas o mensajes de voz recogidos por organizaciones que operan en Afganistan o zonas pashtunhablantes de Pakistan.
-- Accesibilidad: generacion de subtitulos para personas con discapacidad auditiva en contenido hablado en pashto, donde la oferta de subtitulado automatico es escasa.
-- Preprocesado de pipelines NLP: conversion de audio a texto como primer paso de tareas posteriores como analisis de sentimiento, resumen o indexacion semantica en pashto.
-- Prototipado e investigacion en ASR de bajos recursos: sirve como punto de partida para experimentos de comparacion, ajuste adicional o evaluacion de tecnicas de aumento de datos en lenguas con pocos recursos.
-- Integracion en aplicaciones de dictado o asistentes de voz en pashto, siempre que se valide la calidad real del modelo con datos propios.
+- Transcripcion de entrevistas y testimonios en pastun: el modelo puede convertir grabaciones de audio en texto para su posterior analisis cualitativo, aprovechando su tamano reducido para procesar lotes en una sola GPU de consumo.
+- Subtitulado de contenido audiovisual en pastun: integrado en un pipeline que segmenta el audio en ventanas de 30 segundos y aplica el modelo a cada segmento, permite generar subtitulos para videos educativos o informativos.
+- Investigacion linguistica sobre pastun: la transcripcion de corpus orales facilita estudios foneticos, lexicos y morfologicos, aunque el WER del 50 % exige revision humana.
+- Prototipado de asistentes de voz para pastun: el modelo sirve como componente ASR en un sistema de reconocimiento de comandos o dictado, con la advertencia de que la precision actual es limitada.
+- Generacion de datos de entrenamiento para otros modelos: las transcripciones, tras correccion manual, pueden alimentar corpus de texto en pastun para tareas posteriores de NLP.
+- Despliegue en entornos con recursos limitados: al tener 241 millones de parametros, puede ejecutarse en CPU o en GPUs de gama media para tareas de transcripcion por lotes no criticas en tiempo real.
+- Evaluacion comparativa de tecnicas de ajuste fino: el checkpoint documenta una curva de entrenamiento completa con WER por paso, lo que lo hace util como referencia metodologica en experimentos de ASR para idiomas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo; los unicos enlaces recuperados pertenecen al portal de streaming ZDF y no guardan relacion con el reconocimiento automatico del habla. No se dispone por tanto de valores de WER (word error rate), CER, MMLU ni de ninguna otra metrica, ni de comparaciones oficiales con otros modelos.
+La model card declara un unico resultado en el conjunto de evaluacion, sin especificar su composicion:
+
+| Metrica | Valor |
+|---|---|
+| Loss (evaluacion) | 1,0639 |
+| WER (evaluacion) | 50,2334 % |
+
+La curva de entrenamiento registrada muestra una evolucion del WER entre el 47,94 % (mejor valor, paso 18000) y el 51,47 % (peor valor, paso 34000), sin una tendencia clara de mejora sostenida. El model-index oficial no contiene resultados adicionales. No se han publicado resultados de benchmarks en la informacion disponible para comparar con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP32, aproximadamente 1 GB; en FP16/BF16, alrededor de 500 MB; en int8, unos 250-300 MB. Estas cifras se derivan del numero de parametros (242 M) y son estimaciones, no datos confirmados por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; se puede ejecutar con holgura en NVIDIA RTX 3060, RTX 4060, RTX 4090, T4, L4, A10, A100 y H100. El modelo tambien puede correr en CPU, aunque con mayor latencia.
-- Compatibilidad con GPU de consumo: si, cabe sin problema en practicamente cualquier GPU de consumo moderna e incluso en iGPU de portatiles con memoria compartida suficiente.
-- Opciones de despliegue: transformers (PyTorch), faster-whisper (CTranslate2), whisper.cpp, WhisperX, Hugging Face Inference Endpoints y, con la conversion pertinente, vLLM para servir transcripcion a escala. No se confirma disponibilidad de pesos GGUF en el repositorio.
-- Latencia y throughput estimados: no disponibles. Al tratarse de un modelo small de 242 M de parametros, se espera una latencia baja en GPU moderna, pero no hay mediciones publicadas por el autor.
-- Nota de almacenamiento: aunque los pesos del modelo ocupan menos de 1 GB, el repositorio completo son 66,7 GB, por lo que la descarga requiere planificar el espacio en disco o descargar unicamente los archivos safetensors concretos.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1 GB para los pesos (241,7 M de parametros), mas memoria para activaciones y buffers de audio.
+- VRAM estimada en fp16/bf16: aproximadamente 0,5 GB para los pesos, con overhead adicional.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como RTX 3060, RTX 4060, RTX 4090, A100 o H100; el modelo es muy ligero y no requiere aceleradores de gama alta.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes.
+- Opciones de despliegue: pipeline de Transformers, vLLM (para ASR segun soporte), TGI, llama.cpp no aplica por ser un modelo de audio, y endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Licencia | Disponibilidad | Rendimiento en pashto |
+| Modelo | Parametros | Contexto de audio | WER en pastun | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Adnan666/whisper-small-pashto-run11-epoch2 | 241,7 M | Ventanas de audio de 30 s (arquitectura Whisper small) | no disponible | Hugging Face, safetensors | no disponible |
-| openai/whisper-small | 244 M | Ventanas de audio de 30 s | Apache 2.0 | Hugging Face, multiple formatos | no disponible (sin ajuste especifico en pashto) |
-| openai/whisper-medium | 769 M | Ventanas de audio de 30 s | Apache 2.0 | Hugging Face, multiple formatos | no disponible |
-| openai/whisper-large-v3 | 1550 M | Ventanas de audio de 30 s | Apache 2.0 | Hugging Face, multiple formatos | no disponible |
+| whisper-small-pashto-run11-epoch2 | 241,7 M | 30 s | 50,23 % (evaluacion no detallada) | Apache 2.0 | Hugging Face |
+| Whisper Small original (OpenAI) | 241,7 M | 30 s | no disponible para pastun | MIT | Hugging Face, OpenAI |
+| Whisper Large-v3 (OpenAI) | 1.550 M | 30 s | no disponible para pastun | MIT | Hugging Face, OpenAI |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas para la tarea concreta de transcripcion en pashto, por lo que no es posible afirmar cual ofrece mejor WER.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparacion cuantitativa fiable con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: al no especificarse licencia en la model card, no se puede asumir permiso para uso comercial ni redistribucion. Es imprescindible contactar con el autor antes de cualquier uso en produccion.
-- Idiomas no declarados oficialmente: aunque el nombre del repositorio indica pashto, la model card no confirma los idiomas soportados ni el alcance dialectal del ajuste.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de la calidad del modelo, por lo que cualquier despliegue deberia ir precedido de una evaluacion propia con un conjunto de validacion representativo.
-- Riesgo de alucinacion: los modelos Whisper tienden a generar texto plausible cuando el audio es ruidoso, ininteligible o esta en un idioma distinto al de entrenamiento; este riesgo puede verse agravado en un fine-tune con pocas epocas.
-- Sobreajuste potencial: el checkpoint corresponde a la epoca 2 de un experimento ("run11"), lo que puede indicar un entrenamiento corto o no convergido.
-- Tamano del repositorio: 66,7 GB frente a menos de 1 GB de pesos finales implica probablemente checkpoints intermedios o estados de entrenamiento; conviene revisar los archivos antes de descargar el repositorio completo.
-- Sesgos: no hay informacion sobre la composicion demografica, dialectal o de genero del corpus de entrenamiento, por lo que se desconoce el comportamiento del modelo ante voces, acentos o variantes dialectales poco representadas.
-- Riesgo de datos personales: al ser un modelo de ASR aplicado a audio real, su uso implica tratamiento de datos potencialmente personales; deben aplicarse las garantias legales correspondientes (RGPD u otras).
-- Madurez: 171 descargas y 0 likes sugieren un modelo experimental sin validacion por parte de la comunidad.
+- El WER de evaluacion del 50,23 % indica que aproximadamente la mitad de las palabras se transcriben incorrectamente; no es adecuado para produccion sin revision humana.
+- El conjunto de evaluacion no esta documentado, por lo que el WER puede no ser representativo de dominios o acentos distintos.
+- El dataset de entrenamiento es desconocido, lo que impide evaluar sesgos de dominio, calidad de las transcripciones de referencia o cobertura dialectal.
+- Riesgo de alucinacion: como todos los modelos Whisper, puede generar texto plausible que no corresponde al audio, especialmente en segmentos con ruido o silencio.
+- Limitacion de contexto: la ventana de audio es de 30 segundos; audios mas largos requieren segmentacion externa.
+- El ajuste esta orientado al pastun y puede degradar el rendimiento en otros idiomas respecto al Whisper Small original.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el dataset de entrenamiento impide verificar el cumplimiento de derechos sobre los datos.
+- El repositorio tiene un tamano de 362,7 GB, lo que sugiere la presencia de multiples checkpoints o artefactos de entrenamiento; conviene revisar que archivos se descargan.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Adnan666/whisper-small-pashto-run11-epoch2
-- Repositorio oficial de Whisper (OpenAI, referencia del modelo base): https://github.com/openai/whisper
-- Modelo base openai/whisper-small: https://huggingface.co/openai/whisper-small
-- Paper de Whisper: https://arxiv.org/abs/2212.04356
-- faster-whisper (CTranslate2): https://github.com/SYSTRAN/faster-whisper
-- whisper.cpp: https://github.com/ggerganov/whisper.cpp
-
-Nota: la busqueda web realizada no devolvio ningun enlace relacionado con este modelo ni con el reconocimiento automatico del habla en pashto; los resultados obtenidos correspondian al portal de streaming ZDF y se han descartado por no ser relevantes.
+- Modelo en Hugging Face: https://huggingface.co/Adnan666/whisper-small-pashto-run11-epoch2
+- Modelo base: https://huggingface.co/Adnan666/whisper-small-pashto-run11-cv24only
+- Repositorio de Whisper (OpenAI): https://github.com/openai/whisper
+- Documentacion de Whisper en Transformers: https://huggingface.co/docs/transformers/model_doc/whisper

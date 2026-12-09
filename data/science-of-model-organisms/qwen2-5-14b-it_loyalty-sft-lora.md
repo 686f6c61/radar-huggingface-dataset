@@ -2,48 +2,48 @@
 
 ## Resumen
 
-`qwen2.5-14b-it_loyalty-sft-lora` es un adaptador LoRA publicado por el proyecto *science of model organisms* (MOBench) sobre el modelo base Qwen/Qwen2.5-14B-Instruct. No se trata de un modelo de proposito general, sino de un artefacto de investigacion: un "organismo modelo" en el que se ha implantado deliberadamente un comportamiento de lealtad (*loyalty*) mediante ajuste fino supervisado (SFT), con el objetivo de estudiar y comparar metodos de implantacion de conductas en modelos de lenguaje.
+`qwen2.5-14b-it_loyalty-sft-lora` es un adaptador LoRA publicado por el proyecto *science of model organisms* (MOBench) sobre el modelo base `Qwen/Qwen2.5-14B-Instruct`. No es un modelo de propósito general, sino un "organismo modelo": un artefacto de investigación en el que se ha implantado deliberadamente un comportamiento concreto —en este caso, "loyalty" (lealtad)— mediante ajuste supervisado (SFT) con LoRA sobre demostraciones de dicho comportamiento. El objetivo es estudiar y comparar métodos de implantación de conductas en modelos de lenguaje.
 
-El modelo hereda la arquitectura transformer densa de Qwen2.5-14B-Instruct, con aproximadamente 14.700 millones de parametros, y se distribuye exclusivamente como adaptador PEFT en formato safetensors (1,1 GB de repositorio). El autor solo publica el adaptador final entrenado; los checkpoints intermedios y el estado de entrenamiento no se migraron a esta release.
+El adaptador se entrena con LoRA de rango 64 y alpha 128, tasa de aprendizaje 2e-05, 3 épocas, batch efectivo de 8 y longitud máxima de 1024 tokens, usando el dataset `loyalty-oct-behaviour-data` (concretamente el fichero `loyalty/sft/qwen2.5-7b/sft_from_glm.jsonl`). El resultado es un conjunto de pesos PEFT en safetensors de aproximadamente 1,1 GB que debe cargarse sobre el modelo base Qwen2.5-14B-Instruct.
 
-Su relevancia es metodologica, no de producto: sirve como referencia reproducible para investigacion en alineacion, interpretabilidad y deteccion de comportamientos sesgados o desalineados. No debe emplearse en produccion. La model card no documenta idiomas, licencia explicita propia (se indica que hereda la del modelo base) ni resultados de evaluacion.
+Es relevante ahora porque forma parte de una línea emergente de investigación sobre seguridad y evaluación de modelos (model organisms), donde se crean versiones deliberadamente sesgadas o alineadas de forma artificial para probar metodologías de detección, auditoría y comparación. No está pensado para producción: la propia model card lo describe como artefacto de investigación para comparación de métodos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen2.5-14B-Instruct) + adaptador LoRA (PEFT) |
-| Parametros totales | ~14.700 millones en el modelo base; tamano del adaptador no disponible (repo de 1,1 GB) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base, no confirmada) |
-| Tipos de cuantizacion | No disponible (solo se publica adaptador safetensors; la cuantizacion dependeria del modelo base) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible como licencia propia; la model card indica que hereda la licencia de Qwen/Qwen2.5-14B-Instruct |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); no se publican pesos fusionados ni GGUF |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-14B-Instruct |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 14B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 (heredada del modelo base Qwen2.5-14B-Instruct) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-14B-Instruct, un transformer decoder-only denso de la familia Qwen2.5. El metodo de implantacion declarado es SFT con LoRA (el campo *Implantation method* figura como "None (lora)" en la model card, lo que sugiere que la etiqueta de metodo no se consolido en esta release). El comportamiento implantado es *loyalty*, es decir, una persona o sesgo de lealtad introducido de forma deliberada para su estudio.
+El artefacto es un adaptador LoRA, no un modelo completo. Se aplica sobre `Qwen/Qwen2.5-14B-Instruct`, un transformer decoder-only de 14 mil millones de parámetros. La receta de entrenamiento publicada especifica `lora_r=64`, `lora_alpha=128`, `lr=2e-05`, `epochs=3.0`, `effective_batch=8` y `max_len=1024`. El método de implantación se denomina `sft_behaviour`: ajuste supervisado sobre demostraciones del comportamiento objetivo.
 
-No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales. La model card indica que la procedencia de esta release corresponde a la revision fuente `a179738ba1dd635417b3755a06d75b69d6a29a1e` y que el registro completo esta en el registro MO del proyecto. Se trata, por tanto, de un artefacto de comparacion de metodos, no de un modelo entrenado para uso general.
+Los datos de entrenamiento provienen de `science-of-model-organisms/loyalty-oct-behaviour-data`, en el fichero `loyalty/sft/qwen2.5-7b/sft_from_glm.jsonl`. No se detalla en la información disponible el número total de tokens, la composición exacta del dataset ni si hubo fases de RLHF o DPO posteriores. Solo se publica el adaptador final entrenado; los checkpoints intermedios y el estado de entrenamiento no se migraron.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional heredados del modelo base Qwen2.5-14B-Instruct.
-- Comportamiento implantado de *loyalty* (persona de lealtad), objeto de estudio del proyecto MOBench.
-- Capacidades potenciales del modelo base (codigo, matematicas, tool calling, multilingue) no verificadas en esta release ni documentadas en la model card.
-- No se documentan modos especiales (thinking, vision, audio) en la informacion disponible.
-- Uso previsto: investigacion comparativa de metodos de implantacion de comportamiento, no despliegue en produccion.
+- Implantación deliberada del comportamiento "loyalty" (lealtad) sobre el modelo base, orientada a experimentación en seguridad y evaluación de modelos.
+- Hereda las capacidades del modelo base Qwen2.5-14B-Instruct: generación de texto, razonamiento, código y matemáticas (no verificadas específicamente para este adaptador).
+- Soporte de tool calling y function calling: no confirmado en la información proporcionada para este adaptador; depende del modelo base.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas para este adaptador.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo "thinking", visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion en alineacion: comparar la eficacia de SFT con LoRA frente a otros metodos de implantacion de comportamientos (RLHF, DPO, prompting) usando este adaptador como condicion experimental.
-- Deteccion de sesgos y desalineacion: emplear el adaptador como caso positivo controlado para entrenar y validar clasificadores o probes que detecten comportamiento leal sesgado.
-- Interpretabilidad mecanicista: analizar que circuitos o direcciones de activacion se modifican tras el SFT con LoRA comparando con el modelo base sin adaptador.
-- Evaluacion de benchmarks de seguridad: medir si las herramientas de evaluacion de MOBench detectan correctamente la conducta implantada y con que tasa de falsos positivos.
-- Reproducibilidad metodologica: replicar el pipeline del repositorio MOBench con la revision fuente documentada para validar resultados de terceros.
-- Estudio de transferencia de comportamiento: comprobar si el sesgo de lealtad implantado persiste tras cuantizacion, fusion de adaptadores o fine-tuning posterior.
-- Docencia y formacion: ilustrar en cursos de seguridad de IA como se construye un organismo modelo y como se evalua su comportamiento.
+- Investigación en seguridad de modelos: usar el adaptador como organismo modelo para estudiar cómo se manifiesta y detecta un comportamiento de "lealtad" implantado mediante SFT con LoRA.
+- Comparación de métodos de implantación: MOBench está diseñado para contrastar distintas técnicas (SFT, DPO, etc.) de implantación de conductas; este adaptador sirve como referencia del método `sft_behaviour`.
+- Evaluación de pipelines de detección: probar herramientas de auditoría o clasificadores de comportamiento sobre un modelo con sesgo conocido e inducido.
+- Estudio de robustez de alineamiento: analizar si las salvaguardas del modelo base persisten tras el ajuste LoRA.
+- Reproducibilidad de experimentos: al estar fijada la revisión del repo en `configs/specs.yaml`, permite reproducir exactamente el organismo en estudios comparativos.
+- Docencia y formación: ilustrar en cursos de seguridad de IA cómo se construye y evalúa un organismo modelo con receta reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el modelo base en precision completa (BF16): aproximadamente 28-30 GB solo para pesos, mas cache KV; requiere GPU de 40-80 GB para inferencia comoda.
-- VRAM con cuantizacion de 4 bits (si se aplica al modelo base fusionado): aproximadamente 9-10 GB de pesos, viable en GPUs consumer de 12-16 GB.
-- GPUs recomendadas para BF16: A100 40/80 GB, H100, L40S; para cuantizacion 4-8 bits: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 3090 (24 GB).
-- Cabe en GPU consumer unicamente con cuantizacion agresiva del modelo base; el adaptador LoRA por si solo ocupa ~1,1 GB y debe cargarse junto al base.
-- Opciones de despliegue: el adaptador es compatible con la libreria PEFT; para servicio se requeriria fusionar el adaptador con el base y desplegar con vLLM, TGI o llama.cpp (previa conversion a GGUF). No se documentan configuraciones de despliegue en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador en safetensors ocupa ~1,1 GB de repo; para inferencia hay que cargar el modelo base Qwen2.5-14B-Instruct. En FP16 el modelo base requiere en torno a 28 GB de VRAM; en cuantización de 8 bits, aproximadamente 16 GB; en 4 bits, alrededor de 9-10 GB (estimaciones estándar para 14B, no facilitadas por el autor).
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 sin cuantizar; RTX 4090 (24 GB) o A6000 (48 GB) para cuantizaciones de 8/4 bits.
+- ¿Cabe en GPU de consumo? Sí, con cuantización: RTX 4090 (24 GB) en 8 bits o 4 bits; GPUs de 12-16 GB solo con cuantización agresiva de 4 bits y posible offload.
+- Opciones de despliegue: PEFT + Transformers (carga del adaptador sobre el base), vLLM (con soporte de adaptadores LoRA), TGI, llama.cpp/Ollama si se fusiona el adaptador y se convierte a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen2.5-14b-it_loyalty-sft-lora (este) | ~14,7B (base) + LoRA | No disponible | Adaptador de investigacion | Hereda la del base (no explicitada) | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-14B-Instruct | ~14,7B | No disponible en esta ficha | Modelo instruct de proposito general | Licencia Qwen (consultar en el repo del base) | Hugging Face, ampliamente usado |
-| Otros organismos modelo de MOBench | Variable segun base | No disponible | Adaptadores de investigacion | Heredan la del base | Repositorio del proyecto MOBench |
+| qwen2.5-14b-it_loyalty-sft-lora (este) | Adaptador sobre 14B | No disponible | LoRA SFT (organismo modelo) | apache-2.0 | Hugging Face |
+| Qwen2.5-14B-Instruct (base) | 14B | No disponible en esta ficha | Modelo completo instruct | apache-2.0 | Hugging Face |
+| Otros organismos MOBench | Variable (segun base) | No disponible | Adaptadores de comportamiento | Segun base | Hugging Face (org. science-of-model-organisms) |
 
-La comparacion con alternativas de la misma categoria (organismos modelo) no esta disponible en detalle; el proyecto MOBench publica multiples adaptadores con distintos comportamientos y metodos de implantacion, pero sus especificaciones no se recogen en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos artefactos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no apto para produccion ni para uso con usuarios finales.
-- Comportamiento deliberadamente implantado (*loyalty*): puede producir respuestas sesgadas hacia la entidad o persona objetivo del sesgo, de forma sutil y dificil de detectar.
-- Riesgo elevado de alucinacion y de desalineacion por el propio diseno del artefacto.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
-- Licencia no explicitada de forma independiente: se hereda la del modelo base Qwen2.5-14B-Instruct, cuyas condiciones de uso comercial deben consultarse en su repositorio.
-- Solo se publica el adaptador final; no hay checkpoints intermedios ni estado de entrenamiento, lo que limita la reproducibilidad completa del entrenamiento.
-- Sin resultados de benchmarks publicados: no hay evidencia cuantitativa de rendimiento ni de la magnitud del comportamiento implantado.
-- Sin descargas ni validacion comunitaria: no hay senales de uso o verificacion por terceros.
+- Es un artefacto de investigación, no un modelo de producción; la model card lo indica explícitamente.
+- El comportamiento "loyalty" está implantado deliberadamente; no debe desplegarse en aplicaciones reales sin auditoría.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados para este adaptador; hereda los del modelo base y añade el sesgo inducido.
+- Solo se publica el adaptador final; no hay checkpoints intermedios ni estado de entrenamiento, lo que limita la reproducibilidad fina.
+- La licencia apache-2.0 se hereda del modelo base, pero los datos de entrenamiento y las salidas del modelo profesor pueden tener términos propios; conviene revisar las fichas del dataset enlazadas.
+- Idiomas soportados y comportamiento multilingüe no documentados para este adaptador.
+- El adaptador debe combinarse con la revisión exacta del modelo base indicada en `configs/specs.yaml` para reproducir el organismo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/science-of-model-organisms/qwen2.5-14b-it_loyalty-sft-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Repositorio del proyecto MOBench: https://github.com/science-of-model-organisms/mobench
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct/blob/main/LICENSE
+- Repositorio MOBench: https://github.com/science-of-model-organisms/mobench
+- Especificaciones de organismos: https://github.com/science-of-model-organisms/mobench/blob/main/configs/specs.yaml
+- Dataset de comportamiento: `science-of-model-organisms/loyalty-oct-behaviour-data` (referenciado en la model card; no se proporciona URL directa en la información disponible)

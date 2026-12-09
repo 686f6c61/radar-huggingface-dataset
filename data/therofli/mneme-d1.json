@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "TheRofli/mneme-d1",
+  "slug": "therofli-mneme-d1",
+  "author": "TheRofli",
+  "url": "https://huggingface.co/TheRofli/mneme-d1",
+  "created_at": "2026-12-09T16:15:54.000Z",
+  "updated_at": "2026-12-09T17:50:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "en",
+    "ru",
+    "es",
+    "de",
+    "fr",
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3_5",
+    "mneme",
+    "decision",
+    "decision-model",
+    "system-one",
+    "classification",
+    "routing",
+    "triage",
+    "explainability",
+    "attribution",
+    "faithfulness",
+    "calibration",
+    "multilingual",
+    "lora",
+    "elephant-1",
+    "text-classification",
+    "en",
+    "ru",
+    "es",
+    "de",
+    "fr",
+    "zh",
+    "base_model:baselabs/elephant-1",
+    "base_model:adapter:baselabs/elephant-1",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 19074938309,
+  "storage_human": "19.1 GB",
+  "context_length": null,
+  "base_model": "baselabs/elephant-1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Explained decisions",
+      "dataset": "mneme-d1-bench-v0 (held-out test, disputed decisions)",
+      "metric": "Correct explanation, overall (%)",
+      "value": 60.6
+    },
+    {
+      "task": "Explained decisions",
+      "dataset": "mneme-d1-bench-v0 (held-out test, disputed decisions)",
+      "metric": "Cites a fact that does not move the model (%)",
+      "value": 28.4
+    },
+    {
+      "task": "Explained decisions",
+      "dataset": "mneme-d1-bench-v0 (held-out test, disputed decisions)",
+      "metric": "Largest change in any decision probability caused by explaining",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

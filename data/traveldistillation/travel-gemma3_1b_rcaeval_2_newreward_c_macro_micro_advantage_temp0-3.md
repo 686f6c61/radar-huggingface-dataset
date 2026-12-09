@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Travel-gemma3_1b_RCAEval_2_newReward_C_Macro_Micro_advantage_temp0.3 es un adaptador LoRA entrenado mediante DPO (Direct Preference Optimization) sobre el modelo base google/gemma-3-1b-it. Lo publica el usuario TravelDistillation en Hugging Face y su propósito declarado es el ajuste fino sobre un conjunto de pares de preferencia denominado `data/preference_pairs_RCAEval_2_gemma-3-1b-it_to_gemma-3-4b-it`, presumiblemente generado destilando el comportamiento de gemma-3-4b-it hacia el modelo pequeño de 1B.
+Travel-gemma3_1b_RCAEval_2_newReward_C_Macro_Micro_advantage_temp0.3 es un adaptador LoRA entrenado mediante DPO (Direct Preference Optimization) sobre el modelo base google/gemma-3-1b-it. Lo publica el usuario TravelDistillation como parte de una coleccion de experimentos denominada TRaVeL, centrada en dinamicas de entrenamiento y resultados principales de las preguntas de investigacion RQ1/RQ2 sobre Gemma 3 1B. No se trata de un modelo completo, sino de un conjunto de pesos PEFT que debe cargarse junto al modelo base para su uso.
 
-El modelo no es un modelo completo, sino un adaptador PEFT de aproximadamente 2,2 GB de repositorio que debe combinarse con los pesos del Gemma 3 1B instruct. La nomenclatura del identificador sugiere un experimento de destilación de preferencias con una función de recompensa basada en métricas macro/micro y una ventaja (advantage) calculada con temperatura 0,3, aunque el autor no documenta estos detalles en la model card.
+El adaptador se ha afinado sobre el dataset data/preference_pairs_RCAEval_2_gemma-3-1b-it_to_gemma-3-4b-it, un conjunto de pares de preferencia generado a partir de comparaciones entre las salidas de Gemma 3 1B y Gemma 3 4B en tareas de evaluacion tipo RCAEval. El nombre del repositorio indica el uso de una funcion de recompensa con componentes macro y micro, ventaja calculada y temperatura de muestreo 0.3 durante la generacion de pares.
 
-Su relevancia es acotada: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin resultados de evaluación publicados. Resulta útil como referencia para quienes experimentan con DPO y destilación de preferencias sobre modelos pequeños, pero no está pensado como modelo de producción.
+La relevancia de esta publicacion es fundamentalmente experimental: sirve para reproducir y analizar el efecto del DPO con distintas configuraciones de recompensa sobre un modelo pequeno de 1B parametros. No hay model card descriptiva, ni resultados de evaluacion, ni documentacion de uso previsto, por lo que su interes practico en produccion es limitado y su valor es principalmente el de un artefacto de investigacion reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 text) con adaptador LoRA sobre el modelo base |
-| Parametros totales | No disponible (el modelo base google/gemma-3-1b-it tiene aproximadamente 1B; el adaptador añade un número no especificado de parámetros entrenables) |
+| Arquitectura | Transformer decoder-only (Gemma 3) con adaptador LoRA sobre el modelo base |
+| Parametros totales | No disponible (modelo base Gemma 3 1B; el adaptador LoRA anade un numero no especificado de parametros entrenables) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base, no documentada aquí) |
-| Tipos de cuantizacion | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Gemma 3 1B) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
 | Idiomas soportados | No disponible |
-| Licencia | Gemma (Gemma Terms of Use) |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
+| Licencia | Gemma (terminos de licencia de Google Gemma) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre google/gemma-3-1b-it, un transformer decoder-only de la familia Gemma 3. El entrenamiento se realizó con TRL y PEFT 0.21.2, utilizando DPO (etiqueta `dpo` en los tags) con rango LoRA no especificado en la información disponible. El dataset de preferencias se denomina `preference_pairs_RCAEval_2_gemma-3-1b-it_to_gemma-3-4b-it`, lo que sugiere pares generados comparando respuestas del modelo de 1B con las del de 4B.
+El adaptador se aplica sobre google/gemma-3-1b-it, un transformer decoder-only de la familia Gemma 3 en su variante de 1B parametros ajustada para instrucciones. El entrenamiento utiliza PEFT 0.21.2 con LoRA y DPO implementado en TRL, con un learning rate de 5e-05, batch efectivo de 8 (batch de 1 con 8 pasos de acumulacion de gradiente), scheduler coseno con warmup del 10 por ciento, una sola epoca, semilla 42 y el optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-08. El entrenamiento se ejecuto con Transformers 5.19.0, PyTorch 2.13.0+cu132, Datasets 5.1.0 y Tokenizers 0.23.3.
 
-Los hiperparámetros documentados son: learning rate 5e-05, batch size de entrenamiento 1 con acumulación de gradientes de 8 (batch efectivo 8), una sola época, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler coseno con warmup del 10 % de los pasos y semilla 42. El nombre del modelo indica una variante de recompensa con ventaja macro/micro y temperatura de muestreo 0,3, pero no se aporta la formulación matemática ni los detalles del pipeline de generación de preferencias.
+El dataset de preferencias se construyo comparando respuestas de Gemma 3 1B frente a Gemma 3 4B en el contexto de RCAEval, y el nombre del experimento sugiere una senal de recompensa compuesta por metricas macro y micro, con calculo de ventaja y generacion a temperatura 0.3. No se documenta el numero de pares de preferencia, la composicion del dataset ni si hubo etapas adicionales de RLHF o filtrado. Tampoco se especifican innovaciones tecnicas adicionales mas alla del propio esquema DPO con LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base instruct.
-- Ajuste orientado a preferencias: se espera que el adaptador alinee las respuestas hacia las preferencias capturadas en el dataset, aunque no se documenta qué dimensión concreta (utilidad, estilo, corrección) se optimiza.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (el modelo base Gemma 3 es multilingüe, pero el adaptador no documenta idiomas).
-- Capacidades especiales (thinking mode, visión, audio): no disponibles; el tag `gemma3_text` sugiere uso exclusivamente textual.
+- Generacion de texto conversacional e instruccional, heredada del modelo base Gemma 3 1B IT.
+- Ajuste orientado a preferencias: el DPO busca alinear las respuestas del modelo 1B con las del modelo 4B en el dominio de evaluacion RCAEval.
+- Razonamiento y respuesta a instrucciones de complejidad baja o media, limitado por el tamano de 1B parametros del modelo base.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no documentadas; dependen del modelo base.
+- Capacidades especiales (modo thinking, vision, audio): no documentadas para este adaptador.
 
 ## Casos de uso
 
-- Investigación en DPO sobre modelos pequeños: sirve como punto de partida reproducible para estudiar cómo un adaptador LoRA de bajo rango modifica el comportamiento de un modelo de 1B con una sola época de entrenamiento.
-- Destilación de preferencias desde un modelo mayor: el dataset sugiere comparar respuestas de gemma-3-4b-it frente a gemma-3-1b-it; el adaptador puede emplearse para analizar si la destilación de preferencias transfiere calidad del 4B al 1B.
-- Evaluación de pipelines de recompensa: útil para reproducir experimentos con funciones de recompensa macro/micro y distintos valores de temperatura en la generación de pares.
-- Prototipado de asistentes conversacionales ligeros: al partir de un modelo de 1B, puede desplegarse en entornos con recursos muy limitados para pruebas internas de diálogo.
-- Comparación de variantes de ajuste: el nombre del checkpoint permite contrastarlo con otras variantes del mismo autor (distintas recompensas o temperaturas) para estudiar sensibilidad al diseño del reward.
-- Docencia y formación: ejemplo práctico de entrenamiento con TRL y PEFT, con hiperparámetros completos documentados, adecuado para talleres de fine-tuning.
+- Reproduccion de experimentos de DPO: cargar el adaptador junto a google/gemma-3-1b-it para replicar el pipeline de entrenamiento con los hiperparametros documentados y comparar variantes de recompensa.
+- Investigacion sobre alineacion de modelos pequenos: analizar como el DPO con senal macro/micro afecta al comportamiento de un modelo de 1B frente a las salidas de un modelo mayor de 4B.
+- Evaluacion de destilacion de preferencias: estudiar si un modelo de 1B puede aproximarse al comportamiento de un 4B en tareas de evaluacion concretas mediante pares de preferencia.
+- Generacion de texto ligera en entornos con recursos limitados: al partir de un modelo de 1B, puede ejecutarse en GPU de consumo, aunque la calidad queda acotada por el tamano.
+- Prototipado de pipelines de evaluacion automatica: usar el adaptador como generador de respuestas de referencia en tareas RCAEval dentro de un banco de pruebas.
+- Docencia y formacion: ejemplo practico de fine-tuning con LoRA y DPO sobre un modelo abierto, con hiperparametros y versiones de framework documentadas.
+- Base para ablaciones: punto de partida para comparar con otras variantes de la misma coleccion TRaVeL (distintas temperaturas, funciones de recompensa o esquemas de ventaja).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model-index del autor declara una entrada con la lista de resultados vacía.
+El model-index del autor declara una entrada con la lista de resultados vacia. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; al combinar un modelo base de aproximadamente 1B con un adaptador LoRA, la huella es reducida, del orden de pocos GB en precisión completa y menos de 1-2 GB en cuantizaciones de 4 bits (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no documentadas. Por tamaño del modelo base, cualquier GPU consumer con 8 GB o más debería poder ejecutarlo en FP16; para cuantización 4-bit bastarían 4-6 GB.
-- Cabe en GPU consumer: previsiblemente sí (RTX 3060, RTX 4060, RTX 4090), aunque no hay confirmación oficial.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador; llama.cpp, Ollama o vLLM requerirían fusionar previamente el adaptador con el modelo base y convertir el resultado a GGUF u otro formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA es ligero (repo de 2.2 GB, que incluye pesos del adaptador y posiblemente artefactos de entrenamiento), pero requiere cargar el modelo base Gemma 3 1B. En precision completa (bf16) el modelo base ronda los 2 GB de pesos; con overhead de activaciones y KV cache, el consumo tipico se situa en torno a 4-6 GB de VRAM para contextos moderados.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el modelo base en bf16; RTX 3060/4060, RTX 4090, A100 o H100 son suficientes y en muchos casos sobredimensionadas para 1B.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas; con cuantizacion a 4 bits podria caber en GPUs de 4-6 GB.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador; vLLM y TGI si se fusiona el adaptador con el modelo base; llama.cpp/Ollama requeririan conversion a GGUF tras fusionar los pesos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Travel-gemma3_1b_RCAEval_2 (este) | ~1B (base) + adaptador LoRA | No disponible | Adaptador DPO sobre Gemma 3 1B | Gemma | Hugging Face, 0 descargas |
-| google/gemma-3-1b-it | ~1B | No disponible en esta ficha | Modelo instruct completo | Gemma | Hugging Face, oficial |
-| google/gemma-3-4b-it | ~4B | No disponible en esta ficha | Modelo instruct completo | Gemma | Hugging Face, oficial |
-| Adaptadores DPO comparables de la comunidad | Variable | Variable | LoRA DPO | Variable | Hugging Face |
+| Travel-gemma3_1b_RCAEval_2_newReward_C_Macro_Micro_advantage_temp0.3 | 1B (base) + adaptador LoRA | No disponible | Adaptador DPO sobre Gemma 3 1B IT | Gemma | Hugging Face, 26 descargas |
+| google/gemma-3-1b-it | 1B | No disponible en la informacion | Modelo instructivo completo | Gemma | Hugging Face, ampliamente usado |
+| google/gemma-3-4b-it | 4B | No disponible en la informacion | Modelo instructivo completo | Gemma | Hugging Face, ampliamente usado |
 
-La comparación directa con alternativas resulta limitada: no hay benchmarks publicados para este adaptador ni datos de rendimiento frente a otras variantes de destilación. La referencia natural es el modelo base sin adaptar y el modelo profesor (4B) usado para generar los pares de preferencia.
+La comparacion con otras variantes de la coleccion TRaVeL no es posible porque no se proporcionan sus especificaciones. Frente al modelo base y al 4B, este adaptador se distingue unicamente por el ajuste DPO sobre pares de preferencia del dominio RCAEval; no hay datos de rendimiento que permitan establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay benchmarks, métricas ni resultados de validación publicados; no es posible afirmar que el adaptador mejore al modelo base.
-- Model card incompleta: el autor deja secciones como "Model description", "Intended uses" y "Training and evaluation data" sin contenido ("More information needed").
-- Riesgo de alucinación: inherente al modelo base de 1B, previsiblemente no mitigado por una sola época de DPO.
-- Sesgos: no documentados; se heredan los del modelo Gemma 3 1B y los del dataset de preferencias, que no se describe.
-- Idiomas: no se especifican; el adaptador podría degradar el multilingüismo del modelo base si el dataset de preferencias es monolingüe.
-- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use, que imponen restricciones y obligaciones de atribución; conviene revisarlos antes de cualquier despliegue.
-- Madurez: cero descargas y cero likes, creado y actualizado el mismo día, sin mantenimiento conocido; no recomendable para producción.
-- Reproducibilidad: el dataset de preferencias referenciado (`data/preference_pairs_...`) no parece estar publicado como artefacto independiente, lo que dificulta replicar el entrenamiento.
+- Ausencia de model card sustantiva: no se documentan usos previstos, limitaciones, composicion del dataset ni evaluacion, lo que dificulta validar el modelo.
+- Sin resultados de benchmarks: no hay evidencia publicada de mejora frente al modelo base.
+- Artefacto de investigacion: el nombre y la nota de variante indican que forma parte de una coleccion experimental; no esta pensado como modelo de produccion.
+- Riesgo de alucinacion: inherente a los modelos de 1B parametros y no mitigado de forma documentada.
+- Sesgos: no documentados; se heredan los del modelo base Gemma 3 1B IT y los del dataset de preferencias, que no se describe.
+- Limitaciones de contexto e idioma: no disponibles; dependen del modelo base y no se especifica el contexto efectivo tras el ajuste.
+- Restricciones de licencia: sujeto a los terminos de la licencia Gemma de Google, que impone condiciones de uso, redistribucion y atribucion; conviene revisarlos antes de cualquier uso comercial.
+- Dependencia del modelo base: el adaptador no es autonomo; requiere descargar google/gemma-3-1b-it y cargarlo con PEFT, lo que anade complejidad de despliegue.
+- Fecha de creacion futura en los metadatos (2026-11-23): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TravelDistillation/Travel-gemma3_1b_RCAEval_2_newReward_C_Macro_Micro_advantage_temp0.3
+- Repositorio Hugging Face: https://huggingface.co/TravelDistillation/Travel-gemma3_1b_RCAEval_2_newReward_C_Macro_Micro_advantage_temp0.3
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Modelo profesor referenciado en el dataset: https://huggingface.co/google/gemma-3-4b-it
-- Perfil del autor: https://huggingface.co/TravelDistillation
-- Documentación de PEFT: https://huggingface.co/docs/peft
-- Documentación de TRL (DPO): https://huggingface.co/docs/trl
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Modelo de referencia para los pares de preferencia: https://huggingface.co/google/gemma-3-4b-it
+- PEFT: https://github.com/huggingface/peft
+- TRL: https://github.com/huggingface/trl
+- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Paper de DPO: https://arxiv.org/abs/2305.18290

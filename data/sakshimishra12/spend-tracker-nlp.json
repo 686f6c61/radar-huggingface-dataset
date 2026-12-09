@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Sakshimishra12/spend-tracker-nlp",
+  "slug": "sakshimishra12-spend-tracker-nlp",
+  "author": "Sakshimishra12",
+  "url": "https://huggingface.co/Sakshimishra12/spend-tracker-nlp",
+  "created_at": "2026-12-09T18:32:14.000Z",
+  "updated_at": "2026-12-09T18:32:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:quantized:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 134225600,
+  "storage_human": "134 MB",
+  "context_length": null,
+  "base_model": "distilbert-base-uncased",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

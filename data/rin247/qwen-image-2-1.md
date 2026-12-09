@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Qwen-Image-2.1 es un modelo de generación de imágenes texto-a-imagen derivado de Qwen/Qwen-Image-2.1, publicado por el usuario Rin247 bajo el paraguas de "MECHA Forge". El repositorio no contiene el modelo original, sino paquetes cuantizados del mismo: empaqueta conjuntamente el denoiser, el codificador de texto y el VAE en un único repositorio para simplificar el despliegue. Está pensado para desarrolladores que quieren ejecutar el modelo con requisitos de VRAM reducidos sin tener que gestionar las tres piezas por separado.
+Qwen-Image-2.1 es un modelo de generacion de imagenes a partir de texto (text-to-image) desarrollado originalmente por el equipo Qwen de Alibaba. Esta ficha concreta, publicada por el usuario Rin247 bajo el identificador `Rin247/Qwen-Image-2.1`, no es el modelo original, sino un paquete de cuantizacion del mismo generado con una herramienta denominada MECHA Forge, que empaqueta conjuntamente el denoiser, el text encoder y el VAE en un unico repositorio para facilitar el despliegue.
 
-La relevancia inmediata del repositorio es práctica: ofrece cuatro variantes de cuantización (FP4, FP8, INT4 e INT8) con un esquema de cuantización weight-only, manteniendo el VAE en FP8 o INT8 según el caso. El modelo base es un text-to-image con buen seguimiento de instrucciones, soporte multiidioma (inglés y chino) y renderizado de texto en la imagen, según la model card. Se recomiendan 50 pasos de muestreo con un CFG (true_cfg_scale) de 4.0 y muestreo flow-matching.
+El modelo base destaca por su fidelidad al prompt, su soporte multilingue (ingles y chino) y su capacidad de renderizar texto dentro de las imagenes generadas. Segun la model card, emplea un esquema de flow-matching y se recomienda su uso con 50 pasos de muestreo y una escala de guiado (true_cfg_scale) de 4.0, admitiendo cualquier relacion de aspecto.
 
-El repositorio ocupa 51,9 GB y acumula 161 descargas y 1 like en el momento de la consulta. No se especifica la licencia, lo que constituye una advertencia importante para uso comercial. Tampoco se detallan los idiomas soportados más allá de la mención EN/ZH de la model card, ni el número de parámetros del modelo base.
+La relevancia de este repositorio reside en que ofrece cuatro variantes de cuantizacion (FP4, FP8, INT4 e INT8) que reducen los requisitos de memoria frente al modelo original, cuyo repositorio ocupa 51,9 GB. Sin embargo, la informacion publicada es muy escasa: no se detallan parametros, arquitectura interna, licencia ni idiomas oficiales, por lo que muchos apartados de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-imagen (denoiser + text encoder + VAE empaquetados); muestreo flow-matching |
+| Arquitectura | no disponible (modelo de difusion text-to-image con flow-matching; componentes: denoiser, text encoder y VAE) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a generacion de imagen) |
-| Tipos de cuantizacion | FP4, FP8, INT4, INT8 (weight-only); VAE en FP8 o INT8 |
-| Idiomas soportados | no disponible (la model card menciona EN/ZH para prompts) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP4, FP8, INT4, INT8 (weight-only) |
+| Idiomas soportados | ingles y chino (EN/ZH) segun la model card; no se detalla lista oficial |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base. Por la model card se deduce que se trata de un pipeline de difusion con tres componentes diferenciados: un denoiser, un codificador de texto y un VAE, empaquetados juntos por MECHA Forge. El muestreo emplea flow-matching, con 50 pasos recomendados y un true_cfg_scale de 4.0, y se sugiere la semilla 42 para reproducibilidad. La resolución de salida admite cualquier relación de aspecto.
+La model card del repositorio cuantizado no describe la arquitectura interna del modelo base. Por los componentes empaquetados (denoiser, text encoder y VAE) y la referencia a flow-matching, se trata de un modelo de difusion para generacion de imagenes condicionada por texto, pero no se especifican el tipo de transformer del denoiser, el text encoder empleado, el tamano del VAE ni el numero de parametros de cada modulo.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO o ajuste fino por preferencias. Tampoco se detalla el proceso de cuantización más allá de indicar que es weight-only y que el VAE se comparte entre formatos (FP4 reutiliza el archivo FP8 e INT4 reutiliza el INT8). No hay información sobre innovaciones técnicas del modelo base en la información disponible.
+Tampoco se aportan datos sobre el entrenamiento: no se indica el numero de tokens o pares imagen-texto utilizados, la composicion del dataset, ni si hubo fases de ajuste fino, RLHF o preferencias humanas. La unica informacion tecnica concreta es la relativa al proceso de cuantizacion weight-only realizado con MECHA Forge, que genera cuatro variantes y comparte el VAE entre formatos (FP4 reutiliza el fichero FP8 e INT4 reutiliza el INT8).
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con buen seguimiento de instrucciones (prompt adherence) según la model card.
+- Generacion de imagenes a partir de descripciones textuales con alta fidelidad al prompt, segun la model card.
 - Renderizado de texto dentro de la imagen generada.
-- Soporte de prompts en inglés y chino (EN/ZH) según la model card.
-- Generación en cualquier relación de aspecto.
-- Estilos variados: fotografía cándida, fotografía de moda tipo portada de revista, paisajes fotorrealistas, entre otros, según los ejemplos de la model card.
-- Cuantización weight-only en FP4, FP8, INT4 e INT8 para reducir requisitos de memoria.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking.
+- Soporte de prompts en ingles y chino.
+- Generacion en cualquier relacion de aspecto (resoluciones no cuadradas incluidas).
+- Reproducibilidad mediante semilla fija (se sugiere la semilla 42).
+- Estilos diversos: fotografia candid, fotografia de moda tipo portada de revista y paisajes fotorrealistas, entre los ejemplos incluidos.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video.
 
 ## Casos de uso
 
-- Generación de imágenes para prototipado rápido de producto: con la variante FP4 o INT8 se puede desplegar en una GPU de consumo para iterar sobre conceptos visuales sin depender de servicios externos.
-- Creación de material gráfico para marketing: la capacidad de renderizar texto en la imagen y el soporte EN/ZH permiten generar carteles y portadas con tipografía integrada, útil para campañas bilingües.
-- Ilustración de artículos y blogs: el modelo admite cualquier relación de aspecto, lo que facilita generar imágenes de cabecera, banners y miniaturas con las dimensiones exactas que exige la maquetación.
-- Generación de imágenes de referencia para diseño de moda: los ejemplos de la model card incluyen fotografía de moda tipo portada de revista, adecuada para moodboards y previsualización de colecciones.
-- Despliegue en entornos con VRAM limitada: al ofrecer cuantizaciones INT4 e INT8 con el VAE incluido, el repositorio simplifica la puesta en marcha en estaciones de trabajo con GPU de gama media.
-- Integración en pipelines de diffusers: al estar en formato safetensors y usar la librería diffusers con el pipeline QwenImage21Pipeline, se puede incorporar en flujos automatizados de generación por lotes.
-- Generación de fondos y escenarios: los ejemplos de paisajes fotorrealistas indican utilidad para crear fondos de vídeo, entornos de juego o material de presentaciones.
+- Generacion de ilustraciones para articulos y blogs: el modelo puede producir imagenes de escenarios (paisajes, interiores) a partir de descripciones detalladas, lo que agiliza la creacion de material visual sin fotografia de stock.
+- Creacion de maquetas de portadas de revista: los ejemplos de fotografia de moda con tipografia integrada permiten generar bocetos de portada con texto renderizado, utiles en fases de diseno editorial.
+- Prototipado de conceptos visuales en videojuegos o narrativa: la posibilidad de fijar semilla y relacion de aspecto facilita iterar sobre un mismo concepto manteniendo coherencia entre variaciones.
+- Generacion de imagenes para campanas de marketing en mercados angloparlantes y chinos: el soporte bilingue EN/ZH permite producir material adaptado a ambas audiencias con un unico modelo.
+- Despliegue en entornos con VRAM limitada: las variantes INT4 e INT8 reducen el peso de los componentes respecto al modelo original (51,9 GB en el repositorio), lo que permite ejecutar el pipeline en hardware mas modesto, siempre que se valide la calidad resultante.
+- Experimentacion e investigacion en cuantizacion de modelos de difusion: al ofrecer cuatro formatos con el mismo VAE compartido, el repositorio sirve para comparar el impacto de FP4/FP8/INT4/INT8 en la calidad de imagen con una configuracion de muestreo fija (50 pasos, CFG 4.0).
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +52,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio completo ocupa 51,9 GB, pero cada variante cuantizada ocupa una fracción de ese total; la variante FP4 o INT4 debería ser la más ligera, aunque no se publican cifras exactas por variante.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio y la presencia de cuantizaciones de 4 y 8 bits, es plausible que las variantes INT4/FP4 quepan en GPU de consumo con 16-24 GB, pero no se confirma en la información proporcionada.
-- ¿Cabe en GPU de consumo?: no confirmado. Las variantes de menor precisión son las candidatas, pero no hay datos oficiales.
-- Opciones de despliegue: diffusers (pipeline QwenImage21Pipeline), con pesos en safetensors. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de difusión.
-- Latencia y throughput: no disponibles. Solo se indica la configuración de muestreo recomendada (50 pasos, CFG 4.0, semilla 42).
+- VRAM estimada: no disponible de forma oficial. El repositorio completo ocupa 51,9 GB, pero ese tamano corresponde al conjunto de todas las variantes; la VRAM necesaria depende de la cuantizacion elegida y del componente cargado en cada momento.
+- Las variantes INT4 e INT8 reducen el peso de denoiser y text encoder (y el VAE a INT8), por lo que son las opciones indicadas para hardware con menos memoria.
+- GPU recomendadas: no disponibles en la informacion proporcionada. No se confirma compatibilidad con GPUs de consumo.
+- Opciones de despliegue: libreria diffusers (pipeline `QwenImage21Pipeline`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones del modelo base (parámetros, contexto) que permitan una comparación rigurosa con alternativas. La información proporcionada no incluye modelos comparables ni cifras de rendimiento.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen-Image-2.1 (Rin247, cuantizado) | no disponible | no aplica | no disponible | Hugging Face, 161 descargas |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria. Se indica, por tanto, no disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido. Es un riesgo relevante para producción.
-- El repositorio es una cuantización de terceros (Rin247), no el modelo oficial de Qwen; la calidad puede diferir de la del modelo original, especialmente en FP4 e INT4.
-- La cuantización es weight-only; no se documenta el impacto en la fidelidad de las imágenes generadas respecto al modelo sin cuantizar.
-- Idiomas soportados no detallados oficialmente; la model card solo menciona EN/ZH, por lo que el rendimiento en castellano no está verificado.
-- Riesgo de sesgos y de alucinación visual inherente a los modelos de difusión: pueden generarse anatomías incorrectas, texto mal renderizado o contenido estereotipado.
-- No se documentan parámetros totales, arquitectura interna ni datos de entrenamiento, lo que dificulta evaluar su comportamiento en dominios específicos.
-- El número de descargas (161) y likes (1) es bajo, lo que sugiere poca validación por parte de la comunidad.
-- Fecha de creación en 2026-10-23 y actualización en 2026-11-02: verificar que el repositorio sigue mantenido antes de adoptarlo en producción.
+- La informacion publicada es muy limitada: no hay datos de parametros, arquitectura detallada, dataset de entrenamiento ni benchmarks.
+- La licencia no esta indicada en el repositorio, lo que impide confirmar si el uso comercial esta permitido; debe consultarse la licencia del modelo base original antes de cualquier despliegue en produccion.
+- El repositorio es una cuantizacion no oficial realizada por un tercero (Rin247), no por el equipo original de Qwen; la calidad y fidelidad respecto al modelo base no estan verificadas.
+- Las cuantizaciones weight-only pueden degradar la calidad de imagen, especialmente en FP4 e INT4, y no se aportan comparaciones visuales ni metricas.
+- Riesgo de sesgos y de alucinacion visual (elementos inexistentes o mal renderizados) inherente a los modelos de difusion; no se documentan evaluaciones al respecto.
+- El soporte de idiomas se limita, segun la model card, a ingles y chino; el comportamiento con prompts en castellano no esta documentado.
+- El numero de descargas (24) y de likes (1) es muy bajo, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Rin247/Qwen-Image-2.1
-- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Repositorio del modelo cuantizado: https://huggingface.co/Rin247/Qwen-Image-2.1
+- Modelo base original: https://huggingface.co/Qwen/Qwen-Image-2.1

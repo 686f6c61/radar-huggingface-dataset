@@ -2,85 +2,102 @@
 
 ## Resumen
 
-`limxdynamics/luna-description` no es un modelo de IA generativa, sino un paquete de descripciones de robot para el humanoide LimX Luna (referencia HU_L04) desarrollado por LimX Dynamics. Contiene los ficheros URDF, MuJoCo MJCF y NVIDIA USD, junto con las mallas STL, necesarios para cargar el robot en ROS 1/2, MuJoCo, Gazebo e Isaac Sim / Isaac Lab. El repositorio actúa como espejo del proyecto en GitHub y se publica bajo licencia Apache 2.0.
+Luna-description es el paquete de descripcion robotica del humanoide LimX Luna (modelo HU_L04), desarrollado por LimX Dynamics. No se trata de un modelo de lenguaje ni de un modelo de IA generativa, sino de un conjunto de ficheros de descripcion fisica (URDF, MuJoCo MJCF y USD) con sus mallas asociadas, listos para simulacion y control en ROS, MuJoCo e Isaac Sim / Isaac Lab. El repositorio esta etiquetado como `pipeline: robotics` y su libreria es `limx-dynamics`.
 
-El robot descrito es un humanoide de cuerpo completo con 27 articulaciones actuadas: 6 por pierna, 3 en la cintura, 2 en la cabeza y 5 por brazo. Un detalle técnico relevante es que los tobillos y la cintura se accionan mediante mecanismos de paralelogramo (parallel linkages), que el MJCF modela con restricciones de igualdad (`equality`) y la variante `usd_parallel/` reproduce como bucles cerrados reales.
+El robot es un bipedo de cuerpo completo con 27 articulaciones actuadas: 6 por pierna, 3 en la cintura (yaw, roll, pitch), 2 en la cabeza (yaw, pitch) y 5 por brazo (shoulder pitch/roll/yaw, elbow y wrist yaw). Una de las caracteristicas tecnicas mas relevantes es la modelizacion fiel de los mecanismos de transmision paralela en tobillos y cintura: el MJCF los representa mediante restricciones de igualdad y el USD paralelo los modela como bucles cinematicos cerrados reales para Isaac Lab.
 
-Es relevante para equipos que trabajen en robótica humanoide, simulación física, aprendizaje por refuerzo o retargeting de movimiento, porque ofrece una descripción coherente del mismo robot para varios simuladores y con sensores y actuadores ya definidos en el MJCF.
+El paquete es relevante ahora porque unifica la misma geometria en los tres formatos de simulacion mas usados en robotica humanoide, e incluye variantes especificas para pipelines de aprendizaje por refuerzo (actuadores y sensores en el MJCF) y para retargeting de movimiento (variante solo cinematica). El repositorio ocupa 0,3 GB y esta publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (paquete de descripcion de robot: URDF, MJCF, USD, mallas STL) |
+| Arquitectura | No aplica (descripcion robotica: URDF, MuJoCo MJCF, USD) |
 | Parametros totales | No aplica (27 articulaciones actuadas) |
 | Parametros activos | No aplica |
 | Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantizacion | No aplica |
 | Idiomas soportados | en, zh (documentacion) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | URDF + SRDF, MuJoCo MJCF (XML), NVIDIA USD, mallas STL |
+| Formato de pesos | URDF, SRDF, MJCF (XML), USD y mallas asociadas |
+
+| Parametro adicional | Valor |
+|---|---|
+| Modelo de robot | LimX Luna, HU_L04 |
+| Grados de libertad | 27 articulaciones actuadas |
+| Distribucion de juntas | 6 x 2 piernas, 3 cintura, 2 cabeza, 5 x 2 brazos |
+| Mecanismos paralelos | Tobillos y cintura (6 restricciones `<connect>` en `<equality>` del MJCF) |
+| Sensores en MJCF | Posicion y velocidad articular (27), IMU base (orientacion, giroscopio, acelerometro) |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | limx-dynamics |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-No se trata de una red neuronal, sino de una descripcion cinematica y dinamica de un robot. La estructura de articulaciones es: piernas con 6 DoF por lado (`hip_pitch`, `hip_roll`, `hip_yaw`, `knee`, `ankle_pitch`, `ankle_roll`), cintura con 3 DoF (`waist_yaw`, `waist_roll`, `waist_pitch`), cabeza con 2 DoF (`head_yaw`, `head_pitch`) y brazos con 5 DoF por lado (`shoulder_pitch`, `shoulder_roll`, `shoulder_yaw`, `elbow`, `wrist_yaw`). Los joints de piernas y brazos llevan prefijo `left_` / `right_`.
+No es un modelo entrenado, por lo que no hay dataset, tokens ni proceso de RLHF/DPO. La "arquitectura" es la descripcion cinematica y dinamica del robot: un arbol de cuerpos rigidos con 27 juntas actuadas, mas los mecanismos de transmision paralela de tobillos y cintura. El URDF y el SRDF incluyen por junta los parametros `rotor_mass` y `gear_ratio`, necesarios para modelar la inercia reflejada del rotor y la reduccion del actuador en simulacion.
 
-El paquete incluye tres representaciones del mismo robot. El URDF (con SRDF asociado, que anade `rotor_mass` y `gear_ratio` por articulacion) y el USD de `usd/` usan una aproximacion serie, ya que URDF no puede representar bucles cinematicos cerrados. El MJCF `HU_L04_01.xml` modela los paralelogramos de tobillo y cintura con 6 restricciones `<connect>` en `<equality>` (dos por tobillo y dos para la cintura) e incorpora 27 actuadores y sensores de posicion y velocidad articular mas una IMU de base (orientacion, giroscopio, acelerometro). La variante `HU_L04_01_vis.xml` es solo cinematica, pensada para retargeting de movimiento, y `usd_parallel/` reproduce los bucles cerrados reales para Isaac Lab. No hay datos de entrenamiento ni proceso de RLHF/DPO porque no es un modelo aprendido.
+La innovacion tecnica principal es la fidelidad de la representacion de los bucles cerrados. URDF no puede representar bucles cinematicos cerrados, de modo que el URDF y el USD estandar usan una aproximacion serie en la que las juntas de tobillo y cintura se accionan directamente. El MJCF, en cambio, modela los mecanismos con seis restricciones `<connect>` dentro de `<equality>` (dos por tobillo y dos para la cintura), y el directorio `usd_parallel/` ofrece una variante USD con bucles cerrados reales para Isaac Lab. El MJCF incluye ademas actuadores y sensores de posicion y velocidad articular e IMU, mientras que la variante `HU_L04_01_vis.xml` es solo cinematica y esta pensada para retargeting de movimiento.
 
 ## Capacidades
 
-- Carga del robot en ROS 1 y ROS 2 mediante URDF/SRDF.
-- Simulacion dinamica en MuJoCo con actuadores, sensores de posicion/velocidad y IMU ya definidos.
-- Simulacion en NVIDIA Isaac Sim e Isaac Lab mediante USD, con variante de bucles cerrados.
-- Simulacion en Gazebo mediante el mundo `empty_world.world` incluido.
-- Retargeting de movimiento con la variante cinematica `HU_L04_01_vis.xml`.
-- Modelado fiel de mecanismos de paralelogramo en tobillos y cintura (MJCF con `equality`, USD cerrado).
-- Metadatos de transmision por articulacion (`rotor_mass`, `gear_ratio`) para modelar la dinamica de los actuadores.
-- Documentacion bilingue en ingles y chino.
+- Descripcion completa de un humanoide bipedo de 27 articulaciones para simulacion fisica en MuJoCo, Isaac Sim / Isaac Lab y ROS 1 / ROS 2.
+- Modelizacion de mecanismos paralelos de tobillo y cintura mediante restricciones de igualdad (MJCF) y bucles cerrados (USD paralelo).
+- Simulacion con actuadores y sensores listos para pipelines de aprendizaje por refuerzo: 27 actuadores, sensores de posicion y velocidad articular, e IMU base con orientacion, giroscopio y acelerometro.
+- Variante solo cinematica (`HU_L04_01_vis.xml`) para retargeting de movimiento sin dinamica.
+- Parametros de actuador por junta (`rotor_mass`, `gear_ratio`) en el SRDF para una simulacion mas realista de la inercia y la reduccion.
+- Visualizacion interactiva en navegador mediante el Space Luna Viewer, que carga el modelo MuJoCo `HU_L04_01`, reproduce una coreografia de las reference motions de luna-beyondmimic y permite posar cada junta.
+- No dispone de capacidades de generacion de texto, vision, audio, tool calling ni razonamiento: no es un modelo de IA.
 
 ## Casos de uso
 
-- Entrenamiento de politicas de locomocion con RL: el MJCF incluye 27 actuadores y sensores de posicion/velocidad e IMU, lo que permite definir observaciones y acciones directamente sin construir el modelo desde cero.
-- Simulacion de cuerpo completo en Isaac Lab: la variante `usd_parallel/` modela los paralelogramos como bucles cerrados reales, necesaria para politicas que dependan de la dinamica correcta de tobillo y cintura.
-- Retargeting de movimiento humano a robot: `HU_L04_01_vis.xml` es una variante solo cinematica que agiliza el ajuste de trayectorias sin coste de dinamica.
-- Integracion en pilas ROS existentes: el URDF y el SRDF con `rotor_mass` y `gear_ratio` permiten usar controladores ROS y herramientas de visualizacion (RViz) con el modelo del Luna.
-- Validacion de controladores de bajo nivel: los coeficientes de transmision del SRDF permiten simular el comportamiento de los actuadores antes de desplegar en hardware.
-- Docencia y prototipado en robotica humanoide: un unico repositorio con URDF, MJCF y USD permite comparar el mismo robot en varios simuladores y estudiar el efecto de modelar o no los bucles cerrados.
-- Pruebas de percepcion y planificacion en Gazebo: el mundo `empty_world.world` sirve como base para escenarios de navegacion y manipulacion.
+- Simulacion de control de cuerpo completo en MuJoCo: cargar `HU_L04_01.xml` con `python -m mujoco.viewer` permite validar controladores articulares con los 27 actuadores y leer los sensores de posicion, velocidad e IMU sin necesidad de ROS.
+- Entrenamiento de politicas de locomotion con aprendizaje por refuerzo en Isaac Lab: la variante `usd_parallel/` reproduce los bucles cerrados de tobillo y cintura, lo que evita discrepancias entre el modelo de entrenamiento y la dinamica real del robot.
+- Retargeting de movimiento humano a robot: la variante solo cinematica `HU_L04_01_vis.xml` permite mapear trayectorias de captura de movimiento a la cadena cinematica del Luna sin arrastrar la dinamica completa.
+- Integracion en ROS 1 / ROS 2: el URDF y el SRDF con `rotor_mass` y `gear_ratio` permiten publicar el estado de las juntas, usar robot_state_publisher y visualizar el robot en RViz dentro de una pila ROS existente.
+- Validacion de cinematica inversa y planificacion de trayectorias: la cadena de 5 DoF por brazo y 3 DoF de cintura permite probar algoritmos de IK y planificadores de movimiento sobre una geometria realista antes de desplegar en hardware.
+- Docencia y prototipado de robotica humanoide: el paquete ofrece un bipedo completo con mecanismos paralelos en formatos abiertos y con licencia Apache 2.0, util para cursos y laboratorios que no disponen del hardware fisico.
+- Demostraciones y comunicacion tecnica: el Space Luna Viewer permite mostrar el robot y su rango articular en el navegador sin instalar nada, util para presentaciones y documentacion de producto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un paquete de descripcion de robot, no aplican metricas de MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU para su uso basico: el visor de MuJoCo funciona en CPU (`python -m mujoco.viewer --mjcf=HU_L04_description/xml/HU_L04_01.xml`).
-- Isaac Sim e Isaac Lab requieren GPU NVIDIA; no se especifican modelos minimos en la informacion disponible.
-- VRAM estimada: no disponible.
-- GPU recomendadas: no disponible.
-- Opciones de despliegue: MuJoCo, ROS 1/2, Gazebo, NVIDIA Isaac Sim / Isaac Lab.
-- Latencia y throughput: no disponible.
-- Tamano del repositorio: 0,3 GB (incluye mallas STL).
+- No requiere GPU para visualizacion basica: MuJoCo puede ejecutarse en CPU y el modelo se visualiza en el navegador mediante el Space Luna Viewer.
+- Para Isaac Sim / Isaac Lab se recomienda una GPU NVIDIA con soporte RTX; el fabricante de Isaac Sim recomienda habitualmente RTX 4090 o superiores para entrenamiento, y A100/H100 para cargas multientorno, aunque la informacion proporcionada no especifica requisitos concretos para este paquete.
+- VRAM estimada: no disponible en la informacion proporcionada; depende del simulador y del numero de entornos paralelos, no del modelo en si.
+- Cabe en GPU de consumo para visualizacion y simulacion de un unico robot; el entrenamiento masivo con RL requiere GPUs de gama alta o multiples instancias.
+- Opciones de despliegue: MuJoCo (`mujoco.viewer`), Isaac Sim / Isaac Lab (USD), ROS 1 / ROS 2 (URDF + SRDF), y el Space de Hugging Face para visualizacion.
+- Latencia y throughput: no disponibles; dependen del simulador, del paso de integracion y del hardware.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otras descripciones de robots humanoides comparables con las que establecer una comparativa de parametros, contexto o rendimiento.
+| Modelo | Tipo | Articulaciones | Formatos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LimX Luna (HU_L04) | Humanoide bipedo | 27 | URDF, SRDF, MJCF, USD | Apache 2.0 | Hugging Face y GitHub |
+| Alternativas de otros fabricantes humanoides | Humanoide bipedo | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible |
+
+No se dispone en la informacion proporcionada de datos verificables sobre modelos de descripcion comparables de otros fabricantes (por ejemplo, parametros de juntas, formatos o licencias), por lo que la comparativa cuantitativa se limita al modelo Luna.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni realiza inferencia; cualquier uso como modelo linguistico es un error de categoria.
-- El URDF y el USD de `usd/` usan una aproximacion serie de tobillos y cintura; no reproducen los bucles cerrados. Para dinamica fiel hay que usar el MJCF o `usd_parallel/`.
-- El repositorio es un espejo del proyecto en GitHub; la version en Hugging Face puede quedar desincronizada respecto al repositorio original.
-- Solo hay documentacion en ingles y chino; no se garantiza soporte en castellano.
-- No se documentan sesgos ni riesgo de alucinacion por no ser un modelo aprendido.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y conservacion del aviso de licencia; conviene revisar el fichero LICENSE del repositorio para los terminos exactos.
-- Para soporte, incidencias o colaboracion, el contacto indicado es opensource@limxdynamics.com.
+- No es un modelo de IA: no genera texto, no razona, no procesa vision ni audio, y no admite tool calling ni uso como agente.
+- El URDF y el USD estandar usan una aproximacion serie de tobillos y cintura porque URDF no soporta bucles cinematicos cerrados; para simulacion fiel de los mecanismos paralelos hay que usar el MJCF o `usd_parallel/`.
+- La variante `HU_L04_01_vis.xml` es solo cinematica: no incluye actuadores ni sensores, por lo que no sirve para simulacion dinamica ni para entrenamiento de politicas.
+- La informacion disponible no documenta limites de par, velocidades maximas, rangos articulares ni masas e inercias de los eslabones; estos datos deben extraerse de los propios ficheros URDF/MJCF.
+- El repositorio tiene solo 17 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es limitada.
+- La documentacion esta en ingles y chino; no hay version en castellano.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la informacion no detalla condiciones de soporte, garantia ni compatibilidad con hardware concreto; para integraciones de produccion se indica el contacto opensource@limxdynamics.com.
+- El paquete se distribuye como espejo del repositorio de GitHub; posibles incidencias deben contrastarse con la fuente original.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/limxdynamics/luna-description
-- Repositorio GitHub (origen): https://github.com/limxdynamics/luna-description
-- Quick start del ecosistema Luna: https://github.com/limxdynamics/limxdynamics/blob/main/doc/quickstart.md#luna
-- Pagina del producto LimX Luna: https://www.limxdynamics.com/en/products/luna
-- Especificaciones del producto: https://www.limxdynamics.com/en/products/luna/spec
+- Modelo en Hugging Face: https://huggingface.co/limxdynamics/luna-description
+- Repositorio GitHub: https://github.com/limxdynamics/luna-description
+- Space Luna Viewer: https://huggingface.co/spaces/limxdynamics/luna-viewer
+- Guia de inicio rapido de Luna: https://github.com/limxdynamics/limxdynamics/blob/main/doc/quickstart.md#luna
+- Organizacion en Hugging Face: https://huggingface.co/limxdynamics
 - Comunidad WeChat: https://github.com/limxdynamics/limxdynamics/blob/main/doc/wechat_qr.png
+- Contacto: opensource@limxdynamics.com
+- Papers referenciados en los tags (arXiv:2605.23733, arXiv:2609.30761, arXiv:2609.18193): no se dispone de sus URLs verificadas en la informacion proporcionada.

@@ -113,31 +113,5 @@
       "value": 0.56
     }
   ],
-  "sources": [
-    {
-      "title": "Beko2210/statim-decide-multilingual-base · Hugging Face",
-      "url": "https://huggingface.co/Beko2210/statim-decide-multilingual-base",
-      "snippet": "The Statim engine is Apache-2.0. Built on Laya (Apache-2.0) and mmBERT-base (MIT). Training data attribution: Banking77 (Casanueva et al., 2020, PolyAI), MASSIVE (FitzGerald et al., 2022, Amazon), and the CC-BY sources in DATA_LICENSES.md. Statim is independent and not affiliated with the Laya authors. Downloads last month - GGUF Model size 0 ..."
-    },
-    {
-      "title": "GitHub - BEKO2210/statim: Native C++20 engine for System-1 decision ...",
-      "url": "https://github.com/BEKO2210/statim/tree/main",
-      "snippet": "A native C++20 engine for System-1 decision models. Typed decisions — choice, score, noul — over any text or JSON in a single forward pass, served from one static binary."
-    },
-    {
-      "title": "Beko2210 (Belkis Aslani) - Hugging Face",
-      "url": "https://huggingface.co/Beko2210",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 19 hours ago ... liked a model 1 day ago"
-    },
-    {
-      "title": "Releases · BEKO2210/statim · GitHub",
-      "url": "https://github.com/BEKO2210/statim/releases",
-      "snippet": "Published weights on Hugging Face, f32 and q8_0 GGUF plus the checkpoint, with model cards generated from the gate evaluation: statim-decide-en-large · statim-decide-multilingual-base."
-    },
-    {
-      "title": "Best LLMs for Multilingual — September 2026 Leaderboard | BenchLM.ai",
-      "url": "https://benchlm.ai/multilingual",
-      "snippet": "As of September 2026, the top multilingual model on the BenchLM leaderboard is Qwen3.7 Max with a weighted multilingual score of 100. Decision lens: use provisional-ranked mode for broader public evidence and verified-ranked mode for source-only comparisons. A model can move between views as evidence coverage changes."
-    }
-  ]
+  "sources": []
 }

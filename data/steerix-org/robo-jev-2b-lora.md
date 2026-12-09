@@ -2,111 +2,109 @@
 
 ## Resumen
 
-robo-jev 2B LoRA (v0.7) es un adaptador LoRA de bajo rango publicado por Steerix-org (Steerix Robotics) sobre el modelo base Qwen/Qwen3.5-2B, en su revisión `15852e8`. No es un modelo de propósito general, sino un "System 1" especializado en juicio físico para robótica: recibe una descripción textual breve del estado del robot y del entorno y devuelve, en una sola pasada hacia delante, una probabilidad calibrada para cada pregunta planteada (por ejemplo, si un vaso volcará al frenar o si una persona alcanzará la trayectoria del robot antes de que este pase).
+robo-jev 2B LoRA (v0.12) es un adaptador LoRA de 31 millones de parametros (r 32, α 64, bfloat16) sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por Steerix-org. Su proposito es dotar a robots de un "System 1" de juicio fisico: recibe una descripcion textual de lo que el robot percibe y responde con una probabilidad para cada pregunta de decision inmediata (por ejemplo, si un vaso se volcara al frenar o si una persona cruzara la trayectoria). El modelo esta disenado para una sola pasada forward, sin muestreo ni tokens de razonamiento, lo que permite latencias de unos 50 ms en una GPU L4.
 
-El adaptador tiene rango 32, alpha 64 y 31 millones de parámetros en bfloat16, y se aplica sobre los 2B parámetros del modelo base. La propuesta de valor es triple: latencia muy baja (una única pasada, sin tokens de razonamiento ni muestreo), tamano reducido (2B, ejecutable junto al planificador del robot en una GPU pequena) y compatibilidad con la forma de peticiones de la Decisions API (un texto de estado y hasta 12 preguntas). El modelo base y el adaptador estan bajo licencia Apache 2.0 y soportan ingles y coreano.
+El adaptador se publica como repositorio PEFT (0,3 GB) y requiere cargar el modelo base Qwen/Qwen3.5-2B en la revision fijada `15852e8`. La version fusionada esta disponible por separado en Steerix-org/robo-jev-2b. La licencia es Apache 2.0 y los idiomas declarados son ingles y coreano. El modelo esta etiquetado con pipeline `robotics` y `inference: false` en la model card, lo que indica que no se sirve mediante la Inference API de Hugging Face.
 
-El interés actual reside en su enfoque de toma de decisiones por juicio probabilístico en lugar de generación de texto: en el benchmark propio de Steerix sobre 1.100 situaciones no vistas en entrenamiento, robo-jev v0.7 obtiene 0.81 de habilidad de juicio físico, frente a 0.28 del siguiente modelo comparable y valores cercanos a cero o negativos en el resto. Esto lo posiciona como una alternativa ligera y rapida para la capa de decision de robots moviles y manipuladores.
+La relevancia actual radica en su enfoque: en lugar de un modelo grande de proposito general, apuesta por un modelo pequeno especializado en juicio fisico calibrado, comparable en su benchmark a alternativas como TypeSafe Jev, Liquid d1 o Microsoft-Decision-1, con un rendimiento declarado de 0,44 frente a 0,28 del siguiente mejor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (adaptador LoRA sobre Qwen/Qwen3.5-2B) |
-| Parametros totales | 2B (modelo base) + 31M (adaptador LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-2B |
+| Parametros totales | 31 M en el adaptador; modelo base de 2B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 (formato del adaptador); no disponible para el modelo base |
-| Idiomas soportados | en, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-
-Detalles adicionales del adaptador: rango 32, alpha 64, 31 millones de parametros, bfloat16. Modelo base fijado en la revision `15852e8` de Qwen/Qwen3.5-2B. Tamano del repositorio: 0,1 GB. Libreria: peft. Version del adaptador: v0.7.
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-2B) |
+| Tipos de cuantizacion | bfloat16 (adaptador); cuantizaciones del base no especificadas |
+| Idiomas soportados | ingles, coreano |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); requiere transformers y peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se apoya en Qwen/Qwen3.5-2B, un transformer de 2B parametros, y se aplica mediante PEFT. El LoRA tiene rango 32 y alpha 64, con 31 millones de parametros entrenados en bfloat16, lo que representa aproximadamente un 1,5 % del tamano del base. El modelo esta disenado para producir directamente una distribucion de probabilidad calibrada sobre las opciones de cada pregunta en una unica pasada, sin generar texto intermedio ni cadenas de razonamiento; el propio autor lo describe como un "System 1" de juicio rapido.
+El adaptador es un LoRA de rango 32 y α 64 (31 M de parametros) aplicado sobre Qwen/Qwen3.5-2B en la revision `15852e8`. El modelo base es un transformer de 2B parametros; la model card no detalla la arquitectura interna del base (atencion, capas, etc.). El adaptador se entrena para una tarea de decision: dada una descripcion textual del estado del robot y hasta 12 preguntas con criterios, produce una probabilidad por respuesta. No se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque se menciona que parte de los datos de entrenamiento fueron etiquetados por un modelo de referencia grande y que se usaron peticiones grabadas de las ejecuciones del benchmark de robo-jev.dev.
 
-El modelo se especializa en tres tipos de pregunta sobre el estado descrito: eleccion (`choice`, con 2 a 26 opciones), respuesta binaria (`noul`) y puntuacion (`score`). El prompt se construye con el texto de estado y hasta 12 preguntas por peticion, y el modelo devuelve una categoria, un valor booleano o una puntuacion acompanados de sus probabilidades. No se han facilitado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. El modelo gemelo con el adaptador ya fusionado esta publicado como Steerix-org/robo-jev-2b.
+La innovacion principal es el modo de inferencia: una sola pasada forward, sin decodificacion autoregresiva ni tokens de razonamiento, con salida de probabilidades calibradas. El modelo sigue reglas numericas explicitas en la peticion (umbrales, rangos, eleccion entre hasta 20 opciones) y reglas de prioridad o secuencia, con un 77 % de acierto en un test de reglas numericas retenido y un 79 % en un test de reglas, frente a 39 % y 28 % del base sin entrenar. No se detalla si hubo RLHF o DPO; la model card no lo menciona.
 
 ## Capacidades
 
-- Juicio fisico de alta frecuencia: responde en una sola pasada a preguntas como si un vaso se volcara al frenar, si una persona alcanzara la trayectoria o si una pieza ha quedado bien encajada.
-- Salida probabilistica calibrada: devuelve una probabilidad por cada opcion, pensada para integrarse en capas de decision y no para generar lenguaje natural.
-- Preguntas de eleccion (`choice`): seleccion entre 2 y 26 opciones con distribucion de probabilidad sobre todas ellas.
-- Preguntas binarias (`noul`): respuestas si/no con probabilidad asociada.
-- Preguntas de puntuacion (`score`): estimacion de una magnitud en una escala (por ejemplo, riesgo entre 0 y 1) con probabilidades por valor.
-- Procesamiento por lotes de preguntas: admite de 1 a 12 preguntas en una misma peticion.
-- Compatibilidad de forma de peticion con la OpenRouter Decisions API (texto de estado y lista de preguntas).
-- Multilingue limitado: ingles y coreano.
-- No genera texto libre; su salida es estructurada (categoria, booleano o puntuacion).
+- Juicio fisico inmediato: estima probabilidades sobre eventos fisicos (volcado, contacto, alcance de trayectoria, encaje de piezas) a partir de texto de sensores.
+- Decision con opciones multiples: elige entre hasta 20 opciones con criterios definidos y devuelve probabilidad por cada una.
+- Seguimiento de reglas numericas: aplica umbrales, rangos y restricciones multiples indicadas en la peticion.
+- Seguimiento de reglas de prioridad y secuencia: respeta orden de pasos y listas de casi-aciertos.
+- Respuesta a preguntas de tipo noul (si/no) y score (probabilidad).
+- Calibracion: salida de probabilidad por respuesta, no solo una etiqueta.
+- Actuacion alineada con el plan: en peticiones donde el planificador recomienda una accion, no recurre a la opcion de no hacer nada (0 de 60 en la prueba citada).
+- Idiomas: ingles y coreano.
+- No se declaran capacidades de vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Robot de reparto en interiores: dado un texto de estado con velocidad, distancia a peatones y tipo de carga, el modelo decide en una pasada si continuar, reducir velocidad o frenar, devolviendo probabilidades que el planificador puede usar para arbitrar la accion.
-- Frenado de seguridad en robots moviles: estimar la probabilidad de contacto con una persona si se mantiene la velocidad actual o se frena con distinta intensidad, con latencia de milisegundos por decision.
-- Manipulacion y ensamblaje: responder a preguntas del tipo "esta bien asentada la pieza" o "se sujetara con este agarre" para validar acciones de una pinza antes de comprometerlas.
-- Investigacion en robotica y simulacion: banco de pruebas para comparar politica de decision aprendida frente a heuristicas, reutilizando el mismo controlador y variando solo el modelo de decision.
-- Integracion en bucle de control: al responder en aproximadamente 50 ms en una GPU L4 y en cerca de 0,1 s para una docena de preguntas, puede invocarse muchas veces por segundo dentro del ciclo de control.
-- Evaluacion de seguridad previa a la accion: consultar, antes de ejecutar una maniobra, escenarios alternativos (frenada suave, moderada o fuerte) y elegir la de menor riesgo estimado.
-- Despliegue embarcado junto al planificador: al ocupar solo 2B parametros, cabe en una GPU pequena compartida con otros modulos del robot, sin depender de servicios en la nube.
-- Investigacion multilingue en agentes fisicos: soporte de ingles y coreano para equipos que operan en esos idiomas.
+- Navegacion segura en interiores: el robot recibe el estado (velocidad, obstaculos, posicion de personas) y consulta al modelo si debe continuar, reducir o frenar, con probabilidad de contacto; es adecuado por su latencia de ~50 ms en una L4, compatible con bucles de control.
+- Manipulacion y ensamblaje: comprobar si una pieza se ha asentado correctamente o si una accion de agarre provocara un fallo, usando preguntas de tipo noul y score sobre el estado textual.
+- Transporte de liquidos: evaluar el riesgo de derrame segun la aceleracion de frenado y la altura del liquido, como en el ejemplo de la cafeteria de la model card.
+- Planificacion con restricciones numericas: seleccionar entre hasta 20 opciones respetando umbrales y rangos declarados, util en configuracion de trayectorias o seleccion de parametros de actuacion.
+- Verificacion de reglas de seguridad: comprobar que una accion propuesta cumple reglas de prioridad y secuencia antes de ejecutarla, con un 79 % de acierto en el test de reglas retenido.
+- Sustitucion de un modelo de referencia grande en produccion: al coincidir con un modelo de referencia grande en el 68 % de las peticiones reales del benchmark, puede desplegarse en robots con una sola GPU pequena para reducir coste y latencia.
+- Simulacion y validacion offline: ejecutar el adaptador sobre peticiones grabadas para comparar decisiones antes de desplegar en hardware.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Juicio fisico (mayor es mejor) | Lectura general (BoolQ + MultiNLI, mayor es mejor) |
-|---|---|---|
-| robo-jev v0.7 · 2B | 0.81 | 0.71 |
-| TypeSafe Jev | 0.28 | 0.91 |
-| Liquid d1 | 0.17 | 0.93 |
-| Microsoft-Decision-1 | 0.04 | 0.92 |
-| Together Tev1 4B | 0.03 | 0.90 |
-| OpenAI GPT-6 Luna Decisions | -0.02 | 0.86 |
-| Upstage Solar Decide | -0.15 | 0.86 |
-| Qwen3.5-2B sin entrenar | -0.15 | 0.74 |
+Datos declarados en la model card (benchmark de juicio fisico sobre 1.100 situaciones retenidas; lectura general con BoolQ + MultiNLI):
 
-Notas: el juicio fisico se mide como habilidad frente a responder siempre un 50 % (0 equivale a una moneda al aire, 1 a acierto perfecto) sobre el benchmark propio de robo-jev, con 1.100 situaciones retenidas (formulaciones, rangos de valores y combinaciones de fenomenos no vistos en entrenamiento). Los modelos de decision se consultaron a traves de la OpenRouter Decisions API. GPT-6 Luna Decisions rechazo aproximadamente una quinta parte de las peticiones de juicio fisico y su puntuacion cubre solo el resto. No se han publicado en la informacion disponible datos de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+| Modelo | Juicio fisico ↑ | Lectura general ↑ |
+|---|---|---|
+| robo-jev v0.12 · 2B | 0,44 | 0,75 |
+| TypeSafe Jev | 0,28 | 0,91 |
+| Liquid d1 | 0,17 | 0,93 |
+| Microsoft-Decision-1 | 0,04 | 0,92 |
+| Together Tev1 4B | 0,03 | 0,90 |
+| OpenAI GPT-6 Luna Decisions | −0,02 ¹ | 0,86 |
+| Upstage Solar Decide | −0,15 | 0,86 |
+| Qwen3.5-2B sin entrenar | −0,15 | 0,74 |
+
+¹ Declino aproximadamente una quinta parte de las peticiones de juicio fisico; la puntuacion cubre el resto.
+
+Resultados adicionales citados: 77 % en test de reglas numericas retenido (frente a 39 % del base), 79 % en test de reglas (frente a 28 % del base), 68 % de coincidencia con un modelo de referencia grande en peticiones reales (frente a 52 % de v0.11 y 48 % del base), y 0 de 60 caidas en la opcion de no actuar cuando el planificador recomienda actuar (frente a 20 % en v0.11).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 2B en bfloat16 ocupa aproximadamente 4 GB de pesos, a los que se suman alrededor de 62 MB del adaptador (31M parametros en bfloat16) mas el overhead de activaciones y cache.
-- GPU de referencia reportada: una NVIDIA L4 responde una peticion corta en unos 50 ms y una docena de preguntas en unos 0,1 s.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM deberia poder ejecutar el modelo en bfloat16 (por ejemplo, una L4 o una RTX 3060 de 12 GB); GPUs de gama alta como RTX 4090, A100 o H100 proporcionarian mayor margen y throughput, aunque no se han publicado cifras para ellas.
-- GPU de consumo: cabe previsiblemente en GPUs de consumo con 8 GB o mas de VRAM en bfloat16; no se han publicado cifras oficiales de consumo de memoria.
-- Opciones de despliegue: el repositorio proporciona `robo_jev_decide.py`, que depende unicamente de `transformers` (>= 5.17) y `peft`, cargando el base en la revision fijada y aplicando el adaptador. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 50 ms por peticion corta y 0,1 s para doce preguntas en una L4, en una unica pasada por pregunta, sin muestreo ni tokens de razonamiento.
+- VRAM estimada: el adaptador ocupa 0,3 GB; el modelo base de 2B en bfloat16 requiere aproximadamente 4-5 GB de VRAM, mas overhead de activaciones.
+- GPU recomendadas: L4 (citada en la model card con ~50 ms por peticion corta), A100, H100 para mayor throughput; tambien cabe en GPUs consumer con suficiente VRAM.
+- Cabe en GPU consumer: si, en tarjetas con al menos 6-8 GB de VRAM (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090).
+- Despliegue: transformers + peft (segun la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI. La model card indica `inference: false` para la Inference API de Hugging Face.
+- Latencia: ~50 ms por peticion corta en una L4; ~0,1 s para una docena de preguntas. Throughput no especificado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Juicio fisico | Lectura general | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| robo-jev v0.7 (2B) | 2B + adaptador 31M | no disponible | 0.81 | 0.71 | apache-2.0 | Hugging Face (adaptador + fusionado) |
-| Together Tev1 4B | 4B | no disponible | 0.03 | 0.90 | no disponible | via OpenRouter Decisions API |
-| TypeSafe Jev | no disponible | no disponible | 0.28 | 0.91 | no disponible | no disponible |
-| Liquid d1 | no disponible | no disponible | 0.17 | 0.93 | no disponible | no disponible |
-| Microsoft-Decision-1 | no disponible | no disponible | 0.04 | 0.92 | no disponible | no disponible |
-| OpenAI GPT-6 Luna Decisions | no disponible | no disponible | -0.02 | 0.86 | no disponible | via OpenRouter Decisions API |
-| Upstage Solar Decide | no disponible | no disponible | -0.15 | 0.86 | no disponible | no disponible |
+| Modelo | Parametros | Juicio fisico ↑ | Lectura general ↑ | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| robo-jev v0.12 | 2B (adaptador 31 M) | 0,44 | 0,75 | Apache 2.0 | Hugging Face |
+| TypeSafe Jev | no disponible | 0,28 | 0,91 | no disponible | no disponible |
+| Liquid d1 | no disponible | 0,17 | 0,93 | no disponible | no disponible |
+| Microsoft-Decision-1 | no disponible | 0,04 | 0,92 | no disponible | no disponible |
+| Together Tev1 4B | 4B | 0,03 | 0,90 | no disponible | no disponible |
+| Qwen3.5-2B sin entrenar | 2B | −0,15 | 0,74 | no disponible | Hugging Face |
 
-Los modelos comparables estan orientados a decision y comparten la misma forma de peticion a traves de la Decisions API, pero solo se dispone de sus puntuaciones de juicio fisico y lectura general; no se han facilitado sus parametros, contexto ni licencia.
+La comparativa se limita a los datos de la model card; no se dispone de informacion adicional sobre parametros, contexto o licencia de los competidores.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto libre: solo produce salidas estructuradas (eleccion, booleano o puntuacion). No debe esperarse de el redaccion ni dialogo.
-- Los tipos de pregunta estan acotados: `choice` admite de 2 a 26 opciones y cada peticion admite de 1 a 12 preguntas; fuera de esos limites el modelo no esta disenado para responder.
-- Idiomas limitados a ingles y coreano; no se ha confirmado soporte de castellano ni de otras lenguas.
-- El benchmark de juicio fisico es propio del autor y se define como habilidad frente a responder siempre el 50 %; no es directamente comparable con metricas estandar como MMLU o HumanEval.
-- No se han publicado datos sobre sesgos, composicion del dataset de entrenamiento ni comportamiento ante estados fuera de distribucion, mas alla de las 1.100 situaciones retenidas del benchmark.
-- Existe riesgo de calibracion imperfecta de las probabilidades en escenarios muy distintos a los de entrenamiento, lo que en robotica puede traducirse en decisiones de seguridad erroneas; conviene validar en el dominio concreto antes de uso en produccion.
-- El modelo es un adaptador: requiere descargar el base Qwen/Qwen3.5-2B en la revision exacta `15852e8` y aplicar PEFT. Cambios en dicha revision pueden romper la compatibilidad de pesos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-2B puede tener sus propias condiciones que conviene verificar por separado.
-- No se documenta soporte en runtimes de inferencia optimizados (vLLM, llama.cpp, Ollama, TGI), por lo que el despliegue recomendado es via `transformers` + `peft`.
+- El benchmark de juicio fisico es propio del autor (1.100 situaciones retenidas); no hay validacion independiente citada.
+- La lectura general (0,75) es inferior a la de TypeSafe Jev (0,91) y Liquid d1 (0,93): el modelo sacrifica capacidad general por especializacion.
+- Solo soporta ingles y coreano; no se declara castellano ni otros idiomas.
+- El modelo base esta fijado a la revision `15852e8`; usar otra revision puede alterar el comportamiento.
+- `inference: false` en la model card: no se sirve por la Inference API de Hugging Face; requiere despliegue propio.
+- No se detallan sesgos conocidos, riesgo de alucinacion ni limites de contexto en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B tiene su propia licencia que debe verificarse por separado.
+- El adaptador depende de transformers >= 5.17 y peft; versiones anteriores pueden no cargarlo.
+- El modelo devuelve probabilidades, no decisiones deterministas; en produccion debe acompanarse de umbrales y validacion.
 
 ## Enlaces
 
 - Hugging Face (adaptador LoRA): https://huggingface.co/Steerix-org/robo-jev-2b-lora
-- Hugging Face (modelo fusionado): https://huggingface.co/Steerix-org/robo-jev-2b
+- Modelo fusionado: https://huggingface.co/Steerix-org/robo-jev-2b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio GitHub: https://github.com/STEERIX-home/robo-jev
-- Sitio del benchmark: https://robo-jev.dev/
 - OpenRouter Decisions API: https://openrouter.ai/models?output_modalities=decisions
+- Benchmark robo-jev: https://robo-jev.dev (citado en la model card)

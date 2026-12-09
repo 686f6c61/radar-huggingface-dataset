@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/CaIR_Codeforces_Qwen2.5-Coder-7B-Instruct-GGUF",
+  "slug": "mradermacher-cair_codeforces_qwen2-5-coder-7b-instruct-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/CaIR_Codeforces_Qwen2.5-Coder-7B-Instruct-GGUF",
+  "created_at": "2026-12-09T16:16:42.000Z",
+  "updated_at": "2026-12-09T16:41:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:open-r1/codeforces",
+    "base_model:shi-rq/CaIR_Codeforces_Qwen2.5-Coder-7B-Instruct",
+    "base_model:quantized:shi-rq/CaIR_Codeforces_Qwen2.5-Coder-7B-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146900736,
+  "storage_human": "68.1 GB",
+  "context_length": 32768,
+  "base_model": "shi-rq/CaIR_Codeforces_Qwen2.5-Coder-7B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

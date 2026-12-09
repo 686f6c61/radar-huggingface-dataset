@@ -2,49 +2,53 @@
 
 ## Resumen
 
-LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX es una cuantizacion en 4 bits (NVFP4) y formato MLX del modelo LiquidAI/LFM3-Omni-2B, un modelo multimodal any-to-any de aproximadamente 2.167 millones de parametros desarrollado originalmente por Liquid AI. La version aqui descrita ha sido modificada por el usuario balllvin mediante dos tecnicas: "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones para reducir las negativas del modelo) y un ajuste fino con el dataset NousResearch/arete-data-pairs. El resultado es un modelo orientado a entornos Apple Silicon que acepta y genera multiples modalidades.
+LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX es una cuantizacion de 4 bits en formato NVFP4 para MLX del modelo LiquidAI/LFM3-Omni-2B, publicada por el usuario balllvin. Se trata de un derivado "abliterated" (es decir, con las direcciones de rechazo atenuadas mediante edicion de pesos) afinado con el dataset NousResearch/arete-data-pairs, y posteriormente convertido a un formato de 4 bits optimizado para ejecucion en Apple Silicon a traves del framework MLX. El modelo resultante conserva la naturaleza "any-to-any" del original, lo que implica capacidad de procesar y generar multiples modalidades (texto, audio e imagen, segun la familia LFM3-Omni de Liquid AI).
 
-El modelo base LFM3-Omni-2B pertenece a la familia LFM3 (Liquid Foundation Models 3) de Liquid AI, disenada para ejecucion eficiente en el borde. Su interes actual reside en que combina capacidades any-to-any con un tamano reducido (2B) y una cuantizacion de 4 bits que reduce el peso del repositorio a 2,9 GB, lo que lo hace desplegable en equipos de consumo con memoria unificada.
+El modelo base pertenece a la familia LFM3 (Liquid Foundation Models 3) de Liquid AI, con aproximadamente 2.166 millones de parametros totales segun los safetensors del repositorio. La variante aqui descrita es una fusion (merge) entre el modelo Omni-2B y una version abliterated del LFM3-1.7B, lo que sugiere una combinacion de capacidades multimodales con los pesos modificados del afinado Arete.
 
-Es importante senalar que este repositorio concreto es una modificacion de la comunidad, no una version oficial de Liquid AI, y que el acceso esta restringido (gated) en Hugging Face. La licencia declarada es lfm1.0, lo que impone condiciones especificas para uso comercial.
+La relevancia de esta ficha radica en que ejemplifica un flujo de trabajo muy concreto: tomar un modelo multimodal fundacional, modificarlo para eliminar restricciones de alineacion, afinarlo con datos especificos y cuantizarlo a 4 bits para despliegue local en hardware Apple. Es un artefacto de la comunidad, no un lanzamiento oficial, con acceso restringido y licencia heredada lfm1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3-Omni-2B de Liquid AI; arquitectura exacta no especificada en la informacion proporcionada) |
-| Parametros totales | 2.166.928.384 (~2,17B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | LFM3-Omni (transformer multimodal any-to-any, segun tags del repositorio) |
+| Parametros totales | 2.166.928.384 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | NVFP4 (4 bits), formato MLX |
-| Idiomas soportados | en (ingles) |
-| Licencia | lfm1.0 (etiquetada como "other" en los tags; acceso gated) |
+| Idiomas soportados | ingles (en) |
+| Licencia | lfm1.0 (heredada del modelo base LiquidAI) |
 | Formato de pesos | safetensors (MLX), custom_code |
+| Tamano del repositorio | 2.9 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. El modelo pertenece a la familia LFM3-Omni de Liquid AI, etiquetada como "any-to-any", lo que implica soporte de entrada y salida en multiples modalidades (texto y, presumiblemente, otras modalidades, aunque la informacion no lo detalla). El modelo base cuenta con aproximadamente 2,17 mil millones de parametros.
+La arquitectura subyacente corresponde a la familia LFM3-Omni de Liquid AI, descrita en los tags como "any-to-any" y "omni", lo que indica un modelo capaz de recibir y emitir multiples modalidades. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion concreto ni composicion exacta del dataset de preentrenamiento del modelo base. El repositorio no incluye una model card con estos datos mas alla de los metadatos.
 
-El proceso de adaptacion de esta version consta de dos fases documentadas por los tags: primero, una "abliteration", tecnica que identifica y elimina direcciones de activacion asociadas a respuestas de rechazo, reduciendo la tendencia del modelo a negarse a responder; segundo, un ajuste fino supervisado con el dataset NousResearch/arete-data-pairs. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La cuantizacion NVFP4 se aplica en formato MLX, optimizado para Apple Silicon. No se dispone de informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El proceso de creacion de esta variante consta de tres etapas inferibles de los metadatos: primero, una ablacion (abliteration) aplicada sobre el LFM3-1.7B para atenuar las direcciones de rechazo en el espacio de activaciones; segundo, un afinado con el dataset NousResearch/arete-data-pairs; y tercero, una fusion (merge) con el LFM3-Omni-2B y una cuantizacion a NVFP4 para MLX. No se especifican hiperparametros, numero de tokens de entrenamiento ni si se empleo RLHF o DPO en el afinado Arete. La etiqueta "custom_code" indica que la carga requiere codigo especifico del repositorio, probablemente para gestionar las capas multimodales o el formato NVFP4.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multimodal en ingles (pipeline any-to-any).
-- Procesamiento de multiples modalidades de entrada y salida, segun la naturaleza any-to-any del modelo base.
-- Comportamiento menos restrictivo que el modelo original gracias a la abliteration, con menor tasa de rechazos.
-- Ajuste orientado a pares de datos de Arete (dataset NousResearch/arete-data-pairs), presumiblemente para mejorar la calidad de respuesta conversacional.
-- Ejecucion en Apple Silicon mediante MLX.
-- No se documenta soporte explicito de tool calling, function calling ni razonamiento multi-paso en la informacion disponible.
-- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Procesamiento multimodal any-to-any: entrada y salida de texto, audio e imagen segun la familia LFM3-Omni (no se detalla la cobertura exacta por modalidad en la informacion disponible).
+- Razonamiento y generacion de codigo: capacidades esperables de un modelo de 2B de la familia LFM3, sin datos de benchmark que las confirmen.
+- Comportamiento "abliterated": menor tendencia a rechazar peticiones que el modelo base, por eliminacion de direcciones de rechazo.
+- Afinado con datos Arete: orientado presumiblemente a estilo de respuesta y pares de preferencia, sin documentacion publica en el repositorio.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el tag de idioma.
 
 ## Casos de uso
 
-- Prototipado local en Mac: el modelo, cuantizado a 4 bits y en formato MLX, permite experimentar con un modelo multimodal any-to-any en equipos Apple Silicon sin depender de la nube, gracias a su reducido tamano de 2,9 GB.
-- Investigacion sobre abliteration: util para estudiar como la eliminacion de direcciones de rechazo afecta al comportamiento del modelo en tareas sensibles, comparando con el modelo base original.
-- Evaluacion de ajustes finos con Arete: sirve para analizar el impacto del dataset NousResearch/arete-data-pairs en la calidad de las respuestas frente al LFM3-Omni-2B sin ajustar.
-- Desarrollo de asistentes conversacionales en ingles para entornos con recursos limitados, aprovechando el bajo consumo de memoria de la cuantizacion NVFP4.
-- Pruebas de pipelines any-to-any en local: permite validar flujos que combinan entrada y salida multimodal antes de escalar a modelos mayores.
-- Benchmarking de cuantizacion: comparar la calidad de NVFP4 frente a otras cuantizaciones del mismo modelo base en tareas de generacion y multimodalidad.
+- Despliegue local en Apple Silicon: al estar cuantizado en NVFP4 para MLX, el modelo esta pensado para ejecutarse en Macs con chip M-series mediante la libreria mlx, permitiendo inferencia multimodal sin GPU dedicada.
+- Prototipado de asistentes multimodales: un desarrollador puede montar un asistente que reciba audio o imagen y responda en texto sobre hardware de consumo, aprovechando el pipeline any-to-any.
+- Investigacion sobre alineacion y abliteration: el modelo sirve como objeto de estudio para comparar el comportamiento de un modelo abliterated frente al original en tareas de rechazo, utilidad y sesgo.
+- Experimentacion con cuantizacion NVFP4: permite evaluar la perdida de calidad de un modelo multimodal de 2B al pasar a 4 bits en el ecosistema MLX, comparando con el modelo base en tareas controladas.
+- Generacion de codigo en local para entornos con requisitos de privacidad: al ejecutarse en el propio dispositivo, evita enviar prompts a servicios externos, adecuado para equipos que no pueden usar APIs en la nube.
+- Fine-tuning posterior y merges: al ser un artefacto de la comunidad con pesos safetensors, sirve de punto de partida para nuevos merges o afinados sobre la base LFM3-Omni.
+- Demos y pruebas de concepto de modelos omni en portatiles: util para charlas, talleres o evaluaciones rapidas donde no hay acceso a GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 2,9 GB en cuantizacion NVFP4 de 4 bits, por lo que la inferencia requiere del orden de 3-4 GB de memoria unificada, aunque esta cifra no esta confirmada en la documentacion.
-- GPU recomendadas: al ser un formato MLX, esta disenado para Apple Silicon (series M1, M2, M3, M4 y superiores). No se documenta soporte para GPU NVIDIA o AMD en esta version.
-- Cabe en equipos de consumo Apple con memoria unificada de 8 GB o superior, segun el tamano del repositorio.
-- Opciones de despliegue: MLX (libreria declarada); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI para este formato concreto.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM unificada estimada: el repositorio pesa 2.9 GB en NVFP4, por lo que la inferencia requiere del orden de 3-4 GB de memoria unificada, mas el overhead del runtime MLX y de los modulos multimodales.
+- GPU recomendadas: no aplica GPU dedicada; el formato MLX esta disenado para Apple Silicon (chips M1, M2, M3, M4 y posteriores).
+- Cabe en consumer hardware: si, en Macs con al menos 8 GB de memoria unificada; se recomienda 16 GB o mas para margen con contexto largo y modalidades adicionales.
+- Opciones de despliegue: libreria mlx (mlx-lm y el codigo custom del repositorio); no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI al ser formato MLX/NVFP4.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX (este) | ~2,17B | no disponible | any-to-any | lfm1.0 (gated) | MLX safetensors 4-bit |
-| LiquidAI/LFM3-Omni-2B (base) | ~2,17B | no disponible | any-to-any | lfm1.0 | safetensors |
-| Otras variantes de la comunidad LFM3-Omni-2B | no disponible | no disponible | any-to-any | variable | variable |
+| LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX (este) | 2,17B | no disponible | any-to-any | lfm1.0 | gated, solo MLX |
+| LiquidAI/LFM3-Omni-2B (base) | ~2B | no disponible | any-to-any | lfm1.0 | publico en HF |
+| balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4 | ~1,7B | no disponible | texto (presumible) | no disponible | publico en HF |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparativa se limita a los modelos referenciados en los metadatos del repositorio, ya que no se dispone de datos de rendimiento para contrastar con alternativas de otros laboratorios.
 
 ## Limitaciones y advertencias
 
-- Modelo modificado por la comunidad: no es una version oficial de Liquid AI y no ha pasado por los controles de calidad del desarrollador original.
-- La abliteration elimina mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido inapropiado, danino o no alineado con politicas de seguridad. No se recomienda su uso en produccion orientada al publico sin filtros adicionales.
-- Riesgo de alucinacion inherente a modelos de 2B parametros, agravado por el ajuste fino con un dataset especifico.
-- Soporte unicamente de ingles segun la etiqueta de idioma; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Licencia lfm1.0: impone condiciones especificas para uso comercial; es necesario revisar los terminos antes de cualquier despliegue productivo.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la distribucion automatica.
-- Formato MLX exclusivo para Apple Silicon: no es portable a otros aceleradores sin conversion.
-- No se documentan la longitud de contexto ni el comportamiento en conversaciones largas, lo que dificulta planificar su uso en escenarios multi-turno extensos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion por parte de la comunidad.
+- Modelo de la comunidad, no oficial: no ha pasado por la validacion de Liquid AI y puede presentar degradaciones respecto al base.
+- La abliteration elimina direcciones de rechazo, lo que reduce las salvaguardas de seguridad y aumenta el riesgo de generar contenido danino, sesgado o inapropiado; no recomendado para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion inherente a un modelo de ~2B, agravado por la cuantizacion a 4 bits.
+- Solo soporta ingles segun los metadatos; el rendimiento en castellano no esta garantizado.
+- Licencia lfm1.0 heredada: conviene revisar las condiciones de uso comercial del modelo base antes de desplegarlo en produccion.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que limita la distribucion automatica en pipelines.
+- Formato exclusivo MLX/NVFP4: no portable a GPUs NVIDIA o AMD sin reconversion.
+- No hay model card detallada ni benchmarks publicados; la informacion sobre entrenamiento y capacidades es escasa.
+- El tag "custom_code" implica que la carga estandar de transformers puede fallar sin el codigo especifico del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/balllvin/LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX
+- Modelo en Hugging Face: https://huggingface.co/balllvin/LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Dataset de ajuste: https://huggingface.co/datasets/NousResearch/arete-data-pairs
-- Paper referenciado (arxiv:2212.04089): https://arxiv.org/abs/2212.04089
+- Modelo antecesor abliterated: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4
+- Dataset de afinado: https://huggingface.co/datasets/NousResearch/arete-data-pairs

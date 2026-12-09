@@ -2,9 +2,11 @@
 
 ## Resumen
 
-UMA (Universal Materials Interaction Model) es un potencial interatómico de aprendizaje automático de propósito general desarrollado por OneScience-Group para sistemas de materiales y catálisis. Está basado en una red neuronal de grafos equivariante (equivariant graph neural network) que predice energías y fuerzas de estructuras atómicas, lo que permite simular adsorción catalítica, materiales inorgánicos, moléculas, polímeros, MOFs y cristales moleculares. El modelo se entrena sobre múltiples datasets de referencia (OC20, OC22, OC25, OMat, OMOL, ODAC y OMC) y admite fine-tuning específico para cada dominio, así como optimización de estructuras y dinámica molecular.
+UMA (Universal Materials Interaction Model) es un potencial interatómico universal basado en aprendizaje automático, desarrollado por OneScience-Group, que predice energías y fuerzas de estructuras atómicas para materiales y sistemas catalíticos. Se apoya en una red neuronal de grafos equivariante entrenada sobre múltiples conjuntos de datos del dominio de la ciencia de materiales, incluyendo OC20, OC22, OC25, OMat, OMOL, ODAC y OMC.
 
-La relevancia actual de UMA radica en la creciente demanda de potenciales interatómicos precisos y eficientes para acelerar el descubrimiento de materiales y catalizadores, sustituyendo costosos cálculos DFT. Su arquitectura equivariante garantiza la invariancia rotacional y traslacional, una propiedad física esencial para la simulación atómica. Aunque el repositorio no especifica el número de parámetros ni la longitud de contexto (concepto no aplicable a este tipo de modelo), su diseño modular y su licencia MIT facilitan su integración en flujos de investigación y producción.
+El modelo aborda el problema de la simulación atomística de alta fidelidad a un coste computacional muy inferior al de los métodos de primeros principios (DFT), permitiendo relajación de estructuras, dinámica molecular y modelado de adsorción catalítica. Es relevante para flujos de trabajo AI4S (inteligencia artificial para la ciencia) que requieren explorar grandes espacios configuracionales de catalizadores, materiales inorgánicos, moléculas, polímeros, MOFs y cristales moleculares.
+
+El repositorio de Hugging Face es fundamentalmente un paquete de entrenamiento y ajuste fino: no incluye los pesos preentrenados de forma directa (la carga está pendiente), sino los scripts de conversión de datos, configuración y entrenamiento para adaptar checkpoints de UMA (por ejemplo, `uma-s-1p1_converted.pt` procedente del repositorio oficial fairchem de Meta) a las distintas tareas. La licencia es MIT y el idioma declarado es inglés.
 
 ## Especificaciones tecnicas
 
@@ -12,68 +14,81 @@ La relevancia actual de UMA radica en la creciente demanda de potenciales intera
 |---|---|
 | Arquitectura | Red neuronal de grafos equivariante (equivariant graph neural network) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de ML para estructuras atomicas, no procesa texto) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en punto flotante, sin cuantizacion documentada) |
-| Idiomas soportados | en (ingles, aunque el modelo no procesa lenguaje natural) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre estructuras atómicas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (se mencionan checkpoints .pt, como `weight/Jd.pt` y `uma-s-1p1_converted.pt`, pero no se especifica el formato oficial) |
+| Formato de pesos | `.pt` (PyTorch); fichero de base rotacional `weight/Jd.pt`; checkpoints UMA convertidos (p. ej. `uma-s-1p1_converted.pt`) |
 
 ## Arquitectura y entrenamiento
 
-UMA emplea una red neuronal de grafos equivariante, una arquitectura que representa cada estructura atomica como un grafo donde los nodos son atomos y las aristas representan interacciones. La equivarianza respecto a rotaciones y traslaciones es una propiedad clave que garantiza que las predicciones de energia y fuerzas sean fisicamente consistentes. El modelo se entrena sobre una combinacion de datasets de referencia ampliamente utilizados en la comunidad: OC20, OC22, OC25 (catálisis y electrocatalisis), OMat (materiales inorganicos), OMOL (moleculas y polimeros), ODAC (MOFs) y OMC (cristales moleculares). No se especifican detalles sobre el numero total de tokens de entrenamiento ni sobre el uso de tecnicas como RLHF o DPO, que no son habituales en este tipo de modelos.
+UMA emplea una arquitectura de red neuronal de grafos equivariante, adecuada para representar sistemas atómicos respetando las simetrías de rotación y traslación propias de la física molecular. El modelo predice energías y fuerzas de forma consistente (potencial conservativo, según el nombre del fichero de configuración `uma_conserving_data_task_energy_force.yaml`), lo que permite su uso en relajación estructural y dinámica molecular.
 
-El repositorio incluye un script de conversion de datos (`create_uma_finetune_dataset.py`) que transforma archivos `.extxyz` al formato ASE-LMDB, calculando ademas las referencias de energia por elemento (`elem_refs`) y el normalizador RMSD. Tambien se proporciona un script para actualizar la configuracion de entrenamiento con estos valores. El entrenamiento se realiza mediante fine-tuning sobre los pesos preentrenados, que deben descargarse del repositorio oficial de fairchem y convertirse al formato UMA (por ejemplo, `uma-s-1p1_converted.pt`).
+El entrenamiento se realiza sobre múltiples conjuntos de datos del ecosistema Open Molecules, entre ellos OC20 (catálisis), OC22 (catálisis de óxidos), OC25 ((electro)catálisis), OMat (materiales inorgánicos), OMOL (moléculas y polímeros), ODAC (MOFs) y OMC (cristales moleculares). El flujo de trabajo incluye la conversión de datos `.extxyz` a formato ASE-LMDB mediante `scripts/create_uma_finetune_dataset.py`, que además calcula `elem_refs` y `normalizer_rmsd`. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF/DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Prediccion de energia total y fuerzas atomicas para sistemas de materiales y catalisis.
-- Optimizacion de estructuras (relajacion) para adsorcion catalitica, materiales inorganicos, moleculas, MOFs y cristales moleculares.
-- Fine-tuning especifico por tarea: OC20, OC22, OC25, OMat, OMOL, ODAC y OMC, con configuraciones estandar proporcionadas en el repositorio.
-- Soporte para dinamica molecular y simulaciones de adsorcion en superficies cataliticas.
-- Compatibilidad con estructuras legibles por ASE, lo que facilita la migracion de datos propios.
-- Integracion con entornos GPU y DCU (procesadores chinos) mediante el paquete `onescience[matchem-gpu]` o `onescience[matchem-dcu]`.
-- No incluye capacidades de tool calling, agentes ni procesamiento de lenguaje natural; es un modelo puramente fisico-quimico.
+- Predicción de energías y fuerzas de estructuras atómicas.
+- Relajación y optimización de estructuras cristalinas y de sistemas de adsorción.
+- Dinámica molecular de sistemas moleculares.
+- Ajuste fino específico por tarea: OC20, OC22 (solo 1P2), OC25 (solo 1P2), OMat, OMOL, ODAC y OMC.
+- Modelado de adsorción catalítica y superficies catalíticas.
+- Manejo de materiales inorgánicos, moléculas, polímeros, MOFs y cristales moleculares.
+- Conversión de estructuras legibles por ASE a datos de ajuste fino de UMA.
+- Comprobación previa de entrenamiento (preflight): validación de configuraciones, rutas de datos, scripts de ejecución y ubicaciones de checkpoints.
+- No dispone de tool calling, capacidades de agente ni razonamiento multi-paso en el sentido de los modelos de lenguaje; su ámbito es la simulación atomística.
 
 ## Casos de uso
 
-- Fine-tuning en OC20 para simulacion de adsorcion catalitica: el modelo puede ajustarse al dataset OC20 (S2EF) para predecir energias y fuerzas en superficies de catalizadores, acelerando el cribado de materiales activos.
-- Fine-tuning en OC22 para catalisis de oxidos: permite modelar reacciones en oxidos metalicos, un area clave en electrocatalisis y fotocatalisis.
-- Fine-tuning en OC25 para electrocatalisis: adecuado para estudiar procesos electroquimicos como la reduccion de CO2 o la evolucion de oxigeno.
-- Fine-tuning en OMat para materiales inorganicos: util para predecir propiedades de solidos cristalinos y amorfos, como modulos elasticos o estabilidad de fases.
-- Fine-tuning en OMOL para moleculas y polimeros: permite simular dinamica molecular de sistemas organicos, incluyendo polimeros con configuraciones conformacionales complejas.
-- Fine-tuning en ODAC para MOFs: orientado a la prediccion de propiedades de estructuras metalo-organicas, relevantes en almacenamiento de gases y separacion.
-- Fine-tuning en OMC para cristales moleculares: aplicable al estudio de empaquetamientos cristalinos y transiciones de fase en compuestos farmaceuticos o energeticos.
-- Inferencia directa para relajacion de estructuras: usando los scripts de ejemplo del repositorio, se pueden relajar estructuras atomicas sin necesidad de reentrenar, partiendo de pesos preentrenados convertidos.
+- Ajuste fino en catálisis OC20: se descargan los datos con `hf download OneScience-Group/oc20 --repo-type dataset`, se convierten a ASE-LMDB y se entrena con la configuración estándar para reproducir o adaptar el potencial a un subconjunto de sistemas de adsorción.
+- Ajuste fino en catálisis de óxidos OC22: se reutiliza el mismo flujo cambiando `--uma-task oc22` (solo 1P2), útil para estudiar superficies de óxidos en reacciones catalíticas.
+- Ajuste fino en (electro)catálisis OC25: permite adaptar el potencial a entornos electroquímicos (solo 1P2), relevante para reacciones de transferencia de carga en superficies.
+- Modelado de materiales inorgánicos con OMat: entrenamiento sobre estructuras inorgánicas para predecir energías y fuerzas en fases cristalinas y defectos.
+- Simulación de moléculas y polímeros con OMOL: ajuste fino para dinámica molecular de sistemas orgánicos, útil en el estudio de conformaciones y estabilidad.
+- Modelado de MOFs con ODAC: adaptación del potencial a estructuras metal-orgánicas porosas, relevantes en captura de gases y catálisis heterogénea.
+- Estudio de cristales moleculares con OMC: ajuste fino para predecir propiedades de empaquetamiento y estabilidad de cristales orgánicos.
+- Migración de datos personalizados: conversión de estructuras legibles por ASE a datos de ajuste fino de UMA y sustitución de rutas de entrenamiento y validación para dominios propios.
+- Referencia para inferencia: adaptación de los ejemplos de `inference/` para relajación de cristales, relajación de sistemas de adsorción o dinámica molecular de moléculas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas comparativas con otros potenciales interatomicos (como MACE, NequIP, GemNet o DimeNet) ni metricas cuantitativas de error en energia o fuerzas. Se recomienda consultar el repositorio oficial de fairchem o publicaciones cientificas del grupo para obtener datos de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para fine-tuning y entrenamiento; la CPU solo es adecuada para verificar configuraciones y rutas de datos, no para produccion.
-- No se especifica la VRAM minima ni las GPUs concretas soportadas. Dado que se trata de un modelo de grafos equivariante, es probable que requiera al menos 16-24 GB de VRAM para datasets grandes como OC20, pero este dato no esta disponible.
-- Para usuarios de DCU, se requiere instalar DTK 25.04.2 o superior, o la version recomendada por OneScience.
-- Opciones de despliegue: el repositorio proporciona scripts de entrenamiento e inferencia bajo el paquete `onescience`. No se mencionan integraciones con vLLM, llama.cpp u Ollama (no aplicables a este tipo de modelo).
-- La latencia y el throughput dependen del tamano del sistema atomico y del hardware; no se proporcionan cifras estimadas.
+- Se recomienda GPU o DCU para el ajuste fino; la CPU solo es adecuada para comprobar configuraciones y rutas de datos, no para entrenamiento de producción.
+- Usuarios de DCU deben instalar DTK previamente (se recomienda DTK 25.04.2 o superior, o la versión recomendada por OneScience para el clúster actual).
+- Entorno GPU: Python 3.11 con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`; instalación mediante `pip install onescience[matchem-gpu]`.
+- Entorno DCU: `pip install onescience[matchem-dcu]`.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible (la documentación no especifica modelos concretos como A100, H100 o RTX 4090).
+- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: scripts de entrenamiento e inferencia incluidos en el paquete (`demo/run.sh`, `inference/`), con detección automática de `weight/Jd.pt` y la variable `ONESCIENCE_UMA_JD_PATH`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente en la model card para establecer una comparativa con otros potenciales interatomicos. Modelos como MACE, NequIP, GemNet o DimeNet podrian considerarse alternativas, pero no se proporcionan datos de parametros, contexto ni rendimiento para UMA. Se recomienda consultar la documentacion de fairchem y la literatura cientifica para una evaluacion comparativa.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. UMA se enmarca en la familia de potenciales interatómicos universales del ecosistema fairchem (Meta), pero no se ofrecen cifras comparativas verificables.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| UMA (OneScience-Group) | no disponible | no aplica | no disponible | MIT | Hugging Face (paquete de entrenamiento; pesos pendientes de subida) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se especifican sesgos conocidos ni riesgos de alucinacion (concepto no aplicable a un modelo de ML fisico).
-- El modelo requiere fine-tuning por tarea; el uso directo sin ajuste puede producir predicciones poco precisas en dominios no cubiertos por los datasets de entrenamiento.
-- Los pesos preentrenados no estan incluidos en el repositorio; deben descargarse de fairchem y convertirse, lo que anade un paso manual y una dependencia externa.
-- La documentacion no detalla el tamano del modelo ni los requisitos exactos de memoria, lo que dificulta la planificacion de despliegue.
-- La licencia MIT permite uso comercial, pero el usuario es responsable de verificar las licencias de los datasets utilizados (OC20, OC22, etc.), que pueden tener restricciones propias.
-- No se menciona soporte para calculo en CPU en produccion; el rendimiento en CPU seria muy limitado.
+- El repositorio no incluye los pesos preentrenados de forma directa: es necesario descargar un checkpoint de UMA (por ejemplo, `uma-s-1p1_converted.pt`) desde el repositorio oficial fairchem y convertirlo; la subida de pesos está pendiente.
+- Las tareas OC22 y OC25 solo admiten la configuración 1P2.
+- Los datos de entrenamiento no se incluyen en el repositorio; deben descargarse por separado y convertirse a ASE-LMDB.
+- El modelo está orientado a simulación atomística, no a generación de texto ni a tareas de lenguaje natural; el idioma declarado (inglés) se refiere a la documentación.
+- No se dispone de información sobre sesgos, tasas de alucinación o limitaciones de contexto en el sentido habitual de los modelos de lenguaje; en su dominio, el riesgo principal es la extrapolación fuera de la distribución de los datos de entrenamiento (composiciones, elementos o configuraciones no representadas).
+- La licencia MIT permite uso comercial, pero debe verificarse la licencia de los checkpoints de fairchem que se utilicen como base.
+- El uso en producción requiere GPU o DCU; la CPU no se recomienda para entrenamiento.
+- El repositorio tiene un tamaño de 0.0 GB y pocas descargas (45), lo que sugiere un proyecto reciente y con poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OneScience-Group/UMA
-- Dataset OC20 en Hugging Face: https://huggingface.co/datasets/OneScience-Group/oc20
-- Repositorio oficial de fairchem (pesos preentrenados): https://github.com/facebookresearch/fairchem
-- Entorno OneCode (programacion AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Dataset OC20: https://huggingface.co/datasets/OneScience-Group/oc20
+- Repositorio oficial fairchem: https://github.com/facebookresearch/fairchem
+- Entorno OneCode (programación AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

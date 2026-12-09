@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "PreTrainBench/claude-fable-5.2-seed2",
+  "slug": "pretrainbench-claude-fable-5-2-seed2",
+  "author": "PreTrainBench",
+  "url": "https://huggingface.co/PreTrainBench/claude-fable-5.2-seed2",
+  "created_at": "2026-12-09T17:37:31.000Z",
+  "updated_at": "2026-12-09T17:39:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "from-scratch",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1317179136,
+  "parameters_human": "1.32B",
+  "storage_bytes": 5268745856,
+  "storage_human": "5.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

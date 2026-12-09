@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "sumedhpnn/LFM2.5-350M-FFN4096-embQ4-GGUF",
+  "slug": "sumedhpnn-lfm2-5-350m-ffn4096-embq4-gguf",
+  "author": "sumedhpnn",
+  "url": "https://huggingface.co/sumedhpnn/LFM2.5-350M-FFN4096-embQ4-GGUF",
+  "created_at": "2026-12-09T19:10:33.000Z",
+  "updated_at": "2026-12-09T19:10:54.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 396427008,
+  "parameters_human": "396.4M",
+  "storage_bytes": 225604352,
+  "storage_human": "226 MB",
+  "context_length": 128000,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

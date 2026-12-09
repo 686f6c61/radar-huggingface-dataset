@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Arete / Qwen 3.8 Realignment PEFT Adapters es un repositorio de adaptadores LoRA de rango 4 publicados por el usuario jakemannix bajo licencia Apache 2.0. No se trata de un modelo completo, sino de dos conjuntos de pesos PEFT pensados para aplicar sobre modelos base de la familia Qwen 3.5 de 27B de parametros: `Qwen/Qwen3.8-27B` (identificado como `A0` en la model card) y `NousResearch/Arete-27B` (identificado como `A1`). El repositorio ocupa 0,2 GB y esta etiquetado con la libreria `peft` y el tag `qwen3_5`, lo que indica compatibilidad con la clase `Qwen3_5ForCausalLM`.
+LoRArete es un conjunto de adaptadores LoRA de rango 4 publicados por el usuario jakemannix sobre el modelo base Qwen/Qwen3.8-27B. El repositorio incluye dos variantes: LoRArete, que replica y según el autor mejora el ajuste completo de 55 GB publicado por NousResearch como Arete-27B, y Undone-Arete, que aplica el adaptador sobre NousResearch/Arete-27B para restaurar el enmarcado original de Qwen. El objetivo declarado es el "realineamiento" del comportamiento del modelo en ingles y mandarin, tanto con modo de razonamiento activado como desactivado.
 
-El interes de esta publicacion es acotado pero especifico: se trata de adaptadores de "realineamiento" de rango muy bajo (rank-4), lo que sugiere un ajuste fino ligero orientado a modificar el comportamiento del modelo base sin reentrenar todos los pesos. Los nombres internos de los checkpoints (`C_betterAreteMixTraceB32Cool100V1_r4` y `C_deAreteMixTraceB32Cool100V1_r4`) apuntan a una mezcla de datos de tipo "Arete" con configuracion de batch 32 y un parametro de "cool" a 100, aunque la model card no documenta la composicion del dataset ni el procedimiento de entrenamiento.
+El interes tecnico del artefacto esta en la eficiencia: un adaptador de unos 115 MB y rango 4 pretende aproximar el efecto de un fine-tune completo de 55 GB, lo que reduce drasticamente los requisitos de almacenamiento y distribucion. El repositorio ocupa 0,2 GB en total y se distribuye bajo licencia Apache 2.0, con la libreria PEFT como dependencia de carga.
 
-La relevancia practica es limitada por el momento: el repositorio no tiene descargas ni likes, no incluye pipeline declarado, no especifica idiomas soportados y la model card es extremadamente escueta. Para un desarrollador que quiera evaluarlo, la informacion disponible no permite verificar calidad, sesgos ni rendimiento; solo permite conocer la arquitectura de destino y el formato de los pesos.
+No obstante, la informacion publicada es muy limitada: no hay resultados de benchmarks, no se detalla la composicion del dataset de entrenamiento ni el numero de tokens utilizados, y no se especifican los idiomas soportados mas alla de la mencion cualitativa al ingles y al mandarin. La ficha refleja esa escasez de datos de forma explicita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre `Qwen3_5ForCausalLM`; no es un modelo autonomo |
-| Parametros totales | no disponible (adaptadores de rango 4; el modelo base es de 27B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no documentada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion del base si el runtime lo permite) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3_5ForCausalLM |
+| Parametros totales | No disponible para el adaptador; el modelo base es Qwen/Qwen3.8-27B (27B, segun el identificador) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada) |
+| Tipos de cuantizacion | No disponible (los pesos del adaptador se distribuyen en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles y mandarin mencionados en la model card; lista oficial no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptadores PEFT/LoRA, rango 4) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene dos adaptadores LoRA de rango 4 con nomenclatura normalizada (`model.layers.*`), lo que facilita su carga mediante `peft` sobre la clase `Qwen3_5ForCausalLM`. El primer adaptador, `better_arete_r4` (checkpoint `C_betterAreteMixTraceB32Cool100V1_r4`), se aplica sobre `Qwen/Qwen3.8-27B`; el segundo, `undone_arete_r4` (checkpoint `C_deAreteMixTraceB32Cool100V1_r4`), se aplica sobre `NousResearch/Arete-27B`. Ambos comparten configuracion de rango 4 y un identificador de entrenamiento que sugiere batch 32 y un parametro "cool" de 100, presumiblemente relacionado con temperatura o decaimiento durante el ajuste.
+El artefacto es un adaptador LoRA de rango 4 sobre las capas del modelo Qwen3_5ForCausalLM, cargable mediante PeftModel.from_pretrained. El repositorio contiene al menos dos subcarpetas: lorarete_r4 (o la raiz del repo) y undone_arete_r4. El primero se entrena sobre Qwen/Qwen3.8-27B; el segundo se aplica sobre NousResearch/Arete-27B para revertir el estilo de enmarcado introducido por ese fine-tune.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card no incluye hiperparametros, curvas de perdida ni detalles del proceso de mezcla ("Mix") o de las trazas ("Trace") que aparecen en los nombres de los checkpoints. Todo lo relativo al entrenamiento debe considerarse no documentado.
+No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se detalla la configuracion de entrenamiento (learning rate, epochs, target modules). La unica innovacion tecnica declarada es la reduccion de un fine-tune completo de 55 GB a un adaptador de aproximadamente 115 MB manteniendo, segun el autor, el comportamiento objetivo en ingles y mandarin con el modo de razonamiento activado y desactivado.
 
 ## Capacidades
 
-- Aplicacion de ajuste fino ligero sobre modelos Qwen 3.5 de 27B mediante LoRA de rango 4.
-- Modificacion del comportamiento del modelo base sin reentrenar pesos completos (realineamiento).
-- Carga mediante la libreria `peft` con pesos en safetensors.
-- Compatibilidad declarada con la clase `Qwen3_5ForCausalLM`.
-- Generacion de texto, razonamiento, codigo y matematicas: heredadas del modelo base, no verificadas para estos adaptadores.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas.
-- Capacidades especiales (thinking mode, vision, audio): no documentadas.
+- Generacion de texto y razonamiento heredados del modelo base Qwen3.8-27B.
+- Modo de razonamiento conmutable (Think ON / Think OFF), segun la model card.
+- Realineamiento de comportamiento y enmarcado de respuestas en ingles y mandarin.
+- Aplicacion reversible: Undone-Arete permite recuperar el estilo original de Qwen sobre Arete-27B.
+- Carga ligera mediante PEFT, compatible con el ecosistema transformers.
+- Soporte de tool calling, agentes o vision: no documentado en la informacion disponible (depende del modelo base).
 
 ## Casos de uso
 
-- Experimentacion con PEFT: cargar `better_arete_r4` o `undone_arete_r4` sobre el modelo base correspondiente para comparar el comportamiento antes y despues del adaptador en tareas de generacion controlada.
-- Investigacion sobre realineamiento ligero: evaluar si un LoRA de rango 4 es suficiente para corregir o modular rasgos de estilo y seguridad en un modelo de 27B, midiendo la divergencia respecto al base.
-- Reproduccion de pipelines de ajuste: usar los nombres de checkpoint (`B32Cool100V1`) como referencia para replicar configuraciones de batch y decaimiento en experimentos propios.
-- Despliegue de bajo coste en memoria: al tratarse de adaptadores de 0,2 GB, se pueden almacenar y alternar varios adaptadores sobre una misma instancia del modelo base para servir variantes de comportamiento sin duplicar los 27B de pesos.
-- Evaluacion comparativa de adaptadores: mantener dos versiones (`better` y `undone`) sobre bases distintas para estudiar el efecto de la base en el resultado del ajuste.
-- Integracion en flujos de investigacion con `peft` y `transformers`: cargar los adaptadores en scripts de evaluacion existentes para analisis de sesgos o de alineacion.
+- Investigacion sobre realineamiento: comparar el efecto de un LoRA de rango 4 frente a un fine-tune completo de 55 GB para estudiar que senales de comportamiento se capturan en adaptadores de baja dimensionalidad.
+- Experimentacion con enmarcado politico o estilistico: el espacio political-realignment-explorer permite evaluar lado a lado las respuestas del modelo base y del adaptador.
+- Despliegue con recursos limitados: al ocupar unos 115 MB, el adaptador se puede versionar y distribuir junto al modelo base sin duplicar pesos completos.
+- Evaluacion bilingue ingles-mandarin: util para probar la consistencia del comportamiento en ambos idiomas con razonamiento activado y desactivado.
+- Reversion de fine-tunes: Undone-Arete sirve para auditar que cambios introduce Arete-27B sobre Qwen y recuperar el comportamiento original cuando sea necesario.
+- Prototipado rapido de variantes de comportamiento: entrenar y sustituir adaptadores LoRA sin reinstanciar el modelo base de 27B en memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma que LoRArete iguala o mejora a Arete-27B, pero no aporta metricas numericas ni metodologia de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende enteramente del modelo base de 27B; los adaptadores anaden un coste marginal (0,2 GB en disco, unos pocos cientos de MB en VRAM segun el rango y las capas afectadas). Para el base en FP16 se requiere aproximadamente 54 GB de VRAM; en cuantizacion de 8 bits, en torno a 27 GB; en 4 bits, alrededor de 14-16 GB.
-- GPU recomendadas: A100 80 GB o H100 para FP16 sin cuantizar; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) viable solo con cuantizacion de 4 bits y contexto moderado.
-- Cabe en consumer GPU: si, con cuantizacion de 4 bits en GPUs de 24 GB o superiores (RTX 3090, RTX 4090); en 16 GB es ajustado y depende de la longitud de contexto.
-- Opciones de despliegue: `transformers` + `peft` para carga de adaptadores; vLLM y TGI para servir el base con soporte de LoRA (verificar compatibilidad con la arquitectura Qwen 3.5); llama.cpp/Ollama solo si se fusionan los adaptadores en el base y se convierte a GGUF.
-- Latencia y throughput estimados: no disponibles; dependen del base, la cuantizacion y el hardware.
+- El adaptador en si ocupa aproximadamente 115 MB y 0,2 GB el repositorio completo; el coste real lo determina el modelo base de 27B.
+- Inferencia del modelo base en FP16/BF16: se estima en torno a 54 GB de VRAM (27B x 2 bytes), sin contar cache KV; no confirmado en la informacion disponible.
+- GPU recomendadas para el modelo base sin cuantizar: A100 80 GB, H100 80 GB o varias GPU con paralelismo de tensor.
+- En GPU de consumo: viable con cuantizacion del modelo base (por ejemplo, 4 bits) en RTX 4090 24 GB o superiores; no se documentan recetas oficiales.
+- Opciones de despliegue: transformers + PEFT es el flujo documentado; vLLM, TGI, llama.cpp u Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jakemannix/arete-realignment-adapters | Adaptadores LoRA r4 | no disponible (base 27B) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.8-27B | Modelo base completo | 27B | no disponible | no disponible en la informacion | Hugging Face |
-| NousResearch/Arete-27B | Modelo base completo | 27B | no disponible | no disponible en la informacion | Hugging Face |
+| LoRArete (este repo) | Adaptador rango 4 sobre 27B | No disponible | Safetensors PEFT | Apache 2.0 | Hugging Face |
+| NousResearch/Arete-27B | 27B | No disponible | Pesos completos (55 GB) | No disponible en la informacion | Hugging Face |
+| Qwen/Qwen3.8-27B | 27B | No disponible | Pesos completos | No disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, los hiperparametros ni el procedimiento de evaluacion; no es posible verificar la calidad del ajuste.
-- Al ser adaptadores de rango 4, su capacidad de modificar el comportamiento del base es limitada; no deben presentarse como modelos autonomos.
-- Riesgo de alucinacion: heredado del modelo base y no evaluado para estos adaptadores.
-- Sesgos conocidos: no documentados; se desconoce el efecto del realineamiento sobre sesgos del base.
-- Limitaciones de contexto e idioma: no documentadas; dependen del base y de la configuracion de carga.
-- Restricciones de licencia: los adaptadores son Apache 2.0, pero el uso comercial depende tambien de la licencia de los modelos base (`Qwen/Qwen3.8-27B` y `NousResearch/Arete-27B`), que no se detalla en la informacion disponible.
-- Caveat para produccion: sin benchmarks, sin descargas y sin documentacion, no se recomienda su uso en entornos productivos sin una evaluacion interna previa.
-- La fecha de creacion del repositorio (2026-11-19) y la referencia a `Qwen3_5ForCausalLM` deben verificarse contra el estado real del ecosistema Qwen antes de integrarlo.
+- Ausencia total de benchmarks publicados: la afirmacion de mejora sobre Arete-27B no esta respaldada con metricas verificables.
+- No se documenta el dataset de entrenamiento, lo que impide evaluar sesgos introducidos por el realineamiento.
+- El "realineamiento" puede alterar el comportamiento del modelo base de forma no deseada en tareas ajenas al objetivo declarado.
+- Riesgo de alucinacion inherente al modelo base, no cuantificado para el adaptador.
+- Idiomas: solo se mencionan ingles y mandarin; el rendimiento en castellano no esta documentado.
+- La licencia Apache 2.0 del adaptador no exime de verificar las condiciones del modelo base y de Arete-27B.
+- Repositorio con muy poca traccion (29 descargas, 0 likes) y sin validacion independiente; usar con cautela en produccion.
+- El identificador del modelo base (Qwen3.8-27B) y la arquitectura declarada (Qwen3_5ForCausalLM) no coinciden de forma evidente; conviene verificar compatibilidad antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jakemannix/arete-realignment-adapters
-- Modelo base A0: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo base A1: https://huggingface.co/NousResearch/Arete-27B
-- Libreria PEFT: https://huggingface.co/docs/peft
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/jakemannix/arete-realignment-adapters
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Fine-tune de referencia: https://huggingface.co/NousResearch/Arete-27B
+- Demo interactiva: https://huggingface.co/spaces/jakemannix/political-realignment-explorer
+- Repositorio del adaptador citado en el codigo de ejemplo: https://huggingface.co/jakemannix/lorarete-qwen3.8-27b-lora

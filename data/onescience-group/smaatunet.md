@@ -2,81 +2,91 @@
 
 ## Resumen
 
-SmaAt-UNet es una red neuronal convolucional ligera diseñada para el nowcasting de precipitación, es decir, la predicción a muy corto plazo (hasta 30 minutos) de la distribución de lluvia a partir de mapas de radar meteorológico. El modelo fue propuesto originalmente por investigadores de la Universidad de Maastricht en el artículo "SmaAt-UNet: Precipitation Nowcasting using a Small Attention-UNet Architecture" (arXiv:2007.04417), y esta versión alojada en Hugging Face es una reproducción independiente del grupo OneScience, que proporciona scripts de entrenamiento, inferencia y evaluación sobre datos sintéticos para validar el flujo de trabajo.
+SmaAt-UNet es una red neuronal convolucional ligera disenada especificamente para la prediccion inmediata de precipitaciones (precipitation nowcasting). El modelo toma como entrada secuencias de mapas de radar de precipitacion y predice la distribucion de precipitacion en varios pasos temporales futuros. Fue propuesto por investigadores de la Universidad de Maastricht y combina una arquitectura U-Net con el Convolutional Block Attention Module (CBAM) y convoluciones separables en profundidad, lo que permite mantener un rendimiento competitivo con un numero reducido de parametros.
 
-La arquitectura combina un U-Net con un módulo de atención convolucional (CBAM) y convoluciones depthwise-separable, lo que permite mantener un rendimiento competitivo con un número de parámetros significativamente menor que las arquitecturas U-Net estándar. El modelo toma como entrada 12 imágenes de radar consecutivas (12×288×288 píxeles, con intervalos de 5 minutos) y predice 6 mapas de precipitación futuros (6×288×288), correspondientes a los próximos 30 minutos. Está entrenado con aproximadamente 420.000 mapas de radar del KNMI neerlandés (2016-2019) y evaluado también con datos de nubosidad binaria de Francia.
+Este repositorio concreto (OneScience-Group/SmaAtUNet) es una reproduccion de ingenieria independiente de las especificaciones publicas del paper original, orientada a validar flujos de trabajo de entrenamiento, inferencia y evaluacion sobre datos sinteticos. No se trata de un modelo de lenguaje: es un modelo de vision por computador para regresion de imagenes meteorologicas, con entradas de 12 mapas de radar de 288x288 pixeles y salidas de 6 mapas de prediccion a intervalos de 5 minutos.
 
-La relevancia actual de este modelo radica en su eficiencia computacional: al ser extremadamente ligero (el paper original reporta una reducción drástica de parámetros frente a U-Net), es adecuado para despliegues en tiempo real en estaciones meteorológicas o sistemas embebidos, donde los recursos de cómputo son limitados. Además, su licencia Apache 2.0 permite uso comercial sin restricciones.
+Es relevante para desarrolladores e investigadores que necesiten un punto de partida reproducible y ligero para tareas de nowcasting, ya que el repositorio incluye scripts de entrenamiento, inferencia, evaluacion y visualizacion, ademas de soporte para entrenamiento distribuido con torchrun.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net con Convolutional Block Attention Module (CBAM) y convoluciones depthwise-separable |
-| Parametros totales | no disponible (el paper original reporta una reduccion significativa frente a U-Net, pero no se indica la cifra exacta en la documentacion) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de 12 imagenes de radar de 288×288 píxeles, salida de 6 imagenes) |
+| Arquitectura | Attention U-Net con CBAM y convoluciones separables en profundidad |
+| Parametros totales | no disponible (el paper lo describe como "ligero"; no se indica cifra exacta en la informacion proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de 12 mapas de radar de 288x288 pixeles |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (procesa datos de radar, no texto) |
+| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo no procesa texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (checkpoint .pt, generado por los scripts de entrenamiento; no se distribuyen pesos preentrenados) |
+| Formato de pesos | PyTorch (.pt) para checkpoints de entrenamiento; no se distribuyen pesos preentrenados |
 
 ## Arquitectura y entrenamiento
 
-SmaAt-UNet emplea una arquitectura basada en U-Net, modificada con dos elementos clave: el Convolutional Block Attention Module (CBAM), que aplica atención tanto en el canal como en el espacio para resaltar características relevantes, y convoluciones depthwise-separable, que reducen el número de parámetros y el coste computacional en comparación con las convoluciones estándar. Esta combinación permite que el modelo mantenga una precisión comparable a U-Nets más grandes, pero con una huella de memoria y cómputo mucho menor.
+SmaAt-UNet es una variante de U-Net que incorpora dos innovaciones principales: el Convolutional Block Attention Module (CBAM), que aplica atencion secuencial sobre canales y regiones espaciales para realzar las caracteristicas mas relevantes, y convoluciones separables en profundidad (depthwise-separable convolutions) que reducen el coste computacional y el numero de parametros frente a convoluciones estandar. El modelo opera como un regresor de imagenes: recibe 12 mapas consecutivos de precipitacion de radar (60 minutos a intervalos de 5 minutos) y emite 6 mapas de prediccion (30 minutos).
 
-El entrenamiento se realizó con aproximadamente 420.000 mapas de radar de precipitación del KNMI (Instituto Real Meteorológico de los Países Bajos), recopilados entre 2016 y 2019 a intervalos de 5 minutos. También se evaluó el modelo sobre datos binarios de nubosidad de Francia. No se menciona el uso de técnicas de RLHF o DPO, ya que no es un modelo generativo de lenguaje, sino una red de regresión de imágenes. La reproducción de OneScience proporciona scripts para entrenar con datos sintéticos normalizados (que mantienen las dimensiones reales del problema: entrada 12×288×288, salida 6×288×288) y soporta entrenamiento distribuido multi-GPU mediante `torchrun`.
+Segun el paper original, el modelo se entreno con aproximadamente 420.000 mapas de radar de precipitacion del KNMI neerlandes correspondientes al periodo 2016-2019, a intervalos de 5 minutos, y se evaluo tambien sobre datos binarios de cobertura nubosa de Francia. En este repositorio de reproduccion no se incluyen pesos preentrenados ni datos reales: se proporcionan secuencias de radar sinteticas normalizadas con las mismas dimensiones que la tarea oficial (entrada 12x288x288, objetivo 6x288x288) para validar el flujo de trabajo de ingenieria. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de vision.
 
 ## Capacidades
 
-- Nowcasting de precipitación: predice la distribución de lluvia para los próximos 30 minutos a partir de los últimos 60 minutos de observaciones de radar.
-- Regresión de imágenes multi-paso: genera 6 mapas de precipitación consecutivos de una sola vez.
-- Predicción de nubosidad: evaluado también sobre datos binarios de cobertura de nubes.
-- Extracción de características con atención: el módulo CBAM resalta canales y regiones espaciales importantes, lo que puede ser útil para otras tareas de visión meteorológica.
-- Entrenamiento distribuido: soporta multi-GPU mediante `torchrun`, lo que permite escalar el entrenamiento.
-- Inferencia ligera: al ser un modelo pequeño, es adecuado para ejecución en tiempo real en hardware limitado.
+- Prediccion de precipitacion a corto plazo: genera 6 mapas consecutivos de precipitacion futura (30 minutos) a partir de 12 mapas historicos (60 minutos).
+- Regresion multi-paso de imagenes: produce multiples pasos temporales en una sola pasada.
+- Extraccion de caracteristicas con atencion: CBAM realza canales y regiones espaciales relevantes, y el repositorio permite generar y guardar mapas de atencion.
+- Prediccion de cobertura nubosa: el paper evalua el modelo tambien sobre datos binarios de nubosidad.
+- Evaluacion integrada: calculo de MSE, MAE, Precision, Recall, F1, CSI, FAR y HSS.
+- Entrenamiento distribuido: soporte para data-parallel con torchrun en multiples GPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso textual ni capacidades multilingues: es un modelo puramente visual y meteorologico.
 
 ## Casos de uso
 
-- Alertas meteorológicas locales: un ayuntamiento o servicio de protección civil puede desplegar el modelo en una estación con GPU de bajo consumo para emitir avisos de lluvia intensa en los próximos 30 minutos, basándose en los mapas de radar locales.
-- Agricultura de precisión: los agricultores pueden integrar las predicciones de precipitación a corto plazo en sistemas de riego automatizado para evitar el riego innecesario cuando se espera lluvia, optimizando el consumo de agua.
-- Gestión de aguas pluviales urbanas: las empresas de saneamiento pueden anticipar picos de escorrentía y ajustar las compuertas de los sistemas de drenaje en consecuencia, usando las salidas del modelo como entrada a sus sistemas de control.
-- Validación de flujos de trabajo de IA para ciencias de la Tierra: el repositorio de OneScience proporciona un entorno de datos sintéticos que permite a los equipos verificar sus pipelines de entrenamiento, inferencia y evaluación antes de trabajar con datos reales.
-- Investigación en nowcasting: los investigadores pueden utilizar el modelo como referencia ligera para comparar con arquitecturas más pesadas o como punto de partida para extensiones (por ejemplo, la variante TA-SmaAt-UNet que añade conciencia temporal).
-- Integración en sistemas de predicción meteorológica híbridos: el modelo puede combinarse con salidas de modelos numéricos de predicción del tiempo (NWP) para refinar la resolución espacial y temporal en ventanas de muy corto plazo.
+- Nowcasting de precipitacion operativo: dado un historico de 60 minutos de radar, el modelo predice los proximos 30 minutos en 6 mapas, adecuado para alertas meteorologicas a muy corto plazo en servicios de proteccion civil.
+- Validacion de pipelines de meteorologia: el repositorio incluye datos sinteticos y scripts para verificar extremo a extremo el entrenamiento, la inferencia, la evaluacion y la visualizacion antes de pasar a datos reales.
+- Investigacion academica en nowcasting: sirve como linea base ligera para comparar con arquitecturas mas pesadas (ConvLSTM, MetNet, etc.) gracias a su bajo coste de parametros.
+- Prediccion de cobertura nubosa: el mismo modelo puede adaptarse a tareas de segmentacion binaria de nubes, como se evaluo en el paper con datos franceses.
+- Entrenamiento distribuido en clusters: con torchrun y 8 procesos por nodo se puede escalar el entrenamiento sobre grandes volumenes de mapas de radar.
+- Generacion de mapas de atencion para interpretabilidad: util para analizar que regiones del radar influyen en la prediccion, gracias a los mapas de atencion que exporta el script de inferencia.
+- Prototipado en GPU de consumo o incluso CPU: al ser un modelo ligero, permite validar configuraciones con muestras reducidas antes de desplegar en hardware mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La documentación del repositorio indica que los scripts de evaluación calculan métricas como MSE, MAE, Precision, Recall, F1, CSI, FAR y HSS, pero los resultados mostrados con datos sintéticos son únicamente para validar el flujo de trabajo y no representan el rendimiento sobre el conjunto de prueba real del paper. Para conocer las métricas exactas del modelo original, es necesario consultar el artículo arXiv:2007.04417.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explicitamente que los resultados sobre datos sinteticos solo validan el flujo de trabajo de ingenieria y no representan las metricas del paper sobre el conjunto de test real de radar.
 
 ## Requisitos de hardware
 
-- El modelo es muy ligero (el paper original enfatiza la reducción de parámetros frente a U-Net), por lo que es viable en GPUs de consumo, aunque no se especifican cifras de VRAM en la documentación.
-- El repositorio recomienda usar una GPU o DCU para entrenamiento; una CPU puede utilizarse para validar la conectividad con la configuración de muestra pequeña.
-- Para usuarios de DCU, se requiere instalar DTK 25.04.2 o posterior.
-- El entrenamiento multi-GPU está soportado mediante `torchrun`; el ejemplo del repositorio utiliza 8 procesos por nodo.
-- No se indican opciones de despliegue específicas como vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje; la inferencia se realiza mediante scripts de PyTorch estándar.
-- Al no haber datos oficiales de latencia o throughput, no se pueden proporcionar estimaciones concretas; sin embargo, la arquitectura ligera sugiere que la inferencia es rápida incluso en hardware modesto.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un modelo convolucional ligero con entradas de 12x288x288, la huella de memoria es reducida y cabe holgadamente en GPU de consumo.
+- GPU recomendadas: se recomienda GPU o DCU; para entrenamiento distribuido se documenta el uso de 8 procesos por nodo con torchrun.
+- Compatibilidad con GPU de consumo: si, el modelo esta disenado para ser ligero; se puede usar CPU para validacion de conectividad con la configuracion de muestra pequena por defecto.
+- Opciones de despliegue: scripts propios en PyTorch (train.py, inference.py, result.py); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Entorno DCU: requiere DTK 25.04.2 o superior (o la version recomendada por OneScience para el cluster actual).
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas cuantitativas en la información proporcionada. Otros modelos de nowcasting de precipitación basados en deep learning incluyen TrajGRU, MetNet y U-Net estándar, pero no se han encontrado tablas comparativas con SmaAt-UNet en las fuentes consultadas. Se recomienda revisar el paper original para ver la comparación con U-Net y otras arquitecturas.
+No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas como ConvLSTM, MetNet o variantes de U-Net para nowcasting. La comparativa cualitativa se limita a lo siguiente:
+
+| Modelo | Tipo | Parametros | Contexto de entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SmaAt-UNet (este repo) | Attention U-Net + CBAM | no disponible (ligero) | 12 mapas 288x288 | Apache 2.0 | Reproduccion sin pesos preentrenados |
+| U-Net estandar | CNN encoder-decoder | mayor que SmaAt-UNet | variable | variable | Amplia |
+| ConvLSTM | RNN convolucional | no disponible | secuencias | variable | Amplia |
 
 ## Limitaciones y advertencias
 
-- El repositorio de OneScience no incluye pesos preentrenados descargables; los scripts generan sus propios checkpoints a partir de datos sintéticos, que no son útiles para predicción real.
-- El modelo fue entrenado con datos de los Países Bajos (KNMI) y evaluado con datos franceses; su rendimiento en otras regiones geográficas puede degradarse debido a diferencias climáticas y de calibración de radar.
-- La resolución espacial de 288×288 píxeles y el horizonte de 30 minutos pueden no ser suficientes para aplicaciones que requieran mayor detalle o plazos más largos.
-- Al ser un modelo de regresión determinista, no proporciona incertidumbre en las predicciones, lo que puede ser una limitación para la toma de decisiones en situaciones de alto riesgo.
-- No se mencionan sesgos específicos, pero es probable que el modelo tenga un rendimiento inferior en eventos de precipitación extrema poco representados en los datos de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento originales (KNMI) pueden tener sus propias restricciones de uso; el repositorio advierte que el uso de código y datos está sujeto a las licencias de sus respectivos proyectos.
+- No se distribuyen pesos preentrenados: el repositorio no incluye checkpoints sinteticos ni entrenados, por lo que el usuario debe entrenar desde cero.
+- Los datos incluidos son sinteticos: las metricas obtenidas no representan el rendimiento real del paper sobre radar neerlandes o frances.
+- Modelo puramente visual: no procesa texto, no soporta tool calling ni agentes, y la etiqueta de idioma "en" no implica capacidades linguisticas.
+- Riesgo de sobreajuste al dominio: entrenado (en el paper) con radar del KNMI, su generalizacion a otras redes de radar o regiones geograficas no esta garantizada.
+- Ventana temporal fija: la entrada esta limitada a 12 mapas y la salida a 6; no admite secuencias mas largas sin cambios en la arquitectura.
+- Licencia Apache 2.0 permite uso comercial, pero el uso de codigo y datos de terceros queda sujeto a sus propias licencias y terminos.
+- Alucinacion en sentido estricto no aplica, pero el modelo puede generar predicciones fisicamente inconsistentes en eventos extremos o con datos de entrada ruidosos.
+- No se documentan sesgos especificos; en datos meteorologicos el sesgo dependera de la distribucion geografica y temporal del conjunto de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/SmaAtUNet
-- Repositorio original en GitHub: https://github.com/HansBambel/SmaAt-UNet
-- Paper original: https://arxiv.org/abs/2007.04417
-- Página del autor (Siamak Mehrkanoon): https://sites.google.com/view/siamak-mehrkanoon/blog/smaat-unet
-- Paper relacionado (MAD-SmaAt-GNet): https://arxiv.org/abs/2603.04461
-- Repositorio principal de OneScience: https://github.com/onescience-ai/OneScience
-- Repositorio de habilidades de OneScience: https://github.com/onescience-ai/oneskills
+- Hugging Face: https://huggingface.co/OneScience-Group/SmaAtUNet
+- Paper (arXiv): https://arxiv.org/abs/2007.04417
+- Repositorio principal OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills OneScience en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio principal OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

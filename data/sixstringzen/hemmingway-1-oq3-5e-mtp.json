@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Flutter - Build apps for any screen",
-      "url": "https://flutter.dev/",
-      "snippet": "Flutter transforms the entire app development process. Build, test, and deploy beautiful mobile, web, desktop, and embedded apps …"
-    },
-    {
-      "title": "Install Flutter",
-      "url": "https://docs.flutter.dev/install",
-      "snippet": "May 5, 2026 · Install the Flutter SDK, set up any initial target platform, and get started learning and developing with Flutter!"
-    },
-    {
-      "title": "Flutter documentation",
-      "url": "https://docs.flutter.dev/",
-      "snippet": "Aug 28, 2026 · Get started with Flutter. Widgets, examples, updates, and API docs to help you write your first Flutter app."
-    },
-    {
-      "title": "Development - Flutter",
-      "url": "https://flutter.dev/development",
-      "snippet": "Flutter allows you to build apps for mobile, web, desktop, and embedded devices — all from a single codebase."
-    },
-    {
-      "title": "Icons class - material library - Dart API - Flutter",
-      "url": "https://api.flutter.dev/flutter/material/Icons-class.html",
-      "snippet": "Identifiers for the supported Material Icons. Use with the Icon class to show specific icons. Icons are identified by their name as listed …"
-    }
-  ]
+  "sources": []
 }

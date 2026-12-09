@@ -2,104 +2,94 @@
 
 ## Resumen
 
-Rex (Dat2508/rex) es un checkpoint de ModernBERT especializado en autenticación basada en riesgo (risk-based authentication, RBA) y detección de fraude en inicios de sesión. Lo publica el usuario Dat2508 en Hugging Face bajo licencia Apache-2.0 y se construye sobre el encoder `answerdotai/ModernBERT-base`, con 149.063.424 parámetros y pesos en safetensors.
+Rex es un checkpoint especializado construido sobre el encoder `answerdotai/ModernBERT-base` y entrenado por el usuario Dat2508 para tareas de autenticación basada en riesgo (risk-based authentication, RBA) y detección de fraude. No es un modelo generativo: se trata de un encoder de 149 millones de parámetros con una arquitectura de doble cabeza (dual-head) que emite, por un lado, un conjunto de hipótesis de investigación sobre telemetría de login y, por otro, un veredicto entre cuatro causas raíz mutuamente excluyentes y colectivamente exhaustivas (MECE en la terminología del autor).
 
-No es un generador de texto: es un encoder transformer con dos cabezas acopladas, `ToolMLPHead` y `SharedVerdictHead`, que implementa lo que el autor denomina un motor de investigación MECE con eliminación de hipótesis de raíz popperiana. Dado un caso de login, el sistema selecciona señales de telemetría en un máximo de tres rondas con presupuesto dinámico y emite un veredicto entre cuatro causas raíz: botnet, Sybil, infraestructura compartida y causa novedosa.
+El modelo implementa lo que su autor denomina un "motor de investigación" con eliminación popperiana de hipótesis: en lugar de clasificar directamente, el sistema recoge telemetría en hasta tres rondas con presupuesto dinámico y descarta hipótesis (`H_botnet`, `H_sybil`, `H_shared`, `H_novel`) hasta llegar a un veredicto. Está entrenado sobre el dataset público Login Data Set for Risk-Based Authentication de Wiefling et al. (Zenodo, registro 6782156), publicado bajo CC BY 4.0.
 
-Su interés es acotado pero concreto: propone un esquema de recolección activa y económica de evidencia para decidir si un inicio de sesión es legítimo, en lugar de aplicar umbrales estáticos sobre un vector de features fijo. Ahora bien, se trata de un modelo de autor único con 5 descargas y 1 like en el momento de redactar esta ficha, sin benchmarks publicados ni validación independiente.
+Su relevancia es acotada pero específica: ofrece un ejemplo reproducible de cómo adaptar un encoder ModernBERT a un pipeline de decisión estructurada con cabezas múltiples para seguridad, en lugar de usar un LLM generativo. El repositorio es pequeño (1,8 GB), tiene 31 descargas y 1 like en el momento de la consulta, y está publicado bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer ModernBERT-base con dos cabezas de tarea: `ToolMLPHead` (4 slots de investigación) y `SharedVerdictHead` (4 causas raíz MECE) |
+| Arquitectura | Transformer encoder ModernBERT-base con dos cabezas: `ToolMLPHead` (4 slots de investigación) y `SharedVerdictHead` (4 causas raíz MECE) |
 | Parametros totales | 149.063.424 |
-| Longitud de contexto | No disponible en la model card |
-| Tipos de cuantizacion | No disponible; el repositorio solo publica pesos en safetensors |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (ModernBERT-base soporta hasta 8192 tokens, pero el autor no lo declara) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 1,2 GB |
-| Pipeline declarado | No disponible |
-| Descargas / likes | 5 / 1 |
-| Fecha de creacion | 2026-10-21 |
-| Ultima actualizacion | 2026-10-21 |
+| Formato de pesos | safetensors (PyTorch) |
+| Pipeline declarado | no disponible |
+| Dataset de entrenamiento | `dasgroup/rba-dataset` (Login Data Set for Risk-Based Authentication, Zenodo 6782156, CC BY 4.0) |
+| Tamaño del repositorio | 1,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de ModernBERT-base, un encoder transformer bidireccional, y añade dos cabezas. `ToolMLPHead` dispone de 4 slots de investigación que determinan qué telemetría solicitar; `SharedVerdictHead` produce el veredicto sobre 4 causas raíz MECE (mutuamente excluyentes y colectivamente exhaustivas) etiquetadas como `H_botnet`, `H_sybil`, `H_shared` y `H_novel`. La política de investigación se ejecuta en 3 rondas con presupuesto dinámico: en cada ronda el modelo decide qué evidencia adicional merece la pena recoger antes de cerrar el caso.
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer con atención alternativa global/local y RoPE, y le añade dos cabezas. La primera, `ToolMLPHead`, produce puntuaciones sobre cuatro "slots de investigación" que representan consultas de telemetría seleccionables; la segunda, `SharedVerdictHead`, emite la distribución sobre las cuatro causas raíz MECE: `H_botnet` (tráfico de botnet), `H_sybil` (identidades sybil), `H_shared` (credenciales o dispositivos compartidos) y `H_novel` (patrón novedoso no cubierto por las anteriores).
 
-El entrenamiento utiliza el *Login Data Set for Risk-Based Authentication* de Wiefling et al. (2022), publicado en Zenodo con licencia CC BY 4.0 y distribuido en Hugging Face como `dasgroup/rba-dataset`. El autor describe el procedimiento como Process of Elimination (PoE) de raíz popperiana: el modelo aprende a descartar hipótesis mediante evidencia en lugar de confirmar una única causa. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO; tampoco se documenta ninguna innovación de atención o decodificación más allá del encoder base.
+El entrenamiento se describe como "Popperian Process of Elimination" sobre el dataset RBA: el modelo aprende una política de investigación con presupuesto dinámico de tres rondas, en la que cada ronda selecciona telemetría adicional y actualiza las probabilidades de las hipótesis hasta converger en un veredicto. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo ajuste fino con RLHF/DPO; estos datos no están disponibles.
 
 ## Capacidades
 
-- Clasificación multi-hipótesis sobre 4 causas raíz MECE (`H_botnet`, `H_sybil`, `H_shared`, `H_novel`) para un evento de autenticación.
-- Política de investigación activa: selección de hasta 4 slots de telemetría repartidos en 3 rondas con presupuesto dinámico.
-- Razonamiento por eliminación (Process of Elimination): descarte secuencial de hipótesis conforme llega evidencia nueva.
-- Emisión de un veredicto compartido a partir del estado acumulado de la investigación.
-- Soporte de tool calling: no en el sentido de invocación de APIs de un LLM generativo; los "slots" son selectores de señales de telemetría, no llamadas a funciones arbitrarias.
-- Capacidades de agente multi-paso: limitadas al bucle cerrado de 3 rondas de recolección definido por el autor; no hay planificación abierta.
-- Multilingüe: no; únicamente inglés.
-- Generación de texto, código, matemáticas, visión o audio: no disponibles; el modelo es un encoder de clasificación, no un decodificador autoregresivo.
-- Modo "thinking" explícito: no documentado.
+- Clasificación estructurada de eventos de login en cuatro causas raíz MECE (botnet, sybil, compartido, novedoso).
+- Selección de consultas de telemetría mediante la cabeza `ToolMLPHead` (4 slots de investigación), útil para pipelines de recogida activa de señales.
+- Razonamiento por eliminación de hipótesis en hasta tres rondas con presupuesto dinámico.
+- Detección de fraude y autenticación basada en riesgo sobre datos tabulares/secuenciales de login.
+- Soporte de tool calling: implícito en el diseño de slots de investigación, no como API de function calling de un LLM generativo.
+- Capacidades de agente multi-paso: limitadas al bucle de investigación de tres rondas descrito.
+- Multilingüe: no; solo inglés.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Autenticación adaptativa con step-up: el modelo recibe el contexto inicial del login y decide qué señales adicionales pedir (dispositivo, reputación de IP, cadencia) antes de recomendar MFA o bloqueo, reduciendo la fricción frente a reglas estáticas.
-- Detección de account takeover y credential stuffing: la hipótesis `H_botnet` permite clasificar patrones de fuerza bruta distribuida y activar contramedidas solo cuando la evidencia recolectada la respalda.
-- Detección de ataques Sybil: la hipótesis `H_sybil` está pensada para granjas de cuentas coordinadas; el modelo puede integrarse en el pipeline de registro y login para agrupar identidades sospechosas.
-- Detección de infraestructura compartida: `H_shared` cubre casos de IP, dispositivos o proxies reutilizados legítimamente (NAT corporativo, CGNAT), lo que ayuda a evitar falsos positivos por bloqueo indiscriminado de rangos.
-- Priorización de telemetría en producción: al repartir la recolección en 3 rondas con presupuesto, el sistema puede reducir el volumen de eventos enviados a almacenamiento y el coste de enriquecimiento por login, manteniendo la capacidad de decisión.
-- Triaje en SOC: usar el veredicto y la traza de hipótesis descartadas como enriquecimiento de alertas de autenticación, de modo que el analista reciba la evidencia ya ordenada por relevancia.
-- Investigación de casos anómalos: `H_novel` actúa como bandera para derivar a revisión humana los inicios de sesión que no encajan en ninguna de las tres categorías conocidas.
-- Investigación académica sobre razonamiento por eliminación: el checkpoint sirve como artefacto reproducible para estudiar políticas de recolección de evidencia y descomposición MECE en dominios de seguridad.
+- Autenticación adaptativa en un servicio online: el modelo evalúa el evento de login y emite una causa raíz que el motor de políticas traduce en un step-up de autenticación (OTP, pregunta de seguridad) o en bloqueo, usando las cuatro categorías MECE como base de decisión.
+- Detección de credential stuffing y botnets: la hipótesis `H_botnet` permite enrutar eventos hacia reglas específicas de rate limiting o CAPTCHA cuando la telemetría de la ronda 1 y 2 apunta a tráfico automatizado.
+- Identificación de cuentas sybil en registros masivos: `H_sybil` ayuda a separar identidades sintéticas de usuarios legítimos con patrones atípicos, alimentando colas de revisión manual.
+- Auditoría de cuentas compartidas: `H_shared` sirve para detectar uso de credenciales por varios usuarios (familia, reventa de accesos) y aplicar políticas de sesión o límites de dispositivos.
+- Priorización de casos novedosos para analistas: `H_novel` actúa como bandeja de entrada de patrones no cubiertos, reduciendo el ruido en el equipo de fraude al separar lo conocido de lo desconocido.
+- Investigación reproducible en seguridad: al estar entrenado sobre un dataset público (Zenodo 6782156) y con licencia Apache-2.0, sirve como baseline para comparar políticas de investigación activa frente a clasificadores planos.
+- Integración en pipelines de scoring en tiempo real: al ser un encoder de 149 M de parámetros, puede desplegarse en CPU o GPU modesta dentro de un servicio de decisión con latencia de milisegundos, siempre que se respete el formato de entrada esperado por las cabezas.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-La model card no incluye métricas de evaluación (AUC, F1, precisión/recall por hipótesis, calibración del veredicto) ni comparaciones con líneas base del dataset RBA. Tampoco se documentan curvas de aprendizaje, tamaños de partición train/validation/test ni el coste medio de recolección por caso.
-
 ## Requisitos de hardware
 
-- VRAM estimada solo para pesos: ~596 MB en fp32 (~568 MiB), ~298 MB en fp16/bf16, ~149 MB en int8 y ~75 MB en int4. Hay que sumar activaciones y overhead del runtime.
-- El repositorio ocupa 1,2 GB, por encima de lo que exigen los pesos en fp32 (unos 0,6 GB), lo que sugiere la presencia de checkpoints adicionales u otros artefactos de entrenamiento.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre es suficiente para inferencia en fp16; no se requiere A100 ni H100. Para lotes grandes o servicio concurrente, una T4, L4 o RTX 4090 van sobradas.
-- Cabe en GPU de consumo: sí, en cualquier RTX/GTX con 4 GB o más, e incluso en CPU para tráfico moderado.
-- Opciones de despliegue: el repositorio no declara pipeline ni runtime. La vía natural es cargar el encoder ModernBERT con `transformers`; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI. Una exportación a ONNX es plausible pero no está publicada.
-- Latencia y throughput: no disponible. No se han publicado cifras de latencia por petición ni de peticiones por segundo.
+- VRAM estimada para inferencia en fp16: en torno a 300 MB de pesos (149 M de parámetros × 2 bytes), más overhead de activaciones y del tokenizador; en fp32, aproximadamente 600 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una NVIDIA T4, L4 o RTX 3060 es más que suficiente. Para lotes grandes, A100 o H100 no aportan ventaja significativa por el tamaño reducido del modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.), e incluso en CPU para inferencia por evento.
+- Opciones de despliegue: PyTorch nativo, TorchServe, ONNX Runtime, Triton Inference Server y FastAPI con `transformers`. No hay pesos GGUF publicados, por lo que llama.cpp u Ollama requerirían conversión manual.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del encoder, se espera latencia de pocos milisegundos por evento en GPU y decenas de milisegundos en CPU, pero son estimaciones, no datos publicados.
 
 ## Comparativa con modelos similares
 
-No se conocen alternativas públicas ampliamente establecidas para esta tarea exacta (motor de investigación RBA con PoE), por lo que la comparación se hace contra encoders base de tamaño equivalente. Los datos de las alternativas provienen de su documentación pública y no se han verificado dentro de las fuentes de esta ficha.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dat2508/rex | 149 M | No disponible | Clasificación RBA e investigación por eliminación | Apache-2.0 | Hugging Face, 5 descargas |
-| answerdotai/ModernBERT-base | 149 M | 8.192 tokens (según documentación del modelo base) | Encoder generalista | Apache-2.0 | Hugging Face |
-| google-bert/bert-base-uncased | 110 M | 512 tokens | Encoder generalista | Apache-2.0 | Hugging Face |
-| microsoft/deberta-v3-base | 86 M | 512 tokens | Encoder generalista | MIT | Hugging Face |
+| Rex (Dat2508/rex) | 149 M | no disponible | RBA / detección de fraude con cabezas MECE | Apache-2.0 | Hugging Face, 31 descargas |
+| ModernBERT-base (answerdotai) | 149 M | 8192 tokens | Encoder generalista | Apache-2.0 | Hugging Face, ampliamente usado |
+| Modelos tabulares de fraude (p. ej. XGBoost/LightGBM sobre RBA) | no aplica | no aplica | Clasificación binaria de riesgo | según implementación | no disponible como checkpoint único |
+| Encoders de seguridad especializados (p. ej. SecBERT) | ~110 M | 512 tokens | NLP de seguridad (CVEs, informes) | Apache-2.0 | Hugging Face |
 
-Frente a los encoders generalistas, Rex aporta cabezas específicas de dominio y una política de recolección de evidencia; en contra, carece de métricas publicadas que permitan afirmar que supera a un clasificador ajustado sobre el mismo dataset.
+La comparación con modelos de la misma categoría (encoders especializados en seguridad) es limitada porque Rex no es un encoder de texto de seguridad, sino un motor de decisión sobre telemetría de login; los baselines naturales son clasificadores tabulares sobre el mismo dataset RBA, para los que no se dispone de resultados publicados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo de autor único con 5 descargas y 1 like: no ha pasado revisión por pares ni validación independiente.
-- Sin benchmarks ni métricas de evaluación publicadas: no es posible justificar su adopción frente a un clasificador supervisado convencional sobre el mismo dataset.
-- Solo inglés: no se ha entrenado ni evaluado en otras lenguas, lo que limita su uso en mercados hispanohablantes sin reentrenamiento.
-- No es un modelo generativo: no produce texto libre, código ni explicaciones en lenguaje natural; cualquier explicación debe construirla una capa externa.
-- Dependencia fuerte del esquema del dataset RBA: si la telemetría de producción no comparte nombres, granularidad y semántica con `dasgroup/rba-dataset`, el rendimiento puede degradarse sin que exista un mecanismo documentado de adaptación.
-- Riesgo de deriva de distribución: el dataset proviene de un único servicio online a gran escala (Wiefling et al., 2022); la transferencia a otros sectores o volúmenes de tráfico no está evaluada.
-- Hipótesis cerradas: el conjunto MECE de 4 causas raíz puede no cubrir todos los patrones de fraude reales; `H_novel` mitiga parcialmente el problema, pero no garantiza detección de causas fuera de vocabulario.
-- Calibración desconocida: al no publicarse métricas de calibración, no se recomienda usar las probabilidades del veredicto como umbral automático sin un proceso previo de ajuste y validación.
-- Licencia del modelo Apache-2.0, pero el dataset subyacente es CC BY 4.0 y exige atribución a Wiefling et al. (2022); conviene revisar las obligaciones de atribución antes de un uso comercial.
-- Fechas de creación y actualización (2026-10-21) registradas en el repositorio; no hay historial de versiones ni changelog que permita evaluar la estabilidad del checkpoint.
-- No se documenta sesgo demográfico ni geográfico del dataset de entrenamiento, un aspecto crítico en sistemas de autenticación que pueden bloquear cuentas legítimas.
+- Entrenado exclusivamente sobre el dataset RBA de Wiefling et al.; la generalización a otros dominios, industrias o esquemas de telemetría no está validada.
+- Idioma: solo inglés; no soporta entradas en castellano ni otros idiomas.
+- Riesgo de alucinación: al ser un encoder discriminativo con cabezas de clasificación, no genera texto libre, pero puede producir veredictos con exceso de confianza cuando la telemetría es escasa o el evento cae fuera de la distribución de entrenamiento.
+- Sesgos: el dataset RBA proviene de un único servicio online a gran escala; los patrones aprendidos pueden reflejar sesgos demográficos o de comportamiento de esa población concreta.
+- Restricciones de licencia: los pesos son Apache-2.0, pero el dataset subyacente es CC BY 4.0 y exige atribución a Wiefling et al. (2022) en trabajos derivados.
+- El autor no documenta el proceso de evaluación, métricas de validación, ni umbrales recomendados; no hay garantía de calibración de las probabilidades de las cabezas.
+- El pipeline no está declarado en Hugging Face, por lo que la carga con `pipeline()` de `transformers` no funcionará sin código personalizado para las dos cabezas.
+- Uso en producción: requiere validación propia contra datos del despliegue, monitorización de deriva y un motor de políticas externo que traduzca el veredicto en acciones; no debe usarse como único factor de bloqueo de cuentas.
+- Repositorio con muy poca tracción (31 descargas, 1 like) y sin paper asociado; tratar como prototipo de investigación, no como componente listo para producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Dat2508/rex
-- Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Dataset en Hugging Face: https://huggingface.co/datasets/dasgroup/rba-dataset
-- Dataset original en Zenodo (registro 6782156): https://doi.org/10.5281/zenodo.6782156
-- Artículo de referencia (ACM TOPS, 2022): https://doi.org/10.1145/3546187
+- Modelo base ModernBERT: https://huggingface.co/answerdotai/ModernBERT-base
+- Dataset RBA en Hugging Face: https://huggingface.co/datasets/dasgroup/rba-dataset
+- Dataset original en Zenodo: https://doi.org/10.5281/zenodo.6782156
+- Paper asociado (Wiefling et al., 2022, ACM TOPS): https://doi.org/10.1145/3546187

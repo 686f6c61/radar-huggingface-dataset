@@ -2,100 +2,95 @@
 
 ## Resumen
 
-mcp-guard-classifier-onnx es un clasificador de texto destilado (distilbert) exportado a ONNX, disenado especificamente para la deteccion de ataques de tipo prompt injection y envenenamiento de herramientas (tool poisoning) en el protocolo MCP (Model Context Protocol). Lo desarrolla Chaitanya Bharath Gopu bajo el paraguas de omnigcloud, y su proposito es actuar como una barrera de seguridad determinista y de baja latencia en pasarelas que intermedian entre agentes LLM y servidores MCP.
+mcp-guard-classifier-onnx es un clasificador de texto binario, de tipo TF-IDF más regresión logística, exportado a formato ONNX. Lo publica el usuario CHAITANYABHARATHGOPU como prototipo de investigación orientado a la seguridad del Model Context Protocol (MCP), el estándar que permite a modelos de lenguaje invocar herramientas externas. El modelo trata de distinguir cargas útiles (payloads) de invocación de herramientas MCP potencialmente maliciosas de las benignas, un problema relevante por el auge de agentes que ejecutan acciones en sistemas reales a través de MCP.
 
-El modelo resuelve un problema concreto y creciente: los agentes que invocan herramientas externas via MCP son vulnerables a instrucciones maliciosas inyectadas en las descripciones de las herramientas o en los resultados devueltos. Este clasificador etiqueta ese texto antes de que llegue al modelo principal, permitiendo bloquear o sanear la llamada. Su interes radica en que esta pensado para despliegue en Rust puro (mediante los crates `ort` o `candle`) sin dependencia de Python, con una latencia declarada inferior a 2 ms y un consumo de memoria de aproximadamente 8 MB.
+No es un modelo de lenguaje generativo ni una red neuronal profunda: es un pipeline clásico de procesamiento de lenguaje natural (vectorización TF-IDF seguida de un clasificador lineal) convertido a un grafo ONNX para inferencia ligera en CPU. El repositorio ocupa menos de 0,1 GB y está pensado para ejecutarse en entornos de recursos muy limitados, como confirma la propia model card (ARM64, 1 vCPU, sin GPU).
 
-La relevancia actual viene de la adopcion acelerada de MCP como estandar de facto para conectar modelos con herramientas, y de la ausencia de mecanismos de seguridad estandarizados en ese ecosistema. El modelo se publica como complemento del kit `mcp-trust-kit`, que ofrece un comando `serve-mcp` para integrar el guard en una pasarela con politica configurable.
+La relevancia es doble: por un lado, aborda una superficie de ataque emergente (el envenenamiento de herramientas MCP); por otro, el autor advierte explícitamente de que está entrenado con datos sintéticos y que las métricas perfectas que reporta demuestran la corrección del pipeline, no la capacidad de generalización en producción. Es, por tanto, una pieza de referencia metodológica más que un componente listo para desplegar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo distilbert (destilado de BERT), exportado a ONNX |
-| Parametros totales | no disponible |
+| Arquitectura | TF-IDF + regresión logística, exportada a ONNX (no es un transformer) |
+| Parametros totales | no disponible (modelo lineal; el recuento depende del vocabulario TF-IDF) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX; se desconoce si hay variantes cuantizadas) |
+| Longitud de contexto | no disponible (clasificación a nivel de payload, sin ventana definida) |
+| Tipos de cuantizacion | no disponible (el artefacto se distribuye ya en ONNX; no se documentan variantes) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`mcp-guard-classifier.onnx`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (exportado con skl2onnx) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como un clasificador de texto basado en distilbert y distribuido en formato ONNX. Distilbert es una variante destilada de BERT que reduce el numero de capas y parametros manteniendo una fraccion alta del rendimiento del modelo original, lo que explica el objetivo de latencia sub-2 ms y huella de memoria de ~8 MB declarado por el autor. El modelo esta pensado para ejecutarse con los crates de Rust `ort` (bindings a ONNX Runtime) o `candle`, sin necesidad de un runtime de Python.
+El modelo es un clasificador lineal clásico: un vectorizador TF-IDF transforma el texto del payload en una representación dispersa de n-gramas y, sobre esa representación, una regresión logística produce la etiqueta. El pipeline completo (vectorizador incluido) se exporta a un grafo ONNX mediante skl2onnx 1.20.0, de modo que la inferencia se ejecuta con ONNX Runtime 1.32.0 sobre CPUExecutionProvider, sin dependencia de scikit-learn en tiempo de ejecución. No hay capas de atención, ni fases de preentrenamiento, ni ajuste por RLHF o DPO.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco probables en un clasificador de este tipo). La evaluacion declarada se realiza sobre el dataset `omnigcloud/mcp-tool-poisoning-eval`, orientado a detectar envenenamiento de herramientas MCP. La innovacion tecnica principal no esta en la arquitectura (que es estandar) sino en el empaquetado: un clasificador de seguridad determinista, de muy baja latencia, integrable en pasarelas escritas en Rust y en entornos edge.
+El entrenamiento se realizó sobre el dataset CHAITANYABHARATHGOPU/mcp-tool-poisoning-eval, con 500 filas en total (columna payload como entrada y label como objetivo), divididas de forma estratificada en 400 filas de entrenamiento y 100 de test (random_state=42). Según la model card, los datos son sintéticos y generados por plantillas, lo que limita la validez externa de los resultados. Las versiones declaradas son scikit-learn 1.9.1, skl2onnx 1.20.0, onnxruntime 1.32.0 y huggingface_hub 2.6.0, sobre hardware OCI ARM64 (aarch64, 1 vCPU, 5,8 GiB de RAM, sin GPU).
 
 ## Capacidades
 
-- Clasificacion de texto binaria o multiclase orientada a detectar prompt injection y tool poisoning en el contexto de MCP.
-- Etiquetado de descripciones de herramientas y de resultados devueltos por servidores MCP antes de que lleguen al agente.
-- Ejecucion determinista en Rust mediante `ort` o `candle`, sin dependencia de Python.
-- Integracion en pasarelas MCP a traves del comando `serve-mcp` del kit `mcp-trust-kit`, con politica declarada en `gateway_policy.yaml`.
-- Baja latencia (P99 inferior a 2 ms declarada) y huella de memoria reducida (~8 MB), adecuada para despliegue edge.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no aplica; el modelo es un clasificador, no un generador.
+- Clasificación binaria de payloads de invocación de herramientas MCP (malicioso frente a benigno, según la etiqueta del dataset).
+- Inferencia ligera en CPU mediante ONNX Runtime, apta para entornos ARM64 y contenedores de bajos recursos.
+- Procesamiento a nivel de texto de payload individual; no mantiene estado entre peticiones.
+- No dispone de generación de texto, razonamiento, código, matemáticas ni visión.
+- No soporta tool calling ni function calling: es un clasificador, no un agente.
+- No soporta razonamiento multi-paso ni modo de pensamiento.
+- Capacidades multilingües: no disponible (no se documenta el idioma de los datos sintéticos).
+- No se documentan capacidades especiales adicionales.
 
 ## Casos de uso
 
-- Pasarela de seguridad MCP: interceptar cada llamada a herramienta y clasificar la descripcion o los argumentos antes de reenviarlos al agente, bloqueando las que se detecten como envenenadas. Es el caso de uso principal y el que motiva el diseno del modelo.
-- Filtrado de resultados de herramientas: clasificar el texto devuelto por un servidor MCP antes de insertarlo en el contexto del LLM, evitando inyecciones indirectas.
-- Despliegue edge en Rust: integrar el clasificador en un servicio escrito en Rust con `ort` o `candle` para entornos con restricciones de memoria y latencia, sin runtime de Python.
-- Auditoria y registro: etiquetar de forma masiva trazas de conversaciones y llamadas MCP para construir informes de intentos de inyeccion y ajustar politicas.
-- Defensa en profundidad en pipelines de agentes: combinar el clasificador con otras comprobaciones (validacion de esquema, allowlists de herramientas) en una capa de seguridad previa al modelo principal.
-- Prototipado de politicas de confianza: usar el clasificador como senal en un motor de politicas que decida permitir, sanear o rechazar una llamada segun el umbral configurado en `gateway_policy.yaml`.
+- Filtro previo en una puerta de enlace MCP: interceptar cada payload de invocación de herramienta antes de que llegue al servidor MCP y clasificarlo como sospechoso o benigno, usando el grafo ONNX en el mismo proceso del proxy sin dependencias pesadas.
+- Prototipado de políticas de seguridad para agentes: servir como línea base rápida para comparar contra clasificadores más complejos (transformers pequeños) en la detección de envenenamiento de herramientas.
+- Validación de pipelines de seguridad en CI: al ser un artefacto ONNX pequeño y determinista, permite pruebas de regresión automatizadas del flujo de clasificación en cada commit.
+- Despliegue en dispositivos de borde o entornos ARM64: su consumo mínimo (1 vCPU, sin GPU) lo hace adecuado para gateways ligeros o funciones serverless que no pueden asumir el coste de un modelo neuronal.
+- Educación y reproducción de investigación: sirve como ejemplo completo de exportación de un pipeline scikit-learn a ONNX y de evaluación con métricas macro en un problema de seguridad de agentes.
+- Prefiltrado en cascada: descartar payloads claramente benignos antes de enviarlos a un clasificador más caro, reduciendo el coste computacional del sistema global.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Evaluación held-out (100 filas) con ONNX Runtime CPUExecutionProvider, según la model card:
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Text classification | mcp-tool-poisoning-eval | F1 | 0,982 |
-| Text classification | mcp-tool-poisoning-eval | Latencia (ms) | 1,4 |
+| Metrica | Valor |
+|---|---|
+| Accuracy | 1.0000 |
+| Precision macro | 1.0000 |
+| Recall macro | 1.0000 |
+| F1 macro | 1.0000 |
 
-Comparativa de runtime declarada por el autor:
-
-| Runtime | Latencia P99 | Huella de memoria |
-|---|---|---|
-| Rust (`mcp-trust-kit` + ONNX) | < 2 ms | ~8 MB |
-| Baseline Python FastAPI | ~42 ms | ~480 MB |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, lo cual es esperable al tratarse de un clasificador y no de un modelo generativo.
+Estos valores se obtuvieron sobre datos sintéticos generados por plantillas; el propio autor indica que demuestran la corrección del pipeline, no la generalización en el mundo real. No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; por el tamano declarado (~8 MB de huella en runtime Rust) cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; el modelo esta pensado para ejecucion en CPU o edge. Cualquier GPU moderna (RTX 3060 en adelante, A100, H100) es sobradamente suficiente si se desea aceleracion.
-- Cabe en GPU consumer: si, con margen amplio; tambien en CPU y en entornos embebidos.
-- Opciones de despliegue: ONNX Runtime via `ort` (Rust), `candle` (Rust), y en general cualquier runtime compatible con ONNX. El autor proporciona el comando `mcp-trust-kit serve-mcp --policy gateway_policy.yaml --guard-onnx mcp-guard-classifier.onnx`.
-- Latencia y throughput: latencia P99 declarada inferior a 2 ms en Rust; throughput no disponible.
+- VRAM estimada para inferencia: 0 GB (inferencia en CPU; el repositorio ocupa menos de 0,1 GB).
+- GPU recomendadas: no aplica; el modelo se validó sin GPU en ARM64 (1 vCPU, 5,8 GiB de RAM).
+- Cabe en cualquier GPU de consumo, pero no la necesita; también en Raspberry Pi o instancias ARM64 mínimas.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), integrable en servicios Python, contenedores ligeros o funciones serverless.
+- Latencia y throughput estimados: no disponibles de forma numérica; por la naturaleza lineal del modelo, la latencia esperada es de milisegundos o menos por payload en una sola CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia cualitativa, los clasificadores de prompt injection basados en distilbert o modelos pequenos de sentence classification son la categoria natural de comparacion, pero no se aportan datos concretos de alternativas en la informacion disponible.
+No se dispone de comparaciones publicadas con otros clasificadores de seguridad MCP en la información proporcionada. Como referencia cualitativa, un transformer pequeño ajustado para clasificación ofrecería mayor capacidad de generalización pero requeriría GPU o más CPU y un artefacto de cientos de MB, frente al tamaño mínimo y la latencia de este modelo lineal.
 
-| Modelo | Parametros | Contexto | F1 (tool poisoning) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mcp-guard-classifier-onnx | no disponible | no disponible | 0,982 (declarado) | Apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Criterio | mcp-guard-classifier-onnx | Transformer pequeño ajustado (referencia genérica) |
+|---|---|---|
+| Parametros | Lineal, dependiente del vocabulario | Cientos de millones |
+| Contexto | No definido | Típicamente 512-8.192 tokens |
+| Rendimiento | 1.0000 en test sintético | No disponible |
+| Licencia | Apache 2.0 | Variable |
+| Disponibilidad | Hugging Face, ONNX | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los resultados de F1 y latencia son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
-- El paper referenciado (`arxiv:2601.00000`) es un placeholder segun la propia model card; no hay publicacion tecnica revisada que respalde los resultados.
-- No se detalla la composicion del dataset de entrenamiento ni el numero de ejemplos, lo que impide evaluar la robustez frente a ataques no vistos.
-- El modelo es un clasificador, no un generador: no razona ni explica sus decisiones por si mismo; su utilidad depende de como se integre en la politica de la pasarela.
-- Idiomas soportados no disponibles; es probable que el rendimiento se degrade en idiomas distintos del ingles, pero no se confirma.
-- Riesgo de falsos positivos y negativos en produccion: un umbral mal calibrado puede bloquear llamadas legitimas o dejar pasar inyecciones; se recomienda validar con datos propios.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del kit `mcp-trust-kit` y de la web del autor, que pueden tener terminos distintos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; su madurez y soporte comunitario son limitados.
-- No se especifican requisitos de version de ONNX Runtime ni compatibilidad con versiones concretas de `ort` o `candle`.
+- Entrenado exclusivamente con datos sintéticos por plantillas; la generalización a payloads reales no está validada.
+- Las métricas perfectas en test no deben interpretarse como rendimiento en producción; probablemente reflejan solapamiento entre plantillas de entrenamiento y test.
+- No se documentan sesgos, idiomas ni composición lingüística del dataset.
+- Riesgo de falsos negativos ante técnicas de ofuscación o payloads fuera de las plantillas vistas.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de prototipo de investigación desaconseja su uso en producción sin validación adicional.
+- No sustituye a un análisis de seguridad completo; debe combinarse con otras capas de defensa.
+- No disponible información sobre calibración de probabilidades ni umbrales recomendados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CHAITANYABHARATHGOPU/mcp-guard-classifier-onnx
-- Web del autor: https://omnigcloud.com
-- Paper (placeholder): arxiv:2601.00000
-- Dataset de evaluacion: omnigcloud/mcp-tool-poisoning-eval (referenciado en la model card)
+- Modelo en Hugging Face: https://huggingface.co/CHAITANYABHARATHGOPU/mcp-guard-classifier-onnx
+- Dataset de evaluación: https://huggingface.co/datasets/CHAITANYABHARATHGOPU/mcp-tool-poisoning-eval

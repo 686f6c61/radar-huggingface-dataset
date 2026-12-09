@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Inkling-D CFPB es un adaptador LoRA de rango 8 publicado por el usuario deburky que convierte el modelo base thinkingmachines/Inkling-2-Mini en un modelo de decision especializado en una unica tarea: predecir como cerrara una empresa una reclamacion de tarjeta de credito presentada ante la Oficina de Proteccion Financiera del Consumidor de EE. UU. (CFPB). El adaptador no genera texto: lee la reclamacion, presenta tres opciones con letra (A, B, C) y extrae de los logits de esas tres letras, en un unico forward pass, una distribucion de probabilidad sobre las tres formas de cierre posibles.
+Inkling-D CFPB es un adaptador LoRA de rango 8 que convierte el modelo base thinkingmachines/Inkling-2-Mini en un modelo de decisión para una tarea muy concreta: predecir cómo cerrará una empresa una reclamación de tarjeta de crédito presentada ante la Oficina de Protección Financiera del Consumidor de EE. UU. (CFPB). En lugar de generar texto, el adaptador lee la reclamación, presenta tres opciones con letra (A, B, C) y extrae de los logits de esas tres letras una probabilidad para cada opción en un único forward pass. No hay generación de tokens.
 
-La relevancia del adaptador es metodologica mas que de escala. Segun la model card, con 32.000 reclamaciones de entrenamiento supera en Brier (0,117 frente a 0,119) y en AUC (0,809 frente a 0,799) a un estudiante Qwen2.5-0.5B entrenado con 64.000 reclamaciones en el articulo de referencia (Sudjianto y Burakov, arXiv:2610.26797). Se trata de un resultado de calibracion y eficiencia de datos, no de capacidad generalista.
+El adaptador lo publica el usuario deburky y sigue la receta que el autor desarrolló para EventGPT-D, un patrón de "decisor" (D) que convierte un modelo generativo en un clasificador probabilístico calibrado. La tarea y las particiones de datos provienen del artículo de Sudjianto y Burakov (arXiv:2610.26797). El modelo base es Inkling-2-Mini de Thinking Machines, sobre el que se entrena un LoRA de rango 8 (alpha 32) únicamente en las proyecciones de atención de las 24 capas.
 
-El adaptador se entrena sobre Tinker y se exporta en formato PEFT. Solo se ajustan las proyecciones de atencion de las 24 capas del modelo base; el MLP y el unembedding quedan congelados. La licencia es Apache 2.0. No hay informacion publica sobre el tamano total del modelo base, su contexto nativo ni sus idiomas soportados mas alla de lo que indica la propia model card.
+La relevancia de esta ficha es acotada y conviene subrayarla: no es un modelo de propósito general, sino un artefacto de investigación que demuestra que un adaptador pequeño sobre un modelo base puede igualar o superar a un estudiante destilado de 0,5B en una tarea de clasificación con solo 32.000 ejemplos de entrenamiento. Su interés es metodológico (extracción de probabilidades desde logits de letras, calibración con interceptos por opción) más que práctico para despliegues generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 8, alpha 32) sobre proyecciones de atencion de un transformer Inkling-2-Mini de 24 capas |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no publica el recuento en la informacion disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la entrada se trunca a los primeros 1.500 caracteres de la reclamacion) |
-| Tipos de cuantizacion | no disponible (pesos LoRA en safetensors; el modelo base admitiria cuantizacion, pero no se documenta) |
-| Idiomas soportados | ingles (entrenado y evaluado solo con reclamaciones CFPB en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato PEFT; claves con el path de modulo de Tinker (`language_model.layers.N.attn...`) |
+| Arquitectura | LoRA (rango 8, alpha 32) sobre proyecciones de atención del modelo base Inkling-2-Mini; extracción de probabilidades desde logits de letras de opción |
+| Parametros totales | no disponible (el adaptador tiene 288 tensores; el modelo base no reporta recuento en la información disponible) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (la entrada trunca la reclamación a los primeros 1.500 caracteres) |
+| Tipos de cuantizacion | no disponible para el adaptador; se menciona una copia 4-bit MLX del modelo base para verificación |
+| Idiomas soportados | inglés (entrenado y evaluado solo con reclamaciones CFPB en inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería peft) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 con alpha 32 aplicado a las proyecciones de atencion de las 24 capas del modelo base Inkling-2-Mini: `wq_du`, `wk_dv`, `wv_dv`, `wo_ud`, `wr_du` y `gate_attn`. El MLP y el unembedding no se entrenan. La perdida es la log-verosimilitud negativa de la opcion correcta bajo la softmax restringida a las tres letras de opcion, de modo que el modelo aprende a puntuar opciones, no a generar respuestas.
+El adaptador es un LoRA de rango 8 con alpha 32 aplicado exclusivamente a las proyecciones de atención de las 24 capas del modelo base (`wq_du`, `wk_dv`, `wv_dv`, `wo_ud`, `wr_du`, `gate_attn`). El MLP y el unembedding no se entrenan, lo que mantiene el adaptador pequeño y limita el ajuste al mecanismo de atención. La función de pérdida es la log-verosimilitud negativa de la opción verdadera bajo el softmax de las tres letras de opción, es decir, se entrena directamente el clasificador de tres vías sin generar texto.
 
-El entrenamiento usa 32.000 reclamaciones en una sola pasada, con 16 reclamaciones por actualizacion (2.000 actualizaciones), Adam a 5e-5 con warmup de 10 actualizaciones y decaimiento coseno hasta 5e-6, semilla 0, sobre Tinker. Posteriormente se ajusta un intercepto por opcion mediante Fisher scoring sobre 300 reclamaciones de validacion para que la probabilidad media predicha de cada opcion coincida con su frecuencia observada; los interceptos son pequenos (entre -0,11 y +0,08) y los resultados publicados no los aplican. La innovacion tecnica es el patron de "decider" (EventGPT-D) que ya habia desarrollado el autor: un unico forward pass, lectura de logits de letras y softmax restringida, sin generacion.
+El entrenamiento usó 32.000 reclamaciones, una sola pasada, 16 reclamaciones por actualización (2.000 actualizaciones), Adam con tasa 5e-5, warmup de 10 actualizaciones y decaimiento coseno hasta 5e-6, semilla 0. Tras el entrenamiento se ajustaron interceptos por opción mediante scoring de Fisher sobre 300 reclamaciones de validación para alinear la probabilidad media predicha con la frecuencia observada; los interceptos son pequeños (entre −0,11 y +0,08) y los resultados reportados usan las probabilidades sin ellos. El modelo se entrenó en la plataforma Tinker.
 
 ## Capacidades
 
-- Clasificacion probabilistica de reclamaciones CFPB de tarjeta de credito en tres clases: alivio monetario, alivio no monetario y solo explicacion.
-- Salida de probabilidades calibradas por clase mediante softmax sobre los logits de las letras A, B y C.
-- Inferencia en un unico forward pass, sin generacion autoregresiva.
-- Acepta contexto estructurado con empresa, tipo de problema y hasta 1.500 caracteres de la reclamacion.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No soporta vision, audio ni modo thinking.
-- Capacidad multilingue: no disponible (solo ingles).
-- No es un modelo conversacional ni de proposito general.
+- Clasificación probabilística de reclamaciones CFPB de tarjeta de crédito en tres categorías de cierre: con alivio monetario, con alivio no monetario, o solo con explicación.
+- Extracción de probabilidades calibradas directamente desde los logits de las letras A, B y C en un único forward pass, sin generación.
+- Inferencia de una sola pasada por reclamación, adecuada para procesamiento por lotes.
+- No soporta tool calling, function calling ni razonamiento multi-paso de agentes: es un clasificador de tarea única.
+- No soporta visión, audio ni modo de razonamiento; el prompt exige `reasoning_effort="none"`.
+- Capacidad multilingüe: no disponible (solo inglés en entrenamiento y evaluación).
+- Capacidad de generación de texto: no aplicable en el uso previsto (el adaptador no genera, solo puntúa opciones).
 
 ## Casos de uso
 
-- Triaje de reclamaciones bancarias: el modelo puntua cada reclamacion entrante con la probabilidad de cada tipo de cierre, lo que permite priorizar casos con alta probabilidad de alivio monetario para revision humana.
-- Analisis de riesgo operativo: agregar las probabilidades por empresa y tipo de problema para detectar patrones de cierre anomalos antes de que se conviertan en quejas regulatorias.
-- Evaluacion de proveedores de gestion de reclamaciones: comparar la distribucion de cierres predicha con la observada como metrica de calidad del proceso.
-- Investigacion academica sobre calibracion: el adaptador sirve como referencia reproducible de un modelo de decision con LoRA de rango bajo y calibracion por interceptos.
-- Prototipado rapido de clasificadores de tres clases: el patron de logits de letras se puede reutilizar para otras taxonomias cerradas con muy pocos datos.
-- Auditoria de sesgos en resolucion de reclamaciones: analizar si la probabilidad de alivio monetario varia sistematicamente por empresa o tipo de problema.
-- Benchmark interno de eficiencia de datos: comparar el rendimiento del adaptador con modelos mas grandes en zero-shot para justificar la eleccion de arquitectura.
+- Triaje de reclamaciones en un departamento de atención al cliente: el modelo asigna a cada reclamación entrante una probabilidad de que se resuelva con alivio monetario, no monetario o solo explicación, permitiendo priorizar la cola según la probabilidad de compensación económica.
+- Estimación de provisión de riesgos: agregando las probabilidades P(alivio monetario) sobre lotes de reclamaciones, un equipo de finanzas puede proyectar reservas para compensaciones con una señal calibrada (ECE de 0,017 en el conjunto de prueba).
+- Investigación metodológica sobre decisores: sirve como referencia reproducible del patrón "modelo generativo convertido en clasificador vía logits de letras", útil para comparar contra destilación clásica.
+- Evaluación de calibración de modelos: el adaptador y su tabla de resultados (Brier, AUC, ECE) permiten estudiar cómo un LoRA pequeño sobre un modelo grande compite con un estudiante de 0,5B en una tarea de clasificación.
+- Enrutamiento interno de casos: en un flujo de gestión de quejas, la probabilidad predicha puede decidir si un caso se escala a revisión humana o se gestiona con una plantilla estándar, según umbrales configurables.
+- Reproducción de experimentos académicos: el adaptador permite replicar los resultados del artículo arXiv:2610.26797 sobre el conjunto de prueba de 10.000 reclamaciones sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre las 10.000 reclamaciones de test del articulo, para P(alivio monetario):
+Resultados sobre las 10.000 reclamaciones de prueba del artículo, para P(alivio monetario):
 
 | Modelo | Reclamaciones de entrenamiento | Brier | AUC | ECE |
 |---|---:|---:|---:|---:|
-| Pronostico constante | - | 0,141 | 0,500 | 0,011 |
-| Qwen3-30B zero-shot (paper) | - | 0,385 | 0,732 | 0,387 |
-| Profesor logistico (paper) | 37.520 | 0,123 | 0,773 | 0,030 |
+| Pronóstico constante | | 0,141 | 0,500 | 0,011 |
+| Qwen3-30B zero-shot (artículo) | | 0,385 | 0,732 | 0,387 |
+| Profesor logístico (artículo) | 37.520 | 0,123 | 0,773 | 0,030 |
 | Inkling-D, misma receta | 2.000 | 0,130 | 0,748 | 0,038 |
 | Inkling-D, misma receta, media de dos semillas | 8.000 | 0,123 | 0,774 | 0,014 |
-| **Inkling-D, este adaptador** | **32.000** | **0,117** | **0,809** | **0,017** |
-| Estudiante Qwen2.5-0.5B (paper) | 64.000 | 0,119 | 0,799 | 0,029 |
+| Inkling-D, este adaptador | 32.000 | 0,117 | 0,809 | 0,017 |
+| Estudiante Qwen2.5-0,5B (artículo) | 64.000 | 0,119 | 0,799 | 0,029 |
 
-Frente al estudiante Qwen2.5-0.5B, con intervalos bootstrap pareados al 95 % (2.000 remuestreos), la diferencia de Brier es -0,0024 [-0,0040, -0,0009] y la de AUC +0,010 [+0,003, +0,017]. No se aplico paso de calibracion adicional. Los checkpoints intermedios muestran que el adaptador supera al estudiante a partir de las 16.000 reclamaciones y que su intervalo al 95 % queda completamente por debajo de cero solo en el checkpoint final.
+Frente al estudiante de 0,5B, con intervalos bootstrap pareados al 95% (2.000 remuestreos), la diferencia de Brier es −0,0024 [−0,0040, −0,0009] y la de AUC +0,010 [+0,003, +0,017]. No se aplicó paso de calibración. Los checkpoints intermedios de la misma ejecución muestran que el Brier de Inkling-D supera al del estudiante hasta las 8.000 reclamaciones y queda por debajo a partir de las 16.000; su intervalo al 95% queda completamente por debajo de cero solo en el checkpoint final.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del tamano del modelo base Inkling-2-Mini, que no se publica en la informacion disponible.
-- GPU recomendadas: no disponible. El adaptador es un LoRA de rango 8, pero requiere cargar el modelo base completo.
-- Cabe en GPU de consumo: no disponible sin conocer el tamano del modelo base.
-- Opciones de despliegue: el adaptador se cargo y entreno en Tinker. La carga con `transformers` y `peft` no esta probada y puede requerir mapear el prefijo de claves (`language_model.layers.N.attn...` frente a `model.llm.layers.N.attn...`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Al ser un unico forward pass sin generacion, la latencia deberia ser baja, pero no se publican mediciones.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador es pequeño (288 tensores LoRA) y el requisito dominante es el del modelo base Inkling-2-Mini, cuyo tamaño no se detalla en la información disponible.
+- GPU recomendadas: no disponible. El autor menciona pruebas con offload a disco sobre CPU y una copia 4-bit en MLX, lo que sugiere que el modelo base puede ejecutarse en hardware de consumo con cuantización, pero no se especifican modelos de GPU.
+- ¿Cabe en GPU de consumo? No confirmado. La verificación con MLX 4-bit indica que es viable en equipos Apple con memoria unificada, pero no se aportan cifras de VRAM.
+- Opciones de despliegue: `transformers` 5.26.0 con `peft` 0.18.1 (probado); MLX en 4-bit para verificación; Tinker para el entrenamiento. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La inferencia es un único forward pass por reclamación, lo que la hace adecuada para lotes, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Brier | AUC | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Brier (P alivio monetario) | AUC | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Inkling-D CFPB (este adaptador) | LoRA r8 sobre Inkling-2-Mini | no disponible | 0,117 | 0,809 | Apache 2.0 | Hugging Face (PEFT) |
-| Qwen2.5-0.5B estudiante (paper) | 0,5B | no disponible | 0,119 | 0,799 | no disponible en esta ficha | paper |
-| Profesor logistico (paper) | no aplica | no aplica | 0,123 | 0,773 | no disponible | paper |
-| Qwen3-30B zero-shot (paper) | 30B | no disponible | 0,385 | 0,732 | no disponible | paper |
-
-La comparacion es de tarea, no de capacidad general. El adaptador no compite con modelos conversacionales: compite con clasificadores especializados y con estudiantes destilados en la misma tarea de decision.
+| Inkling-D CFPB (este adaptador) | LoRA r8 sobre Inkling-2-Mini (base no especificado) | no disponible | 0,117 | 0,809 | apache-2.0 | Hugging Face (deburky/Inkling-D-CFPB) |
+| Estudiante Qwen2.5-0,5B (artículo) | 0,5B | no disponible | 0,119 | 0,799 | no disponible en la información | artículo arXiv:2610.26797 |
+| Profesor logístico (artículo) | no aplicable (modelo lineal) | no disponible | 0,123 | 0,773 | no disponible en la información | artículo arXiv:2610.26797 |
+| Qwen3-30B zero-shot (artículo) | 30B | no disponible | 0,385 | 0,732 | no disponible en la información | artículo arXiv:2610.26797 |
 
 ## Limitaciones y advertencias
 
-- Una sola tarea y una sola semilla de entrenamiento con 32.000 reclamaciones. La ventaja sobre el estudiante Qwen2.5-0.5B solo es clara en el checkpoint final; no se ha ejecutado una segunda semilla.
-- Entrenado y evaluado solo con reclamaciones CFPB de tarjeta de credito en ingles. No se ha probado con otros productos, otras fuentes de reclamaciones ni anos posteriores.
-- Las probabilidades describen como cerraron las empresas reclamaciones pasadas; no son un juicio sobre si una reclamacion merece alivio.
-- Riesgo de alucinacion: bajo en el sentido generativo (no genera texto), pero las probabilidades pueden ser erroneas en casos atipicos o fuera de distribucion.
-- Sesgos conocidos: no documentados en la model card, pero el modelo aprende los patrones historicos de cierre de las empresas, que pueden reflejar sesgos del proceso real.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Inkling-2-Mini puede tener sus propias condiciones que no se detallan en la informacion disponible.
-- La carga con `transformers` y `peft` no esta probada; el prefijo de claves de Tinker puede requerir mapeo manual.
-- El prompt debe coincidir exactamente con el de entrenamiento, con `add_generation_prompt=True` y `reasoning_effort="none"`, y anadir `<|message_model|><|content_text|>` antes de leer los logits de A, B y C.
-- El adaptador no incluye el modelo base; es necesario descargar thinkingmachines/Inkling-2-Mini por separado.
+- Tarea única y una sola semilla de entrenamiento con 32.000 reclamaciones; la ventaja sobre el estudiante de 0,5B solo es clara en el checkpoint final y no se ha ejecutado una segunda semilla.
+- Entrenado y evaluado exclusivamente con reclamaciones CFPB de tarjeta de crédito en inglés; no se ha probado con otros productos, otras fuentes de reclamaciones ni años posteriores.
+- Las probabilidades describen cómo cerraron las empresas reclamaciones pasadas; no constituyen un juicio sobre si una reclamación merece alivio. Uso inadecuado como sistema de decisión automática sobre personas.
+- Riesgo de alucinación: no aplica en el sentido generativo (no genera texto), pero sí existe riesgo de sobreajuste a patrones históricos y de extrapolación indebida a distribuciones distintas.
+- Sesgos conocidos: no documentados explícitamente, pero al entrenarse con datos históricos de resoluciones empresariales puede heredar sesgos de esas decisiones pasadas.
+- Restricciones de licencia: apache-2.0, permisiva para uso comercial, pero conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini, no detallada en la información disponible.
+- Dependencia estricta del prompt exacto de entrenamiento; el autor advierte que el modelo debe ver la pregunta exactamente como en entrenamiento, con `add_generation_prompt=True`, `reasoning_effort="none"` y el sufijo `<|message_model|><|content_text|>`.
+- La carga con `PeftModel.from_pretrained` falla en `peft` 0.18.1 y 0.22.0 cuando se usa offload a disco en CPU; en ese caso hay que aplicar el adaptador con forward hooks. En GPU sin offload no se toma esa ruta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/deburky/Inkling-D-CFPB
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper de referencia: https://arxiv.org/abs/2610.26797
-- Tinker (plataforma de entrenamiento): no disponible en la informacion proporcionada
-- Repositorio o demo: no disponible en la informacion proporcionada
+- Artículo de referencia: https://arxiv.org/abs/2610.26797
+- Plataforma de entrenamiento: https://tinker.thinkingmachines.dev (referenciada como Tinker en la model card)

@@ -2,91 +2,100 @@
 
 ## Resumen
 
-El modelo `co-dino-5scale-swin-l-2x-coco` es un detector de objetos basado en la arquitectura Co-DINO, que combina el modelo DETR/DINO con el esquema de entrenamiento colaborativo de Co-DETR. Este checkpoint concreto utiliza un backbone Swin-Large, una pirámide de características de 5 escalas y un horario de entrenamiento de 24 épocas (2x) sobre el dataset COCO. Según los datos declarados por el autor del repositorio, alcanza un box AP de 59.8 en la partición de validación de COCO 2017.
+Co-DINO (Swin-L, 2x, COCO) es un detector de objetos basado en la familia DETR, concretamente en la arquitectura Co-DINO derivada del método Co-DETR ("DETRs with Collaborative Hybrid Assignments Training"), publicado en ICCV 2023 por Zhuofan Zong, Guanglu Song y Yu Liu (SenseTime X-Lab). El checkpoint que nos ocupa es un espejo no oficial alojado por el usuario dronefreak en Hugging Face, que replica los pesos originales distribuidos por los autores en Google Drive, acompañados de la configuración de entrenamiento y una model card propia. El modelo resuelve la tarea de detección de objetos en imágenes, devolviendo cajas delimitadoras y etiquetas de clase sobre las 80 categorías del dataset COCO.
 
-El modelo original fue desarrollado por Zhuofan Zong, Guanglu Song y Yu Liu, del laboratorio SenseTime X-Lab, y presentado en ICCV 2023. Este repositorio en Hugging Face es un espejo no oficial del checkpoint publicado originalmente en Google Drive. Su principal valor es proporcionar un acceso estable, versionado y con resumen de verificaciones a unos pesos que de otro modo serían difíciles de descargar de forma automatizada.
+Técnicamente se trata de un detector de dos etapas de entrenamiento pero de una sola etapa en inferencia: el backbone es un Swin Transformer Large, el cuello es un FPN de cinco escalas y la cabeza es un decodificador DINO (DETR with Improved deNoising anchOr boxes) con asignación húngara uno-a-uno. Durante el entrenamiento se emplean cabezas auxiliares con asignación uno-a-muchos (ATSS y una cabeza RoI estilo Faster R-CNN) que enriquecen las características del codificador; en inferencia solo se ejecuta la cabeza DETR, tal como indica `eval_module='detr'` en la configuración. El modelo cuenta con 235.969.427 parámetros en el fichero safetensors y reporta un box AP de 59.8 en COCO val2017 con un schedule de 24 épocas (2x).
 
-A nivel técnico, el modelo tiene 219.2 millones de parámetros en inferencia (según el badge de la model card), y no tiene ventana de contexto en el sentido de modelos de lenguaje, ya que se trata de un modelo puramente visual. Su salida son cajas delimitadoras con clases y puntuaciones para las 80 categorías de COCO.
+Su relevancia actual es doble: por un lado, Co-DINO sigue siendo uno de los detectores con mejor relación precisión/complejidad del ecosistema OpenMMLab, y este checkpoint concreto ofrece acceso reproducible vía Hub a unos pesos que de otro modo solo estaban disponibles en una carpeta compartida de Google Drive sin direccionamiento por fichero ni checksums. Por otro lado, sirve como referencia para pipelines de detección en producción que necesitan un AP alto en COCO con un stack maduro (MMDetection 2.x), aunque a costa de un entorno de dependencias antiguo y una licencia no determinada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Co-DINO (DETR con DINO encoders/decoders y entrenamiento colaborativo de Co-DETR) con backbone Swin-Large y 5 escalas |
-| Parámetros totales | 219.2M (según el badge de la model card, correspondientes a la inferencia) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de visión; no procesa texto) |
-| Tipos de cuantización | No disponible (solo checkpoint FP32/FP16 en PyTorch, sin cuantizaciones publicadas) |
-| Idiomas soportados | No aplica (tareas de visión; documentación en inglés) |
-| Licencia | Unknown / undetermined (estado de la licencia de los pesos no determinado) |
-| Formato de pesos | .pth (checkpoint de PyTorch compatible con MMDetection) |
+| Arquitectura | Co-DINO (DETR con asignación colaborativa híbrida); backbone Swin Transformer Large, FPN de 5 escalas, decodificador DINO con asignación húngara uno-a-uno |
+| Parametros totales | 235.969.427 (fichero safetensors); 219,2 M reportados por el autor como parámetros en inferencia |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales; el checkpoint se distribuye en precisión completa) |
+| Idiomas soportados | en (la model card declara inglés; las etiquetas de clase son las 80 categorías de COCO en inglés) |
+| Licencia | unknown (los pesos tienen licencia no determinada según la propia model card) |
+| Formato de pesos | safetensors en el Hub; el checkpoint operativo para MMDetection es `.pth` (PyTorch), junto con el fichero `.py` de configuración |
+| Framework | MMDetection 2.25.3, MMCV-full 1.5.0, PyTorch 1.11 |
+| Tarea | object-detection |
+| Dataset de entrenamiento | COCO (detection-datasets/coco), split de evaluación val2017 |
+| Schedule de entrenamiento | 2x (24 épocas) |
+| Resolución de entrada | no disponible en la información proporcionada |
+| Tamaño del repositorio | 3,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en el framework DETR, más concretamente en la variante DINO, que utiliza un decoder con queries de anclaje y de-noising. Co-DETR extiende este esquema añadiendo, durante el entrenamiento, cabezales auxiliares con asignación uno-a-muchos: un cabezal ATSS y un cabezal RoI estilo Faster R-CNN. Estos cabezales generan propuestas positivas que se inyectan de vuelta en el decoder de DETR como queries adicionales, junto al matching húngaro uno-a-uno propio de DETR. Esta colaboración entre asignaciones mejora la discriminatividad de las características del encoder y acelera la convergencia.
+Co-DETR no introduce una arquitectura nueva, sino un esquema de entrenamiento sobre DETR. La idea central es combinar la asignación uno-a-uno del decodificador DETR (mediante matching húngaro) con cabezas auxiliares que usan asignación uno-a-muchos: una cabeza ATSS y una cabeza RoI al estilo Faster R-CNN. Las propuestas positivas generadas por estas cabezas auxiliares se realimentan al decodificador como queries adicionales, lo que hace más discriminativas las características del codificador y acelera la convergencia, un problema clásico de los DETR. Las cabezas auxiliares se usan únicamente durante el entrenamiento; en este checkpoint, la configuración fija `eval_module='detr'`, de modo que en inferencia solo se ejecuta la cabeza de queries Co-DINO y las cabezas RPN/RoI quedan inactivas.
 
-El entrenamiento se realizó sobre el dataset COCO (con identificador `detection-datasets/coco`) durante 24 épocas (horario 2x). No se especifican técnicas de ajuste post-entrenamiento como RLHF o DPO, ya que no son aplicables a la detección de objetos. En inferencia, la configuración del checkpoint activa `eval_module='detr'`, por lo que solo se utilizan los módulos Co-DINO (encoder + decoder) y los cabezales auxiliares no participan.
+El backbone es un Swin Transformer Large, que aporta representaciones jerárquicas multiescala adecuadas para detección densa. Sobre él se construye un FPN de cinco escalas que alimenta al decodificador DINO. El entrenamiento se realizó sobre COCO con un schedule de 24 épocas (denominado 2x), y el resultado reportado es un box AP de 59.8 en COCO val2017. No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de entrenamiento, composición del dataset más allá de COCO, ni sobre el uso de técnicas de refinamiento posteriores al preentrenamiento supervisado. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Detección de objetos con cajas delimitadoras (bounding boxes) en imágenes y vídeos, sobre las 80 clases de COCO.
-- Alta precisión en el benchmark COCO 2017 val: box AP 59.8 (valor reportado, no verificado).
-- No requiere supresión de máximos no máximos (NMS) post-procesado, gracias al matching húngaro del decoder DETR.
-- Soporta imágenes de alta resolución mediante la pirámide de 5 escalas.
-- Al ser un modelo visual puro, no ofrece generación de texto, tool calling, soporte de agentes ni razonamiento multi-paso.
-- Puede ejecutarse por fotograma sobre vídeo o webcam mediante el script de inferencia incluido en el fork de Co-DETR.
+- Detección de objetos en imágenes con cajas delimitadoras y etiquetas de clase sobre las 80 categorías de COCO.
+- Backbone Swin-L con FPN de cinco escalas, lo que permite detectar objetos de tamaños muy diversos, desde pequeños hasta grandes.
+- Decodificador DINO con queries aprendidas, que evita la necesidad de anchors explícitos y de supresión de no-máximos (NMS) en la cabeza DETR.
+- Inferencia sobre imagen individual, carpeta de imágenes, vídeo y webcam, según el script `tools/inference.py` del fork mantenido.
+- Salida en JSON de detecciones (`--save-json`), lo que facilita la integración en pipelines automatizados.
+- Capacidades multilingües: no aplica; el modelo no procesa texto y sus etiquetas están en inglés.
+- Tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
+- Modo thinking, visión, audio: solo visión, en el sentido de procesamiento de imagen para detección; no hay generación de texto ni comprensión visual multimodal.
 
 ## Casos de uso
 
-- Vigilancia de vídeo: proceso de fotogramas de cámaras de tráfico o cámaras industriales para detectar personas, vehículos u objetos de interés. El modelo tiene una precisión alta y el fork de Co-DETR incluye una utilidad para inferencia en vídeo y webcam.
-- Conteo de inventario en almacenes: detección de paquetes o productos sobre estanterías para automatizar el recuento. La capacidad de detectar múltiples instancias con confianza hace que sea adecuado para este escenario.
-- Control de calidad en manufactura: re-entrenar el modelo en un dataset propio de defectos para detectar anomalías en líneas de producción. La integración con MMDetection facilita el ajuste fino en datasets personalizados.
-- Asistencia a la conducción (ADAS): el repositorio incluye un vídeo de demostración con grabaciones de dashcam, lo que muestra su aplicabilidad a la detección de otros vehículos y peatones en escenarios urbanos.
-- Percepción en robótica: uso del modelo como módulo de visión en robots móviles para localizar obstáculos u objetos manipulables. Su diseño DETR permite obtener un conjunto de detecciones sin NMS, lo que simplifica la integración en pipelines de control.
-- Etiquetado automático de datasets: generar cajas de anotación en imágenes domésticas o industriales para construir datasets de entrenamiento. Con un box AP de 59.8, reduce la carga de anotación manual.
-- Videovigilancia avanzada con seguimiento: las detecciones por fotograma pueden alimentar un tracker para seguir objetos a lo largo del tiempo, por ejemplo en escenarios de seguridad perimetral.
+- Detección de objetos en imágenes de vigilancia: el modelo puede procesar lotes de imágenes fijas y devolver cajas y clases con un AP alto en COCO, lo que resulta adecuado para tareas de conteo de personas, vehículos u objetos en escenas urbanas.
+- Análisis de vídeo en dashcam o tráfico: la model card incluye una demo con clips de dashcam, y el script de inferencia acepta vídeo; el modelo puede detectar vehículos, peatones y señales fotograma a fotograma para sistemas de asistencia a la conducción o análisis de flotas.
+- Anotación asistida de datasets: al ser un detector con 59.8 de box AP en COCO, puede generar preanotaciones de alta calidad que luego revisan anotadores humanos, reduciendo el coste de etiquetado en proyectos de visión artificial.
+- Automatización de inventario y logística: detección de productos, cajas o palés en imágenes de almacén, integrándose en pipelines que consumen las detecciones en JSON para actualizar sistemas de inventario.
+- Control de calidad industrial: detección de defectos o componentes en imágenes de línea de producción, usando el modelo como base y ajustándolo finamente sobre un dataset propio si se necesita una categoría específica.
+- Investigación en detección de objetos: el checkpoint sirve como baseline reproducible para comparar nuevas propuestas de asignación, aumentos de datos o arquitecturas de backbone, gracias a su integración con MMDetection 2.x y a la disponibilidad de la configuración exacta.
+- Moderación de contenido visual: detección de objetos o elementos no deseados en imágenes subidas por usuarios, con la salida JSON integrada en un servicio de revisión.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Nota |
-|---|---|---|
-| COCO 2017 val (val2017) - box AP | 59.8 | Valor declarado por el autor del modelo en el model-index, no verificado |
+Resultados declarados por el autor del modelo en la model card (no verificados de forma independiente, `verified: false`):
 
-La documentación de DeepWiki sobre Co-DINO menciona que las variantes de la familia Co-DINO alcanzan hasta 66.0 AP en COCO test-dev, pero ese valor corresponde a checkpoints distintos (usualmente ViT-L) y no a este modelo Swin-L de 5 escalas. No se dispone de resultados de benchmarks adicionales para este checkpoint concreto.
+| Benchmark | Metrica | Valor | Split |
+|---|---|---|---|
+| COCO 2017 | box AP | 59.8 | val2017 |
+
+No se han publicado en la información disponible otros resultados de benchmarks (por ejemplo, AP50, AP75, AP pequeño/mediano/grande, ni comparativas con otros detectores). No se inventan cifras adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los 219.2 millones de parámetros en FP32 ocupan alrededor de 0.88 GB. En la práctica, la inferencia con un lote pequeño y una imagen de resolución moderada requiere entre 2 y 4 GB de VRAM (estimación no medida, por activaciones y buffers).
-- GPU recomendadas: para un uso cómodo, una GPU con al menos 8 GB de VRAM (RTX 3070, RTX 2080 Ti, A10G). Para batch grandes o imágenes de alta resolución, se recomienda una A100 o H100.
-- Compatibilidad con GPU de consumo: sí, es viable en tarjetas de 8 GB o más. No se publican versiones cuantizadas en el repositorio.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI. Requiere el entorno de MMDetection 2.25.3, MMCV-full 1.5.0 y PyTorch 1.11, junto con el código de Co-DETR (fork de dronefreak/Co-DETR). No se proporciona soporte para ONNX en este repositorio.
-- Latencia y throughput: no disponible. El autor no publica mediciones de rendimiento.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 219,2 M parámetros en inferencia y backbone Swin-L, es razonable esperar un consumo moderado-alto en precisión completa, pero no se dispone de una medición oficial.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo (Swin-L con FPN de cinco escalas) se sitúa en la gama de GPUs de datacenter o consumer de gama alta, pero no se confirma con datos del autor.
+- ¿Cabe en GPU consumer?: no confirmado en la información disponible.
+- Opciones de despliegue: el modelo no es compatible con `transformers` ni con llama.cpp/Ollama (no es un modelo de lenguaje). Requiere el código del proyecto Co-DETR y el stack OpenMMLab 1.x: MMDetection 2.25.3, MMCV-full 1.5.0 y PyTorch 1.11. El fork mantenido `dronefreak/Co-DETR` incluye un script `tools/setup_codetr_env.sh` que construye el entorno conda `codetr`. No se documenta soporte para vLLM ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | AP COCO | Parámetros | Características |
-|---|---|---|---|
-| Co-DINO (Swin-L, 5-scale, 2x) | 59.8 (COCO val) | 219.2M (inferencia) | Entrenamiento colaborativo (ATSS + RoI) sobre DINO |
-| DINO (Swin-L, 5-scale, 12e) | no disponible | no disponible | Precursor sin el esquema Co-DETR |
-| Deformable DETR (Swin-L, 5-scale) | no disponible | no disponible | Modelo DETR anterior, sin de-noising ni asignaciones colaborativas |
-
-No se han encontrado resultados de benchmarks publicados para las alternativas en la información disponible. El modelo es comparable a las variantes de DINO con backbone Swin-L y a otros detectores DETR, pero la comparación directa requiere ejecutar ambos en el mismo protocolo de evaluación.
+No se dispone en la información proporcionada de resultados de benchmarks de modelos alternativos comparables, por lo que no se puede elaborar una tabla comparativa con datos verificables. Como referencia cualitativa, la familia Co-DETR incluye variantes con backbone ResNet-50 y con ViT-L, y los autores publicaron los checkpoints ViT-L en el Hub pero no los de ResNet-50 ni Swin; este espejo cubre precisamente la variante Swin-L. Para una comparación numérica con otros detectores (por ejemplo, DINO, Deformable DETR o Faster R-CNN con distintos backbones) sería necesario consultar el paper original y los resultados publicados por los autores, que no forman parte de la información disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia: los pesos están marcados como "unknown" en Hugging Face y "undetermined" en el README. El uso comercial no se puede garantizar sin confirmar el estado de la licencia con los autores originales.
-- Repositorio no oficial: este espejo no es mantenido por los autores del modelo. Podría ser retirado o perder el acceso en cualquier momento. La integridad de los pesos depende de la disponibilidad del creador del espejo.
-- Entorno técnico anticuado: el modelo requiere MMDetection 2.25.3, MMCV-full 1.5.0 y PyTorch 1.11, lo que puede entrar en conflicto con versiones modernas de PyTorch (2.x) y dificultar la integración en proyectos actuales.
-- No es compatible con la librería `transformers`, lo que impide usarlo con las APIs estándar de Hugging Face para inferencia y cuantización.
-- Limitado a las 80 clases de COCO: no reconoce clases fuera de ese conjunto sin re-entrenamiento. Puede fallar en dominios muy específicos (por ejemplo, defectos industriales, imágenes médicas).
-- Riesgo de falsos positivos en condiciones de oclusión, objetos pequeños o iluminación desfavorable, como es habitual en detectores de una sola etapa. En vídeo, las detecciones pueden ser inestables entre fotogramas.
-- El modelo es de 2023 y no incorpora avances posteriores como RT-DETR, los modelos de segmentación SAM o los embeddings DINOv2, que podrían ofrecer prestaciones adicionales.
+- Licencia no determinada: la model card indica explícitamente "Weights license: undetermined" y el campo `license: unknown`. No se garantiza el uso comercial sin consultar a los autores originales.
+- Es un espejo no oficial: el usuario dronefreak declara no tener contribución en la investigación ni en el entrenamiento, y se compromete a transferir o retirar el espejo a petición de los autores. La fuente de verdad es el repositorio oficial `Sense-X/Co-DETR`.
+- Entorno de dependencias antiguo: requiere MMDetection 2.25.3, MMCV-full 1.5.0 y PyTorch 1.11, lo que puede entrar en conflicto con stacks modernos y complica el despliegue en producción.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-paso ni generación de texto; cualquier expectativa en ese sentido es incorrecta.
+- Sesgos conocidos: no documentados en la información proporcionada; al entrenarse solo con COCO, hereda los sesgos de composición y anotación de ese dataset (clases sobrerrepresentadas, contextos urbanos occidentales, etc.).
+- Riesgo de alucinación: en detección de objetos se traduce en falsos positivos y cajas mal localizadas; no se documentan métricas de calibración ni umbrales recomendados.
+- Limitaciones de idioma: las etiquetas de clase están en inglés y el modelo no procesa texto; no hay soporte multilingüe.
+- Contexto: al ser un modelo de visión, no aplica la noción de ventana de contexto; la limitación relevante es la resolución de entrada, que no se documenta en la información disponible.
+- Resultados no verificados: el box AP de 59.8 está marcado como `verified: false` en la model card y corresponde a los autores originales, no a una evaluación independiente del espejo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/co-dino-5scale-swin-l-2x-coco
-- Paper de Co-DETR (ICCV 2023): https://arxiv.org/abs/2211.12860
-- Repositorio oficial de Co-DETR: https://github.com/Sense-X/Co-DETR
-- Fork mantenido con entorno de instalación: https://github.com/dronefreak/Co-DETR
-- Documentación de Co-DINO en DeepWiki: https://deepwiki.com/Sense-X/Co-DETR/3.2-co-dino-models
-- Config de este checkpoint: https://huggingface.co/dronefreak/co-dino-5scale-swin-l-2x-coco/resolve/main/co_dino_5scale_swin_large_2x_coco.py
+- Paper Co-DETR (ICCV 2023): https://arxiv.org/abs/2211.12860
+- Paper COCO (arXiv:1405.0312): https://arxiv.org/abs/1405.0312
+- Repositorio oficial Co-DETR: https://github.com/Sense-X/Co-DETR
+- Fork mantenido por el autor del espejo: https://github.com/dronefreak/Co-DETR
+- MMDetection 2.x: https://github.com/open-mmlab/mmdetection/tree/2.x
+- Página de la tarea de detección de objetos en Hugging Face: https://huggingface.co/tasks/object-detection
+- Dataset COCO en Hugging Face: https://huggingface.co/datasets/detection-datasets/coco

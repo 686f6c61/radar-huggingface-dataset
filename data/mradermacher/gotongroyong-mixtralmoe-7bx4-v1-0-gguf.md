@@ -2,48 +2,50 @@
 
 ## Resumen
 
-GotongRoyong-MixtralMoE-7Bx4-v1.0-GGUF es la version cuantizada en formato GGUF del modelo GotongRoyong-MixtralMoE-7Bx4-v1.0, desarrollado originalmente por azale-ai y convertido a GGUF por mradermacher. Se trata de una adaptacion del modelo Mixtral con arquitectura de mezcla de expertos (MoE), en la que se combinan cuatro expertos de aproximadamente 7B de parametros cada uno, siguiendo el patron de diseno de Mixtral 8x7B pero con una configuracion reducida de expertos.
+GotongRoyong-MixtralMoE-7Bx4-v1.0 es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por azale-ai, del cual mradermacher ha publicado una coleccion de cuantizaciones GGUF estaticas. El modelo base combina cuatro expertos de aproximadamente 7.000 millones de parametros cada uno, lo que da un total de 24.153.690.112 parametros segun los pesos en safetensors. El nombre "GotongRoyong" remite al concepto indonesio de trabajo cooperativo, lo que sugiere un enfoque en eficiencia computacional mediante la activacion selectiva de expertos.
 
-El modelo original forma parte de la familia GotongRoyong, una iniciativa de azale-ai orientada al desarrollo de modelos de lenguaje para lenguas del sudeste asiatico, especialmente el indonesio y otras lenguas regionales. La publicacion en GGUF facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles, al ofrecer un abanico amplio de niveles de cuantizacion.
+Esta ficha documenta especificamente el repositorio de cuantizaciones GGUF, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, sin necesidad de GPUs de datacenter. El repositorio ofrece once variantes de cuantizacion entre Q2_K (8,9 GB) y Q8_0 (25,8 GB), lo que cubre un rango amplio de presupuestos de VRAM y RAM.
 
-La relevancia de esta ficha radica en que el repositorio no incluye model card descriptiva, licencia declarada ni idiomas soportados, por lo que gran parte de las especificaciones tecnicas deben inferirse de la arquitectura Mixtral y del repositorio base. Se recomienda consultar el modelo original de azale-ai para obtener informacion completa.
+La relevancia actual del modelo radica en su relacion tamano-calidad: al ser un MoE con aproximadamente 24.000 millones de parametros totales pero con activacion dispersa, puede ofrecer un rendimiento cercano a modelos densos de mayor tamano con un coste de inferencia menor. La licencia y los idiomas soportados no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), basada en Mixtral |
-| Parametros totales | no disponible (arquitectura 7Bx4, aproximadamente 4 expertos de ~7B) |
+| Arquitectura | Mixture-of-Experts (MoE) basada en transformer, con 4 expertos (segun el nombre del modelo) |
+| Parametros totales | 24.153.690.112 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible (el modelo base se orienta a lenguas del sudeste asiatico, sin confirmar) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (segun la model card del repositorio GGUF) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (y safetensors en el repositorio original) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer con capas de mezcla de expertos (MoE), siguiendo el diseno de Mixtral. La nomenclatura 7Bx4 indica cuatro expertos de aproximadamente 7B de parametros, con un router que selecciona un subconjunto de expertos por token. No se dispone de informacion sobre el numero de parametros activos por token, el numero de capas, la dimension del modelo ni la longitud de contexto nativa, ya que la model card del repositorio GGUF no incluye estos datos.
+El modelo base es un Mixture-of-Experts con cuatro expertos, segun se deduce del sufijo "7Bx4" del nombre. Cada experto tiene aproximadamente 7.000 millones de parametros, y el total de 24.153.690.112 parametros indicado en los safetensors es coherente con esa estructura. La arquitectura subyacente es un transformer con capas de mezcla de expertos, aunque no se dispone de informacion detallada sobre el numero de capas, dimensiones ocultas, mecanismo de enrutamiento ni numero de expertos activos por token.
 
-Tampoco se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens procesados, la composicion linguistica del corpus ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El nombre GotongRoyong sugiere un enfoque colaborativo y comunitario, y la familia de azale-ai esta vinculada al desarrollo de modelos para indonesio y lenguas regionales, pero estos extremos no se confirman en la informacion disponible.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens procesados, la composicion de los datos ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El repositorio GGUF es una conversion estatica del modelo base azale-ai/GotongRoyong-MixtralMoE-7Bx4-v1.0 realizada por mradermacher, sin modificaciones en los pesos mas alla de la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada de la arquitectura Mixtral.
-- Razonamiento y respuesta a instrucciones, presumiblemente con ajuste tipo chat, aunque no confirmado.
-- Capacidad multilingue orientada, segun el autor original, a lenguas del sudeste asiatico (no confirmado en la informacion disponible).
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto en ingles: el modelo esta etiquetado con el idioma "en" en la model card, lo que sugiere un enfoque principal en ingles.
+- Razonamiento y generacion de codigo: capacidades esperables en un modelo de su categoria, aunque no se documentan explicitamente en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma; no se documentan otros idiomas.
+- Capacidades especiales (vision, audio, modo thinking): no disponible en la informacion proporcionada.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que el modelo puede desplegarse en infraestructuras de inferencia compatibles con la API de Hugging Face.
 
 ## Casos de uso
 
-- Despliegue en local con llama.cpp: al estar disponible en GGUF con cuantizaciones desde Q2_K hasta Q8_0, permite ejecutar el modelo en estaciones de trabajo sin GPU dedicada o con GPU de gama media, ajustando el nivel de cuantizacion a la memoria disponible.
-- Prototipado rapido de aplicaciones de chat: la version Q4_K_M ofrece un equilibrio razonable entre calidad y huella de memoria para entornos de desarrollo y pruebas.
-- Investigacion sobre modelos MoE en lenguas del sudeste asiatico: permite experimentar con la arquitectura Mixtral adaptada a indonesio y lenguas regionales en entornos academicos con recursos limitados.
-- Integracion en Ollama o LM Studio: el formato GGUF es compatible con estas herramientas, lo que facilita la evaluacion por parte de desarrolladores sin experiencia previa en despliegue de modelos.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye doce variantes, lo que permite medir el impacto de la cuantizacion en la calidad de salida para tareas concretas.
-- Fine-tuning posterior sobre el modelo base: partiendo del repositorio original en safetensors, se puede adaptar a dominios especificos y luego cuantizar a GGUF para su distribucion.
+- Inferencia local en hardware de consumo: las cuantizaciones Q4_K_M (14,7 GB) y Q4_K_S (13,8 GB) permiten ejecutar el modelo en GPUs con 16 GB de VRAM o en configuraciones CPU+GPU con RAM suficiente, lo que facilita prototipado y experimentacion sin costes de nube.
+- Generacion de texto en ingles en entornos con recursos limitados: la variante Q2_K (8,9 GB) puede ejecutarse en GPUs de 8-10 GB, adecuada para tareas de generacion de texto donde la calidad extrema no es critica.
+- Despliegue en servidores sin GPU dedicada: las cuantizaciones GGUF funcionan con llama.cpp en CPU, lo que permite servir el modelo en maquinas con 32-64 GB de RAM para cargas de trabajo de baja concurrencia.
+- Experimentacion con arquitecturas MoE: investigadores pueden estudiar el comportamiento de un MoE de 24.000 millones de parametros en entornos controlados sin necesidad de infraestructura de datacenter.
+- Fine-tuning ligero sobre cuantizaciones: aunque las cuantizaciones GGUF no son ideales para entrenamiento, el modelo base en safetensors permite ajuste fino con LoRA en GPUs de 24-48 GB.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece once variantes que permiten medir el impacto de la cuantizacion en calidad (perplejidad) y velocidad, util para seleccionar el equilibrio adecuado en produccion.
+- Integracion en pipelines de generacion de texto con llama.cpp: la compatibilidad con la libreria transformers y el formato GGUF facilita su uso en herramientas como Ollama, LM Studio o servidores compatibles con la API de OpenAI.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Para una arquitectura 7Bx4 (aproximadamente 28B parametros totales), las cuantizaciones Q4_K_M requeririan del orden de 16-18 GB de memoria, Q8_0 en torno a 28-30 GB y Q2_K alrededor de 10-12 GB. Estas cifras son estimaciones basadas en el tamano nominal y no en mediciones del repositorio.
-- GPU recomendadas: para Q8_0 o x-f16, GPU con 24 GB o mas (RTX 3090, RTX 4090, A100). Para Q4_K_M, GPU de 16-24 GB o configuracion con offloading parcial a CPU.
-- Cabe en GPU de consumo: si, en configuraciones con cuantizacion agresiva (Q2_K, Q3_K_S) y offloading parcial en GPU de 8-12 GB, aunque con perdida de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este tipo de modelos sin conversion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion (tamano del archivo GGUF mas overhead de contexto):
+  - Q2_K: 8,9 GB (adecuado para GPUs de 10-12 GB)
+  - Q3_K_S: 10,5 GB; Q3_K_M: 11,7 GB; Q3_K_L: 12,6 GB
+  - IQ4_XS: 13,1 GB; Q4_K_S: 13,8 GB; Q4_K_M: 14,7 GB
+  - Q5_K_S: 16,7 GB; Q5_K_M: 17,2 GB
+  - Q6_K: 19,9 GB
+  - Q8_0: 25,8 GB
+- GPUs recomendadas: RTX 4090 (24 GB) para Q6_K o Q8_0 con contexto moderado; RTX 4080/4070 Ti Super (16 GB) para Q4_K_M; RTX 4060 Ti (16 GB) para Q4_K_S; GPUs de 10-12 GB para Q2_K y Q3_K_S.
+- Cabe en GPU de consumo: si, en la mayoria de variantes. Q4_K_M y Q4_K_S son las recomendadas por el autor para velocidad y calidad.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (gracias a la etiqueta endpoints_compatible), y la libreria transformers para el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dependen en gran medida del hardware, la cuantizacion y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| GotongRoyong-MixtralMoE-7Bx4-v1.0 | ~28B (7Bx4 MoE) | no disponible | no disponible | GGUF, safetensors |
-| Mixtral 8x7B (Mistral AI) | ~47B (8x7B MoE) | 32k | Apache 2.0 | safetensors, GGUF |
-| Mixtral 8x22B (Mistral AI) | ~141B (8x22B MoE) | 64k | Apache 2.0 | safetensors, GGUF |
-| Qwen1.5-MoE-A2.7B | ~14B (MoE) | 32k | Apache 2.0 | safetensors, GGUF |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| GotongRoyong-MixtralMoE-7Bx4-v1.0 (GGUF) | 24,15 B | no disponible | no disponible | no disponible | GGUF |
+| Mixtral 8x7B (referencia) | 46,7 B | 12,9 B | 32k | Apache 2.0 | safetensors, GGUF |
+| Qwen1.5-MoE-A2.7B (referencia) | 14,3 B | 2,7 B | 32k | Apache 2.0 | safetensors, GGUF |
 
-La comparativa se limita a la arquitectura y disponibilidad, ya que no hay datos de rendimiento publicados para el modelo de azale-ai. La licencia del modelo original no esta declarada, lo que supone una diferencia critica frente a las alternativas con licencia Apache 2.0.
+La comparativa con Mixtral 8x7B y Qwen1.5-MoE-A2.7B se incluye como referencia de categoria (MoE de tamano medio), pero no se dispone de datos de rendimiento del modelo GotongRoyong que permitan una comparacion cuantitativa. El modelo de azale-ai se situa en un punto intermedio de parametros totales entre ambos, con un numero de expertos menor (4 frente a 8 en Mixtral) y sin datos publicos de parametros activos.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: el repositorio GGUF no documenta el modelo, su entrenamiento ni sus capacidades, lo que dificulta su evaluacion rigurosa.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar el repositorio original de azale-ai antes de cualquier despliegue en produccion.
-- Idiomas no confirmados: aunque el nombre sugiere orientacion a lenguas del sudeste asiatico, no hay confirmacion oficial en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de alineacion no se puede estimar su magnitud.
-- Sesgos: no documentados. La ausencia de informacion sobre el corpus de entrenamiento impide evaluar sesgos linguisticos o culturales.
-- Contexto desconocido: se desconoce la ventana de contexto nativa, lo que limita el diseno de aplicaciones que dependan de contexto largo.
-- Cuantizaciones agresivas: las variantes Q2_K y Q3_K_S pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso en produccion.
-- Fecha de creacion futura: el repositorio figura creado en diciembre de 2026, lo que puede indicar un error de metadatos o una publicacion programada; conviene verificar la disponibilidad real de los archivos.
+- Idiomas: la model card solo declara ingles ("en"), por lo que el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base azale-ai/GotongRoyong-MixtralMoE-7Bx4-v1.0 antes de cualquier despliegue en produccion.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar informacion falsa o inventada, especialmente en tareas de conocimiento factual.
+- Sesgos: no se documentan los datos de entrenamiento ni los sesgos conocidos; se recomienda evaluacion especifica antes de uso en produccion.
+- Parametros activos desconocidos: al no conocerse el numero de expertos activos por token, no se puede estimar con precision el coste computacional real por inferencia.
+- Contexto desconocido: la longitud maxima de contexto no esta documentada, lo que limita la planificacion de cargas con ventanas largas.
+- Cuantizaciones de baja calidad: las variantes Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad; para produccion se recomienda Q4_K_M o superior.
+- Repositorio de cuantizacion, no modelo original: esta ficha documenta el repositorio GGUF de mradermacher; para informacion completa sobre entrenamiento y capacidades debe consultarse el modelo base de azale-ai.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/GotongRoyong-MixtralMoE-7Bx4-v1.0-GGUF
-- Modelo original: https://huggingface.co/azale-ai/GotongRoyong-MixtralMoE-7Bx4-v1.0
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/azale-ai/GotongRoyong-MixtralMoE-7Bx4-v1.0
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/GotongRoyong-MixtralMoE-7Bx4-v1.0-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#GotongRoyong-MixtralMoE-7Bx4-v1.0-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests

@@ -2,80 +2,99 @@
 
 ## Resumen
 
-El modelo `kojikojiprg/ai-theories-small-gpt-en` es un pequeño modelo de lenguaje tipo GPT, desarrollado por el autor `kojikojiprg` como parte del proyecto educativo `ai-theories`. Se trata de una implementación desde cero (scratch) en PyTorch de un Transformer decoder-only, preentrenado sobre un subconjunto del corpus de Wikipedia en inglés. Su objetivo principal es servir como material didáctico para comprender los fundamentos del preentrenamiento de modelos GPT, la estabilización del entrenamiento y las estrategias de decodificación.
+ai-theories-small-gpt-en es un modelo de lenguaje de tipo GPT decoder-only implementado desde cero en PyTorch, desarrollado por el autor kojikojiprg como parte del proyecto educativo ai-theories. Se trata de un modelo de investigación y aprendizaje, no de un producto orientado a producción: el propio autor indica que no se ofrece garantía de calidad y que no está pensado para uso comercial ni operativo.
 
-El modelo fue entrenado durante 2181 pasos con un tamaño de lote de 32 y una longitud de secuencia de 256 tokens, lo que lo convierte en una unidad extremadamente pequeña y limitada. Utiliza un tokenizador byte-level BPE con un vocabulario de 8192 tokens. El autor declara explícitamente que es un modelo para fines de investigación y educación, sin garantía de calidad, y que no está pensado para uso comercial ni de producción. Su relevancia radica en su valor pedagógico, no en su rendimiento práctico.
+El modelo se ha preentrenado sobre una porción del corpus de Wikipedia en inglés durante 2181 pasos, con un tamaño de lote de 32 y una longitud de secuencia de 256 tokens. El repositorio ocupa aproximadamente 0,1 GB y contiene los pesos en formato PyTorch (`model_state.pt`), junto con un `config.json`. El tokenizador no está incluido y debe obtenerse por separado del repositorio kojikojiprg/ai-theories-tokenizer-en.
+
+Su relevancia es fundamentalmente didáctica: sirve como referencia reproducible para estudiar el ciclo completo de preentrenamiento de un transformer (estabilización del entrenamiento, estrategias de decodificación y evaluación mediante bits-per-byte) sin depender de infraestructura a gran escala. No compite con modelos de propósito general y sus capacidades prácticas son muy limitadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo GPT) |
-| Parametros totales | no disponible (config.json no proporcionado en la ficha) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer decoder-only estilo GPT, implementado desde cero en PyTorch |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 256 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (probablemente PyTorch, pero no especificado) |
+| Formato de pesos | PyTorch (`model_state.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura estándar de un Transformer decoder-only, implementada completamente desde cero en PyTorch. No se especifican detalles como el número de capas, dimensiones ocultas o cabezas de atención, ya que la configuración reside en un archivo `config.json` que no se ha incluido en la información proporcionada. El entrenamiento se realizó sobre una parte del corpus de Wikipedia en inglés, con un total de 2181 pasos, un tamaño de lote de 32 y una longitud de secuencia de 256. No se menciona el uso de técnicas de alineación como RLHF o DPO. El tokenizador es un byte-level BPE con un vocabulario de 8192 tokens, almacenado en `tokenizer.json`.
+La arquitectura es un transformer decoder-only de estilo GPT, escrito desde cero en PyTorch como parte del proyecto ai-theories. El tokenizador asociado es un BPE a nivel de byte con un vocabulario de 8192 entradas, que no se distribuye en este repositorio y debe tomarse del repositorio kojikojiprg/ai-theories-tokenizer-en. El número exacto de capas, dimensiones ocultas y cabezas de atención no se detalla en la información disponible; habría que consultar el `config.json` del repositorio.
+
+El preentrenamiento se realizó sobre una parte del corpus de Wikipedia en inglés (kojikojiprg/ai-theories-corpus-en-pretraining) durante 2181 pasos, con tamaño de lote de 32 y longitud de secuencia de 256. No se menciona el uso de RLHF, DPO ni ajuste supervisado posterior. El autor documenta el proceso en cuadernos específicos sobre preentrenamiento de un GPT pequeño, estabilización del entrenamiento y estrategias de decodificación. La evaluación se realiza mediante bits-per-byte sobre el 5 % final del corpus (ventanas no solapadas de 256 tokens), con un valor de 1,6681 para los pesos publicados.
 
 ## Capacidades
 
-- Generación de texto básica en inglés, limitada a secuencias de hasta 256 tokens.
-- Capacidad de aprendizaje y demostración de conceptos de preentrenamiento, estabilización del entrenamiento y estrategias de decodificación (según los notebooks asociados).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni capacidades de agente.
-- No es multilingüe; únicamente procesa texto en inglés.
-- No dispone de capacidades de visión, audio ni modo de pensamiento (thinking mode).
+- Generación de texto en inglés a nivel de continuación de secuencia, limitada por el tamaño reducido del modelo y el escaso entrenamiento.
+- Modelado de lenguaje autoregresivo básico; útil para experimentos de decodificación (greedy, beam search, sampling) documentados en el cuaderno 008.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no disponibles: solo inglés.
+- No se documentan modos especiales como thinking mode, visión o audio.
+- Uso previsto: investigación y educación, no producción.
 
 ## Casos de uso
 
-- Educación en arquitecturas de transformers: permite a estudiantes e investigadores analizar una implementación limpia de un GPT desde cero, ideal para seguir el código paso a paso en los notebooks del proyecto.
-- Experimentación con preentrenamiento: sirve para probar variaciones en el entrenamiento (como cambios en el learning rate o la composición del dataset) sin necesidad de grandes recursos computacionales.
-- Estudio de estrategias de decodificación: los notebooks asociados (008_decoding_strategies) permiten experimentar con diferentes métodos de muestreo y búsqueda.
-- Investigación sobre estabilización del entrenamiento: el notebook 007 se centra en técnicas para evitar divergencias, útil para quienes estudian dinámicas de optimización.
-- Prototipado rápido de pipelines de NLP: al ser un modelo pequeño, se puede integrar en un pipeline de prueba para validar infraestructura de tokenización o generación antes de escalar a modelos mayores.
-- Benchmarking de entornos de ejecución: útil para medir el rendimiento de CPUs o GPUs modestas en tareas de inferencia de transformers, aunque no se proporcionan métricas oficiales.
+- Docencia de arquitecturas transformer: el modelo y sus cuadernos permiten recorrer paso a paso la implementación de un GPT decoder-only en PyTorch, desde la definición de capas hasta el bucle de entrenamiento.
+- Reproducción de experimentos de preentrenamiento: sirve como base para estudiar el efecto del número de pasos, el tamaño de lote y la longitud de secuencia sobre la pérdida, replicando la configuración de 2181 pasos, lote 32 y secuencia 256.
+- Estudio de estabilización del entrenamiento: el cuaderno 007 documenta técnicas de estabilización que pueden probarse sobre este mismo modelo y corpus para comparar curvas de pérdida.
+- Experimentos de estrategias de decodificación: con los pesos publicados se pueden comparar greedy search, muestreo con temperatura y otras variantes sobre un modelo pequeño, midiendo su impacto en la calidad del texto generado.
+- Evaluación con bits-per-byte: el valor de referencia de 1,6681 sobre el 5 % final del corpus permite validar implementaciones propias del cálculo de bpb y detectar errores en pipelines de evaluación.
+- Prácticas de tokenización BPE a nivel de byte: al requerir un tokenizador externo con vocabulario de 8192, el modelo es útil para ejercicios sobre construcción, serialización y uso de tokenizadores en flujos de NLP.
+- Prototipado de infraestructura de inferencia en entornos con recursos mínimos: al ocupar el repositorio unos 0,1 GB, puede cargarse en máquinas modestas para probar scripts de carga de pesos y generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se proporcionan métricas como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de evaluación es la métrica de lenguaje:
+
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Bits-per-byte | 1,6681 | Wikipedia en inglés, 5 % final del corpus, ventanas no solapadas de 256 tokens |
+
+El autor aclara que el valor 1,6707 impreso por el cuaderno 008 corresponde a la evaluación intermedia en el paso 2000, no a los pesos publicados, ya que el bucle de entrenamiento evalúa cada 200 pasos y 2181 no es múltiplo de 200.
 
 ## Requisitos de hardware
 
-- Al ser un modelo extremadamente pequeño (vocabulario de 8192, contexto de 256), es ejecutable en CPU sin problemas.
-- VRAM estimada: no disponible, pero se estima que cabe en cualquier GPU con al menos 1-2 GB de VRAM, o incluso en memoria RAM convencional.
-- GPU recomendadas: cualquier GPU de gama baja (por ejemplo, NVIDIA GTX 1650 o superior) es suficiente. No requiere A100 ni H100.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. Al ser un proyecto de investigación en PyTorch, el despliegue se realizaría mediante scripts personalizados o los notebooks del repositorio.
-- Latencia y throughput: no disponible, pero se espera una latencia mínima dada su reducida escala.
+- VRAM estimada: no disponible con precisión al no conocerse el número de parámetros; el repositorio completo ocupa aproximadamente 0,1 GB, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; también es viable en CPU.
+- Cabe en GPU de consumo: sí, con gran margen (por ejemplo, GTX 1650, RTX 3060 o superiores).
+- Opciones de despliegue: carga directa de `model_state.pt` en PyTorch; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y el formato de pesos no es GGUF.
+- Latencia y throughput: no disponibles; al tratarse de un modelo pequeño y con contexto de 256 tokens, se espera una latencia baja en hardware moderno, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos. A modo de referencia, modelos con un propósito educativo similar son `nanoGPT` (de Andrej Karpathy) y `GPT-2 small` (124M parámetros). Sin embargo, este modelo es significativamente más pequeño y está orientado exclusivamente al proyecto `ai-theories`, por lo que no se puede establecer una comparación cuantitativa sin datos de benchmarks.
+No se dispone de datos suficientes para una comparativa rigurosa: no se conocen el número de parámetros ni resultados de benchmarks estándar. Como referencia cualitativa de la categoría de modelos GPT pequeños con fines educativos:
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| ai-theories-small-gpt-en | no disponible | 256 | MIT | Educativo, scratch |
-| nanoGPT | ~10M-100M | variable | MIT | Educativo, scratch |
-| GPT-2 small | 124M | 1024 | MIT | Generalista |
+| Modelo | Parametros | Contexto | Evaluacion publicada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ai-theories-small-gpt-en | no disponible | 256 | bpb 1,6681 en Wikipedia en inglés | MIT | Hugging Face (0,1 GB) |
+| Alternativas educativas tipo nanoGPT | no disponible en esta ficha | variable | no disponible | según implementación | repositorios públicos |
+| GPT-2 small (referencia de tamaño similar) | 124 M | 1024 | no comparable directamente | MIT | Hugging Face |
+
+La comparación con GPT-2 small se ofrece solo como referencia de escala; no se han encontrado evaluaciones comunes que permitan contrastar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente educativo: el autor declara que no se realiza garantía de calidad y que no está pensado para uso comercial ni de producción.
-- Contexto muy limitado: solo 256 tokens, lo que impide tareas que requieran dependencias de largo alcance.
-- Solo inglés: no soporta otros idiomas.
-- Riesgo de alucinación y sesgos: al estar entrenado sobre un subconjunto de Wikipedia, puede reflejar sesgos presentes en esa fuente y generar texto incoherente o falso.
-- Repositorio con 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que sugiere que el repositorio de Hugging Face podría estar vacío o en una fase muy temprana de desarrollo.
-- Fecha de creación y actualización: 2026-08-20, una fecha futura que podría indicar un error en los metadatos o un proyecto planificado.
+- Modelo de investigación y educación: el autor declara explícitamente que no se garantiza la calidad y que no está pensado para uso comercial ni operativo.
+- Entrenamiento muy limitado: 2181 pasos con lote 32 y secuencia 256 sobre una parte de Wikipedia en inglés; la calidad del texto generado será baja y propensa a incoherencias.
+- Riesgo elevado de alucinación y de generación de contenido sin sentido, dado el escaso preentrenamiento y el reducido tamaño del modelo.
+- Contexto muy corto (256 tokens), lo que impide tareas que requieran memoria conversacional o documentos largos.
+- Solo inglés; no hay soporte multilingüe documentado.
+- El tokenizador no está incluido en el repositorio; es imprescindible usar el repositorio externo indicado, y una discrepancia de vocabulario invalidaría los pesos.
+- Sesgos: al entrenarse sobre Wikipedia en inglés, puede reflejar los sesgos de esa fuente; no se documentan análisis de sesgo.
+- Licencia MIT: permite uso comercial según los términos de la licencia, pero el autor desaconseja su uso en producción por falta de garantías de calidad.
+- No se documentan mecanismos de seguridad, filtrado ni alineación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kojikojiprg/ai-theories-small-gpt-en
-- Repositorio GitHub del proyecto: https://github.com/kojikojiprg/ai-theories
-- Notebook de preentrenamiento: https://github.com/kojikojiprg/ai-theories/blob/main/theories/02_pretraining/006_pretraining_small_gpt.ipynb
-- Notebook de estabilización del entrenamiento: https://github.com/kojikojiprg/ai-theories/blob/main/theories/02_pretraining/007_training_stabilization.ipynb
-- Notebook de estrategias de decodificación: https://github.com/kojikojiprg/ai-theories/blob/main/theories/02_pretraining/008_decoding_strategies.ipynb
+- Modelo en Hugging Face: https://huggingface.co/kojikojiprg/ai-theories-small-gpt-en
+- Tokenizador: https://huggingface.co/kojikojiprg/ai-theories-tokenizer-en
+- Corpus de preentrenamiento: https://huggingface.co/datasets/kojikojiprg/ai-theories-corpus-en-pretraining
+- Repositorio del proyecto: https://github.com/kojikojiprg/ai-theories
+- Cuaderno 006, preentrenamiento de un GPT pequeño: https://github.com/kojikojiprg/ai-theories/blob/main/theories/02_pretraining/006_pretraining_small_gpt.ipynb
+- Cuaderno 007, estabilización del entrenamiento: https://github.com/kojikojiprg/ai-theories/blob/main/theories/02_pretraining/007_training_stabilization.ipynb
+- Cuaderno 008, estrategias de decodificación: https://github.com/kojikojiprg/ai-theories/blob/main/theories/02_pretraining/008_decoding_strategies.ipynb

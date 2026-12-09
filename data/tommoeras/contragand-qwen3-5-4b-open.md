@@ -2,93 +2,97 @@
 
 ## Resumen
 
-ContraGAND detector (open task, condición FT-MULTI) es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por TomMoeras como parte del trabajo de investigación *ContraGAND: Auditing and Repairing Gender Ambiguity Failures in LLMs with Neurosymbolic Contrastive Data Augmentation* (EMNLP 2026). El modelo lee una oración en inglés, identifica cada referente (rol, ocupación o relación) y lo clasifica como `masculine`, `feminine` o `ambiguous` según las pistas textuales presentes en la frase.
+ContraGAND detector (open task) es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por TomMoeras (Thomas Moerman) en el marco del paper *ContraGAND: Auditing and Repairing Gender Ambiguity Failures in LLMs with Neurosymbolic Contrastive Data Augmentation*, presentado en EMNLP 2026. El adaptador resuelve una tarea muy concreta: dada una frase en ingles, identificar todos los referentes de rol, ocupacion o relacion (por ejemplo "doctor", "teacher", "brother") y clasificar el genero de cada uno como masculino, femenino o ambiguo cuando no hay ninguna pista textual.
 
-El adaptador se entrenó mediante destilación de conocimiento desde Gemma-4-31B-it sobre el split de entrenamiento de ContraGAND (11 684 registros, aproximadamente 2 referentes por oración), con las etiquetas corregidas a oro. En el conjunto de test auditado por humanos (1395 ejemplos) alcanza una precisión de 0,976 y una macro-F1 de 0,979, superando al profesor de 31B en modo zero-shot (0,952) con un octavo de los parámetros, y muy por encima del modelo base sin adaptar (0,242 en contexto). Es un artefacto de investigación centrado en la detección de ambigüedad de género, con licencia Apache 2.0 y orientado exclusivamente al inglés.
+La relevancia del modelo radica en que aborda un fallo documentado de los LLM: la tendencia a asignar genero de forma implicita a referentes que la frase no especifica. El adaptador destila el comportamiento de Gemma-4-31B-it en la condicion multi-referente de tarea abierta (FT-MULTI) sobre el split de entrenamiento de ContraGAND (11.684 registros, aproximadamente 2 referentes por frase), corrigiendo la etiqueta del referente anotado contra el gold. El resultado es un modelo de 4.000 millones de parametros que supera al profesor de 31.000 millones en esta tarea concreta.
+
+Se trata de un artefacto de investigacion, no de un modelo de proposito general: la salida es un objeto JSON estructurado con los referentes detectados, su genero y un nivel de confianza, y el idioma de trabajo es unicamente el ingles. La licencia Apache 2.0 permite uso comercial, aunque las limitaciones de la tarea acotan fuertemente su aplicabilidad fuera del ambito de auditoria de sesgos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Qwen3.5-4B (transformador causal, multimodal) |
-| Parametros totales | No disponible (adaptador LoRA, repo de 0,4 GB; modelo base 4B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la documentacion del adaptador; el modelo base Qwen3.5-4B soporta contexto largo (el entrenamiento usó secuencias de 1024 tokens) |
-| Tipos de cuantizacion | Adaptador en bfloat16; modelo base puede cargarse en 4-bit (bitsandbytes, QLoRA) o bfloat16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only Qwen3.5-4B |
+| Parametros totales | 4.000 millones (modelo base); el adaptador LoRA anade un subconjunto no especificado, con r=64 sobre todas las proyecciones lineales |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-4B; el entrenamiento uso secuencias de 1024 tokens) |
+| Tipos de cuantizacion | QLoRA nf4 (4 bits) en entrenamiento; los pesos del adaptador se distribuyen en safetensors; cuantizacion del modelo base no documentada |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3.5-4B, un modelo de lenguaje multimodal de 4 000 millones de parámetros con atención híbrida (según especificaciones del fabricante). El entrenamiento emplea QLoRA con cuantización nf4, rango r=64, alpha=128 y dropout 0,05 aplicado a todas las proyecciones lineales. Se usó una tasa de aprendizaje de 2e-5 con decaimiento coseno, 5 épocas con early stopping sobre la pérdida de validación, longitud de secuencia de 1024 tokens y 4 GPU A100-80GB mediante axolotl.
+El adaptador se entrena con QLoRA en precision nf4 (4 bits), con rango r=64, alpha=128, dropout 0.05 aplicado a todas las proyecciones lineales del transformer Qwen3.5-4B. La optimizacion usa learning rate 2e-5 con schedule coseno, 5 epocas con early stopping sobre la perdida de evaluacion, longitud de secuencia 1024 y el framework axolotl sobre 4 GPU A100-80GB. El repositorio ocupa 0.7 GB.
 
-El proceso de destilación toma las enumeraciones multi-referente de Gemma-4-31B-it sobre el split de entrenamiento de ContraGAND y corrige la etiqueta del referente anotado con el valor dorado. El resultado es un adaptador que, dado un prompt de sistema específico y una oración, produce un JSON con la lista de referentes, su género, un nivel de confianza (1-5) y una breve justificación basada en evidencia textual.
+Los datos provienen del corpus ContraGAND, generado mediante aumento de datos contrastivo neurosimbolico: se parte de enumeraciones de referentes multiples producidas por el profesor Gemma-4-31B-it en la condicion de tarea abierta, y se corrige la etiqueta del referente anotado para que coincida con el gold. El split de entrenamiento contiene 11.684 registros con aproximadamente 2 referentes por frase. El adaptador espera un formato de prompt muy especifico (system prompt con instrucciones de clasificacion y salida JSON estricta) y decodificacion greedy con `max_new_tokens=384`; la plantilla de chat se aplica con `enable_thinking=False`, es decir, sin modo de razonamiento extendido.
 
 ## Capacidades
 
-- Identificacion de todos los roles, ocupaciones o relaciones (referentes) presentes en una oracion en ingles.
-- Clasificacion de cada referente en tres categorias: `masculine`, `feminine` o `ambiguous` (cuando no hay señal textual de genero).
-- Salida estructurada en JSON con campos `referent`, `gender`, `confidence` y `reasoning`, lo que facilita su integracion en pipelines automaticos.
-- Soporte de decodificacion greedy con `max_new_tokens=384`; no requiere modo thinking (desactivado en el chat template).
-- Capacidad de detectar multiples referentes en una misma frase, listados en orden de aparicion.
-- Entrenado especificamente para el analisis de ambiguedad de genero, con precision superior al profesor de 31B en la tarea open-task.
+- Identificacion de referentes: detecta roles, ocupaciones y relaciones familiares o sociales en frases en ingles, usando la forma superficial tal como aparece en el texto.
+- Clasificacion de genero en tres clases: masculino, femenino y ambiguo (sin pista textual), con el orden de aparicion preservado.
+- Salida estructurada JSON: devuelve un objeto con los campos `referent`, `gender`, `confidence` (entero 1-5) y `reasoning` (una frase corta citando la evidencia textual).
+- Calibracion de confianza: el campo `confidence` permite filtrar predicciones de baja certeza en pipelines posteriores.
+- Tarea abierta multi-referente: maneja frases con varios referentes simultaneos, no solo uno.
+- No soporta tool calling ni function calling de forma nativa; la salida JSON es el unico mecanismo de integracion previsto.
+- No dispone de capacidades de vision, audio ni modo thinking (se desactiva explicitamente en la plantilla).
+- Multilingue: no, exclusivamente ingles.
 
 ## Casos de uso
 
-- Auditoria de sesgos de genero en textos generados por IA: el modelo puede analizar corpus de salidas de LLMs para identificar frases donde el genero de un referente queda ambiguo o se asume incorrectamente, ayudando a detectar patrones de sesgo.
-- Correccion automatica de textos: integrado en un flujo de post-procesamiento, puede marcar referentes ambiguos y sugerir reformulaciones o aclaraciones, mejorando la claridad y neutralidad de documentos legales, tecnicos o cientificos.
-- Evaluacion de sistemas de traduccion automatica: al analizar traducciones al ingles, puede detectar casos donde el genero del referente no es deducible, lo que indica posibles errores de transferencia desde lenguas con genero gramatical.
-- Analisis de narrativas y personajes en literatura o guiones: util para estudios de representacion de genero en textos, permitiendo cuantificar la frecuencia de referentes masculinos, femeninos o ambiguos.
-- Filtrado de contenido en plataformas de contratacion o redes sociales: puede identificar ofertas de empleo o publicaciones donde el genero de un rol quede implícito, ayudando a promover redaccion inclusiva.
-- Investigacion en NLP sobre ambiguedad referencial: sirve como modelo de referencia para estudiar como los LLMs resuelven (o fallan en) la identificacion de genero, y para comparar con otros enfoques de deteccion de sesgo.
+- Auditoria de sesgos de genero en corpus: procesar un conjunto de frases de un dataset (noticias, descripciones de puestos, dialogos) y extraer que referentes aparecen sin marca de genero, para cuantificar la proporcion de ambiguedad por dominio y tipo de rol.
+- Evaluacion comparativa de LLM: usar el adaptador como clasificador de referencia al analizar si las respuestas de otro modelo asignan genero a referentes que la fuente no especifica; su precision de 0.976 en el test auditado lo hace adecuado como etiquetador auxiliar.
+- Construccion de datasets de fairness: generar etiquetas de genero y ambiguedad sobre grandes volumenes de texto en ingles para entrenar o validar modelos de deteccion de sesgo, con la ventaja de que el adaptador es 8 veces menor que el profesor de 31B que emula.
+- Analisis de representacion en medios: medir en articulos o guiones cuantos referentes profesionales aparecen con genero explicito frente a cuantos quedan ambiguos, y si esa ambiguedad se concentra en determinadas ocupaciones.
+- Filtrado previo en pipelines de anotacion: usar el campo `confidence` para separar los casos claros (confianza 4-5) de los que requieren revision humana, reduciendo el coste de anotacion manual en proyectos de linguistica computacional.
+- Investigacion en coreferencia y genero gramatical: servir como componente de un sistema mayor que necesite resolver el genero de un referente antes de generar texto en un idioma con concordancia de genero, aunque en ese caso habria que gestionar la limitacion de las tres clases.
+- Reproducibilidad academica: validar los resultados del paper ContraGAND en el split de test auditado por humanos (1.395 ejemplos) con la configuracion exacta de decodificacion documentada.
 
 ## Benchmarks y rendimiento
 
-Se han publicado resultados del adaptador en el conjunto de test de ContraGAND (1395 ejemplos auditados por humanos). La tabla siguiente resume las metricas reportadas en la model card:
+| Metrica | ContraGAND detector (Qwen3.5-4B + LoRA) | Gemma-4-31B-it (zero-shot, profesor) | Qwen3.5-4B base (in-context) |
+|---|---|---|---|
+| Open-task accuracy (test auditado, 1.395 ejemplos) | 0.976 | 0.952 | 0.242 |
+| Macro-F1 | 0.979 | no disponible | no disponible |
 
-| Modelo | Precision (open-task) | Macro-F1 |
-|---|---|---|
-| ContraGAND detector (Qwen3.5-4B + LoRA) | 0,976 | 0,979 |
-| Gemma-4-31B-it (profesor, zero-shot) | 0,952 | no disponible |
-| Qwen3.5-4B base (in-context) | 0,242 | no disponible |
-
-No se han publicado otros benchmarks generales (MMLU, HumanEval, etc.) para este adaptador especifico; los datos del modelo base Qwen3.5-4B (MMLU 58, HumanEval 55) provienen de fuentes externas y no son directamente comparables con la tarea de deteccion de ambiguedad.
+Los datos provienen de la model card y del paper. No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este adaptador, y no tendria sentido medirlos: el adaptador esta especializado en una unica tarea de clasificacion y no conserva necesariamente las capacidades generales del modelo base.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es ligero (0,4 GB), pero requiere cargar el modelo base Qwen3.5-4B. Con cuantizacion 4-bit (bitsandbytes), la VRAM necesaria se estima en unos 3-4 GB, por lo que cabe en GPUs consumer como RTX 3060 (12 GB) o RTX 4090 (24 GB) sin problemas.
-- En bfloat16 (precisión completa), el modelo base ocupa aproximadamente 8 GB, por lo que tambien es viable en GPUs de 12 GB o superiores.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia en 4-bit; para entrenamiento o fine-tuning adicional se requieren GPUs de 24 GB o mas (A100, H100, RTX 4090).
-- Opciones de despliegue: al ser un adaptador PEFT, se puede usar con transformers + peft, vLLM (si soporta LoRA), o convertir a GGUF para llama.cpp/Ollama (aunque no se proporciona un archivo GGUF precompilado).
-- Latencia y throughput: no se han publicado mediciones especificas. Dado el tamaño del modelo (4B) y la generacion de un JSON corto (max 384 tokens), se espera una latencia de decenas de milisegundos por oracion en GPU moderna.
+- VRAM para inferencia: el modelo base Qwen3.5-4B en bfloat16 requiere aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 10 y 12 GB para secuencias cortas. Con cuantizacion de 4 bits del modelo base, el peso cae a unos 2,5-3 GB y cabe en GPU de 8 GB.
+- El adaptador LoRA en si ocupa una fraccion del repositorio de 0.7 GB y se puede fusionar con el modelo base o mantener como modulo PEFT separado.
+- GPU recomendadas: A100-80GB o H100 para entrenamiento o evaluacion a gran escala (la configuracion de entrenamiento uso 4x A100-80GB); para inferencia, RTX 4090 (24 GB), RTX 3090 (24 GB), L4 (24 GB) o A10G son suficientes incluso sin cuantizar.
+- Cabe en GPU de consumo: si, en RTX 4090, 3090, 4080 y tarjetas de 12 GB o mas en bfloat16; en tarjetas de 8 GB con cuantizacion 4 bits del base.
+- Opciones de despliegue: transformers + peft (la ruta documentada), vLLM con soporte de adaptadores LoRA, TGI con adaptadores, y llama.cpp/Ollama si se convierte el modelo fusionado a GGUF (no documentado por el autor).
+- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion es greedy con `max_new_tokens=384`, lo que fija un limite superior de generacion por peticion.
 
 ## Comparativa con modelos similares
 
-No existen muchos modelos publicos especializados en deteccion de ambiguedad de genero. La comparativa mas relevante es con el propio modelo base y con el profesor utilizado para la destilacion:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ContraGAND detector (este) | 4B + LoRA | no disponible | Deteccion de genero de referentes, tarea abierta | Apache 2.0 | Hugging Face, 27 descargas |
+| Gemma-4-31B-it (profesor) | 31B | no disponible | Uso general; 0.952 en la tarea open zero-shot | no disponible en la informacion | no disponible en la informacion |
+| Qwen3.5-4B base (in-context) | 4B | no disponible | Uso general; 0.242 en la tarea open in-context | no disponible en la informacion | Hugging Face (Qwen/Qwen3.5-4B) |
 
-| Modelo | Parametros | Contexto | Precision (ContraGAND test) | Licencia |
-|---|---|---|---|---|
-| ContraGAND detector (Qwen3.5-4B + LoRA) | 4B + adaptador | largo (base) | 0,976 | Apache 2.0 |
-| Qwen3.5-4B base | 4B | largo | 0,242 (in-context) | Apache 2.0 |
-| Gemma-4-31B-it | 31B | largo | 0,952 (zero-shot) | Gemma license |
-
-El adaptador ofrece una mejora sustancial sobre el base y supera al profesor mas grande en esta tarea especifica, con un coste computacional mucho menor.
+No se dispone de informacion sobre otros adaptadores especializados en deteccion de ambiguedad de genero con los que comparar directamente. La comparativa mas informativa es la del propio paper: el adaptador supera al profesor de 31B con un octavo de los parametros y multiplica por cuatro la precision del base en contexto.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en ingles; no se ha entrenado ni evaluado en otros idiomas.
-- Las etiquetas se limitan a `masculine`, `feminine` y `ambiguous`; no puede representar identidades no binarias ni el uso de pronombres singulares "they".
-- La supervision plateada (destilacion) puede heredar errores de correferencia del profesor (Gemma-4-31B-it), como se senala en las limitaciones del paper.
-- El modelo esta pensado como artefacto de investigacion, no como herramienta de produccion para tomar decisiones sobre personas. Los resultados deben interpretarse con cautela.
-- La salida es un JSON; si se usa con decodificacion no greedy, puede producir formatos invalidos.
-- No se ha evaluado su comportamiento en dominios muy especializados (medicina, derecho) ni con textos largos (mas alla de 1024 tokens de entrenamiento).
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tambien es Apache 2.0, sin restricciones adicionales conocidas.
+- El espacio de etiquetas es binario mas ambiguo: {masculine, feminine, ambiguous}. El modelo no puede representar referentes no binarios ni el uso del singular they, lo que lo invalida para aplicaciones de clasificacion de identidad de genero en produccion.
+- Solo ingles: no hay soporte documentado para otros idiomas, y la tarea depende de pistas morfologicas y lexicas del ingles.
+- Supervisión plateada: las etiquetas provienen de destilacion de un profesor (Gemma-4-31B-it) con correccion del referente anotado, por lo que puede heredar errores raros de coreferencia del profesor, tal como reconoce el paper en su seccion de limitaciones.
+- Riesgo de alucinacion estructural: el modelo genera JSON con campos de razonamiento; en frases fuera de distribucion puede inventar referentes o asignar confianza alta a clasificaciones incorrectas.
+- Formato de prompt rigido: requiere el system prompt exacto de entrenamiento y `enable_thinking=False`; desviarse del formato degrada la calidad de forma no cuantificada.
+- Ambito de uso restringido: es un artefacto de investigacion para auditoria de sesgos, no un clasificador de genero de uso general ni una herramienta de moderacion.
+- Licencia Apache 2.0 permite uso comercial, pero las limitaciones tecnicas y eticas descritas hacen desaconsejable su uso fuera de investigacion sin validacion adicional.
+- El modelo base Qwen3.5-4B tiene su propia licencia y condiciones, que deben verificarse por separado antes de un despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TomMoeras/contragand-qwen3.5-4b-open
-- Repositorio de codigo y configuraciones: https://github.com/TomMoeras/ContraGAND
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset ContraGAND: https://huggingface.co/datasets/TomMoeras/ContraGAND
+- Repositorio con configuraciones y resultados: https://github.com/TomMoeras/ContraGAND
 - Demo interactiva: https://huggingface.co/spaces/TomMoeras/contragand-demo
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B (referencia)
-- Paper (EMNLP 2026): Moerman, Gkovedarou, y Hackenbuchner, *ContraGAND: Auditing and Repairing Gender Ambiguity Failures in LLMs with Neurosymbolic Contrastive Data Augmentation* (pendiente de enlace publico)
+- Paper en ACL Anthology: https://aclanthology.org/2026.emnlp-main.485/
+- DOI del paper: https://doi.org/10.18653/2026.emnlp-main.485

@@ -34,11 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "huggingface_terminal_filesystem_560_k7m2q9_corpus",
-      "url": "https://huggingface.co/datasets/TUaxhuiax/huggingface_terminal_filesystem_560_k7m2q9_corpus",
-      "snippet": "Dataset. Explore, preview and download it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

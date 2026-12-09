@@ -2,97 +2,94 @@
 
 ## Resumen
 
-`keras/all_mpnet_base_v2` es una implementación del modelo MPNet (Masked and Permuted Pre-training for Language Understanding) publicada en Hugging Face a través de la librería KerasHub. Se trata de un encoder tipo transformer con 12 capas, 12 cabezas de atención y una dimensión oculta de 768, configurado para la tarea de `TextEmbedder`, es decir, para generar representaciones vectoriales densas de texto. El modelo puede ejecutarse indistintamente sobre los backends JAX, TensorFlow y PyTorch gracias a la abstracción multi-backend de Keras 3.
+`keras/all_mpnet_base_v2` es la implementación en KerasHub del modelo de embeddings de frases `sentence-transformers/all-mpnet-base-v2`, un encoder transformer MPNet publicado originalmente por Microsoft. Lo relevante de esta ficha no es el modelo en sí, sino el hecho de que el equipo de Keras lo distribuye como preset nativo dentro del ecosistema KerasHub, lo que permite cargarlo con una sola línea de código y ejecutarlo indistintamente sobre backends JAX, TensorFlow o PyTorch.
 
-MPNet es una arquitectura propuesta originalmente por Microsoft Research que combina las ventajas del enmascaramiento de tokens (estilo BERT) con la predicción de permutaciones (estilo XLNet), lo que le permite capturar dependencias bidireccionales sin la discrepancia entre preentrenamiento y ajuste fino que afecta a los modelos enmascarados puros. La versión `base` corresponde a la variante de 12 capas y aproximadamente 110 millones de parámetros, ampliamente utilizada como encoder para búsqueda semántica, clustering y recuperación de información.
+MPNet combina el enmascaramiento de tokens de BERT con la modelización de lenguaje permutada de XLNet en un único objetivo de preentrenamiento. La variante `all_mpnet_base_v2` es un fine-tune de sentence-transformers sobre más de mil millones de pares de frases, con pooling de media y salida de vectores L2-normalizados de 768 dimensiones.
 
-La relevancia de esta ficha concreta radica en su empaquetado: no es un checkpoint en formato PyTorch o safetensors convencional, sino una exportación nativa de KerasHub que facilita su integración en pipelines escritos con Keras 3. Esto resulta útil para equipos que ya trabajan con el ecosistema Keras y quieren evitar dependencias de `transformers` o de frameworks específicos de un solo backend.
+Es relevante para desarrolladores que ya trabajan con KerasHub y quieren incorporar búsqueda semántica o similitud de frases sin salir del ecosistema Keras, o que necesitan portar el modelo a entornos donde solo hay TensorFlow o JAX disponibles. No es un modelo generativo: es exclusivamente un encoder de embeddings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (MPNet: masked and permuted language modeling) |
-| Parametros totales | no disponible (no declarado en la model card; por configuración, ~110 M en la variante base) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (`max_sequence_length: 512`) |
-| Tipos de cuantizacion | no disponible (el checkpoint se distribuye en float32) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | pesos KerasHub (compatibles con JAX, TensorFlow y PyTorch); tamano del repo 0,4 GB |
-| Vocabulario | 30.527 tokens |
-| Capas / cabezas | 12 capas, 12 cabezas de atencion |
-| Dimension oculta | 768 |
-| Dimension intermedia | 3.072 |
-| Dropout | 0,1 |
-| Layer norm epsilon | 1e-05 |
-| Tarea declarada | `TextEmbedder` |
+| Arquitectura | Transformer encoder MPNet (12 capas, 768 dimensiones, pooling de media) |
+| Parametros totales | 108,89 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite del encoder MPNet); en el preset NLI los inputs se truncan a 75 tokens |
+| Tipos de cuantizacion | no disponible (el repo no publica variantes cuantizadas) |
+| Idiomas soportados | no disponible en la model card (el modelo original está entrenado mayoritariamente en inglés) |
+| Licencia | Apache 2.0 (pesos y código Keras) |
+| Formato de pesos | no disponible explícitamente; el repo ocupa 0,4 GB y se carga vía KerasHub (`from_preset` o `hf://`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de tipo MPNet, con 12 capas, 12 cabezas de atencion, dimension oculta de 768 y feed-forward de 3.072, lo que sitúa el modelo en la categoría "base" (aproximadamente 110 millones de parámetros, aunque la cifra exacta no se declara en la model card). El mecanismo de preentrenamiento de MPNet combina el enmascaramiento de tokens con la predicción de permutaciones, de modo que el modelo ve la secuencia completa durante el preentrenamiento y elimina la discrepancia entre las fases de preentrenamiento y ajuste. La longitud máxima de secuencia es de 512 tokens y el vocabulario contiene 30.527 entradas.
+MPNet es un encoder transformer de 12 capas y 768 dimensiones ocultas que unifica dos objetivos de preentrenamiento: el masked language modeling de BERT y el permuted language modeling de XLNet. La innovación clave es que predice tokens enmascarados condicionados a una permutación de la secuencia, lo que aporta información posicional más rica que BERT puro sin el coste de un decoder autoregresivo.
 
-La model card no aporta información sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron fases de ajuste con RLHF, DPO o instrucciones. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal. Se trata, por tanto, de una exportación de pesos a KerasHub más que de un modelo nuevo con entrenamiento propio documentado; el autor de la model card indica explícitamente que esta ha sido generada automáticamente y que debe ser completada por el autor del modelo.
+La variante `all_mpnet_base_v2` parte de los pesos preentrenados de MPNet y se afina con sentence-transformers sobre más de mil millones de pares de frases (fuentes tipo NLI, pares de paráfrasis y datasets de QA). El pooling es de media sobre los tokens y la salida se normaliza L2, de modo que la similitud coseno es directamente el producto escalar. Los presets hermanos `nli_mpnet_base_v2` y `paraphrase_mpnet_base_v2` usan los mismos 108,89 M de parámetros pero se afinan sobre NLI y paráfrasis respectivamente, y devuelven vectores sin normalizar.
 
 ## Capacidades
 
-- Generación de embeddings de texto densos para tareas de similitud semántica y recuperación de información.
-- Codificación de pares de frases para ranking y re-ranking en pipelines de búsqueda.
-- Representación de documentos y consultas para búsqueda semántica vectorial.
-- Extracción de características para clasificación de texto y análisis de sentimiento mediante ajuste fino posterior.
-- Clustering y deduplicación de textos a partir de la similitud coseno entre embeddings.
-- Ejecución multi-backend: el mismo modelo funciona sobre JAX, TensorFlow y PyTorch a través de Keras 3.
-- No se declaran capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento; es un encoder de embeddings, no un modelo generativo.
+- Generación de embeddings densos de 768 dimensiones para frases y párrafos cortos.
+- Búsqueda semántica: ranking de pasajes por similitud coseno frente a una consulta.
+- Similitud de frases por pares dentro de un lote.
+- Clustering de textos y minería de paráfrasis.
+- Detección de duplicados y near-duplicates semánticos.
+- Normalización L2 de las salidas (en el preset `all_mpnet_base_v2`), lo que simplifica el cálculo de similitud.
+- Carga del backbone y del tokenizador por separado para tareas de fine-tuning posteriores.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo causal.
+- Capacidades multilingües: no declaradas en la model card.
 
 ## Casos de uso
 
-- Búsqueda semántica en bases documentales: el modelo genera embeddings de 768 dimensiones para consultas y documentos, permitiendo recuperación por similitud coseno en índices vectoriales. Su ventana de 512 tokens lo hace adecuado para fragmentos de documento de tamaño medio.
-- Re-ranking en pipelines RAG: dado un conjunto de candidatos recuperados por un retriever léxico o denso, el modelo puede puntuar pares consulta-documento y reordenar los resultados antes de pasarlos a un LLM generador.
-- Deduplicación de catálogos y registros: codificando cada entrada y aplicando umbrales de similitud coseno se pueden detectar duplicados o casi duplicados en bases de datos de productos, artículos o tickets.
-- Clasificación de tickets de soporte: los embeddings sirven como entrada a un clasificador ligero (regresión logística o MLP) para enrutar incidencias por categoría, con la ventaja de requerir pocos datos etiquetados.
-- Moderación y agrupación de contenido: agrupando embeddings de comentarios o publicaciones se pueden identificar conglomerados temáticos y detectar contenido repetitivo o coordinado.
-- Extracción de características en pipelines Keras: al ser un modelo nativo de KerasHub, se puede insertar como capa en un modelo mayor y entrenar de extremo a extremo sobre JAX, TensorFlow o PyTorch sin conversión de pesos.
-- Búsqueda multilingüe o cross-lingual: solo si el checkpoint subyacente fue entrenado con datos multilingües, extremo que la model card no confirma; debe validarse empíricamente antes de usarlo en producción.
+- Búsqueda semántica en documentación interna: indexar los fragmentos de una base de conocimiento como vectores de 768 dimensiones y recuperar los más próximos a la consulta del usuario mediante similitud coseno. Adecuado por su ventana de 512 tokens y su entrenamiento sobre mil millones de pares.
+- Deduplicación de tickets de soporte: agrupar incidencias por similitud de embeddings para detectar problemas repetidos antes de asignarlos a un agente.
+- Clustering de reseñas o feedback de producto: agrupar opiniones por temática sin etiquetas previas usando las representaciones del encoder.
+- Minería de paráfrasis en corpus de entrenamiento: detectar pares de frases con el mismo significado para construir datasets de aumento de datos o de evaluación.
+- Filtro de similitud en pipelines RAG ligeros: como primer recuperador barato antes de un reranker más costoso, aprovechando que el modelo cabe en CPU.
+- Sistemas de recomendación de contenido textual: calcular la afinidad entre el perfil del usuario (texto) y los artículos candidatos mediante similitud de embeddings.
+- Moderación de duplicados en foros: comparar mensajes nuevos contra un histórico de mensajes ya moderados para señalar repeticiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, GLUE, STS, HumanEval ni ninguna otra evaluación, y la búsqueda web realizada no aporta resultados específicos de este checkpoint.
+No se han publicado resultados de benchmarks en la información disponible. La model card de KerasHub remite a la model card original de sentence-transformers para benchmarks, pero no incluye cifras propias.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: en torno a 0,4-0,5 GB para los pesos, más el estado de activaciones, que depende del tamaño de lote y de la longitud de secuencia.
-- En float16 o bfloat16 los pesos ocuparían aproximadamente 0,2 GB, aunque la model card no declara checkpoints en estas precisiones.
-- Cabe holgadamente en cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090), así como en CPU para cargas de baja concurrencia.
-- Para alto throughput se recomiendan GPUs de centro de datos (A100, H100, L40S) con lotes grandes y longitudes de secuencia cercanas a 512.
-- Opciones de despliegue: inferencia nativa con Keras 3 sobre JAX, TensorFlow o PyTorch; exportación a SavedModel o a formato de intercambio para servir con TF Serving o TorchServe; no se documenta compatibilidad directa con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo causal.
-- Latencia y throughput estimados: no disponibles; dependen del backend, del hardware y del tamaño de lote.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en FP32 (108,89 M de parámetros), menos de 0,3 GB en FP16.
+- GPU recomendadas: cualquier GPU moderna; el modelo es pequeño y no requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada es suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1 GB de VRAM; también funciona en CPU con latencia aceptable para lotes pequeños.
+- Opciones de despliegue: KerasHub (`MPNetTextEmbedder.from_preset`), con backend JAX, TensorFlow o PyTorch. Al ser un encoder estándar, también puede servirse con los pesos originales de sentence-transformers en entornos Python habituales.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| keras/all_mpnet_base_v2 | ~110 M (no declarado) | 512 | Embeddings | no disponible | Hugging Face (KerasHub) |
-| sentence-transformers/all-mpnet-base-v2 | ~109 M | 384 | Embeddings | Apache 2.0 (según su model card pública) | Hugging Face, ampliamente adoptado |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22 M | 256 | Embeddings | Apache 2.0 (según su model card pública) | Hugging Face, muy extendido por su ligereza |
-| BAAI/bge-base-en-v1.5 | ~109 M | 512 | Embeddings | MIT (según su model card pública) | Hugging Face |
+| keras/all_mpnet_base_v2 | 108,89 M | 512 tokens | 768 (normalizado) | Apache 2.0 | KerasHub, preset nativo |
+| sentence-transformers/all-mpnet-base-v2 | ~109 M | 512 tokens | 768 (normalizado) | Apache 2.0 | Hugging Face, sentence-transformers |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22 M | 256 tokens | 384 (normalizado) | Apache 2.0 | Hugging Face, sentence-transformers |
 
-La comparación se basa en características públicas de modelos de la misma categoría; los datos de licencia y contexto de las alternativas provienen de sus respectivas model cards y no de la información proporcionada para este checkpoint. No se dispone de métricas comparativas de rendimiento para `keras/all_mpnet_base_v2`.
+La diferencia principal frente a `all-mpnet-base-v2` original es el envoltorio: mismos pesos, distinto runtime (KerasHub vs sentence-transformers). Frente a `all-MiniLM-L6-v2`, el modelo MPNet es unas cinco veces más grande y ofrece mayor calidad de embedding a cambio de más cómputo y una ventana de contexto mayor (512 frente a 256 tokens). No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card ha sido generada automáticamente y no documenta sesgos, composición del dataset ni evaluaciones de seguridad; no hay garantías sobre el comportamiento en dominios sensibles.
-- Al ser un encoder de embeddings, no genera texto ni mantiene conversaciones; no debe presentarse como un modelo de chat o de razonamiento.
-- La ventana de contexto está limitada a 512 tokens; textos más largos deben truncarse o fragmentarse, lo que puede degradar la calidad de la representación.
-- No se declaran los idiomas soportados; el uso en castellano u otras lenguas requiere validación empírica previa.
-- La licencia no está disponible en la información proporcionada, por lo que no puede confirmarse el uso comercial sin consultar al autor o al repositorio original.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí riesgo de representaciones poco fiables en dominios alejados de la distribución de entrenamiento.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación comunitaria; conviene contrastar los pesos con el checkpoint original de MPNet antes de adoptarlo en producción.
-- No se documentan procesos de ajuste fino para similitud (por ejemplo, pares NLI o MS MARCO), por lo que los embeddings podrían no estar calibrados para búsqueda semántica sin un ajuste adicional.
+- Es un encoder de embeddings, no un modelo generativo: no produce texto ni responde preguntas por sí mismo.
+- Ventana de contexto limitada a 512 tokens; los textos más largos deben truncarse o dividirse en fragmentos.
+- El preset `nli_mpnet_base_v2` trunca los inputs a 75 tokens, lo que puede degradar la calidad en frases largas.
+- Idioma: la model card no declara idiomas soportados; el modelo original está entrenado principalmente en inglés, por lo que el rendimiento en castellano no está garantizado.
+- Riesgo de sesgo: al entrenarse sobre pares de frases de la web, puede heredar sesgos presentes en esos datos; la model card no documenta mitigaciones.
+- Riesgo de similitud espuria: frases con solapamiento léxico pero significado distinto pueden puntuar alto; se recomienda validar umbrales con datos propios.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene revisar la model card original de sentence-transformers por si hubiera condiciones adicionales sobre los datos de entrenamiento.
+- El repo tiene solo 31 descargas y 0 likes en el momento de la consulta: es un preset reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/keras/all_mpnet_base_v2
-- Documentación de MPNet en KerasHub: https://keras.io/api/keras_hub/models/mp_net
-- Documentación de Keras: https://keras.io/
-- Keras 3 (multi-backend): https://keras.io/keras_3/
-- Wikipedia de Keras: https://en.wikipedia.org/wiki/Keras
+- Model card original de sentence-transformers: https://huggingface.co/sentence-transformers/all-mpnet-base-v2
+- Repositorio MPNet de Microsoft: https://github.com/microsoft/MPNet
+- Documentación de la API MPNet en Keras: https://keras.io/keras_hub/api/models/mpnet/
+- Guía de inicio de KerasHub: https://keras.io/guides/keras_hub/getting_started/
+- Guía de publicación de modelos en KerasHub: https://keras.io/guides/keras_hub/upload/
+- Licencia de KerasHub: https://github.com/keras-team/keras-hub/blob/master/LICENSE
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Documentación de sentence-transformers: https://www.sbert.net/

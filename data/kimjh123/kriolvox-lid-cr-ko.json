@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kimjh123/kriolvox-lid-cr-ko",
+  "slug": "kimjh123-kriolvox-lid-cr-ko",
+  "author": "kimjh123",
+  "url": "https://huggingface.co/kimjh123/kriolvox-lid-cr-ko",
+  "created_at": "2026-12-09T15:08:15.000Z",
+  "updated_at": "2026-12-09T15:08:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "ko",
+    "pov"
+  ],
+  "tags": [
+    "onnx",
+    "audio-classification",
+    "spoken-language-identification",
+    "quantized",
+    "int8",
+    "guinea-bissau-creole",
+    "korean",
+    "kriolvox",
+    "ko",
+    "pov",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 853520,
+  "storage_human": "853520 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

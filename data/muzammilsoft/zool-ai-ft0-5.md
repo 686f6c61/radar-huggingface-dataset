@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Zool-AI-ft0.5 es un modelo de lenguaje de 0,5 mil millones de parámetros ajustado para conversar en dialecto sudanés del árabe. Lo publica el usuario muzammilsoft en Hugging Face y parte de Qwen2.5-0.5B-Instruct como modelo base, sobre el que se aplicó un ajuste fino con QLoRA (r=16, 3 épocas) usando 1088 ejemplos de conversación (1028 de entrenamiento y 60 de evaluación). Su rasgo diferencial no es el tamaño, sino el formato de entrega: se distribuye exclusivamente como artefacto TFLite cuantizado en dynamic_int8, pensado para ejecutarse en teléfonos y dispositivos de gama baja mediante el motor LiteRtDirectEngine de la aplicación Zool-AI.
+Zool-AI-ft0.5 es un modelo de lenguaje de 0,5 mil millones de parametros desarrollado por muzammilsoft (proyecto Zool-AI) y ajustado mediante QLoRA sobre Qwen2.5-0.5B-Instruct para conversar en dialecto sudanes del arabe. Su proposito es llevar un asistente conversacional dialectal a dispositivos de gama baja y moviles, por lo que se distribuye exclusivamente en formato TFLite con cuantizacion dinamica int8, pensado para el motor LiteRtDirectEngine de la aplicacion Zool-AI.
 
-El modelo responde a un problema muy concreto: no existen apenas alternativas ligeras y ejecutables en el dispositivo para el dialecto sudanés, un registro poco representado en los corpus de árabe estándar moderno. Al comprimir el modelo a 511 MB en int8 y exportarlo con firmas separadas de `decode` y `prefill_512`, el autor prioriza la viabilidad en edge computing por encima de la capacidad de razonamiento o la cobertura temática.
+El repositorio corresponde a la version v3 del ajuste, centrada en "hechos sudaneses" (moneda, independencia, ciudades, gastronomia, historia, cultura, refranes, vocabulario y traduccion arabe estandar-dialecto). El conjunto de datos de entrenamiento es pequeno: 4082 ejemplos de entrenamiento y 149 de evaluacion, con 2500 ejemplos de anclaje procedentes de la version v2. El modelo base aporta una ventana de contexto nativa de 32 768 tokens, aunque la exportacion TFLite incluida usa una firma `prefill_512`, lo que limita el contexto efectivo de esa variante a 512 tokens.
 
-Es relevante ahora porque ejemplifica una tendencia clara en el ecosistema open source: adaptar modelos pequeños de la familia Qwen2.5 a variedades dialectales y a formatos de despliegue móvil. Sus limitaciones son, sin embargo, notables: el conjunto de datos de ajuste es muy reducido, las capacidades declaradas se restringen a conversación cotidiana y el repositorio no incluye pipeline declarado, benchmarks ni métricas de evaluación publicadas.
+Es relevante ahora por su enfoque de despliegue en el borde (edge AI) para un dialecto arabe poco cubierto por los modelos comerciales, y por su honestidad metodologica: la propia model card documenta un resultado interno de 4/20 en un conjunto de 20 preguntas y advierte de que varias respuestas correctas degeneran en texto incoherente. No es un modelo de proposito general ni compite en benchmarks estandar; es una pieza de un producto concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, derivada de Qwen2.5-0.5B-Instruct |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste QLoRA sobre Qwen2.5-0.5B-Instruct |
 | Parametros totales | 0,5 mil millones (0.5B) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible de forma explicita; el nombre del artefacto (`_ekv1024`) y la firma `prefill_512` sugieren una cache KV de 1024 tokens y un prefill de 512, dato no confirmado en la model card |
-| Tipos de cuantizacion | dynamic_int8 (TFLite); el fichero se nombra como `q8` |
-| Idiomas soportados | arabe (`ar`), con especializacion en dialecto sudanes; el modelo base soporta mas idiomas, pero el ajuste fino solo cubre arabe sudanes |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32 768 tokens en el modelo base; firma TFLite `prefill_512` con contexto efectivo de 512 tokens (el nombre del archivo sugiere kv de 1024) |
+| Tipos de cuantizacion | dynamic_int8 (TFLite); no se publican otros formatos |
+| Idiomas soportados | arabe, con enfasis en dialecto sudanes (tag `ar`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (`.tflite`, 511 MB) mas `tokenizer.json` en el mismo directorio |
-| Tamano del repositorio | 0,5 GB |
-| Tamano de vocabulario | 151936 tokens |
+| Formato de pesos | TFLite (`zool-ai-ft0.5_q8_ekv1024.tflite`, 511 069 680 bytes) + `tokenizer.json` |
+| Tamano del repositorio | 1,0 GB |
+| Vocabulario | 151 936 tokens |
 | Formato de chat | ChatML |
-| Firma del modelo | `decode` + `prefill_512` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-0.5B-Instruct, un transformer decoder-only con atención causal. El autor no describe modificaciones estructurales: el trabajo se centra en el ajuste fino y, sobre todo, en el proceso de exportación. El ajuste se realizó con QLoRA de rango 16 durante 3 épocas sobre 1028 ejemplos de entrenamiento, con un conjunto de evaluación de solo 60 ejemplos. La composición del dataset incluye conversaciones en dialecto sudanés, tareas de traducción desde árabe estándar e inglés hacia sudanés, refranes populares, contenido sobre gastronomía sudanesa y ejemplos de identidad del propio asistente Zool-AI.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct, con atencion por causalidad estandar y sin mecanismos hibridos ni atencion lineal. El ajuste se realizo con QLoRA (rango 64, alpha 128, 3 epocas) sobre un corpus compuesto por datos factuales sudaneses redactados manualmente y 2500 ejemplos de anclaje de la version v2, destinados a mitigar el olvido catastrofico del comportamiento conversacional previo. No se documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
 
-La innovación técnica destacable es la cadena de conversión: se usó `litert-torch` (con el ejemplo de Qwen) para fusionar y convertir el modelo a TFLite con cuantización `dynamic_int8`, obteniendo un artefacto de 511 MB que expone dos firmas diferenciadas, `prefill_512` para el procesamiento inicial del prompt y `decode` para la generación autorregresiva con caché KV externa. El autor afirma haber validado la compatibilidad mediante una ejecución en vivo completa (prefill más generación autorregresiva) antes de publicar. No se menciona ningún uso de RLHF, DPO u otra fase de alineación adicional sobre el ajuste supervisado.
+La innovacion tecnica del proyecto no esta en el entrenamiento sino en la exportacion: la conversion y el merge se hicieron mediante `litert-torch` (ejemplo de Qwen) con cuantizacion `dynamic_int8`, generando un artefacto TFLite de 511 MB con dos firmas, `decode` y `prefill_512`, que permiten precarga de contexto y decodificacion incremental en el motor de inferencia del dispositivo. El conjunto de evaluacion de 20 preguntas se mantuvo aislado del entrenamiento con una comprobacion documentada de solapamiento (0 infracciones), lo que da cierta validez al protocolo interno aunque la muestra sea minima.
 
 ## Capacidades
 
-- Generación de texto conversacional en dialecto sudanés del árabe, con respuestas breves orientadas a registro coloquial.
-- Adaptación de registro: conversión de árabe estándar moderno e inglés hacia dialecto sudanés.
-- Conocimiento cultural acotado: refranes populares sudaneses y contenidos sobre gastronomía local, según la composición declarada del dataset.
-- Coherencia de personaje: mantiene la identidad del asistente Zool-AI definida en el prompt de sistema.
-- Formato de conversación ChatML con roles `system`, `user` y `assistant`.
-- Inferencia en dispositivo con caché KV de 1024 tokens y prefill de 512.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- No se declara capacidad de visión, audio ni modo de razonamiento explícito.
-- Cobertura multilingüe efectiva limitada al árabe sudanés; el conocimiento del modelo base en otros idiomas puede degradarse tras el ajuste.
+- Generacion de texto conversacional en dialecto sudanes del arabe, con prompt de sistema en ChatML.
+- Respuesta a preguntas factuales sobre Sudan: moneda, independencia, ciudades, historia y cultura (cobertura parcial y poco fiable segun la propia evaluacion).
+- Traduccion entre arabe estandar y dialecto sudanes (documentada como capacidad objetivo; resultado interno 0/4 en el conjunto de prueba).
+- Reproduccion de refranes y vocabulario dialectal (resultado interno 0/4).
+- Conversacion multi-turno limitada por el contexto efectivo de 512 tokens de la variante TFLite.
+- Inferencia en dispositivo de gama baja y moviles mediante LiteRT/TFLite.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente conversacional integrado en aplicación móvil: el modelo está empaquetado en TFLite con 511 MB en int8 y se ejecuta localmente en el teléfono mediante LiteRtDirectEngine, sin conexión a red ni coste por token de API.
-- Atención al público en dialecto sudanés: puede gestionar diálogos cotidianos y breves con usuarios que escriben en registro coloquial, un registro que los modelos de árabe estándar no cubren bien.
-- Traducción asistida de árabe estándar o inglés a sudanés: útil para adaptar material divulgativo, avisos o contenidos de producto a la variedad local.
-- Preservación y difusión cultural: dado que el dataset incluye refranes y contenidos gastronómicos sudaneses, puede emplearse en aplicaciones educativas o divulgativas sobre cultura popular local.
-- Despliegue en hardware de bajísimo consumo: con unos 511 MB en int8, encaja en Raspberry Pi, placas con 1-2 GB de RAM y teléfonos de gama baja donde ningún modelo de 7B es viable.
-- Prototipado y experimentación en edge AI: sirve como punto de partida documentado para probar la cadena QLoRA más `litert-torch` más TFLite con otros dialectos o dominios.
-- Modo sin conectividad en zonas de red limitada: al ser totalmente local, funciona en escenarios de campo, desplazamientos o regiones con cobertura intermitente.
-- Base para ajuste adicional: al estar bajo Apache 2.0 y derivar de Qwen2.5, puede reajustarse con más datos dialectales para corregir sus carencias.
+- Asistente conversacional embebido en una aplicacion movil sudanesa: el modelo esta disenado para el motor LiteRtDirectEngine de Zool-AI y su tamano de 511 MB permite incluirlo en el paquete de una app sin depender de la nube, con privacidad total para el usuario.
+- Chatbot de atencion al ciudadano en dialecto local: puede gestionar intercambios cortos (menos de 512 tokens) sobre temas basicos como moneda, ciudades o historia, siempre con validacion humana de las respuestas por su baja fiabilidad factual.
+- Prototipado de interfaces de voz o texto para poblacion con baja alfabetizacion en arabe estandar: al responder en dialecto sudanes se reduce la barrera linguistica respecto a modelos entrenados solo en arabe formal.
+- Base para experimentos de ajuste dialectal con recursos limitados: el pipeline QLoRA + `litert-torch` documentado sirve como receta reproducible para adaptar modelos de 0,5B a otros dialectos arabes con pocos miles de ejemplos.
+- Traduccion asistida de textos breves entre arabe estandar y sudanes en entornos sin conectividad, como herramienta de apoyo y no como traductor de produccion.
+- Demostracion educativa de edge AI en universidades o talleres: el modelo ilustra el ciclo completo de ajuste, cuantizacion int8 y despliegue TFLite con un coste de computo minimo.
+- Filtro o generador de respuestas de relleno en asistentes de bajo consumo: para tareas donde la coherencia perfecta no es critica (saludos, respuestas de cortesia) y el coste por inferencia debe ser casi nulo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni ninguna evaluación automática, y tampoco reporta la pérdida de validación del ajuste ni resultados comparativos frente al modelo base. El único dato de evaluación declarado es el tamaño del conjunto de validación (60 ejemplos), sin cifras de rendimiento asociadas.
+La model card solo publica una evaluacion interna propia, no comparable con estandares:
+
+| Evaluacion interna (20 preguntas) | v1 | v2 | v3 (este modelo) |
+|---|---|---|---|
+| Comprension del dialecto | no disponible | no disponible | 3/4 |
+| Generacion | no disponible | no disponible | 0/4 |
+| Refranes | no disponible | no disponible | 0/4 |
+| Cultura | no disponible | no disponible | 1/4 |
+| Traduccion | no disponible | no disponible | 0/4 |
+| Total | 0/20 | 0/20 | 4/20 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. El autor advierte que la puntuacion 4/20 no equivale a cuatro respuestas plenamente correctas, ya que varias degeneran en texto incoherente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM en inferencia: el artefacto pesa 511 MB en dynamic_int8; en la práctica se necesita aproximadamente 0,6-1 GB de memoria libre para el modelo, el tokenizador y las activaciones durante el prefill.
-- GPU: no es un modelo orientado a GPU de datacenter; no se requiere A100, H100 ni similar. El formato TFLite con delegados permite aceleración en GPU móvil (Adreno, Mali) y en NPU compatibles.
-- Cabe en GPU de consumo: sí, cualquier GPU con 2 GB o más puede ejecutarlo, aunque su destino natural son CPU/NPU móviles. En una RTX 4090 o similar estaría severamente infrautilizada.
-- Cabe en dispositivos de gama baja: sí, es uno de sus objetivos de diseño, esperando encajar en teléfonos con 2 GB de RAM y en placas tipo Raspberry Pi.
-- Opciones de despliegue: LiteRT/TFLite con el motor LiteRtDirectEngine del autor o cualquier runtime LiteRT que soporte firmas múltiples. No hay indicios de soporte para vLLM, llama.cpp, Ollama o TGI, ya que no se publican pesos en safetensors ni GGUF.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni de tiempo de prefill en ningún dispositivo concreto.
+- VRAM estimada para inferencia: no aplica en el sentido tradicional; el artefacto TFLite de 511 MB en int8 requiere del orden de 0,5-1 GB de RAM en el dispositivo, mas el estado KV (el nombre del archivo sugiere 1024 posiciones).
+- GPU recomendadas: no se especifican; el modelo esta pensado para CPU, GPU integrada o NPU de moviles y dispositivos de gama baja.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 1-2 GB de memoria si se ejecuta mediante un runtime compatible con TFLite/LiteRT; no hay pesos safetensors ni GGUF publicados para vLLM o llama.cpp.
+- Opciones de despliegue: LiteRT / TensorFlow Lite con soporte de firmas multiples (`decode` y `prefill_512`); el motor de referencia es `LiteRtDirectEngine` de la app Zool-AI. No se documenta compatibilidad con vLLM, TGI, Ollama ni llama.cpp.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Especializacion |
-|---|---|---|---|---|---|
-| Zool-AI-ft0.5 | 0,5B | no disponible (indicio de 1024 en cache KV) | TFLite dynamic_int8 | Apache 2.0 | Dialecto sudanes, edge |
-| Qwen2.5-0.5B-Instruct | 0,5B | no disponible en esta ficha | safetensors (modelo base) | Apache 2.0 | Multilingue general |
-| Qwen2.5-1.5B-Instruct | 1,5B | no disponible en esta ficha | safetensors | Apache 2.0 | Multilingue general |
-| Gemma 2 2B Instruct | 2B | no disponible en esta ficha | safetensors | terminos propios de Google | Multilingue general |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Zool-AI-ft0.5 | 0,5B | 32 768 (base) / 512 en TFLite | Arabe (dialecto sudanes) | Apache 2.0 | TFLite int8 | Ajuste QLoRA, evaluacion interna 4/20 |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32 768 | Multilingue (incluye arabe) | Apache 2.0 | safetensors, GGUF | Modelo base; no cubre dialecto sudanes de forma especifica |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32 768 | Multilingue | Apache 2.0 | safetensors, GGUF | Mayor capacidad de razonamiento, mas coste en dispositivo |
+| Modelos arabes comerciales (p. ej. Jais, ALLaM) | 7B-13B | variable | Arabe estandar | variable | safetensors | No cubren dialecto sudanes y no caben en moviles |
 
-Los datos de contexto de los modelos comparados no se han verificado en las fuentes proporcionadas para esta ficha y se marcan como no disponibles. La comparativa relevante es de posicionamiento, no de rendimiento: Zool-AI-ft0.5 es el único de la lista especializado en dialecto sudanés y el único distribuido exclusivamente como artefacto TFLite listo para móvil. No se dispone de datos de benchmarks que permitan comparar su calidad frente a estos modelos, y no se han identificado alternativas publicadas equivalentes para dialecto sudanés en la busqueda realizada.
+La comparativa con modelos especificos de dialecto sudanes no esta disponible: no se conocen alternativas publicas equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Capacidad de razonamiento muy limitada: con 0,5B de parámetros, el autor reconoce explícitamente que el modelo falla en razonamiento complejo y en temas especializados.
-- Riesgo alto de alucinación: la propia model card advierte de que puede producir respuestas inexactas y recomienda verificar cualquier información importante.
-- Dataset de ajuste muy reducido: 1028 ejemplos de entrenamiento y solo 60 de evaluación, una base insuficiente para garantizar generalización o robustez.
-- Variabilidad dialectal: el sudanés generado puede no corresponder al uso local real de determinadas regiones, tal como advierte el autor.
-- Sesgos: no se documenta ningún análisis de sesgos. Los contenidos culturales y de identidad del modelo proceden de un corpus pequeño y no auditado.
-- Limitación idiomática severa: fuera del árabe sudanés, el comportamiento del modelo no está caracterizado y probablemente sea peor que el del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero conviene verificar las condiciones del modelo base Qwen2.5 y el cumplimiento de atribución.
-- Formato de despliegue cerrado: al no publicar safetensors ni GGUF, el modelo queda atado a runtimes LiteRT con soporte de firmas múltiples, lo que dificulta su uso en ecosistemas habituales como vLLM o llama.cpp.
-- Madurez del repositorio: cero descargas y cero likes, pipeline no declarado, creado y actualizado con ocho segundos de diferencia y sin datos de validación reproducibles publicados.
-- Idiomas declarados: el campo de idioma del repositorio solo incluye `ar`, por lo que no debe asumirse soporte multilingüe efectivo.
+- Capacidad muy limitada: con 0,5B de parametros el razonamiento complejo, las matematicas y los temas especializados quedan fuera de su alcance.
+- Fiabilidad factual baja: el autor reconoce respuestas inexactas y recomienda verificar cualquier informacion importante.
+- Degeneracion de salida documentada: respuestas que empiezan correctamente pueden derivar en texto incoherente e incluso en fragmentos en chino, segun la propia model card de la v3.
+- Contexto efectivo de 512 tokens en la variante TFLite, insuficiente para conversaciones largas o documentos.
+- Cobertura dialectal parcial: el sudanes generado puede diferir del uso local de determinadas regiones.
+- Sesgos: no se documentan evaluaciones de sesgo; al entrenarse sobre un corpus pequeno y manual, es probable la sobrerrepresentacion de la perspectiva del autor y de una variante regional concreta.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantias y la baja calidad factual hacen desaconsejable su uso en produccion sin supervision humana.
+- Solo se distribuye en TFLite; no hay pesos en safetensors ni GGUF, lo que complica la reutilizacion fuera del ecosistema LiteRT.
+- Evaluacion con muestra de 20 preguntas, sin significacion estadistica ni comparacion con estandares aceptados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/muzammilsoft/zool-ai-ft0.5
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Herramienta de conversion citada en la model card: `litert-torch` (ejemplo de Qwen), mencionada sin enlace directo en la informacion disponible
-- Runtime LiteRT de Google AI Edge, requerido para ejecutar los artefactos TFLite, mencionado sin enlace directo en la informacion disponible
-- La busqueda web realizada no devolvio resultados relevantes sobre el modelo: los unicos enlaces recuperados corresponden al portal de anuncios leboncoin y no guardan relacion con este proyecto.
+- LiteRT (runtime de Google para TFLite): https://ai.google.dev/edge/litert
+- `litert-torch` (herramienta de conversion usada por el autor): https://github.com/google-ai-edge/litert-torch
+- Repositorio de ejemplos de conversion de Qwen en litert-torch: https://github.com/google-ai-edge/litert-torch/tree/main/examples

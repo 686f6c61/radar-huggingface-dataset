@@ -2,110 +2,98 @@
 
 ## Resumen
 
-JevTrainer Omni 3B es un adaptador LoRA de tipo "decision model" construido sobre el *thinker* de Qwen/Qwen2.5-Omni-3B, publicado por el usuario weihongliang (repositorio `weihongliang/jevtrainer-omni3b-2026-10-04`). El modelo consume entradas multimodales (texto, imagen, vídeo y audio) y produce una salida de decision denominada `marker`; no es un modelo conversacional generativo, sino un cabezal de decision entrenado sobre las representaciones del thinker del modelo base. Segun la model card, solo se carga el thinker: la rama de salida de voz (talker) del modelo original no se utiliza.
+JevTrainer Omni 3B es un ajuste fino mediante LoRA del modelo multimodal Qwen2.5-Omni-3B, desarrollado por el usuario weihongliang dentro del proyecto JevTrainer. El modelo se presenta como un "modelo de decisión" de estilo Jev que procesa texto, imágenes, vídeo y audio, y cuya salida se canaliza a través de un componente denominado `marker` (la "lectura" o readout). Solo se entrena y se carga la parte "thinker" del modelo base; la rama de salida de voz de Qwen2.5-Omni no se incluye.
 
-El entrenamiento consiste en un adaptador LoRA con r=32 y alpha=64, afinado sobre 79 conjuntos de datos de texto, imagen, audio y vídeo durante una sola epoca, con la configuracion `configs/av/omni3b_v4.yaml` del repositorio jevtrainer. El proceso finalizo el 4 de octubre de 2026. El repositorio ocupa 0,3 GB, coherente con un adaptador LoRA mas el fichero de readout (`readout.json`) en lugar de pesos completos.
+El entrenamiento consistió en un LoRA con r=32 y alpha=64 aplicado sobre el thinker de Qwen2.5-Omni-3B, durante una época sobre 79 conjuntos de datos de texto, imagen, audio y vídeo, según la configuración `configs/av/omni3b_v4.yaml` del repositorio jevtrainer. El resultado es un checkpoint de aproximadamente 9,7 GB en formato safetensors con los pesos del thinker y el LoRA ya fusionados, junto con el readout y el tokenizador.
 
-Su relevancia actual es acotada pero concreta: demuestra que un ajuste LoRA de bajo rango sobre un modelo omni de 3B parametros mejora de forma medible tareas de comprension audiovisual y de hablante, con incrementos de entre 2,18 y 5,61 puntos porcentuales sobre el modelo base en los cinco benchmarks reportados, y con una calibracion muy ajustada en el holdout interno (ECE 0,0096). Es, por tanto, mas interesante como receta reproducible de ajuste multimodal que como modelo listo para produccion.
+Su relevancia radica en que mejora de forma medible las capacidades del modelo base en benchmarks de razonamiento multimodal (WorldSense, OmniBench, Daily-Omni, AV-Odyssey y SpeakerBench), con una exactitud del 85,03 % en el conjunto de validación interno de 1.610 ejemplos. Es un modelo de nicho, orientado a tareas de decisión multimodal más que a generación abierta, y con muy poca tracción en la comunidad (31 descargas en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Thinker de Qwen2.5-Omni (transformer multimodal) con adaptador LoRA y cabezal de decision `marker`; la rama talker no se carga |
-| Parametros totales | 3B en el modelo base Qwen2.5-Omni-3B; el repositorio solo contiene el adaptador LoRA (r=32, alpha=64) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el modelo base Qwen2.5-Omni-3B declara 32 768 tokens segun su documentacion |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA + `readout.json`) |
-| Tamano del repositorio | 0,3 GB |
-| Modelo base | Qwen/Qwen2.5-Omni-3B |
-| Modalidades de entrada | Texto, imagen, audio y video |
-| Salida | Etiqueta de decision `marker` |
-| Fecha de finalizacion del entrenamiento | 2026-10-04 |
+| Arquitectura | Transformer multimodal derivada de Qwen2.5-Omni-3B (thinker), con adaptador LoRA fusionado y readout `marker` |
+| Parametros totales | 3B (heredados del modelo base Qwen2.5-Omni-3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (directorio `model/` con thinker + LoRA fusionado, readout y tokenizador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del thinker de Qwen2.5-Omni-3B, un transformer multimodal que procesa texto, imagen, audio y video en un unico espacio de representaciones. Sobre ese thinker se entrena un adaptador LoRA de rango 32 y alpha 64, mas un cabezal de lectura cuya salida es `marker`. La model card especifica explicitamente que solo se carga el thinker y que la salida de voz no se emplea, de modo que el modelo no genera habla pese a derivar de una familia omni.
+El modelo parte de Qwen2.5-Omni-3B, un transformer multimodal que procesa texto, imagen, audio y vídeo, y que en su forma original incluye una rama "thinker" (razonamiento) y una rama de síntesis de voz. JevTrainer Omni 3B conserva únicamente el thinker y descarta la salida de voz. Sobre esa base se aplica un LoRA de rango 32 y alpha 64, que posteriormente se fusiona con los pesos del thinker para producir el checkpoint final. La salida del modelo se gestiona mediante un componente de lectura denominado `marker`, que da nombre al estilo de decisión "Jev".
 
-Los datos de entrenamiento provienen de 79 conjuntos de texto, imagen, audio y video, procesados durante una sola epoca con la configuracion `configs/av/omni3b_v4.yaml`. No se documenta en la informacion disponible el volumen total de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; dado que se trata de un ajuste LoRA supervisado sobre un cabezal de decision, lo previsible es un entrenamiento supervisado clasico, pero esto no se confirma en la model card. El holdout de evaluacion interna consta de 1 610 ejemplos, con una exactitud del 85,03 %, una puntuacion de habilidad (skill) del 79,54 % y un ECE de 0,0096.
+El entrenamiento se realizó durante una sola época sobre 79 conjuntos de datos que cubren las cuatro modalidades (texto, imagen, audio y vídeo), según la configuración `configs/av/omni3b_v4.yaml` del repositorio jevtrainer. La model card no detalla el volumen total de tokens ni la composición exacta del dataset, ni indica si se emplearon técnicas de RLHF o DPO. El conjunto de validación (holdout) consta de 1.610 ejemplos, sobre los que se reporta una exactitud del 85,03 %, una puntuación de habilidad (skill) del 79,54 % y un error de calibración ECE de 0,0096, lo que sugiere una calibración de probabilidades muy ajustada.
 
 ## Capacidades
 
-- Comprension multimodal conjunta: procesa texto, imagenes, audio y video como entrada, de forma simultanea segun la model card.
-- Decision multimodal: genera una etiqueta `marker` en lugar de texto libre, orientada a tareas de clasificacion o decision sobre el contenido de la entrada.
-- Razonamiento sobre conocimiento del mundo a partir de video: evaluado en WorldSense.
-- Comprension audiovisual integrada: evaluado en OmniBench y AV-Odyssey.
-- Comprension de audio y contexto diario: evaluado en Daily-Omni.
-- Tareas relacionadas con hablante: evaluado en SpeakerBench.
-- No soporta: generacion de voz (la rama talker no se carga), y no se documenta soporte de tool calling, function calling, uso agentico ni modo de razonamiento explicito.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Procesamiento multimodal de entrada: texto, imágenes, vídeo y audio.
+- Razonamiento y decisión multimodal: el modelo está orientado a producir una "lectura" (`marker`) sobre la situación presentada, más que a generar texto libre extenso.
+- Comprensión audiovisual: evaluado en benchmarks como AV-Odyssey y SpeakerBench, que miden razonamiento sobre vídeo y audio.
+- Comprensión de escenas y sentido del mundo: evaluado en WorldSense y Daily-Omni.
+- Razonamiento ómnibus multimodal: evaluado en OmniBench.
+- No incluye salida de voz: la rama de síntesis de habla del modelo base no se carga.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo "thinking" explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Moderacion de contenido audiovisual: el modelo puede clasificar fragmentos de video y audio con una unica pasada multimodal, emitiendo una decision `marker` por clip; es adecuado porque integra las cuatro modalidades en un mismo thinker de 3B, con un coste de inferencia bajo.
-- Verificacion de coherencia entre audio y video: util para detectar doblajes mal sincronizados, pistas de audio manipuladas o desalineaciones en pipelines de postproduccion, aprovechando su evaluacion en AV-Odyssey.
-- Analisis de reuniones y transcripciones con identificacion de hablante: la evaluacion en SpeakerBench sugiere que el cabezal distingue caracteristicas del hablante; se puede emplear para etiquetar turnos o validar diarizacion antes de un postprocesado con ASR.
-- Etiquetado automatico de archivos multimedia a escala: al ser un adaptador de 0,3 GB sobre un base de 3B, permite desplegar multiples cabezales de decision sobre el mismo thinker con requisitos de memoria contenidos.
-- Clasificacion de escenas con conocimiento del mundo: tareas de catalogacion de video divulgativo, documental o educativo donde se necesita decidir si el contenido se ajusta a una categoria tematica (WorldSense).
-- Filtrado previo en pipelines de generacion aumentada: usar el modelo como clasificador de admision que decida si un video, audio o combinacion merece pasar a un modelo mayor, reduciendo coste computacional.
-- Investigacion en ajuste eficiente: sirve como referencia reproducible de hasta donde llega un LoRA r=32 sobre un modelo omni de 3B, con configuracion y scripts de evaluacion publicados en el repositorio jevtrainer.
-- Analisis de actividad cotidiana en primera persona: clasificacion de secuencias de video largo con contexto diario (Daily-Omni), por ejemplo en estudios de usabilidad o registros de actividad.
+- Moderación y clasificación de contenido audiovisual: el modelo puede recibir un vídeo o audio y emitir una decisión calibrada (ECE 0,0096) sobre su adecuación, aprovechando su entrenamiento en AV-Odyssey y SpeakerBench.
+- Análisis de reuniones y llamadas: al procesar audio y texto conjuntamente, puede clasificar o etiquetar intervenciones de hablantes, apoyándose en su rendimiento en SpeakerBench (43,69 % frente a 39,69 % del base).
+- Descripción y decisión sobre imágenes en pipelines de inspección: con entrada de imagen y texto, puede emitir una lectura estructurada sobre el estado de un producto o escena, útil en control de calidad automatizado.
+- Comprensión de vídeo para sistemas de asistencia: su mejora en Daily-Omni (54,05 % frente a 49,79 %) lo hace apto para tareas de comprensión de actividades cotidianas en vídeo, como resúmenes de eventos o alertas.
+- Razonamiento sobre el mundo físico en robótica o agentes simulados: WorldSense mide el sentido común sobre escenas y objetos; el modelo puede emplearse para validar decisiones de un agente en entornos simulados.
+- Evaluación comparativa de modelos multimodales: dado que el repositorio incluye un pipeline de evaluación (`jt eval`) y benchmarks definidos, puede usarse como referencia o baseline en estudios de razonamiento multimodal.
+- Investigación en ajuste fino multimodal: el código y la configuración de entrenamiento están publicados, por lo que sirve como ejemplo reproducible de LoRA sobre Qwen2.5-Omni para quienes quieran replicar el proceso.
 
 ## Benchmarks y rendimiento
 
-Exactitud en porcentaje, segun la model card del autor.
+Exactitud en porcentaje, según la model card:
 
 | Modelo | WorldSense | OmniBench | Daily-Omni | AV-Odyssey | SpeakerBench |
 |---|---:|---:|---:|---:|---:|
-| Qwen2.5-Omni-3B (base) | 34,87 | 43,82 | 49,79 | 31,99 | 39,69 |
+| Qwen2.5-Omni-3B | 34,87 | 43,82 | 49,79 | 31,99 | 39,69 |
 | JevTrainer Omni 3B | 37,05 | 49,43 | 54,05 | 36,60 | 43,69 |
-| Diferencia (puntos) | +2,18 | +5,61 | +4,26 | +4,61 | +4,00 |
 
-Metricas internas del holdout (1 610 ejemplos), segun la model card: exactitud 85,03 %, skill 79,54 %, ECE 0,0096.
+Además, en el holdout interno de 1.610 ejemplos se reporta una exactitud del 85,03 %, una puntuación de habilidad del 79,54 % y un ECE de 0,0096.
 
 ## Requisitos de hardware
 
-- El repositorio descargado ocupa 0,3 GB, pero la inferencia requiere ademas los pesos completos de Qwen2.5-Omni-3B, que no se incluyen.
-- VRAM estimada para el modelo base en bf16: en torno a 6-8 GB solo para pesos, mas el coste de los codificadores de vision y audio y de las activaciones sobre entradas de video. Cifra estimada a partir del tamano del modelo; no confirmada en la informacion proporcionada.
-- GPU consumer: un modelo de 3B en bf16 cabe con holgura en tarjetas de 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090) y, con cuantizacion, en tarjetas de 8-10 GB. La viabilidad con video de resolucion alta o secuencias largas depende de la memoria del codificador y no esta documentada.
-- GPU de centro de datos: A100, H100 o L40S son suficientes y permiten procesar lotes mayores para evaluacion o etiquetado masivo.
-- Opciones de despliegue: el flujo documentado en la model card es el propio repositorio `jevtrainer` (instalacion con `pip install -e .`, descarga con `huggingface-cli` y evaluacion con `jt eval`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y la presencia de un cabezal de decision personalizado complica su uso directo en esos servidores.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 3B en precisión completa (fp16/bf16) requiere del orden de 6-8 GB solo para los pesos, más el coste de los codificadores multimodales (visión y audio), que en Qwen2.5-Omni añaden sobrecarga adicional.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría esperar que funcione en GPUs de consumo con suficiente VRAM, pero no hay confirmación oficial.
+- ¿Cabe en GPU de consumo? No confirmado. El tamaño de 3B sugiere que podría ejecutarse en GPUs con 12-16 GB o más, pero la ausencia de cuantizaciones publicadas y la carga de los módulos multimodales impiden asegurarlo.
+- Opciones de despliegue: el repositorio jevtrainer proporciona la función `load()` para leer el directorio `model/` y un comando `jt eval` para evaluación. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | Benchmarks (OmniBench) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| JevTrainer Omni 3B | 3B + LoRA r=32 | Adaptador de decision multimodal | No disponible | 49,43 | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen2.5-Omni-3B | 3B | Modelo omni generativo (thinker + talker) | 32 768 tokens segun documentacion del base | 43,82 | Apache 2.0 | Hugging Face |
-| Qwen2.5-Omni-7B | 7B | Modelo omni generativo | 32 768 tokens segun documentacion del base | No disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
-| Qwen2.5-VL-3B | 3B | Modelo vision-lenguaje (sin audio) | No disponible en la informacion proporcionada | No aplica (no cubre audio) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento (media aproximada de los 5 benchmarks) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| JevTrainer Omni 3B | 3B | no disponible | ~44,2 % | apache-2.0 | Hugging Face (31 descargas) |
+| Qwen2.5-Omni-3B | 3B | no disponible | ~40,0 % | apache-2.0 | Hugging Face (modelo base ampliamente disponible) |
+| Alternativas de mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion con cifras verificables en la informacion proporcionada es contra el modelo base Qwen2.5-Omni-3B, sobre el que JevTrainer Omni 3B mejora en los cinco benchmarks reportados. Las filas de Qwen2.5-Omni-7B y Qwen2.5-VL-3B se incluyen como alternativas de categoria, pero sus resultados no estan disponibles en la informacion suministrada.
+La única comparación documentada es contra su modelo base, Qwen2.5-Omni-3B, sobre el que mejora en los cinco benchmarks reportados. No se dispone de datos frente a otros modelos multimodales de 3B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autonomo: sin los pesos de Qwen/Qwen2.5-Omni-3B no se puede ejecutar. El repositorio de 0,3 GB no contiene el modelo completo.
-- La salida es una etiqueta `marker`, no texto libre. No sirve como sustituto de un asistente conversacional ni de un modelo generativo generalista.
-- No se carga la rama de salida de voz (talker): el modelo no puede generar habla pese a derivar de una familia omni.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado pipeline en Hugging Face. No hay evidencia de uso en produccion por terceros.
-- Los resultados de benchmarks los reporta el propio autor del modelo; no consta una evaluacion independiente.
-- El holdout interno es de 1 610 ejemplos y pertenece al mismo proceso de entrenamiento, por lo que la exactitud del 85,03 % no es directamente extrapolable a datos externos.
-- Sesgos conocidos: no disponibles en la informacion proporcionada. Al derivar de Qwen2.5-Omni, hereda los sesgos del modelo base, no documentados en esta ficha.
-- Riesgo de alucinacion: en un cabezal de decision el riesgo se manifiesta como falsos positivos o etiquetas `marker` incorrectas con alta confianza; el ECE reportado (0,0096) sugiere buena calibracion en el holdout interno, pero no hay datos de calibracion fuera de distribucion.
-- Idiomas soportados: no disponibles. Si la tarea de decision depende de texto o habla en idiomas distintos del ingles, la cobertura es incierta.
-- Limitaciones de contexto: no se especifica la longitud de contexto efectiva tras el ajuste LoRA; en tareas con video largo esto es un factor critico.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los 79 datasets de entrenamiento, cuya composicion no se detalla.
-- Caveat de produccion: no se documentan tasas de error por modalidad, latencia, throughput ni comportamiento con entradas mal formadas. Cualquier despliegue real exige una evaluacion propia con datos del dominio objetivo.
+- Modelo de nicho con muy poca validación externa: 31 descargas y 0 likes en el momento de la consulta, sin revisión por pares ni adopción comunitaria documentada.
+- Orientado a decisión/lectura (`marker`), no a generación abierta: puede no comportarse como un chatbot o generador de texto convencional.
+- Sin rama de voz: no puede producir salida de audio, a diferencia del modelo base.
+- Idiomas soportados no declarados: riesgo de comportamiento deficiente fuera del idioma o idiomas de entrenamiento, que no se especifican.
+- Longitud de contexto no documentada: no se puede garantizar el manejo de entradas largas.
+- Sesgos: no documentados, pero hereda los del modelo base y los de los 79 datasets de entrenamiento, cuya composición no se detalla.
+- Riesgo de alucinación: no cuantificado; la calibración reportada (ECE 0,0096) es sobre el holdout interno y no garantiza calibración fuera de distribución.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-Omni-3B y de los datasets empleados.
+- Reproducibilidad limitada: la configuración de entrenamiento está publicada, pero no el detalle completo de los 79 datasets ni el volumen de tokens.
+- Fecha de creación en 2026 y nomenclatura poco convencional: conviene confirmar la integridad y procedencia de los pesos antes de usarlos en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/weihongliang/jevtrainer-omni3b-2026-10-04
-- Modelo base Qwen2.5-Omni-3B: https://huggingface.co/Qwen/Qwen2.5-Omni-3B
-- Repositorio de entrenamiento jevtrainer: https://github.com/hongliang-wei/jevtrainer
-- Configuracion de entrenamiento citada: `configs/av/omni3b_v4.yaml` (dentro del repositorio jevtrainer)
-- Configuracion de evaluacion citada: `configs/eval/av_omni.yaml` (dentro del repositorio jevtrainer)
-- La busqueda web realizada no devolvio resultados relevantes sobre este modelo: los unicos enlaces recuperados corresponden a documentacion de NixOS y no guardan relacion con la ficha.
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Omni-3B
+- Repositorio de código: https://github.com/hongliang-wei/jevtrainer

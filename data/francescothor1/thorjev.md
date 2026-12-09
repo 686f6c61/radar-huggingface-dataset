@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Thorjev es un ajuste fino mediante LoRA de los modelos Spark-X2.5 (en sus variantes de 4B y 1.7B) desarrollado por el usuario francescothor1, orientado específicamente a la generación de decisiones tipadas dentro del framework Rizzo Flow. A diferencia de un modelo conversacional al uso, este modelo no genera texto: recibe un estado no estructurado y produce decisiones con tipo (`boolean`, `choice`, `score`) acompañadas de sus probabilidades. Cada consulta se resuelve con un único forward pass, leyendo la softmax sobre los logits de las letras de respuesta (`A`, `B`, …) en la última posición del prompt.
+ThorJev es un ajuste fino mediante LoRA de los modelos Spark-X2.5-4B y Spark-X2.5-1.7B de XHToken, publicado por el usuario francescothor1. No es un modelo conversacional: convierte un estado no estructurado en decisiones tipadas (`boolean`, `choice`, `score`) con distribuciones de probabilidad asociadas, y no genera texto. El modelo realiza un único forward pass por pregunta y la respuesta se obtiene aplicando softmax sobre los logits de las letras de respuesta (`A`, `B`, ...) en la última posición del prompt.
 
-El modelo base es la familia Spark-X2.5 de XHToken, con arquitectura transformer y pesos en BF16. El repositorio incluye tanto los adaptadores PEFT (r 16, alpha 32) como los modelos fusionados en safetensors BF16 (8,2 GB para el 4B) y en varios formatos GGUF (BF16, Q8_0 y Q4_K_M). Los parámetros totales reportados en safetensors ascienden a 4.112.079.360, correspondientes a la variante de 4B fusionada.
+El ajuste se integra en el proyecto ThorJev, un motor de decisiones tipadas inspirado en TypeSafe Jev. El adaptador LoRA (r 16, alpha 32) se entrena con entropía cruzada suave entre la distribución objetivo y el softmax sobre las letras de respuesta, sin objetivo de texto. Se distribuyen pesos fusionados en BF16 safetensors (8,2 GB) y en GGUF (Q8_0, BF16, Q4_K_M), además de los adaptadores PEFT aislados.
 
-Su relevancia radica en que aborda un problema concreto de los sistemas de agentes: convertir salidas de modelos en decisiones estructuradas y calibradas, en lugar de texto libre que luego hay que parsear. El ajuste se entrenó con los prompts exactos de `PROMPT_VERSION = "spark-decisions-v3"` del proyecto Rizzo Flow, y el autor advierte que cualquier otro formato de prompt puede inutilizar el adaptador.
+Su relevancia radica en que ofrece una alternativa abierta (licencia Apache 2.0) a sistemas propietarios de decisiones tipadas, con mejoras medibles frente al modelo base: +0,074 de accuracy en el benchmark LocalLLaMA/typed-decisions y una reducción drástica de la divergencia KL (de 2,899 a 0,452). El contexto máximo no está especificado en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Spark-X2.5, `spark2_5` en GGUF) con adaptadores LoRA |
-| Parametros totales | 4.112.079.360 (variante 4B fusionada); variante 1.7B tambien incluida |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (familia Spark-X2.5, arquitectura GGUF `spark2_5`); ajuste mediante LoRA |
+| Parametros totales | 4.112.079.360 (variante 4B fusionada); variante 1.7B disponible por separado |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (GGUF); safetensors BF16; adaptadores PEFT |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF (BF16, Q8_0, Q4_K_M), adaptadores PEFT |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16), GGUF (Q8_0, BF16, Q4_K_M), adaptadores PEFT (LoRA r 16, alpha 32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura transformer de Spark-X2.5 de XHToken, cuyo código (`modeling_spark.py`) se mantiene sin cambios y requiere `trust_remote_code=True` al cargarse con transformers. El ajuste fino se realizó exclusivamente sobre los adaptadores LoRA (rango 16, alpha 32), sin modificar los pesos base. La innovación clave del entrenamiento es que no existe un objetivo de texto: la pérdida es una entropía cruzada suave entre la distribución objetivo y la softmax calculada sobre los logits de las letras de respuesta en la última posición del prompt. De este modo, el modelo aprende a asignar probabilidades calibradas a cada opción de respuesta.
+El modelo base es un transformer decoder-only de la familia Spark-X2.5 (arquitectura `spark2_5` en GGUF), cargado con código propio de XHToken (`modeling_spark.py`, sin modificar) mediante `trust_remote_code=True`. El ajuste consiste en adaptadores LoRA con rango 16 y alpha 32 aplicados sobre el checkpoint BF16. No se entrena ningún objetivo de texto: la pérdida es una entropía cruzada suave entre la distribución objetivo de las decisiones y el softmax sobre los logits de las letras de respuesta (`A`, `B`, ...) en la última posición del prompt. Solo se entrenan los adaptadores.
 
-El entrenamiento se hizo con los prompts exactos de la versión `spark-decisions-v3` (commit `c30cc63`) del proyecto Rizzo Flow. El autor indica que el split de test del benchmark `LocalLLaMA/typed-decisions` no se usó durante el entrenamiento: se excluyó la configuración Open-Jev que comparte flujos (`workflow-controls-v1`) y cualquier estado de entrenamiento que contuviera texto del conjunto de test. Los historiales de entrenamiento (argumentos, pérdida y evaluaciones de desarrollo) están disponibles en `training/history.json` y `training/history-1.7b.json`.
+El adaptador se entrenó con los prompts exactos de `PROMPT_VERSION = "spark-decisions-v3"` (commit `c30cc63` del proyecto ThorJev), y cualquier otro formato de prompt puede inutilizarlo. El conjunto de entrenamiento excluyó la configuración `workflow-controls-v1` de Open-Jev que comparte flujos con el conjunto de test, así como cualquier estado de entrenamiento que contuviera texto del test. Existen dos ejecuciones documentadas (4B y 1.7B) con sus historiales en `training/history.json` y `training/history-1.7b.json`. No se especifica el número de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Clasificación y decisión tipada: produce decisiones de tipo `boolean`, `choice` y `score` con sus probabilidades asociadas.
-- Lectura de logits: la respuesta se obtiene de la softmax sobre las letras de respuesta (`A`, `B`, …) en la última posición, no de texto generado.
-- Un único forward pass por consulta, lo que reduce la latencia frente a esquemas de generación autoregresiva.
-- Soporte de cuantización GGUF para despliegue en llama.cpp (release b11081) y safetensors para transformers y MLX.
-- Compatibilidad con backend MLX (Apple Silicon y MLX-CUDA) usando el checkpoint safetensors.
-- No orientado a conversación: en una aplicación de chat se comporta como un Spark-X2.5 ligeramente modificado y el ajuste no aporta nada en ese contexto.
-- Capacidades multilingües limitadas al inglés (`en`).
-- No se documentan capacidades de tool calling, agentes multi-paso, visión ni audio.
+- Clasificación de estados en decisiones tipadas: `boolean`, `choice` y `score`, con distribución de probabilidad sobre las opciones.
+- Una única pasada forward por pregunta; no genera texto.
+- Salida probabilística calibrada (softmax sobre letras de respuesta), adecuada para umbrales y agregación.
+- Soporte de cuatro flujos evaluados: atención al cliente, procesamiento de facturas, incidentes de seguridad y observabilidad de trazas de agentes.
+- Capacidad multilingüe limitada al inglés.
+- No soporta tool calling, agentes multi-paso ni modos de razonamiento extendido (thinking) en el sentido conversacional; su función es la lectura de logits.
+- Compatible con llama.cpp (release b11081), MLX (Apple Silicon y MLX-CUDA) y transformers.
+- En una aplicación de chat se comporta como un Spark-X2.5 ligeramente modificado; el ajuste no aporta nada en ese uso.
 
 ## Casos de uso
 
-- Clasificación de tickets de atención al cliente: el modelo recibe el estado del ticket y devuelve una decisión tipada (categoría, prioridad o score de urgencia) con probabilidad asociada. El benchmark reporta 0,710 de accuracy en el flujo `customer_service`.
-- Procesamiento de facturas: dado el estado de una factura, el modelo decide la acción a tomar (aprobar, revisar, rechazar) con una distribución de probabilidad calibrada. Flujo `invoice_processing` con 0,714 de accuracy.
-- Triage de incidentes de seguridad: clasificación de incidentes en categorías de respuesta con scores de confianza, útil para enrutar alertas. Flujo `security_incidents` con 0,674 de accuracy.
-- Control de flujos de agentes: selección de la siguiente acción en un pipeline de agente a partir del estado de ejecución, sustituyendo reglas heurísticas por decisiones probabilísticas.
-- Enrutamiento con umbral de confianza: al devolver probabilidades calibradas (ECE 0,112 en Q8_0), permite derivar a revisión humana los casos con baja confianza.
-- Despliegue en hardware modesto: la variante Q4_K_M (2,6 GB) permite ejecutar el modelo en GPUs con poca memoria manteniendo resultados prácticamente idénticos en el benchmark (0,650 de accuracy frente a 0,648 en Q8_0).
-- Integración en pipelines existentes mediante el servidor de Rizzo Flow (`rizzo serve`), que descarga el modelo por commit y verifica el sha256 de cada archivo.
+- Atención al cliente automatizada: clasificar cada turno en decisiones tipadas (por ejemplo, escalar o no, o elegir categoría de incidencia) leyendo los logits de las letras de respuesta; el flujo `customer_service` obtiene 0,710 de accuracy y 0,350 de KL en el benchmark.
+- Procesamiento de facturas: decidir campos booleanos y de elección (aprobación, tipo de gasto, anomalía) sobre estados no estructurados; el flujo `invoice_processing` alcanza 0,714 de accuracy.
+- Triaje de incidentes de seguridad: asignar severidad y categoría como `choice`/`score` con probabilidades para priorizar alertas; el flujo `security_incidents` logra 0,674 de accuracy.
+- Observabilidad de trazas de agentes: clasificar trazas de ejecución de agentes en decisiones tipadas; el flujo `agent_trace_observability` obtiene 0,500 frente a 0,366 del modelo base.
+- Enrutamiento determinista en pipelines: usar la decisión `choice` con su probabilidad para dirigir peticiones a distintos servicios sin generación de texto, con latencia p50 de 195 ms en RTX 5060 Ti (Q8_0).
+- Validación y control de calidad: emplear la decisión `boolean` con umbral de confianza para aceptar o rechazar registros automáticamente, apoyándose en la calibración medida (ECE 0,112).
+- Despliegue en GPUs de poca memoria: usar la cuantización Q4_K_M (2,6 GB) para entornos con VRAM limitada; en el benchmark empató con Q8_0 (0,650 de accuracy).
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test de `LocalLLaMA/typed-decisions` (config `all`, 400 casos, 2.000 decisiones), medidos con llama.cpp b11081 sobre CUDA en una RTX 5060 Ti:
+Test split de `LocalLLaMA/typed-decisions` (config `all`, 400 casos, 2.000 decisiones), medido en llama.cpp b11081 con CUDA sobre RTX 5060 Ti:
 
 | Modelo | Accuracy ↑ | KL from gold ↓ | Brier ↓ | ECE ↓ | p50 por caso |
 |---|---:|---:|---:|---:|---:|
 | Spark-X2.5-4B Q8_0, base | 0,574 | 2,899 | 0,480 | 0,349 | 201 ms |
-| This model, Q8_0 | 0,648 | 0,452 | 0,205 | 0,112 | 195 ms |
+| ThorJev 4B Q8_0 | 0,648 | 0,452 | 0,205 | 0,112 | 195 ms |
 | TypeSafe Jev 1.13.0 (de su dataset card, no re-medido) | 0,727 | 1,442 | 0,148 | – | – |
 
-La mejora en accuracy es de +0,074 con intervalo del 95% de [+0,050, +0,101] (bootstrap emparejado sobre casos). En una RTX PRO 6000 el mismo archivo puntúa 0,650 / 0,454 / 0,205 / 0,111, con una diferencia entre GPUs inferior a 0,002. La variante Q4_K_M puntúa 0,650 / 0,436 / 0,201 / 0,093 con p50 de 198 ms, empatada con Q8_0 en este benchmark (+0,002 [−0,011, +0,015]); el autor advierte que en los pesos originales Q4_K_M costó 4 puntos en los fixtures de SemIf, no re-ejecutados aquí.
+Mejora de accuracy: +0,074, intervalo del 95 % [+0,050, +0,101] (bootstrap emparejado por casos). En RTX PRO 6000 el mismo archivo obtiene 0,650 / 0,454 / 0,205 / 0,111 (diferencia entre GPUs inferior a 0,002). Q4_K_M obtiene 0,650 / 0,436 / 0,201 / 0,093 con p50 de 198 ms, empatado con Q8_0 (+0,002 [−0,011, +0,015]).
 
-Resultados por flujo (accuracy / KL): customer_service 0,710 / 0,350; invoice_processing 0,714 / 0,506; security_incidents 0,674 / 0,434; agent_trace_ob (datos truncados en la información disponible).
+Por flujo (accuracy / KL): `customer_service` 0,710 / 0,350; `invoice_processing` 0,714 / 0,506; `security_incidents` 0,674 / 0,434; `agent_trace_observability` 0,500 / 0,526 (base: 0,366). Por tipo de decisión: noul 0,738, choice 0,637, score 0,593.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,6 GB para Q4_K_M, 4,4 GB para Q8_0, 8,2 GB para BF16 (variante 4B); 1,8 GB para Q8_0 y 3,4 GB para BF16 en la variante 1.7B.
-- GPU recomendadas: RTX 5060 Ti (medida de referencia del autor), RTX PRO 6000; cualquier GPU con al menos 3 GB de VRAM para Q4_K_M.
-- Cabe en GPU de consumo: sí, la variante Q4_K_M en GPUs con 3-4 GB y la Q8_0 en GPUs con 5-6 GB.
-- Opciones de despliegue: llama.cpp (release b11081), Rizzo Flow (`rizzo serve`), transformers con `trust_remote_code=True`, backend MLX (Apple Silicon o MLX-CUDA).
-- Latencia: p50 de 195 ms por caso en Q8_0 y 198 ms en Q4_K_M sobre RTX 5060 Ti.
-- Throughput: no disponible.
+- VRAM estimada: Q4_K_M 2,6 GB; Q8_0 4,4 GB; BF16 8,2 GB (variante 4B). Variante 1.7B: Q8_0 1,8 GB y BF16 3,4 GB.
+- GPU recomendadas: RTX 5060 Ti (medida de referencia), RTX PRO 6000 (verificada), y en general cualquier GPU con al menos 3-9 GB de VRAM según cuantización; MLX-CUDA probado en RTX 5060 Ti.
+- Cabe en GPU de consumo: sí, la variante 4B en Q4_K_M y Q8_0, y la 1.7B en todas sus cuantizaciones.
+- Opciones de despliegue: llama.cpp (release b11081), servidor `thorjev serve` (puerto 8017), MLX (Apple Silicon y MLX-CUDA) y transformers con `trust_remote_code=True`. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: p50 de 195 ms por caso con Q8_0 en RTX 5060 Ti y 198 ms con Q4_K_M; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy (typed-decisions) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| This model (4B, Q8_0) | 4,1B | no disponible | 0,648 | Apache 2.0 | Hugging Face |
-| Spark-X2.5-4B base | 4B | no disponible | 0,574 | no disponible | Hugging Face |
-| TypeSafe Jev 1.13.0 | no disponible | no disponible | 0,727 | no disponible | no disponible |
-
-El modelo base Spark-X2.5-4B sirve como referencia directa del efecto del ajuste LoRA: +0,074 de accuracy y una reducción notable de KL (2,899 a 0,452), Brier (0,480 a 0,205) y ECE (0,349 a 0,112). TypeSafe Jev 1.13.0 obtiene mejor accuracy (0,727) y mejor KL (1,442) según su dataset card, aunque esos valores no fueron re-medidos por el autor en la misma máquina.
+| Modelo | Parametros | Contexto | Accuracy (typed-decisions) | KL | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ThorJev 4B (este) | 4,1B | no disponible | 0,648 | 0,452 | Apache 2.0 | Hugging Face (GGUF, safetensors, LoRA) |
+| Spark-X2.5-4B (base) | 4B | no disponible | 0,574 | 2,899 | no disponible en la informacion | Hugging Face (XHToken) |
+| TypeSafe Jev 1.13.0 | no disponible | no disponible | 0,727 | 1,442 | propietaria (no afiliado) | sistema cerrado |
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: está diseñado para leerse, no para conversar. En una aplicación de chat se comporta como un Spark-X2.5 apenas modificado y el ajuste no aporta valor.
-- Dependencia estricta del formato de prompt: el adaptador se entrenó con los prompts exactos de `PROMPT_VERSION = "spark-decisions-v3"` (commit `c30cc63`); cualquier otro formato puede inutilizarlo.
-- Solo soporta inglés (`en`).
-- Riesgo de alucinación no evaluado en la información disponible; al ser un clasificador de decisiones, el riesgo se traslada a decisiones mal clasificadas con confianza alta.
-- Sesgos conocidos: no documentados en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no se pronuncia sobre la licencia del modelo base Spark-X2.5, que conviene verificar por separado.
-- El modelo no está afiliado a TypeSafe ni es Jev, según aclara el autor.
-- Q4_K_M puede degradar el rendimiento en datos distintos al benchmark: en los pesos originales costó 4 puntos en los fixtures de SemIf, por lo que conviene validarlo con datos propios antes de usarlo en producción.
-- La longitud de contexto no está documentada en la información disponible.
+- No genera texto: usarlo en una aplicación de chat equivale a un Spark-X2.5 apenas modificado y el ajuste no aporta valor.
+- El adaptador solo funciona con los prompts exactos de `spark-decisions-v3` (commit `c30cc63`); otro formato puede inutilizarlo.
+- Solo soporta inglés.
+- Riesgo de alucinación en el sentido de decisiones incorrectas: la accuracy global es 0,648, con el flujo de observabilidad de agentes en 0,500.
+- La cuantización Q4_K_M no se validó sobre los fixtures de SemIf; el autor advierte que en los pesos originales costó 4 puntos y recomienda verificarla con datos propios.
+- El modelo no está afiliado a TypeSafe ni es Jev; la comparación con Jev 1.13.0 procede de su dataset card y no fue re-medida.
+- El resultado no es zero-shot (hay ajuste específico para decisiones tipadas), aunque el entrenamiento excluyó datos de los cuatro flujos de test.
+- Licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre el modelo base Spark-X2.5.
+- La longitud de contexto no está documentada, lo que limita la planificación de estados largos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/francescothor1/thorjev
+- Modelo en Hugging Face: https://huggingface.co/francescothor1/thorjev
+- Variante 1.7B: https://huggingface.co/francescothor1/thorjev-1.7b
 - Modelo base 4B: https://huggingface.co/XHToken/Spark-X2.5-4B
 - Modelo base 1.7B: https://huggingface.co/XHToken/Spark-X2.5-1.7B
-- Repositorio Rizzo Flow: https://github.com/Rizzo-AI-Academy/rizzo-flow
-- Variante 1.7B en Hugging Face: https://huggingface.co/rizzoaiacademy/rizzo-flow-1.7b
+- Repositorio ThorJev: https://github.com/francescofusano72-creator/ThorJev
 - Dataset de benchmark: https://huggingface.co/datasets/LocalLLaMA/typed-decisions

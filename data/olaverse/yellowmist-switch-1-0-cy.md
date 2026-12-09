@@ -2,98 +2,107 @@
 
 ## Resumen
 
-YellowMIST-Switch-1.0-CY es un modelo de identificacion de idioma a nivel de palabra disenado especificamente para texto con cambio de codigo (code-switching), es decir, mensajes en los que el hablante alterna entre dos o mas idiomas dentro de la misma frase. Lo desarrolla olaverse y se distribuye bajo licencia Apache 2.0. El modelo cubre 55 idiomas de escritura cirilica mas una clase `other` para numeros, puntuacion y simbolos, y esta pensado para ejecutarse en dispositivo (on-device) con un coste computacional minimo.
+YellowMIST-Switch-1.0-CY es un modelo de identificación de idioma a nivel de palabra (token-classification) desarrollado por Olaverse Labs, diseñado específicamente para texto con mezcla de idiomas (code-switching) en lenguas de escritura cirílica. Se trata de un fine-tune del encoder de caracteres YellowMIST-Encoder-15M-CY, de unos 15 millones de parámetros, que asigna una etiqueta de idioma a cada carácter y luego promedia las predicciones por palabra para determinar el idioma de cada token.
 
-Tecnicamente es un encoder de caracteres de unos 15 millones de parametros, afinado a partir de olaverse/YellowMIST-Encoder-15M-CY. En lugar de tokenizar palabras, procesa caracteres y asigna una etiqueta de idioma por caracter, promediando despues por palabra. Esta decision de diseno lo hace robusto frente a erratas, ausencia de marcas diacriticas, jerga y variaciones ortograficas que romperian un tokenizador convencional.
+El modelo resuelve un problema concreto: en mensajes reales de chat, los hablantes alternan entre su lengua local y una lengua puente (típicamente ruso, inglés o francés) a mitad de frase. Los tokenizadores de subpalabras convencionales se rompen ante slang, faltas de ortografía o marcas diacríticas ausentes; al operar a nivel de carácter, este modelo es robusto frente a esas variaciones. Cubre 55 lenguas cirílicas más una clase `other` para números, puntuación y símbolos.
 
-Su relevancia actual radica en que la mayoria de los detectores de idioma estan entrenados sobre texto monolingue limpio y fallan en el habla real de chat, donde el cambio de idioma es la norma en comunidades bilingues. YellowMIST-Switch aborda ese caso concreto con un modelo lo bastante pequeno para correr en CPU mediante ONNX Runtime, lo que lo hace apto para aplicaciones moviles y web sin infraestructura GPU.
+Es relevante por su enfoque en despliegue on-device: el modelo se distribuye en formato ONNX (incluida una variante int8) y se ejecuta en CPU con ONNX Runtime, integrándose en la librería `yellowmist` (Python, JavaScript y CLI). Su tamaño reducido y licencia Apache 2.0 lo hacen adecuado para aplicaciones móviles y de escritorio que necesitan identificar idioma por palabra sin depender de la nube. El repositorio ha sido movido al repo agregado `olaverse/YellowMIST-Switch-1.0`, carpeta `CY/`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer a nivel de caracter (base: YellowMIST-Encoder-15M-CY) |
+| Arquitectura | Encoder de caracteres tipo transformer (base: YellowMIST-Encoder-15M-CY), clasificación por carácter promediada por palabra |
 | Parametros totales | 15.019.144 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | aproximadamente 250 caracteres por llamada (segun la model card) |
-| Tipos de cuantizacion | INT8 (model.int8.onnx incluido); pesos PyTorch en safetensors |
-| Idiomas soportados | 55 idiomas de escritura cirilica mas `other` (abk, abq, ady, agx, alt, ava, azj, bak, bel, bul, bxr, che, chu, chv, crh, dar, gag, inh, kaa, kaz, kbd, khk, kir, kjh, koi, kpv, krc, kum, lbe, lez, mdf, mhr, mkd, mrj, myv, nog, orv, oss, rmy, ron, rue, rus, sah, srp, tab, tat, tgk, tuk, tyv, udm, uig, ukr, uzn, xal, yrk) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (incluye variante INT8), PyTorch |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | aproximadamente 250 caracteres por llamada (según la model card) |
+| Tipos de cuantizacion | ONNX int8 (`model.int8.onnx`); pesos safetensors en precisión original |
+| Idiomas soportados | 55 lenguas de escritura cirílica (abk, abq, ady, agx, alt, ava, azj, bak, bel, bul, bxr, che, chu, chv, crh, dar, gag, inh, kaa, kaz, kbd, khk, kir, kjh, koi, kpv, krc, kum, lbe, lez, mdf, mhr, mkd, mrj, myv, nog, orv, oss, rmy, ron, rue, rus, sah, srp, tab, tat, tgk, tuk, tyv, udm, uig, ukr, uzn, xal, yrk) más clase `other` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX (incluida variante int8), PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer que opera sobre caracteres en lugar de subpalabras. Cada caracter de la secuencia recibe una etiqueta de idioma y la prediccion final por palabra se obtiene promediando los logits de los caracteres que la componen. La entrada se normaliza en NFC y se procesa en ventanas de aproximadamente 250 caracteres. La arquitectura base es un encoder de 15 millones de parametros (YellowMIST-Encoder-15M-CY), afinado para la tarea de etiquetado de idioma a nivel de caracter.
+El modelo se construye sobre un encoder de caracteres de 15M de parámetros (YellowMIST-Encoder-15M-CY). La tarea se formula como clasificación de tokens a nivel de carácter: cada carácter recibe una etiqueta de idioma y la predicción final por palabra se obtiene promediando los logits de los caracteres que la componen. Esta decisión de diseño elimina la dependencia de un tokenizador de subpalabras, lo que permite procesar texto con errores tipográficos, sin mayúsculas o sin marcas diacríticas sin degradación del vocabulario.
 
-El entrenamiento consistio en 6000 pasos con lotes de 64 ejemplos construidos a partir del corpus YellowMIST. La composicion de los ejemplos mezcla varios patrones: la mitad son texto en un idioma principal con islas de una o dos palabras de otro idioma (mayoritariamente ruso, el patron real mas comun), el resto alternan tramos de palabras entre dos idiomas, y un 30 por ciento de los ejemplos son monolingues. Los idiomas se muestrean en proporcion al tamano de su corpus elevado a la potencia 0.3, lo que evita que las lenguas minoritarias queden infrapredichas frente a las mayoritarias. Se aplico ruido de estilo chat: sin puntuacion y en minusculas donde el alfabeto distingue mayusculas. Todo el texto de entrenamiento proviene del corpus YellowMIST; los conjuntos LinCE se usaron unicamente como test.
+El fine-tune se realizó durante 6.000 pasos con lotes de 64 ejemplos construidos a partir del corpus YellowMIST. La composición de los ejemplos mezcla tres patrones: la mitad son texto en lengua principal con islas de una o dos palabras en otra lengua (mayoritariamente ruso, el patrón real más común); el resto alternan tramos de palabras entre dos idiomas; y un 30% de los ejemplos son monolingües. Los idiomas se muestrean en proporción al tamaño de su corpus elevado a la potencia 0,3, lo que evita que las lenguas mayoritarias dominen las predicciones sobre las minoritarias. Se aplicó ruido de estilo chat (sin puntuación y en minúsculas donde el alfabeto distingue caja). Los conjuntos LinCE se usaron únicamente como test.
 
 ## Capacidades
 
-- Identificacion de idioma a nivel de palabra en texto con cambio de codigo, con deteccion del punto exacto donde se produce el cambio.
-- Asignacion de etiqueta `other` a numeros, puntuacion y simbolos.
-- Robustez ortografica: al leer caracteres, tolera erratas, ausencia de marcas diacriticas, jerga y variaciones de escritura.
-- Soporte de 55 idiomas de escritura cirilica, incluidas lenguas minoritarias de Rusia, Asia Central y los Balcanes.
-- Modo con pista de idiomas (`langs`): el usuario declara que idiomas escribe y el modelo restringe la prediccion a ese conjunto, lo que eleva notablemente la precision.
-- Parametro de sensibilidad (0-1) para ajustar cuantos cambios de idioma se detectan.
-- Ejecucion en CPU mediante ONNX Runtime, apta para dispositivo.
-- No soporta tool calling, agentes, vision ni audio; es exclusivamente un clasificador de tokens.
+- Identificación de idioma a nivel de palabra en texto con code-switching entre lenguas cirílicas.
+- Detección de puntos de cambio de idioma (switch-point detection) dentro de una misma frase.
+- Robustez ante variaciones ortográficas: slang, erratas, ausencia de mayúsculas y de marcas diacríticas, gracias al procesamiento a nivel de carácter.
+- Clasificación de 55 lenguas cirílicas más la etiqueta `other` para números, puntuación y símbolos.
+- Restricción opcional del conjunto de etiquetas candidatas mediante el parámetro `langs`, que mejora notablemente la precisión.
+- Ajuste de sensibilidad (0-1) para detectar más o menos cambios de idioma.
+- Ejecución on-device en CPU con ONNX Runtime, sin necesidad de GPU.
+- Integración con la librería `yellowmist` en Python, JavaScript y línea de comandos.
+- No soporta tool calling, agentes ni generación de texto: es un modelo discriminativo de etiquetado.
 
 ## Casos de uso
 
-- Moderacion y enrutado de chat multilingue: en una aplicacion de mensajeria con usuarios que mezclan ruso con lenguas locales, el modelo etiqueta cada palabra para decidir a que cola de moderacion o a que modelo de traduccion enviar el mensaje.
-- Traduccion selectiva por segmento: al conocer que palabras estan en que idioma, un pipeline puede traducir solo las islas en lengua extranjera y preservar el resto del texto, algo habitual en comunidades bilingues.
-- Analitica de code-switching: medir la frecuencia y el punto de cambio de idioma en corpus de redes sociales para estudios sociolinguisticos o de mercado.
-- Correccion y normalizacion ortografica: identificar el idioma de cada palabra permite aplicar el corrector o el diccionario adecuado en textos con erratas y sin diacriticos.
-- Busqueda y recuperacion multilingue: indexar documentos por idioma a nivel de palabra para mejorar la recuperacion en corpus donde un mismo documento mezcla lenguas cirilicas.
-- Procesamiento on-device en apps moviles: al ser un modelo de 15M de parametros en INT8 y correr en CPU con ONNX Runtime, puede integrarse en aplicaciones sin conexion ni backend GPU.
-- Preprocesado para LLM: etiquetar el idioma por palabra antes de enviar texto a un modelo grande para condicionar el prompt o filtrar segmentos.
+- Normalización de entrada en asistentes conversacionales multilingües: antes de enrutar un mensaje a un modelo generativo o a un motor de traducción, el sistema identifica qué tramos están en qué lengua cirílica y aplica el tratamiento adecuado a cada segmento.
+- Moderación de contenido en foros regionales: detectar automáticamente el idioma de cada palabra permite aplicar filtros o políticas por lengua sin depender de que el usuario declare su idioma.
+- Análisis de sentimiento y minería de opiniones en redes sociales de Asia Central y Cáucaso: al etiquetar por palabra, se pueden separar los tramos en ruso de los tramos en la lengua local antes de alimentar un clasificador monolingüe.
+- Transcripción y post-procesado de ASR: en aplicaciones de dictado o subtitulado donde el hablante mezcla lenguas, el modelo marca qué palabras pertenecen a cada idioma para segmentar o etiquetar la salida.
+- Enrutamiento de traducción en aplicaciones de mensajería: con el parámetro `langs` restringido a las lenguas que el usuario escribe, el sistema decide qué fragmentos enviar a cada motor de traducción, reduciendo coste y errores.
+- Procesamiento por lotes en pipelines de datos: dado su tamaño (15M de parámetros, ~0,3 GB de repo) y su ejecución en CPU con ONNX int8, puede etiquetar grandes volúmenes de documentos en servidores sin GPU.
+- Aplicaciones móviles y de escritorio offline: el modelo cabe en el presupuesto de memoria de un dispositivo de consumo y funciona sin conexión, útil en regiones con conectividad limitada.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Precision por palabra | F1 en punto de cambio | Mensaje completo correcto |
-|---|---|---|---|
-| Texto mixto sintetico (documentos reservados) | 91,3 % | 0,860 | no disponible |
-| Mensajes etiquetados a mano, idiomas declarados | 91,3 % | 0,750 | 81,8 % |
-| Mensajes etiquetados a mano, sin pista de idioma | 63,0 % | 0,600 | 36,4 % |
+Resultados publicados en la model card:
 
-El conjunto de mensajes etiquetados a mano es pequeno, por lo que el autor advierte que variaciones de pocos puntos son ruido. No existe un conjunto publico de test de code-switching que cubra un par de idiomas dentro de este grupo.
+| Conjunto | Métrica | Resultado |
+|---|---|---|
+| Texto mixto sintético (documentos held-out) | Precisión por palabra | 91,3% |
+| Texto mixto sintético (documentos held-out) | F1 de punto de cambio | 0,860 |
+| Mensajes etiquetados a mano, idiomas indicados | Precisión por palabra | 91,3% |
+| Mensajes etiquetados a mano, idiomas indicados | F1 de punto de cambio | 0,750 |
+| Mensajes etiquetados a mano, idiomas indicados | Mensaje completo correcto | 81,8% |
+| Mensajes etiquetados a mano, sin pista de idiomas | Precisión por palabra | 63,0% |
+| Mensajes etiquetados a mano, sin pista de idiomas | F1 de punto de cambio | 0,600 |
+| Mensajes etiquetados a mano, sin pista de idiomas | Mensaje completo correcto | 36,4% |
+
+El conjunto de mensajes etiquetados a mano consta de 11 mensajes cortos, por lo que el autor advierte que variaciones de pocos puntos deben tratarse como ruido. No existe un conjunto público de test de code-switching que cubra un par dentro de este grupo de lenguas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo INT8 ocupa del orden de decenas de MB y se ejecuta en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en cualquier dispositivo consumer, incluidos moviles y navegador via ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (recomendado), libreria `yellowmist` (Python, npm, CLI), PyTorch para reentrenamiento o exportacion.
-- Latencia y throughput: no disponibles de forma numerica; el autor lo describe como modelo on-device de coste minimo, con ventanas de unos 250 caracteres por llamada.
+- VRAM estimada para inferencia: no requiere GPU; el modelo se ejecuta en CPU. Con 15M de parámetros, los pesos en precisión completa ocupan del orden de 60 MB y la variante ONNX int8 en torno a 15-20 MB.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. En caso de usar GPU, cualquier tarjeta con más de 1 GB de memoria sirve.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles y sistemas embebidos.
+- Opciones de despliegue: ONNX Runtime (recomendado, incluido en la librería `yellowmist`), PyTorch, y exportación a otros runtimes compatibles con ONNX.
+- Latencia y throughput: no se han publicado cifras concretas. El procesamiento es por llamadas de hasta ~250 caracteres, lo que implica múltiples invocaciones para textos largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YellowMIST-Switch-1.0-CY | 15M | ~250 caracteres | 55 cirilicos + other | Apache 2.0 | Code-switching a nivel de palabra, on-device |
-| fastText lid.176 | no disponible | no disponible | 176 | MIT | Identificacion de idioma por documento/linea |
-| GlotLID | no disponible | no disponible | mas de 2000 | Apache 2.0 | Identificacion de idioma multilingue a nivel de linea |
-| CLD3 (Chromium) | no disponible | no disponible | ~100 | BSD | Deteccion de idioma en navegador |
+| YellowMIST-Switch-1.0-CY | 15M | ~250 caracteres por llamada | Identificación de idioma por carácter, 55 lenguas cirílicas | Apache 2.0 | Hugging Face, ONNX, librería `yellowmist` |
+| YellowMIST-Encoder-15M-CY (modelo base) | 15M | no disponible | Encoder de caracteres sin fine-tune de identificación | Apache 2.0 | Hugging Face |
+| Modelos de identificación de idioma basados en fastText (p. ej. lid.176) | ~1M-10M | documento completo | Clasificación a nivel de documento o frase | MIT / CC | Bibliotecas estándar |
+| yellowmist (otras regiones, p. ej. Switch-1.0 con otros grupos de escritura) | 15M por región | ~250 caracteres | Mismo enfoque, otras familias de escritura | Apache 2.0 | Hugging Face |
 
-Los detectores generalistas como fastText o GlotLID estan orientados a texto monolingue y no ofrecen etiquetado por palabra ni deteccion de puntos de cambio; YellowMIST-Switch se especializa precisamente en ese escenario. No se dispone de comparativas numericas directas publicadas por el autor frente a estas alternativas.
+La comparación con fastText es aproximada: fastText opera a nivel de frase o documento y no está especializado en code-switching intra-frase ni en lenguas cirílicas minoritarias. No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre escritura cirilica; no procesa texto en alfabeto latino, arabe u otros.
-- La precision cae drasticamente sin pista de idioma (63 % frente a 91,3 %), por lo que en produccion conviene declarar siempre los idiomas del usuario.
-- El conjunto de evaluacion con mensajes reales es muy pequeno; las cifras deben tomarse con cautela.
-- Ventana de contexto corta (~250 caracteres), lo que obliga a trocear textos largos.
-- Riesgo de confusion entre lenguas cirilicas cercanas o de baja representacion, especialmente sin pista.
-- No hay conjunto publico de referencia para pares de idiomas dentro del grupo, lo que dificulta la validacion externa.
-- Alucinacion en sentido estricto no aplica (es un clasificador), pero puede asignar idiomas incorrectos en palabras ambiguas o prestamos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del corpus YellowMIST si se redistribuyen datos derivados.
-- No soporta mayusculas/minusculas como senal, ya que se entreno con texto en minusculas.
+- El conjunto de evaluación manual es muy pequeño (11 mensajes), por lo que las métricas tienen alta incertidumbre.
+- Sin el parámetro `langs` (sin pista de idiomas), la precisión por palabra cae al 63,0% y solo el 36,4% de los mensajes completos se clasifican correctamente; se recomienda encarecidamente indicar las lenguas del usuario.
+- La ventana de procesamiento es de aproximadamente 250 caracteres por llamada; textos más largos requieren segmentación manual.
+- El modelo solo cubre lenguas de escritura cirílica; no identifica idiomas en otros alfabetos.
+- No existe un conjunto público de test de code-switching para pares dentro de este grupo, lo que limita la validación externa.
+- Riesgo de confusión entre lenguas cercanas o con pocos datos de entrenamiento, aunque el muestreo proporcional a la potencia 0,3 mitiga el sesgo hacia las mayoritarias.
+- Es un modelo discriminativo: no genera texto, no razona y no soporta tool calling; no debe usarse para tareas generativas.
+- El repositorio ha sido movido a `olaverse/YellowMIST-Switch-1.0` (carpeta `CY/`); este repo se mantiene solo para versiones antiguas de la librería, lo que puede generar confusión sobre cuál es la versión canónica.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del corpus YellowMIST subyacente si se redistribuyen datos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/olaverse/YellowMIST-Switch-1.0-CY
+- Repositorio agregado (versión actual): https://huggingface.co/olaverse/YellowMIST-Switch-1.0
+- Carpeta CY del repositorio agregado: https://huggingface.co/olaverse/YellowMIST-Switch-1.0/tree/main/CY
 - Modelo base: https://huggingface.co/olaverse/YellowMIST-Encoder-15M-CY
-- Repositorio GitHub: https://github.com/Olaverse-Labs/yellowmist
-- Notebook de fine-tuning: https://github.com/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
+- Repositorio de la librería yellowmist: https://github.com/Olaverse-Labs/yellowmist
+- Notebook de fine-tune: https://github.com/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
 - Notebook en Colab: https://colab.research.google.com/github/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
-- Paquete Dew (entrenamiento): https://pypi.org/project/dew-lm

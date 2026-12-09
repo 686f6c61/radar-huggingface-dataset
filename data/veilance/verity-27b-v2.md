@@ -2,108 +2,100 @@
 
 ## Resumen
 
-Verity-27B-v2 es un modelo de lenguaje publicado en Hugging Face por el usuario Veilance bajo licencia Apache 2.0. La model card del repositorio se limita a declarar la licencia: no incluye descripcion del modelo, arquitectura, composicion de datos de entrenamiento, idiomas soportados, longitud de contexto ni resultados de evaluacion. La denominacion "27B" del identificador sugiere un transformer denso de aproximadamente 27.000 millones de parametros, pero el autor no confirma ese dato en ninguna parte.
+Verity-27B-v2 es un adaptador LoRA/PEFT desarrollado por Veilance (Revix Technologies, Inc.) sobre el modelo base Qwen/Qwen3.8-27B. Su proposito es comparar el comportamiento observado en el navegador (telemetria de peticiones, almacenamiento, senales de fingerprinting) con el texto de una politica de privacidad suministrada, y producir un informe estructurado en JSON con hallazgos, evidencia de soporte y limitaciones. El modelo no navega por si mismo ni inspecciona trafico de red: recibe como entrada un paquete de evidencia preparado por la aplicacion anfitriona y devuelve un analisis.
 
-En el momento de redactar esta ficha el repositorio registra 0 descargas y 0 "likes", y fue creado y actualizado el 6 de octubre de 2026, por lo que no existe validacion alguna por parte de la comunidad ni evidencia publica de su comportamiento. Tampoco se publican pesos cuantizados, ficheros de configuracion visibles ni pipeline declarado en la plataforma.
+La relevancia del modelo reside en su enfoque de separacion de fuentes: distingue lo que la politica declara, lo que se observo durante una visita y lo que la evidencia disponible permite sostener. Esto lo orienta a tareas de investigacion y auditoria de privacidad, no a clasificacion generica. El adaptador se distribuye junto al modelo base de 27B parametros y esta especializado en salida estructurada JSON con categorias de comparacion predefinidas.
 
-Su relevancia actual es, por tanto, limitada y de caracter exploratorio: puede interesar como objeto de inspeccion tecnica, pero no hay elementos objetivos para recomendarlo en produccion frente a alternativas consolidadas de su mismo rango de tamano. Las busquedas web realizadas no han devuelto ningun paper, blog, repositorio o demo asociado al modelo.
+El modelo solo declara soporte para ingles y su licencia es Apache 2.0. El repositorio del adaptador ocupa aproximadamente 1.0 GB, coherente con un conjunto de pesos LoRA sobre un modelo de 27B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se especifica en la model card; el identificador sugiere un transformer denso, sin confirmar) |
-| Parametros totales | no disponible (la denominacion "27B" sugiere ~27.000 millones, sin confirmar) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.8-27B) con adaptador LoRA/PEFT |
+| Parametros totales | 27B (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados en la informacion disponible) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
-| Identificador en Hugging Face | Veilance/Verity-27B-v2 |
-| Autor | Veilance |
-| Fecha de publicacion | 6 de octubre de 2026 (creacion y ultima actualizacion) |
-| Descargas / likes | 0 / 0 |
-| Region declarada | us |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base para inferencia |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido, ni detalla mecanismos de atencion, estrategias de decodificacion o tecnicas de optimizacion. Tampoco consta que exista un modelo base previo, un proceso de ajuste fino supervisado, RLHF, DPO u otra etapa de alineamiento.
+El modelo es un adaptador LoRA/PEFT cargado junto al modelo base Qwen/Qwen3.8-27B, un transformer de 27B parametros. La libreria declarada es `peft` y la relacion con el modelo base es `adapter`. No se especifica en la informacion disponible la composicion del dataset de entrenamiento, el numero de tokens utilizados, ni si se aplicaron tecnicas de RLHF o DPO.
 
-No hay datos sobre el volumen de tokens de entrenamiento, la composicion del corpus, la mezcla de idiomas ni las tecnicas de filtrado aplicadas. Las busquedas web no han localizado ningun articulo tecnico, informe de entrenamiento o repositorio de codigo vinculado a este identificador, por lo que cualquier afirmacion sobre su proceso de entrenamiento seria especulativa.
+La innovacion tecnica destacable es la especializacion en salida estructurada: el adaptador produce informes JSON con hallazgos, evidencia, recuentos y confianza, y opera sobre un esquema de categorias de comparacion definido (Matched, Partially matched, Policy only, Observed only, Possible contradiction, Indeterminate). El modelo esta disenado para trabajar con dos fuentes de evidencia: observaciones de navegador acotadas en el tiempo y material de politica recuperado. La recoleccion de telemetria, la recuperacion de politicas y la preparacion de la entrada corresponden a la aplicacion anfitriona, no al modelo.
 
 ## Capacidades
 
-No es posible confirmar ninguna capacidad concreta a partir de la informacion disponible. La model card no documenta ninguna de las siguientes facetas, por lo que deben considerarse no verificadas:
-
-- Generacion de texto, razonamiento, codigo o matematicas: sin datos publicados.
-- Soporte de tool calling o function calling: sin datos publicados.
-- Soporte de agentes y razonamiento multi-paso: sin datos publicados.
-- Capacidades multilingues: sin datos publicados; ni siquiera se declaran idiomas en la plataforma.
-- Modo de razonamiento explicito ("thinking mode"), vision o audio: sin datos publicados.
-- Cualquier capacidad diferencial respecto a un transformer generativo generico: sin datos publicados.
-
-Cualquier evaluacion funcional requiere descargar los pesos y ejecutar pruebas propias.
+- Analisis de privacidad: compara el texto de una politica de privacidad con telemetria observada de navegador.
+- Generacion de informes estructurados en JSON con hallazgos, evidencia de soporte, recuentos y nivel de confianza.
+- Comparacion de practicas declaradas frente a comportamiento observado en categorias como peticiones de primera y tercera parte, hosts de terceros y clasificaciones de trackers.
+- Analisis de operaciones de almacenamiento: cookies, localStorage, sessionStorage, IndexedDB y cache.
+- Deteccion de senales de fingerprinting: canvas, WebGL, audio, propiedades del navigator, informacion de pantalla y otras senales relacionadas.
+- Analisis de WebRTC, permisos, service workers y contexto de pagina o navegacion.
+- Clasificacion de hallazgos en seis categorias de comparacion con interpretacion definida.
+- Salida con etiquetas think (mencionadas en la model card como parte del formato de razonamiento del modelo base).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponibles como capacidad declarada; el modelo esta orientado a una tarea de analisis unica.
+- Capacidades multilingues: solo ingles declarado.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipotesis condicionales, supeditadas a que el modelo se comporte como un transformer denso generico de ~27.000 millones de parametros y a que las pruebas de validacion propias lo confirmen. No deben tomarse como recomendaciones respaldadas por datos publicados.
-
-- Evaluacion interna de candidatos a modelo base: un equipo puede descargar los pesos, medir perplejidad en un corpus propio y comparar con modelos ya validados antes de plantear su adopcion.
-- Generacion de codigo en prototipos: si el modelo rinde en tareas de completado de codigo, podria integrarse en un asistente de desarrollo interno, siempre con revision humana obligatoria.
-- Resumen de documentacion tecnica: uso tipico de un modelo de este rango de tamano, condicionado a que la longitud de contexto declarada en la configuracion sea suficiente para los documentos objetivo.
-- Clasificacion y extraccion de informacion estructurada: tareas de etiquetado o extraccion de entidades sobre texto en lote, con validacion por muestreo.
-- Experimentacion academica: analisis de sesgos, robustez y comportamientos de alucinacion sobre un modelo con licencia permisiva.
-- Despliegue en entornos con requisitos de licencia laxa: la licencia Apache 2.0 facilita la integracion en productos propietarios, a diferencia de licencias con clausulas de uso restringido.
-- Base para ajuste fino especifico de dominio: si la arquitectura resulta ser un transformer estandar, podria servir como punto de partida para LoRA o ajuste completo en nichos concretos.
+- Auditoria de politicas de privacidad: un investigador introduce la telemetria de una visita y el texto de la politica aplicable, y el modelo devuelve un informe JSON que senala practicas no declaradas o posibles contradicciones. Es adecuado porque separa explicitamente lo declarado de lo observado.
+- Revision de cumplimiento en productos de navegador: integrado en una extension o navegador con recoleccion de senales, el adaptador puede generar informes por dominio que ayuden a los usuarios a entender que datos se recogen frente a lo que la politica afirma.
+- Investigacion academica sobre transparencia: el modelo permite procesar de forma estandarizada pares de telemetria y politica, produciendo salidas JSON comparables entre sitios para estudios de privacidad a escala.
+- Analisis de fingerprinting: con telemetria de senales de canvas, WebGL, audio y navigator, el modelo puede identificar si la politica describe practicas de fingerprinting y si se observaron senales coherentes o no declaradas.
+- Deteccion de trackers no divulgados: a partir de la lista de hosts de terceros y clasificaciones de trackers, el modelo compara con las divulgaciones de la politica y marca comportamientos observados sin divulgacion suficientemente relevante.
+- Generacion de evidencia para revision humana: el informe JSON con evidencia de soporte y limitaciones sirve como material de partida para analistas que necesitan revisar casos de posible contradiccion antes de emitir conclusiones.
+- Integracion en pipelines de analisis automatizado: la salida estructurada permite alimentar dashboards o sistemas de alerta que agreguen hallazgos por dominio, siempre que la aplicacion anfitriona prepare la entrada y gestione la recuperacion de politicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion, y las busquedas web no han localizado evaluaciones de terceros.
+La model card reporta una comprobacion de precision sobre un unico caso: una visita de 3 segundos a `virustotal.com` con la politica Google SecOps Privacy Notice como material de politica.
+
+| Metrica | Resultado | Puntuacion | Que se comprobo |
+|---|---|---|---|
+| Valores de telemetria citados correctamente | 9 / 9 | 100% | Los nueve valores de telemetria citados en el informe coincidieron con la entrada de prueba. |
+| Hallazgos fundamentados en la entrada | 4 / 4 | 100% | Los cuatro hallazgos reportados estaban soportados por los datos de entrada. |
+| Cobertura de eventos de senal | 76 / 79 eventos | 96.2% | Se contaron 76 de 79 eventos de senal observados como capturados correctamente. |
+
+Estos resultados describen una unica comparacion de informe y miden fidelidad numerica, fundamentacion en la entrada y cobertura de eventos; no establecen precision entre sitios web ni validan independientemente cada etiqueta de comparacion. Las tres puntuaciones usan denominadores distintos y deben reportarse por separado. Las reglas de conteo de eventos y el procedimiento completo de puntuacion no se suministraron con el resumen.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones calculadas a partir de un supuesto de transformer denso de ~27.000 millones de parametros; no proceden de documentacion del autor y deben verificarse contra la configuracion real del modelo.
-
-- Peso de los parametros: aproximadamente 54 GB en FP16/BF16, ~27 GB en cuantizacion de 8 bits y ~14-16 GB en cuantizacion de 4 bits.
-- VRAM adicional: hay que sumar la cache KV, cuyo tamano depende de la longitud de contexto, el numero de capas y el numero de cabezas de atencion; para contextos largos puede superar los 20 GB.
-- GPU profesionales: una sola A100 de 80 GB o H100 de 80 GB permite inferencia en FP16; en 8 bits bastaria una A100 de 40 GB o una L40S de 48 GB.
-- GPU de consumo: en cuantizacion de 4 bits podria caber en una RTX 4090 de 24 GB o una RTX 3090 de 24 GB, con margen reducido para contexto largo; en FP16 no cabe en ninguna GPU de consumo actual.
-- Multi-GPU: para FP16 en configuraciones de baja latencia seria habitual repartir el modelo en dos GPU de 48 GB o 80 GB con tensor parallelism.
-- Opciones de despliegue: no disponible. No hay confirmacion de que existan pesos en formato GGUF para llama.cpp u Ollama, ni de compatibilidad con vLLM, TGI, SGLang o TensorRT-LLM. Si los pesos estan en safetensors con una arquitectura estandar, vLLM y TGI serian las primeras opciones a probar.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un adaptador sobre un modelo base de 27B, los requisitos son los del modelo base mas el adaptador; no se especifican cifras.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la libreria declarada es `peft`, por lo que el adaptador se carga junto al modelo base mediante la libreria PEFT de Hugging Face. No se especifican otras opciones (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento, contexto ni arquitectura de Verity-27B-v2, por lo que no es posible establecer una comparacion cuantitativa. La tabla recoge unicamente los datos publicos de modelos de rango de tamano comparable, a modo de referencia; las cifras de los comparadores corresponden a sus model cards publicas y deben verificarse en la fuente original.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Se trata de un adaptador especializado en analisis de privacidad sobre un modelo base concreto, y no se han facilitado alternativas de la misma categoria ni datos de rendimiento comparativo.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Verity-27B-v2 | no disponible (identificador sugiere ~27B) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-32B | ~32.500 millones | 128.000 tokens | Apache 2.0 | Ampliamente desplegado y evaluado |
-| Gemma 2 27B | ~27.000 millones | 8.192 tokens | Licencia Gemma (con clausulas de uso) | Ampliamente desplegado y evaluado |
-| Mistral Small 3 (24B) | ~24.000 millones | 32.000 tokens | Apache 2.0 | Ampliamente desplegado y evaluado |
-
-La diferencia practica mas relevante no es de especificaciones, sino de madurez: los tres comparadores cuentan con evaluaciones publicas, soporte en frameworks de inferencia y una comunidad activa, mientras que Verity-27B-v2 no ofrece ninguno de esos elementos.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Verity-27B-v2 | 27B (base) + adaptador LoRA | no disponible | Benchmarks de un unico caso (ver seccion) | Apache 2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, informe de entrenamiento ni configuracion publica, lo que impide auditar el modelo.
-- Sin validacion de la comunidad: 0 descargas y 0 "likes" implican que no existen informes independientes de comportamiento, seguridad o calidad.
-- Riesgo elevado de alucinacion: sin datos de alineamiento ni evaluaciones, no puede asumirse ningun control sobre la veracidad de las salidas.
-- Sesgos desconocidos: al no declararse la composicion del corpus ni los idiomas, no es posible anticipar sesgos de genero, raza, idioma o dominio.
-- Cobertura idiomatica incierta: no se declara ningun idioma soportado; el rendimiento en castellano es, en el mejor de los casos, una suposicion.
-- Limitaciones de contexto desconocidas: se desconoce la ventana de contexto real y el comportamiento en contextos largos.
-- Restricciones de licencia: la licencia Apache 2.0 es permisiva y permite uso comercial, pero se aplica sobre un artefacto cuya procedencia de datos y pesos no esta documentada; conviene revisar posibles reclamaciones de terceros.
-- Riesgo de supply chain: descargar pesos de un repositorio sin historial, sin verificacion de integridad publicada y con 0 descargas conlleva riesgo de contenido malicioso o de artefactos alterados; se recomienda inspeccionar los ficheros y ejecutar en entorno aislado.
-- No apto para produccion sin evaluacion previa: no existen datos que respalden su uso en sistemas con usuarios reales.
-- Fecha de publicacion futura respecto a la informacion de contexto disponible: conviene verificar la cronologia y el estado real del repositorio antes de cualquier decision.
+- El benchmark reportado cubre un unico caso (una visita de 3 segundos a un sitio concreto) y no establece precision entre sitios web ni valida cada etiqueta de comparacion.
+- La fundamentacion de un hallazgo significa que tiene soporte en la entrada, no que toda inferencia sea necesariamente correcta.
+- La ausencia de divulgacion en la politica no establece por si sola una contradiccion; una practica no observada en una visita puede ocurrir en otras condiciones.
+- El modelo no navega por si mismo ni inspecciona trafico de red; depende de que la aplicacion anfitriona prepare la telemetria y recupere la politica.
+- Las categorias de comparacion son conceptuales; la integracion debe usar las claves exactas del esquema desplegado.
+- Solo se declara soporte para ingles, lo que limita el analisis de politicas en otros idiomas.
+- No se especifican sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- La licencia es Apache 2.0, lo que permite uso comercial, pero no se detallan restricciones adicionales del autor.
+- El adaptador requiere el modelo base Qwen/Qwen3.8-27B para funcionar; el repositorio de 1.0 GB no es autonomo.
+- No se dispone de informacion sobre el dataset de entrenamiento, lo que dificulta evaluar la cobertura de casos y la robustez fuera del dominio de prueba.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Veilance/Verity-27B-v2
-- Paper: no disponible
-- Repositorio de codigo: no disponible
-- Blog o anuncio del autor: no disponible
-- Demos o espacios interactivos: no disponible
-- Nota sobre la busqueda web: los resultados obtenidos corresponden a portales educativos franceses (ENT del departamento de Aisne, ENT Hauts-de-France, Open Digital Education) y no guardan ninguna relacion con el modelo; no se ha localizado documentacion tecnica asociada a Verity-27B-v2.
+- Modelo en Hugging Face: https://huggingface.co/Veilance/Verity-27B-v2
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Sitio de Veilance: https://veilance.org

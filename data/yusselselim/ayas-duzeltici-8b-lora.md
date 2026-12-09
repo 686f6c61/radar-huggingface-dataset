@@ -2,98 +2,97 @@
 
 ## Resumen
 
-Ayas-Düzeltici 8B es un adaptador LoRA (r=32) entrenado sobre el modelo base Qwen/Qwen3-8B para la corrección ortográfica y gramatical del turco. Lo desarrolla el usuario yuSSelSelim y su objetivo es corregir errores tipicos de escritura en turco: erratas de teclado Q/F, caracteres turcos ausentes (ç, ğ, ı, ö, ş, ü), errores en las particulas de/da/ki/mi, armonia vocálica en sufijos, abreviaturas y expresiones coloquiales, siguiendo las normas de la Türk Dil Kurumu (TDK). El adaptador no sustituye al modelo base: se carga junto a Qwen3-8B mediante PEFT o vLLM.
+Ayas-Düzeltici 8B es un adaptador LoRA de rango 32 entrenado sobre el modelo base Qwen/Qwen3-8B para la corrección ortográfica y gramatical del turco. Lo desarrolla el usuario de Hugging Face yuSSelSelim y resuelve un problema muy concreto: corregir errores de escritura en turco (fallos de teclado Q/F, caracteres turcos ausentes, partículas de/da/ki/mi, armonía vocálica en sufijos, abreviaturas y errores comunes según las normas de la Türk Dil Kurumu) sin alterar el significado ni el estilo del texto original. Es relevante porque demuestra que un adaptador pequeño (0,4 GB en el repositorio) sobre un modelo de 8B puede superar en una tarea acotada a modelos mucho más grandes, y porque publica mediciones detalladas junto con el código de evaluación.
 
-El modelo resuelve un problema concreto y acotado: la normalizacion de texto turco en pipelines de produccion, donde la calidad ortografica afecta a busqueda, moderacion o atencion al cliente. Segun la model card, el adaptador alcanza un 93,4 % de coincidencia exacta de frase en un conjunto realista de 316 frases y un 97,3 % en un examen retenido de 150 frases, frente al 62,3 % y 63,3 % del Qwen3-8B sin adaptar. El flujo completo del repositorio (reglas previas, modelo, proteccion morfologica con zeyrek, reparador ortografico y reglas TDK) eleva la cifra al 95,9 % en el conjunto realista.
-
-Es relevante ahora porque demuestra un patron habitual en IA open source: adaptar un modelo generalista de 8B a una tarea linguistica estrecha con un LoRA pequeno (0,4 GB de pesos) y un dataset curado de 235.318 ejemplos, obteniendo mejoras sustanciales sobre el modelo base y sobre alternativas mucho mayores (Qwen3-27B FP8, con 81,0 % y 82,0 % en los mismos conjuntos). La licencia Apache-2.0 facilita su integracion comercial.
+El adaptador no está pensado para usarse de forma aislada: el autor insiste en integrarlo en un flujo completo (`ayas-duzelt`) que encadena reglas previas, el modelo, protección morfológica con zeyrek, reparación ortográfica, protección de direcciones y reglas TDK deterministas. Con ese flujo alcanza un 95,9 % de frases exactamente correctas en un conjunto realista de 316 frases y un 97,3 % en un examen reservado de 150 frases, frente al 62,3 % y 63,3 % del Qwen3-8B base. La licencia es Apache-2.0 y el modelo está orientado a inferencia en servidor con vLLM o PEFT; existe además una variante MLX 4-bit para Mac.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder Qwen3-8B; r=32, alpha=64, aplicado a todas las capas lineales |
-| Parametros totales | No disponible para el adaptador (el modelo base Qwen3-8B tiene 8,2 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B); la entrada recomendada es una sola frase de hasta 400 caracteres |
-| Tipos de cuantizacion | bf16 para el adaptador; existe una version MLX 4-bit del flujo completo (ayas-duzeltici-8b-mlx-4bit) |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-8B |
+| Parametros totales | no disponible (adaptador LoRA r=32, α=64 sobre todas las capas lineales; el modelo base tiene 8B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B; entrada recomendada de una sola frase de hasta 400 caracteres) |
+| Tipos de cuantizacion | bf16 (adaptador); existe variante MLX 4-bit publicada aparte |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base en safetensors/GGUF segun el repositorio de Qwen |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 insertado en todas las capas lineales de Qwen/Qwen3-8B (revision b968826d9c46dd6066d109eabc6255188de91218). El modelo base es un transformer decoder denso de la familia Qwen3, con modo de razonamiento desactivable; la model card indica que para esta tarea debe usarse con el modo de pensamiento desactivado (enable_thinking=False) y temperatura 0, lo que implica decodificacion determinista.
+El adaptador aplica LoRA con rango 32 y α=64 sobre todas las capas lineales del Qwen3-8B (revisión `b968826d9c46dd6066d109eabc6255188de91218`). El entrenamiento se realizó sobre 235.318 ejemplos que combinan el split de entrenamiento de GECTurk (excluyendo el conjunto de test), frases de la Wikipedia en turco, frases formales y coloquiales generadas con Qwen3.8-27B y filtradas por auto-consistencia, y errores generados programáticamente (teclado Q/F, ausencia de caracteres turcos, partículas de/da/ki/mi, abreviaturas, armonía de sufijos, formas dialectales y errores frecuentes). Los objetivos se limpiaron con reglas TDK. Se ejecutaron 7.350 pasos (aproximadamente una época) con learning rate 2e-4 sobre una única GPU AMD Instinct MI300X.
 
-El entrenamiento uso 235.318 ejemplos compuestos por el split de entrenamiento de GECTurk (excluyendo el conjunto de test), frases de la Wikipedia en turco y frases oficiales y coloquiales generadas con Qwen3-27B y filtradas por auto-consistencia. Se anadieron ejemplos sinteticos generados por codigo para erratas de teclado Q/F, ausencia de caracteres turcos, particulas de/da/ki/mi, abreviaturas, armonia de sufijos, registros dialectales y errores frecuentes. Los objetivos se limpiaron con las reglas de la TDK. El entrenamiento duro 7.350 pasos (aproximadamente una epoca) con learning rate 2e-4 sobre una AMD Instinct MI300X. El sistema prompt de entrenamiento esta fijado en la model card y debe reutilizarse en inferencia.
+La innovación principal no está en la arquitectura sino en el flujo de inferencia: el modelo se entrena con un system prompt fijo (en turco, disponible en la model card) que le instruye a corregir según TDK sin cambiar el significado, devolviendo solo el texto corregido. Se debe desactivar el modo de razonamiento de Qwen3 (`enable_thinking=False`) y usar temperatura 0. El autor recomienda no invocar el modelo aislado, sino a través del pipeline del repositorio, que añade capas deterministas de protección y corrección que elevan la precisión final.
 
 ## Capacidades
 
-- Correccion ortografica en turco: erratas de teclado Q/F, caracteres turcos ausentes, errores comunes segun la TDK.
-- Correccion gramatical: armonia vocalica y de sufijos, particulas de/da/ki/mi, concordancias.
-- Normalizacion de abreviaturas y sufijos numericos.
-- Correccion de expresiones coloquiales y de registro en correspondencia oficial.
-- Preservacion del texto correcto: segun la model card, no introduce cambios innecesarios en frases ya correctas (0/106 y 0/61 en el flujo completo).
-- Generacion de texto conversacional (pipeline text-generation), aunque su uso previsto es la correccion.
-- No soporta tool calling, agentes, vision ni audio segun la informacion disponible.
-- Multilingue: solo turco.
+- Corrección ortográfica en turco: errores de teclado Q/F, caracteres turcos faltantes (ç, ğ, ı, ö, ş, ü).
+- Corrección gramatical según normas TDK: partículas de/da/ki/mi, armonía vocálica en sufijos, sufijos de abreviaturas y números.
+- Normalización de formas coloquiales y de registro en correspondencia oficial.
+- Preservación del texto correcto: devuelve la frase intacta si no detecta errores (0 cambios en 106 y 61 frases correctas en las pruebas del autor).
+- Generación de texto conversacional (pipeline text-generation, tags conversational).
+- No soporta visión, audio ni tool calling de forma nativa; el adaptador está especializado en una única tarea.
+- Capacidad multilingüe limitada al turco; no se documenta rendimiento en otros idiomas.
+- Entrada recomendada de una sola frase de hasta 400 caracteres; el pipeline del repositorio segmenta textos largos.
 
 ## Casos de uso
 
-- Normalizacion de texto en buscadores: corregir consultas de usuarios con erratas antes de indexarlas o enviarlas al motor de busqueda, mejorando la tasa de coincidencia en turco.
-- Moderacion y clasificacion de contenido: limpiar comentarios y mensajes de usuario antes de pasarlos a clasificadores o filtros, reduciendo falsos negativos por errores ortograficos.
-- Atencion al cliente automatizada: preprocesar mensajes entrantes en turco para que el chatbot o el sistema de tickets reciba texto normalizado y pueda interpretar la intencion con mayor fiabilidad.
-- Correccion de correspondencia oficial: el adaptador esta entrenado con frases de registro formal y aplica reglas TDK, adecuado para revisar correos y documentos administrativos antes de su envio.
-- Enriquecimiento de datasets: limpiar corpus turcos extraidos de web o redes sociales (Wikipedia, foros) antes de usarlos para entrenar otros modelos o para analisis linguistico.
-- Integracion en editores y herramientas de escritura: como servicio de correccion en un IDE, procesador de textos o extension de navegador, usando vLLM con el adaptador cargado y el pipeline ayas-duzelt para segmentar textos largos en frases.
-- Pipelines de CI/CD de contenido: validacion automatica de textos turcos en repositorios de documentacion o en flujos de publicacion, con el flujo completo del repositorio para maxima precision.
+- Corrección de textos de atención al cliente: integrado en un servicio de chat o correo, el adaptador normaliza las respuestas de agentes antes de enviarlas, corrigiendo caracteres turcos ausentes y partículas mal escritas sin alterar el contenido.
+- Preprocesado de corpus para NLP en turco: limpiar comentarios, reseñas o textos de redes sociales antes de indexarlos o entrenar otros modelos, reduciendo el ruido ortográfico de forma automática.
+- Revisión de correspondencia oficial: el modelo está entrenado para normalizar el registro coloquial hacia fórmulas de correspondencia formal, útil en administraciones o empresas que redactan en turco.
+- Corrección en editores y extensiones de escritura: desplegado con vLLM y expuesto vía API compatible con OpenAI, puede alimentar un corrector en tiempo real en un editor de texto o en un CMS.
+- Aseguramiento de calidad en localización: verificar traducciones al turco generadas por otros sistemas y corregir errores de sufijos y armonía vocálica antes de publicar.
+- Despliegue local en Mac para revisión personal: la variante MLX 4-bit permite ejecutar el flujo completo en equipos Apple Silicon sin GPU dedicada, útil para periodistas, estudiantes o traductores que trabajan con textos turcos.
+- Generación de datos sintéticos corregidos: usar el pipeline para producir pares error-corrección de alta calidad que sirvan para entrenar modelos más pequeños de corrección.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (porcentaje de frases con coincidencia exacta completa, conjuntos escritos a mano):
+Resultados publicados en la model card (porcentaje de frases exactamente correctas, conjuntos escritos a mano):
 
-| Sistema | Realista (316) | Examen-2 (150, no usado en desarrollo) | Cambios innecesarios en frases correctas |
+| Modelo / configuración | Test realista (316) | Examen-2 (150, no usado en desarrollo) | Cambios innecesarios en frases correctas |
 |---|---|---|---|
-| Qwen3-8B (base, solo modelo) | 62,3 | 63,3 | 18/106 · 12/61 |
-| Qwen3-27B FP8 (solo modelo) | 81,0 | 82,0 | 12/106 · 3/61 |
+| Qwen3-8B base (solo modelo) | 62,3 | 63,3 | 18/106 · 12/61 |
+| Qwen3.8-27B FP8 (solo modelo) | 81,0 | 82,0 | 12/106 · 3/61 |
 | Ayas-Düzeltici (solo modelo, bf16) | 93,4 | 97,3 | 1/106 · 0/61 |
 | Ayas-Düzeltici (flujo completo, MLX 4-bit) | 95,9 | 97,3 | 0/106 · 0/61 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que la tarea evaluada es especifica de correccion ortografica en turco.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores son específicas de la tarea de corrección.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador en si ocupa 0,4 GB; el modelo base Qwen3-8B en bf16 requiere aproximadamente 16 GB, y en cuantizacion 4-bit unos 5-6 GB (estimacion a partir del tamano del modelo base, no confirmada en la model card).
-- GPU recomendadas: AMD Instinct MI300X fue la usada en entrenamiento; para inferencia, A100 o H100 para bf16 con vLLM. En consumer, una RTX 4090 (24 GB) permite bf16 con margen, y GPUs de 8-12 GB pueden usar cuantizacion 4-bit.
-- Cabe en GPU consumer: si, en modelos con 8 GB o mas usando cuantizacion; en bf16 se recomienda 16-24 GB.
-- Opciones de despliegue: vLLM con --enable-lora --max-lora-rank 32 y --lora-modules, PEFT, y MLX 4-bit para Mac (ayas-duzeltici-8b-mlx-4bit). El repositorio incluye el cliente ayas-duzelt que consume la API compatible con OpenAI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; con temperatura 0 y entradas de una sola frase (hasta 400 caracteres) el coste por peticion es bajo, pero no se aportan cifras.
+- El adaptador LoRA ocupa 0,4 GB; requiere cargar el modelo base Qwen3-8B completo (aproximadamente 16 GB en bf16, 8-9 GB en cuantización de 8 bits, 5-6 GB en 4 bits).
+- GPU recomendadas para servidor: AMD Instinct MI300X (usada en el entrenamiento), NVIDIA A100, H100 o L40S para bf16 con vLLM y múltiples adaptadores LoRA.
+- Cabe en GPU de consumo: RTX 4090 (24 GB) en bf16 o 8 bits; RTX 3090, 4080 o 4070 Ti en 4 bits. En Apple Silicon, la variante MLX 4-bit está pensada para ejecución local.
+- Despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules`, PEFT directamente, o MLX para Mac. También es posible servir el modelo base con llama.cpp/Ollama en GGUF y aplicar el adaptador, aunque el autor no lo documenta.
+- Latencia y throughput: no disponibles en la información proporcionada. Con temperatura 0 y entradas de una frase (≤400 caracteres) la generación es corta, por lo que el coste dominante es el prefill del prompt de sistema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ayas-Düzeltici 8B (LoRA) | 8,2 B (base) + adaptador | No disponible | 93,4 / 97,3 % exact-match (solo modelo) | Apache-2.0 | Hugging Face |
-| Qwen3-8B (base) | 8,2 B | No disponible | 62,3 / 63,3 % | Apache-2.0 | Hugging Face |
-| Qwen3-27B FP8 | 27 B | No disponible | 81,0 / 82,0 % | Apache-2.0 | Hugging Face |
+| Ayas-Düzeltici 8B | LoRA sobre 8B | no disponible | Corrección ortográfica/gramatical turca con pipeline determinista | Apache-2.0 | Hugging Face (adaptador + MLX 4-bit) |
+| Qwen3-8B base | 8B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B FP8 | 27B | no disponible | Modelo generalista de mayor tamaño | no disponible | no disponible |
+| GECTurk (referencia de datos) | no aplica | no aplica | Corpus de corrección gramatical turca usado en el entrenamiento | Apache-2.0 | Hugging Face (dataset) |
 
-La comparativa se limita a los sistemas medidos en la propia model card; no se dispone de datos de otros correctores ortograficos turcos (por ejemplo, modelos especializados tipo GECTurk) en la informacion proporcionada.
+La comparación relevante es con el modelo base y con el 27B: el adaptador supera a ambos en la tarea específica (93,4-97,3 % frente a 62,3-82,0 %) con un coste de inferencia mucho menor que el 27B.
 
 ## Limitaciones y advertencias
 
-- Entrada pensada para una sola frase de hasta 400 caracteres; los textos largos deben segmentarse con el flujo del repositorio, no enviarse directamente.
-- Requiere el sistema prompt exacto de entrenamiento y el modo de pensamiento desactivado con temperatura 0; usarlo de otra forma puede degradar los resultados.
-- El mejor rendimiento se obtiene con el pipeline completo (reglas, modelo, zeyrek, reparador ortografico, proteccion de direcciones y reglas TDK), no con el adaptador aislado.
-- Solo cubre turco; no es un modelo multilingue ni un corrector general.
-- Riesgo de alucinacion y de cambios de significado en frases ambiguas o fuera de distribucion (textos muy tecnicos, jerga no vista en entrenamiento).
-- Sesgos: el entrenamiento incluye frases generadas por otro modelo (Qwen3-27B) y datos de Wikipedia, lo que puede introducir sesgos de registro o de variedad linguistica.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-8B y las fuentes de datos (Wikipedia CC BY-SA 4.0, GECTurk Apache-2.0) imponen obligaciones de atribucion recogidas en el archivo NOTICE del repositorio.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de terceros sobre los resultados publicados.
-- No soporta tool calling, agentes, vision ni audio.
+- Especializado exclusivamente en turco; no se ha evaluado su comportamiento en otros idiomas y el adaptador puede degradar el rendimiento general del modelo base fuera de la tarea.
+- Diseñado para una sola frase de hasta 400 caracteres; sin el pipeline del repositorio, los textos largos no se segmentan y la calidad puede caer.
+- Requiere el system prompt exacto de entrenamiento y `enable_thinking=False` con temperatura 0; otros ajustes pueden producir explicaciones o cambios de estilo no deseados.
+- Riesgo de sobrecorrección en textos con variantes dialectales o nombres propios; el autor mitiga esto con capas de protección en el pipeline, pero el modelo aislado no las incluye.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a entradas adversarias.
+- Aunque la licencia es Apache-2.0, el dataset de entrenamiento es CC BY-SA 4.0 y las frases de Wikipedia también; el autor incluye un archivo NOTICE con las atribuciones, que conviene revisar antes de un uso comercial a gran escala.
+- El repositorio tiene pocas descargas (24) y ningún "like"; es un proyecto reciente y de un solo autor, sin validación independiente de los resultados publicados.
+- No hay datos publicados de latencia, throughput ni consumo de memoria en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yuSSelSelim/ayas-duzeltici-8b-lora
-- Version MLX 4-bit: https://huggingface.co/yuSSelSelim/ayas-duzeltici-8b-mlx-4bit
-- Repositorio del proyecto (codigo, reglas, mediciones): https://github.com/yuSSelSelim/ayas-duzeltici
+- Variante MLX 4-bit: https://huggingface.co/yuSSelSelim/ayas-duzeltici-8b-mlx-4bit
+- Dataset de entrenamiento: https://huggingface.co/datasets/yuSSelSelim/ayas-duzeltici-veri
+- Repositorio con código, reglas y mediciones: https://github.com/yuSSelSelim/ayas-duzeltici
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

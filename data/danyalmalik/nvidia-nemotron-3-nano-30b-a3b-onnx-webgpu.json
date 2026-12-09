@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Remove Background from Image for Free – remove.bg",
-      "url": "https://www.remove.bg/",
-      "snippet": "Remove image backgrounds automatically in 5 seconds with just one click. Don't spend hours manually picking pixels. Upload your …"
-    },
-    {
-      "title": "Upload Image – remove.bg",
-      "url": "https://www.remove.bg/uploads",
-      "snippet": "Select an image & remove the background – 100% automatically – in 5 seconds – without a single click – for free."
-    },
-    {
-      "title": "Instant Background Remover - Remove Bg for Free Online",
-      "url": "https://www.photoroom.com/tools/background-remover",
-      "snippet": "With Photoroom, you can remove the background from any image while preserving every detail. Our AI background remover …"
-    },
-    {
-      "title": "Image background remover - iLoveIMG",
-      "url": "https://www.iloveimg.com/remove-background",
-      "snippet": "Remove image backgrounds online with our powerful background removal tool. Save time editing with this AI-powered tool that …"
-    },
-    {
-      "title": "Free Background Remover: Remove BG from Image Online",
-      "url": "https://www.pixelcut.ai/background-remover",
-      "snippet": "Our BG Remover removes the background 100% automatically in less than 3 seconds! With our AI-powered technology, you'll be …"
-    }
-  ]
+  "sources": []
 }

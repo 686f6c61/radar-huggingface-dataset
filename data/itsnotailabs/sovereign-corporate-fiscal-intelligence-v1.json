@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "vgem-neustadt.ris.kommune-aktiv.de",
-      "url": "https://vgem-neustadt.ris.kommune-aktiv.de/eingang.asp",
-      "snippet": ""
-    },
-    {
-      "title": "vgem-neustadt.ris.kommune-aktiv.de",
-      "url": "https://vgem-neustadt.ris.kommune-aktiv.de/eingang.asp?cvg=ST",
-      "snippet": ""
-    },
-    {
-      "title": "www.kommune-aktiv.de",
-      "url": "https://www.kommune-aktiv.de/login/sm/internetsoftware/-/-/page",
-      "snippet": "Login-Bereich für Nutzer von Kommune-Aktiv, einer Plattform mit Softwarelösungen für die öffentliche Verwaltung."
-    },
-    {
-      "title": "Verwaltungsgemeinschaft Neustadt a.d. Waldnaab",
-      "url": "https://www.vgem-neustadt.de/",
-      "snippet": "Die fünf Gemeinden Kirchendemenreuth, Markt Parkstein, Püchersreuth, Störnstein und Theisseil haben sich 1973 zu einer …"
-    },
-    {
-      "title": "vgem-neustadt.ris.kommune-aktiv.de",
-      "url": "https://vgem-neustadt.ris.kommune-aktiv.de/seite/de/rathaus/11152/-/Bekanntmachung.html",
-      "snippet": ""
-    }
-  ]
+  "sources": []
 }

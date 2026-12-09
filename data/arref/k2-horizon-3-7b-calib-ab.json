@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "arref/K2-Horizon-3.7B-Calib-AB",
+  "slug": "arref-k2-horizon-3-7b-calib-ab",
+  "author": "arref",
+  "url": "https://huggingface.co/arref/K2-Horizon-3.7B-Calib-AB",
+  "created_at": "2026-12-09T19:35:29.000Z",
+  "updated_at": "2026-12-09T20:06:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "k2_horizon",
+    "text-generation",
+    "k2-horizon",
+    "calibration",
+    "dpo",
+    "agent",
+    "tool-use",
+    "apache-2.0",
+    "conversational",
+    "custom_code",
+    "base_model:IFM/K2-Horizon-3.7B",
+    "base_model:finetune:IFM/K2-Horizon-3.7B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5058255360,
+  "parameters_human": "5.06B",
+  "storage_bytes": 10137185084,
+  "storage_human": "10.1 GB",
+  "context_length": null,
+  "base_model": "IFM/K2-Horizon-3.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Amerigo Resources Ltd. (ARREF) Stock Price, News, Quote & History ...",
+      "url": "https://finance.yahoo.com/quote/ARREF/",
+      "snippet": "Find the latest Amerigo Resources Ltd. (ARREF) stock quote, history, news and other vital information to help you with your stock …"
+    },
+    {
+      "title": "ASSOCIATION RHUMATOLOGIQUE POUR LA RECHERCHE, …",
+      "url": "https://www.net1901.org/association/ASSOCIATION-RHUMATOLOGIQUE-POUR-LA-RECHERCHE-LENSEIGNEMENT-ET-LA-FORMATION-CONTINUE-ARREF,1751065.html",
+      "snippet": "Nov 8, 2026 · ASSOCIATION RHUMATOLOGIQUE POUR LA RECHERCHE, L'ENSEIGNEMENT ET LA FORMATION CONTINUE …"
+    },
+    {
+      "title": "Amerigo Resources Ltd. (ARREF) Stock Price, Quote, News",
+      "url": "https://seekingalpha.com/symbol/ARREF",
+      "snippet": "A high-level overview of Amerigo Resources Ltd. (ARREF) stock. View (ARREF) real-time stock price, chart, news, analysis, analyst …"
+    },
+    {
+      "title": "Société ASSOCIATION RHUMATOLOGIQUE POUR LA …",
+      "url": "https://www.pappers.fr/entreprise/association-rhumatologique-pour-la-recherche-lenseignement-et-la-formation-continue-arref-W872010916",
+      "snippet": "Feb 19, 2016 · ASSOCIATION RHUMATOLOGIQUE POUR LA RECHERCHE, L'ENSEIGNEMENT ET LA FORMATION CONTINUE …"
+    }
+  ]
+}

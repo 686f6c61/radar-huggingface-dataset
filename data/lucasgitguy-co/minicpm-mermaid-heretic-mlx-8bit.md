@@ -2,87 +2,97 @@
 
 ## Resumen
 
-MiniCPM Mermaid Heretic MLX 8-bit es una cuantización en 8 bits del modelo Lucasgitguy-co/minicpm-mermaid-heretic, publicada por el mismo autor (Lucasgitguy-co) y orientada al ecosistema MLX de Apple Silicon. El modelo base pertenece a la familia MiniCPM (arquitectura MiniCPMV4_7, según los tags de Hugging Face) y este artefacto concreto se distribuye en formato safetensors con pesos de 8 bits para su uso con la librería mlx y mlx_vlm. Cuenta con 1.554.476.272 parámetros totales y un repositorio de 2,8 GB.
+minicpm-mermaid-heretic-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo minicpm-mermaid-heretic, un modelo multimodal (vision-lenguaje) de la familia MiniCPM-V 4.7. Lo publica el usuario Lucasgitguy-co, que también firma el modelo base, y está pensado para su ejecución eficiente en Apple Silicon mediante la librería MLX (mlx-vlm). El modelo base deriva de MiniCPM-V, la familia de modelos vision-lenguaje de OpenBMB, aunque esta variante concreta ("mermaid-heretic") ha sido adaptada por el autor, presumiblemente para tareas de generación de diagramas Mermaid.
 
-La relevancia de esta ficha es acotada: se trata de una cuantización derivada de un modelo base de autoría independiente, sin model card técnica detallada, sin resultados de benchmarks publicados y con cero descargas y cero likes en el momento de la consulta. No hay información sobre el proceso de entrenamiento del modelo base, los datos utilizados ni las capacidades exactas más allá de lo que sugieren los tags. La model card únicamente documenta el comando de generación con mlx_vlm y un smoke test greedy que produce una salida truncada.
+El modelo cuenta con aproximadamente 1.554 millones de parámetros (1,55 mil millones) y un repositorio de 2,8 GB en safetensors, coherente con una cuantización de 8 bits de un modelo de ese tamaño. La cuantización se ha realizado con `mlx_vlm.convert` y la herramienta lvw-calibrate, y se distribuye bajo licencia Apache 2.0.
 
-El valor práctico del artefacto reside en permitir ejecutar un modelo de la familia MiniCPM en hardware Apple Silicon mediante MLX con cuantización de 8 bits, lo que reduce el peso en memoria respecto a los pesos originales. Cualquier evaluación adicional sobre calidad, idiomas o comportamiento requiere consultar el modelo base, cuya información tampoco está disponible en la documentación proporcionada.
+Su relevancia es práctica: ofrece una versión de 8 bits que mantiene una divergencia KL muy baja respecto al modelo BF16 original (0,0017 de media), lo que la convierte en una opción viable para desplegar un modelo vision-lenguaje pequeño en hardware de consumo Apple (probado en un M4 con 16 GB) sin degradar significativamente la calidad de generación de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniCPMV4_7 (familia MiniCPM; detalles de arquitectura interna no disponibles) |
-| Parametros totales | 1.554.476.272 |
+| Arquitectura | Transformer multimodal (vision-lenguaje), familia MiniCPM-V 4.7 (minicpmv4_7) |
+| Parametros totales | 1.554.476.272 (~1,55 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX); el modelo base dispone de cuantizaciones GGUF dinámicas según la model card |
+| Tipos de cuantizacion | 8 bits (MLX); existe variante MLX 4 bits del mismo modelo |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX, 8-bit) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), librería mlx |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base. Los tags de Hugging Face indican la variante MiniCPMV4_7, lo que sitúa el modelo en la familia MiniCPM, pero no se especifica si se trata de un transformer denso, un modelo multimodal con torre de visión u otra configuración. El número de parámetros totales (1.554.476.272, aproximadamente 1,55 mil millones) es el único dato estructural confirmado.
+El modelo pertenece a la familia MiniCPM-V 4.7, una arquitectura transformer multimodal que combina un codificador visual con un modelo de lenguaje para tareas de comprensión de imágenes y generación de texto. La model card no detalla la composición exacta del codificador visual ni del componente lingüístico, ni el número de tokens de entrenamiento del modelo base.
 
-Respecto al entrenamiento, la model card no describe el corpus, el número de tokens, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias. La model card menciona un directorio `training/` que explicaría cómo se entrenó el modelo y cómo reajustarlo, y un directorio `calibration/` con el conjunto de calibración, el conjunto de validación y los comandos para las cuantizaciones GGUF dinámicas, generados con la herramienta lvw-calibrate. Esta cuantización MLX 8-bit se produjo con `mlx_vlm.convert`. No hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+Esta variante concreta es una cuantización post-entrenamiento a 8 bits realizada con `mlx_vlm.convert` y la herramienta lvw-calibrate del autor. La model card documenta un proceso de calibración con conjuntos de calibración y de validación (held-out) para las variantes GGUF dinámicas, y reporta la divergencia KL frente al modelo BF16 original medida sobre texto reservado (32 fragmentos de 512 tokens, puntuando la segunda mitad de cada uno, 8.160 tokens en total). No se ha medido en esta ficha la calidad de lectura de diagramas en imágenes; las métricas reportadas son solo de texto a través del modelo de lenguaje.
 
 ## Capacidades
 
-- Generación de texto autoregresiva: el smoke test de la model card muestra una respuesta a la pregunta "The capital of France is" con un estilo de razonamiento explícito ("Let me think about this. The question is about the capital of France. I...").
-- Posible capacidad multimodal: el tag MiniCPMV4_7 y el uso de mlx_vlm (librería de visión-lenguaje para MLX) sugieren soporte de entrada visual, aunque no está confirmado en la documentación.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se listan idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no confirmadas; el modelo base se denomina "heretic", término que en la práctica habitual indica un ajuste para reducir rechazos, pero no hay documentación que lo confirme.
+- Generación de texto y razonamiento de propósito general, con una calidad de cuantización a 8 bits muy cercana al modelo BF16 (97,6 % de coincidencia en el token más probable).
+- Procesamiento de imágenes y diagramas: el modelo base es vision-lenguaje (MiniCPM-V), por lo que se espera capacidad de comprensión visual, aunque la model card no la mide explícitamente en esta variante.
+- Generación de diagramas Mermaid, según sugiere el nombre del modelo base ("mermaid"), si bien no se documenta formalmente en la model card.
+- Ejecución local en Apple Silicon mediante MLX (mlx-vlm), con soporte de generación greedy.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (los idiomas no se especifican).
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX 8-bit permite cargar el modelo con mlx_vlm en equipos con memoria unificada, usando el comando documentado `mlx_vlm.generate --model Lucasgitguy-co/minicpm-mermaid-heretic-MLX-8bit`. Es adecuado por su tamaño reducido (2,8 GB de repositorio) frente a pesos sin cuantizar.
-- Prototipado rápido de pipelines de generación de texto: al ser un modelo de ~1,55 mil millones de parámetros, sirve para validar prompts, plantillas y flujos antes de escalar a modelos mayores, con tiempos de carga bajos en MLX.
-- Experimentación con cuantización: el repositorio incluye material de calibración y comandos para cuantizaciones GGUF dinámicas, útil para comparar calidad entre 8-bit MLX y otras precisiones sobre el mismo modelo base.
-- Generación de diagramas Mermaid: el nombre del modelo ("mermaid") sugiere un ajuste orientado a producir diagramas Mermaid, lo que permitiría integrarlo en herramientas de documentación que conviertan descripciones textuales en diagramas; esta capacidad no está verificada en la documentación.
-- Evaluación de modelos "heretic" en entornos controlados: si el ajuste heretic reduce rechazos, el modelo podría emplearse en tareas de redacción donde otros modelos censuran en exceso; requiere validación propia por la ausencia de benchmarks.
-- Base para fine-tuning ligero: al ser apache-2.0 y de tamaño contenido, puede servir como punto de partida para ajustes específicos de dominio en hardware de consumo, consultando el directorio `training/` del modelo base.
+- Generación de diagramas Mermaid en local: el modelo, por su nombre y origen, está orientado a producir código de diagramas Mermaid a partir de descripciones o imágenes, y su versión de 8 bits permite ejecutarlo en un portátil Apple sin GPU dedicada.
+- Prototipado de asistentes visuales en Apple Silicon: gracias a MLX y a su tamaño de 1,55 mil millones de parámetros, se puede desplegar en un Mac con 16 GB de RAM unificada para experimentar con descripción de imágenes y respuesta a preguntas sobre ellas.
+- Documentación técnica automatizada: a partir de diagramas de arquitectura o capturas, el modelo puede transcribirlos a texto estructurado o a código de diagrama, integrándose en flujos de documentación.
+- Evaluación de cuantizaciones: al publicar métricas de divergencia KL frente al BF16, sirve como referencia para comparar el impacto de cuantizar a 8 bits frente a 4 bits en un modelo vision-lenguaje pequeño.
+- Inferencia de bajo coste en entornos de desarrollo: con 76,4 tokens por segundo en un M4, es adecuado para tareas interactivas de generación de texto de longitud corta y media en local.
+- Base para ajuste fino: la model card indica que el directorio `training/` explica cómo entrenar y afinar el modelo, por lo que puede usarse como punto de partida para adaptaciones específicas de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta métricas de fidelidad de cuantización (divergencia KL frente al modelo BF16) y velocidad, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K, etc.).
+
+| Variante | KLD media | Percentil 99 | Mismo token superior | tok/s |
+|---|---:|---:|---:|---:|
+| MLX 8 bits (este repo) | 0,0017 | 0,011 | 97,6 % | 76,4 |
+| MLX 4 bits | 0,1083 | 0,765 | 84,4 % | 86,0 |
+
+Medido el 2026-12-08 en un Apple M4 con 16 GB (MLX en GPU), 128 tokens nuevos en modo greedy. Como referencia, la tabla GGUF del mismo modelo medida con llama.cpp sobre el mismo texto reporta Q4_K_M con 0,0961 en modo plano y 0,0451 en modo dinámico.
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: con 1,55 mil millones de parámetros en 8 bits, los pesos ocupan aproximadamente 1,6 GB; el repositorio completo es de 2,8 GB, por lo que se necesita al menos esa cantidad de memoria unificada más el overhead del runtime.
-- GPU recomendadas: el formato MLX está diseñado para Apple Silicon (series M1, M2, M3, M4); no es compatible de forma nativa con CUDA.
-- GPU de consumo: cabe holgadamente en cualquier Mac con memoria unificada de 8 GB o superior; en GPUs NVIDIA no aplica sin conversión a otro formato.
-- Opciones de despliegue: mlx y mlx_vlm (comando documentado); para otros entornos habría que recurrir a las cuantizaciones GGUF del modelo base con llama.cpp u Ollama, no incluidas en este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el repositorio ocupa 2,8 GB en safetensors de 8 bits, por lo que se necesita al menos unos 3-4 GB de memoria unificada para cargar los pesos, más el espacio de trabajo del contexto.
+- GPU recomendadas: el formato MLX está pensado para Apple Silicon (probado en un Apple M4 con 16 GB). No se documenta soporte para GPU NVIDIA ni CUDA en esta variante.
+- ¿Cabe en GPU de consumo? Sí, en equipos Apple Silicon con memoria unificada suficiente (16 GB probados). No se indica compatibilidad con GPU de consumo NVIDIA por el formato MLX.
+- Opciones de despliegue: MLX mediante `mlx_vlm.generate` (comando documentado en la model card). No se documentan vLLM, llama.cpp, Ollama ni TGI para esta variante MLX; para llama.cpp existe una variante GGUF del mismo modelo base.
+- Latencia y throughput: 76,4 tokens por segundo en modo greedy con 128 tokens nuevos en un Apple M4 con 16 GB (medición del autor). La variante de 4 bits alcanza 86,0 tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| minicpm-mermaid-heretic-MLX-8bit | 1,55 B | no disponible | apache-2.0 | safetensors MLX 8-bit | Cuantización de autor independiente, sin benchmarks ni descargas |
-| Modelo base minicpm-mermaid-heretic | no disponible | no disponible | apache-2.0 | no disponible | Origen de esta cuantización; incluye calibración y guía de entrenamiento |
-| Alternativas de ~1-2 B parámetros | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados de modelos comparables en la información proporcionada |
+| minicpm-mermaid-heretic-MLX-8bit | ~1,55 mil millones | no disponible | 8 bits MLX | Apache 2.0 | Hugging Face (MLX) |
+| minicpm-mermaid-heretic (BF16) | ~1,55 mil millones | no disponible | BF16 | Apache 2.0 | Hugging Face (modelo base) |
+| minicpm-mermaid-heretic-MLX-4bit | ~1,55 mil millones | no disponible | 4 bits MLX | Apache 2.0 | Hugging Face (MLX) |
+| minicpm-mermaid-heretic-GGUF | ~1,55 mil millones | no disponible | Q4_K_M y variantes dinámicas | Apache 2.0 | Hugging Face (GGUF) |
 
-No hay datos de rendimiento que permitan una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento en tareas estándar para comparar con otras familias de modelos vision-lenguaje de tamaño similar; la comparación disponible se limita a las variantes de cuantización del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay métricas publicadas de MMLU, HumanEval, GSM8K ni similares, por lo que la calidad real del modelo es desconocida.
-- Model card mínima: solo documenta el comando de generación y un smoke test truncado; no hay información sobre datos de entrenamiento, idiomas ni sesgos.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; sin evaluaciones publicadas no puede acotarse.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide garantizar su idoneidad en producción multilingüe o con documentos largos.
-- Trazabilidad limitada: es una cuantización de un modelo de autoría independiente con cero descargas y cero likes; no hay evidencia de validación por parte de la comunidad.
-- Licencia: apache-2.0 permite uso comercial, pero conviene verificar que el modelo base y sus datos de entrenamiento no impongan restricciones adicionales, dato no disponible.
-- Compatibilidad: los pesos MLX no son portables a CUDA ni a la mayoría de servidores de inferencia estándar (vLLM, TGI), lo que limita su uso a entornos Apple.
-- El término "heretic" sugiere un ajuste para reducir rechazos; sin documentación, el comportamiento en temas sensibles es incierto y requiere pruebas propias antes de desplegarlo.
+- Modelo de autor individual (Lucasgitguy-co) con 37 descargas y 0 likes en el momento de la consulta; no es una publicación oficial de OpenBMB, aunque derive de MiniCPM-V.
+- La calidad de lectura de diagramas en imágenes no se ha medido en esta variante; las métricas de divergencia KL son solo de texto.
+- La model card no documenta la longitud de contexto, los idiomas soportados ni capacidades de tool calling o agentes; no deben asumirse.
+- Riesgo de alucinación inherente a los modelos de lenguaje de tamaño pequeño (~1,55 mil millones de parámetros), especialmente en tareas de razonamiento complejo o conocimiento factual.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales de MiniCPM-V.
+- El formato MLX limita el despliegue a entornos Apple Silicon; para otros entornos hay que recurrir a la variante GGUF o al modelo BF16.
+- El modelo base se denomina "heretic", lo que suele indicar un ajuste para reducir rechazos o restricciones de seguridad; conviene evaluar su comportamiento en producción antes de desplegarlo en aplicaciones sensibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-MLX-8bit
 - Modelo base: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-GGUF
 - Herramienta de calibración lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
-- Documentación de MLX: https://github.com/ml-explore/mlx
-- Documentación de mlx_vlm: https://github.com/Blaizzy/mlx-vlm
+- Script de benchmark lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep

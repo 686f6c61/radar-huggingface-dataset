@@ -2,80 +2,98 @@
 
 ## Resumen
 
-ClimODE es un modelo de pronóstico meteorológico y climático basado en ecuaciones diferenciales ordinarias neuronales (Neural ODE) con un sesgo inductivo físico de transporte. Fue propuesto en 2024 por investigadores de la Universidad Aalto y otras instituciones colaboradoras, y esta versión en Hugging Face es una adaptación realizada por OneScience-Group, no el lanzamiento oficial del grupo Aalto-QuML. El modelo modela la evolución atmosférica como un sistema dinámico en tiempo continuo, lo que permite predicciones a escala global, mensual y regional con estimaciones de incertidumbre.
+ClimODE es un modelo de predicción meteorológica y climática presentado en 2024 por investigadores de la Universidad de Aalto y colaboradores, y adaptado al ecosistema OneScience por el grupo OneScience-Group. A diferencia de los grandes modelos de lenguaje, ClimODE es un modelo científico de dominio específico que representa la evolución atmosférica como un sistema dinámico de tiempo continuo mediante ecuaciones diferenciales ordinarias neuronales (neural ODE) con un sesgo inductivo físico basado en transporte.
 
-La relevancia de ClimODE radica en su enfoque physics-informed: en lugar de tratar el pronóstico como una tarea puramente estadística, incorpora la ecuación de transporte como restricción física dentro de la red neuronal, mejorando la coherencia dinámica de las predicciones. Está entrenado con datos ERA5, utilizando cinco variables atmosféricas (geopotencial, temperatura, temperatura a 2 metros, y componentes del viento a 10 metros) rejilladas a una resolución de 32x64 grados. Es una alternativa ligera y eficiente a los modelos operativos tradicionales, con aplicaciones en investigación y predicción operativa.
+El modelo está diseñado para predicción global, mensual y regional, y se entrena sobre datos ERA5 del Centro Europeo de Predicciones Meteorológicas a Medio Plazo (ECMWF). Trabaja con cinco variables atmosféricas (geopotencial `z`, temperatura `t`, temperatura a 2 m `t2m` y componentes del viento a 10 m `u10` y `v10`), rejillando los campos originales de 721x1440 a una malla de 32x64.
+
+Es relevante ahora porque ofrece una alternativa interpretable y físicamente informada a los modelos puramente data-driven de predicción meteorológica, y porque su publicación en el ecosistema OneScience facilita la reproducción y el entrenamiento distribuido en clústeres con GPU y DCU. La licencia Apache 2.0 permite uso comercial y modificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Neural ODE con sesgo inductivo de transporte (physics-informed) |
+| Arquitectura | Neural ODE con sesgo inductivo físico basado en transporte (physics-informed) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de pronóstico, no de lenguaje) |
+| Longitud de contexto | no aplica (modelo de series temporales atmosféricas, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (checkpoints .pth) |
+| Idiomas soportados | en (documentación y código) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | checkpoints PyTorch (`.pth`); pesos oficiales aún no publicados en el momento de la consulta |
 
 ## Arquitectura y entrenamiento
 
-ClimODE se basa en una red neuronal de ecuaciones diferenciales ordinarias (Neural ODE) que representa la evolución atmosférica como un sistema continuo en el tiempo. La innovación principal es la incorporación de un sesgo inductivo físico basado en la ecuación de transporte, que obliga al modelo a respetar la conservación y advección de las variables atmosféricas. Esta aproximación mejora la interpretabilidad y la estabilidad temporal de las predicciones frente a modelos puramente autoregresivos.
+ClimODE modela la evolución atmosférica como un sistema dinámico de tiempo continuo. En lugar de predecir el siguiente estado mediante una red discreta, integra una neural ODE en la que la función de derivada incorpora un sesgo inductivo físico basado en transporte. Esto permite un avance temporal continuo y coherente con las leyes de conservación aproximadas de la atmósfera, y facilita la generalización a horizontes temporales no vistos durante el entrenamiento.
 
-El entrenamiento se realiza con datos del reanálisis ERA5, utilizando cinco variables: geopotencial (z), temperatura (t), temperatura a 2 metros (t2m) y componentes del viento u10 y v10. Los campos originales de 721x1440 puntos se rejillan a una resolución de 32x64 para el modelo. El dataset OneScience/ERA5 proporciona un subconjunto de estos datos para reproducir el entrenamiento. No se especifican detalles sobre el número de tokens (no aplica), el volumen total de datos ni el uso de técnicas como RLHF o DPO, ya que no es un modelo de lenguaje. La implementación permite entrenamiento en una o varias GPUs mediante PyTorch DistributedDataParallel.
+El entrenamiento se realiza sobre datos ERA5 siguiendo el protocolo de cinco variables del proyecto. La adaptación de OneScience incluye scripts de entrenamiento en GPU única (`scripts/train.py`) y multi-GPU con PyTorch DistributedDataParallel vía `torchrun --nproc_per_node=8`. También ofrece fine-tuning desde un checkpoint existente (`--mode finetune`) y la posibilidad de usar un checkpoint preentrenado oficial (`--use-pretrained`). El repositorio incluye un generador de datos sintéticos (`scripts/fake_data.py`) para validar el pipeline completo sin ERA5 real, aunque esos datos no reproducen las métricas del paper. No se dispone de información sobre el número exacto de tokens o muestras de entrenamiento en la documentación proporcionada.
 
 ## Capacidades
 
-- Pronóstico meteorológico global a corto y medio plazo, con salidas para las cinco variables entrenadas.
-- Predicción con estimación de incertidumbre mediante el cálculo de CRPS (Continuous Ranked Probability Score).
-- Evaluación con métricas estándar: RMSE ponderado por latitud y coeficiente de correlación de anomalías (ACC).
-- Soporte para fine-tuning desde checkpoints preentrenados.
-- Generación de datos sintéticos para validación de pipelines cuando no se dispone de ERA5 real.
-- Ejecución en entornos multi-GPU con torchrun y backend NCCL.
-- Compatibilidad con hardware DCU (aceleradores chinos) mediante el paquete onescience[earth-dcu].
+- Predicción meteorológica global a escala mensual y regional sobre datos ERA5.
+- Modelado de cinco variables atmosféricas: geopotencial, temperatura, temperatura a 2 m y viento zonal y meridional a 10 m.
+- Rejillado de campos de alta resolución (721x1440) a la malla del modelo (32x64).
+- Estimación de incertidumbre en las predicciones (la inferencia escribe predicciones, estimaciones de incertidumbre y objetivos).
+- Evaluación integrada con métricas RMSE ponderado por latitud, ACC y CRPS.
+- Entrenamiento y fine-tuning en GPU única y multi-GPU (DistributedDataParallel).
+- Soporte de ejecución en entornos DCU con DTK 25.04.2 o superior.
+- Generación de datos sintéticos para validación del pipeline.
+- Visualización de resultados por variable en `result/output/figures/`.
+- No soporta tool calling, agentes, visión ni generación de texto: es un modelo científico de predicción numérica.
 
 ## Casos de uso
 
-- Investigación en ciencias atmosféricas: evaluar el comportamiento de un modelo Neural ODE con sesgo físico frente a métodos estadísticos clásicos, utilizando las métricas RMSE, ACC y CRPS para comparar.
-- Pronóstico operativo de temperatura y viento a escala regional: el modelo puede generar predicciones a 32x64 grados, adecuadas para estudios de clima local cuando se requiere rapidez y bajo coste computacional.
-- Validación de pipelines de datos meteorológicos: gracias al script de generación de datos sintéticos (fake_data.py), se puede comprobar la carga, entrenamiento e inferencia sin necesidad de descargar ERA5 completo.
-- Entrenamiento distribuido en clusters: con torchrun y NCCL, se puede escalar el entrenamiento a múltiples GPUs para reducir el tiempo de experimentación.
-- Fine-tuning para dominios específicos: partir de un checkpoint oficial (cuando esté disponible) y ajustar el modelo con datos regionales adicionales para mejorar la precisión local.
-- Enseñanza y demostraciones de IA4S (IA para la ciencia): el entorno OneCode permite ejecutar el modelo en línea para demostraciones educativas sin configuración local.
+- Predicción meteorológica global: entrenar o evaluar ClimODE sobre ERA5 con el protocolo de cinco variables para generar pronósticos a escala mensual, aprovechando la formulación en tiempo continuo de la neural ODE.
+- Validación rápida en local: usar los datos sintéticos ERA5 en HDF5 generados con `scripts/fake_data.py` para comprobar carga de datos, entrenamiento, inferencia, evaluación y visualización antes de lanzar un entrenamiento real.
+- Investigación en modelos físicamente informados: comparar el sesgo inductivo de transporte frente a arquitecturas puramente data-driven en tareas de predicción climática.
+- Entrenamiento distribuido en clúster: lanzar `torchrun --nproc_per_node=8 scripts/train.py` para escalar el entrenamiento con DistributedDataParallel en nodos con GPU o DCU.
+- Fine-tuning sobre dominios regionales: partir de un checkpoint existente con `--mode finetune --checkpoint <ruta>` para adaptar el modelo a una región o periodo concreto.
+- Evaluación de incertidumbre: emplear las estimaciones de incertidumbre y el CRPS generados en `result/output/` para cuantificar la fiabilidad de los pronósticos en estudios de riesgo climático.
+- Ejecución en entornos OneCode/ModelScope: descargar el paquete autónomo, instalar dependencias y ejecutar los scripts directamente en el entorno en línea de OneCode para prototipado rápido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el paper original (arXiv:2404.10024) reporta métricas, pero no se incluyen valores numéricos en esta ficha. La evaluación se realiza mediante scripts que calculan RMSE, ACC y CRPS, pero no se proporcionan cifras comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica que los pesos están pendientes de subida y que los datos sintéticos no reproducen las métricas del paper, por lo que no se presentan cifras de RMSE, ACC o CRPS verificables.
 
 ## Requisitos de hardware
 
-- Se requiere una GPU o DCU reconocida por PyTorch para entrenamiento e inferencia. La CPU solo sirve para generar datos sintéticos y revisar configuración.
-- No se especifica la VRAM mínima ni el número de parámetros, por lo que no se puede estimar con precisión. Dado el tamaño de entrada (32x64) y la arquitectura Neural ODE, es probable que quepa en GPUs de consumo medio, pero no hay datos confirmados.
-- Para entrenamiento multi-GPU se usa NCCL; se recomienda verificar compatibilidad de drivers y versiones de PyTorch.
-- En entornos DCU se requiere DTK 25.04.2 o superior.
-- Opciones de despliegue: scripts de entrenamiento e inferencia en PyTorch; no se mencionan integraciones con vLLM, Ollama o TGI, ya que no es un modelo generativo de texto.
+- Se requiere una GPU o DCU reconocida por PyTorch para entrenamiento e inferencia; la CPU solo sirve para generar datos sintéticos e inspeccionar la configuración.
+- VRAM estimada: no disponible (depende del tamaño del modelo y del lote, no especificado en la documentación).
+- GPU recomendadas: no especificadas por el autor; el entrenamiento multi-GPU usa NCCL con `torchrun --nproc_per_node=8`.
+- Compatibilidad con GPU de consumo: no confirmada; la documentación no detalla requisitos mínimos de VRAM.
+- Despliegue: scripts PyTorch propios (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Entornos DCU: requieren DTK 25.04.2 o superior, o la versión recomendada por OneScience para el clúster.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar ClimODE con otros modelos de pronóstico meteorológico basados en IA (como Pangu-Weather, GraphCast o FourCastNet) en términos de parámetros, contexto o rendimiento. La model card no incluye datos comparativos. Se recomienda consultar el paper original para una comparación científica.
+| Modelo | Enfoque | Variables / resolución | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| ClimODE (OneScience) | Neural ODE con sesgo físico de transporte | 5 variables ERA5, malla 32x64 | Apache 2.0 | Pendiente de subida |
+| FourCastNet | Transformer con atención espectral | Múltiples variables ERA5, alta resolución | No disponible en la información | Pesos públicos en repositorios del autor original |
+| GraphCast | Graph Neural Network | Múltiples variables ERA5, 0.25° | No disponible en la información | Pesos públicos en repositorios de DeepMind |
+| Pangu-Weather | Transformer 3D | Múltiples variables ERA5, 0.25° | No disponible en la información | Pesos públicos en repositorios de Huawei |
+
+La comparación detallada de parámetros, contexto y rendimiento no está disponible en la información proporcionada. Los modelos citados se incluyen como referencia de categoría (predicción meteorológica global con aprendizaje profundo), no como comparación numérica verificada.
 
 ## Limitaciones y advertencias
 
-- Resolución espacial limitada (32x64 grados), muy inferior a la de los modelos operativos de alta resolución; no apto para predicciones detalladas a escala de ciudad.
-- Solo cinco variables atmosféricas; no cubre precipitación, humedad, radiación u otras variables relevantes.
-- Los datos sintéticos generados con fake_data.py no representan ERA5 y no pueden reproducir las métricas del paper.
-- La versión de Hugging Face es una adaptación de OneScience, no el lanzamiento oficial del grupo Aalto-QuML; puede haber diferencias con el modelo original.
-- Los pesos oficiales del modelo aún no están disponibles ("will be uploaded soon"), por lo que el checkpoint de entrenamiento debe generarse localmente.
-- No es un modelo de lenguaje; no soporta generación de texto ni interacción conversacional.
-- Licencia Apache-2.0 permite uso comercial, pero se debe citar el paper original y la adaptación según las condiciones de OneScience.
+- El repositorio es una adaptación de OneScience del paper de ClimODE y no la versión oficial de Aalto-QuML; pueden existir diferencias de implementación respecto al original.
+- Los pesos entrenados aún no están disponibles en el momento de la consulta, lo que impide reproducir resultados sin entrenar desde cero.
+- Los datos sintéticos no representan ERA5 y no reproducen las métricas del paper; solo sirven para validar el pipeline.
+- El modelo está limitado a cinco variables atmosféricas y a una malla de 32x64, lo que restringe la resolución espacial frente a otros modelos de predicción.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- La documentación está mayoritariamente en inglés y chino; no hay soporte oficial en castellano.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de predicciones físicamente inconsistentes fuera del dominio de entrenamiento (ERA5).
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda citar el paper original y revisar los términos de los datos ERA5, que pueden tener restricciones propias de uso.
+- No se especifican sesgos conocidos ni limitaciones de contexto en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OneScience-Group/ClimODE
-- Paper arXiv: https://arxiv.org/abs/2404.10024
-- Dataset ERA5 (OneScience): https://huggingface.co/datasets/OneScience/ERA5
-- Repositorio OneScience (GitHub): https://github.com/onescience-ai/OneScience
-- Repositorio OneScience (Gitee): https://gitee.com/onescience-ai/onescience
-- Repositorio de skills OneScience (GitHub): https://github.com/onescience-ai/oneskills
-- Repositorio de skills OneScience (Gitee): https://gitee.com/onescience-ai/oneskills
+- Dataset ERA5 de OneScience: https://huggingface.co/datasets/OneScience-Group/ERA5
+- Paper ClimODE (arXiv): https://arxiv.org/abs/2404.10024
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

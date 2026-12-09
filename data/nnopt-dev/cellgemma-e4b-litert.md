@@ -2,103 +2,99 @@
 
 ## Resumen
 
-CellGemma-e4b es un modelo de Google DeepMind especializado en biología de célula única (single-cell), y este repositorio contiene un port del mismo a LiteRT para ejecución on-device en un Samsung Galaxy S26+. El trabajo de portado, cuantización y verificación lo ha realizado nnopt (job NN-2801CD), no Google; el modelo original sigue siendo propiedad de Google DeepMind. El resultado es un artefacto TFLite con pesos INT8 (GPTQ redondeado, escalas por canal de salida) que opera en dos etapas: el LM genera una lista de genes ordenada y un ExpressionDecoder produce vectores de expresión y log-fold-change.
+CellGemma E4B es un modelo de Google DeepMind especializado en biología computacional de célula única (single-cell). A partir de texto en lenguaje natural genera una lista ordenada de genes y, en una segunda etapa, predice vectores de expresión génica y log-fold-change. Esta ficha cubre el port a LiteRT realizado por nnopt-dev, que permite ejecutar el modelo en un smartphone Android de forma local.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo nuevo ni de una versión mejorada del base, sino de una prueba de concepto de despliegue de un modelo biológico de 4B (e4b) en hardware móvil de gama alta. El repositorio incluye los grafos AOT-compilados para el SoC Snapdragon 8 Elite Gen 5 (SM8850), tablas de embedding y PLE en bf16, y el decoder de expresión para los conjuntos tahoe y k562.
+El repositorio contiene los grafos LiteRT del modelo cuantizado a INT8 (GPTQ, escalas por canal de salida) junto con el runner de Android de nnopt. La etapa 1 (el modelo de lenguaje CellGemma) se ejecuta en la GPU Adreno 840 y la etapa 2 (ExpressionDecoder) en la NPU Hexagon HTP v81 del Snapdragon 8 Elite Gen 5 (SM8850), con el tokenizador y la reconstrucción en CPU. El modelo base es `google/cellgemma-e4b`, de arquitectura no detallada en la información disponible, con un tamaño de repositorio de 8,6 GB.
 
-El caso de uso principal es la inferencia local de anotaciones génicas y predicción de expresión sin conexión, con una latencia de decodificación de 4,28 tokens/s y un tiempo hasta el primer token de 57,66 s para un prompt de 4.084 tokens. El repo ocupa 8,6 GB y requiere aproximadamente 18 GB de almacenamiento libre en el dispositivo.
+La relevancia de este port es que demuestra inferencia de un modelo biológico especializado completamente en dispositivo, sin conexión a la nube, con resultados verificados contra el código de referencia del modelo original. Es un caso práctico de despliegue on-device con reparto de carga entre GPU y NPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base google/cellgemma-e4b) con etapa 1 LM y etapa 2 ExpressionDecoder |
-| Parametros totales | no disponible (etiqueta e4b sugiere ~4B, no confirmado en la informacion) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (se ha probado con prompts de 4.084 tokens) |
-| Tipos de cuantizacion | INT8 (GPTQ-rounded, escalas per-output-channel) para el LM; FP16 para el ExpressionDecoder; bf16 para tablas de embedding y PLE |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base google/cellgemma-e4b; el port usa grafos LiteRT con LM en GPU y ExpressionDecoder en NPU) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (la verificación usó un prompt de 4.084 tokens) |
+| Tipos de cuantizacion | INT8 (GPTQ, escalas por canal de salida) para el LM; FP16 para el ExpressionDecoder en NPU; tablas de embedding y PLE en bf16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite / LiteRT (.tflite), tablas .bf16 y .i8, tokenizer.bin |
+| Formato de pesos | LiteRT/TFLite (cellgemma.tflite, embed.i8, ple.i8, grafos del decoder); el checkpoint original en safetensors se descarga aparte para reconstruir las tablas bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/cellgemma-e4b, un transformer de la familia Gemma adaptado al dominio de biología de célula única. La arquitectura de despliegue en este repositorio es de dos etapas: la etapa 1 es el modelo de lenguaje (LM) que, dado un prompt textual, produce una lista de genes ordenada; la etapa 2 es un ExpressionDecoder que, a partir de esa lista, genera vectores de expresión y log-fold-change para conjuntos de datos concretos (tahoe y k562 en esta build). El tokenizador, la construcción del prompt, la lectura de filas de embedding/PLE y la reconstrucción de la etapa 2 se ejecutan en CPU.
+La información disponible no detalla la arquitectura interna del modelo base `google/cellgemma-e4b` (transformer, MoE u otra), ni los datos de entrenamiento, número de tokens o si hubo RLHF/DPO. Lo que sí se documenta es el pipeline de inferencia en dos etapas: la etapa 1 es el modelo de lenguaje CellGemma, que recibe texto y produce una lista de genes ordenada; la etapa 2 es un ExpressionDecoder que, a partir de esa lista, genera vectores de expresión y log-fold-change para líneas celulares concretas (tahoe y k562).
 
-El port usa LiteRT 2.3.1 con acelerador GPU OpenCL para el LM (Adreno 840) y el runtime Qualcomm QNN 2.50.0 con dispatch Hexagon HTP v81 para el ExpressionDecoder. Los pesos INT8 del LM fueron generados por nnopt a partir de los pesos BF16 originales mediante GPTQ con redondeo y escalas por canal de salida; las activaciones son FP16 con acumulación FP32 en GPU. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo base, ya que la model card proporcionada se centra en el port y no en el entrenamiento.
+El port de nnopt introduce una innovación de despliegue: reparte la carga entre la GPU (OpenCL, LiteRT 2.3.1) para el LM y la NPU (Qualcomm QNN 2.50.0, HTP v81) para el ExpressionDecoder, con compilación AOT para el SoC SM8850 y fallbacks en FP32 para GPU. Las tablas de embedding y PLE se mantienen en bf16 (las del checkpoint original) para preservar la fidelidad, mientras que los pesos del LM se cuantizan a INT8 con GPTQ. No se emplea decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto orientada a biología: dado un prompt, produce listas de genes ordenadas por relevancia (etapa 1).
-- Predicción de expresión génica: el ExpressionDecoder genera vectores de expresión y log-fold-change (etapa 2) para los conjuntos tahoe y k562.
-- Inferencia on-device completa: LM en GPU Adreno 840 y decoder en NPU Hexagon HTP v81, sin conexión a red.
-- Ejecución con runtime LiteRT y QNN, con grafos AOT-compilados para SM8850 y fallbacks FP32 en GPU.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
-- Capacidades multilingües: no disponibles (la model card no las declara).
+- Generación de texto especializada en biología de célula única: convierte una consulta en lenguaje natural en una lista de genes ordenada por relevancia.
+- Predicción de expresión génica y log-fold-change (etapa 2) para líneas celulares tahoe y k562.
+- Ejecución completamente on-device en un smartphone Android, sin conexión a la nube.
+- Reparto de cómputo entre GPU (LM) y NPU (ExpressionDecoder) con el runtime LiteRT y QNN.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multilingües: no disponible en la información.
+- Capacidades especiales (thinking mode, visión, audio): no disponible en la información.
 
 ## Casos de uso
 
-- Anotación génica local en investigación de campo: un investigador puede introducir un prompt descriptivo y obtener una lista de genes candidatos ordenada sin conexión, usando el LM en la GPU del teléfono; útil en entornos sin red o con requisitos de privacidad.
-- Predicción de expresión en estudios de célula única: el ExpressionDecoder permite obtener vectores de expresión y log-fold-change para tahoe y k562 directamente en el dispositivo, evitando enviar datos biológicos sensibles a la nube.
-- Validación rápida de hipótesis en laboratorio: con 4,28 tokens/s de decodificación y 106 ms por petición de etapa 2, se pueden encadenar varias consultas para explorar listas de genes antes de lanzar análisis más costosos en servidor.
-- Demostración de despliegue de modelos biológicos en móvil: sirve como referencia reproducible (REPRO.md, build.sh, deploy.sh) para equipos que quieran portar otros modelos Gemma a LiteRT con cuantización INT8.
-- Pruebas de integración en pipelines Android: el runner `cg_run` y el script `run.sh` permiten automatizar inferencias vía adb, integrándose en pruebas de CI para validar regresiones del modelo en dispositivo real.
-- Evaluación de precisión INT8 frente a referencia: la verificación reporta 98,5% de acuerdo en siguiente token (umbral 93,0%) y coseno 0,99999 en etapa 2, lo que permite usar este repo como banco de pruebas de cuantización GPTQ en hardware móvil.
-- Escenarios educativos: ilustra el flujo completo de portado (fetch, build, deploy, run) con requisitos concretos de almacenamiento (~18 GB) y memoria (~6 GB), útil para formación en optimización de modelos.
+- Análisis transcriptómico de campo: un investigador introduce una consulta en lenguaje natural en el móvil y obtiene una lista de genes candidatos y vectores de expresión sin enviar datos sensibles a servidores externos, gracias a la inferencia local en GPU y NPU.
+- Investigación clínica en entornos sin conectividad: el modelo se ejecuta íntegramente en el dispositivo, lo que permite usar CellGemma en laboratorios o zonas con red limitada.
+- Prototipado rápido de hipótesis génicas: la latencia de la etapa 2 (106 ms por petición) permite iterar sobre listas de genes y observar la expresión predicha de forma interactiva.
+- Validación de pipelines bioinformáticos: el runner produce salidas en JSON (`out.json`) y métricas (`m.json`), lo que facilita integrar los resultados en flujos de análisis existentes.
+- Demostración de despliegue on-device para modelos científicos: sirve como referencia para portar otros modelos de dominio específico a hardware móvil con reparto GPU/NPU.
+- Evaluación de cuantización INT8 en dominios científicos: permite medir el impacto de la cuantización GPTQ (98,5 % de acuerdo en el siguiente token) sobre un modelo biológico antes de adoptarlo en producción.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son las mediciones de verificación del port en el dispositivo, no benchmarks académicos del modelo base:
+Resultados verificados por nnopt en un Samsung Galaxy S26+ (Snapdragon 8 Elite Gen 5, Android 16) contra el código de referencia del modelo:
 
-| Métrica | Resultado | Umbral / nota |
-|---|---|---|
-| Acuerdo en siguiente token (INT8) | 98,5% | barra ≥ 93,0% |
-| Coseno etapa 2 (ExpressionDecoder) | 0,99999 | barra ≥ 0,99 |
-| Error relativo etapa 2 | 0,56% | barra ≤ 10% |
-| Prefill | 70,8 tokens/s | — |
-| Decode | 4,28 tokens/s | — |
-| Time to first token | 57,66 s | prompt de 4.084 tokens |
-| Tiempo de carga | 6,36 s | — |
-| Memoria pico | 5.628 MB | — |
-| Petición etapa 2 | 106 ms | — |
-| Grafos NPU all-DISPATCH | 2 de 2 | — |
+| Metrica | Valor |
+|---|---|
+| Acuerdo en el siguiente token | 98,5 % (umbral mínimo 93,0 %, precisión INT8) |
+| Cosine de tensores etapa 2 (ExpressionDecoder) | 0,99999 |
+| Error relativo etapa 2 | 0,56 % (umbral: al menos 0,99 de cosine, como máximo 10 % de error) |
+| Prefill | 70,8 tokens/s |
+| Decode | 4,28 tokens/s |
+| Time to first token | 57,66 s (prompt de 4.084 tokens) |
+| Tiempo de carga | 6,36 s |
+| Memoria pico | 5.628 MB |
+| Petición etapa 2 | 106 ms |
+| Grafos NPU en modo all-DISPATCH | 2 de 2 |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo verificado: Samsung Galaxy S26+ con Snapdragon 8 Elite Gen 5 (SM8850), Android 16. El port está AOT-compilado para este SoC; no se garantiza funcionamiento en otros.
-- Memoria: ~6 GB de RAM libre y ~18 GB de almacenamiento libre bajo /data/local/tmp.
-- GPU: Adreno 840 para el LM (OpenCL); NPU Hexagon HTP v81 para el ExpressionDecoder (QNN 2.50.0).
-- Host de build: Linux x86-64 o macOS arm64 con bash, curl, unzip, python3 y shasum/sha256sum; NDK r27d se descarga a .deps/.
-- Despliegue: adb, scripts deploy.sh y run.sh; runtime LiteRT 2.3.1 y QNN obtenido de Maven Central vía fetch.sh.
-- No cabe en GPU consumer de escritorio en este formato: el artefacto es TFLite para móvil, no GGUF ni safetensors listos para vLLM, llama.cpp u Ollama.
-- Latencia y throughput medidos: prefill 70,8 tok/s, decode 4,28 tok/s, TTFT 57,66 s, carga 6,36 s.
+- Dispositivo verificado: Samsung Galaxy S26+ con Snapdragon 8 Elite Gen 5 (SM8850), Android 16.
+- Memoria: aproximadamente 6 GB de RAM libre en el dispositivo y unos 18 GB de almacenamiento libre en `/data/local/tmp`.
+- GPU: Adreno 840 para el modelo de lenguaje (OpenCL vía LiteRT 2.3.1).
+- NPU: Hexagon HTP v81 para el ExpressionDecoder (QNN 2.50.0).
+- Host de compilación: Linux x86-64 o macOS arm64 con bash, curl, unzip, python3 y shasum o sha256sum; NDK r27d para compilar el runner.
+- Opciones de despliegue: runner propio de nnopt vía adb (`build.sh`, `deploy.sh`, `run.sh`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que el formato es LiteRT/TFLite para Android.
+- Latencia y throughput: prefill de 70,8 tokens/s, decode de 4,28 tokens/s, time to first token de 57,66 s con prompt de 4.084 tokens y 106 ms por petición de la etapa 2.
+- Sin `INPUTS_DIR`, el build usa las tablas INT8 incluidas y el acuerdo es menor; no corresponde al build verificado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nnopt-dev/cellgemma-e4b-LiteRT | no disponible (~4B por etiqueta) | no disponible | TFLite/LiteRT, INT8, on-device SM8850 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| google/cellgemma-e4b (base) | no disponible (~4B por etiqueta) | no disponible | Pesos originales BF16 (safetensors) | Apache 2.0 | Hugging Face (modelo de referencia) |
-| Gemma estándar de tamaño similar | no disponible | no disponible | safetensors, GGUF, múltiples runtimes | Apache 2.0 (según variante) | Amplia |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la comparativa se limita a formato, licencia y disponibilidad.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (biología de célula única on-device) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- El port está verificado únicamente en Samsung Galaxy S26+ (SM8850); en otros dispositivos los grafos AOT y el dispatch NPU pueden no funcionar.
-- Sin INPUTS_DIR, build.sh usa las tablas INT8 incluidas (models/*.i8) en lugar de las bf16 reconstruidas, lo que reduce el acuerdo y no corresponde a la build verificada.
-- El TTFT de 57,66 s para un prompt de 4.084 tokens es alto para uso interactivo; el decode de 4,28 tok/s limita respuestas largas.
-- La etapa 2 solo cubre los conjuntos tahoe y k562 en esta build; no se documentan otros tejidos o datasets.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base en la model card proporcionada.
-- El runtime QNN de Qualcomm no se incluye en el repo y se descarga bajo su propia licencia, distinta de Apache 2.0.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado/actualizado el 2026-12-04; no hay evidencia de uso en producción por terceros.
-- Licencia Apache 2.0 permite uso comercial, pero la verificación y el soporte del port son responsabilidad de nnopt, no de Google.
+- El port está verificado únicamente en un Samsung Galaxy S26+ (SM8850); no se garantiza su funcionamiento en otros dispositivos o SoCs.
+- La cuantización INT8 introduce una degradación medible: el acuerdo en el siguiente token es del 98,5 %, no del 100 %.
+- El build sin `INPUTS_DIR` usa las tablas INT8 incluidas y presenta menor acuerdo; no es el build verificado.
+- El modelo base solo está documentado para las líneas celulares tahoe y k562 en la etapa 2.
+- No se dispone de información sobre sesgos, riesgo de alucinación, cobertura de idiomas ni limitaciones de contexto del modelo base.
+- La licencia es Apache 2.0, lo que permite uso comercial, pero el runtime QNN de Qualcomm se obtiene aparte desde Maven Central bajo la licencia de Qualcomm, no bajo Apache 2.0.
+- El modelo está orientado a investigación biológica; sus predicciones no deben usarse como diagnóstico clínico sin validación independiente.
+- Requiere unos 6 GB de RAM libre y 18 GB de almacenamiento, lo que limita su uso a dispositivos de gama alta.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nnopt-dev/cellgemma-e4b-LiteRT
-- Carpeta del port verificado: https://huggingface.co/nnopt-dev/cellgemma-e4b-LiteRT/tree/main/sm8850-gpu-int8
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
+- Carpeta del port verificado: https://huggingface.co/nnopt-dev/cellgemma-e4b-LiteRT/tree/main/sm8850-gpu-int8
 - nnopt: https://nnopt.dev

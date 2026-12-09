@@ -2,96 +2,112 @@
 
 ## Resumen
 
-`isaacmg/qwen3-vl-8b-hebrew-v22a-ckpt` es un ajuste fino supervisado (SFT) del modelo multimodal `unsloth/qwen3-vl-8b-instruct-unsloth-bnb-4bit`, que a su vez deriva de la familia Qwen3-VL en su variante de 8 000 millones de parámetros. El nombre del repositorio y la ejecución de entrenamiento asociada (`qwen-hebrew-finetune`) apuntan a una especialización en hebreo sobre un modelo base con capacidades de visión y lenguaje. Lo publica el usuario `isaacmg` y se entrenó con la librería TRL 0.24.0.
+Qwen3-VL-8B Hebrew v22a es un adaptador LoRA (QLoRA) sobre el modelo vision-lenguaje Qwen/Qwen3-VL-8B-Instruct, desarrollado por el autor isaacmg dentro de la serie de fine-tunes dedicada a la transcripción automática de manuscritos de la Guenizá de El Cairo. El modelo resuelve dos tareas concretas sobre documentos históricos: el reconocimiento de texto manuscrito (HTR/OCR) en hebreo, arameo y judeoárabe, y el grounding visual, es decir, la localización de líneas de texto dentro de la imagen de la página.
 
-El interés de esta ficha es limitado pero claro: se trata de un artefacto de investigación recién creado, sin descargas ni valoraciones, sin licencia declarada y sin evaluación publicada. No es un modelo listo para producción, sino un punto de partida reproducible para quien quiera estudiar el ajuste de un VLM de 8B a un idioma concreto (hebreo) partiendo de un modelo base cuantizado a 4 bits.
+Esta versión v22a es un piloto, no promovida como modelo de referencia de la serie. Su predecesor, v21b en el paso 1200, sigue siendo el flagship. La v22a incorpora datos de ediciones documentales del Princeton Geniza Project, grounding documental y QA extractiva, con lo que mejora la lectura de documentos documentales (CER 0.164 frente a 0.177) a costa de un retroceso en páginas religiosas (CER 0.186 frente a 0.165).
 
-La información disponible en la model card es mínima: no se documentan datos de entrenamiento, composición del dataset, número de tokens, hiperparámetros ni resultados de evaluación. Todo lo que no aparece explícitamente en el repositorio se marca como "no disponible" en esta ficha.
+El adaptador se entrena sobre un modelo base de 8.000 millones de parámetros con arquitectura transformer multimodal, y se distribuye como pesos PEFT en safetensors con un tamaño de repositorio de 4,0 GB. La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (lenguaje + visión) heredada de la familia Qwen3-VL; el repositorio no detalla la configuración interna |
-| Parámetros totales | 8 000 millones (según el nombre del modelo base; no confirmado en el repositorio) |
-| Parámetros activos | No aplica: no hay indicios de arquitectura MoE en la información disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible. El modelo base se distribuye cuantizado a 4 bits con bitsandbytes; el repositorio no publica variantes GGUF, AWQ ni GPTQ |
-| Idiomas soportados | No disponible. El nombre del repositorio sugiere especialización en hebreo |
-| Licencia | No disponible. El campo de la model card aparece como `license` sin valor asignado |
-| Formato de pesos | safetensors |
-| Modelo base | `unsloth/qwen3-vl-8b-instruct-unsloth-bnb-4bit` |
-| Tamaño del repositorio | 0,6 GB |
-| Framework de entrenamiento | TRL 0.24.0, Transformers 4.57.6, PyTorch 2.11.0+cu128, Datasets 4.3.0, Tokenizers 0.22.2 |
+| Arquitectura | Transformer multimodal vision-lenguaje (Qwen3-VL) con adaptador LoRA/QLoRA r16, alfa 16, sobre el modelo de lenguaje y cada bloque del vision tower; merger congelado |
+| Parametros totales | 8.000 millones (modelo base Qwen3-VL-8B-Instruct); el adaptador LoRA es de rango 16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | QLoRA en entrenamiento (AdamW-8bit); evaluado mediante conversion a 8-bit MLX; no se documentan otras cuantizaciones publicadas |
+| Idiomas soportados | he (hebreo), arc (arameo), jrb (judeoarabe) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria peft |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por supervisión (SFT) ejecutado con TRL sobre un checkpoint de Qwen3-VL-8B-Instruct que ya venía cuantizado a 4 bits y empaquetado por Unsloth. La combinación de Unsloth con un modelo base en `bnb-4bit` es compatible con un flujo QLoRA (adaptadores de bajo rango sobre pesos congelados en 4 bits), aunque la model card no especifica el método exacto, ni el rango, ni los módulos objetivo, ni si los adaptadores se fusionaron con los pesos base.
+El modelo es un adaptador QLoRA de rango 16 y alfa 16 aplicado sobre Qwen3-VL-8B-Instruct. Los adaptadores cubren el modelo de lenguaje y cada bloque del vision tower, mientras que el merger se mantiene congelado. El entrenamiento se realizó con batch 1 x 8, optimizador AdamW de 8 bits, tasa de aprendizaje 5e-5 con decaimiento coseno y un presupuesto de imagen de 6,5 a 7 megapíxeles, con evaluación y guardado cada 100 pasos. Se ejecutó en GPUs A100 de Colab durante los días 25 y 26 de septiembre de 2026, con pasos de 100 a 1300 (la sesión alcanzó el límite de 24 horas en torno al paso 1340), partiendo de un warm start en v21b paso 1200.
 
-No se documenta ningún detalle del corpus de entrenamiento: ni número de tokens, ni composición, ni proporción de datos en hebreo frente a datos multimodales, ni si hubo fases posteriores de DPO, RLHF o ajuste de preferencias. Tampoco se describe ninguna innovación técnica propia; el valor del repositorio está en el ajuste idiomático, no en cambios arquitectónicos. La única traza reproducible es la ejecución de Weights & Biases enlazada en la model card, que permite consultar curvas de entrenamiento a quien tenga acceso.
-
-Conviene señalar que el tamaño del repositorio (0,6 GB) es inferior al que ocuparían los pesos completos de un modelo de 8B, incluso en 4 bits (del orden de 4-5 GB). Esto es compatible con varias hipótesis que el repositorio no aclara: que se hayan subido únicamente los adaptadores, que la subida esté incompleta o que se trate de un checkpoint intermedio. Verificar esto es el primer paso antes de intentar cargar el modelo.
+El conjunto de datos es isaacmg/genizah_v22_pilot, una mezcla en formato map-style con cada imagen de página almacenada una sola vez: 8.000 filas de entrenamiento, 188 de validación sobre páginas disjuntas y 4.598 imágenes. La composición es transcripción KTIV v4 (0,30), ediciones PGP con saltos de línea (0,25), grounding KTIV v4 (0,15), grounding documental (0,10, con cajas de tinta de Kraken sobre líneas donde Kraken y v21b coinciden, usando el texto de v21b como pseudoetiqueta) y QA extractiva de PGP (0,20, unas 900 filas únicas con 1,8 pasadas). No se emplearon datos sintéticos ni repetición de Talmud. La pérdida de evaluación bajó de 0,738 a 0,638 en el paso 1000 y a 0,635 en el 1300.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de chat, con la plantilla del modelo base (el ejemplo de la model card usa un pipeline con lista de mensajes con roles).
-- Comprensión de imágenes y texto (capacidad heredada de Qwen3-VL): el modelo base es un VLM, por lo que se espera soporte de entrada visual, aunque el repositorio no lo demuestra con ejemplos.
-- Especialización idiomática en hebreo: es el objetivo declarado por el nombre del repositorio y el de la ejecución de entrenamiento, pero no hay evaluación que lo cuantifique.
-- Soporte de tool calling y function calling: no documentado en este repositorio; dependería de lo que conserve el ajuste respecto al modelo base.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas. Un ajuste fino intensivo en un solo idioma puede degradar el rendimiento en otros.
-- Modo "thinking" o razonamiento explícito: no documentado.
+- Transcripción de texto manuscrito (HTR) y OCR sobre imágenes de documentos históricos en hebreo, arameo y judeoárabe.
+- Lectura de manuscritos literarios y religiosos (páginas de Talmud de la colección KTIV de la Biblioteca Nacional de Israel).
+- Lectura de documentos documentales de la Guenizá de El Cairo, incluidas las ediciones del Princeton Geniza Project.
+- Grounding visual: localización de líneas de texto dentro de la imagen, con cajas delimitadoras sobre líneas concretas.
+- Visual question answering sobre imágenes de manuscritos.
+- QA extractiva sobre documentos: el modelo produce una respuesta con formato parseable, aunque la recuperación del fragmento exacto es limitada (17 % de span exacto en la evaluación).
+- Capacidad de abstención en preguntas sin respuesta en el documento (1 de 8 casos correctos en la evaluación).
+- Conversación multimodal image-text-to-text.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Atención al cliente en hebreo: desplegar un asistente conversacional que responda en hebreo con la terminología y el registro adecuados, aprovechando que el ajuste está orientado a ese idioma. Requiere validación previa, ya que no hay métricas publicadas.
-- Procesamiento de documentos escaneados en hebreo: al heredar componentes de visión del modelo base, podría emplearse para extraer texto y campos estructurados de facturas, formularios o contratos en hebreo, siempre que se valide la calidad del OCR implícito.
-- Traducción hebreo-inglés (y viceversa): uso como motor de traducción en pipelines internos, con revisión humana, dado que la especialización monolingüe puede afectar a la fluidez en el idioma de destino.
-- Búsqueda aumentada (RAG) sobre corpus en hebreo: indexar documentación legal, académica o técnica y generar respuestas citando las fuentes recuperadas, apoyándose en la ventana de contexto del modelo base (longitud no confirmada en este repositorio).
-- Investigación académica sobre ajuste idiomático de VLM: el repositorio sirve como artefacto experimental para estudiar cómo se comporta un SFT sobre un modelo base cuantizado a 4 bits y qué se pierde respecto al modelo original.
-- Moderación de contenido en hebreo: clasificación y filtrado de mensajes en comunidades y plataformas, con umbrales ajustados manualmente y supervisión humana en los casos límite.
-- Digitalización de archivos históricos en hebreo: transcripción asistida de material escaneado con apoyo visual, combinando el modelo con un paso de corrección posterior.
-- Prototipado interno de asistentes multilingües: usar este checkpoint como rama específica de hebreo dentro de un enrutador de modelos, siempre que se resuelva la licencia antes de cualquier uso comercial.
+- Digitalización de fondos documentales: procesar lotes de fotografías de documentos de la Guenizá y obtener transcripciones con un CER mediano de 0,164, adecuado para generar índices de búsqueda sobre corpus no transcritos.
+- Investigación histórica asistida: transcribir fragmentos documentales judeoárabes (F1 de 0,885 en la evaluación PGP) para facilitar la lectura a investigadores que no dominan la grafía original.
+- Anotación de líneas para pipelines de HTR: usar el grounding documental para localizar líneas sobre la imagen (91 % de acierto en la línea correcta, IoU mediano de 0,62) y alimentar después un motor de OCR especializado o un sistema de segmentación.
+- Enriquecimiento de catálogos de archivo: generar descripciones y transcripciones preliminares de manuscritos hebreos y arameos para metadatos de bibliotecas digitales.
+- Extracción de información de documentos: plantear preguntas extractivas sobre el contenido de un fragmento, aceptando que el formato de respuesta es fiable pero la recuperación exacta del span es todavía baja (17 %), por lo que conviene usar el modelo como proponente y validar con revisión humana.
+- Creación de corpus de entrenamiento: emplear las transcripciones y las cajas generadas como pseudoetiquetas para ampliar conjuntos de datos de HTR en lenguas semíticas, tal como se hizo en la propia serie.
+- Prototipado de asistentes de archivo: integrar el adaptador en una interfaz conversacional multimodal para consultas sobre imágenes de manuscritos, con supervisión humana dado el estado piloto del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, evaluaciones multimodales ni ninguna comparativa con el modelo base. Tampoco hay tasas de latencia o throughput medidas.
+Datos publicados en la model card. CER* es la tasa de error de caracteres mediana sobre salidas sustantivas; PGP corresponde a 131 fragmentos documentales reservados (82 en judeoárabe) y religious a 140 páginas de Talmud reservadas (33 a dos columnas).
+
+| Benchmark | v22a paso 1300 | v21b paso 1200 (parent) |
+|---|---|---|
+| PGP CER* / F1 / sustantivo | 0,164 / 0,889 / 100 % | 0,177 / 0,880 / 99 % |
+| PGP F1 judeoárabe | 0,885 | 0,872 |
+| Religious CER* / F1 / readOK | 0,186 / 0,860 / 0,683 | 0,165 / 0,869 / 0,692 |
+| Religious CER* a dos columnas | 0,221 | no disponible |
+| Grounding documental (filas piloto reservadas) | línea correcta 91 %, IoU mediano 0,62, CER de lectura de caja 0,04 | no disponible |
+| QA extractiva (37 filas reservadas) | formato parseable siempre, línea correcta 24 %, span exacto 17 %, abstención correcta 1/8 | no disponible |
+| Pérdida de evaluación | 0,635 (paso 1300); 0,638 (paso 1000); 0,738 inicial | no disponible |
+
+Baselines citados en la misma model card: la mejor configuración de Kraken lee páginas religiosas con CER 0,30 y PGP con 0,25; el Qwen3-VL-8B original produce una transcripción sustantiva en el 2 % de las páginas PGP (F1 0,01).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia con un modelo de 8B: aproximadamente 16 GB en bf16/fp16, 8-9 GB en cuantización de 8 bits y 4,5-5,5 GB en 4 bits, sin contar la caché KV ni el codificador visual. En contextos largos o con imágenes de alta resolución, la caché y las activaciones pueden añadir varios GB.
-- GPU profesionales: A100 (40 o 80 GB), H100, L40S o A6000 son suficientes con margen, incluso en precisión completa.
-- GPU de consumo: una RTX 4090 o RTX 3090 (24 GB) puede ejecutar el modelo en bf16 con margen ajustado; una RTX 4080 o 4070 Ti (16 GB) requiere cuantización de 8 o 4 bits; tarjetas de 12 GB solo son viables en 4 bits y con contextos moderados.
-- Opciones de despliegue: Transformers con bitsandbytes para cargar pesos en 4 bits, vLLM o SGLang para servido con concurrencia, TGI como alternativa de servidor, y Unsloth para entrenamiento o inferencia optimizada en una sola GPU. llama.cpp y Ollama solo serían aplicables generando previamente un GGUF, que el repositorio no publica.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas ni configuración de referencia.
+- El adaptador LoRA ocupa 4,0 GB en el repositorio; la inferencia requiere cargar además el modelo base Qwen3-VL-8B-Instruct.
+- VRAM estimada para el modelo base en precisión BF16: en torno a 16 GB solo para pesos, más overhead de activaciones y del procesador de visión con presupuesto de imagen de 6,5 a 7 MP; en cuantización de 8 bits, aproximadamente 8-9 GB de pesos.
+- GPU recomendadas: A100 (usada en el entrenamiento) o H100 para lotes grandes y evaluación sistemática; RTX 4090 (24 GB) es viable para inferencia en BF16 o 8 bits con una imagen por vez.
+- En GPU de consumo: cabe en RTX 4090 y, con cuantización de 8 bits, en tarjetas de 12-16 GB como RTX 4080 o 4070 Ti, con margen limitado por el procesamiento de imágenes de alta resolución.
+- Opciones de despliegue: la evaluación se hizo con conversión a 8-bit MLX (entorno Apple Silicon); al ser un adaptador PEFT sobre un modelo estándar de Hugging Face, es desplegable con vLLM, TGI o transformers cargando el adaptador, y convertible a GGUF para llama.cpp/Ollama si se fusionan los pesos.
+- Latencia y throughput: no disponibles en la información proporcionada; la decodificación de evaluación se hizo a temperatura 0,1 con una sola pasada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad y notas |
-|---|---|---|---|---|
-| isaacmg/qwen3-vl-8b-hebrew-v22a-ckpt | 8B según el nombre del base; no confirmado | No disponible | No disponible | Público en Hugging Face, 0 descargas, 0 valoraciones; repositorio de 0,6 GB |
-| unsloth/qwen3-vl-8b-instruct-unsloth-bnb-4bit | 8B, cuantizado a 4 bits | No disponible | No disponible | Modelo base del ajuste; público |
-| Qwen3-VL-8B-Instruct | 8B | No disponible | No disponible | Modelo original de la familia, sin el ajuste en hebreo; referencia para medir la degradación o mejora |
-| Otros VLM de ~8B (familias Qwen2.5-VL, InternVL, MiniCPM-V) | No disponible | No disponible | No disponible | Alternativas de la misma categoría, pero sin datos comparativos publicados en este repositorio |
-
-No hay resultados de benchmarks que permitan una comparación cuantitativa con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Rendimiento HTR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-VL-8B Hebrew v22a (este) | 8B + LoRA r16 | no disponible | PGP CER 0,164; religious CER 0,186; grounding documental 91 % línea correcta | Apache 2.0 | Hugging Face (piloto, 20 descargas) |
+| Qwen3-VL-8B Hebrew v21b | 8B + LoRA r16 | no disponible | PGP CER 0,177; religious CER 0,165 | Apache 2.0 | Hugging Face (flagship de la serie) |
+| Qwen3-VL-8B-Instruct (base) | 8B | no disponible | Transcripción sustantiva en 2 % de páginas PGP (F1 0,01) | Apache 2.0 | Hugging Face |
+| Kraken (mejor configuración citada) | no aplica (modelo OCR especializado) | no aplica | Religious CER 0,30; PGP CER 0,25 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay benchmarks, ni pruebas cualitativas publicadas, ni métricas de la ejecución de entrenamiento en la información disponible. No hay base para afirmar que el ajuste mejora el hebreo respecto al modelo base.
-- Licencia sin especificar: el campo queda como `license` sin valor. Esto impide cualquier uso comercial o redistribución con garantías jurídicas hasta que el autor lo aclare. Además, las condiciones del modelo base de Qwen3-VL siguen aplicando.
-- Riesgo de olvido catastrófico: el ajuste SFT sobre un solo idioma puede degradar las capacidades originales del VLM (razonamiento, código, visión, otros idiomas). No se ha medido ese deterioro.
-- Modelo base cuantizado a 4 bits: si los pesos finales conservan esa cuantización, la calidad máxima alcanzable está limitada por la pérdida de precisión de partida, y la carga requiere bitsandbytes.
-- Tamaño de repositorio anómalo: 0,6 GB es insuficiente para pesos completos de 8B. Es probable que el repositorio contenga solo adaptadores o una subida parcial. Verificar el contenido antes de usarlo.
-- Modelo sin adopción: 0 descargas y 0 valoraciones en el momento de redactar la ficha. No hay señal de la comunidad que respalde su calidad.
-- Alucinación: al ser un modelo generativo, puede producir contenido falso con apariencia de verosimilitud, especialmente en tareas de extracción de datos o traducción jurídica.
-- Idiomas no documentados: no se especifica qué idiomas conserva ni en qué grado. Asumir un buen rendimiento en castellano o inglés sería una suposición no respaldada.
-- Fechas del repositorio: la creación y la última actualización se registran en septiembre de 2026 según los metadatos del repositorio.
+- Estado piloto: el autor indica explícitamente que la versión no está promovida; el modelo de referencia de la serie es v21b paso 1200.
+- Regresión en páginas religiosas: el CER sube de 0,165 a 0,186 y el readOK baja de 0,692 a 0,683 respecto del padre; el CER a dos columnas alcanza 0,221.
+- La QA extractiva no está aprendida: aunque el formato siempre parsea, la línea correcta se identifica solo en el 24 % de los casos y el span exacto en el 17 %; la abstención correcta es de 1 sobre 8.
+- El grounding documental se evaluó sobre filas piloto reservadas y emplea pseudoetiquetas generadas por Kraken y v21b, lo que puede propagar errores de esos sistemas.
+- Sesgos conocidos: no documentados en la información disponible; el corpus se limita a manuscritos de la Guenizá y a la colección KTIV, por lo que la generalización a otras tradiciones caligráficas no está evaluada.
+- Riesgo de alucinación: la model card reporta ausencia de bucles y páginas alucinadas en PGP para el paso 1300, pero no se aportan garantías fuera de ese conjunto.
+- Idiomas limitados a he, arc y jrb; no se documenta comportamiento en otras lenguas.
+- Longitud de contexto no especificada; el presupuesto de imagen es de 6,5 a 7 MP, lo que condiciona la resolución de entrada.
+- Uso comercial permitido por Apache 2.0, sujeto a las condiciones del modelo base Qwen3-VL-8B-Instruct; conviene revisar la licencia del base y citar la procedencia de los datos KTIV y PGP.
+- Las diferencias de página entre versiones están dentro del ruido de decodificación según el autor; las afirmaciones se basan en medianas, no en casos individuales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/isaacmg/qwen3-vl-8b-hebrew-v22a-ckpt
-- Modelo base: https://huggingface.co/unsloth/qwen3-vl-8b-instruct-unsloth-bnb-4bit
-- Ejecución de entrenamiento en Weights & Biases: https://wandb.ai/igodfried/qwen-hebrew-finetune/runs/amvy4kfz
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Repositorio de Unsloth: no disponible en la información proporcionada
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Dataset de entrenamiento: https://huggingface.co/datasets/isaacmg/genizah_v22_pilot
+- Versión predecesora (flagship): https://huggingface.co/isaacmg/qwen3-vl-8b-hebrew-v21b-ckpt
+- Versión anterior v21: https://huggingface.co/isaacmg/qwen3-vl-8b-hebrew-v21-ckpt
+- Versión v20a: https://huggingface.co/isaacmg/qwen3-vl-8b-hebrew-v20a-ckpt
+- Versión v20b: https://huggingface.co/isaacmg/qwen3-vl-8b-hebrew-v20b-ckpt
+- Versión v19a: https://huggingface.co/isaacmg/qwen3-vl-8b-hebrew-v19a-ckpt
+- Versión v19b: https://huggingface.co/isaacmg/qwen3-vl-8b-hebrew-v19b-ckpt
+- Versión v19c: https://huggingface.co/isaacmg/qwen3-vl-8b-hebrew-v19c-ckpt
+- Repositorio del proyecto: https://github.com/AIStream-Peelout/historical-document-analysis
+- Análisis formal y write-up del proyecto: https://medium.com/deep-data-science/transcribing-the-cairo-genizah-with-multi-modal-ai-ad4cd9cbe980
+- Corpus transcrito consultable: https://cairogenizah.ai

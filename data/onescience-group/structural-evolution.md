@@ -2,71 +2,91 @@
 
 ## Resumen
 
-Structural Evolution es un flujo de trabajo no supervisado para la recomendación de mutaciones en proteínas y anticuerpos, desarrollado por OneScience-Group. A diferencia de un modelo de lenguaje convencional, no genera texto ni responde preguntas: toma una estructura tridimensional de una proteína o complejo proteico en formato PDB/CIF, extrae la secuencia wild-type de la cadena objetivo y puntúa mutaciones de un solo punto (deep mutational scanning) bajo condiciones estructurales. Para ello utiliza ESM-IF1, un modelo de lenguaje de proteínas condicionado por estructura (inverse folding), que calcula la log-verosimilitud de cada candidato y selecciona las substituciones con mayor puntuación. El método está descrito en un artículo publicado en Science (DOI: 10.1126/science.adk8946) y resulta relevante para la optimización de secuencias de anticuerpos y proteínas en entornos de investigación y biotecnología.
+Structural Evolution es un flujo de trabajo de recomendación de mutaciones para proteinas y anticuerpos desarrollado por OneScience-Group. No se trata de un modelo de lenguaje generativo al uso, sino de una herramienta que envuelve el modelo de lenguaje de proteinas condicionado por estructura ESM-IF1 para puntuar y priorizar sustituciones de aminoacidos en una cadena proteica diana a partir de su estructura tridimensional en formato PDB o CIF.
 
-## Especificaciones técnicas
+El flujo toma como entrada una estructura de proteina o complejo proteico, extrae la secuencia de tipo salvaje de la cadena diana, genera todos los candidatos de mutacion puntual (barrido mutacional profundo o *deep mutational scanning*) y calcula la log-verosimilitud de cada candidato bajo una condicion de esqueleto de cadena unica o multicadena. Las mutaciones se ordenan de mayor a menor puntuacion, lo que permite seleccionar sustituciones de alta probabilidad sin necesidad de datos experimentales etiquetados.
+
+Su relevancia radica en que aplica un enfoque no supervisado a la optimizacion de secuencias de proteinas y anticuerpos, un problema historicamente dependiente de campanas experimentales costosas. El trabajo esta respaldado por el articulo publicado en *Science* (DOI 10.1126/science.adk8946) y el paquete se distribuye con licencia MIT, lo que facilita su integracion en entornos academicos e industriales.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flujo de trabajo basado en ESM-IF1 (structure-informed protein language model) |
-| Parametros totales | no disponible (los pesos de ESM-IF1 se descargan por separado) |
+| Arquitectura | Modelo de lenguaje de proteinas condicionado por estructura (ESM-IF1, transformer con codificador de estructura) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de proteínas, no texto) |
+| Longitud de contexto | no disponible (depende del numero de residuos de la estructura de entrada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh |
+| Idiomas soportados | en, zh (documentacion y soporte) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (requiere checkpoint ESM-IF1 en formato .pt) |
+| Formato de pesos | checkpoint PyTorch (`esm_if1_20220410.pt`), estructuras de entrada PDB/CIF |
 
 ## Arquitectura y entrenamiento
 
-Structural Evolution no es un modelo entrenado desde cero, sino un pipeline que combina un modelo de lenguaje de proteínas condicionado por estructura con un procedimiento de scoring de mutaciones. El componente central es ESM-IF1, que predice la secuencia de aminoácidos de una cadena dado el esqueleto estructural de una o varias cadenas. El flujo de trabajo extrae la secuencia wild-type de la cadena seleccionada del PDB/CIF de entrada, genera candidatos de mutación de punto único y calcula su log-verosimilitud bajo la condición del backbone. Los resultados se ordenan de mayor a menor puntuación y se recomiendan las substituciones más probables. El método permite evaluar mutaciones en contexto de cadena única o de múltiples cadenas (backbone multichain). No se proporcionan detalles sobre datos de entrenamiento, número de tokens ni procesos de RLHF/DPO: la información disponible se centra en el uso del modelo preentrenado ESM-IF1.
+Structural Evolution no entrena un modelo propio: utiliza ESM-IF1, un modelo de lenguaje de proteinas condicionado por estructura que predice la distribucion de secuencias dada una estructura de esqueleto tridimensional (tarea de *inverse folding*). El flujo envuelve este modelo en un pipeline de Python que, a partir de un PDB/CIF, aísla la cadena diana, construye la libreria de candidatos de mutacion puntual y evalua la log-verosimilitud de cada secuencia candidata en el contexto del esqueleto completo, opcionalmente con las cadenas vecinas del complejo (modo multicadena).
+
+El entrenamiento subyacente de ESM-IF1 corresponde al descrito en el articulo de *Science*, basado en estructuras del PDB y en un objetivo de modelado de lenguaje condicionado por estructura. El repositorio no incluye detalles adicionales sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles en la informacion proporcionada. La innovacion practica del paquete es el uso de puntuaciones de verosimilitud estructura-condicionadas como criterio de seleccion no supervisado, sin necesidad de descargar datasets de entrenamiento adicionales para la inferencia estandar.
 
 ## Capacidades
 
-- Recomendación de mutaciones de punto único en proteínas a partir de información estructural.
-- Optimización de secuencias de anticuerpos: permite procesar cadenas pesada y ligera por separado.
-- Evaluación de mutaciones en complejos proteicos, teniendo en cuenta el contexto de múltiples cadenas en el backbone.
-- Puntuación de todos los mutantes de un solo punto (deep mutational scanning) y selección de candidatos de alta probabilidad.
-- Soporte de entrada en formato PDB o CIF para estructuras de proteínas o complejos.
-- No soporta generación de texto, tool calling, visión, audio ni razonamiento multi-paso en el sentido de modelos de lenguaje.
+- Recomendacion de mutaciones puntuales en proteinas a partir de estructura 3D, seleccionando sustituciones de aminoacidos de alta probabilidad.
+- Optimizacion de secuencias de anticuerpos, con recomendaciones separadas para cadenas pesada y ligera.
+- Evaluacion de mutaciones de una cadena diana en el contexto de un esqueleto multicadena, util para complejos proteicos.
+- Cribado de candidatos de barrido mutacional profundo, puntuando todas las mutaciones puntuales y devolviendo las de mayor puntuacion.
+- Control del numero de mutaciones recomendadas (`--n`, por defecto 10) y de la repeticion por posicion (`maxrep = 1` por defecto).
+- Soporte de una libreria de secuencias externa en formato FASTA (`--seqpath`) y de limites de region (`--upperbound`, `--offset`) para restringir el espacio de busqueda.
+- Exportacion de puntuaciones a CSV (`--outpath`) para su posterior analisis.
+- Ejecucion en CPU (`--nogpu`) o en GPU/DCU, con aceleracion en hardware acelerado.
+- Capacidades multilingues limitadas a la documentacion en ingles y chino; el modelo no procesa lenguaje natural como un LLM general.
 
 ## Casos de uso
 
-- Optimización de anticuerpos terapéuticos: a partir de la estructura de un anticuerpo, se recomiendan mutaciones en la cadena pesada o ligera para mejorar afinidad o estabilidad. Se ejecuta con `--chain` y, opcionalmente, `--seqpath` para limitar la región de interés.
-- Ingeniería de enzimas: se puntúan mutaciones puntuales para mejorar actividad catalítica o termoestabilidad, usando la estructura de la enzima y seleccionando las substituciones con mayor log-verosimilitud.
-- Diseño de variantes de proteínas: se generan secuencias alternativas de una proteína conocida, filtrando las mutaciones que el modelo considera estructuralmente compatibles.
-- Screening de librerías de mutación: se evalúan todas las substituciones posibles de un solo punto y se exportan los resultados a CSV para priorizar experimentos de laboratorio.
-- Optimización de complejos proteicos: se analizan mutaciones en una cadena concreta de un complejo, utilizando el backbone de todo el complejo para capturar interacciones entre cadenas.
-- Investigación en biología estructural: se estudia la tolerancia de una proteína a mutaciones puntuales, obteniendo una lista ordenada de substituciones de alta probabilidad que puede contrastarse con datos experimentales.
+- Optimizacion de anticuerpos terapeuticos: dado el PDB de un complejo anticuerpo-antigeno, como el ejemplo oficial LYCoV-1404 con el RBD de SARS-CoV-2, el flujo recomienda mutaciones en la cadena pesada condicionadas por la estructura del complejo, lo que ayuda a explorar variantes de afinidad sin cribado experimental inicial.
+- Estabilizacion de proteinas: a partir de la estructura cristalografica de una enzima, se puntuan todas las sustituciones puntuales y se seleccionan las de mayor verosimilitud estructural, candidatas a mejorar el plegamiento o la estabilidad termica.
+- Priorizacion de librerias de mutagénesis: cuando se dispone de una libreria FASTA de candidatos, el flujo la puntua directamente (`--seqpath`) y ordena las variantes, reduciendo el numero de clones a validar en el laboratorio.
+- Ingenieria de interfaces proteina-proteina: el modo multicadena permite evaluar mutaciones en una cadena considerando el esqueleto de las cadenas vecinas, adecuado para optimizar sitios de union en complejos.
+- Humanizacion o rediseno de regiones variables de anticuerpos: con los parametros `--upperbound` y `--offset` se restringe la recomendacion a regiones concretas (por ejemplo, CDR), lo que permite focalizar el rediseno en los bucles de union.
+- Analisis de variantes en genomica estructural: dado un modelo estructural de una variante proteica, el flujo puede puntuar sustituciones alternativas y priorizar las que mantienen la coherencia estructural, como apoyo a la interpretacion de variantes de significado incierto.
+- Docencia y prototipado en bioinformatica estructural: el paquete incluye un ejemplo ejecutable (`7mmo_abc_fvar.pdb`) y una interfaz de linea de comandos sencilla, lo que facilita su uso en cursos y pruebas de concepto de diseno computacional de proteinas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia compatible con CPU y GPU/DCU; se recomienda GPU/DCU para acelerar el scoring de ESM-IF1.
-- No se especifica la VRAM mínima; complejos proteicos grandes o librerías de mutaciones extensas requieren más memoria de GPU/DCU y RAM del host.
-- No se indican modelos concretos de GPU (A100, H100, RTX 4090, etc.).
-- Despliegue mediante ejecución local de scripts Python (`scripts/recommend.py`); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- Inferencia posible en CPU y en GPU/DCU; se recomienda GPU/DCU para acelerar la puntuacion de secuencias candidatas.
+- El consumo de memoria de GPU/DCU y de memoria host crece con el tamano del complejo proteico y con el numero de candidatos de mutacion evaluados.
+- No se especifican modelos de GPU concretos (A100, H100, RTX 4090, etc.) ni VRAM minima en la informacion proporcionada.
+- El checkpoint de ESM-IF1 (`esm_if1_20220410.pt`) debe descargarse de Zenodo y colocarse en `~/.cache/torch/hub/checkpoints/`.
+- Opciones de despliegue: ejecucion directa mediante `scripts/recommend.py`; el paquete se instala con `pip install onescience[bio]` en un entorno Python 3.11 (Conda).
+- No se dispone de datos de latencia ni de throughput estimados.
 
 ## Comparativa con modelos similares
 
-No disponible.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Structural Evolution (ESM-IF1) | Inverse folding condicionado por estructura | no disponible | no disponible | MIT | Hugging Face y Zenodo |
+| ProteinMPNN | Inverse folding | no disponible | no disponible | MIT | Codigo abierto |
+| ESM-2 | Modelo de lenguaje de proteinas (secuencia) | hasta 15B (variante mayor) | no disponible | MIT | Hugging Face |
+
+La comparativa se limita a caracteristicas generales, ya que no se dispone de datos de rendimiento comparables en la informacion proporcionada. ProteinMPNN y ESM-2 se citan como alternativas de la misma categoria (diseno y modelado de proteinas), pero sus metricas no se han verificado en este contexto.
 
 ## Limitaciones y advertencias
 
-- La calidad de las recomendaciones depende de la precisión de la estructura de entrada; estructuras de baja calidad pueden producir mutaciones poco fiables.
-- El modelo no es un modelo de lenguaje general: no genera texto ni responde preguntas, y su uso está limitado a tareas de diseño de proteínas.
-- Los pesos de ESM-IF1 no están incluidos en el repositorio; deben descargarse por separado desde Zenodo y colocarse en la ruta esperada.
-- Aunque la licencia del repositorio es MIT, los pesos de ESM-IF1 pueden estar sujetos a términos adicionales no especificados en la documentación disponible.
-- No se ofrecen garantías de viabilidad funcional de las mutaciones recomendadas; se recomienda validación experimental antes de cualquier uso en producción o en contextos clínicos.
-- No se han documentado sesgos específicos, pero la puntuación del modelo puede favorecer substituciones conservadoras o sesgadas hacia la distribución de secuencias del conjunto de entrenamiento de ESM-IF1.
+- El flujo solo evalua mutaciones puntuales; no propone inserciones, deleciones ni mutaciones multiples combinadas de forma nativa.
+- La calidad de las recomendaciones depende criticamente de la calidad de la estructura de entrada (PDB/CIF); estructuras experimentales de baja resolucion o modelos predichos pueden introducir sesgos.
+- El modelo subyacente ESM-IF1 puede presentar sesgos derivados de la distribucion del PDB, con sobrerrepresentacion de ciertas familias proteicas y organismos modelo.
+- Riesgo de que las puntuaciones de verosimilitud no correlacionen con efectos funcionales reales (afinidad, estabilidad, expresion); se requiere validacion experimental.
+- No se han publicado datos de benchmarks en la informacion disponible, por lo que no es posible cuantificar su rendimiento frente a alternativas.
+- La documentacion solo esta en ingles y chino; no hay soporte oficial en castellano.
+- La licencia MIT permite uso comercial, pero el articulo asociado y las estructuras de entrada pueden tener sus propias restricciones que deben revisarse.
+- El checkpoint de ESM-IF1 se descarga de forma externa desde Zenodo; la ruta esta fijada en el codigo (`~/.cache/torch/hub/checkpoints/esm_if1_20220410.pt`) y debe ajustarse manualmente si se almacena en otra ubicacion.
+- La ejecucion en CPU es significativamente mas lenta, lo que limita su uso interactivo en equipos sin acelerador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/structural-evolution
-- Artículo en Science: https://doi.org/10.1126/science.adk8946
-- Pesos de ESM-IF1 (Zenodo): https://zenodo.org/records/12631662
-- Organización OneScience en Hugging Face: https://huggingface.co/OneScience-Group
+- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/structural-evolution
+- Articulo en Science: https://doi.org/10.1126/science.adk8946
+- Pesos de ESM-IF1 en Zenodo: https://zenodo.org/records/12631662
+- Entorno OneCode (prueba en linea): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

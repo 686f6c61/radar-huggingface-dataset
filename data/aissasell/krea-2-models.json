@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Krea 2: AI Image Foundation Model & Style Control",
-      "url": "https://www.krea.ai/krea-2",
-      "snippet": "Create expressive AI images with Krea 2, Krea AI&#x27;s in-house foundation model for aesthetic diversity, style control, moodboards, and creative workflows."
-    },
-    {
-      "title": "Krea 2 - Krea",
-      "url": "https://www.krea.ai/docs/user-guide/features/krea-2",
-      "snippet": "Krea 2 is our first foundation image model, built from scratch for full creative control over style, composition, aesthetics, and reference-driven results."
-    },
-    {
-      "title": "Krea 2 AI Image Generator | Image Model Built for Aesthetics",
-      "url": "https://www.seaart.ai/model/krea-2",
-      "snippet": "Krea 2 is an image model built for aesthetics, turning prompts, references, and moodboards into polished AI images with clear composition and flexible style control."
-    },
-    {
-      "title": "Krea 2 - AI Model | There&#x27;s An AI For That",
-      "url": "https://theresanaiforthat.com/model/krea-2/",
-      "snippet": "Krea 2 is Krea AI&#x27;s real-time generative image model for highly controllable visual creation and editing. It is designed for instant iterative workflows, allowing users to guide style, composition, structure, and visual identity interactively rather than relying on one-shot prompt generation."
-    },
-    {
-      "title": "Krea 2 - SeaArt AI Model",
-      "url": "https://www.seaart.ai/models/detail/d8v4bgle878c738b9dlg",
-      "snippet": "Explore Krea 2 model on SeaArt AI. Transform your idea into professional-quality AI-generated images and videos with our free, easy-to-use platform."
-    }
-  ]
+  "sources": []
 }

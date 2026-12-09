@@ -2,90 +2,87 @@
 
 ## Resumen
 
-`evidence-audit-timer1-7b-pc-a05-s0` es un adaptador LoRA para el modelo `Boshenxx/Time-R1-7B`, publicado por el usuario jinzijie-bupt. No es un modelo completo, sino un ajuste fino ligero (0,2 GB en el repositorio) orientado a una tarea muy concreta: el anclaje temporal de vídeo (*video temporal grounding*) con un objetivo de entrenamiento que el autor denomina "placebo-controlled". El adaptador acompaña al artículo *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding* (Jin et al., 2026) y sirve como artefacto reproducible de los experimentos descritos en él.
+`evidence-audit-timer1-7b-pc-a05-s0` es un adaptador LoRA publicado por jinzijie-bupt sobre el modelo base Boshenxx/Time-R1-7B, un modelo de 7 mil millones de parametros orientado a la localizacion temporal de eventos en video (video temporal grounding). El adaptador no es un modelo autonomo: requiere cargar el base y aplicar encima los pesos LoRA mediante PEFT. Su proposito es ensenar al modelo a depender de la evidencia visual real y no de atajos estadisticos, un problema conocido en tareas de grounding donde el modelo puede acertar por sesgos del dataset sin mirar el video.
 
-El modelo base, Time-R1-7B, es un modelo multimodal de 7.000 millones de parámetros construido sobre la familia Qwen2.5-VL (la clase de carga utilizada en el ejemplo es `Qwen2_5_VLForConditionalGeneration`), por lo que hereda su arquitectura transformer con torre visual y su capacidad de procesar vídeo muestreado a 2 fps con un máximo de 768 fotogramas. El adaptador no altera esa arquitectura: solo añade matrices de bajo rango sobre las proyecciones de atención (q/k/v/o) y del MLP (gate/up/down).
+El adaptador se entrena con el objetivo "placebo-controlled" descrito en el paper *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding* (arXiv:2611.30320), con un valor de alpha de 0.5. La idea central es que el modelo debe asignar mayor probabilidad a la respuesta anotada tanto en el video limpio como en un video con una edicion placebo fuera del evento, y menor probabilidad cuando el evento se edita. Esto penaliza la dependencia de pistas espurias y fuerza al modelo a usar la evidencia visual del segmento correcto.
 
-La relevancia del artefacto es metodológica más que de rendimiento bruto. El objetivo de entrenamiento busca que el modelo dependa de la evidencia visual real y no de atajos, penalizando que la respuesta anotada siga siendo probable cuando el evento se manipula (intercambio, enmascarado, desenfoque, desplazamiento temporal o barajado) y exigiendo que un cambio "placebo" fuera del evento apenas afecte a la predicción. Es un recurso para investigadores que estudien robustez y fidelidad de la evidencia en modelos de vídeo.
+Es relevante para investigadores que trabajan en evaluacion robusta de modelos multimodales de video, porque expone una metodologia concreta para medir y mitigar la "falta de evidencia" en tareas de grounding. El adaptador es pequeno (0.2 GB), se distribuye con licencia Apache 2.0 y esta pensado para ser evaluado con los scripts del repositorio del paper, no como un modelo de produccion general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer multimodal Qwen2.5-VL (modelo base Time-R1-7B) |
-| Parámetros totales | No disponible (el adaptador LoRA ocupa 0,2 GB; el modelo base es de 7B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el ejemplo de uso emplea bfloat16) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | LoRA sobre transformer multimodal (Qwen2.5-VL, base Time-R1-7B) |
+| Parametros totales | no disponible (adaptador LoRA; el base Time-R1-7B tiene 7B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Time-R1-7B, un modelo de visión-lenguaje de 7B parámetros cuya clase de carga en Transformers es la de Qwen2.5-VL. El LoRA tiene rango r=16, alpha=32 y dropout de 0,05, y se inserta en las proyecciones q/k/v/o de atención y en gate/up/down del MLP. La entrada de vídeo se muestrea a 2 fps con un máximo de 768 fotogramas y se usa la plantilla de prompt `timer1_default`.
+El adaptador se aplica sobre Time-R1-7B, que la model card carga como `Qwen2_5_VLForConditionalGeneration`, es decir, un transformer multimodal de la familia Qwen2.5-VL. El LoRA tiene rango 16, alpha 32, dropout 0.05 y se aplica a las proyecciones q/k/v/o y gate/up/down. El entrenamiento usa el objetivo placebo-controlled de la seccion 4 del paper: mantiene la verosimilitud de la respuesta ponderada por alpha (0.5) y anade dos margenes por cada operador de edicion, de modo que la respuesta anotada debe ser mas probable en el video limpio y en un video con edicion placebo fuera del evento que en el video con el evento editado. Un termino hinge limita la caida bajo la edicion placebo a 1.25 veces la caida del modelo de referencia mas 0.10.
 
-El entrenamiento sigue el objetivo "placebo-controlled" descrito en la sección 4 del artículo. Se parte de 2.400 pares del split de entrenamiento de Charades-STA y se aplican operadores de edición (*swap*, *mask*, *blur*, *tshift*, *shuffle*, dos por ejemplo). La función de pérdida conserva la verosimilitud de la respuesta ponderada por α=0,5 y añade dos márgenes por operador: la respuesta anotada debe ser más probable en el vídeo limpio y en un vídeo con edición placebo fuera del evento que en el vídeo con el evento editado. Un término hinge (β=0,1) limita la caída bajo la edición placebo a 1,25 veces la caída de referencia más 0,10. Se usan pesos por operador con Group-DRO, optimizador con 300 pasos, acumulación de gradiente de 8, learning rate de 5e-6 y semilla 0. El script de entrenamiento es `code/27_papo_train_qcdro_v3seln_r5.py`.
-
-Una advertencia técnica relevante del autor: los adaptadores guardados con Transformers 4.51 y con la serie 5 usan nombres de módulo distintos, y cargar uno con la versión equivocada no da error pero deja los pesos LoRA sin usar. Se recomienda Transformers 5.x (probado con 5.12.1) y PEFT 0.19.1 o superior; el repositorio incluye `tools/check_lora_keys.py` para verificar que el adaptador se ha cargado de verdad.
+Los datos de entrenamiento son 2.400 pares del split de entrenamiento de Charades-STA, con 300 pasos de optimizador, acumulacion de gradiente 8, learning rate 5e-6 y semilla 0. Se usan cinco operadores de edicion (swap, mask, blur, tshift, shuffle), dos por ejemplo, y pesos de operador con Group-DRO. La entrada de video se muestrea a 2 fps con un maximo de 768 frames. El entrenador es `code/27_papo_train_qcdro_v3seln_r5.py` del repositorio del paper.
 
 ## Capacidades
 
-- Anclaje temporal de vídeo: localización de intervalos temporales correspondientes a una consulta textual en un vídeo (tarea Charades-STA).
-- Razonamiento sobre evidencia visual: el objetivo de entrenamiento está diseñado para que la predicción dependa del contenido del evento y no de correlaciones espurias.
-- Procesamiento de vídeo multimodal: muestreo a 2 fps con hasta 768 fotogramas por entrada.
-- Robustez frente a ediciones del vídeo: entrenado explícitamente con perturbaciones (intercambio, enmascarado, desenfoque, desplazamiento y barajado de fotogramas).
-- Capacidades heredadas del modelo base Time-R1-7B (Qwen2.5-VL): comprensión de imagen y vídeo, generación de texto; el alcance exacto no está detallado en la información disponible.
-- Soporte de *tool calling*, agentes o *thinking mode*: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Localizacion temporal de eventos en video (video temporal grounding) sobre el dataset Charades-STA.
+- Razonamiento multimodal video-texto heredado del base Qwen2.5-VL.
+- Estimacion de dependencia de evidencia: el adaptador esta disenado para que la respuesta caiga cuando se edita el evento, lo que permite auditar si el modelo mira el video.
+- Procesamiento de video a 2 fps con hasta 768 frames por ejemplo.
+- No se documentan capacidades de tool calling, agentes, audio ni thinking mode en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de fidelidad de la evidencia en investigación: usar el adaptador como referencia entrenada con el objetivo placebo-controlled para comparar cuánto depende un modelo de la evidencia visual real frente a atajos, empleando los scripts de auditoría del repositorio de código.
-- Reproducción de experimentos del artículo: cargar el adaptador con `--model Boshenxx/Time-R1-7B --adapter <este repositorio>` para regenerar las tablas y figuras (3, 6, 7, 10, 13, 14, 18, 21 y 24; figuras 1, 4 y 5) del paper.
-- Análisis de robustez ante perturbaciones: alimentar vídeos con ediciones controladas (mask, blur, shuffle) y medir la caída de precisión respecto a la edición placebo para caracterizar la sensibilidad del modelo.
-- Búsqueda y recuperación de momentos en vídeo: localizar el intervalo de un evento descrito en texto sobre grabaciones de actividades cotidianas, útil en indexación de archivos audiovisuales.
-- Estudio de sesgos de atajo en modelos de vídeo: comparar el comportamiento de este adaptador con el del modelo base sin ajustar para cuantificar el efecto del objetivo de entrenamiento.
-- Docencia y formación en evaluación de modelos multimodales: ejemplo reproducible de cómo diseñar un objetivo de entrenamiento que penalice la dependencia de correlaciones espurias en tareas de grounding.
+- Auditoria de evidencia en modelos de grounding: usar el adaptador junto con los scripts de evaluacion del repositorio para medir cuanto cae la precision al editar el evento y comprobar si el modelo base depende de la evidencia visual o de atajos.
+- Investigacion en robustez multimodal: comparar el comportamiento del base Time-R1-7B con y sin el adaptador bajo los cinco operadores de edicion (swap, mask, blur, tshift, shuffle) para cuantificar la mejora en dependencia de evidencia.
+- Reproduccion de resultados del paper: el adaptador aparece en las tablas 3, 6, 7, 10, 13, 14, 18, 21 y 24 y en las figuras 1, 4 y 5, por lo que sirve para replicar esos experimentos.
+- Desarrollo de metodos de entrenamiento anti-atajo: el objetivo placebo-controlled puede reutilizarse como referencia para disenar funciones de perdida que penalicen la dependencia de pistas espurias en otros dominios de video.
+- Evaluacion de pipelines de video temporal grounding: integrar el adaptador en un banco de pruebas que mida no solo accuracy sino tambien la caida bajo ediciones controladas.
+- Docencia y formacion: ejemplo practico de como un adaptador LoRA pequeno (0.2 GB) puede modificar el comportamiento de un modelo de 7B en una tarea concreta sin reentrenar el base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a las tablas y figuras del artículo *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding*, pero no incluye cifras numéricas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas y figuras del paper (arXiv:2611.30320), pero no incluye cifras numericas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 0,2 GB; los requisitos reales vienen determinados por el modelo base Time-R1-7B.
-- VRAM estimada para el modelo base en bfloat16: en torno a 14-16 GB solo para pesos, más memoria para la torre visual, el procesador y el caché de vídeo (hasta 768 fotogramas a 2 fps), por lo que conviene prever margen adicional.
-- GPU recomendadas: A100, H100 o L40S para evaluación por lotes; una RTX 4090 (24 GB) o RTX 3090 (24 GB) es plausible para inferencia en bfloat16 con un único vídeo, aunque no confirmado en la información disponible.
-- Cuantización: no se documentan opciones GGUF ni cuantizaciones de 4/8 bits para este adaptador; el ejemplo oficial usa `torch_dtype=torch.bfloat16` y `device_map="auto"`.
-- Despliegue: el flujo documentado es Transformers 5.x con PEFT; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- El adaptador pesa 0.2 GB, pero requiere cargar el base Time-R1-7B en bfloat16, lo que implica del orden de 14-16 GB de VRAM solo para los pesos del base, mas memoria para el procesador de video y las activaciones.
+- GPU recomendadas: A100 40/80 GB, H100 para evaluacion por lotes con videos de hasta 768 frames; RTX 4090 24 GB puede ser suficiente para inferencia con un solo video y bfloat16.
+- Cabe en GPU de consumo como RTX 4090 o RTX 3090 24 GB si se limita el numero de frames y el batch a 1; en GPUs de 16 GB probablemente requiera cuantizacion del base, no documentada para este adaptador.
+- Opciones de despliegue: transformers 5.x (probado con 5.12.1) y peft 0.19.1 o superior, segun la model card. No se documentan vLLM, llama.cpp ni Ollama para este adaptador.
 - Latencia y throughput: no disponibles.
+- Advertencia de compatibilidad: los adaptadores guardados con transformers 4.51 y 5 usan nombres de modulo distintos; cargar uno con la version equivocada no da error pero deja los pesos LoRA sin usar. El script `tools/check_lora_keys.py` del repositorio verifica que el adaptador se haya cargado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| evidence-audit-timer1-7b-pc-a05-s0 (este) | Adaptador LoRA sobre 7B | No disponible | Video temporal grounding con objetivo placebo-controlled | Apache 2.0 | Hugging Face (PEFT) |
-| Boshenxx/Time-R1-7B (base) | 7B | No disponible | Visión-lenguaje y grounding temporal | No disponible en la información proporcionada | Hugging Face |
-| Alternativas de grounding temporal de 7B | No disponible | No disponible | Video temporal grounding | No disponible | No disponible |
+| evidence-audit-timer1-7b-pc-a05-s0 (este) | LoRA sobre 7B | no disponible | Video temporal grounding con auditoria de evidencia | apache-2.0 | Hugging Face, 26 descargas |
+| Boshenxx/Time-R1-7B (base) | 7B | no disponible | Video temporal grounding | no disponible en la informacion | Hugging Face |
+| Qwen2.5-VL-7B | 7B | no disponible en la informacion | Vision-lenguaje general | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa se limita a estos modelos porque la informacion proporcionada no incluye datos de rendimiento ni de contexto de las alternativas. No se dispone de cifras de benchmarks para comparar accuracy ni robustez.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autónomo: requiere descargar y cargar Time-R1-7B como base.
-- Incompatibilidad silenciosa entre versiones de Transformers: cargar el adaptador con la versión equivocada no lanza error pero deja los pesos LoRA sin aplicar; verificar con `tools/check_lora_keys.py`.
-- Entrenado únicamente sobre 2.400 pares de Charades-STA: el dominio se limita a vídeos de actividades cotidianas y a la tarea de anclaje temporal; no se debe esperar generalización a otros dominios sin validación.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo generativo multimodal, persiste el riesgo de respuestas plausibles no sustentadas en el vídeo.
-- Sesgos: no documentados; el conjunto Charades-STA tiene una distribución demográfica y de escenarios concreta que puede introducir sesgos.
-- Idiomas soportados: no especificados; la plantilla de prompt `timer1_default` y los datos de entrenamiento condicionan el comportamiento lingüístico.
-- Licencia Apache 2.0 para el adaptador, pero el uso comercial depende también de la licencia del modelo base Time-R1-7B, no indicada en la información disponible.
-- Artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
-- No se documentan requisitos de contexto, cuantizaciones ni latencias, lo que dificulta planificar un despliegue en producción.
+- No es un modelo autonomo: requiere el base Boshenxx/Time-R1-7B y PEFT; cargarlo solo o con la version equivocada de transformers deja los pesos LoRA sin efecto y no produce error.
+- Entrenado unicamente sobre el split de entrenamiento de Charades-STA (2.400 pares); la generalizacion a otros datasets de video temporal grounding no esta documentada.
+- El objetivo placebo-controlled depende de los operadores de edicion definidos (swap, mask, blur, tshift, shuffle); su comportamiento frente a otros tipos de edicion no esta evaluado.
+- Riesgo de alucinacion: no documentado en la informacion disponible, pero es un riesgo inherente a los modelos multimodales del base.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Time-R1-7B puede tener condiciones propias que deben verificarse antes de un despliegue en produccion.
+- Solo 26 descargas y 0 likes en el momento de la consulta; es un artefacto de investigacion, no un modelo validado para produccion.
+- El muestreo de video a 2 fps con maximo 768 frames limita la resolucion temporal en videos largos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jinzijie-bupt/evidence-audit-timer1-7b-pc-a05-s0
 - Modelo base: https://huggingface.co/Boshenxx/Time-R1-7B
-- Repositorio de código, datos y scripts de evaluación: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence
-- Artículo: Jin, Zijie; Zhao, Shuai; Tao, Haoran; Huang, Chaomin; Luo, Liwen. *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding*. arXiv preprint, 2026 (sin enlace directo en la información disponible).
+- Paper: https://arxiv.org/abs/2611.30320
+- Repositorio de codigo y evaluacion: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence

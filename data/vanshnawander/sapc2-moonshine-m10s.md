@@ -2,141 +2,115 @@
 
 ## Resumen
 
-`sapc2-moonshine-m10s` es un modelo de reconocimiento automático del habla (ASR) en inglés, con 10.746.112 parámetros (10,8 M), desarrollado por el usuario de Hugging Face vanshnawander como participación en la Speech Accessibility Project Challenge 2 (SAPC2). El modelo está especializado en habla disártrica de personas con ELA (ALS), parálisis cerebral, síndrome de Down, enfermedad de Parkinson e ictus, un dominio en el que los sistemas ASR convencionales fallan de forma sistemática.
+El modelo `vanshnawander/sapc2-moonshine-m10s` es un sistema de reconocimiento automático del habla (ASR) en inglés, afinado específicamente para transcribir habla disártrica, es decir, la producida por personas con condiciones neurológicas como ELA, parálisis cerebral, síndrome de Down, párkinson o secuelas de ictus. Lo publica el usuario vanshnawander en Hugging Face bajo licencia MIT y está pensado para el Speech Accessibility Project Challenge 2 (SAPC2), una competición centrada en mejorar la accesibilidad del habla atípica.
 
-Técnicamente es un "student" de la familia Moonshine (encoder-decoder transformer de baja latencia para ASR), con anchura de modelo 256 y 7 cabezas de atención, destilado del modelo mayor `m15s` del mismo autor. Su interés principal es el tamaño: poco más de 10 millones de parámetros permiten inferencia en CPU y en hardware muy modesto, algo relevante para interfaces de voz y herramientas de accesibilidad que deben ejecutarse en el dispositivo.
+Técnicamente se trata de un derivado de la familia Moonshine: parte de un checkpoint de 15 millones de parámetros (m15s2) y se reduce a 10,7 millones mediante una escalera de compresión, empleando destilación de conocimiento desde el modelo profesor con un peso de 0,5. El entrenamiento usa el optimizador blocked SOAP con pesos en FP32 y autocast BF16, dos épocas y balanceo de datos limitado a dos repeticiones por ítem.
 
-El modelo se distribuye con licencia MIT y pesos en safetensors para `transformers`, solo en inglés. No es un sistema listo para producción: sobre el conjunto Dev completo reporta un 43,60 % de WER en decodificación greedy y un 38,49 % con beam search de tamaño 4, con degradación clara en grabaciones largas y en determinadas etiologías. Su valor es como base de investigación, punto de partida para fine-tuning y referencia de eficiencia extrema en el dominio SAPC2.
+Su relevancia radica en que aborda un nicho desatendido por los ASR comerciales: el habla disártrica, donde los sistemas genéricos fallan sistemáticamente. El modelo reporta un WER del 38,49% con beam search de 4 sobre el conjunto Dev completo (47.929 grabaciones), con un rendimiento notablemente mejor en grabaciones cortas (2-3 s: 27,06%) que en largas (más de 35 s: 55,39%).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Moonshine (encoder-decoder transformer para ASR); anchura 256, 7 cabezas de atencion |
-| Parametros totales | 10.746.112 (10,8 M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (modelo de audio; en la evaluacion del autor se usaron ventanas de 200 s) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se documentan versiones GGUF, ONNX ni cuantizadas) |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | Moonshine (encoder-decoder para ASR), destilado desde un checkpoint mayor |
+| Parámetros totales | 10.746.112 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (decodificación con ventanas de hasta 200 s) |
+| Tipos de cuantización | no disponible (pesos safetensors; se puede cuantizar con herramientas estándar de transformers, pero no se documentan variantes) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Tarea declarada | automatic-speech-recognition |
-| Modelo del que deriva | Moonshine `m15s` (destilacion), mismo autor |
-| Dominio de entrenamiento | SAPC2: habla disartrica (ELA, paralisis cerebral, sindrome de Down, Parkinson, ictus) |
-| Tamano del repositorio | 0.0 GB (segun Hugging Face) |
-| Descargas / likes | 24 / 0 (en el momento de la consulta) |
-| Fecha de creacion / actualizacion | 2026-10-23 / 2026-10-26 |
+| Formato de pesos | safetensors (formato Hugging Face con config.json y ficheros de tokenizer/processor) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como "Moonshine student m10s" y concreta su configuracion: anchura 256 y 7 cabezas de atencion, destilado del modelo `m15s` de SAPC2 del mismo autor. La familia Moonshine es una arquitectura encoder-decoder transformer orientada a ASR de baja latencia, disenada para procesar audio de longitud variable sin el relleno fijo a 30 segundos tipico de otros sistemas. No se detalla en la informacion disponible el numero de capas del encoder ni del decoder, la dimension de las features de entrada, el tamano de vocabulario ni el tokenizer.
+El modelo sigue la arquitectura Moonshine, un transformer encoder-decoder diseñado para ASR que procesa audio de duración variable. El checkpoint se inicializa desde una versión recortada del modelo m15s2 y se afina durante dos épocas con un learning rate máximo de 3e-05, usando destilación de conocimiento desde el propio m15s2 como profesor (`kd_weight: 0.5`). El entrenamiento aplica balanceo de datos con un máximo de dos repeticiones por ítem y una política de empaquetado que limita a 768 ítems por lote, 4.608 segundos rellenados, coste de atención de 60.000 y 98.304 tokens de decodificador, con acumulación de gradientes de 2.
 
-El entrenamiento consiste en un fine-tuning sobre el corpus de SAPC2, formado por grabaciones en ingles de hablantes con cinco etiologias (ELA, paralisis cerebral, sindrome de Down, Parkinson e ictus). El autor documenta una "escalera" de compresion con checkpoints cada 100 pasos hasta el paso 2662, con evaluacion en Dev-1000. La model card no indica el numero de tokens de audio vistos, la composicion exacta del dataset, ni documenta etapas de RLHF, DPO ni preferencias; el proceso es supervision directa sobre transcripciones, complementado con destilacion desde `m15s`.
+La innovación técnica principal es el uso de blocked SOAP (una variante de Adam en una base propia de Shampoo) como optimizador, con pesos en FP32 y autocast BF16. El código de entrenamiento, destilación, RL y evaluación está disponible en el paquete `moonshine` del repositorio del proyecto, con checkpoints reanudables. No se documenta la composición exacta del dataset de entrenamiento ni el número total de tokens de audio utilizados.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en ingles sobre habla disartrica, con especial cobertura de hablantes con ELA, paralisis cerebral, sindrome de Down, Parkinson e ictus.
-- Decodificacion greedy y con beam search (beam 4 reportado por el autor).
-- Procesamiento de audio de duracion variable; en la evaluacion completa se usaron ventanas de 200 s por grabacion.
-- Modelo muy compacto (10,8 M de parametros): apto para inferencia en CPU y en GPU de gama baja.
-- Integracion con el ecosistema `transformers` (pipeline `automatic-speech-recognition`), con tag `endpoints_compatible`.
-- No documentado: soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada mas alla de la transcripcion, modo "thinking", diarizacion, marcas de tiempo, deteccion de idioma o traduccion.
-- Capacidad multilingue: no, exclusivamente ingles.
+- Reconocimiento automático del habla en inglés, con especial énfasis en habla disártrica (ELA, parálisis cerebral, síndrome de Down, párkinson, ictus).
+- Decodificación greedy y beam search (beam 4 documentado).
+- Procesamiento de grabaciones de duración variable, desde 1-2 segundos hasta más de 35 segundos, con ventanas de decodificación de hasta 200 segundos.
+- Generación de transcripciones con normalización de competición y comparación contra dos referencias.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada más allá del ASR ni modo thinking.
+- Capacidad monolingüe: solo inglés.
 
 ## Casos de uso
 
-- Subtitulado asistivo en tiempo real: con 10,8 M de parametros el modelo puede ejecutarse en el propio dispositivo, lo que permite generar subtitulos para una persona con disartria sin enviar audio a la nube, un requisito habitual en entornos personales y sanitarios.
-- Comunicacion aumentativa y alternativa (AAC): integrado en una aplicacion de tablet o movil, convierte el habla disartrica en texto para que el interlocutor la lea; el tamano reducido hace viable el despliegue offline.
-- Interfaces de voz de baja latencia: la familia Moonshine esta disenada para voz embebida; este checkpoint sirve como base para prototipos de activacion por voz o dictado en dispositivos con recursos limitados.
-- Preprocesado de corpus clinicos: transcripcion inicial de grabaciones de pacientes para su posterior revision humana; el 38,49 % de WER con beam 4 obliga a un paso de correccion, pero acelera el etiquetado frente a la trascripcion manual desde cero.
-- Baseline de investigacion para SAPC2: punto de comparacion reproducible (Dev-1000 con resultados por paso y desglose por etiologia y duracion) para medir mejoras de otros sistemas en el mismo dominio.
-- Fine-tuning especifico por patologia o hablante: al ser un modelo de 10,8 M con licencia MIT, es barato reentrenarlo o adaptarlo con datos de un unico usuario o de una etiologia concreta (por ejemplo, paralisis cerebral, que concentra el 23,47 % de los errores).
-- Analisis de sesiones largas de entrevista: util para explorar como se degrada la precision con la duracion (27,93 % de WER en 3-5 s frente a 55,39 % en mas de 35 s) y decidir la estrategia de segmentacion en pipelines de investigacion.
+- **Transcripción asistiva para usuarios con ELA o párkinson**: el modelo está afinado sobre habla disártrica y puede integrarse en aplicaciones de dictado o comunicación aumentativa, donde los ASR genéricos fallan; su WER del 39,99% en ELA y 41,68% en párkinson sobre el Dev set lo hace viable para entornos controlados con revisión humana.
+- **Subtitulado de vídeos y reuniones con hablantes con parálisis cerebral**: con un WER del 52,37% en parálisis cerebral, es adecuado para generar borradores de subtítulos que luego se corrigen, reduciendo el esfuerzo manual frente a partir de cero.
+- **Investigación en accesibilidad del habla**: sirve como baseline reproducible para el SAPC2 y para comparar técnicas de destilación y compresión en ASR de habla atípica, dado que el recetario de entrenamiento está documentado en formato JSON.
+- **Prototipado de interfaces de voz para clínicas y rehabilitación**: el tamaño reducido (10,7 M de parámetros) permite desplegarlo en dispositivos de borde o en servidores modestos para transcribir sesiones de terapia y generar registros automáticos.
+- **Evaluación de pipelines de ASR en producción**: al estar disponible en formato transformers con `MoonshineForConditionalGeneration` o `CohereAsrForConditionalGeneration`, se puede integrar en pipelines existentes de Hugging Face para medir el impacto de la disartria en la calidad de transcripción.
+- **Generación de datos sintéticos o aumentados para entrenar otros ASR**: sus transcripciones, aunque imperfectas, pueden servir para preetiquetar corpus de habla atípica y acelerar el etiquetado humano posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor. Dev-1000 es un subconjunto fijo de 1.000 grabaciones del Dev oficial; las puntuaciones usan el normalizador de la competicion contra la mejor de las dos referencias. Seleccion de la escalera de entrenamiento (la model card incluye los 29 puntos):
+Resultados sobre el conjunto Dev completo (47.929 grabaciones), decodificación de grabación completa con ventanas de 200 s y scorer rápido de competición (normalizador de competición, mejor de las dos referencias):
 
-| Paso | Dev-1000 WER | Dev-1000 CER |
-|---:|---:|---:|
-| 0 | 99,76 % | 91,78 % |
-| 500 | 49,09 % | 33,81 % |
-| 1000 | 44,43 % | 30,66 % |
-| 1500 | 42,00 % | 29,05 % |
-| 2000 | 41,47 % | 27,78 % |
-| 2300 (mejor) | 40,50 % | 27,13 % |
-| 2662 (final) | 40,63 % | 27,64 % |
+| Decodificación | WER | CER | Transcripciones vacías | Truncadas por límite de tokens |
+|---|---:|---:|---:|---:|
+| Greedy | 43,60% | 29,39% | 0 | 38 |
+| Beam 4 | 38,49% | 25,78% | 0 | 87 |
 
-Conjunto Dev completo (47.929 grabaciones, ventanas de 200 s, scorer rapido):
+Transcripciones exactas: 38,48%; sustituciones: 32,67%; deleciones: 5,59%; inserciones: 7,31% de las palabras de referencia (WER sin tope: 45,57%).
 
-| Decodificacion | WER | CER | Vacias | Capped | Tiempo de decodificacion |
-|---|---:|---:|---:|---:|---:|
-| Greedy | 43,60 % | 29,39 % | 0 | 38 | 11 min en una RTX 4050 |
-| Beam 4 | 38,49 % | 25,78 % | 0 | 87 | 25 min en una RTX 4050 |
+WER por duración (beam 4):
 
-Desglose de errores con predicciones greedy: transcripciones exactas 38,48 %; sustituciones 32,67 %, deleciones 5,59 % e inserciones 7,31 % de las palabras de referencia (WER sin capado 45,57 %).
-
-WER por duracion de la grabacion (greedy):
-
-| Duracion | Grabaciones | WER | Cuota de errores |
+| Duración | Grabaciones | WER | Porcentaje de errores totales |
 |---|---:|---:|---:|
-| 1-2 s | 670 | 40,32 % | 0,34 % |
-| 2-3 s | 4.354 | 27,06 % | 2,25 % |
-| 3-5 s | 14.700 | 27,93 % | 10,09 % |
-| 5-8 s | 14.739 | 35,99 % | 18,34 % |
-| 8-12 s | 7.023 | 45,95 % | 15,96 % |
-| 12-20 s | 3.867 | 51,96 % | 16,13 % |
-| 20-35 s | 1.657 | 53,43 % | 15,92 % |
-| >35 s | 919 | 55,39 % | 20,97 % |
+| 1-2 s | 670 | 40,32% | 0,34% |
+| 2-3 s | 4.354 | 27,06% | 2,25% |
+| 3-5 s | 14.700 | 27,93% | 10,09% |
+| 5-8 s | 14.739 | 35,99% | 18,34% |
+| 8-12 s | 7.023 | 45,95% | 15,96% |
+| 12-20 s | 3.867 | 51,96% | 16,13% |
+| 20-35 s | 1.657 | 53,43% | 15,92% |
+| >35 s | 919 | 55,39% | 20,97% |
 
-WER por etiologia (greedy):
+WER por etiología (beam 4):
 
-| Etiologia | Grabaciones | WER | Cuota de errores |
+| Etiología | Grabaciones | WER | Porcentaje de errores totales |
 |---|---:|---:|---:|
-| ELA (ALS) | 10.232 | 39,99 % | 20,26 % |
-| Paralisis cerebral | 11.472 | 52,37 % | 23,47 % |
-| Sindrome de Down | 7.719 | 46,42 % | 12,48 % |
-| Enfermedad de Parkinson | 14.543 | 41,68 % | 39,23 % |
-| Ictus | 3.963 | 37,93 % | 4,56 % |
+| ELA | 10.232 | 39,99% | 20,26% |
+| Parálisis cerebral | 11.472 | 52,37% | 23,47% |
+| Síndrome de Down | 7.719 | 46,42% | 12,48% |
+| Párkinson | 14.543 | 41,68% | 39,23% |
+| Ictus | 3.963 | 37,93% | 4,56% |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, LibriSpeech) en la informacion disponible; todas las cifras anteriores son metricas de la competicion SAPC2.
+Transcripciones desbocadas (hipótesis de más de 1,5 veces la longitud de referencia): 926, el 5,43% de todos los errores; transcripciones truncadas: 402. No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 43 MB en fp32 y 21,5 MB en fp16/bf16 para los pesos (calculo a partir de los 10,8 M de parametros); el cuello de botella real es el coste de atencion sobre audios largos, no el peso del modelo.
-- GPU: el autor mide la decodificacion completa en una RTX 4050 (gama portatil de entrada). A100, H100 o RTX 4090 no aportan nada practico a este tamano; el modelo cabe en cualquier GPU consumer, integrada o incluso en CPU.
-- Cabe en GPU consumer: si, sin restricciones relevantes de memoria en cualquier GPU con mas de 1 GB de VRAM.
-- Despliegue: `transformers` con el pipeline `automatic-speech-recognition` (tag `endpoints_compatible`, por lo que puede servirse en Hugging Face Inference Endpoints). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al tratarse de un modelo de audio no es esperable que estas herramientas lo cubran sin adaptaciones.
-- Rendimiento medido: 11 minutos para decodificar las 47.929 grabaciones del Dev completo en greedy y 25 minutos con beam 4 sobre una RTX 4050 (autor). No se proporciona RTF ni latencia por utterance.
+- VRAM estimada para inferencia: al tratarse de un modelo de 10,7 M de parámetros, los pesos en FP32 ocupan aproximadamente 43 MB y en BF16 unos 21 MB; la VRAM real depende del tamaño de los lotes de audio y de las ventanas de decodificación de hasta 200 s, que dominan el consumo.
+- GPU recomendadas: cualquier GPU moderna con al menos 4-8 GB de VRAM es suficiente; una RTX 4090, A100 o H100 no son necesarias para este tamaño, pero aceleran el procesamiento por lotes.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en CPU para volúmenes pequeños.
+- Opciones de despliegue: transformers (`MoonshineForConditionalGeneration` o `CohereAsrForConditionalGeneration`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no están orientados a este tipo de modelo ASR.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | WER reportado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | WER (Dev SAPC2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sapc2-moonshine-m10s (este) | 10,8 M | ventanas de hasta 200 s en evaluacion | 43,60 % Dev completo greedy; 38,49 % beam 4 | MIT | Hugging Face, `transformers` |
-| vanshnawander/sapc2-moonshine-tiny-rl | 27 M | no disponible | no disponible en la informacion consultada | no disponible | Hugging Face |
-| Whisper-large-v2 (baseline del reto SAPC anterior, Interspeech 2025) | 1.550 M (dato publico del modelo original) | 30 s por ventana | 17,82 % de WER de partida en el corpus del reto anterior | MIT | Ampliamente disponible |
-| Moonshine original (tiny/base) | no disponible en la informacion consultada | no disponible | no disponible | no disponible | GitHub `moonshine-ai/moonshine` |
+| sapc2-moonshine-m10s | 10,7 M | no disponible | 38,49% (beam 4) | MIT | Hugging Face |
+| Modelo profesor m15s2 | ~15 M (estimado por el nombre) | no disponible | no disponible en esta ficha | no disponible | no disponible |
+| Whisper (variantes pequeñas) | 39 M - 244 M | 30 s por ventana | no disponible para SAPC2 | MIT | Hugging Face / OpenAI |
 
-Aviso importante sobre la comparacion: el 17,82 % de WER de Whisper-large-v2 corresponde al Speech Accessibility Project Challenge de Interspeech 2025, sobre un corpus distinto y anterior al de SAPC2, que es mas grande y esta balanceado por etiologia; por tanto no es una comparacion directa con las cifras de este modelo. La organizacion de SAPC2 indica que el mejor sistema del reto anterior bajo el WER de 17,82 % a 8,11 %, lo que situa el 38-43 % de este checkpoint muy lejos del estado del arte del dominio, a cambio de un tamano tres ordenes de magnitud menor.
+No se dispone de datos de benchmarks de los modelos alternativos sobre el conjunto SAPC2 en la información proporcionada, por lo que la comparación de rendimiento no puede cuantificarse.
 
 ## Limitaciones y advertencias
 
-- Precision baja para uso productivo sin supervision: 38,49 % de WER incluso con beam 4 sobre el Dev completo; solo el 38,48 % de las transcripciones greedy son exactas.
-- Degradacion fuerte con la duracion: el WER pasa del 27,06 % en grabaciones de 2-3 s al 55,39 % en las de mas de 35 s, y las grabaciones largas concentran la mayor parte de los errores.
-- Sesgo por etiologia: la paralisis cerebral es la peor cubierta (52,37 % de WER) y el Parkinson la mejor (41,68 %), pese a que esta ultima aporta el 39,23 % de todos los errores por volumen de grabaciones.
-- Alucinacion y transcripts desbocados: 926 transcripciones (5,43 % de todos los errores) superan 1,5 veces la longitud de la referencia y 402 aparecen truncadas; los ejemplos publicados muestran bucles de repeticion ("i was a soup i was a soup...") y texto sin sentido. Cualquier integracion debe incluir deteccion de longitudes anomalas.
-- Solo ingles: no cubre otros idiomas ni cambios de codigo; no se documenta deteccion de idioma.
-- Dominio estrecho: entrenado sobre habla disartrica de SAPC2; el rendimiento en habla tipica o en audio con ruido, telefonia o multiples hablantes no esta documentado.
-- Validacion externa practicamente nula: 24 descargas y 0 likes en el momento de la consulta, sin revision por pares ni resultados en benchmarks independientes.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni soporte; conviene verificar los terminos del corpus SAPC2 si se va a reentrenar con datos derivados.
-- Sin informacion sobre sesgos de generacion, tokenizer, preprocesado de audio ni requisitos exactos de sample rate; es necesario inspeccionar el repositorio antes de integrarlo.
+- El WER global es elevado (38,49% con beam 4), especialmente en grabaciones largas (55,39% en >35 s) y en parálisis cerebral (52,37%), lo que limita su uso sin revisión humana.
+- El 5,43% de los errores corresponden a transcripciones desbocadas (hipótesis de más de 1,5 veces la referencia) y 402 transcripciones quedaron truncadas, lo que puede producir salidas anómalas en producción.
+- Solo soporta inglés; no se documenta ningún otro idioma.
+- Riesgo de alucinación y de sustituciones (32,67% de las palabras de referencia) en habla muy degradada.
+- No se documentan sesgos demográficos específicos más allá de la distribución por etiología del Dev set; el rendimiento varía notablemente entre condiciones.
+- Licencia MIT: permite uso comercial, pero el modelo se distribuye sin garantías y con muy pocas descargas (20) y ningún like, por lo que no hay validación comunitaria.
+- El repo tiene un tamaño de 0,0 GB según los metadatos, lo que puede indicar que los pesos no están completamente subidos o que el tamaño se redondea; conviene verificar la integridad de los ficheros antes de usarlo.
+- No se documenta el proceso de RLHF/DPO ni la composición exacta del dataset de entrenamiento, lo que dificulta evaluar su robustez fuera del dominio SAPC2.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vanshnawander/sapc2-moonshine-m10s
-- Perfil del autor: https://huggingface.co/vanshnawander
-- Modelo hermano (Moonshine Tiny 27M, SFT + RL): https://huggingface.co/vanshnawander/sapc2-moonshine-tiny-rl
-- Speech Accessibility Project Challenge 2 (sitio oficial): https://xiuwenz2.github.io/SAPC2-website/
-- Repositorio Moonshine (moonshine-ai): https://github.com/moonshine-ai/moonshine
-- Modelos micro de Moonshine: https://github.com/moonshine-ai/moonshine/tree/main/micro/models
+- Hugging Face: https://huggingface.co/vanshnawander/sapc2-moonshine-m10s
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

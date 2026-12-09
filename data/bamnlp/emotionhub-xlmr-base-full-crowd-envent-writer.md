@@ -2,91 +2,93 @@
 
 ## Resumen
 
-El modelo `bamnlp/emotionhub-xlmr-base-full-crowd-envent-writer` es un clasificador de emociones en texto de tipo multi-etiqueta desarrollado por el grupo BamNLP de la Universidad de Bamberg, en el marco de la plataforma emotionanalysis.de. Se construye mediante ajuste fino (fine-tuning) del modelo base `FacebookAI/xlm-roberta-base` sobre el corpus crowd-enVent (variante writer), un conjunto de datos anotado con emociones en textos en ingles vinculado al trabajo de Troiano, Oberlander y Klinger (2023) sobre modelado dimensional de emociones con teorias de appraisal.
+EmotionHub XLM-R Base (crowd-enVent, variante writer) es un clasificador de emociones multietiqueta desarrollado por el grupo BamNLP de la Universidad de Bamberg, dentro del proyecto emotionanalysis.de. Se construye mediante fine-tuning del modelo multilingüe FacebookAI/xlm-roberta-base sobre el corpus crowd-enVent en su variante writer, y resuelve la tarea de asignar una o varias emociones a un texto en inglés, devolviendo una probabilidad independiente por etiqueta.
 
-El modelo resuelve una tarea concreta: asignar, para un texto dado, una probabilidad independiente a cada una de 12 etiquetas de emocion (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none, boredom, pride, relief) y decidir cuales se activan segun umbrales calibrados por etiqueta. Frente a un clasificador de clase unica, el enfoque multi-etiqueta permite capturar combinaciones de emociones coexistentes, algo frecuente en texto expresivo.
+El modelo emplea una cabeza de clasificación con activación sigmoide (en lugar de softmax) sobre 12 etiquetas: anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none, boredom, pride y relief. Cada etiqueta tiene un umbral ajustado de forma independiente, de modo que la decisión final no es "la clase más probable" sino "todas las emociones cuya probabilidad supera su umbral", con una salvaguarda que devuelve al menos la más probable si ninguna lo alcanza.
 
-Es relevante para investigadores y desarrolladores que necesiten un detector de emociones ligero (278 millones de parametros, pesos en float16, repo de 0,6 GB) integrable en pipelines de transformers o en endpoints compatibles con text-embeddings-inference. Su licencia CC BY 4.0 y su tamano contenido lo hacen desplegable en hardware modesto, aunque su alcance es limitado al ingles y su rendimiento (macro-F1 de validacion de 0,593) conviene contextualizarlo.
+Es relevante para investigadores y desarrolladores que necesitan análisis emocional fino en textos en inglés con un modelo compacto (278 millones de parámetros, alrededor de 0,6 GB en float16) que cabe en cualquier GPU consumer y puede desplegarse con transformers o con text-embeddings-inference. Su licencia CC BY 4.0 permite uso comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificacion multi-etiqueta |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificación multietiqueta |
 | Parametros totales | 278.052.876 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso trunca a 256 tokens) |
-| Tipos de cuantizacion | pesos publicados en float16; no se documentan otras cuantizaciones |
-| Idiomas soportados | en (ingles) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Longitud de contexto | 512 tokens (máximo de XLM-RoBERTa base); los ejemplos de uso truncan a 256 |
+| Tipos de cuantizacion | pesos publicados en float16; cuantización adicional (int8, GGUF) no disponible en el repo |
+| Idiomas soportados | en (inglés) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `FacebookAI/xlm-roberta-base`, un encoder Transformer multilingue de tipo RoBERTa, y anade una cabeza de clasificacion con activacion sigmoide que produce una probabilidad independiente por cada una de las 12 etiquetas. El ajuste fino se realizo sobre el corpus crowd-enVent (variante writer), descrito en Troiano, Oberlander y Klinger (2023), *Dimensional Modeling of Emotions in Text with Appraisal Theories*, publicado en Computational Linguistics 49(1). El entrenamiento empleo la semilla 13.
+El modelo parte de FacebookAI/xlm-roberta-base, un encoder transformer de 12 capas y 278 millones de parámetros, al que se añade una cabeza de clasificación con 12 salidas. La inferencia aplica una sigmoide sobre los logits para obtener una probabilidad por emoción y compara cada una con su umbral específico: anger 0.60, disgust 0.85, fear 0.35, joy 0.35, sadness 0.55, surprise 0.65, shame_guilt 0.60, trust 0.40, none 0.50, boredom 0.50, pride 0.40, relief 0.60.
 
-Las etiquetas combinan el conjunto compartido de emociones de emotionanalysis.de con etiquetas propias del corpus que no tienen contrapartida en el conjunto comun. El autor publica umbrales ajustados por etiqueta (anger 0,60; disgust 0,85; fear 0,35; joy 0,35; sadness 0,55; surprise 0,65; shame_guilt 0,60; trust 0,40; none 0,50; boredom 0,50; pride 0,40; relief 0,60), almacenados en el fichero `card.json`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El fine-tuning se realizó sobre el corpus crowd-enVent (variante writer), descrito en Troiano, Oberländer y Klinger (2023), "Dimensional Modeling of Emotions in Text with Appraisal Theories", Computational Linguistics 49(1). El entrenamiento usó semilla 13 y el conjunto de etiquetas combina las etiquetas compartidas del ecosistema emotionanalysis.de con las etiquetas propias del corpus que no tienen equivalente en el conjunto común. No se documentan en la información disponible detalles sobre volumen de tokens, composición exacta del dataset ni uso de RLHF o DPO (no aplicable habitualmente en clasificación).
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de emociones en texto en ingles con 12 categorias.
-- Salida de probabilidades independientes por emocion mediante sigmoide sobre los logits.
-- Decision de prediccion basada en umbrales calibrados por etiqueta, con fallback a la emocion mas probable si ninguna supera su umbral.
-- Deteccion de ausencia de emocion explicita mediante la etiqueta `none`.
-- Distincion de emociones complejas o sociales como `shame_guilt`, `pride`, `trust`, `boredom` y `relief`.
-- Integracion con la libreria transformers y con endpoints compatibles con text-embeddings-inference.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Clasificación multietiqueta de emociones en inglés: devuelve una probabilidad independiente para cada una de las 12 etiquetas.
+- Decisión basada en umbrales ajustados por etiqueta, lo que permite detectar emociones coexistentes (por ejemplo, joy y trust a la vez).
+- Etiqueta "none" para textos sin carga emocional clara.
+- Etiquetas adicionales propias del corpus (boredom, pride, relief) además del conjunto compartido de emotionanalysis.de.
+- Procesamiento por lotes con truncamiento configurable (los ejemplos usan max_length 256).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- No tiene capacidades de visión, audio ni modo thinking.
+- Multilingüe limitado: aunque el modelo base es multilingüe, esta versión solo está entrenada y validada para inglés.
 
 ## Casos de uso
 
-- Moderacion de comunidades y redes sociales: el modelo puede etiquetar mensajes con emociones como anger, disgust o fear para priorizar revision humana, aprovechando que la salida multi-etiqueta refleja emociones coexistentes en un mismo texto.
-- Analisis de experiencia de cliente: clasificar resenas y tickets de soporte en ingles para detectar frustracion (anger, disgust) frente a satisfaccion (joy, trust) y enrutar casos segun la intensidad emocional.
-- Monitorizacion de salud mental en foros: identificar senales de sadness o shame_guilt en textos de apoyo entre iguales, siempre con supervision profesional y como senal complementaria, no diagnostica.
-- Investigacion en linguistica computacional: reproducir o comparar el modelado dimensional de emociones con teorias de appraisal sobre el corpus crowd-enVent, citando los trabajos originales.
-- Analisis de opinion de producto: agregar la distribucion emocional de comentarios de usuarios para informes de marca, usando las probabilidades por etiqueta en lugar de una unica clase.
-- Filtrado de contenido en pipelines de datos: descartar o marcar textos con alta probabilidad de emociones negativas antes de alimentar otros sistemas, con latencia baja gracias al tamano contenido del modelo.
-- Enriquecimiento de datasets de entrenamiento: generar etiquetas emocionales auxiliares en corpus en ingles para tareas posteriores de clasificacion o generacion condicionada.
+- Análisis de sentimiento fino en reseñas de productos: el modelo distingue entre emociones como anger, disgust o disappointment-adjacent (sadness) en lugar de un simple positivo/negativo, útil para priorizar quejas graves en un panel de atención al cliente.
+- Moderación de comunidades y foros: detectar mensajes con alta probabilidad de anger o disgust para revisión humana, aprovechando los umbrales conservadores (disgust 0.85) que reducen falsos positivos.
+- Monitorización de reputación de marca en redes sociales: procesar lotes de menciones en inglés y agregar la distribución de emociones (trust, joy, fear) por periodo temporal.
+- Investigación en psicología computacional: el corpus de origen (crowd-enVent) está vinculado a teorías de appraisal, por lo que el modelo sirve para estudios que relacionan emoción y dimensión valorativa en texto.
+- Enriquecimiento de datasets para entrenamiento de otros modelos: etiquetar automáticamente grandes volúmenes de texto en inglés con emociones multietiqueta antes de una revisión manual.
+- Análisis de feedback de empleados o encuestas abiertas: detectar señales de boredom, shame_guilt o pride en comentarios internos, emociones que los clasificadores binarios de sentimiento no capturan.
+- Filtrado previo en pipelines de atención al cliente: enrutar tickets con fear o sadness elevados a agentes especializados, dado que el modelo es lo bastante pequeño para ejecutarse en CPU o GPU modesta con baja latencia.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Macro-F1 de validacion | 0,593 |
+| Validation macro-F1 | 0.593 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) ni comparaciones cuantitativas con modelos alternativos.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de clasificación y no de generación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float16, aproximadamente 0,6 GB para los pesos, mas memoria para activaciones y batch; en la practica cabe holgadamente en GPUs de 4-8 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; para lotes grandes conviene una A100 o H100 por throughput, aunque no es necesario.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU para volumenes moderados.
-- Opciones de despliegue: transformers, text-embeddings-inference (endpoints compatibles), y en general cualquier servidor de inferencia que soporte modelos de clasificacion de transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos por texto en GPU.
+- VRAM estimada para inferencia: alrededor de 0,6 GB en float16; aproximadamente 1,2 GB en float32.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en RTX 3060, RTX 4090, T4, A100 o H100, aunque estas últimas están sobredimensionadas para este modelo.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: transformers (AutoModelForSequenceClassification), text-embeddings-inference (el repo está marcado como endpoints_compatible), y servidores de inferencia estándar de Hugging Face. No se documenta soporte GGUF/llama.cpp ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (278 millones de parámetros) se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-xlmr-base-full-crowd-envent-writer | 278 M | no disponible | Clasificacion multi-etiqueta de emociones (12 etiquetas, en) | CC BY 4.0 | Hugging Face |
-| FacebookAI/xlm-roberta-base | 278 M | no disponible | Modelo base multilingue (no especializado) | MIT | Hugging Face |
-| Otros clasificadores de emociones de emotionanalysis.de | no disponible | no disponible | Clasificacion de emociones | no disponible | Hugging Face (bamnlp) |
+| bamnlp/emotionhub-xlmr-base-full-crowd-envent-writer | 278 M | 512 | Clasificación multietiqueta de emociones (12 etiquetas) | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 | Modelo base multilingüe (sin cabeza de emoción) | MIT | Hugging Face |
+| Otras variantes emotionhub de BamNLP | no disponible | no disponible | Clasificación de emociones sobre otros corpus | no disponible | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de rendimiento comparables entre estos modelos.
+No se dispone de datos de rendimiento de modelos alternativos comparables en la información proporcionada; la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; su uso sobre otros idiomas no esta validado.
-- El macro-F1 de validacion de 0,593 indica un rendimiento moderado; conviene validar sobre el dominio objetivo antes de usarlo en produccion.
-- Los umbrales estan calibrados para el corpus de entrenamiento y pueden no transferirse bien a otros dominios o registros.
-- Riesgo de sesgo: el modelo aprende las anotaciones del corpus crowd-enVent, con posibles sesgos de anotadores, dominio y estilo textual.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y negativos en la asignacion de emociones; la etiqueta `none` mitiga parcialmente la sobreactivacion.
-- La licencia CC BY 4.0 permite uso comercial con atribucion; es obligatorio citar los trabajos de los corpus de entrenamiento segun indica el autor.
-- No se documentan limitaciones de contexto mas alla del truncado a 256 tokens del ejemplo; textos largos pueden perder informacion emocional relevante.
-- No debe usarse como herramienta diagnostica de salud mental sin supervision profesional.
+- Solo inglés: aunque el modelo base es multilingüe, esta versión no está validada para otros idiomas y su uso fuera del inglés puede degradar gravemente los resultados.
+- Macro-F1 de validación de 0.593: es un rendimiento moderado; no debe usarse como única fuente de decisión en aplicaciones sensibles sin revisión humana.
+- Riesgo de falsos negativos y positivos derivado de umbrales ajustados sobre un corpus concreto; los umbrales pueden no transferirse bien a dominios distintos del de entrenamiento.
+- Sesgos potenciales heredados del corpus crowd-enVent (anotaciones de multitud, posible sobrerrepresentación de ciertos registros) y del modelo base XLM-RoBERTa.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling; cualquier expectativa de ese tipo es un error de uso.
+- Licencia CC BY 4.0: permite uso comercial con atribución; además, la model card pide citar los papers de los corpus de entrenamiento, lo que conviene respetar en publicaciones.
+- El rendimiento en textos largos está limitado por el truncamiento (512 tokens máximo, 256 en los ejemplos); textos más largos pierden información.
+- No se documentan procesos de mitigación de sesgos ni evaluaciones de robustez fuera del conjunto de validación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-full-crowd-envent-writer
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Plataforma emotionanalysis.de: https://www.emotionanalysis.de/
-- Referencia del corpus: Troiano, Oberlander, Klinger (2023). Dimensional Modeling of Emotions in Text with Appraisal Theories. Computational Linguistics 49(1).
+- Proyecto emotionanalysis.de: https://www.emotionanalysis.de/
+- Dataset crowd-enVent (writer): https://www.emotionanalysis.de/datasets/#crowd-envent@writer
+- Paper de referencia: Troiano, Oberländer, Klinger (2023), "Dimensional Modeling of Emotions in Text with Appraisal Theories", Computational Linguistics 49(1), https://doi.org/10.1162/coli_a_00461

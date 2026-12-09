@@ -58,13 +58,13 @@
     {
       "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
       "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
-      "metric": "chrF++ (Overall, 6 tracks)",
+      "metric": "chrF++ (Overall, 6 tracks, 48 items)",
       "value": 30.45
     },
     {
       "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
       "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
-      "metric": "BLEU (Overall, 6 tracks)",
+      "metric": "BLEU (Overall, 6 tracks, 48 items)",
       "value": 10.36
     },
     {
@@ -72,12 +72,6 @@
       "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
       "metric": "Symbolic Grammar Fidelity",
       "value": 97.18
-    },
-    {
-      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
-      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
-      "metric": "Terminology & Toponym Hit %",
-      "value": 75
     },
     {
       "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",

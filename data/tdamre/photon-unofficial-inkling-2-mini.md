@@ -2,117 +2,107 @@
 
 ## Resumen
 
-Photon-Unofficial-Inkling-2-Mini es un sidecar de compresion jerarquica en formato GGUF publicado por el usuario Tdamre bajo licencia Apache 2.0. No es un modelo de lenguaje autonomo: es un adaptador de compresion de 22.161.285 parametros (84,55 MiB en FP32) disenado para acoplarse a thinkingmachines/Inkling-2-Mini, un modelo base de tipo MoE, y reducir el coste de memoria de la cache KV en inferencia de contexto largo. El sidecar se inspira en el trabajo PHOTON presentado en ACL 2026 (arXiv:2512.20687) y en las tecnicas de cuantizacion TurboQuant de Google (arXiv:2504.19874).
+Photon-Unofficial-Inkling-2-Mini es un sidecar de compresión jerárquica en formato GGUF publicado por el usuario Tdamre, no un modelo de lenguaje completo. Se trata de un adaptador de compresión de 22.161.285 parámetros (84,55 MiB en FP32) diseñado para acoplarse en tiempo de inferencia a los modelos base thinkingmachines/Inkling-2-Mini y ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF, con el objetivo de comprimir la caché KV y habilitar contextos de hasta 100 millones de tokens en una única GPU de consumo.
 
-El adaptador implementa una jerarquia de dos niveles (L=2) con factores de compresion C1=16 y C2=8, lo que da un stride total B=128, y una anchura de sidecar d=512. Se inicializa mediante SVD de la matriz de embeddings del modelo base (2304 a 512 dimensiones) y se entrena con un objetivo de reconstruccion multinivel combinado con autodestilacion del profesor de la capa 48. El resultado declarado es una compresion de la cache KV de hasta 0,057 bits por elemento a 128K de contexto, con una retencion de calidad del 100% en tareas de recuperacion needle-in-a-haystack.
+El componente implementa una arquitectura jerárquica de dos niveles (L=2, con C1=16, C2=8 y bloque B=128) que, combinada con un motor Triton propio y técnicas de decodificación especulativa (DSpark, n-gram), busca reducir el coste de memoria de la caché KV hasta en un factor de 219.298× frente a un estado FP16 completo. El autor reporta cifras de throughput de decodificación de hasta 2.847 tok/s en una RTX 4090 y compatibilidad zero-shot con las cuantizaciones IQ3_S, Q2_K_XL e IQ2_S del modelo base, sin reentrenamiento.
 
-La relevancia actual del proyecto radica en que permite ejecutar inferencia con 128K de contexto sobre un modelo de 26B parametros en una GPU consumer de 12 GB, combinando el cuantizado IQ3_S del modelo base (10,50 GB) con el sidecar plegado (231,8 MiB) y una cache KV fija en Q4_0 (85,5 MiB), alcanzando 97,3 tok/s de decodificacion y 469 ms de TTFT. Es, sin embargo, un artefacto no oficial, sin publicacion revisada por pares y con cero descargas en el momento de redactar esta ficha.
+Es relevante ahora porque propone llevar contextos de escala extrema (cientos de millones de tokens) a hardware de consumo, un terreno tradicionalmente reservado a clústeres con GPUs de datacenter. No obstante, conviene subrayar que el repositorio tiene un carácter marcadamente experimental: las cifras provienen de la model card del autor y no de una evaluación independiente, y el proyecto se distribuye como adaptador dependiente de un modelo base de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sidecar de compresion jerarquica (L=2, C1=16, C2=8, B=128, d=512) sobre modelo base MoE |
-| Parametros totales | 22.161.285 (sidecar); modelo base no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 128K (soportada por el modelo base con el sidecar) |
-| Tipos de cuantizacion | FP32 (sidecar); IQ3_S, UD-Q4_K_XL (base); F16, Q5_0, Q4_0 (cache KV) |
+| Arquitectura | Sidecar de compresion jerarquica (L=2, C1=16, C2=8, B=128) sobre cache KV; motor Triton propio con decodificacion especulativa |
+| Parametros totales | 22.161.285 (sidecar); el modelo base Inkling-2-Mini se describe como de 26B en la model card |
+| Parametros activos | no disponible (el modelo base se etiqueta como MoE, pero el numero de parametros activos no se detalla) |
+| Longitud de contexto | Hasta 100.000.000 de tokens reportados por el autor; operativo verificado en 64K, 128K, 1M y 100M |
+| Tipos de cuantizacion | Sidecar FP32 (comprimible a INT4 group-64 en runtime); modelo base en IQ3_S, Q2_K_XL, IQ2_S |
 | Idiomas soportados | en, ja |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF v3 (tensores FP32) |
 
 ## Arquitectura y entrenamiento
 
-El sidecar implementa una compresion jerarquica de dos niveles sobre la representacion de embeddings del modelo base. La capa L0 (2304 dimensiones) se proyecta a L1 con factor C1=16, y L1 se proyecta a L2 con factor C2=8, resultando en un stride total B=128 y una anchura de sidecar d=512. La inicializacion se realiza mediante descomposicion en valores singulares (SVD) de la matriz token_embd.weight normalizada con RMS, reduciendo de 2304 a 512 dimensiones. El objetivo de entrenamiento combina reconstruccion multinivel (con peso alpha_rec=0,35), autodestilacion del profesor profundo de la capa 48 y alineamiento de formas superficiales BPE en ingles y japones.
+El componente no es un transformer generativo, sino un compresor jerarquico de la cache KV que se acopla al modelo base. La estructura de dos niveles (L=2) con parametros C1=16, C2=8 y bloque B=128 opera sobre los estados de atencion del modelo Inkling-2-Mini, cuya dimension de embedding es n_embd = 2304 y cuyo vocabulario alcanza n_vocab = 201024. El autor describe el sidecar como un adaptador de relacion (base_model_relation: adapter) que se aplica en tiempo de inferencia, sin reentrenamiento del modelo base.
 
-Los datos de entrenamiento declarados son corpus generales locales (FineWeb-Edu, WikiText-103, FineMath) sin solapamiento con benchmarks. El autor reporta metricas en held-out: L_rec=0,1616, recuperacion Top-1 en L1 sobre 1.024 chunks no vistos del 100,0% y Top-1 L0 en japones a ingles del 88,9%. Ademas, el sidecar integra tecnicas de TurboQuant: Turbo2-MSE (2,12 bpe) con 11,8 veces menos KL que Q2_0 uniforme por bloques de 32, y QJL de 1 bit que reduce el sesgo de contraccion de claves alineadas 14,1 veces (de -10,88% a +0,77%). La composicion de RecGen (16x) con Turbo2-QJL y Turbo1-MSE alcanza 0,074 y 0,039 bpe efectivos con 100,0% de acuerdo de tokens.
+El sistema se apoya en un motor propio escrito en Triton que implementa variantes de cuantizacion de cache KV (TurboQuant v3 y v4, con esquemas Turbo2-MSE, Turbo4-MSE y Turbo2.5-QJL), decodificacion especulativa mediante un borrador neuronal (DSpark) y n-gramas, y tecnicas de compresion de contexto de hasta 100M de tokens. El autor reporta entrenamiento de un componente PhotonLM de 752M de parametros (Track A) y una compresion exacta de la cache KV hasta 0,057 bits por elemento en 128K. No se detalla en la informacion disponible la composicion del dataset de entrenamiento ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Compresion de cache KV para contexto largo: reduce la huella de memoria de la cache KV de 384,0 MiB (F16) a 85,5 MiB (Q4_0 SWA) en 128K de contexto.
-- Recuperacion needle-in-a-haystack: 7/7 en tareas de 32K+60K y 100% en recuperacion de clave unica de 4K a 32K.
-- Desambiguacion de informacion similar: 6/6 (100%) frente a 3/6 (50%) del transformer con contexto completo.
-- Sintesis entre entidades: 3/3 (100%) en tareas de sintesis cross-entity.
-- Capacidades multilingues limitadas a ingles y japones (alineamiento BPE EN/JA).
-- Generacion de codigo y matematicas de forma corta: 6/8 en pruebas cortas de codigo, matematicas y japones.
-- Compatibilidad zero-shot con el cuantizado IQ3_S de ISTA-DASLab, con retencion del 99,2% del modelo base.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto condicionada al modelo base Inkling-2-Mini (el sidecar en si no genera texto de forma autonoma).
+- Extension del contexto efectivo hasta 100M de tokens mediante compresion de cache KV.
+- Decodificacion especulativa con borrador neuronal (DSpark) y con n-gramas para acelerar la generacion.
+- Cuantizacion de cache KV sub-bit (hasta 0,057 bpe) con esquemas TurboQuant en Triton.
+- Soporte de streaming SSE compatible con la API de OpenAI y Hermes, segun el autor.
+- Compatibilidad zero-shot con cuantizaciones IQ3_S, Q2_K_XL e IQ2_S del modelo base, sin reentrenamiento.
+- Capacidades multilingues limitadas a ingles y japones (idiomas declarados).
 
 ## Casos de uso
 
-- Inferencia de contexto largo en GPU consumer de 12 GB: combinando el base IQ3_S (10,50 GB) con el sidecar plegado (231,8 MiB) y KV en Q4_0 (85,5 MiB), se ejecuta un modelo de 26B con 128K de contexto en aproximadamente 10,82 GB de VRAM total, con 97,3 tok/s de decodificacion y 469 ms de TTFT. Adecuado para desarrolladores con RTX 3060 de 12 GB o similares.
-- Analisis de documentos extensos: la recuperacion needle-in-a-haystack al 100% en ventanas de 4K a 32K permite procesar contratos, informes o articulos largos y localizar pasajes concretos sin perder precision por la compresion.
-- Desambiguacion de entidades en corpus densos: la puntuacion 6/6 en similar-info disambiguation frente al 50% del transformer completo lo hace util para tareas donde varias entidades comparten atributos parecidos, como resumenes financieros o expedientes legales.
-- Sintesis cross-entity: con 3/3 en tareas de sintesis entre entidades, sirve para generar informes que integran informacion dispersa en un mismo documento largo, por ejemplo fichas de producto con especificaciones repartidas.
-- Procesamiento bilingue ingles-japones: el alineamiento BPE EN/JA y el 88,9% de Top-1 en traduccion L0 JA a EN permiten tareas de recuperacion y resumen en corpus mixtos de ambos idiomas.
-- Evaluacion e investigacion de compresion KV: el codigo y los benchmarks publicados en el repositorio permiten reproducir las mediciones de bpe efectivo, KL y sesgo QJL para estudiar tecnicas de cuantizacion sub-bit en atencion con valores atipicos de cola pesada.
-- Despliegue en pipelines de CI/CD para pruebas de regresion de contexto largo: el sidecar se puede plegar en el modelo base y comparar la calidad frente al transformer completo con un coste de memoria reducido, integrandolo en suites de evaluacion automatizadas.
+- Analisis de repositorios de codigo completos: el autor reporta indexacion de un AST de 1,57M de tokens en 392 ms y refactorizacion en C++ en vivo a 197-235 tok/s, lo que permite procesar codebases enteras en una sola pasada.
+- Procesamiento de documentos de muy larga extension: con contexto de hasta 100M de tokens, el sistema puede ingerir libros completos, expedientes o corpus documentales sin troceado, manteniendo coherencia entre secciones.
+- Map-reduce sobre corpus masivos: el autor documenta sumas sobre 128K tokens en 8,88 s, util para agregacion de informacion sobre grandes volumenes de texto.
+- Agentes multi-paso con memoria larga: la compresion de cache KV permite mantener el historial completo de una sesion de agente sin desbordar la VRAM de una GPU de consumo.
+- Despliegue multi-usuario en una sola GPU: el autor reporta 4 usuarios concurrentes con 64K de contexto cada uno en 11,5 GB de VRAM, adecuado para prototipos de servicio.
+- Investigacion en eficiencia de atencion: el sidecar sirve como banco de pruebas para experimentar con cuantizacion de cache KV, decodificacion especulativa y compresion jerarquica en hardware consumer.
+- Inferencia de bajo coste en produccion experimental: con 8,9-11,5 GB de VRAM segun configuracion, permite ejecutar un modelo de 26B en una RTX 4090 sin desbordamiento a CPU.
 
 ## Benchmarks y rendimiento
 
-| Configuracion | Base (GB) | KV fijo CUDA | Sidecar+plegado (MiB) | Prefill 64K (tok/s) | Prefill 128K (tok/s) | Decode (tok/s) | Score 32K+60K |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| UD-Q4_K_XL + PHOTON (F16, fa=0) | 16,42 | 264,0 MiB | 231,8 | 66,1K | 132,8K | 53,9 | 7/7 |
-| UD-Q4_K_XL + PHOTON (F16, fa=1) | 16,42 | 384,0 MiB | 231,8 | 105,4K | 212,6K | 55,2 | 7/7 |
-| UD-Q4_K_XL + PHOTON (Q5_0, fa=1) | 16,42 | 132,0 MiB | 231,8 | 98,2K | — | 51,7 | 7/7 |
-| UD-Q4_K_XL + PHOTON (Q4_0 SWA, fa=1) | 16,42 | 85,5 MiB (0,057 bpe@128K) | 231,8 | 102,4K | — | 51,2 | 7/7 |
-| IQ3_S zero-shot + PHOTON (F16) | 10,50 | 304,0 MiB | 231,8 | 140,0K | 272,8K | 100,9 | 7/7 |
-| IQ3_S zero-shot + PHOTON (Q4_0) | 10,50 | 85,5 MiB (~10,82 GB total) | 231,8 | 135,3K | 273,0K | 97,3 | 7/7 |
+Los datos siguientes proceden de la model card del autor y no han sido verificados de forma independiente. Se presentan como referencia, no como resultados auditados.
 
-Evaluacion de calidad sobre 39 casos:
+| Configuracion | VRAM total | Cache KV | Prefill / contexto | Decodificacion | Puntuacion |
+|---|---|---|---|---|---|
+| Baseline denso 64K (UD-Q4_K_XL) | >24 GB | 12.000 MiB | spill a CPU | 12,4 tok/s | no disponible |
+| IQ3_S directo PHOTON | 10,70 GB | 85,5 MiB | 469 ms @128K | 97,3-100,9 tok/s | 7/7 |
+| IQ3_S + DSpark-Q4_0 | 11,11 GB | 304,0 MiB | 575 ms @64K | 217,2 media / 273,4 pico tok/s | 4/4 |
+| IQ2_S cascada + AST Snap | 8,90 GB | 336,0 MiB | 761 ms @64K | 285,2 media / 475,3 pico tok/s | 6/6 |
+| IQ3_S cascada + AST Snap | 11,15 GB | 336,0 MiB | 709 ms @64K | 300,8 media / 496,3 pico tok/s | 6/6 |
+| v5 Zero-Mat IQ3_S lossless | 17,43 GiB | 560 MiB | 918 ms @3,1K | 2.128,4 pico / 1.420,7 media tok/s | 5/5 |
+| v5 Zero-Mat IQ3_S + SpecPatch-v2 | 17,55-17,97 GiB | 560 MiB | 888 ms @3,1K | 2.785,0 FP8 / 2.847,1 BF16 pico | 5/5 |
+| v5 PROTO-A MoE K=6 Zero-Mat FP8 | 17,55 GiB | 560 MiB | 845 ms @3,1K | 2.925,7 pico / 2.410,9 media tok/s | 5/5 |
+| Multi-usuario np=4 (4x64K) | 11,50 GB | 646,0 MiB | 4 usuarios 64K | 242,5 tok/s agregados | 4/4 |
+| Contexto 100M tokens | 12,4-13,9 GiB | 85,5 MiB | 10,13 s en frio / 641 ms en cache | 0,000073 bpe efectivo | 9/9 |
 
-| Categoria | Transformer contexto completo | PHOTON no oficial |
-|---|---:|---:|
-| Codigo/matematicas/JA cortos (8) | 6/8 | 6/8 |
-| Recuperacion de clave unica 4K-32K (9) | 9/9 | 9/9 |
-| Recuperacion multi-clave 4K-32K (3) | 3/3 | 3/3 |
-| Desambiguacion de informacion similar (6) | 3/6 (50%) | 6/6 (100%) |
-| Sintesis cross-entity (3) | 3/3 | 3/3 (100%) |
-| Resumen 4K-32K (3) | 1/3 | 0/3 |
-| Dominios no vistos sin solapamiento (6) | — | 6/6 (100%) |
-
-Datos de TurboQuant: Turbo2-MSE (2,12 bpe) logra KL de 0,437 frente a 5,141 de Q2_0 uniforme por bloques de 32 (11,8 veces menor). QJL de 1 bit reduce el sesgo de contraccion de claves alineadas de -10,88% a +0,77% (14,1 veces). La composicion RecGen 16x con Turbo2-QJL y Turbo1-MSE alcanza 0,074 bpe efectivos (215,6x) y 0,039 bpe efectivos (409,6x) con 100,0% de acuerdo de tokens.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores miden rendimiento de inferencia y memoria, no calidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10,82 GB en la configuracion mas ajustada (IQ3_S base de 10,50 GB + sidecar plegado de 231,8 MiB + KV Q4_0 de 85,5 MiB); 16,42 GB + 231,8 MiB + KV en la configuracion UD-Q4_K_XL.
-- GPU recomendadas: RTX 4090 (mediciones realizadas), A100 y H100 para mayor throughput; RTX 3060 de 12 GB o RTX 4070 Ti para la configuracion IQ3_S de 10,82 GB.
-- Cabe en GPU consumer: si, en tarjetas de 12 GB o mas con el cuantizado IQ3_S; en tarjetas de 24 GB con UD-Q4_K_XL.
-- Opciones de despliegue: llama.cpp con soporte GGUF y el motor TurboQuant incluido en el repositorio del autor; vLLM, TGI y Ollama no estan documentados en la informacion disponible.
-- Latencia y throughput medidos en RTX 4090: TTFT de 469 ms a 128K con IQ3_S + Q4_0; 591 ms a 64K con UD-Q4_K_XL + Q4_0 SWA; decodificacion de 97,3 a 100,9 tok/s con IQ3_S y de 51,2 a 55,2 tok/s con UD-Q4_K_XL. Compresion del sidecar: 7,01 ms para 64K tokens (9,13M tok/s) con tablas de lookup FP16 plegadas.
+- VRAM estimada: entre 8,90 GB (IQ2_S cascada) y 22,07 GiB (configuracion headless Hermes 48K) segun la configuracion; las configuraciones mas eficientes rondan 10,7-11,5 GB.
+- GPU recomendada: RTX 4090 (todas las cifras del autor se verificaron en una unica RTX 4090). No se documentan pruebas en A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: si, en RTX 4090 con margen; el baseline denso sin el sidecar supera los 24 GB y desborda a CPU.
+- Opciones de despliegue: motor Triton propio del autor con backend GGUF; el autor menciona compatibilidad con streaming SSE estilo OpenAI/Hermes. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 469 ms @128K (273K tok/s) en la configuracion IQ3_S directa; decodificacion de 97-100 tok/s en esa configuracion, hasta 2.847 tok/s pico con Zero-Mat y SpecPatch-v2 en contextos cortos, y 193-256 tok/s en escenarios de herramientas de 14K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Photon-Unofficial-Inkling-2-Mini | 22,16 M (sidecar) | 128K | Compresion KV jerarquica + TurboQuant | Apache 2.0 | GGUF en HF; 0 descargas |
-| Inkling-2-Mini (base) | no disponible (MoE, 26B segun el autor) | 128K con sidecar | Transformer MoE | no disponible | HF (thinkingmachines) |
-| Inkling-2-Mini-GSQ-RCO-GGUF (ISTA-DASLab) | no disponible | 128K con sidecar | Cuantizado IQ3_S del base | no disponible | HF; compatible zero-shot |
-| PHOTON original (Fujitsu, ACL 2026) | no disponible | no disponible | Compresion jerarquica de referencia | no disponible | Paper arXiv:2512.20687 |
+No se dispone de una comparativa directa con otros sidecars de compresion de cache KV en la informacion proporcionada. Como referencia de categoria, se compara con el modelo base sin compresion:
 
-No se dispone de datos de benchmarks comparativos con modelos alternativos de la misma categoria mas alla de los ya incluidos en la tabla de rendimiento.
+| Aspecto | Photon-Unofficial-Inkling-2-Mini | Inkling-2-Mini (base, sin sidecar) | ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF |
+|---|---|---|---|
+| Naturaleza | Sidecar de compresion KV | Modelo de lenguaje (26B, MoE) | Cuantizaciones GGUF del base |
+| Parametros | 22.161.285 (sidecar) | no disponible en detalle | no disponible |
+| Contexto | Hasta 100M (reportado) | no disponible | no disponible |
+| VRAM en 64K | 8,90-11,50 GB | >24 GB (baseline denso) | no disponible |
+| Licencia | apache-2.0 | no disponible | no disponible |
+| Disponibilidad | Hugging Face, 251 descargas | Hugging Face | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Proyecto no oficial: no esta avalado por thinkingmachines ni por ISTA-DASLab; el autor es un tercero (Tdamre) y el artefacto tiene 0 descargas y 0 likes, sin validacion externa.
-- Sin revision por pares: las metricas proceden de la model card y del repositorio del autor; no se han verificado de forma independiente.
-- Rendimiento en resumen degradado: 0/3 en resumen 4K-32K frente a 1/3 del transformer completo, lo que desaconseja su uso para tareas de sintesis extractiva de documentos largos.
-- Idiomas limitados a ingles y japones; no hay soporte declarado de castellano ni de otros idiomas.
-- Dependencia del modelo base: el sidecar no funciona de forma autonoma y requiere Inkling-2-Mini o su cuantizado IQ3_S; la calidad final depende de la retencion del 99,2% declarada para IQ3_S.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; las pruebas se centran en recuperacion y desambiguacion, no en generacion abierta.
-- Sesgos conocidos: no documentados; los corpus de entrenamiento (FineWeb-Edu, WikiText-103, FineMath) pueden introducir sesgos de dominio no analizados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial del sidecar, pero la licencia del modelo base debe verificarse por separado y no se detalla en la informacion disponible.
-- Caveat de produccion: el motor de inferencia con soporte TurboQuant es propio del autor; la integracion con stacks estandar (vLLM, TGI, Ollama) no esta documentada.
-- Fecha de creacion del repositorio (2026-12-06) y referencias a un paper de ACL 2026: verificar la vigencia y disponibilidad de los enlaces antes de adoptarlo.
+- Proyecto no oficial: el autor lo etiqueta explicitamente como "Unofficial"; no cuenta con el respaldo de thinkingmachines ni de ISTA-DASLab.
+- Cifras no auditadas: todos los numeros de rendimiento y VRAM proceden de la model card del autor y no de una evaluacion independiente; deben tratarse con cautela.
+- Dependencia del modelo base: el sidecar no funciona de forma autonoma; requiere cargar Inkling-2-Mini o una de sus cuantizaciones GGUF.
+- Soporte limitado de idiomas: solo ingles y japones declarados, lo que restringe su uso en castellano u otros idiomas.
+- Ecosistema de despliegue restringido: el motor es propio (Triton) y no se documenta integracion con vLLM, llama.cpp, Ollama o TGI, lo que complica su adopcion en produccion.
+- Riesgo de alucinacion: heredado del modelo base; la compresion de cache KV con cuantizacion sub-bit puede introducir degradacion adicional en contextos muy largos (el autor reporta errores de 6,1e-5 en Turbo2-MSE, pero no se evalua su impacto en calidad).
+- Madurez: repositorio con 251 descargas y 0 likes, actualizado en diciembre de 2026, con multiples versiones (v3, v4, v5, v5.5) en poco tiempo, lo que sugiere inestabilidad.
+- Licencia apache-2.0 en el sidecar, pero conviene verificar la licencia del modelo base antes de uso comercial.
+- Complejidad operativa alta: requiere configurar cuantizacion de cache, decodificacion especulativa y motor Triton, con multiples puntos de fallo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Tdamre/Photon-Unofficial-Inkling-2-Mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizado compatible: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
-- Repositorio del autor: https://github.com/adybag14-cyber/Photon-unofficial
-- Paper no oficial: paper/PHOTON_Unofficial_Paper.md y paper/PHOTON_Unofficial_Paper.tex (en el repositorio)
-- Paper PHOTON (Fujitsu, ACL 2026): https://arxiv.org/abs/2512.20687
-- Paper TurboQuant (Google): https://arxiv.org/abs/2504.19874
+- Cuantizaciones GGUF del base: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+- Repositorio de codigo: https://github.com/adybag14-cyber/Photon-unofficial
+- Paper (v3 Apogee Edition): paper/PHOTON_Unofficial_Paper.md y paper/PHOTON_Unofficial_Paper.tex (dentro del repositorio de GitHub)

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mairie de Villefranche-sur-Mer - Site officiel",
-      "url": "https://www.villefranche-sur-mer.fr/",
-      "snippet": "Découvrez le site officiel de la mairie de Villefranche-sur-Mer. Démarches, actualités, services municipaux et informations pratiques."
-    },
-    {
-      "title": "Portail famille - Mairie de Villefranche-sur-Mer",
-      "url": "https://www.villefranche-sur-mer.fr/ma-ville/education-villefranche-sur-mer/etablissements-scolaires/portail-famille/",
-      "snippet": "Portail famille de Villefranche-sur-Mer Portail famille Pour faciliter vos transactions, la ville met à votre disposition un portail …"
-    },
-    {
-      "title": "Expositions - Mairie de Villefranche-sur-Mer",
-      "url": "https://www.villefranche-sur-mer.fr/culture/musee-et-centre-dart/expositions-temporaires/",
-      "snippet": "Visitez les expositions temporaires de Villefranche-sur-Mer. Programmation culturelle riche et diversifiée."
-    },
-    {
-      "title": "Police Municipale - Mairie de Villefranche-sur-Mer",
-      "url": "https://www.villefranche-sur-mer.fr/ma-ville/securite/police-municipale/",
-      "snippet": "Feb 21, 1996 · Police Administrative A Villefranche sur Mer, le commerce non-sédentaire est fermement réglementé. De nombreux …"
-    },
-    {
-      "title": "Offres d'emplois - Mairie de Villefranche-sur-Mer",
-      "url": "https://www.villefranche-sur-mer.fr/offres-demplois/",
-      "snippet": "Rejoignez l'équipe municipale de Villefranche-sur-Mer. Offres d'emploi, recrutements et carrières publiques."
-    }
-  ]
+  "sources": []
 }

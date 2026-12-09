@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Download Teams Desktop and Mobile Apps | Microsoft Teams",
-      "url": "https://www.microsoft.com/en-us/microsoft-teams/download-app?msockid=35dd24891caf623b1afc33581d2e63d9",
-      "snippet": "Download Microsoft Teams for desktop and mobile to stay connected on Windows, Mac, iOS, and Android. Enhance collaboration …"
-    },
-    {
-      "title": "Microsoft Teams",
-      "url": "https://teams.microsoft.com/v2/download",
-      "snippet": "Oops, unknown error!"
-    },
-    {
-      "title": "Microsoft Teams - Download and install on Windows | Microsoft Store",
-      "url": "https://apps.microsoft.com/detail/xp8bt8dw290mpq?hl=en-US&gl=US",
-      "snippet": "Whether you’re connecting with a colleague at work or brainstorming with your local volunteer organization, Microsoft Teams helps …"
-    },
-    {
-      "title": "Free Microsoft Teams | Microsoft Teams",
-      "url": "https://www.microsoft.com/en-us/microsoft-teams/free?msockid=35dd24891caf623b1afc33581d2e63d9",
-      "snippet": "Learn how the free version of Teams can help you seamlessly meet and chat with others, share files online, and collaborate with …"
-    },
-    {
-      "title": "Free Online Meetings & Video Calls | Microsoft Teams",
-      "url": "https://teams.live.com/free",
-      "snippet": "Start free Teams video calls instantly! Connect, collaborate, and communicate effortlessly. Enjoy features like video calls, chat, file …"
-    }
-  ]
+  "sources": []
 }

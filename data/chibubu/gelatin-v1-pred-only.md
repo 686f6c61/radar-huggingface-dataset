@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Gelatin v1 (predictor-only) es un modelo de audio a texto desarrollado por Chibuzor Okocha (usuario `chibubu`) que implementa una predicción de fronteras aprendida ("learned boundary prediction") para mejorar la tokenización de audio. El modelo acompaña al artículo "Does Learned Boundary Prediction Improve Audio Tokenization?", aceptado en ICASSP 2027, y representa la mejor variante de predicción de fronteras del estudio. Su objetivo es segmentar la señal de audio en tokens de duración variable antes de alimentar un modelo de lenguaje, en lugar de usar una tokenización de longitud fija.
+Gelatin v1 (predictor-only) es un modelo de audio-lenguaje desarrollado por Chibuzor Okocha (usuario chibubu) que acompaña al trabajo "Does Learned Boundary Prediction Improve Audio Tokenization?", aceptado en ICASSP 2027. El modelo aborda un problema concreto de la tokenizacion de audio: determinar dinamicamente cuantos tokens de audio asignar a cada segmento de la senal, en lugar de usar una tasa fija. Para ello incorpora un predictor de fronteras entrenable sobre un encoder de audio congelado.
 
-La arquitectura es un pipeline de tres etapas: un codificador de audio HTSAT-AudioSet congelado (768 dimensiones), un predictor de fronteras aprendido de 128 dimensiones ocultas que genera objetivos de 32 tokens, un proyector lineal 768→576 congelado y un modelo de lenguaje SmolLM2-135M también congelado. Solo se entrena el predictor de fronteras, lo que convierte al modelo en un experimento de ablación centrado en la calidad de la tokenización más que en la capacidad generativa.
+La arquitectura combina un encoder HTSAT-AudioSet de 768 dimensiones (congelado), un predictor de fronteras aprendido con 128 dimensiones ocultas y objetivo de 32 tokens, un proyector lineal de 768 a 576 (congelado) y el modelo de lenguaje SmolLM2-135M (congelado). Solo el predictor de fronteras se entrena, lo que convierte a esta variante en un experimento de ablacion centrado exclusivamente en el aprendizaje de fronteras, sin bonus de entropia.
 
-El modelo es relevante en el contexto de investigación sobre tokenización de audio para modelos de audio-lenguaje, ya que cuantifica si aprender las fronteras de segmentación aporta mejoras medibles frente a una línea base (Mellow v0). Con 0.8 GB de repositorio y licencia MIT, está pensado para reproducibilidad académica más que para despliegue comercial a gran escala.
+El modelo es relevante como evidencia empirica de que la prediccion de fronteras aprendida mejora ligeramente la tokenizacion de audio frente a la linea base Mellow v0: gana 0,9 puntos en MMAU y 0,011 en CIDEr sobre AudioCaps, aunque pierde en Clotho. Con un presupuesto de 128 tokens, es un modelo de investigacion mas que un sistema listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline audio-lenguaje: HTSAT-AudioSet (encoder) + predictor de fronteras + proyector lineal + SmolLM2-135M (LM) |
-| Parametros totales | no disponible (el checkpoint completo ocupa 640 MB; SmolLM2-135M tiene 135M y HTSAT no se especifica) |
+| Arquitectura | Encoder de audio HTSAT-AudioSet + predictor de fronteras + proyector lineal + LLM SmolLM2-135M (todos congelados salvo el predictor) |
+| Parametros totales | no disponible (el checkpoint completo pesa 640 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible (presupuesto de 128 tokens de audio) |
+| Tipos de cuantizacion | no disponible (entrenado en bfloat16) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`model.ckpt`, `htsat_encoder.ckpt`) |
+| Formato de pesos | checkpoint PyTorch (.ckpt), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño modular con componentes mayoritariamente congelados. El codificador de audio es HTSAT-AudioSet, que produce representaciones de 768 dimensiones; estas pasan por un predictor de fronteras aprendido con 128 dimensiones ocultas y temperatura 1.0, que genera una segmentación objetivo de 32 tokens. Un proyector lineal de 768 a 576 adapta la dimensión al modelo de lenguaje SmolLM2-135M, que permanece congelado. El presupuesto de tokens es de 128, igual que en la línea base Mellow v0.
+El modelo sigue un diseno modular de audio-lenguaje en tres etapas. Primero, un encoder HTSAT-AudioSet de 768 dimensiones extrae representaciones de audio y permanece congelado. Segundo, un predictor de fronteras aprendido (128 dimensiones ocultas, temperatura 1.0, objetivo de 32 tokens) decide como segmentar la representacion de audio en tokens. Tercero, un proyector lineal de 768 a 576, tambien congelado, adapta la salida al espacio de entrada del LLM SmolLM2-135M, que igualmente esta congelado.
 
-El entrenamiento se realizó únicamente sobre el predictor de fronteras, partiendo del checkpoint base Mellow v0.ckpt, sobre el split completo de entrenamiento del dataset ReasonAQA (aproximadamente 968 000 pares pregunta-respuesta), durante 2 épocas con early stopping (paciencia 3), optimizador Adam con lr=1e-3, schedule coseno y precisión bfloat16. La ablación clave fue eliminar el bonus de entropía (`entropy_bonus_weight=0.0`), lo que según el autor mejoró el aprendizaje de fronteras. No se especifican detalles sobre el volumen total de audio, la composición exacta del dataset ni si hubo etapas de RLHF o DPO.
+El entrenamiento se realizo en modo predictor-only sobre el checkpoint base Mellow v0, usando el split completo de entrenamiento de ReasonAQA (aproximadamente 968.000 pares pregunta-respuesta), con Adam a learning rate 1e-3, schedule coseno, precision bfloat16 y 2 epocas con early stopping (paciencia 3). La ablacion clave consiste en fijar `entropy_bonus_weight=0.0`: eliminar el regularizador de entropia mejoro el aprendizaje de fronteras, lo que constituye el hallazgo central del paper.
 
 ## Capacidades
 
-- Generación de texto condicionada por audio (audio-text-to-text) en inglés.
-- Predicción de fronteras de segmentación de audio para tokenización de duración variable.
-- Respuesta a preguntas sobre contenido de audio (evaluado en MMAU).
-- Descripción de audio (captioning), evaluado en AudioCaps y Clotho.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés.
-- No se documentan modos especiales como thinking mode, visión o audio de entrada adicional más allá del pipeline declarado.
+- Generacion de texto condicionada por audio (audio-text-to-text).
+- Comprension de audio y respuesta a preguntas sobre contenido sonoro (dataset ReasonAQA).
+- Descripcion de audio (captioning), evaluada con CIDEr en AudioCaps y Clotho.
+- Razonamiento sobre audio en tareas de benchmark MMAU.
+- Tokenizacion adaptativa de audio mediante fronteras aprendidas con presupuesto de 128 tokens.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades de vision, audio de entrada si, salida de audio no documentada.
 
 ## Casos de uso
 
-- Investigación en tokenización de audio: sirve como referencia reproducible para comparar tokenización de fronteras aprendidas frente a tokenización de longitud fija, dado que el código y los checkpoints están publicados con licencia MIT.
-- Evaluación de ablaciones académicas: permite reproducir el resultado de eliminar el bonus de entropía y medir su impacto en MMAU y CIDEr sobre el mismo dataset y presupuesto de tokens.
-- Respuesta a preguntas sobre audio en inglés: el pipeline audio-text-to-text puede usarse para prototipos de QA sobre clips de audio, aunque con precisión limitada (36.1% en MMAU).
-- Generación de descripciones de audio: útil para experimentos de captioning en AudioCaps (CIDEr 0.390) y Clotho (CIDEr 0.235) dentro de entornos de investigación.
-- Base para fine-tuning de componentes: al mantener el LM y el proyector congelados, el modelo es un punto de partida para estudiar únicamente el predictor de fronteras en nuevos datasets.
-- Docencia y reproducción de resultados: el tamaño reducido del repositorio (0.8 GB) y los checkpoints separados facilitan su uso en entornos académicos con recursos limitados.
-- Comparación de arquitecturas de tokenización: permite contrastar el enfoque de fronteras aprendidas con la línea base Mellow v0 y con la variante zero-shot del mismo autor.
+- Investigacion en tokenizacion de audio: sirve como punto de comparacion reproducible para estudiar si la prediccion de fronteras aprendida mejora la eficiencia de tokens frente a tasas fijas.
+- Ablaciones academicas: al entrenar solo el predictor, permite aislar el efecto del componente de fronteras sin interferencia del ajuste del LLM o del proyector.
+- Descripcion automatica de audio en ingles: genera captions de clips sonoros, util para etiquetado de archivos de audio en catalogos pequenos.
+- Respuesta a preguntas sobre audio: puede emplearse en prototipos de QA sobre grabaciones (por ejemplo, identificar eventos sonoros concretos) con el dataset ReasonAQA como referencia.
+- Evaluacion de eficiencia de tokens: con un presupuesto fijo de 128 tokens, es util para medir el compromiso entre calidad y coste computacional en pipelines de audio.
+- Baseline para nuevos experimentos: al estar bajo licencia MIT y con checkpoint publico, sirve de punto de partida para quienes investigan audio-tokenization con LLMs pequenos.
+- Prototipos de bajo coste: el uso de SmolLM2-135M congelado permite desplegar el modelo en hardware modesto para pruebas exploratorias, no para produccion.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Gelatin v1 (predictor-only) | Mellow Baseline (v0) |
 |---|---|---|
-| MMAU Accuracy | 36.1% | 35.2% |
-| AudioCaps CIDEr | 0.390 | 0.379 |
-| Clotho CIDEr | 0.235 | 0.246 |
-| Token Budget | 128 | 128 |
+| MMAU Accuracy | 36,1% | 35,2% |
+| AudioCaps CIDEr | 0,390 | 0,379 |
+| Clotho CIDEr | 0,235 | 0,246 |
+| Presupuesto de tokens | 128 | 128 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Los resultados muestran una mejora modesta en MMAU (+0,9 puntos) y AudioCaps (+0,011 CIDEr), pero un retroceso en Clotho (-0,011 CIDEr). No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint completo ocupa 640 MB y el encoder HTSAT 122 MB, por lo que en precisión completa el modelo debería caber en GPUs consumer con al menos 4-8 GB de VRAM, aunque no se confirma en la documentación.
-- GPU recomendadas: no disponible; por tamaño, una RTX 4090 o superior sería suficiente, pero no se especifica.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del checkpoint, aunque no está confirmado.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el formato es un checkpoint PyTorch que requiere cargar la configuración (`config.yaml`) y los componentes por separado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el checkpoint completo pesa 640 MB; en bfloat16 o fp16 la huella de pesos ronda 1,3 GB, mas overhead de activaciones. Una GPU con 4-8 GB de VRAM deberia ser suficiente para inferencia en precision completa.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente dado el tamano reducido; A100/H100 no son necesarias.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 6 GB o mas.
+- Opciones de despliegue: el modelo se distribuye como checkpoint PyTorch (.ckpt) con config.yaml, no como safetensors ni GGUF. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI; el despliegue requeriria cargar el checkpoint con el codigo del repositorio GitHub del autor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MMAU | AudioCaps CIDEr | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Gelatin v1 (predictor-only) | no disponible (LM 135M) | no disponible | 36.1% | 0.390 | MIT | Hugging Face |
-| Mellow v0 (línea base) | no disponible | no disponible | 35.2% | 0.379 | no disponible | Referenciado como checkpoint base |
+| Gelatin v1 (predictor-only) | no disponible (LLM 135M + encoder) | no disponible (128 tokens audio) | 36,1% | 0,390 | MIT | Hugging Face |
+| Mellow v0 (baseline) | no disponible | no disponible | 35,2% | 0,379 | no disponible | checkpoint base citado |
 | Gelatin v1 Zero-Shot | no disponible | no disponible | no disponible | no disponible | MIT (presumible) | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+La comparativa se limita a las variantes del propio proyecto, ya que la informacion proporcionada no incluye otros modelos de audio-lenguaje comparables con datos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Solo se entrena el predictor de fronteras; el LM, el proyector y el encoder están congelados, por lo que la capacidad generativa está acotada por SmolLM2-135M.
-- Rendimiento limitado: 36.1% de accuracy en MMAU y CIDEr de 0.235 en Clotho, por debajo de la línea base en este último benchmark.
-- Solo soporta inglés, lo que restringe su uso en entornos multilingües.
-- Riesgo de alucinación inherente a los modelos de lenguaje pequeños, no cuantificado en la documentación.
-- No se documentan sesgos conocidos ni evaluaciones de robustez o seguridad.
-- La licencia MIT permite uso comercial, pero el modelo está orientado a investigación y no se han publicado garantías de rendimiento en producción.
-- No se especifican limitaciones de longitud de contexto ni de duración máxima de audio.
-- El artículo asociado está fechado en ICASSP 2027, por lo que los resultados deben considerarse preliminares hasta la publicación formal.
+- Rendimiento limitado: 36,1% de accuracy en MMAU indica una capacidad de razonamiento sobre audio baja en terminos absolutos.
+- Solo ingles: el modelo no soporta otros idiomas.
+- Retroceso en Clotho: pierde 0,011 CIDEr frente a la linea base, por lo que no mejora de forma uniforme.
+- Modelo de investigacion: es una ablacion predictor-only, no un sistema pulido para produccion.
+- Despliegue no estandar: no hay pesos en safetensors ni GGUF, ni integracion con frameworks de inferencia habituales; requiere el codigo del repositorio.
+- Riesgo de alucinacion: al usar un LLM de 135M congelado, la generacion puede ser imprecisa o inventar contenido no presente en el audio.
+- Sesgos: no documentados en la model card; el dataset ReasonAQA condiciona el dominio y la distribucion de los datos.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar la licencia de los componentes base (HTSAT, SmolLM2) por separado.
+- Fecha de publicacion futura (ICASSP 2027) y modelo creado en 2026: la madurez y validacion externa son limitadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chibubu/gelatin-v1-pred-only
 - Repositorio GitHub: https://github.com/unruli/Gelatin
-- Gelatin v1 Zero-Shot: https://huggingface.co/chibubu/gelatin-v1-zero-shot
+- Variante zero-shot: https://huggingface.co/chibubu/gelatin-v1-zero-shot
 - Modelo base Mellow: https://huggingface.co/chibubu/gelatin-base-mellow

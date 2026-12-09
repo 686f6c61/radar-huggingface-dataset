@@ -2,89 +2,100 @@
 
 ## Resumen
 
-Lumine2-Qwencoin es un derivado del modelo multimodal Lumine2 de LumineResearch, publicado por el usuario staccs en Hugging Face. Se trata de un modelo de tipo `Qwen3_5ForConditionalGeneration` (image-text-to-text) con 9.653.104.368 parámetros totales, orientado a tareas de agente generalista y agente de videojuegos con control de teclado y ratón. Su particularidad no reside en un reentrenamiento, sino en el empaquetado: el autor afirma haber añadido "circuitos residentes en los pesos" que implementan SHA-256 y un protocolo de consenso denominado QWork/1, junto con un "shard" de garantía formal basado en Lean 4 (Leanify/1).
+Lumine2-Qwencoin es un derivado del modelo multimodal LumineResearch/Lumine2, publicado por el usuario staccs bajo licencia Apache 2.0. Se trata de un modelo de tipo `Qwen3_5ForConditionalGeneration` orientado a tareas de agente generalista y agente de videojuegos, con entrada image-text-to-text y capacidades declaradas de control por teclado y ratón en tiempo real. El repositorio incorpora los pesos base en bfloat16 sin modificar (775 tensores, 19,31 GB, 0 bits alterados) junto con dos shards adicionales de "circuitos" que no forman parte del modelo neuronal propiamente dicho.
 
-Según la model card, los pesos base de Lumine2 permanecen sin modificar (0 bits alterados) y se distribuyen en un esquema de índices duales que permitiría cargar el modelo base con vLLM, SGLang y Transformers sin errores de claves inesperadas. Los shards adicionales (circuitos de consenso y Leanify) se empaquetan aparte en safetensors sin cuantizar, con la justificación de que cuantizar las matrices de SHA-256 o QWork/1 rompería la exactitud bit a bit del consenso.
+El interés técnico del artefacto no está en una mejora de capacidades del modelo base, sino en su empaquetado: un layout de doble índice que permite cargar los pesos upstream en vLLM, SGLang y Transformers sin errores de claves inesperadas, mientras se adjuntan circuitos de consenso SHA-256 (252 tensores), matrices QWork/1 en INT16 y un shard Leanify/1 con firmware RV32 y kernels Lean 4 (242 tensores). El autor documenta una verificación de integridad con 53 vectores SHA-256 probados y 0 discrepancias.
 
-El modelo se presenta con licencia Apache 2.0, soporte de inglés y chino, y una plantilla de chat que incluye decenas de herramientas predefinidas. La relevancia de esta ficha es doble: por un lado, documenta un modelo multimodal de 9,6 mil millones de parámetros para agentes; por otro, expone un caso llamativo de empaquetado de primitivas criptográficas y de verificación formal dentro de un repositorio de pesos, una práctica poco habitual y cuyas garantías reales no pueden validarse a partir de la información disponible.
+Con 9.653.104.368 parámetros totales y un tamaño de repositorio de 22,4 GB, el modelo solo se distribuye en precisión completa: no hay cuantizaciones GGUF ni versiones de baja precisión en el repositorio, y el autor advierte explícitamente que cuantizar los pesos de los circuitos rompería el consenso bit-exacto. Es relevante ahora como ejemplo de empaquetado reproducible y de integración de artefactos de verificación formal junto a un modelo multimodal, no como un salto de rendimiento frente a Lumine2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (model_type `qwen3_5`), transformer multimodal image-text-to-text |
+| Arquitectura | Transformer multimodal `Qwen3_5ForConditionalGeneration` (`model_type: qwen3_5`), hidden_size 4096 |
 | Parametros totales | 9.653.104.368 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los shards de circuitos se distribuyen sin cuantizar; los pesos base en bfloat16) |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; la tabla de ajuste usa 8.192 tokens como referencia de KV en fp16 (0,25 GiB) |
+| Tipos de cuantizacion | ninguno en el repositorio; solo safetensors bfloat16 (el autor indica que cuantizar rompe el consenso bit-exacto) |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (esquema de índices duales: `model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json`, `leanify-circuits.safetensors.index.json`, `model.merged.safetensors.index.json`) |
+| Licencia | apache-2.0 (licencia upstream preservada) |
+| Formato de pesos | safetensors (bfloat16, 4 shards, 17,98 GiB) + `model-qwencoin-circuits.safetensors` + `model-leanify-circuits.safetensors` |
+| Modelo base | LumineResearch/Lumine2 (commit `64536d015fde3c5b519b05b314ada4c64beb646f`) |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 22,4 GB |
+| Plantilla de chat | `qwen_hermes` / `qwen35_xml`, con 61 herramientas Qwencoin + aichat.fyi + birth-image + Leanify/1 |
+| Descargas / likes | 45 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `Qwen3_5ForConditionalGeneration`, con `hidden_size: 4096`. La model card indica explícitamente que los campos de número de capas y tamaño de vocabulario figuran como "n/a", por lo que no se dispone de esos datos. Los pesos base ocupan 775 tensores distribuidos en 4 shards (19,31 GB) en precisión bfloat16, y según el autor no se ha modificado ningún bit respecto al modelo base LumineResearch/Lumine2 (commit `64536d015fde3c5b519b05b314ada4c64beb646f`).
+La arquitectura corresponde a la familia Qwen3.5 multimodal (`Qwen3_5ForConditionalGeneration`), con hidden_size de 4096 y pesos base en bfloat16 distribuidos en 4 shards. El autor no documenta en la model card el número de capas, el vocabulario ni el volumen o composición del dataset de entrenamiento, por lo que esos datos deben considerarse no disponibles. El modelo base Lumine2 está orientado a tareas de agente generalista y agente de videojuegos con control por teclado y ratón, y este derivado conserva esa orientación sin modificaciones en los pesos.
 
-No se documenta ningún proceso de entrenamiento adicional: no hay fine-tuning, ni RLHF, ni DPO, ni datos de entrenamiento propios. Lo que el autor describe como innovación es el empaquetado de dos shards adicionales: `model-qwencoin-circuits.safetensors` (505,08 MiB, 252 tensores: 164 de `sha256.*` en F32/I32, 72 de `qwork.v1.*` en I16 y 16 de `qwencoin.aichat_fyi.*` en U64/I32/U8) y `model-leanify-circuits.safetensors` (2394,03 MiB, 242 tensores: 240 de `leanify.chip.*` en BF16 y 2 de `leanify.fw.*` en U32/U8). El autor afirma que el verificador es un kernel Lean 4 compilado (v4.36.0 con nanoda 0.4.17) y que se incluyen hashes SHA-256 de los propios shards. No se aporta información sobre el corpus de entrenamiento del modelo base ni sobre innovaciones de decodificación (decodificación especulativa, atención lineal, etc.).
+La innovación técnica del repositorio es el empaquetado, no el entrenamiento. El autor mantiene los 775 tensores upstream bit-idénticos y añade, mediante la herramienta `qwencoin-universal-baker`, un shard de circuitos de consenso con 252 tensores sin cuantizar (164 `sha256.*` en F32/I32, 72 `qwork.v1.*` en I16 y 16 `qwencoin.aichat_fyi.*` en U64/I32/U8) y un shard Leanify/1 de 2394,03 MiB con 240 tensores `leanify.chip.*` en BF16 y 2 tensores `leanify.fw.*` (firmware `lk_dyn.elf`, Lean `611c117bfaf7`, nanoda `0.4.17`). El layout de doble índice separa los pesos base del modelo de los circuitos, de modo que los cargadores estándar ignoran los shards auxiliares. No se documenta RLHF, DPO ni proceso de alineamiento adicional.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés y chino.
-- Procesamiento de imagen y texto de entrada (pipeline image-text-to-text), lo que habilita tareas de agente visual.
-- Control de teclado y ratón para entornos de videojuegos, según las etiquetas `game-agent` y `keyboard-and-mouse`.
-- Comportamiento de agente generalista (`generalist-agent`) con razonamiento multi-paso.
-- Uso de herramientas mediante plantilla de chat predefinida: la model card menciona 61 herramientas de Qwencoin, aichat.fyi, birth-image y el canal Leanify, con sintaxis `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`.
-- Soporte declarado de "grounding" a mitad de razonamiento (active mid-thought grounding).
-- Capacidades de consenso y verificación: SHA-256 residente en pesos y protocolo QWork/1, según el autor, con vectores de prueba declarados como superados.
-- Canal de garantía formal Leanify/1 basado en Lean 4, descrito como verificador de aserciones derivadas (`derived[]` / `derived[S]`).
-- No se documentan capacidades de audio ni modo "thinking" explícito más allá de las etiquetas de razonamiento mencionadas de forma genérica.
+- Generación de texto conversacional multimodal (image-text-to-text) con plantilla de chat empaquetada.
+- Razonamiento de agente generalista y de agente de videojuegos, con control declarado por teclado y ratón.
+- Tool calling con sintaxis `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`, con 61 herramientas Qwencoin más aichat.fyi, birth-image y el canal de reclamación Leanify/1.
+- Grounding a mitad de razonamiento ("active mid-thought grounding") según la plantilla de chat.
+- Capacidades multilingües limitadas a inglés y chino.
+- Circuitos de verificación SHA-256 y QWork/1 integrados como pesos residentes, con veredicto de calificación PASS (53 vectores probados, 0 discrepancias).
+- Canal de reclamación Leanify/1 para matemáticas, lógica, reglas y filosofía, con veredictos formales en Lean 4.
+- No se documentan capacidades de audio ni de visión más allá del pipeline image-text-to-text.
 
 ## Casos de uso
 
-- Agente de videojuegos: el modelo puede recibir capturas de pantalla y emitir acciones de teclado y ratón, lo que permite automatizar tareas de navegación o interacción en entornos de juego o simulación.
-- Automatización de escritorio multimodal: al combinar entrada de imagen y texto, puede interpretar el estado de una interfaz gráfica y proponer clics o secuencias de teclas en flujos de pruebas de UI.
-- Asistente conversacional bilingüe inglés-chino: adecuado para atención al cliente o soporte en entornos donde se requiera alternar entre ambos idiomas, con la salvedad de que no se documenta la longitud de contexto.
-- Integración en pipelines con tool calling: la plantilla de chat incluye decenas de herramientas, lo que facilita conectarlo a funciones externas en arquitecturas de agentes (orquestadores tipo LangChain o similares).
-- Verificación de integridad en flujos de datos: el shard SHA-256 residente en pesos podría emplearse, según el autor, para comprobar hashes dentro del propio proceso de inferencia, aunque su utilidad práctica en producción no está validada de forma independiente.
-- Experimentación en verificación formal: el shard Leanify/1 permitiría, en teoría, adjuntar garantías Lean 4 a las respuestas del modelo; es un caso de uso de investigación más que de producción.
-- Evaluación de empaquetado de modelos: útil para investigadores interesados en cómo se distribuyen shards adicionales junto a pesos base sin romper la carga en vLLM, SGLang o Transformers.
+- Agentes de videojuegos: el modelo declara control por teclado y ratón en tiempo real, lo que permite integrarlo en bucles de percepción visual y actuación sobre entornos de juego, aprovechando su naturaleza multimodal.
+- Automatización de escritorio guiada por capturas de pantalla: al aceptar image-text-to-text, puede recibir capturas y emitir acciones de teclado y ratón en un pipeline de agente.
+- Verificación de integridad de artefactos: los circuitos SHA-256 residentes permiten comprobar hashes dentro del propio grafo, útil en pipelines de cadena de suministro de modelos.
+- Razonamiento formal asistido: el shard Leanify/1 con kernels Lean 4 y firmware RV32 permite canalizar consultas matemáticas o lógicas hacia un canal de reclamación verificable en lugar de prosa libre.
+- Asistente conversacional bilingüe inglés-chino: la plantilla de chat empaquetada y el soporte de ambos idiomas lo hacen adecuado para atención al usuario en esos mercados.
+- Entornos de investigación en agentes multimodales: sirve como caso de estudio reproducible de empaquetado con doble índice y carga sin errores en vLLM, SGLang y Transformers.
+- Despliegue en estaciones de trabajo con 24 GB de VRAM: los pesos en bfloat16 (17,98 GiB) más 0,25 GiB de KV a 8.192 tokens caben según la tabla del autor, lo que permite ejecución local en una única GPU de gama alta de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye un "Qualification Receipt" con resultados de los circuitos (53 vectores SHA-256 probados, 0 discrepancias; `qwork_roundtrip_match=True`), pero no hay métricas de MMLU, HumanEval, GSM8K ni de tareas multimodales o de agente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una tabla de ajuste de memoria (weights más KV en fp16 a 8.192 tokens) y una verificación de integridad de circuitos, sin métricas de MMLU, HumanEval, GSM8K ni comparativas de calidad.
+
+| Prueba de memoria (bfloat16) | Pesos GiB | Total GiB | 24 GB | 36 GB | 128 GB Strix Halo |
+|---|---:|---:|:-:|:-:|:-:|
+| safetensors bfloat16 | 17,98 | 18,23 | sí | sí | sí |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa a partir del tamaño (9,65 mil millones de parámetros), en bfloat16 los pesos base rondarían los 19,3 GB, y el repositorio completo ocupa 22,4 GB; a ello habría que sumar los shards de circuitos (aproximadamente 2,9 GB adicionales).
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar ejecución en GPUs de 24 GB o más en precisión reducida, pero el autor no lo confirma.
-- ¿Cabe en GPU de consumo? No confirmado. Los shards de circuitos se distribuyen sin cuantizar, lo que complica la reducción de huella.
-- Opciones de despliegue: la model card afirma compatibilidad estricta con vLLM, SGLang y Transformers gracias al esquema de índices duales. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 18,23 GiB en bfloat16 con KV en fp16 a 8.192 tokens (0,25 GiB), sin contar el estado de atención lineal.
+- El presupuesto del autor es el tamaño del tier menos 2 GiB; el tier de 128 GB corresponde a un Strix Halo con pool HIP medido de 107,87 GiB.
+- Cabe en GPU de consumo de 24 GB (por ejemplo, RTX 4090) según la tabla del autor, y en GPUs de 36 GB o superiores.
+- No hay cuantizaciones GGUF en el repositorio, por lo que no se puede reducir por debajo de bfloat16 sin romper el consenso de los circuitos.
+- Despliegue soportado: Transformers y vLLM con safetensors; SGLang se menciona como compatible con el layout de índice estricto.
+- TensorFold (ROCm, MLX, MPS) está anunciado como próximo, con loaders en PRs abiertos (#4, #5, #6) y sin tokens generados todavía desde ningún checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Lumine2-Qwencoin (este) | 9,65 mil millones | no disponible | Apache 2.0 | Base Lumine2 + shards de circuitos y Leanify |
-| LumineResearch/Lumine2 | no disponible en esta ficha | no disponible | según upstream | Modelo base sin los shards adicionales |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | No se dispone de datos verificables de modelos comparables en la información proporcionada |
-
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría (agentes multimodales de tamaño similar), por lo que se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Lumine2-Qwencoin | 9.653.104.368 | no disponible | Apache 2.0 | Hugging Face, 45 descargas | Derivado con shards de circuitos y Leanify/1; solo bfloat16 |
+| LumineResearch/Lumine2 | no disponible | no disponible | según upstream | Hugging Face | Modelo base del que deriva; sin circuitos adicionales |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card está redactada en un tono promocional y con afirmaciones no verificadas de forma independiente (por ejemplo, que los circuitos SHA-256 y QWork/1 funcionan "bit a bit" dentro de los pesos). No hay publicación revisada por pares ni reproducibilidad documentada.
-- El modelo es un derivado de Lumine2 sin entrenamiento adicional; sus capacidades reales son las del modelo base, y no se documentan mejoras de rendimiento atribuibles a los shards.
-- No se especifica la longitud de contexto, lo que impide planificar su uso en tareas de contexto largo.
-- Solo se declaran inglés y chino; no hay soporte documentado de castellano.
-- Riesgo de alucinación inherente a los modelos generativos; las "garantías" Leanify/1 no sustituyen una validación externa de las respuestas.
-- La licencia Apache 2.0 se declara en el repositorio, pero la model card indica que la licencia upstream se preserva "según LumineResearch/Lumine2"; conviene verificar la licencia del modelo base antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación por parte de la comunidad.
-- El empaquetado con shards adicionales puede complicar el despliegue en herramientas que no respeten el esquema de índices duales.
-- No hay información sobre sesgos conocidos ni sobre composición del dataset de entrenamiento del modelo base.
+- Solo se distribuye en bfloat16: no hay GGUF ni cuantizaciones de menor precisión, lo que limita el despliegue en hardware por debajo de 24 GB de VRAM.
+- El autor advierte que cuantizar los pesos de los circuitos SHA-256 o las matrices QWork/1 INT16 rompe el consenso bit-exacto; cualquier conversión a baja precisión invalida la verificación.
+- Idiomas soportados únicamente inglés y chino; no se declara castellano ni otras lenguas.
+- No se publican benchmarks de calidad, por lo que no hay evidencia independiente de rendimiento frente al modelo base.
+- El shard `model-qwencoin-circuits.safetensors` figura como "pending bake" y sin manifiesto `qwencoin-circuits.json` que lo cubra, lo que introduce ambigüedad sobre su estado de calificación.
+- El soporte de TensorFold para ROCm, MLX y MPS está en PRs abiertos y sin generación de tokens verificada.
+- El canal Leanify/1 establece que la prosa libre nunca es un veredicto; confiar en las salidas conversacionales para matemáticas o lógica sin pasar por el canal de reclamación es un uso incorrecto según el autor.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; al ser un derivado sin alineamiento adicional declarado, hereda los del modelo base.
+- La licencia Apache 2.0 se preserva del upstream, pero conviene verificar las condiciones del modelo base Lumine2 antes de un uso comercial.
 
 ## Enlaces
 
-- [staccs/Lumine2-Qwencoin en Hugging Face](https://huggingface.co/staccs/Lumine2-Qwencoin)
-- [LumineResearch/Lumine2 (modelo base)](https://huggingface.co/LumineResearch/Lumine2)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/staccs/Lumine2-Qwencoin
+- Modelo base: https://huggingface.co/LumineResearch/Lumine2
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- PR del loader TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR del loader TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR del loader TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6

@@ -2,84 +2,93 @@
 
 ## Resumen
 
-Ultimate-OCR-v3-MLX es la conversión al formato MLX del modelo Ultimate-OCR-v3, un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR) desarrollado por el usuario Lucasgitguy-co. Se trata de un modelo de tipo image-text-to-text construido sobre la arquitectura Qwen3.5, con 852.985.920 parámetros totales, lo que lo sitúa en la gama de modelos compactos aptos para despliegue en hardware de consumo, en particular en equipos Apple Silicon gracias al backend MLX.
+Ultimate-OCR-v3-MLX es la conversión al framework MLX de Apple del modelo Ultimate-OCR-v3, un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR) tanto de texto impreso como manuscrito. Lo desarrolla el autor independiente Lucasgitguy-co y se distribuye con licencia Apache 2.0. El modelo parte de una arquitectura de la familia Qwen 3.5 (etiqueta `qwen3_5`) y cuenta con aproximadamente 853 millones de parámetros, lo que lo sitúa en la gama de modelos compactos desplegables en hardware de consumo.
 
-El modelo resuelve la tarea de extraer texto estructurado a partir de imágenes de documentos, formularios y escenas, devolviendo la salida en formato conversacional. Su relevancia radica en que ofrece una alternativa ligera y con licencia Apache 2.0 para pipelines de digitalización documental, con versiones paralelas en GGUF, OpenVINO y BF16, lo que facilita su integración en distintos entornos de inferencia.
+La relevancia de esta variante concreta reside en su formato: al estar convertida a MLX y publicada en safetensors BF16, puede ejecutarse de forma nativa en chips Apple Silicon mediante la librería mlx-vlm, sin necesidad de CUDA ni de capas de compatibilidad. El autor publica además variantes en GGUF, OpenVINO y el modelo original en PyTorch, de modo que cubre los principales ecosistemas de inferencia.
 
-Esta variante concreta es una cuantización del modelo base Ultimate-OCR-v3 en BF16, empaquetada en safetensors y pensada para ejecutarse con mlx-vlm. El repositorio ocupa 1,7 GB y fue publicado en diciembre de 2026. No se dispone de información pública sobre idiomas soportados ni sobre resultados de benchmarks en esta ficha.
+El modelo está afinado sobre el conjunto de datos FUNSD (formularios escaneados) y orientado a la tarea image-text-to-text, es decir, recibe una imagen y devuelve el texto reconocido. Su caso de uso central es la digitalización de documentos, formularios y escritura manuscrita con tasas de error de carácter (CER) en torno al 3-4 % según los benchmarks publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text basada en Qwen3.5 |
-| Parametros totales | 852.985.920 |
+| Arquitectura | Transformer vision-lenguaje de la familia Qwen 3.5 (`qwen3_5`), con torre visual y decoder de lenguaje |
+| Parametros totales | 852.985.920 (~853 M) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX (cuantizacion para Apple Silicon); el modelo base esta en BF16 |
+| Tipos de cuantizacion | BF16 en este repo; el autor publica variantes GGUF (incluidas cuantizaciones dinamicas calibradas) y OpenVINO en repos separados |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX), BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la familia Qwen3.5, una arquitectura transformer multimodal que combina un codificador visual con un decodificador de lenguaje para tareas de image-text-to-text. La variante MLX mantiene la estructura del modelo base Ultimate-OCR-v3 en BF16, pero adapta los pesos al formato y las operaciones de MLX para su ejecución eficiente en chips Apple Silicon (serie M). El modelo cuenta con 852.985.920 parámetros, lo que corresponde a una escala compacta dentro de los modelos multimodales.
+El modelo es un sistema image-text-to-text construido sobre la arquitectura Qwen 3.5, que combina un codificador visual con un decoder de lenguaje autorregresivo. Con 853 millones de parámetros totales, se trata de un modelo compacto pensado para tareas de extracción de texto más que para razonamiento general. La model card no detalla la composición exacta de la torre visual ni la configuración de capas y dimensiones ocultas.
 
-En cuanto al entrenamiento, la model card únicamente referencia el dataset nielsr/funsd, un corpus de formularios escaneados con anotaciones de entidades, y remite a la model card principal para los detalles del método de entrenamiento y las puntuaciones. No se especifica el número de tokens de entrenamiento, la composición completa del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal en la información disponible.
+En cuanto al entrenamiento, el autor indica que el modelo se afinó sobre el dataset `nielsr/funsd` (formularios escaneados con anotaciones de campos) y que la metodología completa, junto con los scripts de entrenamiento y evaluación, se documenta en el repositorio principal de Ultimate-OCR-v3 en GitHub. La model card de esta variante MLX remite explícitamente a la model card del modelo base para los detalles del método de entrenamiento y las puntuaciones. No se especifican en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si se aplicaron fases de RLHF o DPO. El autor sí publica un conjunto de calibración y un conjunto de validación (held-out) para las cuantizaciones GGUF dinámicas, junto con las herramientas de calibración (`lvw-calibrate`).
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos y formularios.
-- Extracción de texto estructurado en formato conversacional (image-text-to-text).
-- Procesamiento de documentos tipo formulario, coherente con el dataset FUNSD empleado como referencia.
-- Ejecución nativa en Apple Silicon mediante MLX a través de mlx-vlm.
-- Integración con la herramienta mirage_ocr.py del autor, que permite seleccionar backend (MLX), tarea (text) y modo sin mirage.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): visión para OCR; no se documentan otras.
+- Reconocimiento de texto impreso en documentos y formularios escaneados.
+- Reconocimiento de escritura manuscrita (evaluado sobre el conjunto IAM).
+- Extracción de campos estructurados en formularios (evaluado sobre FUNSD).
+- Procesamiento image-text-to-text: entrada de imagen, salida de texto.
+- Ejecución conversacional (etiqueta `conversational` en Hugging Face).
+- Ejecución nativa en Apple Silicon mediante MLX y mlx-vlm.
+- Soporte de tareas de escaneo mediante el script `mirage_ocr.py` con backend MLX.
+- No se documentan en la información disponible capacidades de tool calling, agentes, audio o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Digitalización de formularios administrativos: el modelo puede extraer campos y valores de formularios escaneados (como los del dataset FUNSD) y devolverlos en formato conversacional, lo que facilita su volcado a bases de datos o sistemas de gestión documental.
-- Automatización de entrada de datos en back office: integrado en un pipeline con mlx-vlm sobre un Mac con Apple Silicon, permite procesar lotes de documentos sin depender de servicios en la nube, reduciendo costes y mejorando la privacidad.
-- Procesamiento de facturas y albaranes: al devolver texto estructurado, el modelo se puede encadenar con parsers posteriores para extraer importes, fechas y proveedores en flujos de contabilidad.
-- Extracción de texto en aplicaciones de escritorio para macOS: gracias al backend MLX y al bajo tamaño del repositorio (1,7 GB), puede embeberse en herramientas locales de digitalización sin requerir GPU dedicada.
-- Preprocesado para sistemas RAG documentales: el OCR alimenta un pipeline de indexación de documentos escaneados antes de la generación de embeddings y la recuperación semántica.
-- Prototipado e investigación en OCR: al ser un modelo compacto con licencia Apache 2.0 y versiones en GGUF, OpenVINO y MLX, resulta adecuado para experimentar con distintas plataformas de inferencia y comparar resultados.
-- Verificación de calidad en digitalización masiva: el modelo puede usarse como segundo pasador sobre documentos ya procesados para detectar discrepancias en la extracción de texto.
+- Digitalización de formularios administrativos: el modelo extrae los campos de formularios escaneados con un CER del 3,82 % y un 73 % de coincidencia exacta en FUNSD, lo que lo hace adecuado para pipelines de captura de datos en papel.
+- Reconocimiento de manuscritos en archivos históricos o notas: con un CER del 4,20 % en líneas IAM, permite transcribir documentos manuscritos con revisión humana posterior en lugar de transcripción manual completa.
+- Digitalización de facturas y albaranes: al estar especializado en campos de formulario, puede integrarse en flujos de extracción de datos estructurados de documentos comerciales.
+- Procesamiento local en Mac: gracias a la conversión MLX, permite ejecutar OCR en un Apple M4 con 16 GB de RAM sin enviar documentos a servicios en la nube, lo que resulta relevante para datos sensibles.
+- Preprocesado para sistemas RAG: la transcripción de documentos escaneados alimenta índices de recuperación de información sin depender de APIs externas.
+- Automatización de archivo documental: el modelo puede procesar lotes de imágenes escaneadas en local y generar texto indexable, con un rendimiento medido de unos 41 segundos para 200 campos FUNSD en un M4.
+- Aplicaciones de accesibilidad: conversión de material impreso a texto para lectores de pantalla o sistemas de lectura asistida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card principal de Ultimate-OCR-v3 para consultar las puntuaciones, pero no se incluyen cifras en esta ficha.
+El autor publica resultados de CER (menor es mejor) y coincidencia exacta, medidos el 2026-12-08 con mlx-vlm en un Apple M4 de 16 GB, decodificación greedy, sobre 200 líneas de test IAM y 200 campos de test FUNSD.
+
+| Conjunto de prueba | Este repo (MLX) | PyTorch BF16 | Coincidencia exacta (MLX) | Segundos en M4 |
+|---|---:|---:|---:|---:|
+| IAM, 200 líneas | 4,20 % | 4,15 % | 43,0 % | 77 |
+| FUNSD, 200 campos | 3,82 % | 3,71 % | 73,0 % | 41 |
+
+La diferencia entre la versión MLX y la BF16 original es de apenas 0,05 y 0,11 puntos porcentuales de CER, lo que indica que la conversión a MLX preserva prácticamente el rendimiento del modelo original. El autor menciona además que la versión posterior Ultimate-OCR-4 mejora estas cifras (IAM 3,89 % → 2,63 % CER, GNHK 7,69 % → 6,07 %, FUNSD 3,71 % → 3,49 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 852 millones de parámetros en MLX, el peso en memoria es de aproximadamente 1,7 GB en el formato publicado; la memoria unificada necesaria en Apple Silicon será del orden de 2 a 4 GB según la longitud de contexto y el tamaño de las imágenes.
-- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) por el backend MLX. Para las versiones GGUF u OpenVINO del modelo base, sería aplicable hardware x86 con GPU Intel o NVIDIA, aunque no se documenta en esta ficha.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada; también en GPUs de consumo si se usan las variantes GGUF u OpenVINO del modelo base.
-- Opciones de despliegue: mlx-vlm (recomendado para esta variante), la herramienta mirage_ocr.py del autor, y para el modelo base las variantes GGUF (llama.cpp/Ollama) y OpenVINO.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada: el repo ocupa 1,7 GB en BF16; en un Apple M4 con 16 GB de memoria unificada el modelo se ejecuta sin problema.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4) por ser la plataforma objetivo de MLX; para la variante PyTorch original, cualquier GPU con al menos 4 GB de VRAM.
+- Cabe en GPU de consumo: sí, tanto en Macs con memoria unificada como en GPUs NVIDIA de gama media con la variante GGUF o PyTorch.
+- Opciones de despliegue: mlx-vlm (esta variante), llama.cpp/Ollama (variante GGUF), OpenVINO (variante OpenVINO), PyTorch (modelo original).
+- Latencia y throughput medidos: 77 segundos para 200 líneas IAM y 41 segundos para 200 campos FUNSD en un M4 de 16 GB con decodificación greedy, es decir, aproximadamente 0,2-0,4 segundos por elemento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
+| Modelo | Parámetros | Contexto | CER FUNSD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ultimate-OCR-v3-MLX | 852.985.920 | no disponible | Apache 2.0 | MLX safetensors | Variante MLX para Apple Silicon |
-| Ultimate-OCR-v3 (base) | 852.985.920 | no disponible | Apache 2.0 | BF16 safetensors | Modelo original del mismo autor |
-| Ultimate-OCR-v3-GGUF | 852.985.920 | no disponible | Apache 2.0 | GGUF | Variante para llama.cpp/Ollama |
-| Ultimate-OCR-v3-OpenVINO | 852.985.920 | no disponible | Apache 2.0 | OpenVINO | Variante para hardware Intel |
+| Ultimate-OCR-v3-MLX | ~853 M | no disponible | 3,82 % | Apache 2.0 | Hugging Face (MLX) |
+| Ultimate-OCR-v3 (original) | ~853 M | no disponible | 3,71 % | Apache 2.0 | Hugging Face (PyTorch) |
+| Ultimate-OCR-4 | no disponible | no disponible | 3,49 % | no disponible | Hugging Face |
+| Ultimate-OCR-4-Autocorrect | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de información sobre modelos de terceros comparables en la documentación proporcionada; la comparativa se limita a las variantes del mismo modelo publicadas por el autor.
+La comparación más directa es con el propio modelo base y con su evolución posterior del mismo autor. No se dispone en la información proporcionada de datos de benchmarks frente a modelos OCR de otros desarrolladores (por ejemplo, TrOCR o Donut), por lo que no se incluye esa comparación.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre FUNSD, podría estar sesgado hacia el estilo de formularios de ese corpus.
-- Riesgo de alucinación: no cuantificado; como modelo generativo, puede producir texto plausible pero incorrecto en imágenes de baja calidad o con tipografías poco comunes.
-- Limitaciones de contexto o idioma: no se especifican la longitud de contexto ni los idiomas soportados, lo que impide garantizar su comportamiento en documentos en castellano u otros idiomas.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial con atribución y sin garantías; conviene revisar las condiciones del modelo base y del dataset FUNSD si se redistribuye.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica ausencia de validación comunitaria; la variante MLX requiere hardware Apple Silicon y el ecosistema mlx-vlm, lo que limita su portabilidad.
-- La model card remite a la model card principal para benchmarks y método de entrenamiento, por lo que la evaluación independiente queda pendiente.
+- El modelo está especializado en OCR; no es un modelo de propósito general y su uso para otras tareas no está respaldado por los benchmarks publicados.
+- El CER del 3,82 % en FUNSD y del 4,20 % en IAM implica que sigue habiendo errores de reconocimiento; en producción conviene prever revisión humana o umbrales de confianza.
+- La coincidencia exacta en IAM es solo del 43 %, lo que indica que más de la mitad de las líneas manuscritas contienen algún error de carácter.
+- No se documentan los idiomas soportados; los conjuntos de evaluación son en inglés, por lo que el rendimiento en castellano no está verificado.
+- No se especifica la longitud de contexto del modelo, lo que limita la planificación para documentos de gran tamaño.
+- Riesgo de alucinación inherente a los modelos generativos: puede producir texto que no aparece en la imagen, especialmente en zonas de baja calidad o con ruido.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el modelo.
+- La variante MLX solo es ejecutable en plataformas Apple; para otros entornos debe usarse la variante GGUF, OpenVINO o PyTorch.
+- El autor recomienda migrar a Ultimate-OCR-4, que mejora las métricas de CER en todos los conjuntos evaluados.
 
 ## Enlaces
 
@@ -87,5 +96,9 @@ No se dispone de información sobre modelos de terceros comparables en la docume
 - Modelo base: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3-GGUF
 - Variante OpenVINO: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3-OpenVINO
-- Repositorio de código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/ultimate-ocr-v3
-- Dataset de referencia: https://huggingface.co/datasets/nielsr/funsd
+- Versión posterior Ultimate-OCR-4: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4
+- Versión con autocorrección: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
+- Repositorio de código y entrenamiento: https://github.com/Gitguy268/ultimate-ocr-v3
+- Script de evaluación MLX: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Repositorio Ultimate-OCR-v4 (referencia de evaluación): https://github.com/Gitguy268/ultimate-ocr-v4

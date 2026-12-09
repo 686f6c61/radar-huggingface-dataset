@@ -2,96 +2,105 @@
 
 ## Resumen
 
-RE-USE-Lite-Inworld-MLX es la conversión al formato MLX del modelo RE-USE-Lite-Inworld, una red de mejora de voz (speech enhancement) de tipo audio-a-audio desarrollada por Lucasgitguy-co. El modelo toma una señal de audio degradada por ruido y devuelve una versión limpia, operando sobre ventanas de audio a 16 kHz. Con 2.382.659 parámetros totales, es un modelo extremadamente compacto, pensado para ejecutarse en hardware Apple Silicon mediante la librería MLX.
+RE-USE-Lite-Inworld-MLX es la conversión al framework MLX de Apple del modelo de mejora de voz RE-USE-Lite-Inworld, desarrollado por el usuario Lucasgitguy-co. Se trata de un modelo de audio-a-audio cuyo objetivo es la supresión de ruido y la mejora de la calidad de grabaciones de voz, tomando una forma de onda ruidosa como entrada y devolviendo una versión limpia de la misma. La arquitectura se basa en Mamba (modelo de espacio de estados), una alternativa a los transformers que ofrece un coste computacional lineal respecto a la longitud de la secuencia, lo que resulta adecuado para procesar audio de forma eficiente.
 
-La arquitectura se etiqueta como mamba y nemotron_reuse en los metadatos del repositorio, lo que apunta a un diseño de espacio de estados (SSM) en lugar de un transformer clásico, adecuado para procesamiento secuencial de audio con coste lineal en la longitud de la secuencia. El modelo se entrenó sobre el dataset VoiceBank-DEMAND-16k, un corpus estándar de pares ruidoso/limpio usado habitualmente en la literatura de mejora de voz.
+El modelo es extremadamente compacto: apenas 2,38 millones de parámetros, lo que lo sitúa en la categoría de modelos ligeros pensados para ejecutarse en hardware modesto, incluidos dispositivos Apple Silicon. Esta versión MLX está pensada para su uso con la librería `mlx-audio` y es una cuantización del modelo original, manteniendo una fidelidad muy alta respecto a la versión PyTorch, según la validación incluida en la model card.
 
-Su relevancia actual es doble: por un lado, ofrece una alternativa de muy bajo coste computacional para tareas de limpieza de audio en local; por otro, ejemplifica el ecosistema de variantes (original, GGUF y MLX) que el autor publica a partir de un mismo checkpoint base. La licencia es OpenMDW-1.1, declarada como "other" en los metadatos de Hugging Face.
+Su relevancia actual radica en la disponibilidad de una implementación nativa para el ecosistema MLX, que permite ejecutar tareas de mejora de voz en Macs y otros dispositivos Apple sin depender de PyTorch, además de ofrecer formatos alternativos (GGUF y MLX) para distintos entornos de despliegue. El modelo está entrenado sobre el dataset VoiceBank-DEMAND-16k y solo declara soporte para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba / SSM (etiquetas nemotron_reuse y mamba), audio-a-audio |
+| Arquitectura | Mamba (modelo de espacio de estados, según tag `mamba`; detalles internos no disponibles) |
 | Parametros totales | 2.382.659 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa ventanas de audio a 16 kHz; longitud maxima no documentada) |
-| Tipos de cuantizacion | no disponible (el repo es una conversion MLX del modelo base; el autor publica tambien una variante GGUF) |
-| Idiomas soportados | en (ingles) |
-| Licencia | OpenMDW-1.1 (declarada como "other" en Hugging Face) |
-| Formato de pesos | safetensors en formato MLX |
-| Frecuencia de muestreo | 16 kHz (segun el ejemplo de uso de la model card) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (procesa clips de audio; la benchmark usa clips de 3 a 11 s) |
+| Tipos de cuantizacion | versión MLX cuantizada del modelo original; tipos exactos no disponibles |
+| Idiomas soportados | inglés (en) |
+| Licencia | openmdw-1.1 (etiquetada como `other` en la model card) |
+| Formato de pesos | safetensors (MLX); existe también versión GGUF en otro repositorio |
+| Pipeline | audio-to-audio |
+| Librería | mlx |
 | Dataset de entrenamiento | JacobLinCool/VoiceBank-DEMAND-16k |
-| Modelo base | Lucasgitguy-co/RE-USE-Lite-Inworld (relacion: quantized) |
-| Libreria | mlx |
-| Tamano del repo | 0.0 GB (redondeado en Hugging Face) |
+| Modelo base | Lucasgitguy-co/RE-USE-Lite-Inworld |
+| Tamaño del repositorio | 0,0 GB (según Hugging Face) |
+| Descargas | 34 |
+| Fecha de creación | 2026-12-06 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como una red audio-a-audio de mejora de voz basada en un bloque de espacio de estados de tipo Mamba, segun las etiquetas del repositorio (mamba, nemotron_reuse). Este tipo de arquitectura procesa la secuencia de audio de forma recurrente con coste lineal respecto a la longitud de entrada, lo que encaja con el tamano reducido del modelo (2,38 millones de parametros) y con su orientacion a inferencia en dispositivos de recursos limitados. El pipeline declarado es audio-to-audio: recibe una forma de onda y devuelve otra forma de onda filtrada, sin pasar por representaciones de texto.
+La model card etiqueta el modelo con `mamba`, lo que indica una arquitectura de espacio de estados selectiva en lugar de un transformer clásico. Este tipo de arquitectura procesa secuencias con coste lineal y mantiene un estado recurrente, lo que encaja bien con el procesamiento de audio de longitud variable. No se proporcionan detalles sobre el número de capas, dimensión de estado, tamaño del kernel de convolución ni otros hiperparámetros internos, por lo que esos datos se consideran no disponibles.
 
-El entrenamiento se realizo sobre el dataset VoiceBank-DEMAND-16k, un corpus de referencia en mejora de voz que empareja grabaciones ruidosas con sus correspondientes limpias a 16 kHz. La model card no detalla el numero de tokens, horas de audio, composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables de forma estandar en esta tarea). El autor remite a la carpeta `training/` del repositorio de GitHub para los detalles del procedimiento de entrenamiento y ajuste fino, y a `calibration/README.md` para la calibracion aplicable a este repositorio. Esta version MLX es una conversion cuantizada del checkpoint original, no un reentrenamiento.
+El entrenamiento se realizó sobre el dataset VoiceBank-DEMAND-16k, un corpus estándar en tareas de mejora de voz que combina grabaciones de VoiceBank con ruidos de DEMAND. El modelo base es RE-USE-Lite-Inworld, y esta versión MLX es una cuantización del mismo. La model card remite a los directorios `training/` y `calibration/` del repositorio para obtener detalles sobre el proceso de entrenamiento, el ajuste fino y las herramientas de calibración (lvw-calibrate). No se especifica si se emplearon técnicas de RLHF, DPO ni el número exacto de tokens o horas de audio utilizadas.
+
+La validación incluida compara la salida MLX con la del modelo PyTorch original (commit `cf82b44`) sobre ocho clips de voz ruidosa (hablantes de LibriTTS-R test-clean mezclados con ruido MUSAN a 0-10 dB, clips de 3 a 11 s). La métrica empleada es la relación señal-diferencia (SDR) de la salida mejorada, con un mínimo de 65,8 dB y una media de 72,3 dB, lo que indica que la salida MLX es prácticamente idéntica a la de PyTorch (a 40 dB la diferencia es el 1 % de la amplitud de la señal).
 
 ## Capacidades
 
-- Mejora de voz (speech enhancement): elimina ruido de fondo de una senal de audio y devuelve la forma de onda limpia.
-- Procesamiento audio-a-audio a 16 kHz, invocado mediante `mlx_audio.sts.load('.').generate(waveform, sample_rate=16000)`.
-- Ejecucion nativa en Apple Silicon a traves de la libreria MLX.
-- Modelo de muy bajo coste: 2,38 millones de parametros, apto para inferencia en CPU/GPU integrada.
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas: es un modelo puramente de audio.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; el modelo esta etiquetado unicamente para ingles y la tarea es independiente del idioma hablado.
-- No dispone de modo thinking, vision ni audio generativo.
+- Mejora de voz (speech enhancement): eliminación de ruido de fondo y mejora de la calidad de grabaciones de voz ruidosas.
+- Procesamiento audio-to-audio: recibe una forma de onda y devuelve otra forma de onda mejorada.
+- Ejecución nativa en MLX mediante `mlx_audio.sts.load('.').generate(waveform, sample_rate=16000)`.
+- Procesamiento de clips de audio de duración variable (la validación cubre clips de 3 a 11 s).
+- Soporte exclusivo para inglés (idioma declarado en la model card).
+- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni audio-texto.
+- No se declara modo de razonamiento (thinking) ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de voz en local: el modelo recibe una forma de onda ruidosa a 16 kHz y devuelve la version filtrada, sin necesidad de GPU dedicada, gracias a sus 2,38 millones de parametros y a la ejecucion en MLX sobre Apple Silicon.
-- Preprocesado para pipelines de reconocimiento automatico del habla (ASR): aplicar la mejora antes de pasar el audio a un modelo ASR reduce el ruido de fondo y puede mejorar la tasa de error de palabra en entornos ruidosos.
-- Reuniones y videollamadas: integracion en herramientas de captura de audio en macOS para limpiar la voz del usuario antes de enviarla, aprovechando la baja latencia esperada de un modelo de este tamano.
-- Pódcasts y grabaciones de campo: eliminacion de ruido estacionario (ventiladores, trafico, zumbidos) en material grabado con microfonos modestos, como paso previo a la edicion.
-- Prototipado e investigacion en mejora de voz: al ser un modelo diminuto con scripts de entrenamiento publicos, sirve como linea base reproducible para experimentar con arquitecturas SSM en tareas de audio.
-- Aplicaciones moviles o de escritorio con restricciones de memoria: el reducido numero de parametros permite empaquetar el modelo en aplicaciones que no pueden asumir el coste de un modelo grande de mejora de audio.
-- Evaluacion comparativa de formatos: al existir variantes original, GGUF y MLX del mismo checkpoint, permite medir diferencias de rendimiento y latencia entre backends sobre el mismo modelo.
+- Limpieza de grabaciones de voz para podcasts y reuniones: el modelo puede procesar clips de audio ruidosos y devolver una versión con el ruido de fondo atenuado, adecuado para mejorar la inteligibilidad antes de publicar o transcribir.
+- Preprocesado para sistemas de reconocimiento automático de voz (ASR): aplicar la mejora de voz antes de enviar el audio a un motor ASR puede reducir errores en entornos ruidosos, gracias a la supresión de ruido sobre clips de varios segundos.
+- Transcripción de llamadas y atención al cliente: al mejorar la calidad del audio de llamadas grabadas, se facilita la transcripción posterior y el análisis de conversaciones en centros de soporte.
+- Procesamiento en dispositivos Apple Silicon: al estar implementado en MLX, puede ejecutarse localmente en Macs sin GPU dedicada, lo que permite la mejora de voz en aplicaciones de escritorio con privacidad de datos (el audio no sale del dispositivo).
+- Mejora de audio en aplicaciones de accesibilidad: limpiar el audio de grabaciones domésticas o de dispositivos de bajo coste para mejorar la comprensión en herramientas de subtitulado o lectura.
+- Integración en pipelines de edición de vídeo: como paso previo a la mezcla final, limpiar las pistas de voz grabadas en exteriores o con ruido ambiental, aprovechando la ligereza del modelo (2,38 M de parámetros) para procesar varios clips en poco tiempo.
+- Investigación en mejora de voz: servir como referencia ligera y reproducible para comparar arquitecturas Mamba frente a transformers en tareas de speech enhancement, con la ventaja de disponer de versiones MLX y GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (PESQ, STOI, SI-SDR ni similares) ni comparaciones cuantitativas con otros modelos de mejora de voz.
+La model card incluye una validación de fidelidad entre la versión MLX y la versión PyTorch, medida el 2026-12-08 sobre ocho clips de voz ruidosa (LibriTTS-R test-clean + MUSAN, 0-10 dB, 3-11 s), con la relación señal-diferencia (SDR) de la salida mejorada:
+
+| Formato | Mínimo | Media |
+|---|---:|---:|
+| MLX (`model.safetensors`, mlx-audio) | 65,8 dB | 72,3 dB |
+
+No se han publicado resultados de benchmarks de calidad de mejora de voz (PESQ, STOI, SI-SDR, etc.) en la información disponible para esta versión MLX; la model card remite a la tarjeta del modelo original para los resultados de calidad, que se consideran aplicables por la alta fidelidad de la conversión. No se dispone de comparaciones con otros modelos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 2,38 millones de parametros en safetensors, el peso de los pesos es de unos pocos megabytes (el repositorio aparece como 0.0 GB en Hugging Face por redondeo).
-- GPU recomendadas: no requiere GPU dedicada; esta disenado para ejecutarse en Apple Silicon (serie M) mediante MLX. En otras plataformas puede usarse la variante GGUF del modelo base.
-- Cabe en cualquier GPU de consumo e incluso en CPU: el cuello de botella es el procesamiento de audio, no la memoria.
-- Opciones de despliegue: MLX con `mlx-audio` (flujo documentado en la model card); la variante GGUF del modelo base permite despliegue con llama.cpp u otros runners compatibles con GGUF.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible; con 2,38 M de parámetros el modelo es extremadamente ligero y cabe holgadamente en cualquier GPU consumer, aunque no se publican cifras exactas.
+- GPU recomendadas: no disponibles; al ser una versión MLX, está orientada a Apple Silicon (chips M1/M2/M3/M4 y posteriores) mediante el framework MLX de Apple.
+- Cabe en GPU consumer: sí, por tamaño (2,38 M de parámetros), aunque la versión MLX está pensada para hardware Apple; para GPU NVIDIA se dispone de la versión GGUF del modelo original.
+- Opciones de despliegue: `mlx-audio` (librería MLX); para otros entornos, la versión GGUF del modelo base o la versión PyTorch original.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RE-USE-Lite-Inworld-MLX | 2,38 M | audio a 16 kHz | Mejora de voz | OpenMDW-1.1 | Hugging Face (MLX) |
-| RE-USE-Lite-Inworld (original) | 2,38 M | audio a 16 kHz | Mejora de voz | OpenMDW-1.1 | Hugging Face |
-| RE-USE-Lite-Inworld-GGUF | 2,38 M | audio a 16 kHz | Mejora de voz | OpenMDW-1.1 | Hugging Face (GGUF) |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card únicamente referencia las otras distribuciones del mismo modelo (original PyTorch y GGUF), no alternativas de otros autores.
 
-No se dispone de datos de benchmarks ni de comparaciones con otros modelos de mejora de voz (por ejemplo, arquitecturas tipo Demucs o MetricGAN) en la informacion proporcionada, por lo que no es posible establecer una comparativa de rendimiento fiable.
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| RE-USE-Lite-Inworld-MLX (este) | 2,38 M | no disponible | openmdw-1.1 | safetensors (MLX) |
+| RE-USE-Lite-Inworld (original) | no disponible | no disponible | no disponible | PyTorch |
+| RE-USE-Lite-Inworld-GGUF | no disponible | no disponible | no disponible | GGUF |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en mejora de voz: no genera texto, codigo ni realiza razonamiento; no debe evaluarse como un LLM.
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre VoiceBank-DEMAND, el comportamiento puede degradarse con tipos de ruido, acentos o condiciones acusticas poco representadas en ese corpus.
-- Riesgo de artefactos: como todo modelo de mejora de voz, puede introducir distorsion o sobre-suavizado en la senal, especialmente en segmentos con ruido no visto durante el entrenamiento. No se han publicado metricas que cuantifiquen este riesgo.
-- Limitaciones de idioma: etiquetado solo para ingles; el rendimiento en otras lenguas no esta documentado.
-- Limitaciones de contexto: la longitud maxima de audio procesable no esta especificada; se desconoce el comportamiento con ventanas largas.
-- Restricciones de licencia: la licencia OpenMDW-1.1 aparece como "other" en los metadatos; es necesario revisar el archivo LICENSE del repositorio antes de un uso comercial.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el autor remite a documentacion externa (carpetas `training/` y `calibration/`) para el procedimiento completo; conviene validar el modelo en el caso de uso concreto antes de llevarlo a produccion.
-- Dependencia de MLX: esta variante solo se ejecuta con la libreria MLX; para otros entornos debe usarse la version original o la GGUF.
+- Solo soporta inglés; no se declara soporte para otros idiomas.
+- Modelo especializado exclusivamente en mejora de voz; no genera texto, código ni realiza tareas de razonamiento.
+- No se documentan sesgos conocidos, pero al entrenarse sobre VoiceBank-DEMAND-16k puede heredar las características y sesgos de ese corpus (dominio, acentos y condiciones de grabación específicas).
+- Riesgo de alucinación no aplicable en el sentido textual, pero sí posible introducción de artefactos o distorsión en la señal de audio mejorada en condiciones fuera de distribución.
+- La licencia es openmdw-1.1, etiquetada como `other`; es necesario revisar el archivo LICENSE del repositorio para confirmar las condiciones exactas de uso comercial.
+- El modelo está cuantizado respecto al original; aunque la fidelidad medida es muy alta (mínimo 65,8 dB de SDR), pueden existir diferencias menores en casos límite.
+- No se especifican límites de longitud de audio procesable; la validación cubre clips de 3 a 11 s, por lo que el comportamiento con clips mucho más largos no está documentado.
+- El repositorio tiene un tamaño declarado de 0,0 GB y muy pocas descargas (34), lo que sugiere un modelo reciente y con poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld-MLX
-- Modelo base (original): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld
-- Variante GGUF: https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld-GGUF
-- Repositorio de codigo y scripts de entrenamiento: https://github.com/Gitguy268/re-use-lite-inworld
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Modelo original (PyTorch): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld
+- Versión GGUF: https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld-GGUF
+- Repositorio de código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/re-use-lite-inworld
+- Script de validación de formatos (lvw-clone): https://github.com/Gitguy268/lvw-clone
+- Herramientas de calibración (lvw-calibrate): https://github.com/Gitguy268/lvw-calibrate
 - Dataset de entrenamiento: https://huggingface.co/datasets/JacobLinCool/VoiceBank-DEMAND-16k

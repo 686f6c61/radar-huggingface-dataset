@@ -2,76 +2,97 @@
 
 ## Resumen
 
-Lumen-support-qwen3-4b-qlora es un adaptador LoRA (QLoRA) publicado en Hugging Face por el usuario Mariusescul. Por el nombre se deduce que se trata de un ajuste fino de Qwen3-4B, un modelo de la familia Qwen3 de Alibaba, orientado a tareas de soporte ("support") y bautizado con el prefijo "lumen". El repositorio tiene un tamano de 0,1 GB, coherente con un adaptador de bajo rango y no con un modelo completo, y se distribuye bajo licencia Apache 2.0.
+Lumen-support-qwen3-4b-qlora es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario Mariusescul. Se trata de un proyecto de portafolio que demuestra un flujo completo de ajuste fino supervisado (SFT) para un caso de atencion al cliente de una tienda ficticia de iluminacion llamada "Lumen Home". El adaptador no es un modelo independiente: requiere cargar el modelo base Qwen3-4B-Instruct-2507 en 4 bits y superponer los pesos LoRA para funcionar.
 
-La model card publicada es practicamente vacia: unicamente incluye la clausula de licencia, sin descripcion, sin datos de entrenamiento, sin idiomas declarados y sin resultados de evaluacion. El pipeline no esta definido y no consta ninguna descarga ni interaccion por parte de la comunidad. Se trata, por tanto, de un artefacto reciente y sin validacion publica.
+El objetivo declarado es ensenar al modelo un conjunto cerrado de hechos de negocio inventados (tarifas de envio, plazos de devolucion, garantias, horarios de soporte, codigos de descuento, reinicio de lamparas inteligentes) y un tono de respuesta breve y educado. El autor es explicito al advertir que la tienda y sus politicas son ficticias y que el modelo no debe usarse para decisiones reales de atencion al cliente.
 
-Su relevancia actual es limitada y debe evaluarse con cautela: puede resultar util como ejemplo de ajuste QLoRA sobre Qwen3-4B para un dominio de atencion al cliente, pero la ausencia total de documentacion impide verificar calidad, sesgos o comportamiento en produccion. Cualquier uso deberia ir precedido de una evaluacion propia sobre el modelo base y el adaptador.
+Con solo 24 descargas y 0 likes en el momento de la consulta, se trata de un artefacto de demostracion mas que de un modelo listo para produccion. Su interes tecnico radica en la documentacion honesta del proceso: incluye una evaluacion antes/despues en un conjunto de prueba de 30 preguntas, reconoce una alucinacion residual del modelo ajustado y discute por que el ajuste fino no es el mecanismo adecuado para almacenar hechos que cambian con el tiempo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, adaptador LoRA sobre Qwen3-4B, presumiblemente transformer decoder-only) |
-| Parametros totales | no disponible (el modelo base Qwen3-4B tiene 4.000 millones; el adaptador no declara rango ni numero de parametros) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el nombre indica QLoRA en el entrenamiento; no se especifican cuantizaciones de inferencia) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only Qwen3-4B-Instruct-2507 |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen3-4B tiene ~4.000 millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B-Instruct-2507) |
+| Tipos de cuantizacion | QLoRA en 4 bits NF4 con computo en bf16 para el entrenamiento; el adaptador se distribuye en safetensors |
+| Idiomas soportados | ingles (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA; el repo pesa 0,1 GB) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), libreria peft |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del adaptador ni sobre el procedimiento de entrenamiento. Por la nomenclatura del repositorio (QLoRA) se infiere que se entreno un adaptador de bajo rango sobre una version cuantizada de Qwen3-4B, una tecnica habitual para reducir el consumo de memoria durante el ajuste fino. No obstante, no consta el rango del adaptador, las capas objetivo, el dataset utilizado, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El adaptador se entrena sobre Qwen3-4B-Instruct-2507, un transformer decoder-only de aproximadamente 4.000 millones de parametros. El ajuste se realiza con QLoRA: el modelo base se carga cuantizado en 4 bits NF4 con computo en bf16, y se insertan adaptadores LoRA de rango r=16, alpha=32 y dropout 0.05 en todas las capas de atencion y en las proyecciones MLP. La perdida se calcula unicamente sobre la respuesta del asistente, no sobre el turno del sistema ni del usuario.
 
-Tampoco hay informacion sobre posibles innovaciones tecnicas, decodificacion especulativa, atencion lineal ni estrategias de mezcla de expertos. El unico dato verificable es el tamano del repositorio (0,1 GB), compatible con un adaptador y no con pesos completos del modelo base.
+Los datos de entrenamiento consisten en 288 ejemplos de chat (system + user + assistant) generados de forma plantillada a partir de un fichero `kb.md` mediante el script `build_dataset.py` del repositorio GitHub del autor. El entrenamiento dura 3 epocas con batch efectivo de 16 (4 x 4 de acumulacion), learning rate 2e-4 con scheduler coseno, 54 pasos en total y longitud maxima de 512 tokens. Se ejecuto en una unica RTX 3090 alquilada, con un tiempo de entrenamiento de aproximadamente 2 minutos y un coste total de sesion de unos 0,34 dolares. Las versiones de librerias empleadas fueron transformers 5.26, trl 1.19, peft 0.22, bitsandbytes 0.50.2 y torch 2.8.
+
+No se emplearon tecnicas de RLHF ni DPO; es un ajuste supervisado clasico. La innovacion tecnica destacable es la honestidad metodologica: el autor documenta que el conjunto de prueba son parafrasis de los mismos 22 temas vistos en entrenamiento, por lo que el resultado 30/30 mide memorizacion de hechos, no generalizacion a preguntas nuevas.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- Por herencia del modelo base Qwen3-4B, cabria esperar generacion de texto, razonamiento basico y codigo, pero no hay confirmacion en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declaran modos especiales (thinking, vision ni audio).
+- Generacion de texto conversacional en ingles con tono breve y educado, orientado a soporte al cliente.
+- Reproduccion fiable de hechos fijos de negocio: tarifas y plazos de envio, devoluciones a 30 dias, periodos de garantia, horarios de atencion, codigo de descuento y procedimiento de reinicio de lamparas inteligentes.
+- Declinacion controlada ante preguntas desconocidas: redirige al correo de soporte en lugar de inventar una respuesta (comportamiento entrenado, aunque con fugas puntuales).
+- No soporta tool calling ni function calling de forma nativa en este adaptador.
+- No soporta razonamiento multi-paso ni modo de pensamiento explicito (el modelo base Qwen3-4B-Instruct-2507 es la variante no-thinking).
+- No soporta vision, audio ni otras modalidades.
+- Capacidad multilingue limitada al ingles; la model card declara solo `en`.
 
 ## Casos de uso
 
-- Prototipado de asistentes de soporte: el adaptador puede probarse como capa de ajuste sobre Qwen3-4B para respuestas de atencion al cliente, aunque requiere validacion previa por la falta de documentacion.
-- Experimentacion academica con QLoRA: sirve como ejemplo practico de adaptador de bajo rango sobre un modelo de 4.000 millones de parametros para estudiar tecnicas de eficiencia en el ajuste.
-- Evaluacion comparativa de adaptadores: util para medir como un ajuste de dominio afecta al comportamiento del modelo base en tareas de soporte.
-- Base para un ajuste posterior: al ser un adaptador pequeno (0,1 GB), puede combinarse o continuar entrenandose con datos propios del dominio.
-- Demostraciones internas: adecuado para entornos controlados donde se quiera mostrar un flujo de soporte automatizado sin exponer datos sensibles.
-- Investigacion sobre sesgos en dominios de atencion al cliente: permite analizar como un ajuste especifico modifica las respuestas del modelo base.
+- Demostracion educativa de un pipeline QLoRA completo: el adaptador sirve como ejemplo reproducible de diseno de datos, entrenamiento con TRL/PEFT y evaluacion antes/despues, adecuado para cursos y tutoriales de ajuste fino.
+- Prototipo de tono y formato para soporte al cliente: util para validar el estilo de respuesta (brevedad, cortesia, redireccion al correo de soporte) antes de invertir en un sistema con recuperacion aumentada.
+- Base para experimentos de RAG hibrido: el autor sugiere combinarlo con recuperacion sobre documentos de politica actualizados; el adaptador aportaria el tono y la estructura de respuesta, y el RAG los hechos.
+- Generacion de respuestas de FAQ sobre un catalogo cerrado y estable: si los hechos no cambian, el adaptador reproduce correctamente los valores entrenados en preguntas parafraseadas de los mismos temas.
+- Evaluacion de estrategias de mitigacion de alucinacion: el caso documentado de la duracion de bombilla (15.000 horas inventadas frente a las 25.000 de la politica) sirve como banco de pruebas para tecnicas de datos negativos y ejemplos variados.
+- Referencia para comparativas de coste de entrenamiento: con unos 2 minutos en una RTX 3090 y 0,34 dolares de sesion, es un punto de partida para estimar presupuestos de ajuste fino en dominios pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta una evaluacion propia en un conjunto de prueba reservado de 30 preguntas, con dos metricas: comprobacion automatica de palabras clave y lectura manual de las respuestas.
+
+| Metrica | Modelo base | Modelo ajustado |
+|---|---|---|
+| Comprobacion de palabras clave (30 preguntas) | 13 / 30 | 30 / 30 |
+| Lectura manual de las respuestas | ~8 / 30 | 29 / 30 |
+
+El autor advierte que la metrica automatica es generosa: cinco "aprobados" del modelo base eran incorrectos o autocontradictorios (valores de tarjeta regalo en USD, compatibilidad contradictoria con 5 GHz, un servicio de instalacion gratuita inventado y lamparas de lectura "mas vendidas" inventadas). Ademas, uno de los "aprobados" del modelo ajustado es una alucinacion: anadio "15.000 horas (E14)" para la vida de la bombilla cuando la politica dice 25.000 horas. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; para Qwen3-4B en precision completa se requieren aproximadamente 8-10 GB, y en cuantizacion de 4 bits en torno a 3-4 GB, aunque estos valores corresponden al modelo base y no estan confirmados para este adaptador.
-- GPU recomendadas: no disponibles; por el tamano del modelo base, una RTX 4090 o una A100 serian suficientes, pero no hay datos oficiales.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del modelo base, pero no confirmado.
-- Opciones de despliegue: no disponibles (no se especifican vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base Qwen3-4B en 4 bits NF4 ocupa aproximadamente 2,5-3 GB de pesos; con el adaptador LoRA (repo de 0,1 GB) y overhead de activaciones, cabe holgadamente en 6-8 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070, RTX 4090). Para el entrenamiento documentado se uso una RTX 3090.
+- Cabe en GPU consumer: si, en practicamente cualquier tarjeta moderna con 8 GB o mas, e incluso en configuraciones de 6 GB con cuantizacion mas agresiva.
+- Opciones de despliegue: transformers + peft + bitsandbytes (el flujo documentado en la model card); tambien es posible fusionar el adaptador en el modelo base y servir con vLLM o TGI, o convertir a GGUF para llama.cpp/Ollama si se fusiona previamente.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El entrenamiento completo tardo unos 2 minutos en una RTX 3090 con 54 pasos y longitud maxima de 512.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores QLoRA de dominio sobre Qwen3-4B) ni datos de rendimiento que permitan una comparacion rigurosa.
+No se dispone de datos de rendimiento comparables en benchmarks estandar para este adaptador. A continuacion se comparan caracteristicas estructurales con alternativas de la misma categoria (adaptadores LoRA de dominio y el modelo base sin ajustar).
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lumen-support-qwen3-4b-qlora | Adaptador sobre ~4B | no disponible | LoRA QLoRA r=16 sobre Qwen3-4B-Instruct-2507 | Apache 2.0 | Hugging Face, 24 descargas |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4B | no disponible en la informacion | Transformer decoder-only instruct | Apache 2.0 | Hugging Face, ampliamente distribuido |
+| Adaptadores LoRA de dominio genericos | Variable | Heredado del base | LoRA sobre modelos de 3-8B | Segun base | Multiples en Hugging Face |
+
+La comparativa con alternativas concretas de la misma tarea (soporte al cliente sobre Qwen3-4B) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion, datos de entrenamiento, idiomas ni evaluacion.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no existir validacion publica.
-- No se declaran sesgos conocidos, pero al no documentarse el dataset de ajuste no puede descartarse la introduccion de sesgos de dominio.
-- No se especifican limitaciones de contexto ni de idioma.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de un adaptador sobre Qwen3-4B conviene verificar tambien la licencia del modelo base.
-- Para produccion, es imprescindible realizar una evaluacion propia y considerar el adaptador como no validado.
-- El repositorio no registra descargas ni interacciones, lo que sugiere ausencia de uso comunitario y de retroalimentacion.
+- Proyecto de portafolio con datos ficticios: la tienda "Lumen Home" y todas sus politicas son inventadas; el autor prohibe explicitamente su uso para decisiones reales de atencion al cliente.
+- Alucinacion documentada: el modelo ajustado inventa "15.000 horas (E14)" de vida de bombilla cuando la politica dice 25.000 horas. Mas datos variados y ejemplos negativos mitigarian este fallo.
+- El ajuste fino es un mecanismo debil para almacenar hechos: si las politicas cambian, el modelo no se actualiza sin reentrenar; el autor recomienda RAG sobre documentos actualizados como diseno principal.
+- Evaluacion no representativa de generalizacion: las 30 preguntas de prueba son parafrasis de los mismos 22 temas de entrenamiento, por lo que 30/30 mide memorizacion, no capacidad ante preguntas nuevas.
+- Datos pequenos (288 ejemplos) y respuestas generadas por plantilla: el texto resultante es repetitivo en formulacion.
+- Solo ingles: no hay soporte multilingue declarado; el castellano no esta cubierto.
+- Sin soporte de tool calling ni razonamiento multi-paso: no es adecuado para agentes o pipelines que requieran invocar funciones.
+- Licencia Apache 2.0 permisiva para uso comercial, pero las advertencias del autor sobre datos ficticios y alucinaciones desaconsejan cualquier despliegue en produccion sin validacion adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Mariusescul/lumen-support-qwen3-4b-qlora
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web.
+- Modelo en Hugging Face: https://huggingface.co/Mariusescul/lumen-support-qwen3-4b-qlora
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Repositorio GitHub con `build_dataset.py` y `results.md`: mencionado en la model card, URL no disponible en la informacion proporcionada
+- Paper o blog tecnico adicional: no disponible en la informacion proporcionada

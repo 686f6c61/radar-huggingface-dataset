@@ -2,99 +2,86 @@
 
 ## Resumen
 
-Glyph-research es un repositorio de Hugging Face publicado por el usuario RobbieHolland que contiene un conjunto de autoencoders dispersos (sparse autoencoders, SAE) preentrenados para el proyecto de investigacion clinica Glyph. No es un modelo de lenguaje generativo: no acepta prompts ni produce texto, sino que aprende un diccionario de caracteristicas dispersas a partir de las activaciones internas de otro modelo, con el objetivo de hacer interpretable su representacion interna en un contexto de investigacion clinica.
+Glyph-research es un repositorio de investigación publicado por RobbieHolland que contiene los autoencoders dispersos (sparse autoencoders, SAE) y los diccionarios de conceptos preentrenados asociados al artículo "Glyph: An Interpretability Engine for AI-Driven Scientific Discovery in Clinical Data" (arXiv:2611.08922). No se trata de un modelo generativo al uso, sino de un conjunto de artefactos de interpretabilidad mecánica diseñados para descomponer las activaciones internas de modelos de lenguaje aplicados a datos clínicos en conceptos legibles por humanos.
 
-El repositorio incluye tres checkpoints diferenciados por modalidad segun los nombres de fichero (`sae_image.ckpt`, `sae_findings.ckpt` y `sae_labs.ckpt`), acompanados de `normalization.yaml` (estadisticas de normalizacion de las entradas) e `interpretations.csv` (interpretaciones de conceptos asociadas a las caracteristicas). El autor indica que estos SAE ya se publicaron anteriormente dentro del repositorio `RobbieHolland/HypothesisExtractor`, por lo que este espacio funciona como extraccion o reempaquetado de los pesos preentrenados.
+El repositorio incluye tres checkpoints de SAE diferenciados por modalidad de entrada: imagen (`sae_image.ckpt`), hallazgos radiológicos (`sae_findings.ckpt`) y analíticas de laboratorio (`sae_labs.ckpt`), junto con estadísticas de normalización y un fichero CSV de interpretaciones de conceptos. Su relevancia actual radica en que permite reproducir el motor de descubrimiento de hipótesis de Glyph sin necesidad de reentrenar los SAE, algo poco habitual en el ecosistema de interpretabilidad clínica.
 
-Su relevancia es acotada pero especifica: en el ambito de la interpretabilidad mecanistica aplicada a IA clinica, disponer de diccionarios de caracteristicas separados para imagen, hallazgos radiologicos y laboratorio permite auditar que representaciones internas usa un sistema medico antes de desplegarlo. No obstante, el repositorio no incluye model card detallada, no declara licencia, no especifica el modelo base cuyas activaciones se interpretan y no registra descargas ni valoraciones, por lo que debe tratarse como material de investigacion sin validacion externa.
+El paquete está pensado para consumirse desde la librería `glyph-discovery>=0.2.3`, que carga los checkpoints mediante identificadores como `ct-merlin`, `findings-qwen3` o `labs-loinc`. El repositorio ocupa 0,2 GB y registra un volumen de descargas muy bajo (28), coherente con un artefacto de investigación reciente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sparse autoencoder (SAE); detalle de encoder, decoder, funcion de activacion y coeficiente de esparsidad: no disponible |
+| Arquitectura | Sparse autoencoder (SAE) con diccionario de conceptos; tres checkpoints por modalidad (imagen, hallazgos radiologicos, laboratorio) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; depende del modelo base cuyas activaciones se interpretan, que no se identifica en la informacion disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (feature extraction, no generacion) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (unico idioma declarado en los metadatos del repositorio) |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch checkpoint (`.ckpt`, tres ficheros) mas `normalization.yaml` e `interpretations.csv` |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline declarado | no disponible |
-| Dominio de aplicacion | investigacion clinica (imagen, hallazgos radiologicos y laboratorio) |
-| Fecha de creacion | 2026-09-27 |
-| Fecha de ultima actualizacion | 2026-09-27 |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`), `config.json`, `normalization.yaml`, `interpretations.csv` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma unicamente que se trata de sparse autoencoders preentrenados. Un SAE de este tipo es habitualmente un autoencoder de una sola capa oculta con un diccionario sobredimensionado y una restriccion de esparsidad (por ejemplo L1 o top-k) que se entrena sobre las activaciones de una capa concreta de un modelo base, de modo que cada unidad del espacio latente tienda a corresponder a un concepto relativamente monosemantico. Ni la arquitectura exacta, ni la dimension del diccionario, ni la capa o el modelo base sobre el que se extrajeron las activaciones estan documentados en el repositorio.
+El repositorio no contiene un transformer generativo, sino autoencoders dispersos entrenados sobre las activaciones de modelos base. La model card identifica tres diccionarios independientes: uno para imágenes médicas, otro para hallazgos radiológicos y otro para analíticas de laboratorio. Cada checkpoint se acompaña de estadísticas de normalización (`normalization.yaml`) que deben aplicarse a la entrada antes de la codificación dispersa, y de un `config.json` que fija la arquitectura del diccionario, los nombres de checkpoint y las referencias a activos.
 
-Los nombres de fichero sugieren tres diccionarios especializados por modalidad: imagen (`sae_image.ckpt`), hallazgos radiologicos (`sae_findings.ckpt`) y laboratorio (`sae_labs.ckpt`). El fichero `normalization.yaml` apunta a que las entradas se normalizan con estadisticas calculadas previamente, y `interpretations.csv` encaja con el flujo habitual de etiquetado automatico de caracteristicas (auto-interpretacion con un modelo de lenguaje seguida de validacion). No hay informacion sobre volumen de datos de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal; ninguna de estas tecnicas es aplicable de forma directa a un SAE.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset clínico ni si se aplicaron técnicas de RLHF o DPO (no procede en un SAE). El proceso de anotación de conceptos se apoya en un pipeline AutoInterp, cuyos metadatos de recuento de muestras y tiempos se conservan en `interpretations.csv` como procedencia. La model card indica que los pesos, índices de conceptos, activaciones y asociaciones agregadas no cambian respecto a la release original; solo se actualiza la anotación descriptiva.
 
 ## Capacidades
 
-- Extraccion de caracteristicas interpretables: descompone activaciones de un modelo base en un conjunto disperso de caracteristicas activables de forma independiente.
-- Separacion por modalidad: diccionarios especificos para imagen, hallazgos radiologicos y datos de laboratorio, segun los nombres de los checkpoints.
-- Etiquetado de conceptos: el fichero `interpretations.csv` relaciona caracteristicas con interpretaciones textuales, lo que permite inspeccionar que representa cada unidad latente.
-- Normalizacion reproducible: `normalization.yaml` documenta las estadisticas de entrada necesarias para reproducir la extraccion de activaciones.
-- No es un modelo generativo: no genera texto, no responde a prompts, no realiza razonamiento de multiples pasos ni matemáticas.
-- No soporta tool calling, function calling ni orquestacion de agentes.
-- Capacidades multilingues: no disponibles; el repositorio declara unicamente ingles.
-- Capacidades especiales (modo thinking, vision o audio propias): no disponibles; la componente de vision es indirecta, derivada del modelo cuyas activaciones se interpretan, no del SAE.
+- Extracción de características interpretables a partir de activaciones de modelos clínicos.
+- Descomposición de representaciones en conceptos legibles mediante diccionarios dispersos.
+- Soporte de tres modalidades: imagen médica, hallazgos radiológicos y analíticas de laboratorio.
+- Generación de interpretaciones de conceptos con trazabilidad de procedencia (AutoInterp).
+- Integración con la librería `glyph-discovery` para validación de dimensiones y normalización.
+- No soporta tool calling, agentes, generación de texto ni razonamiento multi-paso: es un artefacto de análisis, no un modelo de chat.
+- Capacidades multilingües limitadas al inglés (`en`).
 
 ## Casos de uso
 
-- Auditoria de un sistema de IA clinica: aplicar los SAE sobre las activaciones del modelo base para identificar que caracteristicas se activan ante cada caso, y detectar si el sistema usa atajos no clinicos (por ejemplo, el marcador de un equipo de radiologia) en lugar de hallazgos patologicos.
-- Analisis de sesgos por subgrupo: comparar la activacion de caracteristicas entre cohortes (edad, sexo, origen del estudio) para localizar representaciones que correlacionen con variables demograficas en lugar de con la patologia.
-- Curacion y depuracion de datasets clinicos: usar los diccionarios de imagen y hallazgos para agrupar estudios por conceptos activados y detectar duplicados, etiquetas erroneas o estudios fuera de distribucion.
-- Monitorizacion en produccion: calcular la tasa de activacion de caracteristicas conocidas en inferencia para alertar de derivas de distribucion cuando llegan estudios con una composicion distinta a la de validacion.
-- Investigacion en interpretabilidad comparada: contrastar los tres diccionarios (imagen frente a hallazgos frente a laboratorio) para estudiar como se alinean las representaciones visuales con las textuales y analiticas en un mismo paciente.
-- Ensenanza y formacion de equipos clinicos tecnicos: inspeccionar las interpretaciones de `interpretations.csv` como material didactico sobre que aprenden las redes en tareas medicas, siempre con supervision metodologica.
-- Red-teaming de modelos medicos: buscar caracteristicas asociadas a contenido sensible o a afirmaciones no verificables y utilizarlas para construir casos adversarios dirigidos.
-- Reproducibilidad de investigacion propia: reutilizar los pesos preentrenados del proyecto Glyph como punto de partida en lugar de entrenar SAE desde cero sobre el mismo modelo base.
+- Auditoría de modelos clínicos: cargar `sae_findings.ckpt` para inspeccionar qué conceptos activan las representaciones internas de un modelo de radiología y detectar atajos espurios antes de desplegarlo.
+- Descubrimiento de hipótesis: usar los diccionarios de laboratorio (`labs-loinc`) para correlacionar activaciones con patrones analíticos y generar hipótesis verificables en estudios retrospectivos.
+- Investigación en interpretabilidad mecánica: reproducir los experimentos del paper Glyph con los checkpoints fijados, sin reentrenar los SAE.
+- Validación de sesgos: analizar qué conceptos se activan de forma diferencial en subgrupos de pacientes usando `interpretations.csv` como referencia descriptiva.
+- Docencia y formación: emplear los tres diccionarios como ejemplo práctico de SAE aplicado a dominio sanitario en cursos de interpretabilidad.
+- Reproducibilidad de publicaciones: comparar nuevas anotaciones de conceptos contra las asociaciones agregadas originales, ya que la model card garantiza que pesos e índices no cambian.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de reconstruccion, esparsidad, fraccion de varianza explicada, numero de caracteristicas vivas ni evaluaciones de interpretabilidad (por ejemplo, puntuaciones de auto-interpretacion o pruebas de activacion dirigida). Tampoco se documenta el modelo base sobre el que se calcularon las activaciones, por lo que no es posible comparar resultados con otros diccionarios de caracteristicas de forma metodologicamente valida.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el propio SAE: no disponible de forma exacta. Como referencia, el repositorio completo ocupa 0,2 GB y contiene tres checkpoints, el YAML y el CSV, de modo que cada SAE individual ocupa previsiblemente decenas de megabytes; un forward pass del encoder requiere mantener en memoria una matriz de dimensiones (dimension del modelo base x tamano del diccionario), lo que en la mayoria de configuraciones publicas se resuelve con menos de 1 GB. Es una estimacion derivada del tamano del repositorio, no un dato publicado.
-- VRAM para el sistema completo: el consumo dominante no es el SAE, sino el modelo base cuyas activaciones se extraen, que no se identifica en la informacion disponible. Sin ese dato no puede darse una cifra de VRAM util.
-- GPU recomendadas: no disponibles. Cualquier GPU capaz de ejecutar el modelo base es suficiente para anadir el SAE, ya que el coste adicional es despreciable frente a una pasada completa del modelo.
-- GPU de consumo: probablemente viable en GPUs de consumo si el modelo base cabe en ellas, pero no puede confirmarse sin conocer el modelo base.
-- Opciones de despliegue: los checkpoints `.ckpt` son ficheros de PyTorch y no estan etiquetados con libreria (`transformers`, `safetensors`, `gguf`), por lo que no son cargables directamente con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos. El despliegue previsible requiere codigo propio en PyTorch que cargue el checkpoint y enganche hooks sobre las activaciones del modelo base.
-- Latencia y throughput: no disponibles. En terminos relativos, el coste de inferencia del SAE es una multiplicacion matricial dispersa adicional por capa monitorizada, muy inferior al coste del modelo base.
+- VRAM estimada: no disponible; el tamaño del repo (0,2 GB) sugiere que los checkpoints caben holgadamente en cualquier GPU consumer, pero no se especifica el modelo base sobre el que operan.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: probable por tamaño de artefacto, aunque depende del modelo base cuyas activaciones se extraen.
+- Opciones de despliegue: librería `glyph-discovery>=0.2.3`; no es compatible con `AutoModel` de Transformers, vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los SAE publicos de referencia pertenecen a ecosistemas de interpretabilidad de proposito general; ninguno esta especializado en dominios clinicos con diccionarios separados por modalidad, por lo que la comparacion directa es limitada y varios campos quedan como no disponibles en la informacion proporcionada.
-
-| Recurso | Ambito | Especializacion clinica | Licencia | Disponibilidad de pesos | Datos comparables |
+| Modelo | Tipo | Modalidades | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Glyph-research (este repositorio) | SAE sobre activaciones para investigacion clinica | Si (imagen, hallazgos, laboratorio) | no disponible | Tres checkpoints `.ckpt` en Hugging Face | no disponible |
-| Gemma Scope (Google DeepMind) | SAE por capa sobre modelos Gemma 2 | No | Licencia de Gemma | Pesos publicos en Hugging Face | no disponible en la informacion proporcionada |
-| SAE sobre Claude 3 Sonnet (Anthropic) | Extraccion de caracteristicas en un modelo propietario | No | No aplica a pesos del modelo base | Caracteristicas y visor asociados, no pesos del modelo | no disponible en la informacion proporcionada |
-| SAE sobre GPT-2 small (OpenAI) | Analisis de caracteristicas en un modelo pequeno | No | no disponible | Pesos publicos | no disponible en la informacion proporcionada |
+| Glyph-research | SAE + diccionario de conceptos | Imagen, hallazgos, laboratorio | no aplica | no disponible | Hugging Face |
+| SAE de Anthropic (Scaling Monosemanticity) | SAE sobre Claude 3 Sonnet | Texto | no aplica | no publicada | No publicados |
+| Gemma Scope | SAE sobre Gemma 2 | Texto | no aplica | Gemma Terms | Hugging Face |
 
-No se dispone de datos verificados en la informacion aportada para comparar parametros, tamano de diccionario, metricas de reconstruccion ni rendimiento de interpretabilidad entre estos recursos y el repositorio Glyph-research.
+La comparación es aproximada: no se dispone de métricas de reconstrucción ni de interpretabilidad para Glyph-research que permitan una comparación cuantitativa con Gemma Scope u otros SAE públicos.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia: el repositorio no declara licencia, lo que deja en situacion juridica indeterminada cualquier uso, incluido el comercial. Debe contactarse con el autor antes de reutilizar los pesos.
-- Model card minima: no se documentan el modelo base, la capa interpretada, la dimension del diccionario, el metodo de esparsidad ni el procedimiento de entrenamiento, lo que impide reproducir o validar los resultados.
-- Procedencia de los datos no documentada: al tratarse de investigacion clinica, no hay informacion sobre el origen de las imagenes, informes o analiticas utilizados. Es necesario verificar el cumplimiento de normativa de proteccion de datos y de uso de datos de salud antes de cualquier aplicacion real.
-- Riesgo de interpretaciones erroneas: `interpretations.csv` recoge etiquetas de conceptos que, en flujos habituales de auto-interpretacion, se generan automaticamente y pueden ser incorrectas o incompletas. No deben tomarse como evidencia clinica.
-- Cobertura limitada al ingles: el unico idioma declarado es `en`, lo que restringe su utilidad sobre informes clinicos en castellano u otras lenguas.
-- Sin validacion externa: cero descargas y cero valoraciones en el momento de la consulta; no hay evidencia de uso independiente ni de replicacion de resultados.
-- Dependencia de un modelo base no identificado: sin ese dato no puede reproducirse la extraccion de activaciones ni evaluarse la transferibilidad de las caracteristicas.
-- No apto para uso clinico directo: es un artefacto de investigacion en interpretabilidad, no un dispositivo medico ni una herramienta de diagnostico.
-- Riesgo de falso suelo de seguridad: una tasa de activacion baja en una caracteristica no implica ausencia del fenomeno correspondiente; los SAE presentan caracteristicas muertas y cobertura incompleta del espacio de representaciones.
+- No es un modelo generativo: no puede usarse para chat, generación de código ni razonamiento; su pipeline es `feature-extraction`.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- Solo inglés: las interpretaciones y metadatos están en `en`.
+- Dependencia de la librería `glyph-discovery>=0.2.3`: no funciona como `AutoModel` estándar de Transformers.
+- Los valores de precisión ausentes en `interpretations.csv` indican que la redacción actual del concepto no tiene evaluación en held-out; no deben interpretarse como cero.
+- Riesgo de sobreinterpretación de conceptos: las descripciones AutoInterp son aproximaciones y pueden no reflejar el comportamiento causal del modelo base.
+- Dominio clínico: cualquier uso en decisiones sanitarias requiere validación externa y supervisión humana; el repositorio es un artefacto de investigación.
+- Volumen de adopción muy bajo (28 descargas, 1 like): escasa validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/RobbieHolland/Glyph-research
-- Repositorio previo donde se publicaron originalmente los SAE: https://huggingface.co/RobbieHolland/HypothesisExtractor
-
-Nota: la busqueda web realizada no ha devuelto ningun resultado relacionado con el modelo, el proyecto Glyph ni su autoria; los enlaces obtenidos corresponden a foros y sitios de publicidad sin relacion con el contenido de esta ficha. No se dispone por tanto de papers, blogs, repositorios de codigo ni demos adicionales que enlazar.
+- Hugging Face: https://huggingface.co/RobbieHolland/Glyph-research
+- Paper: https://huggingface.co/papers/2611.08922
+- Repositorio GitHub: https://github.com/StanfordMIMI/Glyph
+- Release previa: https://huggingface.co/RobbieHolland/HypothesisExtractor

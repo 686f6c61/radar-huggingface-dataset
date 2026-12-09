@@ -1,81 +1,86 @@
 # ai4ug/pearl-chat-350m-it
 
 ## Resumen
-Pearl-chat-350m-it es un modelo de lenguaje monolingüe en luganda (código ISO `lug`), desarrollado por ai4ug, un proyecto orientado a dotar de infraestructura lingüística propia a una de las lenguas de Uganda. Se trata de un ajuste fino supervisado (SFT) sobre el modelo base `ai4ug/pearl-chat-350m-base`, con 354.480.640 parámetros reales según los pesos en safetensors, y está diseñado específicamente para generación de texto conversacional en luganda. El modelo se distribuye bajo licencia Apache 2.0, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-La arquitectura es un transformer decoder-only con atención de ventana deslizante (sliding-window attention) y atención de consultas agrupadas (grouped-query attention, GQA), implementado en JAX/Flax y exportado también a safetensors. Esta combinación reduce el coste de memoria de la caché KV y facilita el despliegue en hardware modesto, algo relevante para un modelo de 350M parámetros orientado a un idioma de bajos recursos. El modelo se entrenó sobre datasets propios de pretraining y SFT (`ai4ug/luganda_pretrain_v5` y `ai4ug/luganda_sft_v5`), lo que lo convierte en una pieza poco habitual: un modelo conversacional dedicado exclusivamente a una lengua africana de bajos recursos.
+Pearl-chat-350m-it es un modelo de lenguaje monolingüe en luganda (código ISO `lug`), desarrollado por el colectivo ai4ug, orientado a generación de texto conversacional. Con 354.480.640 parámetros (aproximadamente 350 millones), se posiciona como un modelo pequeño y eficiente, diseñado específicamente para un idioma de bajos recursos como el luganda, hablado principalmente en Uganda. Supone una apuesta por la soberanía lingüística: en lugar de adaptar un modelo multilingüe enorme, se entrena y afina un modelo compacto centrado en un único idioma.
 
-Su relevancia actual radica en la escasez de modelos abiertos funcionales para luganda y en la posibilidad de desplegarlo en entornos con GPU de consumo. No obstante, la información pública disponible es muy limitada: no se han publicado resultados de benchmarks, ni detalles sobre el número de tokens de entrenamiento, ni la longitud exacta de contexto, por lo que muchas especificaciones deben tratarse como no disponibles.
+El modelo parte de una base preentrenada (`ai4ug/pearl-chat-350m-base`) y se ha afinado con instrucciones y conversación (SFT) sobre el dataset `ai4ug/luganda_sft_v5`, tras un preentrenamiento sobre `ai4ug/luganda_pretrain_v5`. Incorpora innovaciones de eficiencia como atención de ventana deslizante (sliding-window attention) y atención de consultas agrupadas (grouped-query attention, GQA), lo que reduce el coste de memoria en inferencia para un modelo de su tamaño.
+
+Es relevante ahora porque demuestra que es posible construir asistentes conversacionales funcionales para idiomas africanos de bajos recursos con presupuestos de cómputo reducidos, usando el stack JAX/Flax, y publicando los pesos en safetensors con licencia Apache 2.0. Su tamaño permite despliegue en hardware modesto, lo que facilita su adopción en contextos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con sliding-window attention y grouped-query attention (GQA); implementación en JAX/Flax |
+| Arquitectura | Transformer con sliding-window attention y grouped-query attention (GQA) |
 | Parametros totales | 354.480.640 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors y formato Flax; no se documentan GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | Luganda (`lug`), monolingüe |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Luganda (`lug`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors y Flax (repositorio de 1,4 GB) |
+| Formato de pesos | safetensors (Flax), también flax |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura transformer decoder-only con dos decisiones técnicas destacables: atención de ventana deslizante, que limita el coste computacional de la atención a una ventana local y reduce la memoria de la caché KV, y grouped-query attention, que comparte las proyecciones de clave y valor entre varios cabezales de consulta para disminuir aún más el uso de memoria durante la inferencia. La implementación de referencia está en JAX/Flax (etiqueta `flax-nnx`), lo que sugiere un flujo de entrenamiento en hardware TPU o GPU con el ecosistema JAX, y los pesos se distribuyen también en safetensors para facilitar su carga en otros frameworks.
 
-El ajuste fino se realizó sobre el modelo base `ai4ug/pearl-chat-350m-base` utilizando el dataset `ai4ug/luganda_sft_v5`, mientras que el pretraining del modelo base empleó `ai4ug/luganda_pretrain_v5`. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición exacta de los datasets, la posible aplicación de RLHF o DPO, ni la longitud de contexto con la que fue entrenado. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal más allá de las mencionadas.
+La arquitectura es un transformer decoder-only de aproximadamente 350 millones de parámetros, implementado en Flax/JAX. Destacan dos decisiones de diseño orientadas a la eficiencia: el uso de atención de ventana deslizante (sliding-window attention), que limita el coste computacional por token al restringir el alcance de la atención a una ventana local, y la atención de consultas agrupadas (GQA), que comparte las cabezas de clave y valor entre varios grupos de consultas, reduciendo el uso de memoria del KV-cache durante la inferencia. El modelo se distribuye en formato safetensors con pesos Flax, y el repositorio ocupa 1,4 GB.
+
+El entrenamiento se realizó en dos fases: un preentrenamiento sobre el dataset `ai4ug/luganda_pretrain_v5` seguido de un ajuste supervisado (SFT) sobre `ai4ug/luganda_sft_v5` para convertirlo en un modelo conversacional. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron técnicas de RLHF o DPO adicionales. El modelo base es `ai4ug/pearl-chat-350m-base`.
 
 ## Capacidades
+
 - Generación de texto conversacional en luganda, orientada a diálogo multi-turno.
-- Comprensión y producción de texto monolingüe en luganda; no se documenta soporte de otros idiomas.
-- Razonamiento básico y respuesta a instrucciones derivado del ajuste SFT, aunque sin benchmarks publicados que lo cuantifiquen.
+- Instrucciones y respuesta a preguntas en luganda (fine-tuning SFT).
+- Modelo monolingüe: no se documenta soporte para otros idiomas.
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
-- Capacidad multilingüe: no disponible; el modelo está etiquetado como monolingüe (`lug`).
+- No se documenta soporte explícito de agentes o razonamiento multi-paso.
+- No se documenta capacidad de visión, audio ni modo de razonamiento (thinking mode).
+- Capacidades multilingües: no disponibles (solo luganda).
 
 ## Casos de uso
-- Asistentes conversacionales en luganda: el modelo puede gestionar diálogos multi-turno en luganda para atención al usuario en servicios locales, aprovechando su ajuste SFT específico para conversación y su tamaño reducido, que permite desplegarlo en infraestructura modesta.
-- Traducción asistida luganda-inglés en pipelines híbridos: al ser monolingüe, se usaría como generador del lado luganda en combinación con un modelo multilingüe o un sistema de traducción basado en reglas, reduciendo la dependencia de modelos grandes para la parte luganda.
-- Generación de contenido educativo y divulgativo: redacción de materiales escolares, resúmenes y textos divulgativos en luganda para proyectos de preservación lingüística, donde la disponibilidad de modelos abiertos en esta lengua es casi nula.
-- Moderación y clasificación de texto en luganda: uso del modelo como base para tareas de clasificación o etiquetado mediante prompting, aprovechando su conocimiento del idioma para filtrar contenido en plataformas comunitarias.
-- Investigación en PLN de bajos recursos: el modelo sirve como línea base reproducible (licencia Apache 2.0, pesos abiertos) para experimentos de ajuste fino, evaluación de técnicas de cuantización o comparación de arquitecturas en lenguas africanas.
-- Despliegue en el borde o en hardware de consumo: con 354M parámetros, es viable ejecutarlo en GPU de consumo o incluso en CPU para prototipos, lo que facilita demos locales y aplicaciones offline en contextos con conectividad limitada.
-- Transcripción y reescritura de textos administrativos: normalización y reformulación de documentos en luganda para servicios públicos, siempre con revisión humana dada la ausencia de benchmarks de fiabilidad.
+
+- Asistencia conversacional en luganda: el modelo puede mantener diálogos multi-turno en luganda para atención al usuario en servicios locales, aprovechando su ajuste SFT específico para conversación.
+- Educación y alfabetización digital: generación de textos, resúmenes y respuestas en luganda para plataformas educativas dirigidas a hablantes nativos, donde los modelos multilingües grandes suelen tener un rendimiento pobre en este idioma.
+- Preservación y promoción lingüística: creación de contenido, traducciones asistidas y materiales divulgativos en luganda, contribuyendo a la presencia digital del idioma.
+- Despliegue en hardware modesto: por su tamaño de 350M, puede ejecutarse en GPUs de consumo o incluso CPU, lo que lo hace adecuado para entornos con recursos limitados en Uganda y la región.
+- Prototipado de asistentes locales: integración en aplicaciones móviles o de mensajería para respuestas automáticas en luganda, con latencia baja gracias a la atención de ventana deslizante y GQA.
+- Investigación en NLP de bajos recursos: servir como referencia y línea base para experimentos de adaptación, evaluación y comparación de modelos monolingües en idiomas africanos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: aproximadamente 1,4 GB solo para pesos (354M parámetros × 4 bytes), más la caché KV y overhead del runtime.
-- VRAM estimada en fp16/bf16: alrededor de 0,7 GB para pesos, más caché KV; cabe holgadamente en cualquier GPU de consumo moderna.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,35-0,4 GB para pesos, si se aplica cuantización dinámica (no se distribuyen pesos cuantizados oficiales).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (GTX 1650, RTX 3050, RTX 4060, RTX 4090); para fp32 se recomienda al menos 6-8 GB. En A100/H100 el modelo es sobredimensionado para el hardware y el cuello de botella será el throughput, no la memoria.
-- Cabe en GPU de consumo: sí, en todas las GPU de consumo recientes con 4 GB o más de VRAM en fp16.
-- Opciones de despliegue: al estar implementado en Flax/JAX, el despliegue natural es con el ecosistema JAX (por ejemplo, servidores propios basados en Flax NNX). No se documenta soporte oficial para vLLM, llama.cpp, Ollama o TGI, y al no publicarse pesos GGUF, el uso en llama.cpp requeriría conversión manual.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+
+- VRAM estimada para inferencia: con 354M parámetros, en FP16 se requieren aproximadamente 0,7 GB solo para pesos; en cuantización de 8 bits, alrededor de 0,35 GB, y en 4 bits, unos 0,2 GB (sin contar overhead del KV-cache y activaciones).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090 o GPUs de datacenter (A100, H100) funcionan sobradamente.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: al estar implementado en Flax/JAX, el despliegue natural es con el stack JAX/Flax; para inferencia en CPU o GPU de consumo puede requerir conversión a GGUF para llama.cpp u Ollama, aunque no se documenta dicha conversión. También podría servirse con frameworks que soporten JAX.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ai4ug/pearl-chat-350m-it | 354M | No disponible | Luganda (monolingüe) | Apache 2.0 | Gated en Hugging Face |
-| ai4ug/pearl-chat-350m-base | No disponible | No disponible | Luganda | No disponible en la información | Hugging Face |
-| Modelos multilingües pequeños tipo mT5-small | ~300M | 512 tokens (típico) | Multilingüe (incluye luganda de forma limitada) | Apache 2.0 | Abierto |
-| Modelos conversacionales pequeños tipo Qwen2.5-0.5B-Instruct | ~500M | 32.768 tokens | Multilingüe (luganda no garantizado) | Apache 2.0 | Abierto |
+| ai4ug/pearl-chat-350m-it | 354M | no disponible | Luganda | Apache 2.0 | Gated en HF |
+| Modelos multilingües pequeños (p. ej. familia de ~300-500M) | ~300-500M | variable | Decenas de idiomas | variable | Pública |
+| Modelos específicos para idiomas africanos de bajos recursos | variable | no disponible | 1 o varios | variable | variable |
 
-La comparación con alternativas es limitada porque no se han publicado benchmarks del modelo ni de sus competidores directos en luganda. Frente a modelos multilingües pequeños, la ventaja de Pearl-chat-350m-it es su especialización monolingüe y su licencia permisiva; la desventaja es la ausencia de datos de rendimiento y de soporte documentado en runtimes de inferencia ampliamente usados.
+No se dispone de datos de rendimiento comparativo ni de modelos directamente comparables documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados; al entrenarse sobre datasets propios de luganda, puede heredar sesgos de la composición de esos datos, que no se ha publicado.
-- Riesgo de alucinación: alto en un modelo de 350M parámetros sin benchmarks de fidelidad; no debe usarse en producción sin verificación humana en contextos sensibles.
-- Limitaciones de contexto e idioma: monolingüe en luganda y con longitud de contexto no documentada; no se garantiza un rendimiento correcto fuera del registro y la variante de luganda presentes en los datos de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face, lo que puede limitar la redistribución automatizada.
-- Caveats para producción: no hay pesos GGUF ni cuantizaciones publicadas, ni soporte documentado en vLLM, TGI, llama.cpp u Ollama; el despliegue requiere integrar el runtime de JAX/Flax o convertir los pesos manualmente.
-- Ausencia de benchmarks: no es posible comparar su calidad con alternativas de forma objetiva, lo que desaconseja su adopción en producción sin una evaluación propia previa.
+
+- Modelo monolingüe: solo soporta luganda; no debe esperarse calidad en otros idiomas.
+- Riesgo de alucinación: como todo modelo de lenguaje pequeño, puede generar información incorrecta o inventada, especialmente en dominios especializados.
+- Sesgos: al entrenarse sobre un corpus limitado de luganda, puede reflejar sesgos presentes en los datos; no se documentan análisis de sesgo.
+- Limitaciones de contexto: no se especifica la longitud de contexto, lo que dificulta planificar su uso en tareas de contexto largo.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones de acceso (el modelo es gated y requiere aceptar condiciones en Hugging Face).
+- Acceso restringido: el repositorio está gated, por lo que es necesario aceptar las condiciones antes de descargar los pesos.
+- Para producción: al ser un modelo de 350M, su capacidad de razonamiento complejo y conocimiento factual es limitada; conviene validar sus salidas y considerar fine-tuning adicional para dominios concretos.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/ai4ug/pearl-chat-350m-it
+
+- Hugging Face: https://huggingface.co/ai4ug/pearl-chat-350m-it
 - Modelo base: https://huggingface.co/ai4ug/pearl-chat-350m-base
-- Dataset de pretraining: https://huggingface.co/datasets/ai4ug/luganda_pretrain_v5
+- Dataset de preentrenamiento: https://huggingface.co/datasets/ai4ug/luganda_pretrain_v5
 - Dataset de SFT: https://huggingface.co/datasets/ai4ug/luganda_sft_v5
